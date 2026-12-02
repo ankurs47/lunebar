@@ -339,22 +339,26 @@ For one experienced developer: about 8 weeks to a daily-drivable bar, and 6 to 9
 
 ```mermaid
 ---
-title: A daily-drivable bar in about 8 weeks; 1.0 in 6 to 9 months
+title: Six phases, each ending in something runnable
 ---
 flowchart LR
-  p1["<b>1. MVP</b><br/>Weeks 1 to 8<br/>Bar per output, CSS reload<br/>Dropdown system<br/>Lua API v0<br/>Hyprland: workspaces, window<br/>Clock, tray, audio"]
-  g1{{Daily-drivable}}
-  p2["<b>2. Feature parity</b><br/>Weeks 9 to 20<br/>Network, Bluetooth, power<br/>Media, system stats, graphs<br/>Niri backend<br/>Lua API freeze candidate"]
-  g2{{Standard widgets done}}
-  p3["<b>3. Release 1.0</b><br/>Weeks 21 to 36<br/>Sway and generic, if possible<br/>COPR packages, docs<br/>Example widget gallery<br/>Lua API v1 frozen"]
-  g3{{1.0 release}}
-  alt["<b>Alternative: build on Quickshell, 3 to 6 weeks</b><br/>TOML or JSON layout, theme-token file, custom widgets as QML files;<br/>reuses your ~30 existing widgets"]
+  p0["<b>0: Foundations</b><br/>Dev environment, CI, PR-only main<br/>Validation spikes<br/>Design brainstorms"]
+  g0{{"CI green on an empty crate;<br/>main protected by a pre-push hook;<br/>every brainstorm decided"}}
+  p1["<b>1: Core runtime</b><br/>Bars per output, Lua runtime, async bridge<br/>Reactivity, first primitives, CSS<br/>Safe hot reload, generic backend, CLI/IPC"]
+  g1{{"Lua-configured clock + workspaces bar<br/>runs on headless Sway in CI"}}
+  p2["<b>2: Hyprland daily driver</b><br/>Hyprland backend, dropdowns<br/>All standard widgets and services, tray<br/>Lua I/O APIs, LuaLS annotations"]
+  g2{{"The author replaces the Quickshell bar<br/>on Hyprland, custom widgets ported"}}
+  p3["<b>3: Niri</b><br/>Niri backend<br/>Dropdowns are popovers, as on Hyprland"]
+  g3{{"Daily-drivable on Niri"}}
+  p4["<b>4: Sway</b><br/>Sway backend through i3 IPC"]
+  g4{{"Modes and keyboard layout<br/>work on Sway"}}
+  p5["<b>5: 1.0</b><br/>API freeze, lunebar init, example widgets<br/>Screenshot tests, docs, COPR<br/>Live performance check"]
+  g5{{"1.0 released on COPR"}}
 
-  p1 --> g1 --> p2 --> g2 --> p3 --> g3
+  p0 --> g0 --> p1 --> g1 --> p2 --> g2 --> p3 --> g3 --> p4 --> g4 --> p5 --> g5
 
   classDef main stroke-width:2px
-  class p1 main
-  style alt stroke-dasharray: 4 4
+  class p2 main
 ```
 
 **Before phase 1: measure a GTK4 baseline (about 1 hour).** R9's 60–150 MB is still an estimate for GTK4; Waybar and Quickshell were measured, the chosen toolkit wasn't. Use `tools/bench/` and Sway headless.
