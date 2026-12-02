@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$1"
+cd "$1" || exit 1
 declare -A P=(
  [layer-shell]='zwlr_layer_shell|wlr-layer-shell|gtk_layer_|GtkLayerShell|Gtk4LayerShell|LayerShell\.|layershell|WlrLayershell'
  [ext-workspace]='ext_workspace|ext-workspace'
