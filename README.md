@@ -67,7 +67,8 @@ pre-commit install                                       # pre-commit and pre-pu
 ```
 
 The hooks run rustfmt, clippy, StyLua, lua-language-server checks, shellcheck and typos, and refuse
-pushes to `main`. Work on a branch and open a pull request.
+pushes to `main`. Work on a branch and open a pull request; [CONTRIBUTING.md](CONTRIBUTING.md) covers
+the workflow, labels and milestones.
 
 ## Repository layout
 

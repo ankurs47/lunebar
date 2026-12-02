@@ -1,0 +1,24 @@
+name: Brainstorm
+description: A design question to settle; the output is a decision in the design doc
+labels: [type:brainstorm]
+body:
+  - type: textarea
+    id: questions
+    attributes:
+      label: Questions
+      description: What has to be decided, one bullet per question.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Constraints, prior art (other bars, the Quickshell config), and options already known.
+  - type: input
+    id: output
+    attributes:
+      label: Output
+      description: Where the decision lands.
+      placeholder: A section of the design doc, plus AGENTS.md if it changes a decision there
+    validations:
+      required: true

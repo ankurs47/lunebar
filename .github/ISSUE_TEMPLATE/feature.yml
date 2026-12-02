@@ -1,0 +1,26 @@
+name: Feature
+description: Implementation work, or a widget, service or option that's missing
+labels: [type:feature]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: The change, as a checklist if it has several parts.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The use case. For a feature the Quickshell bar has, name the file it lives in.
+  - type: textarea
+    id: design
+    attributes:
+      label: Design doc
+      description: The design doc section this follows or changes, if any.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we'll know it works, e.g. a test or a screenshot on headless Sway.
