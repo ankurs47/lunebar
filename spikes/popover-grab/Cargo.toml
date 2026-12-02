@@ -1,0 +1,14 @@
+[package]
+name = "popover-grab"
+description = "Spike #5: GtkPopover grabs from a gtk4-layer-shell bar on Niri and Hyprland"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Throwaway spike: kept out of the main workspace.
+[workspace]
+
+[dependencies]
+gtk4 = { version = "0.11", features = ["v4_12"] }
+gtk4-layer-shell = "0.9"

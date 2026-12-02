@@ -1,8 +1,7 @@
 # Contributing
 
-Lunebar is in its design phase. Decisions live in the
-[design doc](https://claude.ai/artifact/TYyct7zRgHkXStoHGRMQkH) and are summarised in
-[AGENTS.md](AGENTS.md); read both before starting on anything sizeable.
+Lunebar is in its design phase. Decisions live in the [design doc](docs/design.md) and are
+summarised in [AGENTS.md](AGENTS.md); read both before starting on anything sizeable.
 
 ## Workflow
 
@@ -13,7 +12,7 @@ Lunebar is in its design phase. Decisions live in the
    `Closes #N` for the issue it finishes.
 4. CI runs cargo fmt, clippy, test and deny, the pre-commit hooks, and a headless Sway smoke test.
    `CI ok` must pass before merging.
-5. If the change alters a decision, update the design doc and AGENTS.md in the same pull request.
+5. If the change alters a decision, update `docs/design.md` and AGENTS.md in the same pull request.
 
 ## Labels
 

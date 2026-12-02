@@ -19,6 +19,6 @@ body:
     attributes:
       label: Output
       description: Where the decision lands.
-      placeholder: A section of the design doc, plus AGENTS.md if it changes a decision there
+      placeholder: A section of docs/design.md, plus AGENTS.md if it changes a decision there
     validations:
       required: true
