@@ -3,5 +3,11 @@
   "runtime.version": "Lua 5.4",
   "workspace.library": ["lua/types"],
   "workspace.checkThirdParty": false,
-  "format.enable": false
+  "format.enable": false,
+  "diagnostics.groupFileStatus": {
+    "strict": "Any",
+    "strong": "Any",
+    "type-check": "Any"
+  },
+  "diagnostics.disable": ["no-unknown"]
 }
