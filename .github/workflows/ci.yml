@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Ubuntu 24.04 has no gtk4-layer-shell package; 26.04 does.
+  APT_BUILD_DEPS: pkg-config libgtk-4-dev libgtk4-layer-shell-dev liblua5.4-dev libdbus-1-dev
+  LUALS_VERSION: 3.19.2
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq --no-install-recommends $APT_BUILD_DEPS
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+  lint:
+    name: Lua, shell and text (pre-commit)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Install lua-language-server
+        run: |
+          dir="$HOME/.local/lua-language-server"
+          mkdir -p "$dir"
+          curl -fsSL "https://github.com/LuaLS/lua-language-server/releases/download/$LUALS_VERSION/lua-language-server-$LUALS_VERSION-linux-x64.tar.gz" \
+            | tar -xz -C "$dir"
+          echo "$dir/bin" >>"$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      - run: pip install pre-commit
+      # Cargo hooks run in the rust job; the push guard only applies locally.
+      - run: pre-commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: cargo-fmt,cargo-clippy,no-push-to-main
+
+  smoke:
+    name: Smoke tests (headless Sway)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Sway and grim
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq --no-install-recommends sway grim
+      # Placeholder until phase 1 has a bar to run: proves headless Sway starts and screencopy works.
+      - name: Start headless Sway and take a screenshot
+        run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sway-log
+          path: tools/bench/sway.log
+
+  # Single required check for branch protection: add "CI ok" once the repo can enforce it.
+  ok:
+    name: CI ok
+    if: always()
+    needs: [rust, deny, lint, smoke]
+    runs-on: ubuntu-26.04
+    steps:
+      - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" = false ]'

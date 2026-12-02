@@ -67,6 +67,9 @@ Status: design phase, no code yet.
 
 - Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
   enforces this locally (GitHub can't, while the repo is private on the Free plan).
+- CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
+  containers: cargo fmt/clippy/test, cargo deny, the pre-commit hooks, and a headless Sway smoke job.
+  `CI ok` is the one check to require once branch protection is possible.
 - Hooks: `pre-commit install` once per clone. Toolchain is pinned in `rust-toolchain.toml` (rustup);
   Lua is linted by `lua-language-server --check` with `.luarc.json`, formatted by StyLua.
 

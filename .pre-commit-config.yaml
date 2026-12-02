@@ -1,7 +1,7 @@
 # Install once per clone:
 #   pre-commit install    (installs both the pre-commit and pre-push hooks)
-# pre-commit downloads and pins every tool below except cargo (rustup, rust-toolchain.toml)
-# and lua-language-server (dnf, Terra).
+# pre-commit downloads and pins every tool below except cargo (rustup, rust-toolchain.toml),
+# cargo-deny (dnf) and lua-language-server (dnf, Terra).
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 
@@ -58,6 +58,15 @@ repos:
         entry: cargo clippy --workspace --all-targets --locked -- -D warnings
         types: [rust]
         pass_filenames: false
+
+      # Pre-push, not pre-commit: it fetches the advisory database. sudo dnf install cargo-deny
+      - id: cargo-deny
+        name: cargo deny
+        language: system
+        entry: cargo deny check
+        files: (^|/)Cargo\.(toml|lock)$|^deny\.toml$
+        pass_filenames: false
+        stages: [pre-push]
 
       - id: no-push-to-main
         name: refuse pushes to main (open a PR instead)
