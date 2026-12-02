@@ -1,0 +1,74 @@
+# Lunebar
+
+A Wayland status bar: Rust + GTK4 + embedded Lua, styled with GTK CSS. Standard widgets are built
+in; custom widgets, dropdowns and data sources are written in Lua and run in-process.
+
+Status: design phase, no code yet.
+
+## Read first
+
+- **Design doc (source of truth):** https://claude.ai/artifact/TYyct7zRgHkXStoHGRMQkH
+  Read it through the Claude Docs connector before planning anything. When a decision changes,
+  update the doc as well as this file.
+- **Research:** `docs/research/wayland-bar-comparison.html` (bar and framework comparison,
+  protocol matrix, which features other bars can replicate) and `docs/research/notes.md`
+  (measurements, per-compositor protocol support, the name check, River). The comparison page is a
+  snapshot from 2 Dec 2026; its recommendations (e.g. "stay on Quickshell") predate the decision to
+  build Lunebar.
+- **Raw protocol lists per compositor:** `docs/research/protocols/`
+- **Reference implementation:** `~/.config/quickshell`, the author's Quickshell bar. It has the
+  widgets and dropdowns Lunebar should match: `bar/` (about 30 widgets), `popups/` (rich dropdowns),
+  `services/` (Niri and Hyprland backends, including the Niri EventStream socket). Treat it as
+  read-only.
+
+## Decisions so far
+
+- Standalone product in Rust + GTK4 + embedded Lua, not built on Quickshell.
+  Licence: MIT. Code from MIT projects (Wayle, Ironbar) may be reused; Ashell is GPL-3.0, so read it
+  but don't copy it.
+- Bar only. Not in scope: lock screen, idle, notification daemon, polkit agent, launcher, and a
+  visual settings app.
+- Config: Lua is the only config language. `~/.config/lunebar/init.lua` is the entry point and may
+  `require` other files. Styling is GTK CSS with `@define-color` palettes (matugen-friendly). Hot
+  reload covers every loaded file.
+- Companion programs cover the rest of the Quickshell config: hyprlock, hypridle, hyprpolkitagent,
+  swaync, cliphist + fuzzel, swayosd. swayosd is bound to media keys in the compositor; the bar never
+  calls it and sets volume/brightness directly. Lunebar ships a swaync-backed bell widget and example
+  screenshot/power menus in Lua.
+- Layout lives in the config; looks live in CSS (GTK CSS can't arrange widgets).
+- Compositors, in order: Hyprland (has every protocol), then Niri with fallbacks (overlay dropdowns
+  if popover grabs fail), then Sway (a Should, via i3 IPC). Headless Sway with the generic backend is
+  the CI compositor from phase 1, including `grim` screenshot tests for CSS.
+- Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
+  later.
+- R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
+  degrade gracefully. Lua sees them as `bar.caps`.
+- Built-in widgets are written against the same Lua-facing API as custom ones.
+- Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
+  a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
+  `w.match` handle dynamic structure. No virtual tree or diffing.
+- Widget syntax is plain Lua tables and functions, no preprocessor; signals have `:map(fn)` for
+  derived values. Fennel/JSX-style syntax rejected.
+- Lua 5.4 via mlua. The VM lives on the GTK main thread; services run on tokio and send updates over
+  channels. Every Lua callback runs as a coroutine, and async calls (`bar.http.get`, D-Bus) suspend it
+  instead of blocking. Async calls outside a coroutine (e.g. at config load) raise an error.
+- Hot reload builds the new config in a fresh VM (and CSS in a new provider) and swaps only on success;
+  failures keep the old bar and show a `.lunebar-error` widget. A broken config at startup falls back
+  to a built-in default. Services survive reloads; Lua state does not (`bar.persist` is deferred).
+- v1 also includes: app_id-to-icon lookup with Lua overrides, matching outputs by model/description
+  with hotplug, a `hide_on_fullscreen` option, and generated LuaLS annotations with `lunebar init` /
+  `lunebar check`.
+- Dependencies: focused crates (`system-tray`, `libpulse-binding`, `bluer`, `niri-ipc`,
+  `swayipc-async`, `oo7`, ...), own thin zbus proxies for NetworkManager/UPower/MPRIS, own Hyprland IPC
+  client. Don't depend on wayle-services; copy pieces (MIT) with attribution. The full table is in the
+  design doc.
+
+## Tools
+
+- `tools/bench/run.sh <cmd>` starts a headless Sway session and runs `<cmd>` inside it.
+  `tools/bench/measure.sh <label> <settle_s> <sample_s> -- <bar cmd>` prints PSS, RSS and CPU.
+  Example: `tools/bench/run.sh tools/bench/measure.sh waybar 15 30 -- waybar`
+- `tools/bench/qsmin/shell.qml` is the one-clock Quickshell baseline (64 MB PSS in `notes.md`):
+  `tools/bench/run.sh tools/bench/measure.sh qsmin 15 30 -- qs -p tools/bench/qsmin`
+- `tools/protoscan.sh <dir-of-cloned-repos>` greps cloned bar repos for the Wayland protocols they
+  bind.

@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wayland Bars &amp; Shell Frameworks — Comparison</title>
+<style>
+  :root {
+    --bg: #fafaf9; --fg: #1c1917; --muted: #57534e; --line: #e7e5e4;
+    --card: #ffffff; --head: #f5f5f4; --accent: #2563eb;
+    --good: #15803d; --warn: #b45309; --bad: #b91c1c;
+    --good-bg: #dcfce7; --warn-bg: #fef3c7; --bad-bg: #fee2e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0a09; --fg: #e7e5e4; --muted: #a8a29e; --line: #292524;
+      --card: #1c1917; --head: #231f1d; --accent: #60a5fa;
+      --good: #4ade80; --warn: #fbbf24; --bad: #f87171;
+      --good-bg: #14532d55; --warn-bg: #78350f55; --bad-bg: #7f1d1d55;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; margin: 56px 0 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 0; }
+  .lede, .sub { color: var(--muted); margin: 0 0 16px; max-width: 80ch; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 12.5px ui-monospace, "JetBrains Mono", monospace; background: var(--head); padding: 1px 5px; border-radius: 4px; }
+
+  nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+        display: flex; gap: 18px; flex-wrap: wrap; padding: 10px 0; margin: 18px 0 0; font-size: 14px; }
+
+  .table-wrap { border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  thead th { background: var(--head); font-weight: 600; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th { font-weight: 600; }
+  td small, th small { color: var(--muted); font-weight: 400; display: block; }
+  tr.group th { background: var(--head); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr.mine { background: var(--good-bg); }
+  table.center td { text-align: center; }
+
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .y { color: var(--good); background: var(--good-bg); }
+  .p { color: var(--warn); background: var(--warn-bg); }
+  .n { color: var(--bad); background: var(--bad-bg); }
+  .tag { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+
+  .callout { margin: 20px 0; padding: 14px 18px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--card); }
+  .callout strong { display: block; margin-bottom: 4px; }
+  .callout ul { margin: 6px 0 0; padding-left: 18px; }
+
+  .recs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 16px; }
+  .rec { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .rec .who { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .rec h3 { margin: 2px 0 6px; }
+  .rec p { margin: 0; font-size: 14px; }
+  .rec.top { border-left: 4px solid var(--good); }
+  .rec.avoid { border-left: 4px solid var(--bad); }
+
+  .profiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 16px; margin-top: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; scroll-margin-top: 60px; }
+  .card header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .card .tagline { color: var(--muted); font-size: 13.5px; margin: 2px 0 8px; }
+  .card .links { font-size: 13px; display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  dl.facts { display: grid; grid-template-columns: 118px 1fr; gap: 5px 12px; margin: 0 0 10px; font-size: 13.5px; }
+  dl.facts dt { color: var(--muted); font-weight: 600; font-size: 12.5px; padding-top: 1px; }
+  dl.facts dd { margin: 0; }
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13.5px; }
+  .pc b { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .pc ul { margin: 4px 0 0; padding-left: 18px; }
+  .verdict { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--head); border-radius: 0 6px 6px 0; font-size: 14px; }
+
+  details { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 18px; }
+  details > summary { cursor: pointer; font-weight: 600; font-size: 16px; padding: 14px 0; }
+  details[open] { padding-bottom: 18px; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wayland Bars &amp; Shell Frameworks</h1>
+  <p class="lede">A comparison of ready-made Wayland bars and do-it-yourself shell frameworks for someone who runs a custom <strong>Quickshell</strong> config on <strong>Niri and Hyprland</strong> and wants standard components, rich widgets, dropdowns and deep customization.</p>
+  <p class="sub">Snapshot taken 2 Dec 2026. Every link was checked. How each number was gathered is described in <a href="#method">Sources and method</a>.</p>
+
+  <nav>
+    <a href="#glance">At a glance</a>
+    <a href="#recs">Recommendations</a>
+    <a href="#mine">Your config on other WMs</a>
+    <a href="#replicate">Replicating your config</a>
+    <a href="#bars">Ready-made bars</a>
+    <a href="#frameworks">Frameworks</a>
+    <a href="#background">Background</a>
+    <a href="#reference">Reference</a>
+  </nav>
+
+  <!-- ================= 1. AT A GLANCE ================= -->
+  <h2 id="glance">1. At a glance</h2>
+  <p class="sub">One row per project; click a name to jump to its full profile. <span class="pill y">green</span> means good or works, <span class="pill p">amber</span> means it works with gaps or needs care, and <span class="pill n">red</span> means missing or poor. "Dropdowns" separates text menus from <a href="#bg-dropdowns">rich panels</a> (see <a href="#bg-first-class">why Quickshell's are first-class</a>). "Custom data" says whether <em>your own</em> widgets can fetch data inside the bar (in-process) or must run a separate process; see <a href="#bg-data">background</a>.</p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:11%">Project</th>
+        <th style="width:10%">Kind</th>
+        <th style="width:9%">Dropdowns</th>
+        <th style="width:10%">Custom data</th>
+        <th style="width:7%">Niri</th>
+        <th style="width:7%">Hyprland</th>
+        <th style="width:7%">Sway</th>
+        <th style="width:10%">RAM (PSS)</th>
+        <th style="width:10%">Fedora 45</th>
+        <th style="width:9%">Health</th>
+        <th style="width:10%">AI-written</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="group"><th colspan="11">Ready-made bars</th></tr>
+      <tr><th><a href="#p-waybar">Waybar</a></th><td>Bar only</td><td><span class="pill p">Limited</span></td><td><span class="pill p">Subprocess</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td>32 MB <span class="tag">measured</span></td><td><span class="pill y">Official, latest</span></td><td><span class="pill y">Excellent</span></td><td><span class="pill y">Light</span></td></tr>
+      <tr><th><a href="#p-ironbar">Ironbar</a></th><td>Bar only</td><td><span class="pill y">Yes</span></td><td><span class="pill p">Mostly subprocess</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td>low–mid <span class="tag">expected</span></td><td><span class="pill n">None</span></td><td><span class="pill y">Good</span></td><td><span class="pill y">Light</span></td></tr>
+      <tr><th><a href="#p-ashell">Ashell</a></th><td>Bar + notifications</td><td><span class="pill y">Yes</span></td><td><span class="pill n">Subprocess only</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td>100–300 MB RSS <span class="tag">documented</span></td><td><span class="pill p">COPR, F44</span></td><td><span class="pill y">Excellent</span></td><td><span class="pill y">Light</span></td></tr>
+      <tr><th><a href="#p-wayle">Wayle</a></th><td>Full shell</td><td><span class="pill y">Rich</span></td><td><span class="pill n">Subprocess only</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td>high <span class="tag">expected</span></td><td><span class="pill n">None</span></td><td><span class="pill p">Moderate</span></td><td><span class="pill y">None found</span></td></tr>
+      <tr><th><a href="#p-nwg">nwg-panel</a></th><td>Bar only</td><td><span class="pill y">Yes</span></td><td><span class="pill n">Subprocess only</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td>mid <span class="tag">expected</span></td><td><span class="pill n">Dropped</span></td><td><span class="pill y">Good</span></td><td><span class="pill n">Heavy (44%)</span></td></tr>
+      <tr><th><a href="#p-sfwbar">sfwbar</a></th><td>Bar only</td><td><span class="pill y">Yes</span></td><td><span class="pill p">Partly</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td>low <span class="tag">expected</span></td><td><span class="pill p">Official, behind</span></td><td><span class="pill p">Moderate</span></td><td><span class="pill y">None found</span></td></tr>
+      <tr><th><a href="#p-hyprpanel">HyprPanel</a></th><td>Full shell</td><td><span class="pill y">Rich</span></td><td><span class="pill p">Subprocess</span></td><td><span class="pill n">✗</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span></td><td>—</td><td><span class="pill n">None</span></td><td><span class="pill n">Archived</span></td><td>—</td></tr>
+      <tr class="group"><th colspan="11">Frameworks (compositor columns show built-in support, before you write code)</th></tr>
+      <tr class="mine"><th><a href="#p-quickshell">Quickshell</a><small>your config</small></th><td>QML framework</td><td><span class="pill y">First-class</span></td><td><span class="pill y">In-process</span></td><td><span class="pill p">◐</span><small>✓ in your config</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td>64 MB minimal, 135–166 MB yours <span class="tag">measured</span></td><td><span class="pill y">COPR latest</span><small>official is old</small></td><td><span class="pill y">Good</span></td><td><span class="pill y">None found</span></td></tr>
+      <tr><th><a href="#p-ags">AGS / Astal</a></th><td>TS/JSX framework</td><td><span class="pill y">Yes</span></td><td><span class="pill y">In-process</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td>mid–high <span class="tag">expected</span></td><td><span class="pill y">Terra</span></td><td><span class="pill y">Good</span><small>via Astal</small></td><td><span class="pill y">None found</span></td></tr>
+      <tr><th><a href="#p-ignis">Ignis</a></th><td>Python framework</td><td><span class="pill y">Yes</span></td><td><span class="pill y">In-process</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td>mid <span class="tag">expected</span></td><td><span class="pill y">Terra</span></td><td><span class="pill p">In transition</span></td><td><span class="pill y">None found</span></td></tr>
+      <tr><th><a href="#p-fabric">Fabric</a></th><td>Python framework</td><td><span class="pill y">Yes</span></td><td><span class="pill y">In-process</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td>mid <span class="tag">expected</span></td><td><span class="pill n">None</span></td><td><span class="pill p">Pre-alpha</span></td><td><span class="pill y">None found</span></td></tr>
+      <tr><th><a href="#p-eww">Eww</a></th><td>Widget daemon</td><td><span class="pill p">Separate windows</span></td><td><span class="pill n">Subprocess only</span></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td>low (+ scripts) <span class="tag">expected</span></td><td><span class="pill y">Terra</span></td><td><span class="pill n">Low</span></td><td><span class="pill y">None found</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <!-- ================= 2. RECOMMENDATIONS ================= -->
+  <h2 id="recs">2. Recommendations</h2>
+  <div class="recs">
+    <div class="rec top">
+      <div class="who">Best fit for you</div>
+      <h3>Stay on Quickshell</h3>
+      <p>It already runs fully on both your compositors. It's the only option where your own widgets fetch data in-process, it supports the most Wayland protocols, and it's actively maintained. At 135–166 MB, your config costs a normal amount. Borrow individual panels from Noctalia or DMS instead of adopting a whole shell.</p>
+    </div>
+    <div class="rec">
+      <div class="who">Ready-made, bar only</div>
+      <h3>Ashell</h3>
+      <p>The most active project here, with dedicated Niri and Hyprland backends and a polished dropdown settings panel. The catches: no CSS, custom modules only through one long-running command, 100–300 MB of memory, and its Fedora COPR is built only up to F44.</p>
+    </div>
+    <div class="rec">
+      <div class="who">Lightest and most standard</div>
+      <h3>Waybar</h3>
+      <p>32 MB, in the official repos, and works everywhere. But it has no real dropdowns, so it fails your "rich widgets" requirement.</p>
+    </div>
+    <div class="rec">
+      <div class="who">Richest ready-made</div>
+      <h3>Wayle</h3>
+      <p>HyprPanel's successor, with a GUI configurator and matugen theming. It's a full shell (as all-encompassing as Noctalia), young, quiet for the last 3 months, and not packaged for Fedora.</p>
+    </div>
+    <div class="rec">
+      <div class="who">DIY in Python</div>
+      <h3>Ignis or Fabric</h3>
+      <p>Both support Niri and Hyprland natively and run your code in-process. Ignis is mid-rewrite to Rust; Fabric is still pre-alpha.</p>
+    </div>
+    <div class="rec avoid">
+      <div class="who">Avoid</div>
+      <h3>HyprPanel, Eww, nwg-panel</h3>
+      <p>HyprPanel is archived. Eww hasn't released since 2024, and all its data comes from scripts. nwg-panel was dropped from Fedora 45, and 44% of its recent commits are AI-written.</p>
+    </div>
+  </div>
+
+  <!-- ================= 3. YOUR CONFIG ================= -->
+  <h2 id="mine">3. Will your config work on another window manager?</h2>
+  <p class="sub">Each row is a feature of your <code>~/.config/quickshell</code>, with what it depends on. Niri was checked live, Sway headless, Hyprland 0.57.2 and River 0.5 from their source code.</p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:20%">Feature in your config</th>
+        <th style="width:32%">Depends on</th>
+        <th style="width:12%">Niri</th>
+        <th style="width:12%">Hyprland</th>
+        <th style="width:12%">Sway</th>
+        <th style="width:12%">River 0.5</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th>Bar, popups, tooltips</th><td><code>wlr-layer-shell</code> (<code>PanelWindow</code>), <code>xdg-shell</code> (<code>PopupWindow</code>)</td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span><small>only if your River window manager supports bars</small></td></tr>
+      <tr><th>Workspaces, window title, running apps</th><td>Compositor IPC: <code>Socket</code> on <code>$NIRI_SOCKET</code>, or <code>Quickshell.Hyprland</code></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span><small>no backend</small></td><td><span class="pill n">✗</span><small>no backend</small></td></tr>
+      <tr><th>Screenshot menu</th><td><code>niri msg action screenshot…</code> / <code>grim</code> + <code>slurp</code> through the compositor backend</td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td></tr>
+      <tr><th>Lock screen</th><td><code>ext-session-lock</code> (<code>WlSessionLock</code>)</td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td></tr>
+      <tr><th>Idle dim / lock / screen-off</th><td><code>ext-idle-notify</code> (<code>IdleMonitor</code>)</td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td></tr>
+      <tr><th>Stay awake</th><td><code>idle-inhibit</code> (<code>IdleInhibitor</code>)</td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td></tr>
+      <tr><th>Clipboard history</th><td><code>data-control</code>, used by <code>cliphist</code> and <code>wl-copy</code></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td></tr>
+      <tr><th>Blur behind bar and popups</th><td><code>ext-background-effect</code> (<code>BackgroundEffect</code>)</td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span><small>falls back to transparency</small></td><td><span class="pill n">✗</span><small>falls back to transparency</small></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout">
+    <strong>Bottom line</strong>
+    Your config runs fully on Niri and Hyprland. Everything except workspaces, windows, screenshots and blur relies on standard protocols, so it carries over to any compositor. To support Sway, add a <code>SwayCompositor.qml</code> using Quickshell's built-in <code>Quickshell.I3</code>. A generic fallback for any compositor could use <code>ext-workspace-v1</code> and <code>ext-foreign-toplevel-list</code>, which Quickshell already binds. Niri can't give any bar live window thumbnails, because it lacks the window-capture protocols.
+  </div>
+
+  <!-- ================= 4. REPLICATE ================= -->
+  <h2 id="replicate">4. Could another bar replicate your config?</h2>
+  <p class="sub">Your setup has about 30 bar widgets and as many popups, a lock screen, a polkit prompt, notifications and live theme switching. Each row is something it does. <span class="pill y">✓</span> built in, including a rich popup. <span class="pill p">◐</span> partial: it shows on the bar, but only as text or a tooltip, through a custom script, or without the detail popup. <span class="pill n">✗</span> not possible in that bar, so you'd need a separate program. Based on each project's documented modules; not tested.</p>
+  <div class="table-wrap">
+  <table class="center">
+    <thead>
+      <tr>
+        <th style="width:26%;text-align:left">What your config does</th>
+        <th>Waybar</th><th>Ironbar</th><th>Ashell</th><th>Wayle</th><th>nwg-panel</th><th>AGS / Ignis / Fabric</th><th>Eww</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="group"><th colspan="8" style="text-align:left">Windows and workspaces</th></tr>
+      <tr><th style="text-align:left">Workspaces per output</th><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span><small>partial Niri</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span><small>no Niri</small></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Niri column dots (scroll position)</th><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill y">✓</span><small>socket code</small></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Focused window: icon and title</th><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Open-app icons, with a right-click menu of each app's windows</th><td><span class="pill p">◐</span><small>wlr/taskbar, no window menu</small></td><td><span class="pill y">✓</span><small>launcher</small></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Urgent windows on any workspace</th><td><span class="pill p">◐</span><small>workspace highlight</small></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+
+      <tr class="group"><th colspan="8" style="text-align:left">System controls</th></tr>
+      <tr><th style="text-align:left">Volume and mic: scroll, mute, mixer popup</th><td><span class="pill p">◐</span><small>inline slider, no mixer</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Wi-Fi/network menu with details</th><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span><small>basic</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Bluetooth device menu</th><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span><small>basic</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">External monitor brightness (DDC/CI) with a slider</th><td><span class="pill p">◐</span><small>backlight is laptop-only</small></td><td><span class="pill p">◐</span><small>backlight only</small></td><td><span class="pill p">◐</span><small>sysfs only</small></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span><small>call ddcutil</small></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Battery, power profile cycling, stay awake</th><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Quick settings panel of toggles and sliders</th><td><span class="pill n">✗</span></td><td><span class="pill p">◐</span><small>per-module popups</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span><small>dashboard</small></td><td><span class="pill y">✓</span><small>controls</small></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Tray with menus in the bar's style</th><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td></tr>
+
+      <tr class="group"><th colspan="8" style="text-align:left">Information</th></tr>
+      <tr><th style="text-align:left">Music with art and a player picker</th><td><span class="pill p">◐</span><small>text</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Clock with a calendar popup</th><td><span class="pill p">◐</span><small>tooltip</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td></tr>
+      <tr><th style="text-align:left">Weather with an hourly forecast</th><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill p">◐</span><small>script</small></td><td><span class="pill y">✓</span><small>tempo</small></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">System stats with per-core detail and sparklines</th><td><span class="pill p">◐</span><small>graphs, no detail</small></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Your services (GitHub, Home Assistant, blocky, Pi, stocks, appliances), each with a detail popup</th><td><span class="pill p">◐</span><small>text + tooltip</small></td><td><span class="pill p">◐</span><small>custom module + popup, data by script</small></td><td><span class="pill p">◐</span><small>text only, no popup</small></td><td><span class="pill p">◐</span><small>text only</small></td><td><span class="pill p">◐</span><small>text only</small></td><td><span class="pill y">✓</span><small>in-process HTTP</small></td><td><span class="pill p">◐</span></td></tr>
+
+      <tr class="group"><th colspan="8" style="text-align:left">Shell features</th></tr>
+      <tr><th style="text-align:left">Notification server, toasts, history and bell</th><td><span class="pill n">✗</span><small>needs SwayNC/mako</small></td><td><span class="pill p">◐</span><small>bell through SwayNC</small></td><td><span class="pill y">✓</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span></td><td><span class="pill y">✓</span></td><td><span class="pill n">✗</span></td></tr>
+      <tr><th style="text-align:left">Clipboard history with type-to-filter</th><td><span class="pill n">✗</span><small>launch fuzzel/rofi</small></td><td><span class="pill p">◐</span><small>list, no filter</small></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Screenshot menu, power menu</th><td><span class="pill p">◐</span><small>GtkBuilder menu</small></td><td><span class="pill p">◐</span><small>menu module</small></td><td><span class="pill p">◐</span><small>power only</small></td><td><span class="pill p">◐</span><small>power only</small></td><td><span class="pill p">◐</span><small>power only</small></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr><th style="text-align:left">Lock screen, idle dim/lock, polkit prompt</th><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill n">✗</span></td><td><span class="pill p">◐</span><small>own code</small></td><td><span class="pill n">✗</span></td></tr>
+      <tr><th style="text-align:left">Live theme and palette switching from quick settings</th><td><span class="pill p">◐</span><small>swap CSS + reload</small></td><td><span class="pill p">◐</span><small>CSS hot reload</small></td><td><span class="pill p">◐</span><small>edit palette</small></td><td><span class="pill y">✓</span><small>theme picker</small></td><td><span class="pill p">◐</span></td><td><span class="pill y">✓</span></td><td><span class="pill p">◐</span></td></tr>
+      <tr style="background:var(--head)"><th style="text-align:left">Fully built in (of 22)</th><td><b>4</b></td><td><b>7</b></td><td><b>12</b></td><td><b>13</b></td><td><b>6</b></td><td><b>21</b></td><td><b>2</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout">
+    <strong>What this means</strong>
+    <ul>
+      <li><b>No ready-made bar gets close.</b> Wayle (13 of 22) and Ashell (12) cover the standard modules best, but neither can show your own services in a detail popup, and neither has your clipboard filter, lock screen or polkit prompt.</li>
+      <li><b>Ironbar is the closest for custom widgets.</b> Its custom modules can open popups built from widgets declared in config, but the data still has to come from scripts.</li>
+      <li><b>With any ready-made bar you'd add separate programs:</b> hyprlock or swaylock, hypridle or swayidle, a polkit agent, SwayNC or mako, and fuzzel/rofi with cliphist. Your Quickshell config replaces all of these.</li>
+      <li><b>Frameworks can replicate everything,</b> but that means rewriting about 100 QML files in TypeScript or Python. AGS/Astal would need your Niri socket code ported. Ignis and Fabric have Niri services built in.</li>
+    </ul>
+  </div>
+
+  <!-- ================= 5. READY-MADE BARS ================= -->
+  <h2 id="bars">5. Ready-made bars</h2>
+  <p class="sub">Install one, edit a config file, and you're done. Every profile has the same fields, so you can compare them directly.</p>
+  <div class="profiles">
+
+    <article class="card" id="p-waybar">
+      <header><h3>Waybar</h3><span><span class="pill y">Excellent health</span> <span class="pill p">Limited dropdowns</span></span></header>
+      <div class="tagline">The de-facto standard Wayland bar · C++ / GTK3 · MIT · ★ 12.2k</div>
+      <div class="links"><a href="https://github.com/Alexays/Waybar">Repo</a><a href="https://github.com/Alexays/Waybar/wiki">Wiki</a><a href="https://github.com/Alexays/Waybar/wiki/Module:-Custom">Custom modules</a><a href="https://github.com/Alexays/Waybar/wiki/Examples">Examples</a></div>
+      <dl class="facts">
+        <dt>Config &amp; theming</dt><dd>JSONC plus a GTK3 CSS stylesheet with module IDs and state classes (<code>#battery.warning</code>). No theme system; use matugen or pywal templates for wallpaper colors.</dd>
+        <dt>Modules</dt><dd>Very broad: workspaces, taskbar, audio, network, Bluetooth, battery, backlight, MPRIS, tray, clock, CPU/memory/temperature, idle inhibitor, privacy</dd>
+        <dt>Dropdowns</dt><dd>Only tray menus, group drawers and per-module GtkBuilder <code>menu</code>s. No rich panels.</dd>
+        <dt>Custom data</dt><dd>Subprocess: <code>custom/*</code> runs <code>sh -c</code> on an <code>interval</code> or continuously reads stdout; <code>signal: N</code> refreshes on <code>SIGRTMIN+N</code>. A C <code>cffi</code> plugin is the only in-process option.</dd>
+        <dt>Internals</dt><dd>One worker thread per module; libpulse, netlink, sysfs and D-Bus; CPU rendering. Reload with <code>SIGUSR2</code>.</dd>
+        <dt>Compositors</dt><dd><span class="pill y">Niri</span> <span class="pill y">Hyprland</span> <span class="pill y">Sway</span> <span class="pill p">River</span> <small>(river/* modules work only with river-classic)</small></dd>
+        <dt>Resources</dt><dd><b>32 MB</b> PSS / 75 MB RSS, 0.4% CPU idle (measured, default config)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill y">Official</span> <code>waybar</code> 0.16.0, the latest</dd>
+        <dt>Health</dt><dd>Started Aug 2018 (8.3 years). 778 contributors, 178 active in the last year; 338 commits in 90 days. Released 0.16.0 on 5 Nov 2026. 768 open issues and PRs.</dd>
+        <dt>AI use</dt><dd><span class="pill y">Light</span> 35 of 1,324 commits in 12 months (2.6%); no written policy</dd>
+      </dl>
+      <div class="verdict">Rock-solid and the lightest option, but it fails the "rich dropdowns" requirement.</div>
+    </article>
+
+    <article class="card" id="p-ironbar">
+      <header><h3>Ironbar</h3><span><span class="pill y">Good health</span> <span class="pill p">Partial Niri</span></span></header>
+      <div class="tagline">A highly customizable GTK4 bar · Rust · MIT · ★ 1.5k</div>
+      <div class="links"><a href="https://github.com/JakeStanger/ironbar">Repo</a><a href="https://ironb.ar">Website</a><a href="https://github.com/JakeStanger/ironbar/wiki/configuration-guide">Config guide</a><a href="https://github.com/JakeStanger/ironbar/wiki/styling-guide">Styling guide</a></div>
+      <dl class="facts">
+        <dt>Config &amp; theming</dt><dd>TOML, YAML, JSON or Corn, plus GTK4 CSS, all hot-reloaded. Per-module <code>name</code>/<code>class</code> hooks; popups can be styled.</dd>
+        <dt>Modules</dt><dd>Workspaces, focused, launcher/taskbar, tray, volume, network, battery, music, clipboard, notifications (through SwayNC), sys-info</dd>
+        <dt>Dropdowns</dt><dd>Real popups on clock, music, clipboard, volume and custom modules. Network and Bluetooth popups are basic.</dd>
+        <dt>Custom data</dt><dd>Mostly subprocess: scripts run through <code>sh -c</code> in <b>poll</b> (default every 5 s), <b>watch</b> (streaming) or <b>oneshot</b> mode. In-process options: a Lua API (marked unstable) and ironvars pushed over IPC.</dd>
+        <dt>Internals</dt><dd>A tokio thread pool plus GTK4 (GPU rendering); zbus, libpulse and compositor IPC. Binds the fewest standard Wayland protocols of the bars: no ext-workspace, idle or blur.</dd>
+        <dt>Compositors</dt><dd><span class="pill p">Niri (partial)</span> <span class="pill y">Hyprland</span> <span class="pill y">Sway</span> <span class="pill p">River</span></dd>
+        <dt>Resources</dt><dd>Expected between Waybar and Quickshell (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill n">None</span> The deluxe-cube COPR is empty, so use <code>cargo install ironbar</code></dd>
+        <dt>Health</dt><dd>Started Aug 2022 (4.3 years). 97 contributors, 42 active; 220 commits in 90 days. Released v0.19.1 on 20 Sep 2026. One lead maintainer.</dd>
+        <dt>AI use</dt><dd><span class="pill y">Light</span> 9 of 617 (1.5%). Its <a href="https://github.com/JakeStanger/ironbar/blob/master/CONTRIBUTING.md">policy</a> discourages AI assistance and rejects fully vibe-coded PRs.</dd>
+      </dl>
+      <div class="verdict">The most customizable bar-only option, but its Niri support and built-in features lag; you already hit these gaps.</div>
+    </article>
+
+    <article class="card" id="p-ashell">
+      <header><h3>Ashell</h3><span><span class="pill y">Excellent health</span> <span class="pill y">Rich dropdowns</span></span></header>
+      <div class="tagline">A ready-to-go bar with a settings panel · Rust / Iced · GPL-3.0 · ★ 1.2k</div>
+      <div class="links"><a href="https://github.com/MalpenZibo/ashell">Repo</a><a href="https://malpenzibo.github.io/ashell/docs/intro">Docs</a><a href="https://malpenzibo.github.io/ashell/docs/configuration">Configuration</a><a href="https://malpenzibo.github.io/ashell/docs/compositor-support">Compositor support</a></div>
+      <dl class="facts">
+        <dt>Config &amp; theming</dt><dd>TOML with hot reload. <b>No CSS</b>: an <code>[appearance]</code> palette (weak/strong variants generated automatically), opacity and bar style; the docs include ready-made palettes. Changing the font needs a restart.</dd>
+        <dt>Modules</dt><dd>Workspaces, window title, tray, clock, media, system info, keyboard layout/submap, OS updates, privacy, notifications</dd>
+        <dt>Dropdowns</dt><dd>A polished settings panel (audio, network, Bluetooth, VPN, power, quick actions), tray menus and an updates panel</dd>
+        <dt>Custom data</dt><dd>Subprocess only, and only <code>listen_cmd</code>: one long-running process that prints JSON. There's <b>no polling mode</b>, so to poll you write a <code>while sleep</code> loop.</dd>
+        <dt>Internals</dt><dd>Iced's Elm architecture on tokio; libpulse on its own thread; zbus, rfkill, PipeWire and inotify; wgpu GPU rendering</dd>
+        <dt>Compositors</dt><dd><span class="pill y">Niri</span> <span class="pill y">Hyprland</span> <span class="pill p">Sway (generic: no keyboard layout or modes)</span> <span class="pill p">River (window title only)</span></dd>
+        <dt>Resources</dt><dd><b>100–300 MB RSS</b>, according to its <a href="https://malpenzibo.github.io/ashell/dev-guide/architecture/known-limitations.html">known limitations</a>: the heap is only ~3.5 MB, and the rest is fonts and wgpu shaders. Usage grows with high-refresh and multiple monitors.</dd>
+        <dt>Fedora 45</dt><dd><span class="pill p">COPR</span> <a href="https://copr.fedorainfracloud.org/coprs/marek12306/ashell/">marek12306/ashell</a> has 0.12.1 but is built only for F43/F44; <a href="https://copr.fedorainfracloud.org/coprs/killcrb/ashell/">killcrb/ashell</a> has an F45 build of 0.11.0</dd>
+        <dt>Health</dt><dd>Started Oct 2023 (3.1 years). 80 contributors, 58 active; <b>570 commits in 90 days</b>, the most active here. Released 0.12.1 on 16 Nov 2026. 50 open.</dd>
+        <dt>AI use</dt><dd><span class="pill y">Light</span> 10 of 1,772 (0.6%). The repo ships <code>CLAUDE.md</code> and <code>AGENTS.md</code>; its <a href="https://github.com/MalpenZibo/ashell/blob/main/docs/src/contributing/ai-assisted-contributions.md">policy</a> accepts AI-assisted work</dd>
+      </dl>
+      <div class="verdict">The best ready-made bar for Niri + Hyprland, if you can live without CSS and with heavier memory use.</div>
+    </article>
+
+    <article class="card" id="p-wayle">
+      <header><h3>Wayle</h3><span><span class="pill p">Moderate health</span> <span class="pill p">Full shell</span></span></header>
+      <div class="tagline">HyprPanel's Rust successor · Rust / GTK4 / Relm4 · MIT · ★ 1.0k</div>
+      <div class="links"><a href="https://github.com/wayle-rs/wayle">Repo</a><a href="https://wayle.app">Website</a><a href="https://wayle.app/guide/getting-started">Getting started</a><a href="https://wayle.app/guide/custom-modules">Custom modules</a><a href="https://wayle.app/guide/themes">Themes</a></div>
+      <dl class="facts">
+        <dt>Config &amp; theming</dt><dd>TOML with live reload, plus a settings GUI and a CLI. Built-in themes, TOML palette files and a built-in <b>matugen</b> provider for wallpaper colors.</dd>
+        <dt>Scope</dt><dd>A full shell: bar, notifications, OSD and wallpaper</dd>
+        <dt>Dropdowns</dt><dd>Rich: a dropdown for every module</dd>
+        <dt>Custom data</dt><dd>Subprocess only: <code>sh -c</code> in <b>poll</b> (every <code>interval-ms</code>) or <b>watch</b> mode with a restart policy. JSON output becomes template variables.</dd>
+        <dt>Internals</dt><dd>A separate <a href="https://github.com/wayle-rs/wayle-services">wayle-services</a> crate set (libpulse, NetworkManager, BlueZ, UPower, MPRIS, compositor IPC). Doesn't use the standard workspace or window protocols.</dd>
+        <dt>Compositors</dt><dd><span class="pill y">Niri</span> <span class="pill y">Hyprland</span> <span class="pill p">Sway (planned)</span> <span class="pill p">River</span></dd>
+        <dt>Resources</dt><dd>Expected at Quickshell's level or above (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill n">None</span> Build it with cargo</dd>
+        <dt>Health</dt><dd>Started Jun 2025 (1.5 years). 25 contributors; 355 commits in the year but <b>only 2 in the last 90 days</b>. Released v0.7.1 on 2 Nov 2026. 189 open.</dd>
+        <dt>AI use</dt><dd><span class="pill y">None found</span> 0 of 355</dd>
+      </dl>
+      <div class="verdict">The richest ready-made option, but it's a whole shell like Noctalia, and it's young.</div>
+    </article>
+
+    <article class="card" id="p-nwg">
+      <header><h3>nwg-panel</h3><span><span class="pill y">Good health</span> <span class="pill n">Heavy AI use</span></span></header>
+      <div class="tagline">A panel configured entirely in a GUI · Python / GTK3 · MIT · ★ 783</div>
+      <div class="links"><a href="https://github.com/nwg-piotr/nwg-panel">Repo</a><a href="https://github.com/nwg-piotr/nwg-panel/wiki">Wiki</a><a href="https://github.com/nwg-piotr/nwg-panel/wiki/modules:-Executor">Executor module</a></div>
+      <dl class="facts">
+        <dt>Config &amp; theming</dt><dd>A GUI configurator (stored as JSON) plus a GTK3 CSS file per panel</dd>
+        <dt>Modules</dt><dd>About a dozen on purpose: taskbar, workspaces, controls, clock, tray, keyboard layout, start menu, playerctl</dd>
+        <dt>Dropdowns</dt><dd>A controls popup with sliders and per-app volume, a calendar and a custom dropdown menu</dd>
+        <dt>Custom data</dt><dd>Subprocess only: executors run a script on a thread every <code>interval</code>. Built-ins also shell out, e.g. per-app sliders re-run <code>pactl</code> every 500 ms while open.</dd>
+        <dt>Compositors</dt><dd><span class="pill p">Niri (taskbar only)</span> <span class="pill y">Hyprland</span> <span class="pill y">Sway</span> <span class="pill p">River</span></dd>
+        <dt>Resources</dt><dd>Expected in the Python tier: tens of MB before any widget, plus CLI subprocesses</dd>
+        <dt>Fedora 45</dt><dd><span class="pill n">Dropped</span> The last official build was 0.10.5 in F44 (upstream is 0.12.4); install with pipx</dd>
+        <dt>Health</dt><dd>Started Jan 2021 (5.9 years). 42 contributors, 7 active; 241 commits in 90 days. Released v0.12.4 on 5 Nov 2026. 21 open.</dd>
+        <dt>AI use</dt><dd><span class="pill n">Heavy</span> <b>114 of 262 (44%)</b> commits carry a Claude co-author trailer, mostly from one contributor in Oct–Nov 2026</dd>
+      </dl>
+      <div class="verdict">Practical and low-effort, but it looks dated, has weak Niri support, and its recent work is largely AI-written.</div>
+    </article>
+
+    <article class="card" id="p-sfwbar">
+      <header><h3>sfwbar</h3><span><span class="pill p">Moderate health</span> <span class="pill y">Standard protocols</span></span></header>
+      <div class="tagline">A scriptable taskbar for stacking-style desktops · C / GTK3 · GPL-3.0 · ★ 445</div>
+      <div class="links"><a href="https://github.com/LBCrion/sfwbar">Repo</a><a href="https://github.com/LBCrion/sfwbar/blob/main/doc/sfwbar.rst">Config reference</a></div>
+      <dl class="facts">
+        <dt>Config &amp; theming</dt><dd>Its own config language (expressions, triggers, includes) plus GTK3 CSS; ships sample themes (t2, wbar, w10)</dd>
+        <dt>Modules</dt><dd>Taskbar, pager, tray, network/Wi-Fi, battery, volume, start menu</dd>
+        <dt>Dropdowns</dt><dd>Popups, menus and a start menu</dd>
+        <dt>Custom data</dt><dd>Partly in-process: <b>File</b> scanners read <code>/proc</code> and <code>/sys</code> directly. <b>Exec</b> and <b>Client</b> scanners use subprocesses or sockets.</dd>
+        <dt>Internals</dt><dd>Single-threaded; loadable C modules. Uses the standard workspace, window-list, capture and blur protocols, so it needs no per-compositor code.</dd>
+        <dt>Compositors</dt><dd><span class="pill y">Niri</span> <span class="pill y">Hyprland</span> <span class="pill y">Sway</span> <span class="pill p">River (no pager)</span></dd>
+        <dt>Resources</dt><dd>Expected at Waybar's level, the lightest (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill p">Official, behind</span> 1.0~beta16.1 (upstream is beta17)</dd>
+        <dt>Health</dt><dd>Started Dec 2020 (5.9 years). 31 contributors, 8 active; 57 commits in 90 days. Released beta17 on 18 Mar 2026. One maintainer.</dd>
+        <dt>AI use</dt><dd><span class="pill y">None found</span> 0 of 297</dd>
+      </dl>
+      <div class="verdict">Niche and powerful; it suits stacking desktops more than tiling ones.</div>
+    </article>
+
+    <article class="card" id="p-hyprpanel">
+      <header><h3>HyprPanel</h3><span class="pill n">Archived</span></header>
+      <div class="tagline">A Hyprland panel built on AGS/Astal · TypeScript · MIT · ★ 2.2k</div>
+      <div class="links"><a href="https://github.com/Jas-SinghFSU/HyprPanel">Repo</a><a href="https://github.com/Jas-SinghFSU/HyprPanel/issues/1193">Archive notice</a></div>
+      <dl class="facts">
+        <dt>Status</dt><dd>Maintenance only since Apr 2026; development moved to Wayle. Started Jun 2024.</dd>
+        <dt>Compositors</dt><dd><span class="pill n">Niri</span> <span class="pill y">Hyprland</span> <span class="pill n">Sway</span> <span class="pill n">River</span></dd>
+      </dl>
+      <div class="verdict">Skip it; use Wayle instead.</div>
+    </article>
+  </div>
+
+  <!-- ================= 5. FRAMEWORKS ================= -->
+  <h2 id="frameworks">6. Frameworks (build your own)</h2>
+  <p class="sub">Toolkits for writing your own bar and widgets. They're as invasive as you make them. "Compositors" shows built-in support, before you write any code.</p>
+  <div class="profiles">
+
+    <article class="card" id="p-quickshell" style="border-left:4px solid var(--good)">
+      <header><h3>Quickshell</h3><span><span class="pill y">Good health</span> <span class="pill y">You use it</span></span></header>
+      <div class="tagline">A QtQuick toolkit for bars, widgets and lock screens · C++ / Qt 6 / QML · LGPL-3.0 · ★ 3.3k</div>
+      <div class="links"><a href="https://quickshell.org">Website</a><a href="https://quickshell.org/docs/v0.3.2/guide/install-setup">Docs</a><a href="https://quickshell.org/docs/v0.3.2/types">Type reference</a><a href="https://git.outfoxxed.me/quickshell/quickshell">Upstream git</a><a href="https://github.com/quickshell-mirror/quickshell">GitHub mirror</a></div>
+      <dl class="facts">
+        <dt>Language &amp; theming</dt><dd>QML with JavaScript. No CSS: styling is QML properties, usually kept in a singleton theme object; wallpaper colors by loading matugen JSON with <code>FileView</code></dd>
+        <dt>Built-in services</dt><dd>PipeWire, MPRIS, UPower, tray, notifications, Bluetooth, networking, Hyprland, i3/Sway, greetd, polkit</dd>
+        <dt>Dropdowns</dt><dd>First-class: <code>PopupWindow</code>, <code>PanelWindow</code>, anchors, animations</dd>
+        <dt>Custom data</dt><dd><b>In-process</b>: <code>FileView</code> (inotify), <code>Socket</code>, <code>Timer</code>, <code>XMLHttpRequest</code>. <code>Process</code> is available but optional. Push input through <code>IpcHandler</code> (<code>qs ipc call</code>).</dd>
+        <dt>Internals</dt><dd>One QML engine; GPU scene graph. Binds the most Wayland protocols here, including session lock, capture, blur and Hyprland's own.</dd>
+        <dt>Compositors</dt><dd><span class="pill p">Niri (DIY through Socket, as your config does)</span> <span class="pill y">Hyprland</span> <span class="pill y">Sway (<code>Quickshell.I3</code>)</span> <span class="pill p">River</span></dd>
+        <dt>Resources</dt><dd><b>64 MB</b> PSS for a one-clock bar; <b>135 MB</b> for your config headless and 166 MB live on Niri; under 1% CPU (all measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill p">Official, old</span> 0.2.1 snapshot from Feb 2026 · <span class="pill y">COPR</span> <a href="https://copr.fedorainfracloud.org/coprs/lionheartp/Hyprland/">lionheartp/Hyprland</a> 0.3.2, the one you have installed</dd>
+        <dt>Health</dt><dd>Started Jan 2024 (2.9 years). 46 contributors, 30 active; 23 commits in 90 days, with a regular release cadence. Released v0.3.2 on 8 Oct 2026. The API is pre-1.0.</dd>
+        <dt>AI use</dt><dd><span class="pill y">None found</span> 0 of 168. Its <a href="https://git.outfoxxed.me/quickshell/quickshell/src/branch/master/CONTRIBUTING.md">contributing rules</a> say change descriptions must not be AI-written.</dd>
+      </dl>
+      <div class="pc"><div><b>Built on it</b><ul><li><a href="https://github.com/noctalia-dev/noctalia-shell">Noctalia</a>, <a href="https://github.com/AvengeMedia/DankMaterialShell">DMS</a></li><li><a href="https://github.com/caelestia-dots/shell">Caelestia</a>, <a href="https://github.com/end-4/dots-hyprland">end-4</a></li></ul></div><div><b>Watch out for</b><ul><li>Breaking API changes before 1.0</li><li>No clipboard protocol (you use <code>cliphist</code>)</li></ul></div></div>
+      <div class="verdict">The most capable framework, and the best fit for someone who already has a working config.</div>
+    </article>
+
+    <article class="card" id="p-ags">
+      <header><h3>AGS / Astal</h3><span><span class="pill y">Good health</span> <span class="pill p">Niri DIY</span></span></header>
+      <div class="tagline">Astal: compiled service libraries. AGS: the TypeScript/JSX CLI on top · GTK3/4 · GPL-3.0 / LGPL-2.1 · ★ 3.1k / 1.0k</div>
+      <div class="links"><a href="https://github.com/Aylur/ags">AGS repo</a><a href="https://aylur.github.io/ags/">AGS docs</a><a href="https://github.com/Aylur/astal">Astal repo</a><a href="https://astal.dev">Astal docs</a></div>
+      <dl class="facts">
+        <dt>Language &amp; theming</dt><dd>TypeScript/JSX (Gnim) in GJS; GTK CSS/SCSS. Astal's libraries can also be used from Lua, Python and Vala.</dd>
+        <dt>Built-in services</dt><dd>Astal: WirePlumber, NetworkManager, Bluetooth, battery, MPRIS, notifd, tray, Hyprland, River, Workspace (ext-workspace), apps, power profiles, cava</dd>
+        <dt>Dropdowns</dt><dd>Yes: windows, popovers, layer-shell</dd>
+        <dt>Custom data</dt><dd><b>In-process</b>: <code>createPoll</code> with a JS function, <code>monitorFile</code>, <code>fetch</code>, Gio D-Bus and sockets. Subprocess helpers are optional.</dd>
+        <dt>Compositors</dt><dd><span class="pill p">Niri (workspaces only; windows need socket code)</span> <span class="pill y">Hyprland</span> <span class="pill p">Sway (workspaces only)</span> <span class="pill p">River (classic only)</span></dd>
+        <dt>Resources</dt><dd>Expected at Quickshell-minimal's level or above, because of the SpiderMonkey JS engine (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill y">Terra</span> <code>ags</code> 3.1.2 and <code>astal-*</code> libs. <b>Careful:</b> Fedora's own <code>ags</code> is <em>Adventure Game Studio</em>, so install with <code>dnf install ags-3.1.2</code>.</dd>
+        <dt>Health</dt><dd>AGS started Jun 2023; its main branch has been quiet since April and work happens on the <code>v3</code> branch. Astal started May 2024: 59 contributors, 93 commits in 90 days. Three breaking rewrites so far.</dd>
+        <dt>AI use</dt><dd><span class="pill y">Minimal</span> 1 of 171 in Astal; none in AGS</dd>
+      </dl>
+      <div class="verdict">A strong choice if you prefer TypeScript to QML; on Niri you'd write the same socket code you have now.</div>
+    </article>
+
+    <article class="card" id="p-ignis">
+      <header><h3>Ignis</h3><span><span class="pill p">In transition</span> <span class="pill y">Native Niri</span></span></header>
+      <div class="tagline">A batteries-included Python shell framework · Python / GTK4 · LGPL-2.1 · ★ 695</div>
+      <div class="links"><a href="https://github.com/ignis-sh/ignis">Repo</a><a href="https://ignis-sh.github.io/ignis/">Docs</a></div>
+      <dl class="facts">
+        <dt>Language &amp; theming</dt><dd>Python; CSS or SCSS (with a built-in Sass helper) applied at runtime</dd>
+        <dt>Built-in services</dt><dd>Applications, audio, backlight, Bluetooth, fetch, Hyprland, MPRIS, network, <b>Niri</b>, notifications, power profiles, recorder, tray, systemd, UPower, wallpaper</dd>
+        <dt>Custom data</dt><dd><b>In-process</b>: <code>Utils.Poll</code> with a Python callback, <code>FileMonitor</code>, sockets and threads; <code>exec_sh</code> is optional</dd>
+        <dt>Compositors</dt><dd><span class="pill y">Niri</span> <span class="pill y">Hyprland</span> <span class="pill p">Sway</span> <span class="pill p">River</span></dd>
+        <dt>Resources</dt><dd>Expected in the Python tier (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill y">Terra</span> <code>python3-ignis</code> 0.6.0, the latest</dd>
+        <dt>Health</dt><dd>Started Jul 2024 (2.3 years). 30 contributors. Main has been quiet since Aug 2026 while a <b>Rust rewrite</b> happens on other branches. Released v0.6.0 on 1 Aug 2026.</dd>
+        <dt>AI use</dt><dd><span class="pill y">None found</span></dd>
+      </dl>
+      <div class="verdict">The best Python option for Niri + Hyprland, but expect changes from the Rust rewrite.</div>
+    </article>
+
+    <article class="card" id="p-fabric">
+      <header><h3>Fabric</h3><span><span class="pill p">Pre-alpha</span> <span class="pill y">Native Niri</span></span></header>
+      <div class="tagline">Desktop widgets in plain Python · Python / GTK3 · AGPL-3.0 · ★ 1.4k</div>
+      <div class="links"><a href="https://github.com/Fabric-Development/fabric">Repo</a><a href="https://wiki.ffpy.org">Wiki</a></div>
+      <dl class="facts">
+        <dt>Language &amp; theming</dt><dd>Python; GTK3 CSS applied at runtime. Works on X11 too.</dd>
+        <dt>Built-in services</dt><dd>Audio, Bluetooth, Hyprland, i3/Sway, Niri, notifications, power profiles, tray, plus any Python library</dd>
+        <dt>Custom data</dt><dd><b>In-process</b>: <code>Fabricator</code> with a Python callable or generator; shell commands are optional</dd>
+        <dt>Rendering</dt><dd><b>CPU only.</b> GTK3 has no GPU renderer: widgets are drawn with Cairo into shared-memory buffers and handed to the compositor. That's fine for a bar. It only hurts with many animations, large frequently redrawn surfaces, or high-resolution and high-refresh displays. The upside is no GPU context, so less memory than a GPU toolkit.</dd>
+        <dt>Compositors</dt><dd><span class="pill y">Niri</span> <span class="pill y">Hyprland</span> <span class="pill y">Sway</span> <span class="pill p">River</span></dd>
+        <dt>Resources</dt><dd>Expected in the Python tier (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill n">None</span> Install with pip. Fedora's <code>python3-fabric</code> is an unrelated SSH library.</dd>
+        <dt>Health</dt><dd>Started Jan 2024 (2.9 years). 33 contributors, 8 commits in 90 days; labelled pre-alpha. Example shell: <a href="https://github.com/Axenide/Ax-Shell">Ax-Shell</a>.</dd>
+        <dt>AI use</dt><dd><span class="pill y">None found</span></dd>
+      </dl>
+      <div class="verdict">Nice to work with and covers all three compositors, but it's young and AGPL-licensed.</div>
+    </article>
+
+    <article class="card" id="p-eww">
+      <header><h3>Eww</h3><span><span class="pill n">Low health</span> <span class="pill n">Scripts only</span></span></header>
+      <div class="tagline">ElKowar's Wacky Widgets · Rust / GTK3 · yuck config · MIT · ★ 12.8k</div>
+      <div class="links"><a href="https://github.com/elkowar/eww">Repo</a><a href="https://elkowar.github.io/eww">Docs</a><a href="https://elkowar.github.io/eww/configuration.html">Configuration</a></div>
+      <dl class="facts">
+        <dt>Language &amp; theming</dt><dd>Yuck (Lisp-like) plus SCSS, hot-reloaded. Works on X11 too.</dd>
+        <dt>Built-in services</dt><dd>Only "magic" variables (CPU, RAM, disk, battery, network, temperatures, time); no D-Bus services</dd>
+        <dt>Dropdowns</dt><dd>Separate windows that you open and close with <code>eww open</code></dd>
+        <dt>Custom data</dt><dd>Subprocess only: <code>defpoll</code> forks a shell on every tick; <code>deflisten</code> streams from a long-running process</dd>
+        <dt>Compositors</dt><dd><span class="pill p">Everything through your own scripts</span> (<code>niri msg</code>, <code>hyprctl</code>, <code>swaymsg</code>)</dd>
+        <dt>Resources</dt><dd>A small daemon, but the CPU cost lives in the scripts it forks (not measured)</dd>
+        <dt>Fedora 45</dt><dd><span class="pill y">Terra</span> git snapshot from 17 Jul 2026</dd>
+        <dt>Health</dt><dd>Started Sep 2020 (6.2 years). 112 contributors, but only 3 commits in 12 months. Last release v0.6.0 on 21 Apr 2024.</dd>
+        <dt>AI use</dt><dd><span class="pill y">None found</span></dd>
+      </dl>
+      <div class="verdict">Fine for small widgets, but awkward and stale for a rich bar.</div>
+    </article>
+  </div>
+
+  <!-- ================= 6. BACKGROUND ================= -->
+  <h2 id="background">7. Background</h2>
+  <p class="sub">Short explanations of the terms used in the tables above.</p>
+
+  <div class="callout" id="bg-dropdowns">
+    <strong>Limited vs rich dropdowns</strong>
+    A <em>limited</em> dropdown is a menu: a list of text items that each run a command and close (tray menus, Waybar's <code>menu</code>), a drawer that expands more modules inline, or a read-only tooltip. A <em>rich</em> dropdown is a panel of live, interactive controls that stays open while you use it:
+    <ul>
+      <li><b>Controls:</b> volume and brightness sliders, toggles for Wi-Fi, Bluetooth or do-not-disturb</li>
+      <li><b>Live lists:</b> Wi-Fi networks you click to connect to, Bluetooth devices, audio outputs, notifications, clipboard history</li>
+      <li><b>Visual content:</b> album art with a progress bar, calendars, graphs, images</li>
+      <li><b>Input and navigation:</b> filter boxes, keyboard navigation, sub-views (tapping Wi-Fi opens the network list)</li>
+    </ul>
+    Your quick settings, Wi-Fi, music and clipboard-history popups (with type-to-filter) are rich dropdowns. Among ready-made bars, Ashell's settings panel and Wayle's per-module dropdowns come closest. Ironbar's popups are rich for clock, music and clipboard but basic for network and Bluetooth.
+  </div>
+
+  <div class="callout" id="bg-first-class">
+    <strong>Why Quickshell's dropdowns are "first-class"</strong>
+    Popups are core building blocks in Quickshell, not an add-on. You declare a dropdown the same way as the bar, with the same capabilities:
+    <ul>
+      <li><b>Real window types:</b> <code>PopupWindow</code> creates a Wayland <code>xdg_popup</code> attached to the bar, and <code>PanelWindow</code> creates layer-shell panels and overlays. Both are QML objects declared next to your bar.</li>
+      <li><b>Built-in positioning:</b> <code>PopupAnchor</code> attaches a popup to any item, with edge, gravity and margin settings, and <code>adjustment</code> rules that flip or slide it to stay on screen.</li>
+      <li><b>Anything inside:</b> plain Qt Quick (lists, sliders, text inputs, images, shaders, animations), GPU-rendered at the display's refresh rate. There's no fixed popup format.</li>
+      <li><b>Shared live state:</b> the popup runs in the same process and uses the same objects as the bar. A slider can bind straight to <code>Pipewire.defaultAudioSink.audio.volume</code> with no message passing.</li>
+      <li><b>Focus and dismissal:</b> <code>WlrLayershell.keyboardFocus</code> (none, on demand or exclusive), <code>xdg_popup</code> grabs that close on an outside click, <code>HyprlandFocusGrab</code> on Hyprland, and QML transitions for opening and closing.</li>
+    </ul>
+    <b>Compared with:</b> Waybar (GtkBuilder text menus), Ironbar (one popup container per module, with a fixed shape and behavior), Ashell (a settings panel hard-coded in Rust), Eww (separate windows opened and closed by scripts, sharing state through variables), and AGS/Astal (close to Quickshell through GTK popovers, but lists and animations take more work).
+    <br><b>The catch:</b> you build every dropdown yourself. Your config does this with <code>PanelWindow</code> overlays in <code>popups/</code>, using <code>PopupWindow</code> only for tooltips. Overlays are the usual approach on Niri, which has no focus-grab protocol: an overlay can catch outside clicks to close itself and can take keyboard focus for inputs like the clipboard filter.
+  </div>
+
+  <div class="callout" id="bg-data">
+    <strong>In-process vs subprocess data</strong>
+    Every project's <em>built-in</em> modules (audio, network, battery) fetch data inside the bar. The difference is in what <em>you</em> can add yourself:
+    <ul>
+      <li><b>In-process</b> (Quickshell, AGS/Astal, Ignis, Fabric): your code runs on the bar's own event loop, subscribing to D-Bus, inotify and sockets directly. It only wakes when something changes and keeps its state in memory. Your config does this with <code>Timer</code> (18 files), <code>FileView</code> (8) and <code>Socket</code> (2).</li>
+      <li><b>Poll subprocess</b> (Waybar, Ironbar, Wayle, nwg-panel, Eww): the bar forks <code>sh -c …</code> on every tick and parses its output. That costs a few milliseconds and a wakeup each time, which adds up with many fast intervals.</li>
+      <li><b>Watch/listen subprocess</b>: one long-running process streams lines. It's cheaper, but it's still a separate process to supervise. Ashell supports <em>only</em> this mode.</li>
+    </ul>
+  </div>
+
+  <div class="callout">
+    <strong>Rendering and memory</strong>
+    GTK3 bars (Waybar, Eww, Fabric, nwg-panel, sfwbar) draw with Cairo on the CPU, and that's why Waybar fits in ~30 MB. GPU toolkits start at ~60 MB or more because of the GPU context, shaders and fonts: Qt Quick (Quickshell), Iced/wgpu (Ashell) and GTK4's GSK (Ironbar, Wayle, Ignis), which uses Vulkan or OpenGL by default and falls back to Cairo only without a GPU. Each extra monitor or window adds more. Idle CPU stays under 1% for all of them unless you add many fast poll scripts.
+  </div>
+
+  <div class="callout">
+    <strong>Wayland protocols vs compositor IPC</strong>
+    A bar is a Wayland client. Standard protocols give it the basics on any compositor: drawing a panel (layer-shell), workspaces (<code>ext-workspace</code>), window lists (<code>foreign-toplevel</code>), lock, idle and blur. But there's no standard protocol for keyboard layout, modes, layouts or per-workspace window order, so every bar talks to each compositor's IPC socket for those. Tray, notifications, media, network and audio are D-Bus or PipeWire, not Wayland at all.
+  </div>
+
+  <!-- ================= 7. REFERENCE ================= -->
+  <h2 id="reference">8. Reference</h2>
+
+  <details>
+    <summary>Full Wayland protocol matrix (which project uses which protocol, and which compositor offers it)</summary>
+    <p class="sub">✓ means the project's source code binds the protocol (found by a source search on 2 Dec 2026). Toolkit-internal protocols (<code>xdg-shell</code>, fractional-scale, viewporter, cursor-shape) are left out. AGS gets all its Wayland support from Astal.</p>
+    <div class="table-wrap">
+    <table class="center">
+      <thead>
+        <tr>
+          <th style="width:18%;text-align:left">Protocol</th>
+          <th>Waybar</th><th>Ironbar</th><th>Ashell</th><th>Wayle</th><th>nwg</th><th>sfwbar</th><th>Quickshell</th><th>AGS / Astal</th><th>Eww</th><th>Fabric</th><th>Ignis</th>
+          <th style="background:var(--good-bg)">Niri</th><th style="background:var(--good-bg)">Hyprland</th><th style="background:var(--good-bg)">Sway</th><th style="background:var(--good-bg)">River</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th style="text-align:left">wlr-layer-shell<small>draw a panel at all</small></th><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓<small>WM must allow</small></td></tr>
+        <tr><th style="text-align:left">ext-workspace<small>standard workspaces</small></th><td>✓</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td><span class="pill n">No</span></td></tr>
+        <tr><th style="text-align:left">wlr-foreign-toplevel<small>taskbar: list, focus, close</small></th><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">ext-foreign-toplevel-list<small>read-only window list</small></th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">ext-session-lock<small>lock screen</small></th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">idle-inhibit<small>stay awake</small></th><td>✓</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">ext-idle-notify<small>react to idle</small></th><td>✓</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">wlr-screencopy<small>screen capture</small></th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">ext-image-copy-capture<small>standard capture, window thumbnails</small></th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td><span class="pill n">No</span></td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">ext-background-effect<small>blur</small></th><td>✓</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td><span class="pill n">No</span></td><td><span class="pill n">No</span></td></tr>
+        <tr><th style="text-align:left">wlr/ext-data-control<small>clipboard managers</small></th><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">xdg-activation<small>launched apps get focus</small></th><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><th style="text-align:left">hyprland-focus-grab / global-shortcuts / toplevel-export</th><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td><span class="pill n">No</span></td><td>✓</td><td><span class="pill n">No</span></td><td><span class="pill n">No</span></td></tr>
+        <tr><th style="text-align:left">river-status / dwl-ipc<small>river-classic tags, dwl</small></th><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓<small>river</small></td><td>·</td><td>·</td><td>·</td><td><span class="pill n">No</span></td><td><span class="pill n">No</span></td><td><span class="pill n">No</span></td><td><span class="pill n">No</span><small>0.4+ dropped it</small></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </details>
+
+  <details id="method">
+    <summary>Sources and method</summary>
+    <ul>
+      <li><b>Stars, licenses, contributors, commits, releases, age:</b> GitHub API on 2 Dec 2026, default branch only. "Active" means distinct commit authors in the last 12 months. Age is measured from the first commit.</li>
+      <li><b>AI use:</b> commits in the last 12 months with an AI co-author or "generated with" trailer. This only catches self-declared use, so "none found" isn't proof of none.</li>
+      <li><b>Fedora 45:</b> <code>dnf repoquery</code> against fedora, updates, Terra and your lionheartp/Hyprland COPR, plus Repology and the COPR API.</li>
+      <li><b>RAM/CPU:</b> each bar run for 15–20 s in a headless Sway session at 2560×1440, then sampled for 30 s idle. PSS from <code>/proc/&lt;pid&gt;/smaps_rollup</code>, including child processes. "Expected" values were not measured. Ashell's figure is from its <a href="https://malpenzibo.github.io/ashell/dev-guide/architecture/known-limitations.html">docs</a>.</li>
+      <li><b>Protocols:</b> found by searching each project's source code. Compositors: Niri 26.04 with <code>wayland-info</code> live; Sway 1.12 with <code>wayland-info</code> headless; Hyprland 0.57.2 from its source at <code>v0.57.2</code>; River from current source (<a href="https://codeberg.org/river/river">codeberg.org/river/river</a>).</li>
+      <li><b>Features and data models:</b> project READMEs, docs and source code. A few details are from general knowledge and weren't checked: Waybar's per-module threads and <code>cffi</code>, Eww's magic variables, and sfwbar's scanner types.</li>
+    </ul>
+  </details>
+
+  <footer>Generated 2 Dec 2026 for a Quickshell + Niri/Hyprland setup on Fedora 45.</footer>
+</main>
+<script>
+  // Link every plain-text mention of a project to its home page.
+  (() => {
+    const links = {
+      "Quickshell": "https://quickshell.org",
+      "Waybar": "https://github.com/Alexays/Waybar",
+      "Ironbar": "https://github.com/JakeStanger/ironbar",
+      "Ashell": "https://github.com/MalpenZibo/ashell",
+      "Wayle": "https://github.com/wayle-rs/wayle",
+      "HyprPanel": "https://github.com/Jas-SinghFSU/HyprPanel",
+      "nwg-panel": "https://github.com/nwg-piotr/nwg-panel",
+      "sfwbar": "https://github.com/LBCrion/sfwbar",
+      "AGS": "https://aylur.github.io/ags/",
+      "Astal": "https://astal.dev",
+      "Eww": "https://github.com/elkowar/eww",
+      "Fabric": "https://github.com/Fabric-Development/fabric",
+      "Ignis": "https://github.com/ignis-sh/ignis",
+      "Noctalia": "https://github.com/noctalia-dev/noctalia-shell",
+      "DMS": "https://github.com/AvengeMedia/DankMaterialShell",
+      "Caelestia": "https://github.com/caelestia-dots/shell",
+      "River": "https://codeberg.org/river/river",
+    };
+    const names = Object.keys(links).sort((a, b) => b.length - a.length);
+    const re = new RegExp(`(?<![\\w-])(${names.join("|")})(?![\\w-])`, "g");
+    const skip = new Set(["A", "CODE", "SCRIPT", "STYLE", "TITLE", "SUMMARY", "NAV"]);
+    const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        for (let el = node.parentElement; el; el = el.parentElement) {
+          if (skip.has(el.tagName) || el.classList.contains("pill")) return NodeFilter.FILTER_REJECT;
+        }
+        re.lastIndex = 0;
+        return re.test(node.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      for (const m of node.data.matchAll(re)) {
+        frag.append(node.data.slice(last, m.index));
+        const a = document.createElement("a");
+        a.href = links[m[1]];
+        a.textContent = m[1];
+        frag.append(a);
+        last = m.index + m[1].length;
+      }
+      frag.append(node.data.slice(last));
+      node.replaceWith(frag);
+    }
+  })();
+</script>
+</body>
+</html>
