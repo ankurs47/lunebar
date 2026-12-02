@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # New advisories can fail cargo deny without any code change.
+  schedule:
+    - cron: "0 6 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,9 +21,12 @@ env:
   APT_BUILD_DEPS: pkg-config libgtk-4-dev libgtk4-layer-shell-dev liblua5.4-dev libdbus-1-dev
   LUALS_VERSION: 3.19.2
 
+# PRs run everything. Pushes to main only build and test: that catches PRs that pass alone but
+# break together, and saves the build cache PRs restore from. The weekly run is cargo deny only.
 jobs:
   rust:
     name: Rust (fmt, clippy, test)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -31,12 +37,18 @@ jobs:
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        with:
+          # PR caches can't be restored by other PRs, so only main saves one.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: github.event_name == 'pull_request'
+        run: cargo fmt --all --check
+      - if: github.event_name == 'pull_request'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
   deny:
     name: cargo deny
+    if: github.event_name != 'push'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +58,7 @@ jobs:
 
   lint:
     name: Lua, shell and text (pre-commit)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -71,6 +84,8 @@ jobs:
 
   smoke:
     name: Smoke tests (headless Sway)
+    # Add pushes to main once this runs the bar.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
