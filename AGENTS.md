@@ -63,6 +63,13 @@ Status: design phase, no code yet.
   client. Don't depend on wayle-services; copy pieces (MIT) with attribution. The full table is in the
   design doc.
 
+## Workflow
+
+- Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
+  enforces this locally (GitHub can't, while the repo is private on the Free plan).
+- Hooks: `pre-commit install` once per clone. Toolchain is pinned in `rust-toolchain.toml` (rustup);
+  Lua is linted by `lua-language-server --check` with `.luarc.json`, formatted by StyLua.
+
 ## Tools
 
 - `tools/bench/run.sh <cmd>` starts a headless Sway session and runs `<cmd>` inside it.

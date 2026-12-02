@@ -1,0 +1,5 @@
+[default.extend-words]
+# AGS (Aylur's GTK Shell) and Relm4 are project names in the research notes.
+ags = "ags"
+AGS = "AGS"
+Relm = "Relm"

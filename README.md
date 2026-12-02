@@ -55,6 +55,20 @@ Lunebar is only a bar. Use separate programs for the lock screen (hyprlock), idl
 notifications (swaync), the polkit agent, the launcher, clipboard history (cliphist + fuzzel) and
 volume/brightness OSD (swayosd).
 
+## Development
+
+One-time setup on Fedora:
+
+```sh
+sudo dnf install rustup lua-language-server pre-commit   # lua-language-server is in Terra
+rustup-init -y                                           # then open a new shell
+rustup toolchain install                                 # in the repo: installs the pinned toolchain
+pre-commit install                                       # pre-commit and pre-push hooks
+```
+
+The hooks run rustfmt, clippy, StyLua, lua-language-server checks, shellcheck and typos, and refuse
+pushes to `main`. Work on a branch and open a pull request.
+
 ## Repository layout
 
 - `docs/research/`: a comparison of Wayland bars, measurements, and per-compositor protocol lists
