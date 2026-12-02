@@ -1,13 +1,11 @@
-## What
+## Description
 
-<!-- The change, in a sentence or two. "Closes #N" if it finishes an issue. -->
+<!-- Summarise the change and link the issue it closes ("Closes #N"). -->
+<!-- Say how you tested it: tests added or run, and manual checks (compositor, headless Sway, screenshots). -->
+<!-- Explain any unobvious design decision and the alternatives you considered. -->
 
-## Why
+## Checklist
 
-## How tested
-
-<!-- Tests added or run, and manual checks (compositor, headless Sway, screenshots). -->
-
-## Design doc
-
-<!-- The section this follows or changes, or "none". If a decision changed, update the doc and AGENTS.md. -->
+- [ ] Tests pass locally (`cargo test`) and the pre-commit hooks ran.
+- [ ] New behavior has tests, or the description says why not.
+- [ ] If a decision changed, the design doc and AGENTS.md are updated.
