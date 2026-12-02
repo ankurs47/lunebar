@@ -8,4 +8,4 @@
 
 - [ ] Tests pass locally (`cargo test`) and the pre-commit hooks ran.
 - [ ] New behavior has tests, or the description says why not.
-- [ ] If a decision changed, the design doc and AGENTS.md are updated.
+- [ ] If a decision changed, `docs/design.md` and AGENTS.md are updated.

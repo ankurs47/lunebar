@@ -7,9 +7,10 @@ Status: design phase, no code yet.
 
 ## Read first
 
-- **Design doc (source of truth):** https://claude.ai/artifact/TYyct7zRgHkXStoHGRMQkH
-  Read it through the Claude Docs connector before planning anything. When a decision changes,
-  update the doc as well as this file.
+- **Design doc (source of truth):** `docs/design.md`. Read it before planning anything. When a
+  decision changes, update it and this file in the same pull request. Diagrams are Mermaid blocks in
+  the file. Everything else lives in GitHub issues (spike results, follow-ups) or Markdown in the
+  repo; the old Claude Docs copy is retired and no longer updated.
 - **Research:** `docs/research/wayland-bar-comparison.html` (bar and framework comparison,
   protocol matrix, which features other bars can replicate) and `docs/research/notes.md`
   (measurements, per-compositor protocol support, the name check, River). The comparison page is a
@@ -36,9 +37,15 @@ Status: design phase, no code yet.
   calls it and sets volume/brightness directly. Lunebar ships a swaync-backed bell widget and example
   screenshot/power menus in Lua.
 - Layout lives in the config; looks live in CSS (GTK CSS can't arrange widgets).
-- Compositors, in order: Hyprland (has every protocol), then Niri with fallbacks (overlay dropdowns
-  if popover grabs fail), then Sway (a Should, via i3 IPC). Headless Sway with the generic backend is
-  the CI compositor from phase 1, including `grim` screenshot tests for CSS.
+- Compositors, in order: Hyprland (has every protocol), then Niri, then Sway (a Should, via i3 IPC).
+  Headless Sway with the generic backend is the CI compositor from phase 1, including `grim`
+  screenshot tests for CSS.
+- Dropdowns are GtkPopovers (xdg_popup with a grab) on every compositor, Niri included; no
+  layer-shell overlays and no hyprland-focus-grab. Verified in spike #5 on Hyprland 0.57.2, Niri
+  26.04 and Sway 1.12; `spikes/popover-grab` reruns it.
+- The bar's layer surface uses keyboard interactivity `none` everywhere, and dropdowns are
+  click-only: no text entries for now. Text entries (Wi-Fi password, filters) are #70; with `none`,
+  Niri and Sway don't send keys to a popover, and #70 has what the spike found per compositor.
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
@@ -60,8 +67,8 @@ Status: design phase, no code yet.
   `lunebar check`.
 - Dependencies: focused crates (`system-tray`, `libpulse-binding`, `bluer`, `niri-ipc`,
   `swayipc-async`, `oo7`, ...), own thin zbus proxies for NetworkManager/UPower/MPRIS, own Hyprland IPC
-  client. Don't depend on wayle-services; copy pieces (MIT) with attribution. The full table is in the
-  design doc.
+  client. Don't depend on wayle-services; copy pieces (MIT) with attribution. The full table is in
+  `docs/design.md`.
 
 ## Workflow
 
