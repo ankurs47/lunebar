@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a widget, service, option or other improvement
+labels: [type:feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: A clear and concise description of the problem, e.g. "I can't see ... when ...".
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Describe the solution you'd like
+      description: What you want to happen. A config sketch helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Describe alternatives you've considered
+      description: Other approaches, including doing it as a custom Lua widget, or how other bars do it.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, links, or the design doc section this touches.

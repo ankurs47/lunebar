@@ -1,0 +1,75 @@
+name: Bug report
+description: Report the bar not working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: To reproduce
+      description: Steps to reproduce the behavior.
+      placeholder: |
+        1. Add widget `clock` with `dropdown = "calendar"`
+        2. Click the clock
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: A clear and concise description of what you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lunebar version
+      description: "`lunebar --version`, or the commit hash."
+    validations:
+      required: true
+  - type: dropdown
+    id: compositor
+    attributes:
+      label: Compositor
+      options: [Hyprland, Niri, Sway, Other]
+    validations:
+      required: true
+  - type: input
+    id: compositor-version
+    attributes:
+      label: Compositor version
+  - type: input
+    id: distro
+    attributes:
+      label: Distro
+      placeholder: e.g. Fedora 45, Arch Linux
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The smallest `init.lua` that shows the problem.
+      render: lua
+  - type: textarea
+    id: style
+    attributes:
+      label: Styles
+      description: The relevant CSS, if styling is involved.
+      render: css
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `RUST_LOG=debug lunebar`, trimmed to the relevant part.
+      render: text
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, or anything else about the problem.
