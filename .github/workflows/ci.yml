@@ -25,7 +25,7 @@ env:
 # break together, and saves the build cache PRs restore from. The weekly run is cargo deny only.
 jobs:
   rust:
-    name: Rust (fmt, clippy, test)
+    name: ${{ github.event_name == 'pull_request' && 'Rust (fmt, clippy, test)' || 'Rust (build, test)' }}
     if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     steps:
