@@ -32,9 +32,12 @@ binary; the services they read are in [services.md](services.md), the primitives
 - **Scrolling** moves one `scroll_step` per wheel notch or accumulated touchpad step; `up` and
   `right` raise.
 - **Dropdowns** are exported as `bar.dropdowns.<name>(options)` taking the same dropdown options as
-  the widget, for reuse in quick settings or a custom widget ([dropdowns.md](dropdowns.md)). Those
-  with costly data take holds while open (Wi-Fi scan, DDC/CI, Bluetooth discovery, media position,
-  system details), released on close.
+  the widget, for reuse in quick settings or a custom widget ([dropdowns.md](dropdowns.md)). Costly
+  data runs because the open dropdown reads it, and stops after it closes (Wi-Fi scan, interface
+  rates, media position, system details; [services.md](services.md#lifecycle)). Only intents are
+  held: Bluetooth discovery after "Scan", fast DDC/CI reads while the brightness dropdown is open.
+- **Subscriptions follow the widget being built, not shown.** A widget hidden by its own data, by
+  `visible: false` or by `collapse` keeps reading, so it can come back.
 - **Icons** are `bar.icon` names ([icons.md](icons.md)); the names below are the vocabulary each
   widget adds. App icons come from `app_id` lookup.
 - **No text entry and no key handling** in v1 dropdowns (#70): what the reference does with keys
@@ -224,7 +227,7 @@ format decides the tick, so `%s` and `%c` count as seconds. (#48 named `jiff`; f
 | Options | `label`: `true` shows the name. `max_chars`: `20`. `format`: `link => string`. `editor`: `['nm-connection-editor']`, the command the dropdown's last button runs; `null` drops it |
 | Classes | `.wifi`, `.ethernet`, `.vpn`, `.disconnected`, `.connecting`, `.limited` (connectivity isn't full), `.off` (Wi-Fi radio off and no wired link) |
 | Actions | Click: the dropdown |
-| Dropdown | `network`: a header with the connection and a Wi-Fi switch (when `has_wifi`); "Connection": addresses, gateway, DNS, hardware address, live down and up rates (`hold('rates')`); "VPN": a switch per VPN profile, when there are any; "Networks" (`hold('networks')`): strongest first, with signal, lock for secured, "saved" for known, a tick on the active one; a click joins a known or open network, and a new secured one shows "needs a password: use the editor" until #70; "Disconnect"; the editor button |
+| Dropdown | `network`: a header with the connection and a Wi-Fi switch (when `has_wifi`); "Connection": addresses, gateway, DNS, hardware address, live down and up rates (feed `rates`); "VPN": a switch per VPN profile, when there are any; "Networks" (feed `networks`, scanning while open): strongest first, with signal, lock for secured, "saved" for known, a tick on the active one; a click joins a known or open network, and a new secured one shows "needs a password: use the editor" until #70; "Disconnect"; the editor button |
 | Needs | `svc.network` available |
 | Icons | `bar.icon.wifi(strength)`: `wifi_strength_0`…`wifi_strength_4`, `wifi_off`; `ethernet`, `network_offline`, `vpn`, `lock`, `check` |
 
@@ -290,7 +293,7 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 | Options | `max_chars`: `38`. `format`: `player => string`. `art`: `false`; `true` adds a small album art image before the text |
 | Classes | `.playing`, `.paused` |
 | Actions | Click: the dropdown. Middle click: play or pause. Scroll: next or previous track (off by default; `scroll: true`) |
-| Dropdown | `media`: the player picker when several are open (chips, the playing one marked); album art (`w.image`, `fit: 'cover'`) or a placeholder; title, artist, album; a seek slider with position and length (`hold('position')`; no slider when the length is unknown or the player can't seek); shuffle, previous, play/pause, next, loop (each insensitive where `can` says no, shuffle and loop hidden when `null`); the player's volume slider when it has one |
+| Dropdown | `media`: the player picker when several are open (chips, the playing one marked); album art (`w.image`, `fit: 'cover'`) or a placeholder; title, artist, album; a seek slider with position and length (feed `position`; no slider when the length is unknown or the player can't seek); shuffle, previous, play/pause, next, loop (each insensitive where `can` says no, shuffle and loop hidden when `null`); the player's volume slider when it has one |
 | Needs | `svc.media.player` not `null`. Hidden while there's no player |
 | Icons | `play`, `pause`, `skip_previous`, `skip_next`, `shuffle`, `repeat`, `repeat_once`, `music`; player app icon |
 
@@ -304,7 +307,7 @@ The reference's cava visualizer is left to a custom widget: it's a subprocess an
 | Options | `show`: `['cpu', 'memory', 'temperature']`, any of `cpu`, `memory`, `swap`, `temperature`, `load`, in order. `thresholds`: `{ cpu: [70, 90], memory: [80, 90], temperature: [90, 100] }`, warning and critical (the reference's memory and temperature values). `history`: `60` samples kept for the dropdown's graphs, or an object of signals of arrays that replace them (below). `history_label`: the graphs' caption, default "Since the bar started" |
 | Classes | Per part (`.cpu`, `.memory`, ...): `.warning`, `.critical` past its thresholds; the widget takes the worst |
 | Actions | Click: the dropdown |
-| Dropdown | `system`: host name and uptime; "CPU": total, load averages, a bar per core (`hold('details')`), a graph of the last `history` samples; "Temperature": the sensor and a graph, then every hwmon sensor; "Fans" when any report; "Memory" and "Swap": used of total as `w.progress` with the thresholds as marks; "Disks": a bar per mount (every 30 s) |
+| Dropdown | `system`: host name and uptime; "CPU": total, load averages, a bar per core (feed `details`), a graph of the last `history` samples; "Temperature": the sensor and a graph, then every hwmon sensor; "Fans" when any report; "Memory" and "Swap": used of total as `w.progress` with the thresholds as marks; "Disks": a bar per mount (every 30 s) |
 | Needs | `svc.system` (always available). `temperature` is left out when it's `NaN` |
 | Icons | `cpu`, `memory`, `swap`, `temperature`, `fan`, `disk` |
 
@@ -343,7 +346,7 @@ w.system({
 | Options | `display`: `'own'` (default), the display matched to this bar's output, else the primary; `'primary'`, `svc.brightness.level`; or a display `id`. `scroll_step`: `5`. `percent`: `true`. `presets`: `[10, 25, 50, 75, 100]` (the reference's) |
 | Classes | `.backlight`, `.ddc` |
 | Actions | Click: the dropdown. Scroll: change by `scroll_step`; writes are coalesced by the service |
-| Dropdown | `brightness`: per display (`hold('displays')`), its name and kind, a slider between dim and bright icons, and the presets as buttons. One display shows just its row |
+| Dropdown | `brightness`: per display (`hold('live')`: DDC/CI read every 2 s while open), its name and kind, a slider between dim and bright icons, and the presets as buttons. One display shows just its row |
 | Needs | `svc.brightness` available |
 | Icons | `bar.icon.brightness(level)`: `brightness_low`, `brightness_medium`, `brightness_high` |
 

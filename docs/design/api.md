@@ -114,7 +114,9 @@ property given as a function or signal, a `bar.derive`, or a `bar.effect`. Readi
 | `bar.derive(fn, opts)` | A read-only signal computed from others, cached; notifies only when its result changes |
 | `bar.effect(fn)` | Runs `fn` now and again whenever what it read changes. For side effects: a notification when the battery is low, a fetch when a selected city changes. May be `async`. Returns a function that stops it |
 | `bar.on_cleanup(fn)` | Runs `fn` when the current owner (below) is disposed or the effect re-runs |
-| `bar.source({ init, start })` | A read-only signal whose `start(set)` runs under its own owner while anything subscribes, and is disposed when nothing does |
+| `bar.source({ init, start, linger })` | A read-only signal whose `start(set)` runs under its own owner while anything subscribes, and is disposed `linger` seconds (default 0) after nothing does |
+| `await s.ready()` | Resolves with a fresh value: at once for plain signals and running feeds with a snapshot; otherwise starts the feed and waits for its first result (5 s timeout) |
+| `bar.family(make, { linger })` | A function of a key that returns one shared signal per key, made under the owner `bar.family` was called in and dropped when unread. Also given to services as `family` ([Services in JS](#services-in-js)) |
 | `bar.history(signal, n)` | A signal of the last `n` values of `signal`, for `w.graph` |
 
 Service properties, D-Bus properties, `bar.poll` and the stream APIs all return signals of the same
@@ -160,7 +162,8 @@ helpers in v1.
 created: the config root, a bar on an output, a component, a `w.show`/`w.match` branch, a `w.each`
 row, a dropdown's content, or a running effect. Disposing an owner disposes everything under it:
 subscriptions are dropped, `bar.on_cleanup` handlers run, pending `bar.*` calls are aborted, and
-polls, timers and service holds created there stop. Owners are disposed when a branch switches
+polls, timers and service holds created there stop, and its reads of service fields count no
+more toward their feeds. Owners are disposed when a branch switches
 away, a row's key disappears, a dropdown closes, or an output is unplugged. Signals and polls at
 the top level of a module belong to the root and live as long as the process (the bar restarts
 when the config changes). Disposal follows owners, not GTK widget lifetimes: a widget can be removed
@@ -271,34 +274,88 @@ first access, so it looks like a custom service:
 
 **Custom services** are made with `bar.service(name, setup)`:
 
+Custom services follow the built-in services' lifecycle ([services.md](services.md#lifecycle), #102):
+work runs while what it produces is read, and stops a linger period after the last reader goes.
+Readers never name the work; they read signals.
+
 ```js
-export default bar.service('weather', ({ available, when_held }) => {
-    // A poll is already lazy: it runs only while a widget reads `current`.
+export default bar.service('weather', ({ available, feed, family }) => {
+    // A poll is already a feed: it runs only while a widget reads `current`.
     const current = bar.poll({ every: '10m', fn: async () =>
         (await bar.http.get('https://weather.example/now', { query: { city: 'Pune' } })).json });
 
-    // Live alerts are a stream, not a signal read, so they run while held (by the dropdown).
-    const alerts = bar.state([]);
-    when_held('alerts', () => {
-        bar.ws({ url: 'wss://weather.example/alerts', on_message: msg => alerts.set(msg.active) });
-        bar.on_cleanup(() => alerts.set([]));   // the socket itself closes with this owner
+    // Live alerts are a stream: the socket is open while anything reads `alerts`.
+    const live = feed('alerts', ({ ready }) => {
+        bar.ws({ url: 'wss://weather.example/alerts',
+                 on_message: msg => { alerts.set(msg.active); ready(); } });
     });
+    const alerts = live.state([]);
 
-    return { current, alerts, refresh: () => current.refresh() };
+    // A signal per city, made when first asked for, shared by every reader, dropped when unread.
+    const forecast = family(city => bar.poll({ every: '1h', fn: async () =>
+        (await bar.http.get('https://weather.example/forecast', { query: { city } })).json }));
+
+    return { current, alerts, forecast, refresh: () => current.refresh() };
 });
 ```
 
 - `setup` runs once, on first access to any member of the service, under the service's own owner,
-  which lives for the process. `name` is `snake_case`, unique, and used in logs and errors
-  (`weather: refresh: ...`).
-- `available` is a writable signal, starting `true`; a service that has to connect first sets it to
-  `false` at the start of `setup`.
-- `when_held(key, fn)` declares costly work: `fn` runs under its own owner while at least one hold
-  on `key` exists, and is disposed when the last is released. Polls and sources are already lazy,
-  so holds are for work nothing reads as a signal: a subscription, a scan, a faster refresh.
-- The returned object's members (signals, functions, async functions) are the service, plus
-  `available` (read-only) and `hold(key)`, which returns `{ release() }`; a hold taken inside an
-  owner (a dropdown) is released with it. Holding an undeclared key is an error.
+  which lives for the process. It only declares: polls, sources and feeds start when read. `name`
+  is `snake_case`, unique, and used in logs and errors (`weather: refresh: ...`).
+- `available` is a writable signal, starting `true`; a feed that has to connect first sets it to
+  `false` when it starts.
+- **`feed(name, start, { linger })`** declares work that produces several signals (a socket, a
+  subscription). `f.state(init)` makes a writable signal belonging to the feed: while any of them
+  (or anything derived from them) has a subscriber, `start({ ready })` runs under the feed's own
+  owner, which is disposed `linger` seconds (default 10) after the last subscriber goes. Stopped,
+  the signals keep their last values. `start` calls `ready()` once its first snapshot is in, which
+  resolves the signals' `ready()`. `await f.use()` starts the feed for one linger period when
+  nothing reads it and resolves when it's ready, for methods that need the connection (`toggle`
+  above). A signal that needs no shared work is a `bar.poll` or `bar.source`, which are feeds of
+  one signal already.
+- **`family(make, { linger })`** returns a function of a key (one or more JSON-serializable
+  arguments). The first call with a key runs `make(...key)` under the service's owner, not the
+  caller's, so the signal outlives the dropdown that asked for it; later calls with an equal key
+  return the same signal. The signal is dropped (its poll stopped and forgotten) a linger period
+  after its last subscriber goes. This is the shape for parameterised data: a Prometheus query, a
+  Home Assistant entity, a stock symbol.
+- **`when_held(key, fn)`** remains for intents, work a user asks for that no signal read implies
+  (start a discovery, refresh faster): `fn` runs under its own owner while at least one hold on
+  `key` exists. Data is never held; it's read.
+- The returned object's members (signals, functions, async functions, families) are the service,
+  plus `available` (read-only) and `hold(key)` for declared intents, which returns
+  `{ release() }`; a hold taken inside an owner (a dropdown) is released with it. Holding an
+  undeclared key is an error.
+
+A generic Prometheus client shows the split between a service and what's read from it: the service
+knows the server; widgets name the queries, and identical queries share one poll.
+
+```js
+export default bar.service('prometheus', ({ available, family }) => {
+    const get = async (path, query) => {
+        try {
+            const r = await bar.http.get(`http://prometheus:9090/api/v1/${path}`, { query });
+            available.set(true);
+            return r.json.data.result;
+        } catch (e) { available.set(false); throw e; }   // the poll keeps its last value
+    };
+    return {
+        value: family((query, every = '30s') => bar.poll({ every, init: NaN, fn: async () =>
+            Number((await get('query', { query }))[0]?.value[1] ?? NaN) })),
+        range: family((query, minutes = 30, step = 60) => bar.poll({ every: step, init: [],
+            fn: async () => {
+                const end = Date.now() / 1000;
+                const r = await get('query_range', { query, start: end - minutes * 60, end, step });
+                return r[0]?.values.map(([, v]) => Number(v)) ?? [];
+            } })),
+    };
+});
+
+// init.js: the bar's w.system reads svc.system; its dropdown also reads these, only while open.
+import prom from './services/prometheus.js';
+w.system({ history: { temperature: prom.range('node_hwmon_temp_celsius{sensor="temp1"}'),
+                      load: prom.range('node_load1') } })
+```
 
 Built-in widgets read services only through these shapes, so `w.battery({ source: my_battery })`
 works with any object that has the signals the widget reads.
