@@ -11,5 +11,7 @@ for _ in $(seq 50); do sleep 0.2; new=$(comm -13 <(echo "$before") <(sockets) | 
 SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "sway-ipc.*.$SP.sock" | head -1)
 export WAYLAND_DISPLAY=$new XDG_CURRENT_DESKTOP=sway SWAYSOCK
 echo "headless sway on $new"
-"$@"
+rc=0
+"$@" || rc=$?
 kill "$SP"; wait "$SP" 2>/dev/null
+exit "$rc"

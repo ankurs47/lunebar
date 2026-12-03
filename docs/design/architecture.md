@@ -163,7 +163,10 @@ an install path and a version to keep in step; nothing outside the binary loads 
 **`public` is the JS API.** Only `public` symbols reach the GIR, and so JS and the `.d.ts`
 ([config.md](config.md#javascript-not-typescript-editor-support)). Everything else is `internal`: compositor backends,
 Wayland protocol bindings, the IPC server, the watchdog, CSS provider layers. Making a class public
-is an API decision, reviewed as one.
+is an API decision, reviewed as one. `main.vala` and the tests are compiled apart from
+`lunebar-core` and see only its public symbols, so what they need beyond the API is `public` with
+`[GIR (visible = false)]`: valac then marks it `introspectable="0"`, and neither GJS nor the
+`.d.ts` show it (the bar manager, `Bars`, is the first).
 
 ```
 meson.build

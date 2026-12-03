@@ -158,7 +158,8 @@ Status: design phase, no code yet.
 - Source layout (#87, `docs/design/architecture.md`, "Source layout and internals"): all Vala in
   namespace `Lunebar`, built as a static `lunebar-core` linked into the one executable with
   `--export-dynamic`; the GIR names no shared library, so GJS finds symbols in the binary. `public`
-  is the JS API, everything else `internal`. Folders: `src/{core,runtime,api,services,compositor,
+  is the JS API, everything else `internal`; what `main.vala` or tests need beyond the API is
+  `public` with `[GIR (visible = false)]`. Folders: `src/{core,runtime,api,services,compositor,
   wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
   `tests/{unit,js,smoke}`, `types/`. `svc.compositor` is one public `Compositor` filled by an
   internal `Backend` (`async start()` returns `Caps`, a GObject of booleans); chosen by
@@ -214,8 +215,9 @@ Status: design phase, no code yet.
   enforces this locally (GitHub can't, while the repo is private on the Free plan).
 - CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
   containers: Meson build and test (valac with `--fatal-warnings`, which is also the Vala lint), the
-  pre-commit hooks, and a headless Sway smoke job. PRs run all of it; pushes to `main` only build
-  and test. `CI ok` is the one check to require once branch protection is possible.
+  pre-commit hooks, and a headless Sway smoke job. PRs run all of it; pushes to `main` skip the
+  pre-commit hooks. Smoke tests are scripts in `tests/smoke/`, run as
+  `tools/bench/run.sh tests/smoke/bars.sh builddir/src/lunebar`. `CI ok` is the one check to require once branch protection is possible.
 - Build: `meson setup builddir` once, then `meson compile -C builddir && meson test -C builddir`.
   Bindings for libraries without a `.vapi` (libgjs) live in `vapi/`.
 - Hooks: `pre-commit install` once per clone. They run Biome (JS and JSON; settings in
