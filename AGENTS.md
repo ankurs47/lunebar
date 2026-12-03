@@ -77,9 +77,15 @@ Status: design phase, no code yet.
   follows the daemon's confirmation; writes coalesce); commands return at once; operations whose
   outcome matters are Vala `async` (Promises in JS, rejected with an `Error`). Levels are 0–100,
   times in seconds; unknown is `null`, or `NaN` for numbers. Collections are `Gio.ListModel`s of
-  live item objects with a construct-only `id`. No methods named `connect`/`disconnect`. Singletons,
-  created and connected on first use, live for the process. Costly data runs while held
-  (`svc.network.hold('networks')`, released on dropdown close). Every service has `available`.
+  live item objects with a construct-only `id`. No methods named `connect`/`disconnect`. Work follows
+  demand (#102): each service splits its work into feeds, each field belongs to one, and a feed
+  runs while any of its fields is read by a built widget, open dropdown or effect (built, not
+  visible), stopping 10 s (`linger`) after the last reader; stopped feeds keep their last values.
+  Readers never hold data; `hold()` is only for intents (Bluetooth discovery, fast DDC/CI). Always
+  on: compositor, tray host, stay awake, media's player tracking. Events only for what leaves no
+  state (`svc.media.on('seeked', fn)`); handlers are owned and count as subscribers.
+  `lunebar msg services` lists feeds, running or not, and their subscribers. Every service has
+  `available`.
   Options go under `services` in the config. Built-in widgets take a `source` to swap in another
   service. No declarative sources (Vala-run specs with `jq`).
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
@@ -124,7 +130,8 @@ Status: design phase, no code yet.
   No global widget-defaults table. `bar.poll` runs only while read; `bar.http` rejects non-2xx unless
   `check: false`; streams are callbacks; `bar.exec`/`bar.spawn`/`bar.process`. Vala services are
   wrapped as signals (lists as signals of arrays of live items). `bar.service(name, ({ available,
-  when_held }) => ...)`. JS only, no TypeScript in v1; `.d.ts` generated (ts-for-gir plus `tsc`
+  feed, family, when_held }) => ...)`: `feed` for work behind several signals, `family` for one
+  shared signal per key (a Prometheus query), owned by the service; `when_held` for intents. JS only, no TypeScript in v1; `.d.ts` generated (ts-for-gir plus `tsc`
   declarations), checked in, written by `lunebar init`. Keeping an async effect's owner across
   `await` is still to be proved in #24.
 - Icons (`docs/design/icons.md`): a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT)

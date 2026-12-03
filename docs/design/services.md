@@ -77,26 +77,103 @@ caps.overview`); widgets check `bar.caps` first.
 
 ## Lifecycle
 
-- **Lazy start.** Each service is a singleton created on first use (`Lunebar.Bluetooth.get_default()`
-  behind `svc.bluetooth`), and only then connects to its daemon, so an unused service never touches
-  D-Bus or the disk.
-- **It runs for the life of the process.** The bar restarts when the config changes, so there's no
-  reload to survive. Running services cost only their D-Bus subscriptions or event sources; nothing
-  polls without a reason.
-- **Costly data is held, not subscribed.** GObject can't count who listens to a property, so data
-  that costs something to keep fresh (a radio scan, a poll, a slow DDC/CI read, Bluetooth
-  discovery) is fetched only while held: `const hold = svc.network.hold('networks')`, released with
-  `hold.release()`. Holds taken inside a dropdown are released when it closes, which is how "DDC/CI
-  is polled only while the dropdown is open" works. The holds:
+**Decision (#102): work follows demand.** A service does work only while something reads what the
+work produces, and stops when nothing does. Readers say what they want by reading it; no reader
+names a service's internals.
 
-| Hold | While held |
+- **Feeds.** Each service splits its work into feeds: a D-Bus subscription, a poll, a scan. Every
+  field (property, list, and the fields of its items) belongs to one feed. A feed runs while any of
+  its fields has a subscriber, and the service connects to its daemon while any of its feeds runs.
+  The service object is a singleton (`Lunebar.Bluetooth.get_default()` behind `svc.bluetooth`) made
+  on first access; an unread service never touches D-Bus or the disk.
+- **Subscribers are computations.** Reading a field with `.get()` in a widget property, a
+  `bar.derive` or a `bar.effect` subscribes that computation ([api.md](api.md#reactivity)), and
+  disposing its owner unsubscribes it. A widget therefore subscribes while it is **built**, not
+  while it is visible: widgets that hide on their own data (`w.media` with no player, a built-in
+  whose service is unavailable) must keep receiving it to come back. `visible: false` and `collapse`
+  keep subscriptions; `w.show`, `w.match`, a closed dropdown and an unplugged output drop them.
+  So `w.system` on the bar runs the system service's `totals` feed; its dropdown, while open, also
+  runs `details` and whatever its `history` signals come from.
+- **How the wrapper knows.** GObject can't count listeners to a property, but config code never
+  listens to the GObject: it reads the JS signal wrapped around it ([api.md](api.md#services-in-js)),
+  and a signal knows its subscribers. The wrapper keeps a count per feed and calls the Vala
+  service's `acquire(feed)` and `release(feed)`; each Vala service declares which feed every
+  property belongs to. Vala-side consumers (`hide_on_fullscreen`, IPC) acquire the same way.
+- **Linger.** A feed stops 10 s after its last subscriber goes, not at once, so reopening a dropdown
+  or rebuilding a `w.each` row doesn't restart a scan or reconnect. The service disconnects when its
+  last feed stops. Per service: `services: { network: { linger: 30 } }`; `0` stops at once.
+- **Stopped is not empty.** A stopped feed keeps its last values. When it starts again it shows them
+  until a fresh snapshot (`GetAll`, a scan) replaces them, within one round trip. A feed never read
+  holds the neutral values (`null`, `NaN`, empty lists).
+- **Reads with no subscriber.** `.peek()`, or `.get()` outside a computation (an `on_click`
+  handler), returns the current value and starts the feed for one linger period, so a second read
+  is fresh. `await field.ready()` resolves with a fresh value: at once when the feed is running and
+  has a snapshot, otherwise once the feed has started and fetched one (with a 5 s timeout, rejecting).
+- **Writes and methods** on a stopped service connect it first: `volume.set(50)` and
+  `device.connect_device()` wait for the connection (5 s timeout), then run, and start the feed of
+  the field they change for one linger period so the confirmation arrives.
+- **Always on.** Some work must not depend on readers, and runs from first access for the life of
+  the process: the compositor backend (`bar.caps`, `hide_on_fullscreen`, the focused output IPC
+  targets), the tray host (apps registered with it would lose their items), `svc.power.stay_awake`
+  (state, not data: the inhibitor holds while set), and media's `players` feed (choosing "the
+  player that most recently started playing" needs the history).
+- **Intents are held.** A few things are actions a user asks for, not data a widget reads: reading
+  `discovering` mustn't start Bluetooth discovery. Those stay explicit: `svc.bluetooth.hold('discovery')`
+  and `svc.brightness.hold('live')` return `{ release() }`, released with the owner they were taken
+  in (the dropdown). Everything else is a read.
+
+The bar restarts when the config changes, so services have no reload to survive.
+
+| Service | Feed | Fields | Work while running |
+| --- | --- | --- | --- |
+| `audio` | `devices` | `sink`, `source`, `volume`, `muted`, `mic_volume`, `mic_muted`, `sinks`, `sources` | libpulse subscription to sinks, sources, server |
+| | `streams` | `streams`, `recordings` | Subscription to sink inputs and source outputs |
+| `network` | `state` | `state`, `connectivity`, `primary`, `links`, `has_wifi`, `wifi_enabled`, `connections` | NetworkManager D-Bus signals |
+| | `networks` | `networks` | Wi-Fi scan about every 10 s |
+| | `rates` | `rx_rate`, `tx_rate` | Interface counters read each second |
+| `bluetooth` | `devices` | `powered`, `devices`, `discovering` | BlueZ object manager signals |
+| `battery` | `battery` | every field | UPower D-Bus signals |
+| `power` | `power` | `profile`, `profiles`, `degraded`, `can` | power-profiles-daemon and logind signals |
+| `media` | `players` (always on) | `players`, `player` and their fields | MPRIS name watching and `PropertiesChanged` |
+| | `position` | `position` | Position read each second while playing, plus on `Seeked` |
+| `system` | `totals` | `cpu`, `memory`, `swap`, `load`, `temperature`, `uptime` | `/proc` read every `interval` |
+| | `details` | `cores`, `sensors`, `fans`, `disks` | Read with the totals; disks every 30 s |
+| `brightness` | `levels` | `level`, `displays` | Backlight udev events (1–2 s poll fallback); DDC/CI read every 30 s |
+| `tray` | always on | `items` | StatusNotifierHost (and watcher) |
+| `compositor` | always on | every field | Compositor IPC or Wayland protocols |
+
+| Hold (intent) | While held |
 | --- | --- |
-| `svc.network.hold('networks')` | Wi-Fi scan about every 10 s; `networks` stays current |
-| `svc.network.hold('rates')` | Interface counters read each second; `rx_rate`, `tx_rate` current |
-| `svc.media.hold('position')` | Position read each second while playing (MPRIS doesn't announce it), plus on `Seeked` |
-| `svc.brightness.hold('displays')` | DDC/CI read every 2 s instead of every 30 s |
 | `svc.bluetooth.hold('discovery')` | Bluetooth discovery runs; `discovering` is `true` |
-| `svc.system.hold('details')` | `cores`, `sensors`, `fans`, `disks` read with the totals (disks every 30 s) |
+| `svc.brightness.hold('live')` | DDC/CI read every 2 s instead of every 30 s |
+
+`available` belongs to no feed: it comes from watching the daemon's bus name (or udev), which costs
+nothing and starts with the service object.
+
+**Events.** Most of what a bar shows is state, the latest value, and a change to it is a signal
+update: a device connecting is `connected` turning `true`, which an effect can watch. Events are
+for what state can't hold: something that happened without leaving a value behind. A service
+declares its events, each belonging to a feed like a field, and `svc.<name>.on(event, fn)`
+subscribes. The handler belongs to the owner it was registered in (a widget, a dropdown, an effect,
+the config root) and counts as a subscriber to the event's feed, so a service runs while a handler
+listens, and the handler goes when its owner does; `on` also returns a function that removes it.
+Handlers get one argument, a frozen plain object. Events aren't kept: a handler registered later
+doesn't see earlier ones.
+
+| Service | Event | Feed | Payload |
+| --- | --- | --- | --- |
+| `media` | `seeked` | `players` | `{ player, position }`: a player jumped, which the once-a-second `position` read would show late or miss |
+
+`seeked` is the only built-in event in v1. Others are added when a widget needs something state
+can't express.
+
+Custom services declare events on a feed ([api.md](api.md#services-in-js)). Vala services expose
+theirs as GObject signals, which the wrapper turns into `on` subscriptions.
+
+**Seeing what runs.** `lunebar msg services` (#17) lists each started service with its feeds:
+whether each is running or lingering, how many subscribers it has and, with `--verbose`, which
+owners they are (`bar main / w.system dropdown`, `init.js:42 effect`), plus held intents and event
+handlers. It answers "why is this polling?" without a debugger.
 
 ## Missing services and errors
 
@@ -175,9 +252,9 @@ Volume is clamped to `max_volume`.
 | `links` | list of links | Active connections, VPNs included; primary first |
 | `has_wifi` | boolean | A Wi-Fi device exists |
 | `wifi_enabled` | boolean | **w**. The Wi-Fi radio is on |
-| `networks` | list of networks | Current while `hold('networks')`. Grouped by SSID, hidden SSIDs left out; active first, then by strength |
+| `networks` | list of networks | Feed `networks`: scanned while read. Grouped by SSID, hidden SSIDs left out; active first, then by strength |
 | `connections` | list of profiles | Saved profiles, for VPN toggles |
-| `rx_rate`, `tx_rate` | number | Current while `hold('rates')`. The primary link's bytes per second |
+| `rx_rate`, `tx_rate` | number | Feed `rates`: counted while read. The primary link's bytes per second |
 
 Link: `id` (active connection path), `kind` (`"wifi"`, `"ethernet"`, `"vpn"`, `"other"`), `name`
 (profile name or SSID), `device` (interface), `strength` (Wi-Fi only, else `NaN`), `addresses`
@@ -199,7 +276,7 @@ Profile: `id` (UUID), `name`, `kind`, `active`.
 | --- | --- | --- |
 | `available` | boolean | bluetoothd running with an adapter (the default one is used) |
 | `powered` | boolean | **w** |
-| `discovering` | boolean | `true` while `hold('discovery')` |
+| `discovering` | boolean | `true` while `hold('discovery')` (an intent: reading this doesn't start discovery) |
 | `devices` | list of devices | Known and discovered; connected first, then paired, then by name. Unnamed devices left out |
 
 Device: `id` (address), `name`, `icon` (BlueZ icon name), `paired`, `trusted` (**w**), `connected`,
@@ -251,7 +328,7 @@ Logging out is compositor-specific: `svc.compositor.quit()`.
 | `available` | boolean | Always `true` with a session bus; no players means an empty list |
 | `players` | list of players | Stopped players with no track and `ignore`d bus names left out; in order of appearance |
 | `player` | player or null | The current one: the player picked with `select` if still there, else the one that most recently started playing, else the last |
-| `position` | number | Current while `hold('position')`. The current player's position in seconds, `NaN` when unknown |
+| `position` | number | Feed `position`: read each second while read and playing. The current player's position in seconds, `NaN` when unknown |
 
 Player: `id` (bus name), `name` (identity), `app_id` (desktop entry), `status` (`"playing"`,
 `"paused"`, `"stopped"`), `title`, `artist` (artists joined with ", "), `album`, `art_url`,
@@ -310,13 +387,13 @@ is kept by the widget layer ([widgets.md](widgets.md)).
 | --- | --- | --- |
 | `available` | boolean | Always `true` on Linux |
 | `cpu` | number | Total CPU percent since the last read |
-| `cores` | number array | Current while `hold('details')`. Per-core percent |
+| `cores` | number array | Feed `details`. Per-core percent |
 | `memory`, `swap` | struct | `{ total, used, available, percent }` in bytes |
 | `load` | number array | 1, 5 and 15 minute load averages |
 | `temperature` | number | The configured sensor, else the CPU package sensor (`k10temp` Tctl, `coretemp` Package); `NaN` if none |
-| `sensors` | list | Current while held. Items: `id` (`"chip/label"`), `chip`, `label`, `celsius`, from hwmon |
-| `fans` | list | Current while held. Items: `id`, `chip`, `label`, `rpm` |
-| `disks` | list | Current while held, every 30 s. Items: `id` (mount point), `total`, `used`, `free`, for real filesystems |
+| `sensors` | list | Feed `details`. Items: `id` (`"chip/label"`), `chip`, `label`, `celsius`, from hwmon |
+| `fans` | list | Feed `details`. Items: `id`, `chip`, `label`, `rpm` |
+| `disks` | list | Feed `details`, every 30 s. Items: `id` (mount point), `total`, `used`, `free`, for real filesystems |
 | `uptime` | number | Seconds |
 
 No methods. GPU stats and process lists are later.
@@ -327,7 +404,7 @@ No methods. GPU stats and process lists are later.
 | --- | --- | --- |
 | `available` | boolean | A backlight or a DDC/CI monitor was found |
 | `level` | number | **w**. The primary display: the backlight if there is one, else the first DDC/CI monitor; `NaN` if none |
-| `displays` | list of displays | Backlight first. DDC/CI read every 2 s while `hold('displays')` |
+| `displays` | list of displays | Backlight first. DDC/CI read every 30 s, every 2 s while `hold('live')` |
 
 Display: `id` (`"backlight:<name>"` or `"ddc:<bus>"`), `name` (monitor model or backlight name),
 `kind` (`"backlight"`, `"ddc"`), `level` (**w**), `output` (connector, when it can be matched, so a
@@ -335,7 +412,7 @@ bar can show its own monitor's brightness).
 
 Writes are coalesced and never go below `min`. Backlight levels are written through logind
 `SetBrightness` and followed through udev events with a 1–2 s poll as fallback; DDC/CI through
-ddcutil, read every 30 s, or every 2 s while held. Changes made with swayosd's keys show up through
+ddcutil, read every 30 s while read, or every 2 s while `hold('live')`. Changes made with swayosd's keys show up through
 these.
 
 ### `svc.tray`: StatusNotifierItem (#47)
@@ -381,8 +458,9 @@ GObject. Two layers make that work:
   [api.md](api.md).
 
 **A custom service is a plain JS object of reactive signals and async functions**, made with
-`bar.service`, which handles `available`, holds (work that runs only while something needs it) and
-cleanup. No GObject. Built-in widgets are JS too, and the JS layer wraps the Vala services into the
+`bar.service`, which handles `available`, feeds (work that runs only while its signals are read),
+keyed families (a signal per query or entity) and cleanup, by the same rules as the built-in
+services ([Lifecycle](#lifecycle)). No GObject. Built-in widgets are JS too, and the JS layer wraps the Vala services into the
 same shape (a property and its `notify` become a signal), so widgets read built-in and custom
 services alike.
 
@@ -395,40 +473,52 @@ import bar from 'lunebar';
 
 const WATCH = ['light.desk', 'light.living_room', 'sensor.washer_time_remaining'];
 
-export default bar.service('home_assistant', ({ available }) => {
-    available.set(false);                      // until authenticated
-    const states = bar.state({});              // entity id -> { state, name, attributes }
+export default bar.service('home_assistant', ({ available, feed, family }) => {
+    let ws = null;
 
-    const ws = bar.ws({
-        url: 'ws://homeassistant.local:8123/api/websocket',
-        request_id: 'id',                       // ws.request() numbers messages and matches replies
-        on_message: async (msg, ws) => {        // the server speaks first
-            if (msg.type === 'auth_required')
-                ws.send({ type: 'auth', access_token: await bar.secret('ha_token') });
-            else if (msg.type === 'auth_ok') {
-                // Subscribe first, then snapshot: nothing can fall between the two.
-                const sub = ws.subscribe({ type: 'subscribe_trigger',
-                                           trigger: { platform: 'state', entity_id: WATCH } },
-                    ev => set_state(ev.event.variables.trigger.to_state));
-                await sub.ready;
-                for (const s of (await ws.request({ type: 'get_states' })).result)
-                    if (WATCH.includes(s.entity_id)) set_state(s);
-                available.set(true);
-            }
-        },
-        on_close: () => available.set(false),  // reconnects by itself
+    // The socket is a feed: it's open while anything reads `states` (or a signal derived from
+    // it), and closes 10 s after the last reader goes.
+    const socket = feed('socket', ({ ready }) => {
+        available.set(false);                  // until authenticated
+        ws = bar.ws({
+            url: 'ws://homeassistant.local:8123/api/websocket',
+            request_id: 'id',                   // ws.request() numbers messages and matches replies
+            on_message: async (msg, ws) => {    // the server speaks first
+                if (msg.type === 'auth_required')
+                    ws.send({ type: 'auth', access_token: await bar.secret('ha_token') });
+                else if (msg.type === 'auth_ok') {
+                    // Subscribe first, then snapshot: nothing can fall between the two.
+                    const sub = ws.subscribe({ type: 'subscribe_trigger',
+                                               trigger: { platform: 'state', entity_id: WATCH } },
+                        ev => set_state(ev.event.variables.trigger.to_state));
+                    await sub.ready;
+                    for (const s of (await ws.request({ type: 'get_states' })).result)
+                        if (WATCH.includes(s.entity_id)) set_state(s);
+                    available.set(true);
+                    ready();                    // field.ready() and socket.use() resolve now
+                }
+            },
+            on_close: () => available.set(false),  // reconnects by itself
+        });
+        bar.on_cleanup(() => { ws = null; });  // the socket closes with the feed's owner
     });
 
+    const states = socket.state({});           // entity id -> { state, name, attributes }
     const set_state = s => states.update(all => ({ ...all, [s.entity_id]:
         { state: s.state, name: s.attributes.friendly_name, attributes: s.attributes } }));
 
     return {
         states,
+        // One shared signal per entity, made on first request and dropped when unread.
+        entity: family(id => states.map(all => all[id] ?? null)),
         lights: states.map(all => Object.entries(all)
             .filter(([id]) => id.startsWith('light.'))
             .map(([id, e]) => ({ id, name: e.name, on: e.state === 'on' }))),
-        toggle: id => ws.request({ type: 'call_service', domain: id.split('.')[0],
-                                   service: 'toggle', target: { entity_id: id } }),
+        toggle: async id => {
+            await socket.use();                 // opens the socket if nothing reads it
+            return ws.request({ type: 'call_service', domain: id.split('.')[0],
+                                service: 'toggle', target: { entity_id: id } });
+        },
     };
 });
 ```

@@ -10,8 +10,9 @@ function runs each time the dropdown opens, under an owner (see Reactivity in
 [api.md](api.md)) that is disposed when it closes:
 
 - Nothing is built before the first open, and a closed dropdown holds no subscriptions. Polls,
-  effects and service holds started inside it stop on close, which is how "DDC/CI is polled only
-  while the brightness dropdown is open" works without a special `shown` flag.
+  effects and service holds started inside it stop on close, and the service feeds only it read
+  stop a linger period later ([services.md](services.md#lifecycle)), which is how the Wi-Fi scan
+  runs only while the network dropdown is open, without a special `shown` flag.
 - Every open starts fresh: back on the first page, expanded rows folded, scrolled to the top.
 - State that should outlive a close (a chosen tab) lives in a signal created outside the function.
 
