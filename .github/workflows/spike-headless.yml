@@ -31,6 +31,7 @@ jobs:
           dpkg-query -W -f='${Package} ${Version}\n' sway niri mesa-libgallium
           ls -l /dev/dri || true
       - name: Run Niri
+        timeout-minutes: 3
         run: WLR_RENDERER=pixman tools/bench/run.sh spikes/headless-ci/niri.sh "$RUNNER_TEMP/out"
       - if: always()
         uses: actions/upload-artifact@v7
@@ -62,6 +63,7 @@ jobs:
           sudo apt-get install -yqq --no-install-recommends hyprland seatd grim jq wayland-utils libgl1-mesa-dri
           dpkg-query -W -f='${Package} ${Version}\n' hyprland libaquamarine9 mesa-libgallium
       - name: Run Hyprland
+        timeout-minutes: 3
         run: |
           export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
           [ -d "$XDG_RUNTIME_DIR" ] || { sudo mkdir -p "$XDG_RUNTIME_DIR"; sudo chown "$(id -u)" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; }

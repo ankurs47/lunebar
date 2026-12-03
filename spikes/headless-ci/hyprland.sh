@@ -30,10 +30,12 @@ hyprctl monitors -j | jq -c '[.[] | {name, width, height}]' || rc=1
 hyprctl output create headless
 sleep 0.5
 hyprctl monitors -j | jq -c '[.[] | {name, width, height}]' || rc=1
-hyprctl systeminfo | grep -iE 'renderer|GL_' | head -3
+grep -iE 'GL_RENDERER|renderer|vkms|drm: ' "$out/hyprland.log" | head -8
 sock=$(hyprctl instances -j | jq -r --arg s "$sig" '.[] | select(.instance == $s) | .wl_socket')
 WAYLAND_DISPLAY=$sock wayland-info | grep -oE "'(zwlr_layer_shell_v1|zwlr_screencopy_manager_v1)'" | sort -u
-WAYLAND_DISPLAY=$sock grim "$out/hyprland.png" && echo "grim ok" || rc=1
+for o in $(hyprctl monitors -j | jq -r '.[].name'); do
+  if WAYLAND_DISPLAY=$sock timeout 10 grim -o "$o" "$out/hyprland-$o.png"; then echo "grim $o ok"; else echo "grim $o failed"; rc=1; fi
+done
 kill "$HP"
 wait "$HP" 2>/dev/null
 exit $rc
