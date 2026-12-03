@@ -163,8 +163,9 @@ doesn't see earlier ones.
 | Service | Event | Feed | Payload |
 | --- | --- | --- | --- |
 | `media` | `seeked` | `players` | `{ player, position }`: a player jumped, which the once-a-second `position` read would show late or miss |
-| `bluetooth` | `failed` | `devices` | `{ device, action, error }`: a connect, disconnect or pair started outside the bar (another tool, the device itself) failed; failures from the bar's own calls reject their Promise instead |
-| `compositor` | `window_opened`, `window_closed` | always on | `{ window }` (`window_closed` has the last state); state alone can't tell a closed window from one that moved off the list |
+
+`seeked` is the only built-in event in v1. Others are added when a widget needs something state
+can't express.
 
 Custom services declare events on a feed ([api.md](api.md#services-in-js)). Vala services expose
 theirs as GObject signals, which the wrapper turns into `on` subscriptions.
