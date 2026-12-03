@@ -357,14 +357,7 @@ flowchart LR
   style alt stroke-dasharray: 4 4
 ```
 
-**Before phase 1: measure a GTK4 baseline (about 1 hour).** R9's 60–150 MB is still an estimate for GTK4; Waybar and Quickshell were measured, the chosen toolkit wasn't. Use `tools/bench/` and Sway headless.
-
-- [ ] Minimal Rust gtk4-layer-shell clock in `tools/bench/gtkmin/`, the counterpart of `qsmin`
-- [ ] The same clock with `GSK_RENDERER=ngl`, `vulkan` and `cairo`, to choose a default and a low-memory option
-- [ ] Ironbar with a typical config, the closest existing Rust + GTK4 + Lua bar
-- [ ] The clock on two headless outputs, to get the cost per extra monitor (R8)
-- [ ] Fix `measure.sh`: add the parent's `cutime`/`cstime` so exited children's CPU counts, and walk grandchildren
-- [ ] Note in the results that headless figures run low (Quickshell config: 135 MB headless, 166 MB live on Niri) and re-measure the final candidate live
+**GTK4 baseline (measured in #6).** A one-clock gtk4-layer-shell bar (`tools/bench/gtkmin`) uses 25 MB PSS headless with GTK's default Vulkan renderer, 16 MB with `GSK_RENDERER=cairo` (the low-memory option) and 49 MB with `ngl`; a second output adds under 1 MB. That leaves most of R9's 60–150 MB for widgets, services and Lua. Headless figures run low (the Quickshell config: 135 MB headless, 166 MB live on Niri), so re-measure the final candidate live. Details in `docs/research/notes.md`.
 
 **CI from phase 1: headless Sway.** Sway is the one compositor proven to run headless here (`tools/bench/run.sh`), so CI runs the bar on it with the generic backend from the start. Sway's gaps are the same as Niri's (no blur, no focus grab); SwayFX users get blur from SwayFX's own config.
 

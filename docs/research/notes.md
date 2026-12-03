@@ -30,6 +30,31 @@ sampling. Reproduce them with `tools/bench/`.
 | Waybar, default config | 32 MB | 75 MB | 0.40% |
 | Quickshell, one-clock bar | 64 MB | 153 MB | 0.10% |
 | Quickshell, the full ~/.config/quickshell config | 135 MB (166 MB live on Niri) | 243 MB | 0.27% |
+| GTK4 one-clock bar (`gtkmin`), default renderer (Vulkan) | 25 MB | 83 MB | 0.07% |
+| `gtkmin`, `GSK_RENDERER=ngl` | 49 MB | 123 MB | 0.03% |
+| `gtkmin`, `GSK_RENDERER=cairo` | 16 MB | 47 MB | 0.03% |
+
+**GTK4 baseline (#6, 2 Dec 2026).** `tools/bench/gtkmin` is the GTK4 counterpart of `qsmin`: a
+32 px gtk4-layer-shell bar per output with a clock label, release build, GTK 4.24.2. It starts at
+25 MB PSS, well under the Quickshell one-clock bar (64 MB), which leaves most of R9's 60–150 MB for
+widgets, services and Lua. The default run matches the Vulkan one (same PSS, RSS and thread
+count), so Vulkan is GTK's pick here and the sensible default. Cairo is the
+low-memory option: 16 MB, at the cost of CPU rendering. NGL costs twice Vulkan for nothing in return.
+
+A second output adds under 1 MB with either Vulkan or Cairo (25 → 25 MB and 16 → 16 MB PSS with
+`WLR_HEADLESS_OUTPUTS=2`; two layer surfaces confirmed). GPU buffers don't show in PSS, so the
+real per-monitor cost under Vulkan is mostly in VRAM.
+
+These are headless figures, which run low: the full Quickshell config measured 135 MB headless and
+166 MB live on Niri. Re-measure the final candidate live. Ironbar (the closest existing Rust + GTK4
++ Lua bar) wasn't measured: building it needs dbus, PulseAudio, LuaJIT, libinput and systemd dev
+packages, and Lunebar's own phase 1 bar will give the real number.
+
+`measure.sh` was fixed alongside: it now walks grandchildren, counts CPU of children that exited
+during the sample (the root's `cutime`/`cstime`), and checks the right PID for "exited early". The
+old script checked `<pid>2` because of a missing space, so its early-exit test was unreliable.
+Figures above the GTK rows were taken with the old script, so they may undercount bars that spawn
+helpers: grandchildren weren't counted, and neither was CPU of children that exited mid-sample.
 
 Ashell documents 100–300 MB RSS: its own heap is ~3.5 MB, and the rest is fonts and wgpu.
 Source: https://malpenzibo.github.io/ashell/dev-guide/architecture/known-limitations.html
