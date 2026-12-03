@@ -132,7 +132,7 @@ go when it does (#21).
 | `out => boolean` | A function of `{ connector, make, model, description }` |
 | `[m1, m2]` | Any of them |
 
-`lunebar msg outputs` (#17) lists the fields of each connected output. An output that no bar
+`lunebar msg outputs` ([ipc.md](ipc.md)) lists the fields of each connected output. An output that no bar
 matches gets no bar, and a config whose bars match no connected output logs a warning naming the
 outputs it saw.
 

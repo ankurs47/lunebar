@@ -144,7 +144,7 @@ these too. A filter is then an entry plus a derived list, with no new API.
 ## Opening from outside the bar
 
 The widget's `name` names its dropdown. `lunebar msg open|close|toggle <name> [--output <name>]`
-(#75; the command set is decided in #17) and, from config code, `bar.dropdown.open/close/toggle(name, { output })` (for
+(#75; all commands in [ipc.md](ipc.md)) and, from config code, `bar.dropdown.open/close/toggle(name, { output })` (for
 a `bar.ipc.on` handler or another widget's `on_click`). Each output's bar has its own copy of every
 dropdown; the target is the focused output's (from the compositor backend), falling back to the
 first bar. Two widgets with the same name on one bar are a config error at load.

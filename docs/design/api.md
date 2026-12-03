@@ -32,7 +32,7 @@ bind `const { widgets: w, services: svc } = bar`.
 | Widgets | `w.row`, `w.label`, `w.button`, `w.each`, `w.show`, ... and the built-ins (`w.clock`, `w.volume`, ...) | [Widget syntax](#widget-syntax); primitives in [widgets.md](widgets.md) |
 | Dropdowns | `dropdown: dd => ...` on any widget, or `w.dropdown({ content, align, ... })`; `bar.dropdown.open/close/toggle(name, { output })`, `bar.dropdown.current`; `bar.dropdowns.*` (built-in contents) | [dropdowns.md](dropdowns.md) |
 | Icons | `bar.icon.<name>` (`bar.icon.cpu`, `bar.icon.github`), `bar.icon.battery/volume/wifi/brightness(level, ...)` | Named icons embedded in the binary, with Nerd Font glyphs as an opt-in style. [icons.md](icons.md) |
-| IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` and prints what it returns (#17) |
+| IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` with string args and prints what it returns. One handler per name; register at a module's top level. [ipc.md](ipc.md#custom-commands-baripcon) |
 | Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config`, `bar.defaults` | `bar.caps` is a frozen object of booleans, fixed at startup ([capabilities.md](capabilities.md)); `bar.defaults` holds built-ins' default lists (`quick_settings_tiles`, [builtins.md](builtins.md)); the rest are in [config.md](config.md) |
 | Apps | `bar.apps.lookup(app_id)` | The app's desktop entry, through the same lookup as app icons ([icons.md](icons.md#resolving)): `{ name, icon, actions: [{ id, name }], launch(), launch_action(id) }`, or `null`. Used by the taskbar's app menu |
 | Logging | `console.log/warn/error` | GJS's console; goes to the journal (or stderr) with `file:line` |
@@ -296,7 +296,8 @@ once, so calls convert JS values to the right D-Bus types without signatures in 
 `await bar.secret(name)` looks the secret up in the keyring (libsecret, attributes
 `{ application: 'lunebar', name }`), then in `~/.config/lunebar/secrets/<name>`, which must not be
 readable by others. It rejects naming both places when neither has it. Secrets are never logged,
-and `lunebar secret set <name>` stores one in the keyring (#17).
+and `lunebar secret set <name>` stores one in the keyring, reading it from stdin
+([ipc.md](ipc.md#commands)).
 
 ## Services in JS
 

@@ -170,7 +170,7 @@ can't express.
 Custom services declare events on a feed ([api.md](api.md#services-in-js)). Vala services expose
 theirs as GObject signals, which the wrapper turns into `on` subscriptions.
 
-**Seeing what runs.** `lunebar msg services` (#17) lists each started service with its feeds:
+**Seeing what runs.** `lunebar msg services` ([ipc.md](ipc.md)) lists each started service with its feeds:
 whether each is running or lingering, how many subscribers it has and, with `--verbose`, which
 owners they are (`bar main / w.system dropdown`, `init.js:42 effect`), plus held intents and event
 handlers. It answers "why is this polling?" without a debugger.

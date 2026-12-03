@@ -1,0 +1,169 @@
+# IPC and CLI
+
+One executable is both the bar and its client. `lunebar` runs the bar; `lunebar msg ...` talks to
+the running bar over a Unix socket, for compositor keybindings and scripts; `lunebar check` and
+`lunebar init` work on config folders without a running bar. Settled in #17; the skeleton is #32.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `lunebar [--config <dir>] [--replace]` | Runs the bar in the foreground. `--config` defaults to `$XDG_CONFIG_HOME/lunebar`; `--replace` asks a running bar on the same display to quit first (below) |
+| `lunebar check [<dir>]` | Loads a config in a child process without showing bars and prints errors as `file:line:col: message` ([config.md](config.md#validation-and-lunebar-check)) |
+| `lunebar init [<dir>] [--types]` | Writes a starter config and editor support (#59, [config.md](config.md#javascript-not-typescript-editor-support)) |
+| `lunebar secret set\|clear <name>` | Stores or removes a secret in the keyring for `bar.secret(name)` ([api.md](api.md#secrets)). `set` reads the value from stdin, never from the arguments, so it stays out of shell history; at a terminal it prompts without echo |
+| `lunebar msg <command> ...` | Sends one command to the running bar. The table below |
+| `lunebar --version`, `--help` | |
+
+`lunebar msg` commands:
+
+| Command | Does | Prints |
+| --- | --- | --- |
+| `open\|close\|toggle <name> [--output <o>]` | A dropdown, by its widget's `name` (#75, [dropdowns.md](dropdowns.md#opening-from-outside-the-bar)). Default output: the focused one, falling back to the first bar | Nothing |
+| `bar show\|hide\|toggle [<bar>] [--output <o>]` | Bar visibility (#52). Default: every bar on every output; a bar name and `--output` narrow it | Nothing |
+| `call <name> [<arg>...]` | Runs the `bar.ipc.on(name, fn)` handler with the args as strings (below). With no name, lists the handlers | What the handler returns |
+| `reload` | Checks the config and restarts, as an edit would. A config that fails the check keeps the running bar | The check's errors, if any |
+| `outputs` | Each connected output's `connector`, `make`, `model`, `description`, and the bars on it with their visibility; the fields `output` matches on ([config.md](config.md#matching-outputs)) | A table |
+| `services [--verbose]` | Started services, their feeds, running or lingering, and subscribers ([services.md](services.md)) | A table |
+| `info` | Version, pid, config folder, socket, backend and `bar.caps` | Key–value lines |
+| `quit` | Exits cleanly: `bar.persist` writes flush, children are killed | Nothing |
+
+Every `msg` command takes `--json`, which prints the bar's reply as JSON instead of text, for
+scripts. Exit status: 0 on success, 1 when the bar reports an error (an unknown name, a handler
+that threw, a config that failed the check), 2 for a usage error, 3 when no bar is running. Errors
+go to stderr. An unknown dropdown, bar or handler name lists the known ones:
+
+```
+$ lunebar msg toggle clok
+lunebar: no dropdown named 'clok' (did you mean 'clock'?); dropdowns: clock, volume, network, ...
+```
+
+The client path initialises neither GTK nor GJS, so `lunebar msg` costs about a process start,
+which matters for keybindings.
+
+**Not in v1:** an event stream (`lunebar msg subscribe`); the bar consumes state, it doesn't
+publish it, and a script wanting workspaces asks the compositor. A command that evaluates
+JavaScript: `bar.ipc.on` covers what a keybinding needs and keeps the commands in the config. Shell
+completions.
+
+Keybindings, as the reference config would write them:
+
+```lua
+-- Hyprland
+bind("Mod + N", exec("lunebar msg toggle notifications"))
+bind("Mod + B", exec("lunebar msg bar toggle"))
+```
+
+```kdl
+// Niri
+Mod+N { spawn "lunebar" "msg" "toggle" "notifications"; }
+Mod+B { spawn "lunebar" "msg" "bar" "toggle"; }
+```
+
+## Custom commands: `bar.ipc.on`
+
+```js
+const theme = bar.persist('theme', { palette: 'mocha', shape: 'leaf' });
+bar.ipc.on('theme', (key, value) => theme.update(t => ({ ...t, [key]: value })));
+
+const vpn = bar.state(false);
+bar.ipc.on('vpn', async () => {
+  await bar.exec(['nmcli', 'connection', vpn.peek() ? 'down' : 'up', 'work']);
+  return vpn.peek() ? 'off' : 'on';
+});
+```
+
+```
+$ lunebar msg call theme palette nord
+$ lunebar msg call vpn
+on
+```
+
+- **Arguments are strings**, as typed; the handler parses numbers itself. Over the raw socket they
+  may be any JSON values, which the handler receives as they are.
+- **The return value is the reply.** A Promise is awaited, for up to 10 s (everything that waits
+  has a timeout, [architecture.md](architecture.md)). A string prints as is, `undefined` prints
+  nothing, anything else prints as JSON. A throw or rejection becomes the error, exit status 1.
+- **One handler per name.** Registering a name that already has a live handler throws. A handler
+  belongs to the owner it was registered in, like an event handler ([api.md](api.md#reactivity)):
+  at the top level of a module it lives as long as the process, while one in a component would be
+  registered once per mount and throw on the second bar, so handlers go at the top level.
+- **Names** follow the config's naming: `snake_case`, letters, digits and `_`.
+- The handler runs on the main thread like any callback; `bar.dropdown.toggle(name, { output })`
+  and the services are there to call. Which output the user is on is
+  `svc.compositor.focused_output`.
+
+## Socket and protocol
+
+**Decision: a Unix socket with JSON lines, not D-Bus.** GApplication would give single instance
+and command forwarding over the session bus for free, but its unique name is per bus, and a nested
+or headless compositor (`tools/bench/run.sh`, local backend tests) shares the session bus with the
+real one, so a test bar would find the desktop's bar and hand its command line over. The bus name
+would also drop for the length of every restart. A socket is per Wayland display, survives the
+restart (below), and any language can reach it (`socat`, `nc -U`, a Python script), as with
+Hyprland's, Niri's and Sway's own sockets. The bar uses GApplication without uniqueness
+(`NON_UNIQUE`).
+
+- **Path:** `$XDG_RUNTIME_DIR/lunebar/<display>.sock`, where `<display>` is the base name of
+  `$WAYLAND_DISPLAY` (`wayland-1`). The folder is mode 0700. `LUNEBAR_SOCKET` overrides the path for
+  both the bar and the client. The bar sets `LUNEBAR_SOCKET` in its children's environment, so a
+  script started by `bar.exec` or `bar.spawn` reaches the bar that started it.
+- **Protocol:** one request per connection. The client writes one JSON object and a newline; the
+  bar writes one JSON object and a newline and closes.
+
+  ```json
+  {"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
+  {"ok": true, "result": null}
+  {"ok": false, "error": "no dropdown named 'clok' (did you mean 'clock'?)"}
+  ```
+
+  `command` is the `msg` subcommand (`bar show` is `"bar.show"`), `args` the positional
+  arguments, `options` the flags without their dashes. `result` is what `--json` prints. Unknown
+  commands and options are errors, so an older bar running after an upgrade says so rather than
+  ignoring a newer client's request.
+- **Timeouts:** the client waits 5 s to connect and 15 s for a reply (a `call` handler has 10);
+  the bar drops a connection that sends nothing complete within 1 s. Requests are handled on the
+  main loop with GIO's async socket APIs, never blocking it.
+- **Who may connect:** the socket's permissions, so the user's own processes only. There is no
+  further authentication; nothing reachable over the socket goes beyond what the user's config
+  already does.
+
+## Single instance and restarts
+
+**One bar per Wayland display.** At start the bar takes an exclusive `flock` on
+`<display>.lock` next to the socket. If the lock is held, a bar is running: `lunebar` prints its pid
+and exits with status 1, or with `--replace` sends it `quit`, waits up to 5 s for the lock and
+starts. Holding the lock, it removes a stale socket file left by a crash and binds a new one. The
+lock, not a connect attempt, decides, so two bars started at once can't both win.
+
+**Restarts re-exec the process.** On a config edit or `reload`, after the check passes, the bar
+flushes `bar.persist`, then calls `execv` on its own executable with the same arguments, keeping
+its pid (a systemd unit sees no exit). The listening socket and the lock file stay open across the
+exec (they're the only descriptors without close-on-exec; the new process finds the socket through
+`LUNEBAR_LISTEN_FD`), so there is no moment without a socket or a lock. Connections that arrive
+during the restart wait in the socket's backlog and are answered once the new bars are built, well
+inside the client's timeout. The Wayland connection closes with the exec, so the bars disappear
+and come back: the brief flicker [architecture.md](architecture.md) accepts.
+
+**State that crosses a restart.** `bar.persist` values (JSON in `$XDG_STATE_HOME`) and the manual
+visibility from `lunebar msg bar hide`, which the bar passes to the new process in an environment
+variable: a bar hidden from a keybinding stays hidden through a config edit. A fresh start shows
+every bar. The open dropdown does not survive.
+
+**Signals.** `SIGTERM` and `SIGINT` quit cleanly, like `msg quit`. `SIGHUP` reloads, like
+`msg reload`, so a systemd unit can use `ExecReload=kill -HUP $MAINPID`. No `SIGUSR1` toggles:
+signals carry no arguments or replies, and `lunebar msg` does it.
+
+**Running it.** `lunebar` logs to stderr, or the journal when started by systemd, and stays in the
+foreground. A packaged user unit, `lunebar.service`, is `PartOf=graphical-session.target`, like the
+reference's `quickshell.service`; compositors that don't use the systemd graphical session start
+`lunebar` from their own config.
+
+## Visibility
+
+`lunebar msg bar hide` unmaps the bar's layer surface, so its exclusive zone goes too and windows
+take the space; `show` maps it again. A manually hidden bar stays hidden while a fullscreen window
+comes and goes; `hide_on_fullscreen` ([config.md](config.md#bars)) hides the bar on top of that,
+so a bar shows only when neither hides it. An open dropdown on a bar that hides closes, and opening
+one on a hidden bar is an error. Config code
+has no visibility API in v1: hiding is the user's, from a keybinding.
