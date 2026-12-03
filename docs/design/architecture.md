@@ -94,7 +94,9 @@ so the rules keep that from arising:
   hangs both, but takes no locks.
 - **The watchdog** (above) catches a stopped main loop if anything slips through.
 
-**Reload and errors.** The bar restarts its own process when the config or CSS changes. File
+**Reload and errors.** The bar restarts its own process when the config or CSS changes, by
+re-executing itself with the same pid; the IPC socket stays open across it
+([ipc.md](ipc.md#single-instance-and-restarts)). File
 events are debounced by about 150 ms, since editors save by writing a temp file and renaming it.
 The config changes rarely once settled, so a brief flicker is acceptable, and a restart guarantees
 clean state. In-process reload doesn't fit: a fresh `GjsContext` can't load GTK a

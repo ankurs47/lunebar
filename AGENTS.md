@@ -166,6 +166,17 @@ Status: design phase, no code yet.
 - Errors: a broken config at startup falls back to the built-in default; an edited config is checked
   in a child process before restarting, so a broken edit keeps the running bar and shows a
   `.lunebar-error` widget.
+- IPC and CLI (#17, `docs/design/ipc.md`): one executable; `lunebar [--config dir] [--replace]`,
+  `check`, `init`, `secret set|clear`, and `lunebar msg` with `open|close|toggle <dropdown>`,
+  `bar show|hide|toggle [bar]`, `call <name> [args]`, `reload`, `outputs`, `services`, `info`,
+  `quit` (`--output`, `--json`; exit 1 error, 2 usage, 3 no bar). A Unix socket at
+  `$XDG_RUNTIME_DIR/lunebar/<wayland display>.sock` (`LUNEBAR_SOCKET` overrides, set for children),
+  one JSON request and reply per connection; not D-Bus, whose unique name is per bus and collides
+  with nested test compositors. One bar per display through a `flock`. Restarts `execv` the same
+  pid, keeping the socket and lock open, so commands sent mid-restart wait in the backlog; manual
+  hide survives a restart. `bar.ipc.on(name, fn)`: string args, the return value (awaited, 10 s) is
+  the reply, one handler per name, registered at a module's top level. `SIGHUP` reloads. No event
+  stream or eval command in v1.
 - v1 also includes: app_id-to-icon lookup with config overrides, matching outputs by
   model/description with hotplug, a `hide_on_fullscreen` option, and TypeScript definitions
   generated from the API's introspection data (ts-for-gir) with `lunebar init` / `lunebar check`.
