@@ -61,6 +61,59 @@ Source: https://malpenzibo.github.io/ashell/dev-guide/architecture/known-limitat
 
 Target for Lunebar (R9): 60–150 MB PSS, idle CPU under 1%.
 
+## Lua costs (#12, 2 Dec 2026)
+
+mlua 0.12 with vendored Lua 5.4, release build, on the author's desktop. Reproduce with
+`spikes/lua-costs` (`cargo run --release --bin calls`, `ha`, `gc`). The figures are loops of
+hundreds of thousands of calls, so they show cost per call, not a real config's total.
+
+**Calls and conversions** (`calls`):
+
+| Operation | Cost |
+| --- | --- |
+| Lua → Lua function call, for comparison | 15 ns |
+| Lua → Rust function call (int in, int out; string argument) | 33 ns; 92 ns |
+| Lua → Rust method on userdata (`sig:get()`) | 56 ns |
+| Rust → Lua function call | 65 ns |
+| Rust string → Lua: 17 bytes; 1 KB | 51 ns; 217 ns |
+| New coroutine plus resume (once per callback) | 372 ns |
+| Home Assistant diff message, 253 B of JSON → Lua table (parse 1.6 µs included) | 6.2 µs |
+| Lua table → JSON value (sending) | 7.4 µs |
+| GitHub notifications page, 33 KB, 50 items → Lua tables | 457 µs |
+| The same page with 4 fields per item picked out in Rust first | 257 µs |
+| Lua: copying an entity map of 10; 100; 2000 entries | 1.4 µs; 9 µs; 205 µs |
+
+Crossing between Lua and Rust costs about as much as a few Lua calls; converting data is what
+costs. Picking fields in Rust before conversion halves a large payload, which on a 2-minute poll
+saves a quarter of a millisecond: not worth a declarative extraction language.
+
+**A Home Assistant service in Lua** (`ha`). The Quickshell config watches 42 entities named in its
+settings, plus every `light.*` and `update.*` entity (counts that live in Home Assistant; about 100
+assumed), so about 150. The benchmark doubles that. Each event is a realistic `subscribe_trigger`
+message (1,245 B: from and to states, attributes, context), parsed, converted, and folded into a
+`{ entity_id = state }` map that is copied with one entry replaced, as the Quickshell service does:
+
+| Entities | Per event | At 20 events/s | At 200 events/s |
+| --- | --- | --- | --- |
+| 150 | 31 µs | 0.06% of a core | 0.6% |
+| 300 | 47 µs | 0.09% | 0.9% |
+| 600 | 76 µs | 0.15% | 1.5% |
+
+Those entities produce well under 20 changes a second. One event uses 0.3% of a 60 Hz frame.
+
+**Garbage-collection pauses** (`gc`). A live heap of small tables, then 50,000 calls of an HA-style
+callback (copy a 300-entry map, build a message table), timing the worst one:
+
+| Live heap | Full collect | Worst callback, incremental | Worst callback, generational |
+| --- | --- | --- | --- |
+| 2 MB | 0.3 ms | 0.45 ms | 0.8 ms |
+| 10 MB | 2.3 ms | 1.8 ms | 6.7 ms |
+| 50 MB | 27 ms | 3.3 ms | 43 ms |
+
+Generational mode's major collections pause for whole frames on larger heaps; incremental mode
+stays under a quarter of a frame. A bar config's heap should be a few MB (the benchmark VM held
+40 KB after a collection).
+
 ## Compositor protocol support
 
 Raw global lists are in `protocols/`:

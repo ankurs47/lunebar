@@ -4,12 +4,13 @@ Everything in the API is reactive, with fine-grained signals: the widget tree is
 
 | Area | API (draft) | Notes |
 | --- | --- | --- |
-| Reactive state | `bar.state(init)`, `s:get/set/update/peek/map`, `bar.derive(fn)`, `bar.effect(fn)`, `bar.on_cleanup(fn)` | Fine-grained signals, as in Solid or Quickshell bindings. Any widget property may be a function; it re-runs only when the signals it read change. Details in [Reactivity](#reactivity) |
+| Reactive state | `bar.state(init)`, `s:get/set/update/peek/map`, `bar.derive(fn)`, `bar.effect(fn)`, `bar.on_cleanup(fn)`, `bar.source { init, start }` | Fine-grained signals, as in Solid or Quickshell bindings. Any widget property may be a function; it re-runs only when the signals it read change. Details in [Reactivity](#reactivity) |
 | Polling | `bar.poll { every = "5s", fn = ... }` | Runs on the main loop; errors are logged, never crash the bar |
-| Streams | `bar.watch.file(path)`, `bar.socket(path)`, `bar.process { cmd = ... }` | Line or JSON streams; `process` exists but is never required |
-| Network | `bar.http.get/post` (async) | Timeouts and rate limits by default |
-| D-Bus | `bar.dbus.system/session:proxy(name, path, iface)` | Properties are reactive state; signals become events |
-| Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system` | The same objects the built-in widgets use |
+| Concurrency | `bar.all(f, g, ...)`, `bar.race(f, g, ...)` (async) | Run functions as parallel coroutines in the current owner. `all` returns every result (the first error cancels the rest and is raised); `race` returns the first and cancels the others, for timeouts and fallbacks |
+| Streams | `bar.watch.file(path)`, `bar.socket(path)`, `bar.process { cmd = ... }` | Line, JSON or message streams; sockets can also send. `process` exists but is never required |
+| Network | `bar.http.request { method, url, headers, body/json, timeout }`, `bar.http.get/post/put/patch/delete` (async); `bar.ws { url, json, request_id, on_message, on_close }` | HTTP: timeouts and rate limits by default; conditional requests per URL (`If-None-Match`/`If-Modified-Since`, a `304` returns the cached body) and the server's `X-Poll-Interval` respected by `bar.poll`. WebSocket: reconnects with backoff, keepalive pings, JSON framing, `ws:send(msg)`, async `ws:request(msg)` matched by the `request_id` field; closes with its owner |
+| D-Bus | `bar.dbus.system/session:proxy(name, path, iface)`, `:call(method, ...)` (async), `:on(signal, fn)`, `bar.dbus.*:watch_name(name)`, `:objects(name, path)` | Properties are reactive state; signals become events; name owners and ObjectManager trees are signals, so an MPRIS or UPower service can be written in Lua |
+| Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system`, `svc.brightness`, `svc.tray` | The same objects the built-in widgets use. Custom services are Lua modules of the same shape. Details in [services.md](services.md) |
 | Widgets | `w.row`, `w.label`, `w.icon`, `w.image`, `w.button`, `w.slider`, `w.graph`, `w.each`, `w.show` … | Each maps to one GTK widget and takes the common props (`class`, `id`, events). Full list in [widgets.md](widgets.md) |
 | Dropdowns | `dropdown = function(dd) ... end` on any widget, or `w.dropdown { content, align, ... }`; `bar.dropdown.open/close/toggle(name)`, `bar.dropdown.current`; `bar.dropdowns.*` (built-in contents) | Content built on each open and disposed on close; one open at a time; click-only until text entries land (#70). Details in [dropdowns.md](dropdowns.md) |
 | Actions | `on_click`, `on_scroll`, `on_right_click`; `bar.ipc.on(name, fn)` | IPC lets keybindings open dropdowns |
@@ -34,6 +35,7 @@ property given as a function or signal, a `bar.derive`, or a `bar.effect`. Readi
 | `bar.derive(fn)` | A read-only signal computed from others, cached; notifies only when its result changes |
 | `bar.effect(fn)` | Runs `fn` now and again whenever what it read changes. For side effects: a notification when the battery is low, a fetch when a selected city changes |
 | `bar.on_cleanup(fn)` | Runs `fn` when the current owner (below) is disposed or the effect re-runs |
+| `bar.source { init, start }` | A read-only signal whose `start(set)` runs under its own owner while anything subscribes, and is disposed when nothing does. For custom services; see [services.md](services.md#custom-services-in-lua) |
 
 Service properties, D-Bus properties, `bar.poll` and the stream APIs all return read-only signals of
 the same kind. Calling `:set` on them is an error.
@@ -86,5 +88,6 @@ widget that only reads `muted`. Values are converted to Lua on first read and ca
 repeated reads return the same table and identity equality works. Lists (sinks, players, networks)
 are signals of lists whose items carry a stable key for `w.each`. A service starts when one of its
 signals is first read, so an unused service (Bluetooth on a desktop) never touches D-Bus. Once
-started it keeps running across reloads. Actions are methods (`svc.audio:set_volume(v)`), async when
-they wait for a reply.
+started it keeps running across reloads. Actions are methods (`svc.audio:set_volume(v)`): setters
+return at once and the signal follows, operations whose outcome matters (`device:connect()`) are
+async and raise on failure. Each service's properties and methods are in [services.md](services.md).
