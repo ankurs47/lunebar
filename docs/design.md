@@ -206,8 +206,11 @@ local github = w.button {
   name  = "github", icon = "github",
   label = function() local n = #notifs:get(); return n > 0 and tostring(n) or nil end,
   class = function() return #notifs:get() > 0 and "alert" or nil end,
-  dropdown = w.each { items = notifs, key = "id", row = function(n)
-    return w.row { w.label(n.subject.title), w.label { text = n.repository.name, class = "muted" } }
+  dropdown = w.each { items = notifs, key = "id", row = function(n)  -- n: a signal for one item
+    return w.row {
+      w.label { text = n:map(function(x) return x.subject.title end) },
+      w.label { text = n:map(function(x) return x.repository.name end), class = "muted" },
+    }
   end },
 }
 
