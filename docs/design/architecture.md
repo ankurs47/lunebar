@@ -137,7 +137,7 @@ licence and recent activity before the first commit that uses it.
 set when it starts; Wayland protocol support is probed from the registry at the same time. Widgets
 and dropdowns read these capabilities rather than the compositor's name, so a new compositor only
 needs a backend, never changes to widgets. A missing capability is logged once at startup, never
-as a repeated error.
+as a repeated error. The set, per-backend table and fallbacks are in [capabilities.md](capabilities.md).
 
 **Memory baseline.** A one-clock gtk4-layer-shell bar uses 25 MB PSS headless in Vala (the same as
 C); 45 MB in GJS, the realistic floor for Lunebar since it embeds GJS. GTK's default Vulkan renderer is used; `GSK_RENDERER=cairo` cuts the

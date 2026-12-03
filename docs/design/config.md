@@ -109,7 +109,8 @@ an array can't express without indices. The name is also a CSS class on the bar'
 | `margin` | `0` | Gap between the bar and the output's edges: a number, or `{ top, right, bottom, left }`. This is the layer surface's margin; CSS can't move a surface |
 | `namespace` | `'lunebar'` | Layer-shell namespace, for compositor rules (`layerrule = blur, lunebar` on Hyprland) |
 | `class` | none | Extra CSS classes on the bar's window, besides `bar` and its name |
-| `hide_on_fullscreen` | `false` | Hides the bar while a fullscreen window is on its output (#52) |
+| `hide_on_fullscreen` | `false` | Hides the bar while a fullscreen window is on its output (#52). Needs `caps.fullscreen` |
+| `blur` | `false` | Blur behind the bar (ext-background-effect) and the `.blur` class on its window. Needs `caps.blur` ([capabilities.md](capabilities.md#blur)) |
 | `left`, `center`, `right` | `[]` | The sections' children. Below |
 | `collapse` | `[]` | Widget names to drop, first first, when the sides would overlap the centre. Below |
 
