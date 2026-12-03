@@ -28,21 +28,23 @@ local github = w.button {
   name  = "github", icon = "github",
   label = function() local n = #notifs:get(); return n > 0 and tostring(n) or nil end,
   class = function() return #notifs:get() > 0 and "alert" or nil end,
-  dropdown = w.each { items = notifs, key = "id", row = function(n)  -- n: a signal for one item
-    return w.row {
-      w.label { text = n:map(function(x) return x.subject.title end) },
-      w.label { text = n:map(function(x) return x.repository.name end), class = "muted" },
-    }
-  end },
+  dropdown = function()  -- built each time it opens
+    return w.each { items = notifs, key = "id", row = function(n)  -- n: a signal for one item
+      return w.row {
+        w.label { text = n:map(function(x) return x.subject.title end) },
+        w.label { text = n:map(function(x) return x.repository.name end), class = "muted" },
+      }
+    end }
+  end,
 }
 
 return {
   bars = { {
     output = "*", position = "top", height = 32,
     left   = { w.workspaces {}, w.focused_window { max_chars = 50 } },
-    center = { w.clock { format = "%a %d %b  %H:%M", dropdown = "calendar" } },
-    right  = { github, w.tray {}, w.volume { scroll_step = 5, dropdown = "mixer" },
-               w.network { dropdown = "wifi" }, w.battery {} },
+    center = { w.clock { format = "%a %d %b  %H:%M" } },  -- built-in dropdown: the calendar
+    right  = { github, w.tray {}, w.volume { scroll_step = 5 },
+               w.network {}, w.battery { dropdown = false } },
   } },
   style = { "style.css", "~/.cache/matugen/colors.css" },  -- hot-reloaded
 }

@@ -12,7 +12,7 @@ the signals it reads change.
 
 | Prop | Meaning |
 | --- | --- |
-| `name` | Type class (`.github`), the dropdown's class, and the name `bar.ipc` uses to open its dropdown |
+| `name` | Type class (`.github`), the dropdown's class, and the name IPC and `bar.dropdown.open` use to open its dropdown |
 | `class`, `id` | Extra CSS classes (string or list) and the CSS id. State is expressed as classes |
 | `visible` | Hides the widget but keeps it built (compare `w.show`) |
 | `tooltip` | Text or Pango markup |
@@ -21,7 +21,7 @@ the signals it reads change.
 | `on_click`, `on_right_click`, `on_middle_click` | Click handlers, on any widget (a `GtkGestureClick`), not only buttons |
 | `on_scroll(dir)` | `"up"`, `"down"`, `"left"`, `"right"`; touchpad scrolling is accumulated into steps |
 | `on_hover(inside)` | Pointer enters or leaves |
-| `dropdown` | A widget shown in a popover anchored here; see [dropdowns.md](dropdowns.md) |
+| `dropdown` | A function that builds the content of a popover anchored here, run on each open; `w.dropdown {...}` for options; `false` removes a built-in widget's dropdown. See [dropdowns.md](dropdowns.md) |
 
 Handlers run as coroutines, like every callback. A `w.label("text")` shorthand takes the text as the
 only argument; containers take their children as the array part of the table.
@@ -62,7 +62,7 @@ Notes:
   when it isn't; branches are functions so unused ones cost nothing. `w.revealer` keeps its child
   built and animates it in and out, which is what expand-in-place detail panes need.
 - **Structure primitives aren't widgets.** `w.each`, `w.show` and `w.match` insert children into the
-  container they sit in. Used where a single widget is expected (`dropdown = w.each {...}`), they
+  container they sit in. Used where a single widget is expected (a dropdown function returning `w.each {...}`), they
   are wrapped in a `w.column`. `w.each` keeps the rows whose key is unchanged and only builds or
   drops the others; `row` is called once per key. So that a kept row still sees new data (a
   notification's body replaced, a network's signal strength), `row` receives its item as a signal,

@@ -11,7 +11,7 @@ Everything in the API is reactive, with fine-grained signals: the widget tree is
 | D-Bus | `bar.dbus.system/session:proxy(name, path, iface)` | Properties are reactive state; signals become events |
 | Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system` | The same objects the built-in widgets use |
 | Widgets | `w.row`, `w.label`, `w.icon`, `w.image`, `w.button`, `w.slider`, `w.graph`, `w.each`, `w.show` … | Each maps to one GTK widget and takes the common props (`class`, `id`, events). Full list in [widgets.md](widgets.md) |
-| Dropdowns | `dropdown = <widget>` on any widget, or `w.dropdown { anchor, content }` | Anchored, dismiss on outside click; click-only until text entries land (#70) |
+| Dropdowns | `dropdown = function(dd) ... end` on any widget, or `w.dropdown { content, align, ... }`; `bar.dropdown.open/close/toggle(name)`, `bar.dropdown.current`; `bar.dropdowns.*` (built-in contents) | Content built on each open and disposed on close; one open at a time; click-only until text entries land (#70). Details in [dropdowns.md](dropdowns.md) |
 | Actions | `on_click`, `on_scroll`, `on_right_click`; `bar.ipc.on(name, fn)` | IPC lets keybindings open dropdowns |
 | Secrets | `bar.secret(name)` | Reads from the keyring or a file; never logged |
 

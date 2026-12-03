@@ -10,7 +10,7 @@ and follow-ups live in GitHub issues.
 | [config.md](config.md) | `init.lua`, the config format and splitting a config into files |
 | [lua-api.md](lua-api.md) | The Lua API at a glance, and reactivity (signals, effects, ownership) |
 | [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
-| [dropdowns.md](dropdowns.md) | Dropdowns: popovers on every compositor, keyboard focus |
+| [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
 | [theming.md](theming.md) | GTK CSS conventions, and what belongs in the config versus CSS |
 | [plan.md](plan.md) | Effort, phases and milestones, CI, risks |
 

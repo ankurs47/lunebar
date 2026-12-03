@@ -48,6 +48,14 @@ Status: design phase, no code yet.
 - The bar's layer surface uses keyboard interactivity `none` everywhere, and dropdowns are
   click-only: no text entries for now. Text entries (Wi-Fi password, filters) are #70; with `none`,
   Niri and Sway don't send keys to a popover, and #70 has what the spike found per compositor.
+- Dropdown API (#11, `docs/design/dropdowns.md`): `dropdown = function(dd) ... end` on any widget
+  (options via `w.dropdown { content, align, arrow, class, max_height }`); the content is built on
+  each open under an owner disposed on close. Built-in widgets have default dropdowns (`false`
+  removes them), exported as `bar.dropdowns.*` for reuse; no string names. One open at a time; the
+  anchor gets `.open`; content taller than the output scrolls. Sub-views are `w.stack`/`w.revealer`
+  with a signal, no navigation API. Hover-switching between dropdowns and keyboard navigation are
+  not in v1 (the latter waits for #70). IPC and `bar.dropdown.open/close/toggle(name)` use the
+  widget's `name` (#75).
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and

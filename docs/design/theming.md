@@ -6,7 +6,8 @@ Styling is plain GTK CSS, hot-reloaded on save, with palettes as `@define-color`
 
 - Every widget gets a type class (`.module`, `.volume`, `.github`) and an optional `id`
 - State is expressed as classes the widget sets: `.alert`, `.muted`, `.active`, `.charging`, `.empty`
-- Dropdowns are `popover.dropdown` with the module's class, so each can be styled separately
+- Dropdowns are `popover.dropdown` with the module's class, so each can be styled separately; the
+  widget that opened one has `.open` while it's open
 - A shipped base stylesheet defines the palette names (`@surface`, `@primary`, `@warning` …); user CSS overrides it
 - Theme switching at runtime = swap the palette file; no restart
 
