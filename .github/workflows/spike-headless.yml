@@ -17,14 +17,17 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install Sway, Niri (duxlabs PPA) and tools
         run: |
-          # The runner's apt reads only amd64v3 indexes and the PPA lists Niri under plain amd64,
-          # so fetch the .deb from the amd64 index and let apt resolve its dependencies.
+          # The runner's apt reads only amd64v3 indexes and the PPA lists its packages under plain
+          # amd64, so fetch the .debs from the amd64 index and let apt resolve the rest.
           ppa=https://ppa.launchpadcontent.net/duxlabs/dux-repo/ubuntu
-          deb=$(curl -sfL "$ppa/dists/resolute/main/binary-amd64/Packages.gz" | gunzip | awk '/^Package: niri$/{p=1} p && /^Filename:/{print $2; exit}')
-          curl -sfLo "$RUNNER_TEMP/niri.deb" "$ppa/$deb"
+          curl -sfL "$ppa/dists/resolute/main/binary-amd64/Packages.gz" | gunzip >"$RUNNER_TEMP/Packages"
+          for p in niri xwayland-satellite; do
+            f=$(awk -v p="$p" '$0 == "Package: " p {m=1} m && /^Filename:/ {print $2; exit}' "$RUNNER_TEMP/Packages")
+            curl -sfLo "$RUNNER_TEMP/$p.deb" "$ppa/$f"
+          done
           sudo apt-get update -qq
           # Niri dlopens libwayland-egl without depending on it.
-          sudo apt-get install -yqq --no-install-recommends "$RUNNER_TEMP/niri.deb" sway grim jq wayland-utils libgl1-mesa-dri libwayland-egl1
+          sudo apt-get install -yqq --no-install-recommends "$RUNNER_TEMP"/*.deb sway grim jq wayland-utils libgl1-mesa-dri libwayland-egl1
           dpkg-query -W -f='${Package} ${Version}\n' sway niri mesa-libgallium
           ls -l /dev/dri || true
       - name: Run Niri
