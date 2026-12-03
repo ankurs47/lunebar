@@ -33,8 +33,23 @@ jobs:
       - run: meson compile -C builddir
       - run: meson test -C builddir --print-errorlogs
 
+  sanitizers:
+    name: Unit tests with ASan, UBSan and leak checks
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq --no-install-recommends $APT_BUILD_DEPS
+      - run: meson setup build-asan -Db_sanitize=address,undefined -Db_lundef=false
+      - run: meson compile -C build-asan
+      - run: meson test -C build-asan --suite unit --print-errorlogs
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+
   lint:
-    name: JS, shell and text (pre-commit)
+    name: Vala, Meson, JS, shell and text (pre-commit)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
@@ -65,7 +80,11 @@ jobs:
       - name: Screencopy works
         run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
       - name: Bars per output and hotplug
-        run: tools/bench/run.sh tests/smoke/bars.sh builddir/src/lunebar
+        run: tools/bench/run.sh tests/smoke/bars.sh builddir
+      - name: No leak under hotplug churn
+        run: tools/bench/run.sh tests/perf/churn.sh builddir
+      - name: Startup, memory and CPU budget
+        run: tools/bench/run.sh tests/perf/budget.sh builddir
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -76,7 +95,7 @@ jobs:
   ok:
     name: CI ok
     if: always()
-    needs: [build, lint, smoke]
+    needs: [build, sanitizers, lint, smoke]
     runs-on: ubuntu-26.04
     steps:
       - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" = false ]'

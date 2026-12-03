@@ -1,96 +1,146 @@
 namespace Lunebar {
-    // Keeps one Bar per (output, matching spec) as outputs come and go (#21). Bars are built from
+    // A bar as Bars sees it: in the bar, a layer-shell window; in tests, a fake.
+    [GIR (visible = false)]
+    public interface BarHandle : Object {
+        // Takes the bar down for good.
+        public abstract void discard ();
+
+        // The compositor closed the bar's surface (its output went, or it was disabled).
+        public signal void closed ();
+    }
+
+    [GIR (visible = false)]
+    public interface BarFactory : Object {
+        public abstract BarHandle create (BarSpec spec, Output output);
+    }
+
+    // Keeps one bar per (output, matching spec) as outputs come and go (#21). Bars are built from
     // their spec each time, so a replugged output gets its layout back as configured.
-    // Not JS API; public only so main.vala, compiled apart from lunebar-core, can reach it.
     [GIR (visible = false)]
     public class Bars : Object {
-        public Gtk.Application app { get; construct; }
-
-        private BarSpec[] specs;
-        private GenericArray<Bar> bars = new GenericArray<Bar> ();
-        private ListModel monitors;
-        private uint reconcile_id = 0;
-        private bool warned = false;
-
-        public Bars (Gtk.Application app, BarSpec[] specs) {
-            Object (app: app);
-            this.specs = specs;
+        private class Placement {
+            public BarSpec spec;
+            public Output output;
+            public BarHandle bar;
         }
 
-        public void start () {
-            // Without a hold the application quits when the last output (and so the last window)
-            // goes, e.g. a laptop docked with its lid shut while monitors are switched.
-            app.hold ();
-            monitors = Gdk.Display.get_default ().get_monitors ();
-            monitors.items_changed.connect (() => queue_reconcile ());
+        public ListModel outputs { get; construct; }
+        public BarFactory factory { get; construct; }
+
+        private BarSpec[] specs;
+        private GenericArray<Placement> placed = new GenericArray<Placement> ();
+        private uint idle_id = 0;
+        private bool warned = false;
+
+        public uint length {
+            get { return placed.length; }
+        }
+
+        public Bars (ListModel outputs, BarFactory factory, BarSpec[] specs) {
+            Object (outputs: outputs, factory: factory);
+            this.specs = specs;
+            outputs.items_changed.connect (reconcile);
             reconcile ();
         }
 
-        public Bar[] list () {
-            return bars.data;
+        ~Bars () {
+            if (idle_id != 0) Source.remove (idle_id);
         }
 
-        private void queue_reconcile () {
-            if (reconcile_id != 0) return;
-            reconcile_id = Idle.add (() => {
-                reconcile_id = 0;
-                reconcile ();
-                return Source.REMOVE;
-            });
+        // The bars on an output, in spec order.
+        public BarHandle[] on (Output output) {
+            BarHandle[] found = {};
+            foreach (unowned var spec in specs) {
+                var p = find (output, spec);
+                if (p != null) found += p.bar;
+            }
+            return found;
         }
 
         private void reconcile () {
-            var present = new GenericArray<Gdk.Monitor> ();
-            for (uint i = 0; i < monitors.get_n_items (); i++) {
-                var mon = (Gdk.Monitor) monitors.get_item (i);
-                if (mon.valid) present.add (mon);
+            var present = new GenericSet<Output> (direct_hash, direct_equal);
+            for (uint i = 0; i < outputs.get_n_items (); i++) present.add ((Output) outputs.get_item (i));
+
+            for (int i = placed.length - 1; i >= 0; i--) {
+                if (!present.contains (placed[i].output)) unplace (placed[i]);
             }
 
-            for (int i = bars.length - 1; i >= 0; i--) {
-                var bar = bars[i];
-                if (!present.find (bar.output.monitor)) {
-                    bars.remove_index (i);
-                    bar.destroy ();
+            for (uint i = 0; i < outputs.get_n_items (); i++) {
+                var output = (Output) outputs.get_item (i);
+                foreach (unowned var spec in specs) {
+                    if (find (output, spec) == null && spec.output.matches (output)) place (spec, output);
                 }
             }
 
-            var outputs = new GenericArray<Output> ();
-            foreach (var mon in present.data) {
-                var output = new Output.for_monitor (mon);
-                outputs.add (output);
-                foreach (var spec in specs) {
-                    if (has_bar (mon, spec) || !spec.output.matches (output)) continue;
-                    add_bar (spec, output);
-                }
-            }
-
-            if (bars.length == 0 && outputs.length > 0 && !warned) {
+            if (placed.length == 0 && outputs.get_n_items () > 0 && !warned) {
                 warned = true;
-                var names = new string[] {};
-                foreach (var o in outputs.data) names += o.to_string ();
-                warning ("no bar matches any connected output: %s", string.joinv (", ", names));
+                string[] seen = {};
+                for (uint i = 0; i < outputs.get_n_items (); i++) {
+                    seen += ((Output) outputs.get_item (i)).to_string ();
+                }
+                warning ("no bar matches any connected output: %s", string.joinv (", ", seen));
             }
         }
 
-        private bool has_bar (Gdk.Monitor mon, BarSpec spec) {
-            foreach (var bar in bars.data) {
-                if (bar.output.monitor == mon && bar.spec == spec) return true;
+        private Placement? find (Output output, BarSpec spec) {
+            foreach (unowned var p in placed) {
+                if (p.output == output && p.spec == spec) return p;
             }
-            return false;
+            return null;
         }
 
-        private void add_bar (BarSpec spec, Output output) {
+        private void place (BarSpec spec, Output output) {
             debug ("bar %s on %s", spec.name, output.to_string ());
-            var bar = new Bar (app, spec, output);
-            // The compositor closed the surface (its output went, or it was disabled). Drop the
-            // window; the next reconcile builds it again if the output is still there.
-            bar.close_request.connect (() => {
-                bars.remove (bar);
-                queue_reconcile ();
-                return false;
-            });
-            bars.add (bar);
-            bar.present ();
+            var p = new Placement () { spec = spec, output = output, bar = factory.create (spec, output) };
+            // A method, not a closure: Vala connects it without a reference to this, so bars never
+            // keep their manager alive.
+            p.bar.closed.connect (on_closed);
+            placed.add (p);
+        }
+
+        // Owned: removing p from the array would otherwise free it here.
+        private void unplace (owned Placement p) {
+            placed.remove (p);
+            p.bar.closed.disconnect (on_closed);
+            p.bar.discard ();
+        }
+
+        // Drops the bar, and on the next idle rebuilds it if its output is still here. Not at once:
+        // the compositor may be about to remove the output too.
+        private void on_closed (BarHandle bar) {
+            foreach (unowned var p in placed) {
+                if (p.bar == bar) {
+                    unplace (p);
+                    break;
+                }
+            }
+            if (idle_id == 0) idle_id = Idle.add (reconcile_later (this));
+        }
+
+        // Static, so the callback holds a weak reference: a pending rebuild doesn't keep Bars alive,
+        // and ~Bars cancels it.
+        private static SourceFunc reconcile_later (Bars bars) {
+            var target = new WeakTarget (bars);
+            return () => {
+                var self = target.get () as Bars;
+                if (self != null) {
+                    self.idle_id = 0;
+                    self.reconcile ();
+                }
+                return Source.REMOVE;
+            };
+        }
+
+        private class WeakTarget {
+            private WeakRef @ref;
+
+            public WeakTarget (Object target) {
+                @ref = WeakRef (target);
+            }
+
+            public Object? get () {
+                return @ref.get ();
+            }
         }
     }
 }

@@ -12,7 +12,11 @@ add_project_arguments('--fatal-warnings', '--enable-checking', language: 'vala')
 add_project_arguments('--target-glib=2.80', language: 'vala')
 add_project_arguments('-w', language: 'c')
 # Bindings Lunebar writes itself, for libraries that ship none (libgjs).
-add_project_arguments('--vapidir', meson.project_source_root() / 'vapi', language: 'vala')
+add_project_arguments(
+  '--vapidir',
+  meson.project_source_root() / 'vapi',
+  language: 'vala',
+)
 
 deps = [
   dependency('glib-2.0'),

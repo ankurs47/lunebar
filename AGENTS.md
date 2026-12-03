@@ -214,15 +214,22 @@ Status: design phase, no code yet.
 - Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
   enforces this locally (GitHub can't, while the repo is private on the Free plan).
 - CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
-  containers: Meson build and test (valac with `--fatal-warnings`, which is also the Vala lint), the
-  pre-commit hooks, and a headless Sway smoke job. PRs run all of it; pushes to `main` skip the
-  pre-commit hooks. Smoke tests are scripts in `tests/smoke/`, run as
-  `tools/bench/run.sh tests/smoke/bars.sh builddir/src/lunebar`. `CI ok` is the one check to require once branch protection is possible.
+  containers: Meson build and test (valac with `--fatal-warnings`), the unit suite under ASan,
+  UBSan and LeakSanitizer, the pre-commit hooks, and a headless Sway job for smoke and perf
+  scripts. PRs run all of it; pushes to `main` skip the pre-commit hooks. `CI ok` is the one check
+  to require once branch protection is possible.
+- Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
+  in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
+  take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
+  (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires).
 - Build: `meson setup builddir` once, then `meson compile -C builddir && meson test -C builddir`.
   Bindings for libraries without a `.vapi` (libgjs) live in `vapi/`.
-- Hooks: `pre-commit install` once per clone. They run Biome (JS and JSON; settings in
-  `biome.json`, which excludes `spikes/` and `docs/`), shellcheck, typos and the usual text checks,
-  and refuse pushes to `main`.
+- Hooks: `pre-commit install` once per clone. They run vala-lint (`vala-lint.conf`; a container
+  pinned by digest, so docker or podman is needed), `meson format` (`meson.format`; fix with
+  `meson format -c meson.format -i -r .`), Biome (JS and JSON; settings in `biome.json`, which
+  excludes `spikes/` and `docs/`), shellcheck (`.shellcheckrc`), typos and the usual text checks,
+  and refuse pushes to `main`. There is no Vala formatter: uncrustify, which vala-language-server
+  uses, mangles lambdas.
 
 ## Tools
 

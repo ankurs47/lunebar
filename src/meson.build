@@ -8,9 +8,12 @@ version_vala = configure_file(
 # (architecture.md, "Source layout and internals").
 lunebar_core = static_library(
   'lunebar-core',
+  'core/application.vala',
   'core/bar.vala',
   'core/bars.vala',
+  'core/errors.vala',
   'core/output.vala',
+  'core/outputs.vala',
   version_vala,
   dependencies: deps,
 )

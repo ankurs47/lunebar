@@ -1,0 +1,77 @@
+#!/bin/bash
+# Helpers for scripts that drive a bar inside headless Sway (tools/bench/run.sh). Source it, set
+# `scenario` before each check, and use `start` to run the bar under test; its stderr is in $log.
+set -euo pipefail
+
+log=$(mktemp)
+pid=
+scenario=
+
+fail() {
+    echo "FAIL: $*"
+    echo "--- bar log"
+    cat "$log"
+    exit 1
+}
+
+stop() {
+    [ -n "$pid" ] || return 0
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    pid=
+}
+trap 'stop; rm -f "$log"' EXIT
+
+start() {
+    stop
+    "$@" 2>"$log" &
+    pid=$!
+}
+
+outputs() { swaymsg -t get_outputs | jq -r '.[].name' | sort; }
+
+# Creates a headless output and prints its name.
+plug() {
+    local before
+    before=$(outputs)
+    swaymsg -q create_output
+    comm -13 <(echo "$before") <(outputs) | head -1
+}
+
+unplug() { swaymsg -q output "$1" unplug; }
+
+# "y reserved" for an output: its workspace's top, and how much of its height bars take. A bar's
+# exclusive zone shows there: the workspace starts below a top bar and is shorter by every zone.
+area() {
+    local out=$1
+    local h
+    h=$(swaymsg -t get_outputs | jq -r --arg o "$out" '.[] | select(.name == $o) | .rect.height')
+    swaymsg -t get_workspaces | jq -r --arg o "$out" --argjson h "$h" \
+        '[.[] | select(.output == $o and .visible)][0] | "\(.rect.y) \($h - .rect.height)"'
+}
+
+# Waits up to 5 s for an output's area to be "y reserved".
+expect() {
+    local out=$1 want="$2 $3" got
+    for _ in $(seq 25); do
+        got=$(area "$out")
+        [ "$got" = "$want" ] && return 0
+        sleep 0.2
+    done
+    fail "$out: workspace y and reserved height are '$got', expected '$want' ($scenario)"
+}
+
+alive() { kill -0 "$pid" 2>/dev/null || fail "the bar exited ($scenario)"; }
+
+quiet() {
+    if grep -E -- '-(CRITICAL|WARNING) \*\*' "$log"; then fail "the bar logged warnings ($scenario)"; fi
+}
+
+ok() {
+    alive
+    quiet
+    echo "ok: $scenario"
+}
+
+# Proportional set size of the bar under test, in KiB.
+pss() { awk '/^Pss:/ { print $2 }' "/proc/$pid/smaps_rollup"; }

@@ -1,72 +1,87 @@
 #!/bin/bash
-# Bars per output and hotplug (#21), inside headless Sway:
-#   tools/bench/run.sh tests/smoke/bars.sh builddir/src/lunebar
-# A bar's exclusive zone shows as its workspace's rect starting below y = 0.
-set -euo pipefail
-bar=$1
-
-fail() { echo "FAIL: $*"; exit 1; }
-
-# The y of the first workspace on an output, once it is above zero, within 5 s.
-reserved() {
-    local y
-    for _ in $(seq 25); do
-        y=$(swaymsg -t get_workspaces | jq -r --arg o "$1" '[.[] | select(.output == $o)][0].rect.y // 0')
-        [ "$y" -gt 0 ] && { echo "$y"; return; }
-        sleep 0.2
-    done
-    echo 0
-}
-
-outputs() { swaymsg -t get_outputs | jq -r '.[].name' | sort; }
-
-# Creates a headless output and prints its name.
-plug() {
-    local before
-    before=$(outputs)
-    swaymsg -q create_output
-    comm -13 <(echo "$before") <(outputs) | head -1
-}
-
-log=$(mktemp)
-"$bar" 2>"$log" &
-pid=$!
-trap 'kill "$pid" 2>/dev/null || true; rm -f "$log"' EXIT
+# Bars per output (#21) inside headless Sway:
+#   tools/bench/run.sh tests/smoke/bars.sh builddir
+# bar-host (bar_host.vala) runs bars from specs given as arguments; the last scenario runs the
+# real lunebar binary. Checks read each bar's exclusive zone through Sway (lib.sh, `area`).
+# shellcheck source=lib.sh
+source "$(dirname "$0")/lib.sh"
+build=$1
+host=$build/tests/bar-host
+lunebar=$build/src/lunebar
 
 first=$(outputs | head -1)
-height=$(reserved "$first")
-[ "$height" -gt 0 ] || fail "no bar on $first"
-echo "ok: bar on $first ($height px)"
 
-# Exactly one bar's height: two bars on one output would reserve twice as much.
-one_bar() {
-    local y
-    y=$(reserved "$1")
-    [ "$y" -gt 0 ] || fail "no bar on $1 ($2)"
-    [ "$y" -eq "$height" ] || fail "$1 reserves $y px, not $height: more than one bar ($2)"
-}
+scenario="top bar, fixed height"
+start "$host" main,height=30
+expect "$first" 30 30
+ok
+
+scenario="bottom bar"
+start "$host" main,position=bottom,height=30
+expect "$first" 0 30
+ok
+
+scenario="both vertical margins add to the zone"
+start "$host" main,height=30,margin=4
+expect "$first" 38 38
+start "$host" main,height=30,margin_bottom=4
+expect "$first" 34 34
+start "$host" main,position=bottom,height=30,margin_top=4
+expect "$first" 0 34
+ok
+
+scenario="top and bottom bars on one output"
+start "$host" top,height=30 bottom,position=bottom,height=20
+expect "$first" 30 50
+ok
+
+scenario="non-exclusive bar reserves nothing"
+start "$host" top,height=30 overlay,height=20,exclusive=false
+expect "$first" 30 30
+ok
 
 second=$(plug)
 [ -n "$second" ] || fail "create_output added no output"
-one_bar "$second" hotplugged
-one_bar "$first" "after hotplug"
-echo "ok: bar on hotplugged $second"
 
-swaymsg -q output "$second" unplug
+scenario="output glob picks one output"
+start "$host" main,height=30,output="$second"
+expect "$second" 30 30
+expect "$first" 0 0
+ok
+
+scenario="no bar matches: one warning naming the outputs"
+start "$host" main,height=30,output=DP-*
+sleep 1
+alive
+grep -q "no bar matches any connected output: .*$first" "$log" || fail "no warning ($scenario)"
+[ "$(grep -c 'no bar matches' "$log")" -eq 1 ] || fail "warned more than once ($scenario)"
+echo "ok: $scenario"
+
+scenario="hotplug: one bar per output, kept through unplugging everything"
+start "$host" main,height=30
+expect "$first" 30 30
+expect "$second" 30 30
+unplug "$second"
 sleep 0.5
-kill -0 "$pid" 2>/dev/null || fail "bar exited when $second was unplugged"
-echo "ok: bar survives unplugging $second"
-
-# Every output gone at once must not end the process either.
-swaymsg -q output "$first" unplug
+expect "$first" 30 30
+unplug "$first"
 sleep 0.5
-kill -0 "$pid" 2>/dev/null || fail "bar exited with no outputs"
-echo "ok: bar survives having no outputs"
-
+alive
 third=$(plug)
-one_bar "$third" replugged
-echo "ok: bar on $third after replug"
+expect "$third" 30 30
+fourth=$(plug)
+expect "$fourth" 30 30
+expect "$third" 30 30
+ok
 
-# GLib's format ("Gtk-CRITICAL **"), not Mesa's own lines about the software renderer.
-if grep -E -- '-(CRITICAL|WARNING) \*\*' "$log"; then fail "the bar logged warnings"; fi
-echo "ok: nothing logged"
+scenario="lunebar runs its placeholder bar"
+start "$lunebar"
+y=0
+for _ in $(seq 25); do
+    read -r y _ <<<"$(area "$third")"
+    [ "$y" -gt 0 ] && break
+    sleep 0.2
+done
+[ "$y" -gt 0 ] || fail "no bar on $third ($scenario)"
+expect "$fourth" "$y" "$y"
+ok

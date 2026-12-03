@@ -1,5 +1,12 @@
 namespace Lunebar {
-    public enum BarPosition { TOP, BOTTOM }
+    public enum BarPosition {
+        TOP,
+        BOTTOM;
+
+        public GtkLayerShell.Edge edge () {
+            return this == TOP ? GtkLayerShell.Edge.TOP : GtkLayerShell.Edge.BOTTOM;
+        }
+    }
 
     public delegate Gtk.Widget BarContent (Output output);
 
@@ -33,7 +40,7 @@ namespace Lunebar {
     }
 
     // A bar on one output: a layer-shell window built from its spec.
-    public class Bar : Gtk.ApplicationWindow {
+    public class Bar : Gtk.ApplicationWindow, BarHandle {
         public BarSpec spec { get; construct; }
         public Output output { get; construct; }
 
@@ -47,12 +54,10 @@ namespace Lunebar {
             GtkLayerShell.set_monitor (this, output.monitor);
             GtkLayerShell.set_layer (this, spec.layer);
             GtkLayerShell.set_keyboard_mode (this, GtkLayerShell.KeyboardMode.NONE);
-            // The compositor closes the surface when its output goes; Bars then drops the window
-            // rather than let gtk-layer-shell remap it onto another output.
+            // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
             GtkLayerShell.set_respect_close (this, true);
 
-            var edge = spec.position == BarPosition.TOP ? GtkLayerShell.Edge.TOP : GtkLayerShell.Edge.BOTTOM;
-            GtkLayerShell.set_anchor (this, edge, true);
+            GtkLayerShell.set_anchor (this, spec.position.edge (), true);
             GtkLayerShell.set_anchor (this, GtkLayerShell.Edge.LEFT, true);
             GtkLayerShell.set_anchor (this, GtkLayerShell.Edge.RIGHT, true);
 
@@ -61,7 +66,8 @@ namespace Lunebar {
             GtkLayerShell.set_margin (this, GtkLayerShell.Edge.BOTTOM, spec.margin_bottom);
             GtkLayerShell.set_margin (this, GtkLayerShell.Edge.LEFT, spec.margin_left);
 
-            // The compositor adds the margin on the anchored edge to the zone.
+            // The zone covers both vertical margins: the compositor adds the anchored edge's,
+            // gtk-layer-shell's automatic zone the far edge's, so windows keep that gap too.
             if (spec.exclusive) {
                 GtkLayerShell.auto_exclusive_zone_enable (this);
             } else {
@@ -72,8 +78,17 @@ namespace Lunebar {
 
             add_css_class ("bar");
             add_css_class (spec.name);
-            foreach (var c in spec.classes) add_css_class (c);
-            set_child (spec.build (output));
+            foreach (unowned var c in spec.classes) add_css_class (c);
+            child = spec.build (output);
+        }
+
+        public override bool close_request () {
+            closed ();
+            return true;
+        }
+
+        public void discard () {
+            destroy ();
         }
     }
 }

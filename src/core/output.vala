@@ -1,12 +1,12 @@
 namespace Lunebar {
     // The fields a bar's `output` matches on. Unknown fields are empty strings, so a match against
-    // them simply fails.
+    // them fails.
     public class Output : Object {
         public Gdk.Monitor? monitor { get; construct; }
-        public string connector { get; construct; }
-        public string make { get; construct; }
-        public string model { get; construct; }
-        public string description { get; construct; }
+        public string connector { get; construct; default = ""; }
+        public string make { get; construct; default = ""; }
+        public string model { get; construct; default = ""; }
+        public string description { get; construct; default = ""; }
 
         public Output (string connector, string make = "", string model = "", string description = "") {
             Object (connector: connector, make: make, model: model, description: description);
@@ -22,10 +22,39 @@ namespace Lunebar {
             );
         }
 
+        // "DP-3 (Dell Inc. DELL U2723QE)", for logs and messages.
         public string to_string () {
-            var parts = new GenericArray<string> ();
-            foreach (var s in new string[] { make, model }) if (s != "") parts.add (s);
-            return parts.length == 0 ? connector : "%s (%s)".printf (connector, string.joinv (" ", parts.data));
+            var name = string.joinv (" ", { make, model }).strip ();
+            return name == "" ? connector : @"$connector ($name)";
+        }
+    }
+
+    public enum OutputField {
+        CONNECTOR,
+        MAKE,
+        MODEL,
+        DESCRIPTION;
+
+        public static OutputField parse (string name) throws ConfigError {
+            switch (name) {
+                case "connector": return CONNECTOR;
+                case "make": return MAKE;
+                case "model": return MODEL;
+                case "description": return DESCRIPTION;
+                default:
+                    throw new ConfigError.INVALID (
+                        "{ %s } is not a match field (connector, make, model, description)", name
+                    );
+            }
+        }
+
+        public unowned string value_of (Output output) {
+            switch (this) {
+                case CONNECTOR: return output.connector;
+                case MAKE: return output.make;
+                case MODEL: return output.model;
+                default: return output.description;
+            }
         }
     }
 
@@ -43,11 +72,15 @@ namespace Lunebar {
 
     // A connector name with `*` as a wildcard: 'DP-1', 'DP-*', '*'.
     public class GlobMatch : OutputMatch {
-        private PatternSpec pattern;
         public string glob { get; construct; }
+
+        private PatternSpec pattern;
 
         public GlobMatch (string glob) {
             Object (glob: glob);
+        }
+
+        construct {
             pattern = new PatternSpec (glob);
         }
 
@@ -58,42 +91,32 @@ namespace Lunebar {
 
     // { make, model, description, connector }: every field given matches, each exactly or by regex.
     public class FieldsMatch : OutputMatch {
-        private struct Field {
-            string name;
+        private struct Test {
+            OutputField field;
             string? exact;
             Regex? regex;
         }
 
-        private Field[] fields = {};
+        private Test[] tests = {};
 
-        public void exact (string field, string value) throws Error {
-            check_field (field);
-            fields += Field () { name = field, exact = value };
+        public void add_exact (OutputField field, string value) {
+            tests += Test () { field = field, exact = value };
         }
 
-        public void regex (string field, Regex value) throws Error {
-            check_field (field);
-            fields += Field () { name = field, regex = value };
-        }
-
-        private static void check_field (string field) throws Error {
-            if (!(field in new string[] { "connector", "make", "model", "description" })) {
-                throw new IOError.INVALID_ARGUMENT (
-                    "{ %s } is not a match field (connector, make, model, description)", field
-                );
-            }
+        public void add_regex (OutputField field, Regex value) {
+            tests += Test () { field = field, regex = value };
         }
 
         public override bool matches (Output output) {
-            foreach (var f in fields) {
-                string value;
-                output.get (f.name, out value);
-                if (f.regex != null ? !f.regex.match (value) : value != f.exact) return false;
+            foreach (unowned var t in tests) {
+                unowned var value = t.field.value_of (output);
+                if (t.regex != null ? !t.regex.match (value) : value != t.exact) return false;
             }
             return true;
         }
     }
 
+    // `[m1, m2]`: any of them.
     public class AnyMatch : OutputMatch {
         private OutputMatch[] alternatives;
 
@@ -102,11 +125,12 @@ namespace Lunebar {
         }
 
         public override bool matches (Output output) {
-            foreach (var m in alternatives) if (m.matches (output)) return true;
+            foreach (unowned var m in alternatives) if (m.matches (output)) return true;
             return false;
         }
     }
 
+    // `out => boolean`.
     public class PredicateMatch : OutputMatch {
         private OutputPredicate predicate;
 
