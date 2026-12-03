@@ -54,7 +54,10 @@ Status: design phase, no code yet.
 - Built-in widgets are written against the same Lua-facing API as custom ones.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
-  `w.match` handle dynamic structure. No virtual tree or diffing.
+  `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in the design
+  doc's "Reactivity": `bar.effect` exists and may be async (a newer run cancels a suspended one);
+  sets flush once before the next frame; equality is Lua `==` (no deep compare); tables are replaced,
+  not mutated; an owner tree disposes subscriptions.
 - Widget primitives (#9): each maps to one GTK widget; the catalogue, common props and v1/later split
   are in the design doc's "Widget primitives". Events (`on_click`, `on_scroll`, ...) work on any
   primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
