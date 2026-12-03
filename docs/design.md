@@ -282,7 +282,9 @@ from what the reference Quickshell bar actually uses: labels, rows and columns, 
 sparklines, meters, grids, wrapping chip rows, scroll lists, expand-in-place detail panes and app
 icons.
 
-**Common props**, accepted by every primitive. Any of them may be a signal or a function.
+**Common props**, accepted by every primitive. Every prop, here and in the table below, except
+`name`, `id`, `dropdown` and the `on_*` handlers may be a signal or a function that re-runs when
+the signals it reads change.
 
 | Prop | Meaning |
 | --- | --- |
