@@ -155,6 +155,17 @@ Status: design phase, no code yet.
   `{ glyph, fallback }`), checked for font coverage with fallback; never required. Config `icons`
   is `{ style, names, apps }`; `~/.config/lunebar/icons/` overrides any icon. Named icons skip the
   system theme; app icons use it.
+- Source layout (#87, `docs/design/architecture.md`, "Source layout and internals"): all Vala in
+  namespace `Lunebar`, built as a static `lunebar-core` linked into the one executable with
+  `--export-dynamic`; the GIR names no shared library, so GJS finds symbols in the binary. `public`
+  is the JS API, everything else `internal`. Folders: `src/{core,runtime,api,services,compositor,
+  wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
+  `tests/{unit,js,smoke}`, `types/`. `svc.compositor` is one public `Compositor` filled by an
+  internal `Backend` (`async start()` returns `Caps`, a GObject of booleans); chosen by
+  `LUNEBAR_BACKEND`, then Hyprland/Niri/Sway env vars, else generic. Services derive from
+  `Lunebar.Service` (feeds, linger, `feed_of`, holds, coalescing `Setter`, an options GObject).
+  `Lunebar.Pool.run()` is the one thread pool. Tests: `GLib.Test` units, replayed compositor IPC,
+  python-dbusmock, JS tests through a hidden `lunebar --test`, smoke scripts on headless Sway.
 - Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
 - Keeping the main loop responsive (`docs/design/architecture.md`): Lunebar's API never waits
