@@ -267,6 +267,10 @@ first access, so it looks like a custom service:
 - **Methods are forwarded**; `async` ones return Promises. GObject's own `connect`, `disconnect`,
   `notify` and friends are hidden; `.gobject` is the raw object for anything the wrapper doesn't
   cover.
+- **GObject signals are events**: `svc.media.on('seeked', ({ player, position }) => ...)`. The
+  handler belongs to the current owner and keeps the event's feed running while registered; `on`
+  returns a function that removes it ([services.md](services.md#lifecycle)). Unknown event names
+  throw with a suggestion.
 
 `w.each` gives `row` what keeps it current: a live item as it is (its fields are already signals:
 `row: sink => w.label({ text: sink.name })`), and a plain value as a signal of that value
@@ -284,12 +288,17 @@ export default bar.service('weather', ({ available, feed, family }) => {
     const current = bar.poll({ every: '10m', fn: async () =>
         (await bar.http.get('https://weather.example/now', { query: { city: 'Pune' } })).json });
 
-    // Live alerts are a stream: the socket is open while anything reads `alerts`.
+    // Live alerts are a stream: the socket is open while anything reads `alerts` or listens for
+    // `issued` (svc.weather.on('issued', a => ...)).
     const live = feed('alerts', ({ ready }) => {
-        bar.ws({ url: 'wss://weather.example/alerts',
-                 on_message: msg => { alerts.set(msg.active); ready(); } });
+        bar.ws({ url: 'wss://weather.example/alerts', on_message: msg => {
+            for (const a of msg.new) issued.emit(a);   // happened: an event
+            alerts.set(msg.active);                    // is: state
+            ready();
+        } });
     });
     const alerts = live.state([]);
+    const issued = live.event('issued');
 
     // A signal per city, made when first asked for, shared by every reader, dropped when unread.
     const forecast = family(city => bar.poll({ every: '1h', fn: async () =>
@@ -313,6 +322,11 @@ export default bar.service('weather', ({ available, feed, family }) => {
   nothing reads it and resolves when it's ready, for methods that need the connection (`toggle`
   above). A signal that needs no shared work is a `bar.poll` or `bar.source`, which are feeds of
   one signal already.
+- **`f.event(name)`** declares an event on the feed and returns an emitter, `emit(payload)`, for
+  the feed's code to call. The service object gets `on(name, fn)`: a handler belongs to the current
+  owner and counts as a subscriber, so it keeps the feed running. Events are for what happened, not
+  what is (a Home Assistant `doorbell_pressed`, a webhook); anything with a current value is a
+  signal.
 - **`family(make, { linger })`** returns a function of a key (one or more JSON-serializable
   arguments). The first call with a key runs `make(...key)` under the service's owner, not the
   caller's, so the signal outlives the dropdown that asked for it; later calls with an equal key

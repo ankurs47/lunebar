@@ -150,6 +150,30 @@ The bar restarts when the config changes, so services have no reload to survive.
 `available` belongs to no feed: it comes from watching the daemon's bus name (or udev), which costs
 nothing and starts with the service object.
 
+**Events.** Most of what a bar shows is state, the latest value, and a change to it is a signal
+update: a device connecting is `connected` turning `true`, which an effect can watch. Events are
+for what state can't hold: something that happened without leaving a value behind. A service
+declares its events, each belonging to a feed like a field, and `svc.<name>.on(event, fn)`
+subscribes. The handler belongs to the owner it was registered in (a widget, a dropdown, an effect,
+the config root) and counts as a subscriber to the event's feed, so a service runs while a handler
+listens, and the handler goes when its owner does; `on` also returns a function that removes it.
+Handlers get one argument, a frozen plain object. Events aren't kept: a handler registered later
+doesn't see earlier ones.
+
+| Service | Event | Feed | Payload |
+| --- | --- | --- | --- |
+| `media` | `seeked` | `players` | `{ player, position }`: a player jumped, which the once-a-second `position` read would show late or miss |
+| `bluetooth` | `failed` | `devices` | `{ device, action, error }`: a connect, disconnect or pair started outside the bar (another tool, the device itself) failed; failures from the bar's own calls reject their Promise instead |
+| `compositor` | `window_opened`, `window_closed` | always on | `{ window }` (`window_closed` has the last state); state alone can't tell a closed window from one that moved off the list |
+
+Custom services declare events on a feed ([api.md](api.md#services-in-js)). Vala services expose
+theirs as GObject signals, which the wrapper turns into `on` subscriptions.
+
+**Seeing what runs.** `lunebar msg services` (#17) lists each started service with its feeds:
+whether each is running or lingering, how many subscribers it has and, with `--verbose`, which
+owners they are (`bar main / w.system dropdown`, `init.js:42 effect`), plus held intents and event
+handlers. It answers "why is this polling?" without a debugger.
+
 ## Missing services and errors
 
 Every service has an `available` property: `false` when what it needs isn't there (no BlueZ daemon

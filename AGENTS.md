@@ -82,7 +82,10 @@ Status: design phase, no code yet.
   runs while any of its fields is read by a built widget, open dropdown or effect (built, not
   visible), stopping 10 s (`linger`) after the last reader; stopped feeds keep their last values.
   Readers never hold data; `hold()` is only for intents (Bluetooth discovery, fast DDC/CI). Always
-  on: compositor, tray host, stay awake, media's player tracking. Every service has `available`.
+  on: compositor, tray host, stay awake, media's player tracking. Events only for what leaves no
+  state (`svc.media.on('seeked', fn)`); handlers are owned and count as subscribers.
+  `lunebar msg services` lists feeds, running or not, and their subscribers. Every service has
+  `available`.
   Options go under `services` in the config. Built-in widgets take a `source` to swap in another
   service. No declarative sources (Vala-run specs with `jq`).
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
