@@ -55,6 +55,10 @@ Status: design phase, no code yet.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
   `w.match` handle dynamic structure. No virtual tree or diffing.
+- Widget primitives (#9): each maps to one GTK widget; the catalogue, common props and v1/later split
+  are in the design doc's "Widget primitives". Events (`on_click`, `on_scroll`, ...) work on any
+  primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
+  controlled by their signal; animation is CSS plus `w.revealer`/`w.stack`.
 - Widget syntax is plain Lua tables and functions, no preprocessor; signals have `:map(fn)` for
   derived values. Fennel/JSX-style syntax rejected.
 - Lua 5.4 via mlua. The VM lives on the GTK main thread; services run on tokio and send updates over

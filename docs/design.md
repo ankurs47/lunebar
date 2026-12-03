@@ -267,12 +267,99 @@ Everything in the API is reactive, with fine-grained signals: the widget tree is
 | Network | `bar.http.get/post` (async) | Timeouts and rate limits by default |
 | D-Bus | `bar.dbus.system/session:proxy(name, path, iface)` | Properties are reactive state; signals become events |
 | Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system` | The same objects the built-in widgets use |
-| Widgets | `w.box/row/column`, `w.label`, `w.icon`, `w.image`, `w.button`, `w.slider`, `w.switch`, `w.list`, `w.entry`, `w.graph`, `w.progress`, w.each, w.show, w.match | Each takes `class` and `id` for CSS. w.each renders a keyed list and keeps existing rows; w.show and w.match build conditional parts |
+| Widgets | `w.row`, `w.label`, `w.icon`, `w.image`, `w.button`, `w.slider`, `w.graph`, `w.each`, `w.show` … | Each maps to one GTK widget and takes the common props (`class`, `id`, events). Full list in [Widget primitives](#widget-primitives) |
 | Dropdowns | `dropdown = <widget>` on any widget, or `w.dropdown { anchor, content }` | Anchored, dismiss on outside click; click-only until text entries land (#70) |
 | Actions | `on_click`, `on_scroll`, `on_right_click`; `bar.ipc.on(name, fn)` | IPC lets keybindings open dropdowns |
 | Secrets | `bar.secret(name)` | Reads from the keyring or a file; never logged |
 
 Syntax: plain Lua tables and functions, with no build step, so error line numbers point at the user's file and LuaLS type checking works. Signals have a `:map(fn)` method so most dynamic properties need no wrapper function: `w.label { text = player:map(function(p) return p.title end) }`. Fennel and JSX-style preprocessors were rejected (no LuaLS support, errors point at generated code); Fennel users can still `require("fennel")` from their own config.
+
+### Widget primitives
+
+Built-in and custom widgets are made from the same primitives. Each one is a single GTK widget, so
+CSS selectors follow GTK's node names (`scale trough highlight`, `levelbar block`). The list comes
+from what the reference Quickshell bar actually uses: labels, rows and columns, list repeaters,
+sparklines, meters, grids, wrapping chip rows, scroll lists, expand-in-place detail panes and app
+icons.
+
+**Common props**, accepted by every primitive. Any of them may be a signal or a function.
+
+| Prop | Meaning |
+| --- | --- |
+| `name` | Type class (`.github`), the dropdown's class, and the name `bar.ipc` uses to open its dropdown |
+| `class`, `id` | Extra CSS classes (string or list) and the CSS id. State is expressed as classes |
+| `visible` | Hides the widget but keeps it built (compare `w.show`) |
+| `tooltip` | Text or Pango markup |
+| `sensitive` | `false` greys it out and ignores input |
+| `hexpand`, `vexpand`, `halign`, `valign` | GTK packing: `"start"`, `"center"`, `"end"`, `"fill"`. Sizes, margins and padding are CSS |
+| `on_click`, `on_right_click`, `on_middle_click` | Click handlers, on any widget (a `GtkGestureClick`), not only buttons |
+| `on_scroll(dir)` | `"up"`, `"down"`, `"left"`, `"right"`; touchpad scrolling is accumulated into steps |
+| `on_hover(inside)` | Pointer enters or leaves |
+| `dropdown` | A widget shown in a popover anchored here; see Dropdowns above |
+
+Handlers run as coroutines, like every callback. A `w.label("text")` shorthand takes the text as the
+only argument; containers take their children as the array part of the table.
+
+| Primitive | GTK widget | Props | Events | When |
+| --- | --- | --- | --- | --- |
+| `w.box`, `w.row`, `w.column` | `GtkBox` | `orientation` (box only), `spacing`, `homogeneous`, children | | v1 |
+| `w.grid` | `GtkGrid` | `columns`; children fill cells left to right; `span` on a child | | v1 |
+| `w.flow` | `GtkFlowBox` (no selection) | `max_per_line`, `spacing`; children wrap | | v1 |
+| `w.scroll` | `GtkScrolledWindow` | `max_height`, `max_width`, `horizontal`; one child | | v1 |
+| `w.overlay` | `GtkOverlay` | base child, then overlays with `halign`/`valign` (badges) | | v1 |
+| `w.stack` | `GtkStack` | `pages = { name = widget }`, `page` (signal of a name), `transition` | | v1 |
+| `w.revealer` | `GtkRevealer` | `reveal`, `transition`, `duration`; one child | | v1 |
+| `w.separator` | `GtkSeparator` | `orientation` | | v1 |
+| `w.label` | `GtkLabel` | `text` or `markup`, `max_chars` (ellipsized), `wrap`, `xalign` | | v1 |
+| `w.icon` | `GtkImage` | `name` (themed, symbolic aware), `app_id` (icon lookup with overrides), `fallback` | | v1 |
+| `w.image` | `GtkPicture` | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`) | | v1 |
+| `w.progress` | `GtkLevelBar` | `value`, `min`, `max`, `marks = { warn = 70, alarm = 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
+| `w.spinner` | `GtkSpinner` | `spinning` | | v1 |
+| `w.graph` | own widget, drawn with `GskPath` | `values` (array), `kind` (`line`, `area`, `bars`), `min`, `max`, `reference`, `smooth` | | v1 |
+| `w.calendar` | `GtkCalendar` | `date`, `week_numbers`, `marked` (days) | `on_select(date)` | v1 |
+| `w.button` | `GtkButton` | `label`, `icon`, or one child | `on_click` (also keyboard activation) | v1 |
+| `w.slider` | `GtkScale` | `value`, `min`, `max`, `step`, `orientation` | `on_change(v)` | v1 |
+| `w.switch` | `GtkSwitch` | `active` | `on_toggle(active)` | v1 |
+| `w.each` | children of its parent | `items` (signal of a list), `key` (field or function), `row(item)` | | v1 |
+| `w.show` | children of its parent | `when`, `child` (function), `fallback` (function) | | v1 |
+| `w.match` | children of its parent | `value`, `cases = { [v] = function }`, `default` | | v1 |
+| `w.entry` | `GtkEntry` | `text`, `placeholder`, `password` | `on_change`, `on_submit` | Later (#70) |
+| `w.canvas` | `GtkDrawingArea` | `draw(ctx, w, h)` with a small drawing API | | Later |
+| `w.select` | `GtkDropDown` | `items`, `selected` | `on_select` | Later |
+| Rich tooltips | `GtkTooltip` with a widget | `tooltip = <widget>` | | Later |
+| Virtualized lists | `GtkListView` | for thousands of rows | | Later, if `w.each` in `w.scroll` is too slow |
+
+Notes:
+
+- **`visible`, `w.show`, `w.revealer`.** `visible` keeps the widget built and hidden. `w.show` and
+  `w.match` build a branch only when it's chosen and dispose of it (and its signal subscriptions)
+  when it isn't; branches are functions so unused ones cost nothing. `w.revealer` keeps its child
+  built and animates it in and out, which is what expand-in-place detail panes need.
+- **Structure primitives aren't widgets.** `w.each`, `w.show` and `w.match` insert children into the
+  container they sit in. Used where a single widget is expected (`dropdown = w.each {...}`), they
+  are wrapped in a `w.column`. `w.each` keeps the rows whose key is unchanged and only builds or
+  drops the others.
+- **`w.list` is dropped.** With click-only dropdowns a list is `w.each` in a `w.column`, inside a
+  `w.scroll` when it's long. `GtkListBox` would add selection and keyboard navigation that the bar
+  can't use without keyboard focus.
+- **Inputs are controlled.** `w.slider` and `w.switch` show their `value`/`active` signal; user input
+  calls the handler, and the widget follows the signal when the service confirms. While the pointer
+  holds the slider, incoming values are ignored so it doesn't jump, and `on_change` is throttled.
+- **Images.** One `src` prop dispatches on the scheme: MPRIS art URLs are either `file://` or
+  `https://`. Raw pixel data from D-Bus (notification `image-data`, tray pixmaps) is turned into an
+  opaque texture by the service, and `src` accepts that too. Icons are `w.icon`, never `w.image`.
+- **`w.graph`.** It draws the array it's given; keeping history is Lua's job, with a helper
+  `bar.history(signal, n)` that returns a signal of the last `n` samples. `min`/`max` default to the
+  data's range; set them so overlaid graphs (in `w.overlay`) share a scale. `reference` draws a
+  dashed line (a stock's previous close). Colours come from CSS (`color` for the line, with the fill
+  derived from it; `.reference` for the dashed line). One series per graph in v1; multi-series later.
+- **`w.progress` uses `GtkLevelBar`**, not `GtkProgressBar`, because its named offsets give the
+  warn/alarm thresholds the reference meters use, styled per block in CSS.
+- **Animation** is CSS (transitions and `@keyframes`, both supported by GTK CSS) plus `w.revealer`
+  and `w.stack` transitions. A badge bounce is a class toggled for a moment. Property animation from
+  Lua is not planned.
+- **`w.calendar`** is GTK's, styled with CSS; a fully custom calendar can be built from `w.grid` and
+  `w.each`.
 
 ## Theming
 
