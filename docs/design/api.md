@@ -9,7 +9,7 @@ Everything in the API is reactive, with fine-grained signals: the widget tree is
 changed value updates only the properties that read it. Nothing is rebuilt or diffed, so focus,
 scroll position and typed text survive updates. Built-in widgets are written against the same API,
 so custom widgets can do anything a built-in can. Names are `snake_case`, matching the GObject API
-underneath. The exact names below are a draft until the API brainstorm settles them.
+underneath. The exact names below are drafts until #13 (config schema and JS API) settles them.
 
 | Area | API (draft) | Notes |
 | --- | --- | --- |

@@ -379,8 +379,8 @@ cleanup. No GObject. Built-in widgets are JS too, and the JS layer wraps the Val
 same shape (a property and its `notify` become a signal), so widgets read built-in and custom
 services alike.
 
-Home Assistant over its WebSocket API, as a user would write it (API names are a draft, see
-[api.md](api.md)):
+Home Assistant over its WebSocket API, as a user would write it (API names are drafts until #13;
+see [api.md](api.md)):
 
 ```js
 // ~/.config/lunebar/services/home-assistant.js
