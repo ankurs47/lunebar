@@ -51,6 +51,7 @@ const github = w.button({
 const left = [w.workspaces(), w.focused_window({ max_chars: 50 })];
 const status = w.group([w.volume({ scroll_step: 5 }), w.network(), w.bluetooth()]);
 
+/** @type {import('lunebar').Config} */
 export default {
     bars: {
         main: {
@@ -223,6 +224,8 @@ export default bar.merge({ bars, style: ['style.css'] }, host?.default);
 import bar from 'lunebar';
 import { status } from '../bars.js';
 const w = bar.widgets;
+
+/** @type {import('lunebar').ConfigOverride} */
 export default {
     bars: {
         main: { output: '*', position: 'bottom', right: [w.tray(), status, w.battery()] },
@@ -296,4 +299,12 @@ which moves error line numbers (or needs source maps) and adds a compiler to the
   --types` rewrites only `types/`, after an upgrade; `lunebar check` warns when `types/` is from
   another version.
 - **`// @ts-check`** in a file, or `checkJs` in `jsconfig.json`, gives completion and type errors in
-  any editor with a TypeScript language server; Lunebar itself never runs TypeScript.
+  any editor with a TypeScript language server (Neovim with `ts_ls` or `vtsls`, VS Code, Helix,
+  Zed); Lunebar itself never runs TypeScript. `jsconfig.json` leaves the DOM out of `lib`, since GJS
+  has no `document` or `fetch`.
+- **The exported config is typed with a JSDoc line**, which `lunebar init` writes above the export:
+  `/** @type {import('lunebar').Config} */`. Without it `export default { ... }` is an untyped
+  object, and `bars`, `position` or a misspelt key get no completion or checking. A comment rather
+  than a `bar.config({...})` helper, so the API gains no name for it. `bar.merge` already returns a
+  `Config`, and a per-host file uses `/** @type {import('lunebar').ConfigOverride} */`, the same
+  shape with every key optional and `null` allowed.
