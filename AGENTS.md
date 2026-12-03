@@ -247,6 +247,12 @@ Status: design phase, no code yet.
   in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
   take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
   (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires).
+- Local CI: run `tools/ci/local.sh` before pushing anything that touches the build, tests or CI.
+  It runs CI's jobs (`build unit sanitizers smoke perf`, or a subset as arguments) on the working
+  tree in a podman container like the runner (`tools/ci/Containerfile`: Ubuntu 26.04, CI's
+  packages, no GPU, no session services), so runner-only failures show up locally; `--ref <rev>`
+  tests a commit instead. Package lists live in `tools/ci/apt-*.txt`, read by both CI and the
+  container: add a dependency there, never inline in the workflow.
 - Build: `meson setup builddir` once, then `meson compile -C builddir && meson test -C builddir`.
   Bindings for libraries without a `.vapi` (libgjs) live in `vapi/`.
 - Hooks: `pre-commit install` once per clone. They run vala-lint (`vala-lint.conf`; a container
