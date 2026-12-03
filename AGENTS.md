@@ -60,6 +60,9 @@ Status: design phase, no code yet.
 - Lua 5.4 via mlua. The VM lives on the GTK main thread; services run on tokio and send updates over
   channels. Every Lua callback runs as a coroutine, and async calls (`bar.http.get`, D-Bus) suspend it
   instead of blocking. Async calls outside a coroutine (e.g. at config load) raise an error.
+  Spike #8 verified it (`spikes/lua-async`): each callback is its own Lua thread with its own
+  instruction-count hook (mlua hooks are per thread), and a guard gives clear errors for async
+  calls at config load or inside the user's `coroutine.wrap`.
 - Hot reload builds the new config in a fresh VM (and CSS in a new provider) and swaps only on success;
   failures keep the old bar and show a `.lunebar-error` widget. A broken config at startup falls back
   to a built-in default. Services survive reloads; Lua state does not (`bar.persist` is deferred).
