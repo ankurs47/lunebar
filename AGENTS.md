@@ -240,7 +240,9 @@ Status: design phase, no code yet.
   UBSan and LeakSanitizer, the pre-commit hooks, and a headless Sway job for smoke and perf
   scripts. PRs run all of it; pushes to `main` skip the pre-commit hooks; a nightly
   schedule (and manual dispatch) runs like `main`, with a 300-cycle hotplug leak check. `CI ok` is the one check
-  to require once branch protection is possible.
+  to require once branch protection is possible. Jobs install apt packages through
+  `.github/actions/apt-install`, which caches the downloaded `.deb`s (per package list, refreshed
+  monthly); pre-commit's environments are cached by config hash.
 - Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
   in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
   take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
