@@ -93,6 +93,14 @@ Status: design phase, no code yet.
   nothing without them. Bar option `blur` uses ext-background-effect and sets `.blur`.
   `LUNEBAR_BACKEND=generic` and `LUNEBAR_CAPS=-name` test the fallbacks.
 - Built-in widgets are JS, written against the same API as custom ones and embedded in the binary.
+  The v1 set (#16, `docs/design/builtins.md`, one table per widget): `workspaces`,
+  `focused_window`, `taskbar`, `urgent`, `keyboard_layout`, `mode`, `tray`, `clock`, `volume`,
+  `network`, `bluetooth`, `battery`, `power_profile`, `media`, `system`, `brightness`,
+  `stay_awake`, `quick_settings`, `notifications` (swaync via the JS service `svc.swaync`). A
+  built-in's default `name` is its type; state is classes, thresholds are options; `format`
+  options are functions (strftime for the clock). Power and screenshot menus, column dots and the
+  overview button are examples; the author's home widgets are dogfood (#53). Right-click dropdowns
+  use `w.dropdown({ button: 'right' })`; the app menu uses `bar.apps.lookup(app_id)`.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
   `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in

@@ -62,19 +62,18 @@ the rest.
 
 ## Fallbacks
 
-What built-in widgets and features do when a capability is missing. Widget names are provisional
-until #16.
+What built-in widgets ([builtins.md](builtins.md)) and features do when a capability is missing.
 
 | Feature | Needs | Uses if present | Without it |
 | --- | --- | --- | --- |
-| Workspaces widget | `workspaces` | `windows` (app icons per workspace, where `window.workspace` is known), `urgent` | Hidden. Without `windows`: numbers or names only; without `urgent`: no `.urgent` class |
-| Focused window title | `windows` | | Hidden |
-| Running apps and their dropdown | `windows` | `move_windows` ("bring here"), `urgent` | Hidden. Without `move_windows` the dropdown has no "bring here" |
-| Urgent indicator | `windows`, `urgent` | | Hidden |
-| Columns (scrolling layout) | `columns` | | Hidden |
-| Keyboard layout | `keyboard_layout` | | Hidden |
-| Mode or submap | `modes` | | Hidden (it also hides in the default mode) |
-| Overview button | `overview` | | Hidden |
+| `w.workspaces` | `workspaces` | `windows` (app icons per workspace and `.empty`, where `window.workspace` is known), `urgent` | Hidden. Without `windows`: numbers or names only; without `urgent`: no `.urgent` class |
+| `w.focused_window` | `windows` | | Hidden |
+| `w.taskbar` and its app menu | `windows` | `move_windows` ("bring here"), `urgent` | Hidden. Without `move_windows` the menu has no "bring here" |
+| `w.urgent` | `windows`, `urgent` | | Hidden |
+| `w.keyboard_layout` | `keyboard_layout` | | Hidden |
+| `w.mode` | `modes` | | Hidden (it also hides in the default mode) |
+| Column dots (example, #56) | `columns` | `overview` (a click opens it) | Hidden |
+| Overview button (example) | `overview` | | Hidden |
 | Power menu (example) | | `power_off_monitors`, `quit` | Those entries are left out; logind actions remain |
 | `hide_on_fullscreen` | `fullscreen` | | The bar stays shown; logged once at startup |
 | `blur` bar option | `blur` | | No blur; the bar lacks the `.blur` class, so CSS can use a more opaque background |
