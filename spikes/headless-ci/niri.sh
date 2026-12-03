@@ -2,6 +2,9 @@
 # Run inside headless Sway (tools/bench/run.sh): start Niri nested (winit backend), check its IPC,
 # layer-shell and screencopy, and save a screenshot to $1/niri.png.
 # Example: WLR_RENDERER=pixman tools/bench/run.sh spikes/headless-ci/niri.sh /tmp/out
+# On an Ubuntu 26.04 runner, Niri comes from ppa:duxlabs/dux-repo; apt there reads only amd64v3
+# indexes, so download niri and xwayland-satellite from the PPA's binary-amd64 index and install
+# the .debs together with libwayland-egl1 (Niri dlopens it without depending on it).
 set -u
 S=$(cd "$(dirname "$0")" && pwd)
 out=$1

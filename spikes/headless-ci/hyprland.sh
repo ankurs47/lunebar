@@ -1,8 +1,11 @@
 #!/bin/bash
 # Start Hyprland on the DRM backend (no parent compositor), check hyprctl, a headless output,
 # layer-shell and screencopy, and save a screenshot to $1/hyprland.png.
-# Aquamarine needs a libseat session and a KMS device: on a GPU-less machine that means seatd and
-# the vkms kernel module (see the workflow).
+# Aquamarine needs a libseat session and a KMS device. On a GPU-less Ubuntu runner (spike #7):
+#   sudo modprobe vkms && sudo chmod 666 /dev/dri/*
+#   sudo apt-get install hyprland seatd grim jq wayland-utils libgl1-mesa-dri
+#   sudo seatd -u "$(id -un)" &
+#   LIBSEAT_BACKEND=seatd spikes/headless-ci/hyprland.sh /tmp/out
 set -u
 S=$(cd "$(dirname "$0")" && pwd)
 out=$1
