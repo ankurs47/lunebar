@@ -272,9 +272,9 @@ Player: `id` (bus name), `name` (identity), `app_id` (desktop entry), `status` (
 | `available` | boolean | Always `true` |
 | `name` | string | `"hyprland"`, `"niri"`, `"sway"`, `"generic"`. For running compositor-specific commands (the example screenshot menu); widgets use `bar.caps`, never this |
 | `outputs` | list of outputs | In the compositor's order |
-| `workspaces` | list of workspaces | By output, then index. Special workspaces (Hyprland scratchpads) left out |
+| `workspaces` | list of workspaces | By output, then index. Special workspaces (Hyprland scratchpads) left out. Needs `caps.workspaces`; empty otherwise |
 | `windows` | list of windows | Needs `caps.windows`; empty otherwise |
-| `focused_output`, `focused_workspace`, `focused_window` | item or null | |
+| `focused_output`, `focused_workspace`, `focused_window` | item or null | `focused_window` needs `caps.windows` |
 | `keyboard_layout` | string or null | Needs `caps.keyboard_layout` |
 | `keyboard_layouts` | string array | |
 | `mode` | string or null | Sway binding mode or Hyprland submap; `null` for the default. Needs `caps.modes` |
@@ -283,14 +283,16 @@ Player: `id` (bus name), `name` (identity), `app_id` (desktop entry), `status` (
 Output: `id` (connector name), `description` (make, model, serial), `focused`, `scale`.
 Workspace: `id` (the compositor's id, as a string), `index` (1-based position on its output),
 `name` (`null` when unnamed), `output`, `active` (shown on its output), `focused`, `urgent`.
-Window: `id`, `title`, `app_id`, `workspace` (id), `output`, `focused`, `urgent`, `floating`,
-`fullscreen`, `column` (position in a scrolling layout: Niri, Hyprland's scrolling layout; `NaN`
-otherwise).
+Window: `id`, `title`, `app_id`, `workspace` (id; `null` on the generic backend), `output`,
+`focused`, `urgent` (needs `caps.urgent`), `floating`, `fullscreen` (needs `caps.fullscreen`),
+`column` (position in a scrolling layout: Niri, Hyprland's scrolling layout; needs `caps.columns`;
+`NaN` otherwise). The full capability table is in [capabilities.md](capabilities.md).
 
 | Method | Kind |
 | --- | --- |
 | `workspace.focus()`, `svc.compositor.focus_workspace(id)` | s |
-| `window.focus()`, `window.close()`, `window.move_to(workspace_id)` | s. Need `caps.windows` |
+| `window.focus()`, `window.close()` | s. Need `caps.windows` |
+| `window.move_to(workspace_id)` | s. Needs `caps.move_windows` |
 | `svc.compositor.set_keyboard_layout_index(i)`, `next_keyboard_layout()` | s. Need `caps.keyboard_layout` |
 | `svc.compositor.toggle_overview()` | s. Needs `caps.overview` |
 | `svc.compositor.power_off_monitors()`, `quit()` | s. Need `caps.power_off_monitors`, `caps.quit` |

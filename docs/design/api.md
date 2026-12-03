@@ -32,7 +32,7 @@ bind `const { widgets: w, services: svc } = bar`.
 | Dropdowns | `dropdown: dd => ...` on any widget, or `w.dropdown({ content, align, ... })`; `bar.dropdown.open/close/toggle(name, { output })`, `bar.dropdown.current`; `bar.dropdowns.*` (built-in contents) | [dropdowns.md](dropdowns.md) |
 | Icons | `bar.icon.<name>` (`bar.icon.cpu`, `bar.icon.github`), `bar.icon.battery/volume/wifi/brightness(level, ...)` | Named icons embedded in the binary, with Nerd Font glyphs as an opt-in style. [icons.md](icons.md) |
 | IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` and prints what it returns (#17) |
-| Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config` | `bar.caps` is a frozen object of booleans (R11); the rest are in [config.md](config.md) |
+| Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config` | `bar.caps` is a frozen object of booleans, fixed at startup ([capabilities.md](capabilities.md)); the rest are in [config.md](config.md) |
 | Logging | `console.log/warn/error` | GJS's console; goes to the journal (or stderr) with `file:line` |
 
 Durations are seconds, as everywhere in Lunebar, given as a number (`every: 5`) or a string with a

@@ -85,7 +85,13 @@ Status: design phase, no code yet.
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
-  degrade gracefully. Config code sees them as `bar.caps`.
+  degrade gracefully. Config code sees them as `bar.caps`. The set (#14, `docs/design/capabilities.md`):
+  `workspaces`, `windows`, `move_windows`, `urgent`, `fullscreen`, `columns`, `keyboard_layout`,
+  `modes`, `overview`, `power_off_monitors`, `quit`, `blur`, `popup_keys`, `window_capture`. Static
+  (probed before the config runs), booleans named after the feature; unknown names throw. Missing
+  single fields are `null`/`NaN`, not capabilities. Built-in widgets declare `needs` and build
+  nothing without them. Bar option `blur` uses ext-background-effect and sets `.blur`.
+  `LUNEBAR_BACKEND=generic` and `LUNEBAR_CAPS=-name` test the fallbacks.
 - Built-in widgets are JS, written against the same API as custom ones and embedded in the binary.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and

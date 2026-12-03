@@ -11,6 +11,7 @@ and follow-ups live in GitHub issues.
 | [config.md](config.md) | `init.js` and the config schema: bars and output matching, sections, groups and collapse, built-in widget options, splitting files, per-host overrides and `bar.merge`, validation and `lunebar check`, editor support |
 | [api.md](api.md) | The JS API: naming, widget syntax (blueprints, components), reactivity, polling, network, processes, D-Bus, secrets, and services in JS |
 | [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
+| [capabilities.md](capabilities.md) | Compositor capabilities (R11): the set and each backend's support, static probing, fallbacks per widget, blur, testing the degraded paths |
 | [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
 | [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
 | [icons.md](icons.md) | Embedded icons and `bar.icon`, Nerd Font glyphs as an opt-in style, app icons, overrides and lookup order |
@@ -69,7 +70,7 @@ The hardest requirement is in-process custom widgets: the config must contain re
 | R8 | Multi-monitor | One bar per output, per-output layout overrides | Must |
 | R9 | Footprint | Idle CPU under 1%; RAM in the range of other GPU-rendered bars (roughly 60–150 MB) | Should |
 | R10 | Packaging | Fedora COPR first, then distro packages | Should |
-| R11 | Graceful degradation per compositor | Each backend (Hyprland, Niri, Sway, generic) reports what its compositor supports: workspaces, window list, window capture, blur, keyboard layout, modes. Widgets check these capabilities and fall back or hide a feature instead of failing: plain transparency without blur. Unknown compositors get the generic backend (ext-workspace, foreign-toplevel). Capabilities are visible to config code as `bar.caps`, so custom widgets can degrade the same way. | Must |
+| R11 | Graceful degradation per compositor | Each backend (Hyprland, Niri, Sway, generic) reports what its compositor supports: workspaces, window list, window capture, blur, keyboard layout, modes. Widgets check these capabilities and fall back or hide a feature instead of failing: plain transparency without blur. Unknown compositors get the generic backend (ext-workspace, foreign-toplevel). Capabilities are visible to config code as `bar.caps`, so custom widgets can degrade the same way. The set is in [capabilities.md](capabilities.md). | Must |
 
 ## Options considered
 
