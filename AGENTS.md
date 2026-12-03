@@ -56,6 +56,14 @@ Status: design phase, no code yet.
   with a signal, no navigation API. Hover-switching between dropdowns and keyboard navigation are
   not in v1 (the latter waits for #70). IPC and `bar.dropdown.open/close/toggle(name)` use the
   widget's `name` (#75).
+- Services object model (#12, `docs/design/services.md`): properties are read-only signals,
+  actions are methods; levels are 0–100, times in seconds, unknown is `nil`; services return data,
+  not icons or colours. Collections are lists of read-only item tables with a stable `id` and
+  methods that act by id. Setters return at once and coalesce; operations whose outcome matters
+  (connect, pair, suspend) are async and raise. A service starts on first read and keeps running;
+  costly data (Wi-Fi scans, media position, fast DDC/CI, per-core stats) is fetched only while
+  subscribed. Every service has an `available` signal; while false, lists are empty and scalars
+  `nil`. Options go under `services` in the config table.
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
