@@ -1,4 +1,4 @@
-# Lunebar: design for a CSS-themed, Lua-scriptable Wayland bar
+# Lunebar: design for a CSS-themed, scriptable Wayland bar
 
 Status: design phase, no code yet. This folder is the source of truth for decisions; spike results
 and follow-ups live in GitHub issues.
@@ -6,10 +6,11 @@ and follow-ups live in GitHub issues.
 | File | Covers |
 | --- | --- |
 | [README.md](README.md) | Context, goals and non-goals, companion programs, requirements, the choice of stack |
-| [architecture.md](architecture.md) | Process and threading model, the Lua runtime, hot reload and errors, dependencies, capabilities, memory baseline |
-| [config.md](config.md) | `init.lua`, the config format and splitting a config into files |
-| [lua-api.md](lua-api.md) | The Lua API at a glance, and reactivity (signals, effects, ownership) |
-| [services.md](services.md) | Services as Lua sees them: conventions, sync and async methods, lazy start, missing services, and each service's properties and methods |
+| [language.md](language.md) | The stack decision: Vala core, JavaScript (GJS) config; what was compared and the spikes behind it |
+| [architecture.md](architecture.md) | Process and threading model, the script runtime, reload and errors, dependencies, capabilities, memory baseline |
+| [config.md](config.md) | `init.js`, the config format and splitting a config into files |
+| [api.md](api.md) | The config API at a glance, and reactivity (signals, effects, ownership) |
+| [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
 | [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
 | [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
 | [theming.md](theming.md) | GTK CSS conventions, and what belongs in the config versus CSS |
@@ -31,7 +32,7 @@ Build a Wayland bar that combines a ready-made bar's standard widgets with a fra
 - Lock screen, idle management, notification daemon, polkit agent, launcher: separate programs
 - X11 support
 - Window thumbnails in v1. Deferred: they need capture protocols GTK doesn't bind, full-size buffers (about 14 MB per 2560×1440 window), and Niri has no window capture. The `window_capture` capability stays in R11 so they can be added later without an API change.
-- A visual settings app: configuration is files only (`init.lua` and CSS)
+- A visual settings app: configuration is files only (`init.js` and CSS)
 
 **Companion programs.** What the Quickshell config does today that Lunebar leaves to separate programs. Each works on Hyprland, Niri and Sway; matugen templates keep their colours in step with the bar.
 
@@ -47,8 +48,8 @@ Build a Wayland bar that combines a ready-made bar's standard widgets with a fra
 
 Stays in Lunebar:
 
-- **Notification bell:** a shipped Lua widget that reads swaync's state stream (`swaync-client --subscribe-waybar`: unread count, do-not-disturb) and opens swaync's panel on click.
-- **Screenshot and power menus:** example Lua widgets that run `grim`/`slurp`, `niri msg` or `hyprctl` through `bar.process`.
+- **Notification bell:** a shipped JS widget that reads swaync's state stream (`swaync-client --subscribe-waybar`: unread count, do-not-disturb) and opens swaync's panel on click.
+- **Screenshot and power menus:** example JS widgets that run `grim`/`slurp`, `niri msg` or `hyprctl` through `bar.process`.
 - **Volume and brightness from the bar:** levels are set directly (libpulse, logind, ddcutil) with no OSD, since the widget already shows the level. Keyboard changes made through swayosd show up through service events: libpulse events for volume; udev change events for the backlight with a 1–2 s poll as fallback; DDC/CI polled only while the brightness dropdown is open, otherwise about every 30 s (each read takes about 0.3 s).
 
 ## Requirements
@@ -67,18 +68,18 @@ The hardest requirement is in-process custom widgets: the config must contain re
 | R8 | Multi-monitor | One bar per output, per-output layout overrides | Must |
 | R9 | Footprint | Idle CPU under 1%; RAM in the range of other GPU-rendered bars (roughly 60–150 MB) | Should |
 | R10 | Packaging | Fedora COPR first, then distro packages | Should |
-| R11 | Graceful degradation per compositor | Each backend (Hyprland, Niri, Sway, generic) reports what its compositor supports: workspaces, window list, window capture, blur, keyboard layout, modes. Widgets check these capabilities and fall back or hide a feature instead of failing: plain transparency without blur. Unknown compositors get the generic backend (ext-workspace, foreign-toplevel). Capabilities are visible to Lua as `bar.caps`, so custom widgets can degrade the same way. | Must |
+| R11 | Graceful degradation per compositor | Each backend (Hyprland, Niri, Sway, generic) reports what its compositor supports: workspaces, window list, window capture, blur, keyboard layout, modes. Widgets check these capabilities and fall back or hide a feature instead of failing: plain transparency without blur. Unknown compositors get the generic backend (ext-workspace, foreign-toplevel). Capabilities are visible to config code as `bar.caps`, so custom widgets can degrade the same way. | Must |
 
 ## Options considered
 
-**Decision: Rust + GTK4 + embedded Lua, as a standalone product. Lunebar is not built on Quickshell**. Licence: MIT, so code from MIT projects (wayle-services, Ironbar) can be reused, but not from GPL-3.0 Ashell. GTK4 is the only toolkit that meets R1 (real CSS) and R2 (native popovers) together.
+**Decision: Vala + GTK4, with configs and custom code in JavaScript run by GJS, as a standalone product. Lunebar is not built on Quickshell**. The reasons, the measurements and the spikes are in [language.md](language.md). Licence: MIT. MIT code may be reused with attribution, GPL code (Ashell) only read; LGPL libraries such as Astal can be linked. GTK4 is the only toolkit that meets R1 (real CSS) and R2 (native popovers) together.
 
 | Option | CSS (R1) | Popovers (R2) | In-process user code (R5) | Effort | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| Rust + GTK4 + Lua | Yes, GTK CSS | Native `GtkPopover` | Lua via `mlua` | 6–9 months to parity | **Chosen** |
+| Vala + GTK4 + GJS | Yes, GTK CSS | Native `GtkPopover` | JavaScript via GJS, bindings from introspection | 6–9 months to parity | **Chosen** (see [language.md](language.md)) |
 | Build on Quickshell (QML) | No; theme tokens instead | First-class `PopupWindow` | QML/JS | Weeks; the author's config already has about 30 widgets | **Rejected: Lunebar is a standalone product, and Quickshell has no CSS** |
 | C++ / Qt from scratch | No | Yes | QML/JS | Highest | Rebuilds Quickshell without CSS |
-| Rust + Iced (like Ashell) | No | No native popovers | Would need Lua anyway | High | Fails R1, R2 |
+| Iced (like Ashell) | No | No native popovers | Would need an embedded scripting language anyway | High | Fails R1, R2 |
 | Web tech (Tauri/WebKitGTK) | Full web CSS | Yes | JavaScript | Medium | 150 MB+ RAM; awkward layer-shell and multi-monitor |
 | Python + GTK4 (like Ignis) | Yes | Yes | Python | Medium | Fine personally; weaker as a long-running product |
 

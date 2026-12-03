@@ -27,9 +27,9 @@ Limits to document: no flexbox or grid, no `:has()`, and GTK's own property name
 
 ## Layout lives in the config; looks live in CSS
 
-GTK CSS styles widgets but can't arrange them. It has no `display: flex`, `grid`, `order` or `position`; placement comes from GTK container widgets, which `init.lua` creates.
+GTK CSS styles widgets but can't arrange them. It has no `display: flex`, `grid`, `order` or `position`; placement comes from GTK container widgets, which `init.js` creates.
 
-| `init.lua` (layout) | `style.css` (looks) |
+| `init.js` (layout) | `style.css` (looks) |
 | --- | --- |
 | Which modules exist, and in which section (left, center, right) | Bar background, transparency, corner radius |
 | Their order, and which ones are grouped together | Spacing, padding, sizes |
@@ -39,9 +39,9 @@ GTK CSS styles widgets but can't arrange them. It has no `display: flex`, `grid`
 
 Moving the clock from center to right is a config edit:
 
-```lua
-center = { },
-right  = { w.clock {}, w.tray {} },
+```js
+center: [],
+right:  [w.clock(), w.tray()],
 ```
 
 Making it bold and accent-colored, with a pill on hover, is pure CSS:
@@ -51,4 +51,4 @@ Making it bold and accent-colored, with a pill on hover, is pure CSS:
 .clock:hover  { background: alpha(@primary, 0.15); border-radius: 999px; }
 ```
 
-Consequence: a shared theme (a CSS file) can restyle a bar completely but can't rearrange it; sharing a layout means sharing config. If themes should also change layout, a theme would need a Lua layout section. Only web technology has CSS that does layout, at a much higher memory cost.
+Consequence: a shared theme (a CSS file) can restyle a bar completely but can't rearrange it; sharing a layout means sharing config. If themes should also change layout, a theme would need a layout section in the config. Only web technology has CSS that does layout, at a much higher memory cost.
