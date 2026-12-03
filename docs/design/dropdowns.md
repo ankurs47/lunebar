@@ -1,0 +1,183 @@
+# Dropdowns
+
+A dropdown is a popover anchored to a bar widget. The API and behaviour below were settled in #11;
+how popovers work on each compositor (spike #5) follows in "Popovers on every compositor".
+
+## Declaring a dropdown
+
+**Decision: `dropdown` is a prop on any widget, and takes a function that builds the content.** The
+function runs each time the dropdown opens, under an owner (see Reactivity in
+[lua-api.md](lua-api.md)) that is disposed when it closes:
+
+- Nothing is built before the first open, and a closed dropdown holds no subscriptions. Polls,
+  effects and service reads started inside it stop on close, which is how "DDC/CI is polled only
+  while the brightness dropdown is open" works without a special `shown` flag.
+- Every open starts fresh: back on the first page, expanded rows folded, scrolled to the top.
+- State that should outlive a close (a chosen tab) lives in a signal created outside the function.
+
+Building per open is cheap at this size: the largest reference dropdown has about a hundred
+widgets, and `w.image` caches what it fetches, so album art isn't downloaded again.
+
+```lua
+w.button {
+  name = "mixer", icon = "audio-volume-high-symbolic",
+  dropdown = function(dd)  -- dd: this dropdown; dd.close() closes it
+    return w.column {
+      w.slider { value = svc.audio.volume, on_change = function(v) svc.audio:set_volume(v) end },
+      w.each { items = svc.audio.sinks, key = "id", row = sink_row },
+    }
+  end,
+}
+```
+
+Options go through `w.dropdown`, which is a value for the `dropdown` prop, not a widget of its own:
+`dropdown = w.dropdown { align = "end", content = function(dd) ... end }`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `content` | required | The function that builds the content |
+| `align` | `"auto"` | Horizontal placement against the anchor: `"start"` (left edges aligned), `"center"`, `"end"`. `"auto"` is `start` for an anchor in the left third of the output, `end` in the right third, `center` in the middle, as in the Quickshell config |
+| `arrow` | `false` | GtkPopover's arrow pointing at the anchor; CSS can style it but not turn it on or off |
+| `class` | none | Extra classes on the popover, besides `dropdown` and the widget's `name` |
+| `max_height` | the output's height | Height before the content scrolls; see Sizing |
+
+Rejected:
+
+- A widget instead of a function (`dropdown = w.column {...}`), built with the bar and kept. Every
+  dropdown on every output would hold widgets and subscriptions from startup, and the function form
+  covers its uses. Passing a widget is an error that suggests wrapping it in a function.
+- A standalone `w.dropdown { anchor = ..., content = ... }` placed in the tree and pointing at
+  another widget. Nothing needs a dropdown detached from the widget that opens it.
+- String names for built-in dropdowns (`dropdown = "calendar"`), below.
+
+**Built-in dropdowns.** Built-in widgets come with their dropdown: the clock opens the calendar, the
+volume widget the mixer, the network widget the Wi-Fi list. `dropdown = false` removes it and a
+function replaces it. The contents are exported as functions in `bar.dropdowns` (`bar.dropdowns.mixer
+(opts)`, `.wifi`, `.calendar`, ...), so a config can reuse one: in a quick-settings panel (#49) that
+unfolds the Wi-Fi list under its tile, or wrapped with extra rows. This is how the Quickshell config
+shares `WifiDetails` between its Wi-Fi popup and quick settings. A string registry would be a second
+namespace beside Lua's own, so the earlier `dropdown = "calendar"` sketch is dropped.
+
+**One dropdown per widget.** A widget that needs two (left and right click) puts the second on a
+child. The tray's right-click menus are its own: dbusmenu rendered as a `GtkPopoverMenu`.
+
+## Behaviour
+
+- **One open at a time**, across all outputs. Opening one, by click, IPC or Lua, closes the other.
+- **Closing:** a click outside it (any surface, any output); a click on its own anchor (the dismiss
+  click isn't passed on, so the anchor doesn't reopen it, which makes the anchor a toggle); `dd.close
+  ()`, e.g. after "Suspend"; a close over IPC or from Lua; Escape where the popover gets keys (see
+  Keyboard); the anchor being hidden or disposed; its output going away; a config reload.
+- **Moving between dropdowns:** clicking another bar widget while one is open only closes the open
+  one, as in GTK apps (see the end of "Popovers on every compositor"). Sliding the pointer across the
+  bar to switch, as in a menu bar, is not in v1. `GtkPopoverMenuBar` does it within one surface, so
+  it may work from a layer-shell bar, but it needs pointer motion over the bar during the grab, which
+  no spike has checked. Revisit if clicking twice feels slow in daily use.
+- **The anchor shows it's open:** it gets the `.open` class while its dropdown is open, and
+  `bar.dropdown.current` is a signal of the open dropdown's name (or `nil`).
+- **Animation:** none built in (spike #5). The shipped CSS fades the contents in over 150 ms with
+  `@keyframes`; closing is instant.
+
+## Sizing and placement
+
+- The dropdown opens away from the bar's edge: below a top bar, above a bottom bar. The gap is CSS
+  (`margin` on `popover.dropdown`). The compositor flips or slides it to keep it on the output
+  (spike #5).
+- Its size is the content's natural size. Fixed widths are CSS: `min-width` on
+  `popover.dropdown.wifi > contents`.
+- Its height is capped at the output's height minus the bar and a margin, or at `max_height`.
+  Lunebar wraps every dropdown's content in a scrolled window that shows a scrollbar only past the
+  cap, so content is never cut off and a long list needs no `w.scroll` of its own. A `w.scroll`
+  inside is still how one part scrolls under fixed rows (a network list under the Wi-Fi switch).
+- The popover resizes with its content (a page switch, a row unfolding) and stays anchored;
+  `w.stack` and `w.revealer` transitions animate the change. Resizing an open xdg_popup
+  (`xdg_popup.reposition`) is to be checked on all three compositors in #35.
+
+## Sub-views
+
+There is no navigation API: a sub-view is a signal and a primitive inside the content function. The
+Quickshell config uses both patterns:
+
+- **Unfold in place** (quick settings: a tile's arrow unfolds its details under it and folds any
+  other): a signal of the unfolded row's name, and a `w.revealer` per row, or `w.show` to build the
+  details only while unfolded.
+- **Pages with a back button** (a Wi-Fi tile leading to the network list): a signal of the page name
+  and a `w.stack`. Since the content is built per open, the dropdown always reopens on its first
+  page.
+
+```lua
+dropdown = function(dd)
+  local page = bar.state("main")
+  return w.stack { page = page, transition = "slide_left_right", pages = {
+    main = w.column {
+      w.button { label = "Wi-Fi  ›", on_click = function() page:set("wifi") end },
+      w.button { label = "Suspend", on_click = function() dd.close(); svc.power:suspend() end },
+    },
+    wifi = w.column {
+      w.button { icon = "go-previous-symbolic", label = "Wi-Fi",
+                 on_click = function() page:set("main") end },
+      bar.dropdowns.wifi {},
+    },
+  } }
+end
+```
+
+## Keyboard
+
+The bar's keyboard interactivity stays `none` (below), so what a dropdown gets from the keyboard
+depends on the compositor:
+
+- **Hyprland** gives the grabbing popover keys even at `none` (spike #5): Escape closes it, and
+  Tab and the arrow keys move between buttons with GTK's own focus handling.
+- **Niri and Sway** send it no keys: it closes by click only.
+
+`bar.caps.popup_keys` says which, so a dropdown can show key hints only where keys work.
+
+Arrow-key navigation in lists, type-to-filter and the key hints in the Quickshell config all need
+keys on every compositor, so they wait for #70 with text entries: whatever gives an entry keys gives
+these too. A filter is then an entry plus a derived list, with no new API.
+
+## Opening from outside the bar
+
+The widget's `name` names its dropdown. `lunebar msg open|close|toggle <name> [--output <name>]`
+(#75; the command set is decided in #17) and, from Lua, `bar.dropdown.open/close/toggle(name)` (for
+a `bar.ipc.on` handler or another widget's `on_click`). Each output's bar has its own copy of every
+dropdown; the target is the focused output's (from the compositor backend), falling back to the
+first bar. Two widgets with the same name on one bar are a config error at load.
+
+Opened from a keybinding, the bar has had no recent input, and a compositor may refuse the popup
+grab without an input serial. #75 checks this first; the fallback is a popover without a grab,
+closed by the next toggle or a click on its anchor. Quickshell's "peek" (open without taking the
+keyboard) has no equivalent because Lunebar's dropdowns never take the keyboard.
+
+## Popovers on every compositor
+
+**Decision: GtkPopover (an xdg_popup with a grab) is the dropdown on every compositor, Niri included.** Spike #5 verified popup grabs from a layer-shell bar on Niri 26.04 and Hyprland 0.57.2, so there is one dropdown code path. hyprland-focus-grab isn't needed: it only matters when a dropdown is a separate panel surface, not a popup. Layer-shell overlays are not built.
+
+The Quickshell config uses overlays (popups/Popup.qml is a PanelWindow with exclusive keyboard focus) because Quickshell's PopupWindow doesn't grab. That was a Quickshell constraint, never a test of Niri.
+
+| Approach | Dismiss on outside click | Keyboard input (filter boxes) | Size and position | Compositors |
+| --- | --- | --- | --- | --- |
+| GtkPopover (xdg_popup + grab) | Core xdg-shell grab | Yes, the grab gives the popup keyboard focus | Anchored to the widget; the compositor flips or slides it to stay on the output | Hyprland and Niri (verified); any with layer-shell popups |
+| Layer-shell overlay + click-catcher | A full-output transparent layer catches the click | Yes, with exclusive keyboard focus | Anywhere on the output | Any with layer-shell |
+| Layer-shell panel + hyprland-focus-grab | Compositor-managed grab | Yes | Anywhere on the output | Hyprland only |
+
+The overlay's known limits: a click on another monitor doesn't dismiss it, exclusive keyboard focus blocks typing in apps until it closes, and it adds a full-output surface per open dropdown.
+
+**Spike results (#5, 2 Dec 2026).** A Rust gtk4-layer-shell bar with GtkPopovers holding an entry, a slider and a 40-row list (420×500, from a 30 px bar), run in nested Niri 26.04, Hyprland 0.57.2 and Sway 1.12 driven by wlrctl and wtype, then tried by hand on Niri 26.04. Code and scripts: `spikes/popover-grab`.
+
+| Check | Hyprland 0.57.2 | Niri 26.04 | Sway 1.12 |
+| --- | --- | --- | --- |
+| Outside click closes it, same output | Yes | Yes | Yes |
+| Outside click closes it, another output | Yes | Not tested: one monitor here | Yes |
+| Entry gets keys, bar keyboard `none` | Yes | No: keys go to the focused window | No: keys reach neither the entry nor the app |
+| Entry gets keys, bar keyboard `on-demand` | Yes | Yes | Yes |
+| Entry gets keys, bar `none` switched to `on-demand` while open | Yes | Yes | No (switching to `exclusive` doesn't help either) |
+| Focus returns to the app on close | With `none` or the switch; with plain `on-demand` it stays on the bar | Same as Hyprland | Only with `on-demand` dropped to `none` for 100 ms on close, and only after Escape: after an outside click, keys are lost and the next open closes at once |
+| Stays on its output at the edges | Yes, top and bottom bars | Yes, top and bottom bars | Yes, top bar |
+| Larger than the bar | Yes | Yes | Yes |
+| Open animation | None built in; a 150 ms CSS fade on the contents is acceptable; close is instant | Same | Not checked |
+
+**Decision: keyboard interactivity `none` everywhere, and no text entries in dropdowns for now.** The bar never takes keyboard focus, so dropdowns are click-only (sliders, toggles, lists, buttons all work with `none`). The only entry in the Quickshell config's dropdowns is the Wi-Fi password; until text entries land, new secured networks are joined with `nmtui` or `nm-applet`. Text entries are [#70](https://github.com/ankurs47/lunebar/issues/70): the table shows the way on Hyprland and Niri (switch to `on-demand` while a dropdown with an entry is open, back to `none` on close), and Sway is still unsolved.
+
+The click that dismisses a popover isn't passed on, so clicking another bar button closes the open dropdown without opening the next, as in GTK apps.
