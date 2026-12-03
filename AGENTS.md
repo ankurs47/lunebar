@@ -39,7 +39,8 @@ Status: design phase, no code yet.
 - Layout lives in the config; looks live in CSS (GTK CSS can't arrange widgets).
 - Compositors, in order: Hyprland (has every protocol), then Niri, then Sway (a Should, via i3 IPC).
   Headless Sway with the generic backend is the CI compositor from phase 1, including `grim`
-  screenshot tests for CSS.
+  screenshot tests for CSS. It is the only one: Hyprland and Niri backends are tested locally
+  (spike #7: on a runner they need vkms + seatd, or nesting in Sway, plus hand-fetched packages).
 - Dropdowns are GtkPopovers (xdg_popup with a grab) on every compositor, Niri included; no
   layer-shell overlays and no hyprland-focus-grab. Verified in spike #5 on Hyprland 0.57.2, Niri
   26.04 and Sway 1.12; `spikes/popover-grab` reruns it.

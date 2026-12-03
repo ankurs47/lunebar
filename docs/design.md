@@ -397,11 +397,15 @@ flowchart TB
 
 **GTK4 baseline (measured in #6).** A one-clock gtk4-layer-shell bar (`tools/bench/gtkmin`) uses 25 MB PSS headless with GTK's default Vulkan renderer, 16 MB with `GSK_RENDERER=cairo` (the low-memory option) and 49 MB with `ngl`; a second output adds under 1 MB. That leaves most of R9's 60–150 MB for widgets, services and Lua. Headless figures run low (the Quickshell config: 135 MB headless, 166 MB live on Niri), so re-measure the final candidate live. Details in `docs/research/notes.md`.
 
-**CI from phase 1: headless Sway.** Sway is the one compositor proven to run headless here (`tools/bench/run.sh`), so CI runs the bar on it with the generic backend from the start. Sway's gaps are the same as Niri's (no blur, no focus grab); SwayFX users get blur from SwayFX's own config.
+**CI from phase 1: headless Sway only.** Sway runs headless out of the box (`tools/bench/run.sh`), so CI runs the bar on it with the generic backend from the start. Sway's gaps are the same as Niri's (no blur, no focus grab); SwayFX users get blur from SwayFX's own config. The Hyprland and Niri backends are tested locally, on the author's machines, not in CI.
+
+Spike #7 found both can run on a GPU-less runner, but only with workarounds not worth carrying (`spikes/headless-ci` has the scripts):
+
+- Niri has no headless mode outside its own tests. It runs nested (winit) inside headless Sway with software GL. Ubuntu doesn't package it; the duxlabs PPA does, but the runner's apt reads only `amd64v3` indexes, so the `.deb`s have to be fetched by hand.
+- Hyprland has no headless-only mode: Aquamarine needs a KMS device and a libseat session, and won't nest in Sway (it needs `xdg_wm_base` v6; Sway 1.12 has v5). On a runner it starts with the `vkms` kernel module and `seatd`, and `hyprctl` and layer-shell work, but screenshots hung (not investigated). Ubuntu's package is 0.53, far behind (0.57 here), and Hyprland advises against it.
 
 - [ ] Smoke tests: the bar starts, its layer surface maps, workspaces update, config reload swaps cleanly
 - [ ] CSS screenshot tests: `grim` captures the bar (headless Sway supports screencopy) and CI diffs it against reference images
-- [ ] Check whether Hyprland and Niri can run headless in CI
 
 ## Implementation plan
 
@@ -427,8 +431,8 @@ The biggest risk is the Lua API: once people write widgets against it, it's expe
 | Lua API churn breaks user configs | High | Version the API (`bar.api = 1`); dogfood it by writing every built-in widget in it before 1.0 |
 | A compositor breaks popup grabs on layer-shell surfaces | Medium | Verified on Niri 26.04 and Hyprland 0.57.2 (spike #5); rerun spikes/popover-grab on new releases. Layer-shell overlays with a click-catcher remain the known fallback |
 | Tray (StatusNotifierItem + dbusmenu) edge cases | Medium | Budget 2–3 weeks; test with Steam, Discord, nm-applet and Electron apps |
-| Compositor IPC changes (Niri, Hyprland release often) | Medium | Thin backend trait; pin crate versions; CI against the latest releases |
+| Compositor IPC changes (Niri, Hyprland release often) | Medium | Thin backend trait; pin crate versions; test the Hyprland and Niri backends locally against new releases (CI runs only Sway, spike #7) |
 | GTK4 memory per monitor | Low–medium | Measure early; one process, shared CSS provider |
 | Lua code blocking the UI | Medium | Instruction-count hooks (Lua 5.4); callbacks run as coroutines, so HTTP and D-Bus never block the main loop; warnings for slow callbacks |
 
-**Open questions:** none at the moment. The remaining unknowns are the pending checks: the GTK4 memory baseline and headless Hyprland and Niri in CI.
+**Open questions:** none at the moment.
