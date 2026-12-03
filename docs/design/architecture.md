@@ -14,7 +14,7 @@ config:
 ---
 flowchart TB
   cfg["<b>init.js</b><br/><small>Your config: layout, module options, custom widgets and services<br/>JavaScript; the bar restarts when it changes</small>"]
-  css["<b>style.css + palette</b><br/><small>Classes and states: .alert, :hover<br/>@define-color palette from matugen</small>"]
+  css["<b>style.css + palette</b><br/><small>Classes and states: .alert, :hover<br/>--accent etc. palette from matugen</small>"]
   rt["<b>JS runtime</b><br/><small>GJS, one context<br/>Reactive state, timers, HTTP, D-Bus, sockets<br/>Built-in widgets, embedded in the binary</small>"]
   svc["<b>Services</b><br/><small>Vala, async on the GLib loop<br/>Audio, network, Bluetooth, power,<br/>media, tray, system stats</small>"]
   wd["<b>Widgets and dropdowns</b><br/><small>Built-in and custom, written in one API<br/>Anchored popovers on every compositor</small>"]
@@ -111,8 +111,8 @@ anything the old generation created outside tracked APIs running ([language.md](
 Errors show in a `.lunebar-error` widget on the bar whose dropdown gives the message with
 `file:line`; it clears on the next good start, and can optionally send a desktop notification over
 D-Bus. Services reconnect on restart; at bar scale that's milliseconds (a D-Bus proxy is about
-0.6 ms, a WebSocket handshake a few). Later, if wanted: `bar.persist(key, init)` to keep chosen
-values across restarts.
+0.6 ms, a WebSocket handshake a few). Values chosen at runtime survive restarts through
+`bar.persist(key, init)` ([api.md](api.md#saved-state)).
 
 **Dependencies.** Prefer GNOME's own libraries and thin GIO D-Bus proxies; write small Vala
 bindings (`.vapi`) for C libraries that lack them. LGPL libraries (Astal, GNOME's) may be linked

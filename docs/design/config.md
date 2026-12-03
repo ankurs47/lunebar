@@ -82,8 +82,8 @@ Every key is optional; unknown keys are errors ([Validation](#validation-and-lun
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `bars` | `bar.default_config.bars` | Bars by name: `{ main: {...}, laptop: {...} }`. Below |
-| `style` | `[]` | CSS files, in order, after the base stylesheet. Paths are relative to the config folder; `~` expands. Each file is watched and reloaded in place |
-| `base_style` | `true` | `false` drops the shipped base stylesheet (the palette names it defines then come from the user's CSS) |
+| `style` | `[]` | CSS files, in order, after the base stylesheet. Paths are relative to the config folder; `~` expands. Each file, and each file it `@import`s, is watched and reloaded in place. They load above the base stylesheet and `gtk.css`, so they always win ([theming.md](theming.md#what-sits-under-lunebars-css)) |
+| `base_style` | `true` | `false` drops the shipped base stylesheet (the custom properties it defines, `--accent` and the rest, then come from the user's CSS) |
 | `icons` | `{}` | `{ style, names, apps }`: SVG or Nerd Font glyph style for named icons, overrides and additions to `bar.icon`, and app icon overrides ([icons.md](icons.md#overrides-and-styles)) |
 | `icon_theme` | the system's | Icon theme for theme names and app icons; `bar.icon` names don't use it |
 | `services` | `{}` | Service options by service name, applied when each service starts ([services.md](services.md#options)) |
@@ -108,7 +108,7 @@ an array can't express without indices. The name is also a CSS class on the bar'
 | `exclusive` | `true` | Reserves its space so windows don't cover it; `false` floats over them |
 | `margin` | `0` | Gap between the bar and the output's edges: a number, or `{ top, right, bottom, left }`. This is the layer surface's margin; CSS can't move a surface |
 | `namespace` | `'lunebar'` | Layer-shell namespace, for compositor rules (`layerrule = blur, lunebar` on Hyprland) |
-| `class` | none | Extra CSS classes on the bar's window, besides `bar` and its name |
+| `class` | none | Extra CSS classes on the bar's window, besides `bar` and its name: a string, a list, or a signal of either (a theme switcher, [theming.md](theming.md#hot-reload-and-theme-switching)) |
 | `hide_on_fullscreen` | `false` | Hides the bar while a fullscreen window is on its output (#52). Needs `caps.fullscreen` |
 | `blur` | `false` | Blur behind the bar (ext-background-effect) and the `.blur` class on its window. Needs `caps.blur` ([capabilities.md](capabilities.md#blur)) |
 | `left`, `center`, `right` | `[]` | The sections' children. Below |

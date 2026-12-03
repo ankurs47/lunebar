@@ -167,7 +167,7 @@ IPC is not useful; `bar.dropdown.open('taskbar')` is not supported.
 | --- | --- |
 | Shows | The Sway binding mode or Hyprland submap |
 | Options | `format`: `mode => string` |
-| Classes | `.mode-<name>` with the mode's name, for per-mode colours |
+| Classes | `.mode_<name>` with the mode's name (characters other than letters, digits, `-` and `_` become `_`), for per-mode colours |
 | Actions | none |
 | Dropdown | None |
 | Needs | `modes`. Hidden in the default mode |
@@ -213,7 +213,7 @@ format decides the tick, so `%s` and `%c` count as seconds. (#48 named `jiff`; f
 | --- | --- |
 | Shows | The output level as an icon and percent; the microphone's beside it per `mic` |
 | Options | `scroll_step`: `5`. `mic`: `'recording'` (default) shows the microphone while an app records, as a privacy indicator; `true` always (the reference); `false` never. `percent`: `true` shows the number |
-| Classes | On the widget: `.muted`, `.mic-muted`, `.recording`. The output and mic parts are `.output` and `.mic` |
+| Classes | On the widget: `.muted`, `.mic_muted`, `.recording`. The output and mic parts are `.output` and `.mic` |
 | Actions | Click: the mixer. Middle click: mute or unmute the part clicked. Scroll: change the part under the pointer. Levels are set through `svc.audio`, with no OSD |
 | Dropdown | `mixer`: the output's name and level in a header; its slider with a mute toggle; "Play on" with the sinks when there are several (click makes default; ports where a device has several); the input slider and its sources; "Applications": a slider and mute per stream, with its app icon, app name and media title. Options: `streams` (`true`), `inputs` (`true`) |
 | Needs | `svc.audio` available. Volume over 100% follows `services.audio.max_volume` |
