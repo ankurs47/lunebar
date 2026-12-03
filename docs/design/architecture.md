@@ -68,6 +68,32 @@ wrong:
 - **Service updates are batched per frame** where a reactive flush is involved, so a burst of
   property changes causes one redraw.
 
+**Threads, and avoiding deadlock.** JS runs on the main thread only, in one context, with no locks.
+The only other threads are a GLib thread pool that Vala code uses for blocking or CPU-heavy work
+(ddcutil's 0.3 s DDC/CI calls, image decoding, picking fields out of a large payload); config code
+reaches it through utilities that return a Promise, so the main loop keeps running while the work
+happens. A promise only helps if the work really is off the main loop: a Vala function that works
+synchronously and then resolves a promise still blocks. Deadlock needs threads waiting on each other,
+so the rules keep that from arising:
+
+- **The main thread never waits on a worker.** No joins, no synchronous waits, no locks held while
+  waiting. A worker hands its result back to the main loop (an idle callback), which resolves the
+  promise.
+- **Workers never wait on each other.** A pool task does one self-contained job and never blocks on
+  another task; with a bounded pool, two tasks waiting on each other would wait forever.
+- **Only the main thread touches what JS can see.** Workers don't emit signals, change properties or
+  call into JS; they pass results to the main loop. (GJS refuses calls from other threads.) Results
+  should be small, since turning them into JS values is main-thread work.
+- **No synchronous D-Bus calls.** A synchronous call that ends up needing the bar itself to answer
+  (the StatusNotifierWatcher it hosts, say) would block the loop that has to reply, until GIO's 25 s
+  timeout. GIO's async API only.
+- **No nested main loops.** Nothing runs a main loop inside a callback to wait for something.
+- **Everything that waits has a timeout.** `bar.http` requests, D-Bus calls and WebSocket requests
+  fail after a timeout instead of waiting forever, so a server that never replies stalls only the
+  one async function awaiting it, never the bar. Two JS functions awaiting each other is a bug that
+  hangs both, but takes no locks.
+- **The watchdog** (above) catches a stopped main loop if anything slips through.
+
 **Reload and errors.** The bar restarts its own process when the config or CSS changes. File
 events are debounced by about 150 ms, since editors save by writing a temp file and renaming it.
 The config changes rarely once settled, so a brief flicker is acceptable, and a restart guarantees
