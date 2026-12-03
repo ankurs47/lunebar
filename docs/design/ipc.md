@@ -15,6 +15,10 @@ the running bar over a Unix socket, for compositor keybindings and scripts; `lun
 | `lunebar msg <command> ...` | Sends one command to the running bar. The table below |
 | `lunebar --version`, `--help` | |
 
+`lunebar --test <file.js>` is a hidden entry for the test suite: it boots the JS runtime from the
+embedded resources without showing bars and runs one test module
+([architecture.md](architecture.md#source-layout-and-internals)). `--help` doesn't list it.
+
 `lunebar msg` commands:
 
 | Command | Does | Prints |

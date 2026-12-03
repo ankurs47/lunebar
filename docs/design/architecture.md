@@ -147,3 +147,115 @@ C); 45 MB in GJS, the realistic floor for Lunebar since it embeds GJS. GTK's def
 GTK baseline to 16 MB. Everything sits well inside R9's 60–150 MB. Headless figures run low (the
 Quickshell config: 135 MB headless, 166 MB live on Niri), so re-measure the real bar live. Details
 in `docs/research/notes.md`.
+
+## Source layout and internals
+
+Settled in #87; the skeleton is built in #88.
+
+**One executable, one namespace.** All Vala code is in the `Lunebar` namespace and compiles into a
+static library, `lunebar-core`, linked whole into the `lunebar` executable with
+`-Wl,--export-dynamic`. valac writes `Lunebar-1.0.gir` from it, `gi-compile-repository` turns that
+into the typelib, and the typelib goes into the binary's GResources. The GIR names no shared
+library, so GJS resolves the typelib's symbols in the running executable, as the embed spike does
+(`spikes/gjs/embed`). Tests link the same static library. A separate `liblunebar.so` would only add
+an install path and a version to keep in step; nothing outside the binary loads it.
+
+**`public` is the JS API.** Only `public` symbols reach the GIR, and so JS and the `.d.ts`
+([config.md](config.md#javascript-not-typescript-editor-support)). Everything else is `internal`: compositor backends,
+Wayland protocol bindings, the IPC server, the watchdog, CSS provider layers. Making a class public
+is an API decision, reviewed as one.
+
+```
+meson.build
+src/
+  main.vala                CLI dispatch: run the bar, check, init, secret, msg (ipc.md)
+  core/                    Application, bars per output and output matching (#21), config
+                           loading and restart (#28), CSS providers (#27), persist, Log, watchdog
+  runtime/                 The GjsContext, typelib loading, module resolution, owner bookkeeping
+                           shared with JS (#89, #91)
+  api/                     Public utilities behind bar.*: Http, WebSocket, DBus, Process, Watch,
+                           Secret, Pool (#29, #90, #94)
+  services/                Service and Feed base classes; one file or folder per service (#39–#47)
+  compositor/              The public Compositor service and its item classes; internal Backend
+                           and Caps; hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97)
+  wayland/                 wayland-scanner output and .vapi glue for the protocols GTK doesn't
+                           bind: ext-workspace, foreign-toplevel, ext-background-effect
+  ipc/                     Socket server, flock, `lunebar msg` client (#32)
+js/                        Embedded under resource:///dev/lunebar/js/
+  lunebar/                 The JS layer: `import bar from 'lunebar'`, reactivity, w.*,
+                           service wrappers, bar.service
+  widgets/                 Built-in widgets and their default dropdowns
+  default/                 The default config (init.js)
+data/
+  lunebar.gresource.xml    JS, base CSS, icons, the typelib
+  style/                   base.css (theming.md)
+  icons/                   The curated MDI and Octicons SVGs (icons.md)
+protocols/                 Wayland protocol XML, vendored
+vapi/                      Bindings Lunebar writes (libgjs, girepository, the protocols)
+tests/
+  unit/                    Vala tests (GLib.Test), one executable per area
+  js/                      JS tests, run by the test runner below
+  smoke/                   Shell scripts run inside headless Sway (tools/bench/run.sh)
+types/                     Generated .d.ts, checked in (#95)
+```
+
+JS sits at the top level, not under `src/`, so Biome and the `.d.ts` build see one tree and the
+GResource paths mirror the source paths.
+
+**Compositor backends.** `Lunebar.Compositor` (`svc.compositor`) is the public service: its
+properties, list models and item classes (`CompositorOutput`, `Workspace`, `Window`) are the same
+whatever the compositor. Behind it, an internal abstract class `Backend` fills them:
+
+- `async start(Compositor target) throws Error` connects, takes the first snapshot and returns the
+  `Caps`. It finishes before the config runs ([capabilities.md](capabilities.md#decisions)).
+- Backends update the item objects in place and add or remove them through the compositor's list
+  stores; they never replace an item that still exists, so JS wrappers keep their identity.
+- Commands (`focus_workspace`, `move_to`, `power_off_monitors`, ...) are virtual methods with a
+  default that throws the missing-capability error; a backend overrides what it supports, and the
+  compositor checks `caps` before calling.
+- Selection: `LUNEBAR_BACKEND` if set, else `HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`,
+  `SWAYSOCK` in that order, else generic. A named backend that fails to start falls back to generic
+  with one warning.
+
+`Caps` is a public GObject of read-only boolean properties, one per capability, so JS reads it
+through properties (the GJS rule in [language.md](language.md)); the JS layer freezes it into
+`bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs. Backends are internal and
+written in Vala only, so no JS ever implements a vfunc Lunebar calls.
+
+**Service base class.** Built-in services derive from `Lunebar.Service`, which carries the
+lifecycle in [services.md](services.md#lifecycle) once:
+
+- `available` (read-only property), `name`, and the singleton pattern: each service has
+  `get_default()`.
+- Feeds are `Feed` objects the service creates in its constructor with a name, the properties they
+  own and `start`/`stop` callbacks. The base class implements `acquire(feed)`, `release(feed)`,
+  linger timers, "connected while any feed runs", and `feed_of(property)`, which the JS wrapper
+  asks once per property to know which feed to acquire.
+- `hold(intent)` returns a `Hold` with `release()`; intents are declared like feeds.
+- A `Setter` helper does coalesced writes (one in flight, newest value waiting, equal values
+  dropped) for writable properties.
+- Options are a per-service GObject (`AudioOptions`) whose properties are the option names; the JS
+  layer sets them from `services.<name>` before first access, so unknown keys are found from the
+  properties, as config keys are, and the docs list them from the GIR.
+
+The always-on services acquire their own feed at construction. Custom JS services never derive
+from `Service`; the JS layer gives Vala services and `bar.service` the same shape.
+
+**Thread pool.** `Lunebar.Pool` wraps one shared `GLib.ThreadPool` (size: CPU count, at most 4).
+`async T run<T>(owned PoolFunc<T> work)` queues `work`, which must not touch GObjects JS can see,
+and resumes the caller on the main context with the result or the error. JS reaches it only
+through the utilities that use it; config code doesn't schedule pool work itself. The rules in
+"Threads, and avoiding deadlock" above apply.
+
+**Tests per layer.**
+
+| Layer | How | Where it runs |
+| --- | --- | --- |
+| Vala logic (output matching, feeds and linger, setters, IPC framing, config diagnostics) | `GLib.Test` executables in `tests/unit/`, linking `lunebar-core`; timing through a fake clock where linger and debouncing matter | `meson test`, CI build job |
+| Compositor backends | Recorded IPC exchanges (Hyprland, Niri, Sway) replayed by a fake socket server in the unit test | `meson test` |
+| D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session` | `meson test`, CI build job |
+| JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run by `lunebar` with a hidden `--test <file>` entry that boots the runtime without bars | `meson test`; GTK-free tests need no display |
+| Whole bar | Shell scripts in `tests/smoke/`: start the bar, check the layer surface's exclusive zone through Sway IPC, hotplug outputs (`swaymsg create_output`, `output ... unplug`), reload, then `grim` screenshots (#61) | CI smoke job on headless Sway |
+
+The test entry runs inside the real binary, so tests exercise the embedded resources and typelib
+exactly as shipped.

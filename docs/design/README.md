@@ -7,7 +7,7 @@ and follow-ups live in GitHub issues.
 | --- | --- |
 | [README.md](README.md) | Context, goals and non-goals, companion programs, requirements, the choice of stack |
 | [language.md](language.md) | The stack decision: Vala core, JavaScript (GJS) config; what was compared and the spikes behind it |
-| [architecture.md](architecture.md) | Process and threading model, the script runtime, reload and errors, dependencies, capabilities, memory baseline |
+| [architecture.md](architecture.md) | Process and threading model, the script runtime, reload and errors, dependencies, capabilities, memory baseline, source layout, backend and service base classes, thread pool, tests per layer |
 | [config.md](config.md) | `init.js` and the config schema: bars and output matching, sections, groups and collapse, built-in widget options, splitting files, per-host overrides and `bar.merge`, validation and `lunebar check`, editor support |
 | [api.md](api.md) | The JS API: naming, widget syntax (blueprints, components), reactivity, polling, network, processes, D-Bus, secrets, and services in JS |
 | [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
