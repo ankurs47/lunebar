@@ -1,0 +1,8 @@
+# apt packages to build Lunebar and run its unit tests (CI: build, sanitizers; tools/ci/local.sh).
+meson
+valac
+pkg-config
+libgtk-4-dev
+libgtk4-layer-shell-dev
+libgjs-dev
+libsoup-3.0-dev

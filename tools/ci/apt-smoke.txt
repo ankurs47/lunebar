@@ -1,0 +1,5 @@
+# apt packages the headless Sway smoke and perf scripts need, on top of apt-build.txt.
+sway
+grim
+jq
+bc

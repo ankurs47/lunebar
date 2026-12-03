@@ -77,7 +77,7 @@ ok
 scenario="lunebar runs its placeholder bar"
 start "$lunebar"
 y=0
-for _ in $(seq 25); do
+for _ in $(seq 50); do
     read -r y _ <<<"$(area "$third")"
     [ "$y" -gt 0 ] && break
     sleep 0.2

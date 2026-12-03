@@ -5,6 +5,10 @@ set -euo pipefail
 
 # CI runners have no accessibility bus, and GTK warns about it; tests fail on any warning.
 export GTK_A11Y=none
+# One renderer everywhere: CI runners have no GPU, and GTK's walk from Vulkan through GL to
+# software there took seconds and logged Mesa errors. These tests check layout, not rendering;
+# screenshot tests (#61) will choose their renderer themselves.
+export GSK_RENDERER=cairo
 
 log=$(mktemp)
 pid=
@@ -53,18 +57,25 @@ area() {
         '[.[] | select(.output == $o and .visible)][0] | "\(.rect.y) \($h - .rect.height)"'
 }
 
-# Waits up to 5 s for an output's area to be "y reserved".
+# Waits up to 10 s for an output's area to be "y reserved".
 expect() {
     local out=$1 want="$2 $3" got
-    for _ in $(seq 25); do
+    for _ in $(seq 50); do
         got=$(area "$out")
         [ "$got" = "$want" ] && return 0
         sleep 0.2
     done
+    alive
     fail "$out: workspace y and reserved height are '$got', expected '$want' ($scenario)"
 }
 
-alive() { kill -0 "$pid" 2>/dev/null || fail "the bar exited ($scenario)"; }
+alive() {
+    kill -0 "$pid" 2>/dev/null && return 0
+    local status=0
+    wait "$pid" || status=$?
+    pid=
+    fail "the bar exited with status $status ($scenario)"
+}
 
 quiet() {
     if grep -E -- '-(CRITICAL|WARNING) \*\*' "$log"; then fail "the bar logged warnings ($scenario)"; fi
