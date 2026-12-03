@@ -7,9 +7,10 @@ Status: design phase, no code yet.
 
 ## Read first
 
-- **Design doc (source of truth):** `docs/design.md`. Read it before planning anything. When a
-  decision changes, update it and this file in the same pull request. Diagrams are Mermaid blocks in
-  the file. Everything else lives in GitHub issues (spike results, follow-ups) or Markdown in the
+- **Design docs (source of truth):** `docs/design/`, one file per topic; `docs/design/README.md`
+  has goals, requirements and an index of the others. Read the relevant files before planning
+  anything. When a decision changes, update them and this file in the same pull request. Diagrams
+  are Mermaid blocks in the files. Everything else lives in GitHub issues (spike results, follow-ups) or Markdown in the
   repo; the old Claude Docs copy is retired and no longer updated.
 - **Research:** `docs/research/wayland-bar-comparison.html` (bar and framework comparison,
   protocol matrix, which features other bars can replicate) and `docs/research/notes.md`
@@ -54,12 +55,12 @@ Status: design phase, no code yet.
 - Built-in widgets are written against the same Lua-facing API as custom ones.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
-  `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in the design
-  doc's "Reactivity": `bar.effect` exists and may be async (a newer run cancels a suspended one);
+  `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in
+  `docs/design/lua-api.md`, "Reactivity": `bar.effect` exists and may be async (a newer run cancels a suspended one);
   sets flush once before the next frame; equality is Lua `==` (no deep compare); tables are replaced,
   not mutated; an owner tree disposes subscriptions.
 - Widget primitives (#9): each maps to one GTK widget; the catalogue, common props and v1/later split
-  are in the design doc's "Widget primitives". Events (`on_click`, `on_scroll`, ...) work on any
+  are in `docs/design/widgets.md`. Events (`on_click`, `on_scroll`, ...) work on any
   primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
   controlled by their signal; animation is CSS plus `w.revealer`/`w.stack`.
 - Widget syntax is plain Lua tables and functions, no preprocessor; signals have `:map(fn)` for
@@ -79,7 +80,7 @@ Status: design phase, no code yet.
 - Dependencies: focused crates (`system-tray`, `libpulse-binding`, `bluer`, `niri-ipc`,
   `swayipc-async`, `oo7`, ...), own thin zbus proxies for NetworkManager/UPower/MPRIS, own Hyprland IPC
   client. Don't depend on wayle-services; copy pieces (MIT) with attribution. The full table is in
-  `docs/design.md`.
+  `docs/design/architecture.md`.
 
 ## Workflow
 

@@ -1,0 +1,85 @@
+# Lunebar: design for a CSS-themed, Lua-scriptable Wayland bar
+
+Status: design phase, no code yet. This folder is the source of truth for decisions; spike results
+and follow-ups live in GitHub issues.
+
+| File | Covers |
+| --- | --- |
+| [README.md](README.md) | Context, goals and non-goals, companion programs, requirements, the choice of stack |
+| [architecture.md](architecture.md) | Process and threading model, the Lua runtime, hot reload and errors, dependencies, capabilities, memory baseline |
+| [config.md](config.md) | `init.lua`, the config format and splitting a config into files |
+| [lua-api.md](lua-api.md) | The Lua API at a glance, and reactivity (signals, effects, ownership) |
+| [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
+| [dropdowns.md](dropdowns.md) | Dropdowns: popovers on every compositor, keyboard focus |
+| [theming.md](theming.md) | GTK CSS conventions, and what belongs in the config versus CSS |
+| [plan.md](plan.md) | Effort, phases and milestones, CI, risks |
+
+## Context and goals
+
+Build a Wayland bar that combines a ready-made bar's standard widgets with a framework's freedom: CSS theming, rich dropdowns, and custom widgets whose code runs inside the bar. No existing project offers all of these. Ashell and Wayle have rich dropdowns but only subprocess-based custom modules and no CSS. Ironbar has CSS and popups but weak Niri support and script-driven data. Quickshell has everything except CSS and built-in standard widgets.
+
+**Goals**
+
+- A bar people install and configure, not a framework they program from scratch
+- Standard widgets that work out of the box on Hyprland first, then Niri
+- Custom widgets and data sources written in the config, running in-process
+- Real CSS for styling, with hot reload
+
+**Non-goals**
+
+- Lock screen, idle management, notification daemon, polkit agent, launcher: separate programs
+- X11 support
+- Window thumbnails in v1. Deferred: they need capture protocols GTK doesn't bind, full-size buffers (about 14 MB per 2560×1440 window), and Niri has no window capture. The `window_capture` capability stays in R11 so they can be added later without an API change.
+- A visual settings app: configuration is files only (`init.lua` and CSS)
+
+**Companion programs.** What the Quickshell config does today that Lunebar leaves to separate programs. Each works on Hyprland, Niri and Sway; matugen templates keep their colours in step with the bar.
+
+| Feature | Program | Notes |
+| --- | --- | --- |
+| Lock screen | hyprlock (or swaylock, gtklock) | ext-session-lock |
+| Idle dim, lock, screen-off | hypridle (or swayidle) | ext-idle-notify |
+| Polkit prompt | hyprpolkitagent (or polkit-gnome) |  |
+| Notifications: toasts and history | swaync (or mako) | Lunebar ships a bell widget for it (below) |
+| Clipboard history with filter | cliphist + fuzzel | data-control |
+| Launcher | fuzzel (or walker) |  |
+| Volume and brightness OSD | swayosd | Bound to the media keys in the compositor config; the bar never invokes it |
+
+Stays in Lunebar:
+
+- **Notification bell:** a shipped Lua widget that reads swaync's state stream (`swaync-client --subscribe-waybar`: unread count, do-not-disturb) and opens swaync's panel on click.
+- **Screenshot and power menus:** example Lua widgets that run `grim`/`slurp`, `niri msg` or `hyprctl` through `bar.process`.
+- **Volume and brightness from the bar:** levels are set directly (libpulse, logind, ddcutil) with no OSD, since the widget already shows the level. Keyboard changes made through swayosd show up through service events: libpulse events for volume; udev change events for the backlight with a 1–2 s poll as fallback; DDC/CI polled only while the brightness dropdown is open, otherwise about every 30 s (each read takes about 0.3 s).
+
+## Requirements
+
+The hardest requirement is in-process custom widgets: the config must contain real code, so the bar needs an embedded scripting language.
+
+| # | Requirement | What it means in practice | Priority |
+| --- | --- | --- | --- |
+| R1 | Rich CSS theming | Selectors, classes, states (`:hover`, `.alert`), transitions, palette variables, hot reload | Must |
+| R2 | Rich dropdowns and popovers | Anchored panels with sliders, toggles, live lists; close on outside click. Text input and keyboard navigation come later (#70) | Must |
+| R3 | Dynamic and graphic content | Sparklines, graphs, images (album art), progress bars, animations | Must |
+| R4 | Custom widgets | Defined in the config: bar view and dropdown, composed from the same primitives as built-ins | Must |
+| R5 | In-process polling and services | Timers, file watches, sockets, HTTP and D-Bus from config code, with no shell subprocess per tick | Must |
+| R6 | Built-in standard widgets | Workspaces, focused window, taskbar, tray, clock and calendar, audio, network, Bluetooth, battery, power profile, media, system stats, brightness (laptop backlight via logind, external monitors via DDC/CI), stay awake (idle inhibit), quick settings panel | Must |
+| R7 | Compositors | Hyprland at launch: it offers every protocol the design uses (blur included) and the richest IPC. Niri second, with the same popover dropdowns (verified in spike #5; see [dropdowns.md](dropdowns.md)). Sway third (popover dropdowns), through i3 IPC (modes, keyboard layout, window tree); generic fallback through `ext-workspace` and `foreign-toplevel` | Must (Hyprland); Should (Niri); Should (Sway) |
+| R8 | Multi-monitor | One bar per output, per-output layout overrides | Must |
+| R9 | Footprint | Idle CPU under 1%; RAM in the range of other GPU-rendered bars (roughly 60–150 MB) | Should |
+| R10 | Packaging | Fedora COPR first, then distro packages | Should |
+| R11 | Graceful degradation per compositor | Each backend (Hyprland, Niri, Sway, generic) reports what its compositor supports: workspaces, window list, window capture, blur, keyboard layout, modes. Widgets check these capabilities and fall back or hide a feature instead of failing: plain transparency without blur. Unknown compositors get the generic backend (ext-workspace, foreign-toplevel). Capabilities are visible to Lua as `bar.caps`, so custom widgets can degrade the same way. | Must |
+
+## Options considered
+
+**Decision: Rust + GTK4 + embedded Lua, as a standalone product. Lunebar is not built on Quickshell**. Licence: MIT, so code from MIT projects (wayle-services, Ironbar) can be reused, but not from GPL-3.0 Ashell. GTK4 is the only toolkit that meets R1 (real CSS) and R2 (native popovers) together.
+
+| Option | CSS (R1) | Popovers (R2) | In-process user code (R5) | Effort | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Rust + GTK4 + Lua | Yes, GTK CSS | Native `GtkPopover` | Lua via `mlua` | 6–9 months to parity | **Chosen** |
+| Build on Quickshell (QML) | No; theme tokens instead | First-class `PopupWindow` | QML/JS | Weeks; the author's config already has about 30 widgets | **Rejected: Lunebar is a standalone product, and Quickshell has no CSS** |
+| C++ / Qt from scratch | No | Yes | QML/JS | Highest | Rebuilds Quickshell without CSS |
+| Rust + Iced (like Ashell) | No | No native popovers | Would need Lua anyway | High | Fails R1, R2 |
+| Web tech (Tauri/WebKitGTK) | Full web CSS | Yes | JavaScript | Medium | 150 MB+ RAM; awkward layer-shell and multi-monitor |
+| Python + GTK4 (like Ignis) | Yes | Yes | Python | Medium | Fine personally; weaker as a long-running product |
+
+GTK CSS isn't web CSS: there's no flexbox or grid. Layout lives in the config; looks live in CSS
+(see [theming.md](theming.md)).
