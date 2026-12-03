@@ -100,7 +100,7 @@ Status: design phase, no code yet.
   controlled by their signal; animation is CSS plus `w.revealer`/`w.stack`.
 - Widget syntax: plain JS objects and functions, no build step (`w.row({ spacing: 4 }, [a, b])`);
   signals have `.map(fn)` for derived values. Names are `snake_case`, matching the GObject API. API
-  names are drafts until the API brainstorm (`docs/design/api.md`).
+  names in `docs/design/api.md` are drafts until #13 (config schema and JS API) settles them.
 - Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
 - Keeping the main loop responsive (`docs/design/architecture.md`): Lunebar's API never waits

@@ -85,8 +85,12 @@ All in `spikes/gjs/`.
 
 ## Open questions
 
-- JavaScript or TypeScript for configs (TypeScript needs a strip step; GJS runs JS directly).
+Settled in #13 (config schema and JS API):
+
+- JavaScript or TypeScript for configs (TypeScript needs a strip step; GJS runs JS directly), and
+  how ts-for-gir definitions are generated and shipped.
 - The utility API's exact names and shapes (`bar.http`, `bar.ws`, `bar.service`, ...).
 - The widget API's final JS form: how the primitives in [widgets.md](widgets.md), dropdowns and
   fine-grained signals ([api.md](api.md)) sit on GObject properties and `notify`.
-- Which JS linter and formatter, and how ts-for-gir output is generated and shipped.
+
+The JS linter and formatter is Biome (`biome.json`).

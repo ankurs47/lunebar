@@ -16,7 +16,7 @@ place.
 | YAML | Good | Good | No | Rejected: indentation pitfalls, `no` becomes false |
 | JSON | Fair | Fair | No | Rejected: no comments |
 
-Example `~/.config/lunebar/init.js` (API names are a draft, see [api.md](api.md)):
+Example `~/.config/lunebar/init.js` (the schema and API names are drafts until #13):
 
 ```js
 import bar from 'lunebar';
