@@ -115,7 +115,8 @@ Status: design phase, no code yet.
   The v1 set (#16, `docs/design/builtins.md`, one table per widget): `workspaces`,
   `focused_window`, `taskbar`, `urgent`, `keyboard_layout`, `mode`, `tray`, `clock`, `volume`,
   `network`, `bluetooth`, `battery`, `power_profile`, `media`, `system`, `brightness`,
-  `stay_awake`, `quick_settings`, `notifications` (swaync via the JS service `svc.swaync`). A
+  `stay_awake`, `quick_settings`, `notifications` (swaync via the JS service `svc.swaync`), and
+  `errors` (#18). A
   built-in's default `name` is its type; state is classes, thresholds are options; `format`
   options are functions (strftime for the clock). Power and screenshot menus, column dots and the
   overview button are examples; the author's home widgets are dogfood (#53). Right-click dropdowns
@@ -164,11 +165,22 @@ Status: design phase, no code yet.
   (signals, properties); no synchronous D-Bus calls; no nested main loops; everything that waits
   has a timeout.
 - Errors: a broken config at startup falls back to the built-in default; an edited config is checked
-  in a child process before restarting, so a broken edit keeps the running bar and shows a
-  `.lunebar-error` widget.
-- IPC and CLI (#17, `docs/design/ipc.md`): one executable; `lunebar [--config dir] [--replace]`,
-  `check`, `init`, `secret set|clear`, and `lunebar msg` with `open|close|toggle <dropdown>`,
-  `bar show|hide|toggle [bar]`, `call <name> [args]`, `reload`, `outputs`, `services`, `info`,
+  in a child process before restarting, so a broken edit keeps the running bar, shows the error in
+  `w.errors` and sends one desktop notification.
+- Diagnostics (#18, `docs/design/diagnostics.md`): programming errors (exceptions, failed checks,
+  CSS parse errors, stalls) are shown in `w.errors`, a built-in added to each bar (bar key
+  `errors: false` removes it; `bar.errors` exposes the list; deduplicated, at most 50; config and
+  CSS entries clear when fixed). Operational failures (`GLib.Error`, HTTP, timeouts) are only
+  logged, once per streak. Logs go to stderr, or journald when stderr is the journal, through one
+  GLib writer; levels `debug|info|warn|error` per source (`core`, `config`, backend, service
+  name); `msg log` > `--log-level` > `log_level`; repeats collapse. No logging API besides
+  `console`, which adds `file:line`, the source from the owner and the widget; Vala has one
+  internal `Lunebar.Log.write`. Slow callbacks: 16 ms debug, 50 ms warn, 1 s stall (watchdog
+  thread waking every 500 ms).
+- IPC and CLI (#17, `docs/design/ipc.md`): one executable; `lunebar [--config dir] [--replace]
+  [--log-level spec]`, `check`, `init`, `secret set|clear`, and `lunebar msg` with
+  `open|close|toggle <dropdown>`, `bar show|hide|toggle [bar]`, `call <name> [args]`, `reload`,
+  `outputs`, `services`, `info`, `errors [clear]`, `stats`, `log <level>`, `heap <file>`,
   `quit` (`--output`, `--json`; exit 1 error, 2 usage, 3 no bar). A Unix socket at
   `$XDG_RUNTIME_DIR/lunebar/<wayland display>.sock` (`LUNEBAR_SOCKET` overrides, set for children),
   one JSON request and reply per connection; not D-Bus, whose unique name is per bus and collides

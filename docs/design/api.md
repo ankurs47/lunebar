@@ -35,7 +35,8 @@ bind `const { widgets: w, services: svc } = bar`.
 | IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` with string args and prints what it returns. One handler per name; register at a module's top level. [ipc.md](ipc.md#custom-commands-baripcon) |
 | Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config`, `bar.defaults` | `bar.caps` is a frozen object of booleans, fixed at startup ([capabilities.md](capabilities.md)); `bar.defaults` holds built-ins' default lists (`quick_settings_tiles`, [builtins.md](builtins.md)); the rest are in [config.md](config.md) |
 | Apps | `bar.apps.lookup(app_id)` | The app's desktop entry, through the same lookup as app icons ([icons.md](icons.md#resolving)): `{ name, icon, actions: [{ id, name }], launch(), launch_action(id) }`, or `null`. Used by the taskbar's app menu |
-| Logging | `console.log/warn/error` | GJS's console; goes to the journal (or stderr) with `file:line` |
+| Logging | `console.log/debug/info/warn/error` | GJS's console formatting, plus `file:line`, the source (a custom service's name, or `config`) and the widget; to the journal or stderr, filtered by `log_level` ([diagnostics.md](diagnostics.md#the-log)) |
+| Errors | `bar.errors`, `bar.errors.clear()` | A signal of the errors Lunebar caught, as `w.errors` shows them ([diagnostics.md](diagnostics.md#the-error-widget)) |
 
 Durations are seconds, as everywhere in Lunebar, given as a number (`every: 5`) or a string with a
 unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
@@ -170,7 +171,8 @@ the top level of a module belong to the root and live as long as the process (th
 when the config changes). Disposal follows owners, not GTK widget lifetimes: a widget can be removed
 from its parent for a moment (a stack page) without losing its bindings.
 
-**Errors.** A computation that throws is logged with `file:line` and shown in `.lunebar-error`. A
+**Errors.** A computation that throws is logged with `file:line` and, for a programming error,
+shown in `w.errors` ([diagnostics.md](diagnostics.md#the-error-widget)). A
 property keeps its last value, a derive its last result; other computations carry on. Writing to a
 signal from inside a property or derive is an error; that's what effects are for.
 

@@ -62,7 +62,7 @@ wrong:
 - **A watchdog names stalls.** Each main-loop iteration bumps a heartbeat, and Lunebar records
   which callback it last entered; a watchdog thread logs `main loop stalled 1.2 s in
   widgets/github.js (on_click)` when the heartbeat stops. It can't interrupt a stuck call, but it
-  names the culprit.
+  names the culprit. Thresholds and how it works are in [diagnostics.md](diagnostics.md#slow-callbacks-and-the-watchdog).
 - **Garbage collection is SpiderMonkey's** incremental, generational collector. Large data stays in
   Vala where possible: services expose fields as properties rather than handing JS raw payloads.
 - **Service updates are batched per frame** where a reactive flush is involved, so a burst of
@@ -110,9 +110,10 @@ anything the old generation created outside tracked APIs running ([language.md](
 | CSS error | Load into a new style provider first; on parse errors keep the old provider, otherwise swap (CSS can reload in place without a restart) |
 | Runtime error in a callback | Logged, never fatal; the widget gets an `.error` class |
 
-Errors show in a `.lunebar-error` widget on the bar whose dropdown gives the message with
-`file:line`; it clears on the next good start, and can optionally send a desktop notification over
-D-Bus. Services reconnect on restart; at bar scale that's milliseconds (a D-Bus proxy is about
+Errors show in the `w.errors` widget on the bar, whose dropdown gives the message with
+`file:line`; config and CSS errors clear when fixed, and a failed edit also sends a desktop
+notification. The log, the widget and the inspection commands are in
+[diagnostics.md](diagnostics.md). Services reconnect on restart; at bar scale that's milliseconds (a D-Bus proxy is about
 0.6 ms, a WebSocket handshake a few). Values chosen at runtime survive restarts through
 `bar.persist(key, init)` ([api.md](api.md#saved-state)).
 

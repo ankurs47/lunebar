@@ -66,6 +66,7 @@ binary; the services they read are in [services.md](services.md), the primitives
 | [`w.stay_awake`](#wstay_awake) | Idle inhibit on or off | `svc.power` | none | `StayAwakeButton.qml` |
 | [`w.quick_settings`](#wquick_settings) | A gear | | `quick_settings` | `QuickSettingsButton.qml`, `QuickSettingsMenu.qml` |
 | [`w.notifications`](#wnotifications) | swaync's count and Do Not Disturb | `svc.swaync` | none (swaync's panel) | `NotificationButton.qml` |
+| [`w.errors`](#werrors) | Errors Lunebar caught; nothing when none | | `errors` | (new) |
 
 **Not built in**, from the reference:
 
@@ -396,9 +397,26 @@ repeating it.
 `svc.swaync` is a JS service shipped in the binary ([services.md](services.md#not-services)),
 shared by the bell and the quick-settings `dnd` tile.
 
+## Diagnostics
+
+### `w.errors`
+
+| | |
+| --- | --- |
+| Shows | `alert` and, with more than one, the count of errors Lunebar caught (`bar.errors`); builds nothing while there are none. Tooltip: the newest message |
+| Options | none besides the common props |
+| Classes | `.warning` while only stalls are listed |
+| Actions | Click: the dropdown |
+| Dropdown | `errors`: entries newest first with message, `file:line:col`, kind, widget, count and time, a revealer with the stack, "Copy" per entry and "Clear" for runtime entries |
+| Needs | nothing |
+| Icons | `alert`, `copy`, `chevron_down` |
+
+Added to each bar unless the layout places it or the bar has `errors: false`. Specified in #18,
+[diagnostics.md](diagnostics.md#the-error-widget).
+
 ## Decided here
 
-- **Nineteen built-ins**, above; power and screenshot menus, column dots and the overview button
+- **Twenty built-ins**, above (`w.errors` added in #18); power and screenshot menus, column dots and the overview button
   are examples, and the author's home widgets are dogfood (#53).
 - **A built-in's default `name` is its type**, so IPC and `collapse` work with no `name`.
 - **Right-click dropdowns**: `w.dropdown({ button: 'right' })`, needed by the taskbar's app menu.
