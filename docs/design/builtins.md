@@ -301,7 +301,7 @@ The reference's cava visualizer is left to a custom widget: it's a subprocess an
 | | |
 | --- | --- |
 | Shows | CPU percent, memory percent and CPU temperature, each with its icon |
-| Options | `show`: `['cpu', 'memory', 'temperature']`, any of `cpu`, `memory`, `swap`, `temperature`, `load`, in order. `thresholds`: `{ cpu: [70, 90], memory: [80, 90], temperature: [90, 100] }`, warning and critical (the reference's memory and temperature values). `history`: `60` samples kept for the dropdown's graphs |
+| Options | `show`: `['cpu', 'memory', 'temperature']`, any of `cpu`, `memory`, `swap`, `temperature`, `load`, in order. `thresholds`: `{ cpu: [70, 90], memory: [80, 90], temperature: [90, 100] }`, warning and critical (the reference's memory and temperature values). `history`: `60` samples kept for the dropdown's graphs, or an object of signals of arrays that replace them (below). `history_label`: the graphs' caption, default "Since the bar started" |
 | Classes | Per part (`.cpu`, `.memory`, ...): `.warning`, `.critical` past its thresholds; the widget takes the worst |
 | Actions | Click: the dropdown |
 | Dropdown | `system`: host name and uptime; "CPU": total, load averages, a bar per core (`hold('details')`), a graph of the last `history` samples; "Temperature": the sensor and a graph, then every hwmon sensor; "Fans" when any report; "Memory" and "Swap": used of total as `w.progress` with the thresholds as marks; "Disks": a bar per mount (every 30 s) |
@@ -311,6 +311,29 @@ The reference's cava visualizer is left to a custom widget: it's a subprocess an
 History is kept by the widget from when it's built, not by the dropdown, so a graph opens full:
 `bar.history` is created per mount and handed to the dropdown. Sampling follows
 `services.system.interval`.
+
+**Outside history.** `history` also takes an object keyed `cpu`, `memory`, `swap`, `temperature`
+or `load`, each a signal of an array of numbers, oldest first. A key given replaces that graph's
+data and the widget stops sampling it; keys left out keep the built-in sampling. The widget never
+knows where the data comes from: Prometheus, a file, a custom service. A `bar.poll` passed here
+runs only while the dropdown shows its graph, since it's read only there:
+
+```js
+const range = query => bar.poll({ every: '1m', init: [], fn: async () => {
+    const end = Date.now() / 1000;
+    const r = await bar.http.get('http://prometheus:9090/api/v1/query_range',
+        { query: { query, start: end - 1800, end, step: 60 } });
+    return r.json.data.result[0]?.values.map(([, v]) => Number(v)) ?? [];
+} });
+
+w.system({
+    history: {
+        cpu: range('100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100'),
+        temperature: range('node_hwmon_temp_celsius{chip=~".*k10temp.*",sensor="temp1"}'),
+    },
+    history_label: 'Last 30 minutes',
+})
+```
 
 ### `w.brightness`
 
