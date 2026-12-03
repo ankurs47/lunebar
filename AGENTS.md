@@ -63,7 +63,9 @@ Status: design phase, no code yet.
   (connect, pair, suspend) are async and raise. A service starts on first read and keeps running;
   costly data (Wi-Fi scans, media position, fast DDC/CI, per-core stats) is fetched only while
   subscribed. Every service has an `available` signal; while false, lists are empty and scalars
-  `nil`. Options go under `services` in the config table.
+  `nil`. Options go under `services` in the config table. Custom services are plain Lua modules
+  of the same shape (no registry), with `bar.source { init, start }` for data fetched only while
+  subscribed.
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and

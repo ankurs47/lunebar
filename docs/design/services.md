@@ -337,4 +337,56 @@ Item: `id` (bus name and path), `title`, `icon` (themed name or texture, for `w.
 ## Not services
 
 The clock is a built-in widget on a timer; weather, GitHub and the swaync bell are Lua widgets on `bar.poll`, `bar.http` and `bar.process`, and notifications
-belong to swaync. Anything else is a custom data source in Lua.
+belong to swaync. Anything else is a custom service in Lua (below).
+
+## Custom services in Lua
+
+A custom service is a Lua module with the same shape as `svc.*`: signals as fields, methods called
+with `:`, an `available` signal when what it needs can be missing, and list items with a stable `id`.
+There is no registry and no `bar.service` wrapper. `require` caches the module, and there is one
+VM, so every bar and widget that requires it shares one instance. LuaLS reads its types from the
+module, which a `svc.register("name", M)` registry would lose. Built-in widgets never use Lua
+services, so the shape is a convention for users, not something the bar checks.
+
+```lua
+-- services/home_assistant.lua
+local bar = require("bar")
+local M = {}
+local base = "http://homeassistant.local:8123/api"
+local auth = { Authorization = "Bearer " .. bar.secret("ha_token") }
+
+-- Polled only while something reads it (a dropdown that's open)
+M.lights = bar.source { init = {}, start = function(set)
+  local p = bar.poll { every = "10s", init = {}, fn = function()
+    local states = bar.json.decode(bar.http.get(base .. "/states", { headers = auth }).body)
+    local lights = {}
+    for _, s in ipairs(states) do
+      if s.entity_id:match("^light%.") then
+        lights[#lights + 1] = { id = s.entity_id, name = s.attributes.friendly_name, on = s.state == "on" }
+      end
+    end
+    return lights
+  end }
+  bar.effect(function() set(p:get()) end)
+end }
+
+-- Async and raises on failure, like svc methods
+function M:toggle(id)
+  bar.http.post(base .. "/services/light/toggle", { headers = auth, json = { entity_id = id } })
+end
+
+return M
+```
+
+**`bar.source { init, start }`** is the one primitive custom services need: a read-only signal
+that does its work only while subscribed, as the built-in on-demand signals do. When the first
+computation subscribes, `start(set)` runs under its own owner. Polls, effects, streams and
+`bar.on_cleanup` handlers created there belong to that owner, which is disposed when the last
+subscriber is. `:peek()` returns the last value without starting it. A later subscriber starts it
+again, from the last value. This is Svelte's `readable(init, start)` and Solid's `from`. Signals that
+should run for the whole session (a bar label's data) need no `bar.source`: a top-level `bar.poll`
+already does that.
+
+**Limits.** A Lua service restarts on every reload: its state and connections start fresh, and
+polls re-run at once (`bar.persist` is deferred). Lua runs on the main thread under the instruction
+budget, so heavy work (a busy socket, a large parse every second) stays a Rust service's job.

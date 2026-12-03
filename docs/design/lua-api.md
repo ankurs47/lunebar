@@ -4,7 +4,7 @@ Everything in the API is reactive, with fine-grained signals: the widget tree is
 
 | Area | API (draft) | Notes |
 | --- | --- | --- |
-| Reactive state | `bar.state(init)`, `s:get/set/update/peek/map`, `bar.derive(fn)`, `bar.effect(fn)`, `bar.on_cleanup(fn)` | Fine-grained signals, as in Solid or Quickshell bindings. Any widget property may be a function; it re-runs only when the signals it read change. Details in [Reactivity](#reactivity) |
+| Reactive state | `bar.state(init)`, `s:get/set/update/peek/map`, `bar.derive(fn)`, `bar.effect(fn)`, `bar.on_cleanup(fn)`, `bar.source { init, start }` | Fine-grained signals, as in Solid or Quickshell bindings. Any widget property may be a function; it re-runs only when the signals it read change. Details in [Reactivity](#reactivity) |
 | Polling | `bar.poll { every = "5s", fn = ... }` | Runs on the main loop; errors are logged, never crash the bar |
 | Streams | `bar.watch.file(path)`, `bar.socket(path)`, `bar.process { cmd = ... }` | Line or JSON streams; `process` exists but is never required |
 | Network | `bar.http.get/post` (async) | Timeouts and rate limits by default |
@@ -34,6 +34,7 @@ property given as a function or signal, a `bar.derive`, or a `bar.effect`. Readi
 | `bar.derive(fn)` | A read-only signal computed from others, cached; notifies only when its result changes |
 | `bar.effect(fn)` | Runs `fn` now and again whenever what it read changes. For side effects: a notification when the battery is low, a fetch when a selected city changes |
 | `bar.on_cleanup(fn)` | Runs `fn` when the current owner (below) is disposed or the effect re-runs |
+| `bar.source { init, start }` | A read-only signal whose `start(set)` runs under its own owner while anything subscribes, and is disposed when nothing does. For custom services; see [services.md](services.md#custom-services-in-lua) |
 
 Service properties, D-Bus properties, `bar.poll` and the stream APIs all return read-only signals of
 the same kind. Calling `:set` on them is an error.
