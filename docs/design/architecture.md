@@ -111,8 +111,8 @@ anything the old generation created outside tracked APIs running ([language.md](
 Errors show in a `.lunebar-error` widget on the bar whose dropdown gives the message with
 `file:line`; it clears on the next good start, and can optionally send a desktop notification over
 D-Bus. Services reconnect on restart; at bar scale that's milliseconds (a D-Bus proxy is about
-0.6 ms, a WebSocket handshake a few). Later, if wanted: `bar.persist(key, init)` to keep chosen
-values across restarts.
+0.6 ms, a WebSocket handshake a few). Values chosen at runtime survive restarts through
+`bar.persist(key, init)` ([api.md](api.md#saved-state)).
 
 **Dependencies.** Prefer GNOME's own libraries and thin GIO D-Bus proxies; write small Vala
 bindings (`.vapi`) for C libraries that lack them. LGPL libraries (Astal, GNOME's) may be linked

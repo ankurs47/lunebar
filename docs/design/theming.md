@@ -19,6 +19,7 @@ specificity. Lowest first:
 | `~/.config/gtk-4.0/gtk.css` | `USER` (800) | GTK loads it for every GTK4 app; there's no way to skip it |
 | Lunebar's base stylesheet | `USER + 1` | Embedded in the binary. `base_style: false` drops it |
 | The config's `style` files, in order | `USER + 2` | One provider per file |
+| `bar.css` from config code | `USER + 3` | One provider per call; for values that change at runtime ([api.md](api.md#generated-css)) |
 
 **Decision: pin GTK's built-in theme.** Lunebar sets `gtk-theme-name` to `Default` on its own
 `GtkSettings`, and removes `GTK_THEME` from its environment at startup, since the variable
@@ -239,10 +240,47 @@ replaces the old one only if it parsed. GTK doesn't report which files an `@impo
 Lunebar reads the `@import` lines itself to watch the imported files too; matugen rewriting
 `colors.css` restyles the bar at once.
 
-A theme switcher (the reference's palette, shape and style cycling) is a class on the bar: a
-`bar.state` signal, `class: theme.map(t => ['palette_' + t.palette, 'shape_' + t.shape])` on the
-bar, and CSS per class (`.palette_nord { --accent: #88c0d0; }`, `.shape_leaf .module {
-border-radius: var(--radius-lg) 0; }`). No file is swapped and nothing restarts.
+Three ways to change the look at runtime, none of which restarts the bar:
+
+| What changes | How |
+| --- | --- |
+| Light or dark | The system's colour scheme, followed automatically (above) |
+| A generated palette | matugen or pywal rewrites `colors.css`; the watch reloads it |
+| A preset (palette, shape, style) | A class on the bar from a signal, with CSS per class |
+| A continuous value (transparency, an album-art colour) | `bar.css` sets a custom property from a signal |
+
+A theme switcher like the reference's (palettes, shapes and styles cycled over IPC, a transparency
+slider) is a few lines of config. `bar.persist` keeps the picks across restarts, which happen on
+every config edit ([api.md](api.md#saved-state)):
+
+```js
+const theme = bar.persist('theme', { palette: 'mocha', shape: 'leaf', style: 'filled' });
+const transparency = bar.persist('transparency', 0.4);
+
+bar.ipc.on('theme', (key, value) => theme.update(t => ({ ...t, [key]: value })));
+bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`);
+
+export default {
+  style: ['style.css'],
+  bars: {
+    main: {
+      class: theme.map(t => [`palette_${t.palette}`, `shape_${t.shape}`, `style_${t.style}`]),
+      // …
+    },
+  },
+};
+```
+
+```css
+.palette_nord        { --accent: #88c0d0; --surface: #2e3440; /* … */ }
+.shape_leaf .module  { border-radius: var(--radius-lg) 0; }
+.style_glow .module  { box-shadow: 0 0 8px alpha(var(--accent), 0.55); }
+```
+
+`lunebar msg call theme palette nord` restyles the bar at once, and a picker dropdown sets the same
+signals. Dropdowns follow the bar's classes, being under their anchors in the CSS tree; tooltips
+are separate surfaces, so palettes meant to reach them go on `:root` through `bar.css` (whether
+`:root` reaches tooltips is the phase 1 check above).
 
 ## Matching the Quickshell look
 
@@ -256,7 +294,7 @@ palette, shape and style it offers has a direct CSS form.
 | Glow | `box-shadow: 0 0 8px alpha(var(--accent), 0.55)` |
 | Brutalist (offset block in the accent) | `box-shadow: 2px 2px 0 var(--accent)` |
 | Elevated | `box-shadow: 0 2px 8px alpha(black, 0.6)` |
-| Transparency slider | `alpha(var(--surface), calc(1.25 - var(--t)))` |
+| Transparency slider | `bar.css` sets `--t` from a persisted signal; CSS uses `alpha(var(--surface), calc(1.25 - var(--t)))` |
 | Bounce easing | `cubic-bezier(0.55, -0.68, 0.48, 1.682)` |
 | Active workspace growing | `transition: min-width 250ms` on `.active` |
 | Gradient bars (weather) | `linear-gradient(…)` |

@@ -52,7 +52,11 @@ Status: design phase, no code yet.
   Lunebar sets each CSS provider's colour scheme from the portal, so `prefers-color-scheme` works.
   Lunebar's classes are snake_case (`.mic_muted`); values from outside keep their spelling
   (`.power-saver`). Children of sections and groups get `.module`; interactive widgets
-  `.clickable`. No blur behind dropdowns yet (they are xdg_popups).
+  `.clickable`. No blur behind dropdowns yet (they are xdg_popups). Theme switching restarts
+  nothing: presets are classes on the bar from a signal; continuous values go through
+  `bar.css(() => text)` (a provider at `USER + 3`, re-applied when its signals change). Runtime picks
+  survive restarts through `bar.persist(key, init)` (v1; JSON in `$XDG_STATE_HOME/lunebar/`,
+  writes coalesced).
 - Friendly custom code: users never touch libsoup, GIO, JSON parsers or GObject. Vala utility
   classes (`Lunebar.Http`, `WebSocket`, `DBus`, `Process`, `Watch`, ...) wrap the libraries; a thin
   JS layer embedded in the binary turns them into the `bar.*` API (`bar.http`, `bar.ws`, `bar.poll`,
