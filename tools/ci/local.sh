@@ -35,9 +35,11 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
 
     for s in $STEPS; do
         case $s in
+            # One command per line: set -e ignores a failure on the left of &&.
             build)
                 step build
-                meson setup builddir >/dev/null && meson compile -C builddir >/dev/null ;;
+                meson setup builddir >/dev/null
+                meson compile -C builddir >/dev/null ;;
             unit)
                 step unit
                 meson test -C builddir --print-errorlogs | grep -E "^ *[0-9]+/|^(Ok|Fail):" ;;

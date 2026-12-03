@@ -37,6 +37,15 @@ namespace Lunebar {
         public Gtk.Widget build (Output output) {
             return content (output);
         }
+
+        // The bar window's classes: `bar`, the bar's name, then its own (`window.bar.main`).
+        public string[] css_classes () {
+            string[] list = { "bar", name };
+            foreach (unowned var c in classes) {
+                if (!(c in list)) list += c;
+            }
+            return list;
+        }
     }
 
     // A bar on one output: a layer-shell window built from its spec.
@@ -49,6 +58,15 @@ namespace Lunebar {
         }
 
         construct {
+            make_layer_surface ();
+            if (spec.height > 0) set_default_size (-1, spec.height);
+            // Added to the classes GTK gives a window, not assigned over them: replacing them
+            // (css_classes = ...) left a bar unmapped after its output was replugged on Sway.
+            foreach (unowned var c in spec.css_classes ()) add_css_class (c);
+            child = spec.build (output);
+        }
+
+        private void make_layer_surface () {
             GtkLayerShell.init_for_window (this);
             GtkLayerShell.set_namespace (this, spec.namespace);
             GtkLayerShell.set_monitor (this, output.monitor);
@@ -56,30 +74,29 @@ namespace Lunebar {
             GtkLayerShell.set_keyboard_mode (this, GtkLayerShell.KeyboardMode.NONE);
             // Report a closed surface instead of letting gtk-layer-shell remap it on another output.
             GtkLayerShell.set_respect_close (this, true);
+            anchor ();
+            reserve_space ();
+        }
 
+        // To its edge and across the output.
+        private void anchor () {
             GtkLayerShell.set_anchor (this, spec.position.edge (), true);
             GtkLayerShell.set_anchor (this, GtkLayerShell.Edge.LEFT, true);
             GtkLayerShell.set_anchor (this, GtkLayerShell.Edge.RIGHT, true);
-
             GtkLayerShell.set_margin (this, GtkLayerShell.Edge.TOP, spec.margin_top);
             GtkLayerShell.set_margin (this, GtkLayerShell.Edge.RIGHT, spec.margin_right);
             GtkLayerShell.set_margin (this, GtkLayerShell.Edge.BOTTOM, spec.margin_bottom);
             GtkLayerShell.set_margin (this, GtkLayerShell.Edge.LEFT, spec.margin_left);
+        }
 
-            // The zone covers both vertical margins: the compositor adds the anchored edge's,
-            // gtk-layer-shell's automatic zone the far edge's, so windows keep that gap too.
+        // The zone covers both vertical margins: the compositor adds the anchored edge's,
+        // gtk-layer-shell's automatic zone the far edge's, so windows keep that gap too.
+        private void reserve_space () {
             if (spec.exclusive) {
                 GtkLayerShell.auto_exclusive_zone_enable (this);
             } else {
                 GtkLayerShell.set_exclusive_zone (this, 0);
             }
-
-            if (spec.height > 0) set_default_size (-1, spec.height);
-
-            add_css_class ("bar");
-            add_css_class (spec.name);
-            foreach (unowned var c in spec.classes) add_css_class (c);
-            child = spec.build (output);
         }
 
         public override bool close_request () {

@@ -12,7 +12,7 @@ lunebar_testing_dep = declare_dependency(
 )
 
 # Vala unit tests: one executable per file in unit/.
-foreach name : ['output_match', 'bars']
+foreach name : ['output_match', 'bar_spec', 'bars']
   test(
     name.replace('_', '-'),
     executable(
