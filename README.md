@@ -1,7 +1,7 @@
 # Lunebar
 
-A Wayland status bar written in Rust with GTK4. You configure it in Lua, style it with GTK CSS, and
-write custom widgets in Lua that run inside the bar.
+A Wayland status bar written in Vala with GTK4. You configure it in JavaScript, style it with GTK
+CSS, and write custom widgets and services in JavaScript that run inside the bar.
 
 > **Status:** design phase. There's no code yet.
 
@@ -11,9 +11,10 @@ write custom widgets in Lua that run inside the bar.
   workspaces, focused window, taskbar, tray, clock and calendar, audio, network, Bluetooth, battery,
   power profile, media, system stats, brightness (including DDC/CI), stay awake and quick settings.
 - **Rich dropdowns:** anchored panels with sliders, toggles, live lists and text input.
-- **Custom widgets in Lua, run in-process:** timers, file watches, sockets, HTTP and D-Bus, with no
-  shell subprocess on every tick. Built-in widgets use the same API.
-- **Real CSS theming:** GTK CSS with `@define-color` palettes (matugen-friendly) and hot reload.
+- **Custom widgets and services in JavaScript, run in-process:** timers, file watches, sockets,
+  HTTP, WebSockets and D-Bus through a friendly API, with no shell subprocess on every tick.
+  Built-in widgets use the same API.
+- **Real CSS theming:** GTK CSS with `@define-color` palettes (matugen-friendly).
 
 ## Compositors
 
@@ -29,22 +30,22 @@ missing.
 
 ## Configuration sketch
 
-`~/.config/lunebar/init.lua` is the entry point and may `require` other files. Every loaded file and
-stylesheet is hot-reloaded.
+`~/.config/lunebar/init.js` is the entry point and may `import` other files. The bar restarts when
+any loaded file changes; stylesheets reload in place.
 
-```lua
-local bar = require("bar")
-local w = bar.widgets
+```js
+import bar from 'lunebar';
+const w = bar.widgets;
 
-return {
-  bars = { {
-    output = "*", position = "top", height = 32,
-    left   = { w.workspaces {}, w.focused_window { max_chars = 50 } },
-    center = { w.clock { format = "%a %d %b  %H:%M", dropdown = "calendar" } },
-    right  = { w.tray {}, w.volume { dropdown = "mixer" }, w.network { dropdown = "wifi" }, w.battery {} },
-  } },
-  style = { "style.css", "~/.cache/matugen/colors.css" },
-}
+export default {
+    bars: [{
+        output: '*', position: 'top', height: 32,
+        left:   [w.workspaces(), w.focused_window({ max_chars: 50 })],
+        center: [w.clock({ format: '%a %d %b  %H:%M' })],
+        right:  [w.tray(), w.volume(), w.network(), w.battery()],
+    }],
+    style: ['style.css', '~/.cache/matugen/colors.css'],
+};
 ```
 
 The API is a draft and will change before 1.0.
@@ -60,19 +61,22 @@ volume/brightness OSD (swayosd).
 One-time setup on Fedora:
 
 ```sh
-sudo dnf install rustup lua-language-server pre-commit   # lua-language-server is in Terra
-rustup-init -y                                           # then open a new shell
-rustup toolchain install                                 # in the repo: installs the pinned toolchain
-pre-commit install                                       # pre-commit and pre-push hooks
+sudo dnf install meson vala gtk4-devel gtk4-layer-shell-devel gjs-devel libsoup3-devel pre-commit
+pre-commit install          # pre-commit and pre-push hooks
+meson setup builddir        # once per clone
 ```
 
-The hooks run rustfmt, clippy, StyLua, lua-language-server checks, shellcheck and typos, and refuse
-pushes to `main`. Work on a branch and open a pull request; [CONTRIBUTING.md](CONTRIBUTING.md) covers
-the workflow, labels and milestones.
+Build and test with `meson compile -C builddir && meson test -C builddir`. valac runs with
+`--fatal-warnings`, so warnings fail the build. The hooks run Biome (JS and JSON), shellcheck and
+typos, and refuse pushes to `main`. Work on a branch and open a pull request;
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow, labels and milestones.
 
 ## Repository layout
 
+- `src/`: the bar (Vala); `vapi/`: Vala bindings Lunebar writes itself
+- `docs/design/`: the design, one file per topic
 - `docs/research/`: a comparison of Wayland bars, measurements, and per-compositor protocol lists
+- `spikes/`: experiments behind the design decisions
 - `tools/bench/`: runs a bar in headless Sway and measures its memory and CPU
 - `tools/protoscan.sh`: finds which Wayland protocols a bar's source code binds
 - `AGENTS.md`: decisions so far and notes for coding agents

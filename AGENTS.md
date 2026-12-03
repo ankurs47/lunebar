@@ -121,17 +121,22 @@ Status: design phase, no code yet.
 - Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
   enforces this locally (GitHub can't, while the repo is private on the Free plan).
 - CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
-  containers: build, lint and test, the pre-commit hooks, and a headless Sway smoke job. PRs run all
-  of it; pushes to `main` only build and test. `CI ok` is the one check to require once branch
-  protection is possible. The build and lint steps are to be set up for Meson, valac and a JS
-  linter and formatter (a follow-up issue).
-- Hooks: `pre-commit install` once per clone.
+  containers: Meson build and test (valac with `--fatal-warnings`, which is also the Vala lint), the
+  pre-commit hooks, and a headless Sway smoke job. PRs run all of it; pushes to `main` only build
+  and test. `CI ok` is the one check to require once branch protection is possible.
+- Build: `meson setup builddir` once, then `meson compile -C builddir && meson test -C builddir`.
+  Bindings for libraries without a `.vapi` (libgjs) live in `vapi/`.
+- Hooks: `pre-commit install` once per clone. They run Biome (JS and JSON; settings in
+  `biome.json`, which excludes `spikes/` and `docs/`), shellcheck, typos and the usual text checks,
+  and refuse pushes to `main`.
 
 ## Tools
 
 - `tools/bench/run.sh <cmd>` starts a headless Sway session and runs `<cmd>` inside it.
   `tools/bench/measure.sh <label> <settle_s> <sample_s> -- <bar cmd>` prints PSS, RSS and CPU.
   Example: `tools/bench/run.sh tools/bench/measure.sh waybar 15 30 -- waybar`
+- `tools/bench/gtkmin/gtkmin.vala` is the one-clock GTK4 baseline (25 MB PSS in `notes.md`); the
+  build command is in its header.
 - `tools/bench/qsmin/shell.qml` is the one-clock Quickshell baseline (64 MB PSS in `notes.md`):
   `tools/bench/run.sh tools/bench/measure.sh qsmin 15 30 -- qs -p tools/bench/qsmin`
 - `tools/protoscan.sh <dir-of-cloned-repos>` greps cloned bar repos for the Wayland protocols they

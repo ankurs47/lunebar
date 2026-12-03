@@ -1,0 +1,25 @@
+project(
+  'lunebar',
+  ['vala', 'c'],
+  version: '0.0.0',
+  license: 'MIT',
+  meson_version: '>= 1.4',
+)
+
+# valac's own warnings fail the build; the C it generates is noisy, so C warnings are off.
+add_project_arguments('--fatal-warnings', '--enable-checking', language: 'vala')
+add_project_arguments('-w', language: 'c')
+# Bindings Lunebar writes itself, for libraries that ship none (libgjs).
+add_project_arguments('--vapidir', meson.project_source_root() / 'vapi', language: 'vala')
+
+deps = [
+  dependency('glib-2.0'),
+  dependency('gobject-2.0'),
+  dependency('gio-2.0'),
+  dependency('gtk4'),
+  dependency('gtk4-layer-shell-0'),
+  dependency('libsoup-3.0'),
+  dependency('gjs-1.0'),
+]
+
+subdir('src')

@@ -20,7 +20,7 @@ body:
     id: alternatives
     attributes:
       label: Describe alternatives you've considered
-      description: Other approaches, including doing it as a custom Lua widget, or how other bars do it.
+      description: Other approaches, including doing it as a custom JS widget, or how other bars do it.
   - type: textarea
     id: context
     attributes:

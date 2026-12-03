@@ -4,9 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # New advisories can fail cargo deny without any code change.
-  schedule:
-    - cron: "0 6 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,17 +13,14 @@ permissions:
   contents: read
 
 env:
-  CARGO_TERM_COLOR: always
   # Ubuntu 24.04 has no gtk4-layer-shell package; 26.04 does.
-  APT_BUILD_DEPS: pkg-config libgtk-4-dev libgtk4-layer-shell-dev liblua5.4-dev libdbus-1-dev
-  LUALS_VERSION: 3.19.2
+  APT_BUILD_DEPS: meson valac pkg-config libgtk-4-dev libgtk4-layer-shell-dev libgjs-dev libsoup-3.0-dev
 
-# PRs run everything. Pushes to main only build and test: that catches PRs that pass alone but
-# break together, and saves the build cache PRs restore from. The weekly run is cargo deny only.
+# PRs run everything. Pushes to main only build and test, which catches PRs that pass alone but
+# break together.
 jobs:
-  rust:
-    name: ${{ github.event_name == 'pull_request' && 'Rust (fmt, clippy, test)' || 'Rust (build, test)' }}
-    if: github.event_name != 'schedule'
+  build:
+    name: Build and test (Meson, valac)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -34,30 +28,13 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -yqq --no-install-recommends $APT_BUILD_DEPS
-      - name: Install toolchain from rust-toolchain.toml
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          # PR caches can't be restored by other PRs, so only main saves one.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - if: github.event_name == 'pull_request'
-        run: cargo fmt --all --check
-      - if: github.event_name == 'pull_request'
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-
-  deny:
-    name: cargo deny
-    if: github.event_name != 'push'
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check
+      - run: meson setup builddir
+      # valac runs with --fatal-warnings (meson.build), so this is also the Vala lint.
+      - run: meson compile -C builddir
+      - run: meson test -C builddir --print-errorlogs
 
   lint:
-    name: Lua, shell and text (pre-commit)
+    name: JS, shell and text (pre-commit)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
@@ -65,22 +42,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
-      - name: Install lua-language-server
-        run: |
-          dir="$HOME/.local/lua-language-server"
-          mkdir -p "$dir"
-          curl -fsSL "https://github.com/LuaLS/lua-language-server/releases/download/$LUALS_VERSION/lua-language-server-$LUALS_VERSION-linux-x64.tar.gz" \
-            | tar -xz -C "$dir"
-          echo "$dir/bin" >>"$GITHUB_PATH"
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: pip install pre-commit
-      # Cargo hooks run in the rust job; the push guard only applies locally.
+      # The push guard only applies locally.
       - run: pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP: cargo-fmt,cargo-clippy,no-push-to-main
+          SKIP: no-push-to-main
 
   smoke:
     name: Smoke tests (headless Sway)
@@ -106,7 +76,7 @@ jobs:
   ok:
     name: CI ok
     if: always()
-    needs: [rust, deny, lint, smoke]
+    needs: [build, lint, smoke]
     runs-on: ubuntu-26.04
     steps:
       - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" = false ]'
