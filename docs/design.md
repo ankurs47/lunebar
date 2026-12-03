@@ -78,20 +78,23 @@ One Rust process runs a GTK4 main loop with an embedded Lua runtime. Services an
 ```mermaid
 ---
 title: Config code and built-in widgets share one runtime and one services layer
+config:
+  flowchart:
+    wrappingWidth: 400
 ---
 flowchart TB
-  lua["<b>init.lua (your config)</b><br/>Layout, module options, custom widgets<br/>A Lua table; hot-reloaded on save"]
-  css["<b>style.css + palette</b><br/>Classes and states: .alert, :hover<br/>@define-color palette from matugen"]
-  rt["<b>Lua runtime (mlua, sandboxed)</b><br/>Reactive state, poll, watch, timers<br/>HTTP, D-Bus, sockets, IPC handlers"]
-  svc["<b>Services (Rust, tokio)</b><br/>Audio, network, Bluetooth, power,<br/>media, tray, system stats"]
-  wd["<b>Widgets and dropdowns</b><br/>Built-in and custom, written in one API<br/>Anchored popovers on every compositor"]
-  cmp["<b>Compositor backends</b><br/>Hyprland IPC first; Niri, then Sway<br/>Generic: ext-workspace, toplevel list"]
-  gtk["<b>GTK4 windows</b><br/>gtk4-layer-shell: one bar per output, per-output layouts<br/>GSK GPU rendering; CSS provider reloads styles on save"]
+  lua["<b>init.lua</b><br/><small>Your config: layout, module options, custom widgets<br/>A Lua table; hot-reloaded on save</small>"]
+  css["<b>style.css + palette</b><br/><small>Classes and states: .alert, :hover<br/>@define-color palette from matugen</small>"]
+  rt["<b>Lua runtime</b><br/><small>mlua, sandboxed<br/>Reactive state, poll, watch, timers<br/>HTTP, D-Bus, sockets, IPC handlers</small>"]
+  svc["<b>Services</b><br/><small>Rust, tokio<br/>Audio, network, Bluetooth, power,<br/>media, tray, system stats</small>"]
+  wd["<b>Widgets and dropdowns</b><br/><small>Built-in and custom, written in one API<br/>Anchored popovers on every compositor</small>"]
+  cmp["<b>Compositor backends</b><br/><small>Hyprland IPC first; Niri, then Sway<br/>Generic: ext-workspace, toplevel list</small>"]
+  gtk["<b>GTK4 windows</b><br/><small>gtk4-layer-shell: one bar per output, per-output layouts<br/>GSK GPU rendering; CSS provider reloads styles on save</small>"]
 
   lua --> rt
-  svc -- reactive state --> rt
+  svc -- "&nbsp;&nbsp;reactive state&nbsp;&nbsp;" --> rt
   rt --> wd
-  cmp -- "workspaces, windows" --> wd
+  cmp -- "&nbsp;&nbsp;workspaces, windows&nbsp;&nbsp;" --> wd
   wd --> gtk
   css --> gtk
 
@@ -340,25 +343,56 @@ For one experienced developer: about 8 weeks to a daily-drivable bar, and 6 to 9
 ```mermaid
 ---
 title: Six phases, each ending in something runnable
+config:
+  flowchart:
+    wrappingWidth: 400
 ---
-flowchart LR
-  p0["<b>0: Foundations</b><br/>Dev environment, CI, PR-only main<br/>Validation spikes<br/>Design brainstorms"]
-  g0{{"CI green on an empty crate;<br/>main protected by a pre-push hook;<br/>every brainstorm decided"}}
-  p1["<b>1: Core runtime</b><br/>Bars per output, Lua runtime, async bridge<br/>Reactivity, first primitives, CSS<br/>Safe hot reload, generic backend, CLI/IPC"]
-  g1{{"Lua-configured clock + workspaces bar<br/>runs on headless Sway in CI"}}
-  p2["<b>2: Hyprland daily driver</b><br/>Hyprland backend, dropdowns<br/>All standard widgets and services, tray<br/>Lua I/O APIs, LuaLS annotations"]
-  g2{{"The author replaces the Quickshell bar<br/>on Hyprland, custom widgets ported"}}
-  p3["<b>3: Niri</b><br/>Niri backend<br/>Dropdowns are popovers, as on Hyprland"]
-  g3{{"Daily-drivable on Niri"}}
-  p4["<b>4: Sway</b><br/>Sway backend through i3 IPC"]
-  g4{{"Modes and keyboard layout<br/>work on Sway"}}
-  p5["<b>5: 1.0</b><br/>API freeze, lunebar init, example widgets<br/>Screenshot tests, docs, COPR<br/>Live performance check"]
-  g5{{"1.0 released on COPR"}}
+flowchart TB
+  p0["<b>0: Foundations</b><br/><small>Dev environment, CI, PR-only main<br/>Validation spikes<br/>Design brainstorms</small>"]
+  g0{{"<small>CI green on an empty crate;<br/>main protected by a pre-push hook;<br/>every brainstorm decided</small>"}}
+  p1["<b>1: Core runtime</b><br/><small>Bars per output, Lua runtime, async bridge<br/>Reactivity, first primitives, CSS<br/>Safe hot reload, generic backend, CLI/IPC</small>"]
+  g1{{"<small>Lua-configured clock + workspaces bar<br/>runs on headless Sway in CI</small>"}}
+  p2["<b>2: Hyprland daily driver</b><br/><small>Hyprland backend, dropdowns<br/>All standard widgets and services, tray<br/>Lua I/O APIs, LuaLS annotations</small>"]
+  g2{{"<small>The author replaces the Quickshell bar<br/>on Hyprland, custom widgets ported</small>"}}
+  p3["<b>3: Niri</b><br/><small>Niri backend<br/>Dropdowns are popovers, as on Hyprland</small>"]
+  g3{{"<small>Daily-drivable on Niri</small>"}}
+  p4["<b>4: Sway</b><br/><small>Sway backend through i3 IPC</small>"]
+  g4{{"<small>Modes and keyboard layout<br/>work on Sway</small>"}}
+  p5["<b>5: 1.0</b><br/><small>API freeze, lunebar init, example widgets<br/>Screenshot tests, docs, COPR<br/>Live performance check</small>"]
+  g5{{"<small>1.0 released on COPR</small>"}}
 
-  p0 --> g0 --> p1 --> g1 --> p2 --> g2 --> p3 --> g3 --> p4 --> g4 --> p5 --> g5
+  %% One row per phase: the phase, then its exit criterion. Rows link to rows so each keeps its
+  %% own LR direction (Mermaid ignores a subgraph's direction when its nodes link outside it).
+  subgraph r0[" "]
+    direction LR
+    p0 -- "&nbsp;done when&nbsp;" --> g0
+  end
+  subgraph r1[" "]
+    direction LR
+    p1 -- "&nbsp;done when&nbsp;" --> g1
+  end
+  subgraph r2[" "]
+    direction LR
+    p2 -- "&nbsp;done when&nbsp;" --> g2
+  end
+  subgraph r3[" "]
+    direction LR
+    p3 -- "&nbsp;done when&nbsp;" --> g3
+  end
+  subgraph r4[" "]
+    direction LR
+    p4 -- "&nbsp;done when&nbsp;" --> g4
+  end
+  subgraph r5[" "]
+    direction LR
+    p5 -- "&nbsp;done when&nbsp;" --> g5
+  end
+  r0 --> r1 --> r2 --> r3 --> r4 --> r5
 
   classDef main stroke-width:2px
   class p2 main
+  classDef row fill:none,stroke:none
+  class r0,r1,r2,r3,r4,r5 row
 ```
 
 **Before phase 1: measure a GTK4 baseline (about 1 hour).** R9's 60–150 MB is still an estimate for GTK4; Waybar and Quickshell were measured, the chosen toolkit wasn't. Use `tools/bench/` and Sway headless.
