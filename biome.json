@@ -1,0 +1,27 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "files": {
+    "includes": ["**/*.js", "**/*.mjs", "**/*.ts", "**/*.json", "!spikes", "!docs"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 4,
+    "lineWidth": 100
+  },
+  "json": {
+    "formatter": {
+      "indentWidth": 2
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    },
+    "globals": ["imports", "print", "printerr", "log", "logError", "ARGV", "pkg"]
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended"
+    }
+  }
+}

@@ -10,7 +10,8 @@ summarised in [AGENTS.md](AGENTS.md); read both before starting on anything size
    refuses it.
 3. Push the branch and open a pull request with `gh pr create`. Fill in the template, and write
    `Closes #N` for the issue it finishes.
-4. CI runs cargo fmt, clippy, test and deny, the pre-commit hooks, and a headless Sway smoke test.
+4. CI builds and tests with Meson and valac (warnings fail the build), runs the pre-commit hooks,
+   and runs a headless Sway smoke test.
    `CI ok` must pass before merging.
 5. If the change alters a decision, update the files in `docs/design/` and AGENTS.md in the same pull request.
 
@@ -28,7 +29,7 @@ when the work is specific to one compositor.
 | `type:test` | Tests and test infrastructure |
 | `type:docs` | Documentation |
 | `bug` | Something that doesn't work as it should |
-| `area:*` | The part of the code: `core`, `lua-api`, `widgets`, `dropdowns`, `services`, `compositor`, `theming`, `tray`, `ci`, `perf`, `dev-env`, `repo`, `packaging` |
+| `area:*` | The part of the code: `core`, `api`, `widgets`, `dropdowns`, `services`, `compositor`, `theming`, `tray`, `ci`, `perf`, `dev-env`, `repo`, `packaging` |
 | `compositor:*` | `hyprland`, `niri`, `sway`, or `generic` (ext-workspace, foreign-toplevel) |
 
 `gh label list` shows the full descriptions.
@@ -40,8 +41,8 @@ would be nice to have.
 
 | Milestone | Exit |
 |---|---|
-| Phase 0: Foundations | CI green on an empty crate, `main` protected, every brainstorm decided |
-| Phase 1: Core runtime | A Lua-configured clock + workspaces bar runs on headless Sway in CI |
+| Phase 0: Foundations | CI green on an empty project, `main` protected, every brainstorm decided |
+| Phase 1: Core runtime | A JS-configured clock + workspaces bar runs on headless Sway in CI |
 | Phase 2: Hyprland daily driver | Lunebar replaces the author's Quickshell bar on Hyprland |
 | Phase 3: Niri | Daily-drivable on Niri |
 | Phase 4: Sway | Modes and keyboard layout work on Sway |
@@ -49,5 +50,6 @@ would be nice to have.
 
 ## Licence
 
-Contributions are MIT-licensed, like the rest of the project. Code from MIT projects (Wayle, Ironbar)
-may be reused with attribution; Ashell is GPL-3.0, so read it but don't copy from it.
+Contributions are MIT-licensed, like the rest of the project. MIT code may be reused with
+attribution, and LGPL libraries (Astal, GNOME's) may be linked; GPL code such as Ashell is read
+only, never copied.

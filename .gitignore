@@ -1,2 +1,3 @@
-target/
+builddir/
+tools/bench/gtkmin/gtkmin
 tools/bench/sway.log
