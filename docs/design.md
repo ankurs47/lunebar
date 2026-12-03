@@ -304,32 +304,32 @@ only argument; containers take their children as the array part of the table.
 
 | Primitive | GTK widget | Props | Events | When |
 | --- | --- | --- | --- | --- |
-| `w.box`, `w.row`, `w.column` | `GtkBox` | `orientation` (box only), `spacing`, `homogeneous`, children | | v1 |
-| `w.grid` | `GtkGrid` | `columns`; children fill cells left to right; `span` on a child | | v1 |
-| `w.flow` | `GtkFlowBox` (no selection) | `max_per_line`, `spacing`; children wrap | | v1 |
-| `w.scroll` | `GtkScrolledWindow` | `max_height`, `max_width`, `horizontal`; one child | | v1 |
-| `w.overlay` | `GtkOverlay` | base child, then overlays with `halign`/`valign` (badges) | | v1 |
-| `w.stack` | `GtkStack` | `pages = { name = widget }`, `page` (signal of a name), `transition` | | v1 |
-| `w.revealer` | `GtkRevealer` | `reveal`, `transition`, `duration`; one child | | v1 |
-| `w.separator` | `GtkSeparator` | `orientation` | | v1 |
-| `w.label` | `GtkLabel` | `text` or `markup`, `max_chars` (ellipsized), `wrap`, `xalign` | | v1 |
-| `w.icon` | `GtkImage` | `name` (themed, symbolic aware), `app_id` (icon lookup with overrides), `fallback` | | v1 |
-| `w.image` | `GtkPicture` | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`) | | v1 |
-| `w.progress` | `GtkLevelBar` | `value`, `min`, `max`, `marks = { warn = 70, alarm = 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
-| `w.spinner` | `GtkSpinner` | `spinning` | | v1 |
-| `w.graph` | own widget, drawn with `GskPath` | `values` (array), `kind` (`line`, `area`, `bars`), `min`, `max`, `reference`, `smooth` | | v1 |
-| `w.calendar` | `GtkCalendar` | `date`, `week_numbers`, `marked` (days) | `on_select(date)` | v1 |
-| `w.button` | `GtkButton` | `label`, `icon`, or one child | `on_click` (also keyboard activation) | v1 |
-| `w.slider` | `GtkScale` | `value`, `min`, `max`, `step`, `orientation` | `on_change(v)` | v1 |
-| `w.switch` | `GtkSwitch` | `active` | `on_toggle(active)` | v1 |
-| `w.each` | children of its parent | `items` (signal of a list), `key` (field or function), `row(item)` | | v1 |
-| `w.show` | children of its parent | `when`, `child` (function), `fallback` (function) | | v1 |
-| `w.match` | children of its parent | `value`, `cases = { [v] = function }`, `default` | | v1 |
-| `w.entry` | `GtkEntry` | `text`, `placeholder`, `password` | `on_change`, `on_submit` | Later (#70) |
-| `w.canvas` | `GtkDrawingArea` | `draw(ctx, w, h)` with a small drawing API | | Later |
-| `w.select` | `GtkDropDown` | `items`, `selected` | `on_select` | Later |
-| Rich tooltips | `GtkTooltip` with a widget | `tooltip = <widget>` | | Later |
-| Virtualized lists | `GtkListView` | for thousands of rows | | Later, if `w.each` in `w.scroll` is too slow |
+| `w.box`, `w.row`, `w.column` | `GtkBox`. Container: children in a single line, horizontal or vertical | `orientation` (box only), `spacing`, `homogeneous`, children | | v1 |
+| `w.grid` | `GtkGrid`. Container: children in rows and columns | `columns`; children fill cells left to right; `span` on a child | | v1 |
+| `w.flow` | `GtkFlowBox` (no selection). Container: children wrap onto new lines, like chips | `max_per_line`, `spacing`; children wrap | | v1 |
+| `w.scroll` | `GtkScrolledWindow`. Container (one child): scrollbars once the child exceeds a size | `max_height`, `max_width`, `horizontal`; one child | | v1 |
+| `w.overlay` | `GtkOverlay`. Container: children stacked on top of a base child, e.g. a badge on an icon | base child, then overlays with `halign`/`valign` (badges) | | v1 |
+| `w.stack` | `GtkStack`. Container: named pages, one shown at a time, with a transition | `pages = { name = widget }`, `page` (signal of a name), `transition` | | v1 |
+| `w.revealer` | `GtkRevealer`. Container (one child): slides or fades the child in and out | `reveal`, `transition`, `duration`; one child | | v1 |
+| `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `orientation` | | v1 |
+| `w.label` | `GtkLabel`. Leaf: text | `text` or `markup`, `max_chars` (ellipsized), `wrap`, `xalign` | | v1 |
+| `w.icon` | `GtkImage`. Leaf: an icon from the icon theme | `name` (themed, symbolic aware), `app_id` (icon lookup with overrides), `fallback` | | v1 |
+| `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`) | | v1 |
+| `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `value`, `min`, `max`, `marks = { warn = 70, alarm = 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
+| `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `spinning` | | v1 |
+| `w.graph` | Own widget, drawn with `GskPath`. Leaf: a sparkline, area or bar chart | `values` (array), `kind` (`line`, `area`, `bars`), `min`, `max`, `reference`, `smooth` | | v1 |
+| `w.calendar` | `GtkCalendar`. Leaf: a month grid with day selection | `date`, `week_numbers`, `marked` (days) | `on_select(date)` | v1 |
+| `w.button` | `GtkButton`. Container (one child), or leaf with `label`/`icon`: a clickable area | `label`, `icon`, or one child | `on_click` (also keyboard activation) | v1 |
+| `w.slider` | `GtkScale`. Leaf: a draggable value, e.g. volume | `value`, `min`, `max`, `step`, `orientation` | `on_change(v)` | v1 |
+| `w.switch` | `GtkSwitch`. Leaf: an on/off toggle | `active` | `on_toggle(active)` | v1 |
+| `w.each` | None. Structure: one child in its parent per list item | `items` (signal of a list), `key` (field or function), `row(item)` | | v1 |
+| `w.show` | None. Structure: a child in its parent while a condition holds | `when`, `child` (function), `fallback` (function) | | v1 |
+| `w.match` | None. Structure: a child in its parent, chosen by a value | `value`, `cases = { [v] = function }`, `default` | | v1 |
+| `w.entry` | `GtkEntry`. Leaf: a one-line text field | `text`, `placeholder`, `password` | `on_change`, `on_submit` | Later (#70) |
+| `w.canvas` | `GtkDrawingArea`. Leaf: free drawing from Lua | `draw(ctx, w, h)` with a small drawing API | | Later |
+| `w.select` | `GtkDropDown`. Leaf: pick one item from a list | `items`, `selected` | `on_select` | Later |
+| Rich tooltips | `GtkTooltip` with a widget. Container: a tooltip that holds any widget | `tooltip = <widget>` | | Later |
+| Virtualized lists | `GtkListView`. Container: builds only the rows on screen | for thousands of rows | | Later, if `w.each` in `w.scroll` is too slow |
 
 Notes:
 
