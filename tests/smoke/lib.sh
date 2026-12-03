@@ -3,6 +3,9 @@
 # `scenario` before each check, and use `start` to run the bar under test; its stderr is in $log.
 set -euo pipefail
 
+# CI runners have no accessibility bus, and GTK warns about it; tests fail on any warning.
+export GTK_A11Y=none
+
 log=$(mktemp)
 pid=
 scenario=
