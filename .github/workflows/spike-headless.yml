@@ -1,0 +1,70 @@
+# Spike #7: can Hyprland and Niri run on a GPU-less GitHub runner? Temporary; removed before merge.
+name: Spike headless compositors
+
+on:
+  push:
+    branches: [spike/headless-ci]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  niri:
+    name: Niri nested in headless Sway
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Sway, Niri (duxlabs PPA) and tools
+        run: |
+          sudo add-apt-repository -y ppa:duxlabs/dux-repo
+          sudo apt-get update -qq
+          # Niri dlopens libwayland-egl without depending on it.
+          sudo apt-get install -yqq --no-install-recommends sway niri grim jq wayland-utils libgl1-mesa-dri libwayland-egl1
+          dpkg-query -W -f='${Package} ${Version}\n' sway niri mesa-libgallium
+          ls -l /dev/dri || true
+      - name: Run Niri
+        run: WLR_RENDERER=pixman tools/bench/run.sh spikes/headless-ci/niri.sh "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: niri
+          path: |
+            ${{ runner.temp }}/out
+            tools/bench/sway.log
+
+  hyprland:
+    name: Hyprland on vkms + seatd
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load vkms
+        run: |
+          uname -r
+          ls -l /dev/dri || true
+          sudo modprobe vkms || {
+            sudo apt-get update -qq
+            sudo apt-get install -yqq "linux-modules-extra-$(uname -r)"
+            sudo modprobe vkms
+          }
+          ls -l /dev/dri
+          sudo chmod 666 /dev/dri/*
+      - name: Install Hyprland (universe), seatd and tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq --no-install-recommends hyprland seatd grim jq wayland-utils libgl1-mesa-dri
+          dpkg-query -W -f='${Package} ${Version}\n' hyprland libaquamarine9 mesa-libgallium
+      - name: Run Hyprland
+        run: |
+          export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+          [ -d "$XDG_RUNTIME_DIR" ] || { sudo mkdir -p "$XDG_RUNTIME_DIR"; sudo chown "$(id -u)" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; }
+          sudo seatd -u "$(id -un)" >"$RUNNER_TEMP/seatd.log" 2>&1 &
+          sleep 1
+          LIBSEAT_BACKEND=seatd AQ_TRACE=1 spikes/headless-ci/hyprland.sh "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hyprland
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/seatd.log
