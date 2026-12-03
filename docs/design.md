@@ -304,7 +304,7 @@ only argument; containers take their children as the array part of the table.
 
 | Primitive | GTK widget | Props | Events | When |
 | --- | --- | --- | --- | --- |
-| `w.box`, `w.row`, `w.column` | `GtkBox`. Container: children in a single line, horizontal or vertical | `orientation` (box only), `spacing`, `homogeneous`, children | | v1 |
+| `w.row`, `w.column` | `GtkBox`. Container: children in a single line, horizontal (row) or vertical (column) | `spacing`, `homogeneous`, children | | v1 |
 | `w.grid` | `GtkGrid`. Container: children in rows and columns | `columns`; children fill cells left to right; `span` on a child | | v1 |
 | `w.flow` | `GtkFlowBox` (no selection). Container: children wrap onto new lines, like chips | `max_per_line`, `spacing`; children wrap | | v1 |
 | `w.scroll` | `GtkScrolledWindow`. Container (one child): scrollbars once the child exceeds a size | `max_height`, `max_width`, `horizontal`; one child | | v1 |
