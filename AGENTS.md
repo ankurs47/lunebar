@@ -105,6 +105,11 @@ Status: design phase, no code yet.
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
 - Keeping the main loop responsive (`docs/design/architecture.md`): Lunebar's API never waits
   synchronously; config code uses async APIs (a convention, not a sandbox); a watchdog names stalls.
+- Threads and deadlock (same file): JS runs on the main thread only. Vala uses a GLib thread pool
+  for blocking or CPU-heavy work, exposed to JS as Promises. Rules: the main thread never waits on
+  a worker; workers never wait on each other; only the main thread touches JS-visible objects
+  (signals, properties); no synchronous D-Bus calls; no nested main loops; everything that waits
+  has a timeout.
 - Errors: a broken config at startup falls back to the built-in default; an edited config is checked
   in a child process before restarting, so a broken edit keeps the running bar and shows a
   `.lunebar-error` widget.
