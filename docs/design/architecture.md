@@ -14,7 +14,7 @@ config:
 ---
 flowchart TB
   cfg["<b>init.js</b><br/><small>Your config: layout, module options, custom widgets and services<br/>JavaScript; the bar restarts when it changes</small>"]
-  css["<b>style.css + palette</b><br/><small>Classes and states: .alert, :hover<br/>@define-color palette from matugen</small>"]
+  css["<b>style.css + palette</b><br/><small>Classes and states: .alert, :hover<br/>--accent etc. palette from matugen</small>"]
   rt["<b>JS runtime</b><br/><small>GJS, one context<br/>Reactive state, timers, HTTP, D-Bus, sockets<br/>Built-in widgets, embedded in the binary</small>"]
   svc["<b>Services</b><br/><small>Vala, async on the GLib loop<br/>Audio, network, Bluetooth, power,<br/>media, tray, system stats</small>"]
   wd["<b>Widgets and dropdowns</b><br/><small>Built-in and custom, written in one API<br/>Anchored popovers on every compositor</small>"]

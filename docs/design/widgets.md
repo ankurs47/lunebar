@@ -41,7 +41,7 @@ component functions; see [Widget syntax](api.md#widget-syntax).
 | `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `orientation` | | v1 |
 | `w.label` | `GtkLabel`. Leaf: text | `text` or `markup`, `max_chars` (ellipsized), `wrap`, `xalign` | | v1 |
 | `w.icon` | `GtkImage`, or a `GtkLabel` for a glyph. Leaf: an icon | A `bar.icon` reference, `name` (theme icon, symbolic aware), `app_id` (app icon lookup with overrides), `glyph` (a Nerd Font codepoint), `fallback`. Resolution in [icons.md](icons.md) | | v1 |
-| `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`) | | v1 |
+| `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`). Clips the picture to its CSS `border-radius`, since GTK CSS has no `overflow` | | v1 |
 | `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `value`, `min`, `max`, `marks: { warn: 70, alarm: 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
 | `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `spinning` | | v1 |
 | `w.graph` | Own widget, drawn with `GskPath`. Leaf: a sparkline, area or bar chart | `values` (array), `kind` (`line`, `area`, `bars`), `min`, `max`, `reference`, `smooth` | | v1 |
