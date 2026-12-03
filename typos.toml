@@ -7,3 +7,7 @@ Relm = "Relm"
 gir = "gir"
 # MPRIS's signal is named Seeked.
 Seeked = "Seeked"
+# Deliberate misspellings in config.md's example error messages.
+positon = "positon"
+lable = "lable"
+modle = "modle"

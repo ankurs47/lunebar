@@ -87,10 +87,14 @@ All in `spikes/gjs/`.
 
 Settled in #13 (config schema and JS API):
 
-- JavaScript or TypeScript for configs (TypeScript needs a strip step; GJS runs JS directly), and
-  how ts-for-gir definitions are generated and shipped.
-- The utility API's exact names and shapes (`bar.http`, `bar.ws`, `bar.service`, ...).
-- The widget API's final JS form: how the primitives in [widgets.md](widgets.md), dropdowns and
-  fine-grained signals ([api.md](api.md)) sit on GObject properties and `notify`.
+- Configs are JavaScript, with no TypeScript in v1; type checking comes from generated definitions
+  (ts-for-gir for the Vala side, `tsc` declarations for the JS layer), written into the config
+  folder by `lunebar init` ([config.md](config.md#javascript-not-typescript-editor-support)).
+- The utility API's names and shapes ([api.md](api.md)).
+- The widget API's JS form: `w.*` returns blueprints built per mount, and Vala services are wrapped
+  as signals ([api.md](api.md#widget-syntax), [api.md](api.md#services-in-js)).
+
+Still open: keeping an async effect's owner across `await` in GJS, to be proved in the reactive
+core (#24); [api.md](api.md#reactivity) has the plan and the fallback.
 
 The JS linter and formatter is Biome (`biome.json`).

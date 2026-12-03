@@ -38,13 +38,15 @@ import bar from 'lunebar';
 const w = bar.widgets;
 
 export default {
-    bars: [{
-        output: '*', position: 'top', height: 32,
-        left:   [w.workspaces(), w.focused_window({ max_chars: 50 })],
-        center: [w.clock({ format: '%a %d %b  %H:%M' })],
-        right:  [w.tray(), w.volume(), w.network(), w.battery()],
-    }],
-    style: ['style.css', '~/.cache/matugen/colors.css'],
+    bars: {
+        main: {
+            output: '*', position: 'top',
+            left:   [w.workspaces(), w.focused_window({ max_chars: 50 })],
+            center: [w.clock({ format: '%a %d %b  %H:%M' })],
+            right:  [w.tray(), w.volume(), w.network(), w.battery()],
+        },
+    },
+    style: ['style.css'],   // style.css can @import matugen's colors
 };
 ```
 

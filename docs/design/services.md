@@ -4,7 +4,8 @@ Services are the data and actions behind the standard widgets: audio, network, B
 power, media, compositor, system stats, brightness and tray. Built-in services are Vala objects,
 exposed to JavaScript through GObject introspection; config code sees them as `bar.services`
 (usually bound to `svc`), and built-in widgets read the same objects. The tables below describe the
-Vala objects; the JS layer presents each property as a reactive signal as well. This file is the object
+Vala objects; the JS layer presents each property as a reactive signal and each list as a signal
+of an array ([api.md](api.md#services-in-js)). This file is the object
 model: conventions, lifecycle, missing services, what each service exposes, and how custom
 services are written in JS (#12). The stack itself is in [language.md](language.md).
 
@@ -379,8 +380,8 @@ cleanup. No GObject. Built-in widgets are JS too, and the JS layer wraps the Val
 same shape (a property and its `notify` become a signal), so widgets read built-in and custom
 services alike.
 
-Home Assistant over its WebSocket API, as a user would write it (API names are drafts until #13;
-see [api.md](api.md)):
+Home Assistant over its WebSocket API, as a user would write it (the API is in
+[api.md](api.md#services-in-js)):
 
 ```js
 // ~/.config/lunebar/services/home-assistant.js
@@ -388,31 +389,31 @@ import bar from 'lunebar';
 
 const WATCH = ['light.desk', 'light.living_room', 'sensor.washer_time_remaining'];
 
-export default bar.service('home-assistant', ({ available }) => {
+export default bar.service('home_assistant', ({ available }) => {
+    available.set(false);                      // until authenticated
     const states = bar.state({});              // entity id -> { state, name, attributes }
 
     const ws = bar.ws({
         url: 'ws://homeassistant.local:8123/api/websocket',
-        requestId: 'id',                        // ws.request() numbers messages and matches replies
-        onOpen: () => {},                       // the server speaks first
-        onMessage: async (msg, ws) => {
+        request_id: 'id',                       // ws.request() numbers messages and matches replies
+        on_message: async (msg, ws) => {        // the server speaks first
             if (msg.type === 'auth_required')
                 ws.send({ type: 'auth', access_token: await bar.secret('ha_token') });
             else if (msg.type === 'auth_ok') {
                 // Subscribe first, then snapshot: nothing can fall between the two.
                 const sub = ws.subscribe({ type: 'subscribe_trigger',
                                            trigger: { platform: 'state', entity_id: WATCH } },
-                    ev => setState(ev.variables.trigger.to_state));
+                    ev => set_state(ev.event.variables.trigger.to_state));
                 await sub.ready;
-                for (const s of await ws.request({ type: 'get_states' }))
-                    if (WATCH.includes(s.entity_id)) setState(s);
+                for (const s of (await ws.request({ type: 'get_states' })).result)
+                    if (WATCH.includes(s.entity_id)) set_state(s);
                 available.set(true);
             }
         },
-        onClose: () => available.set(false),   // reconnects by itself
+        on_close: () => available.set(false),  // reconnects by itself
     });
 
-    const setState = s => states.update(all => ({ ...all, [s.entity_id]:
+    const set_state = s => states.update(all => ({ ...all, [s.entity_id]:
         { state: s.state, name: s.attributes.friendly_name, attributes: s.attributes } }));
 
     return {
