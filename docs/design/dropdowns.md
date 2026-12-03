@@ -21,7 +21,7 @@ widgets, and `w.image` caches what it fetches, so album art isn't downloaded aga
 ```js
 w.button({
     name: 'mixer', icon: 'audio-volume-high-symbolic',
-    dropdown: dd =>  // dd: this dropdown; dd.close() closes it
+    dropdown: dd =>  // dd: this dropdown; dd.close() closes it; dd.output, dd.bar as in a component
         w.column([
             w.slider({ value: svc.audio.volume, on_change: v => svc.audio.volume.set(v) }),
             w.each({ items: svc.audio.sinks, key: 'id', row: sink_row }),
@@ -141,7 +141,7 @@ these too. A filter is then an entry plus a derived list, with no new API.
 ## Opening from outside the bar
 
 The widget's `name` names its dropdown. `lunebar msg open|close|toggle <name> [--output <name>]`
-(#75; the command set is decided in #17) and, from config code, `bar.dropdown.open/close/toggle(name)` (for
+(#75; the command set is decided in #17) and, from config code, `bar.dropdown.open/close/toggle(name, { output })` (for
 a `bar.ipc.on` handler or another widget's `on_click`). Each output's bar has its own copy of every
 dropdown; the target is the focused output's (from the compositor backend), falling back to the
 first bar. Two widgets with the same name on one bar are a config error at load.

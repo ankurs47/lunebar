@@ -8,8 +8,8 @@ and follow-ups live in GitHub issues.
 | [README.md](README.md) | Context, goals and non-goals, companion programs, requirements, the choice of stack |
 | [language.md](language.md) | The stack decision: Vala core, JavaScript (GJS) config; what was compared and the spikes behind it |
 | [architecture.md](architecture.md) | Process and threading model, the script runtime, reload and errors, dependencies, capabilities, memory baseline |
-| [config.md](config.md) | `init.js`, the config format and splitting a config into files |
-| [api.md](api.md) | The config API at a glance, and reactivity (signals, effects, ownership) |
+| [config.md](config.md) | `init.js` and the config schema: bars and output matching, sections, groups and collapse, built-in widget options, splitting files, per-host overrides and `bar.merge`, validation and `lunebar check`, editor support |
+| [api.md](api.md) | The JS API: naming, widget syntax (blueprints, components), reactivity, polling, network, processes, D-Bus, secrets, and services in JS |
 | [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
 | [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
 | [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |

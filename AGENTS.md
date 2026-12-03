@@ -64,8 +64,8 @@ Status: design phase, no code yet.
 - The bar's layer surface uses keyboard interactivity `none` everywhere, and dropdowns are
   click-only: no text entries for now. Text entries (Wi-Fi password, filters) are #70; with `none`,
   Niri and Sway don't send keys to a popover, and #70 has what the spike found per compositor.
-- Dropdown API (#11, `docs/design/dropdowns.md`): `dropdown = function(dd) ... end` on any widget
-  (options via `w.dropdown { content, align, arrow, class, max_height }`); the content is built on
+- Dropdown API (#11, `docs/design/dropdowns.md`): `dropdown: dd => ...` on any widget
+  (options via `w.dropdown({ content, align, arrow, class, max_height })`); the content is built on
   each open under an owner disposed on close. Built-in widgets have default dropdowns (`false`
   removes them), exported as `bar.dropdowns.*` for reuse; no string names. One open at a time; the
   anchor gets `.open`; content taller than the output scrolls. Sub-views are `w.stack`/`w.revealer`
@@ -99,8 +99,20 @@ Status: design phase, no code yet.
   primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
   controlled by their signal; animation is CSS plus `w.revealer`/`w.stack`.
 - Widget syntax: plain JS objects and functions, no build step (`w.row({ spacing: 4 }, [a, b])`);
-  signals have `.map(fn)` for derived values. Names are `snake_case`, matching the GObject API. API
-  names in `docs/design/api.md` are drafts until #13 (config schema and JS API) settles them.
+  signals have `.map(fn)` for derived values. Names are `snake_case`, matching the GObject API.
+- Config schema and JS API (#13, `docs/design/config.md`, `docs/design/api.md`): `w.*` returns
+  blueprints built per mount (each bar, dropdown open, `w.each` row), so one layout serves every
+  output; per-mount state goes in component functions `({ output, bar }) => ...`. `bars` is an
+  object keyed by bar name; `output` matches connector globs, `{ make, model, description }` (string
+  or RegExp) or a function; `w.group` and `collapse` from the reference bar. `bar.merge` merges
+  plain objects, replaces arrays, and `null` removes a key; `bar.try_import` for per-host files.
+  Unknown keys and options are errors with file:line and a suggestion; `lunebar check` prints them.
+  No global widget-defaults table. `bar.poll` runs only while read; `bar.http` rejects non-2xx unless
+  `check: false`; streams are callbacks; `bar.exec`/`bar.spawn`/`bar.process`. Vala services are
+  wrapped as signals (lists as signals of arrays of live items). `bar.service(name, ({ available,
+  when_held }) => ...)`. JS only, no TypeScript in v1; `.d.ts` generated (ts-for-gir plus `tsc`
+  declarations), checked in, written by `lunebar init`. Keeping an async effect's owner across
+  `await` is still to be proved in #24.
 - Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
 - Keeping the main loop responsive (`docs/design/architecture.md`): Lunebar's API never waits

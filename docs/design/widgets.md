@@ -21,14 +21,17 @@ the signals it reads change.
 | `on_click`, `on_right_click`, `on_middle_click` | Click handlers, on any widget (a `GtkGestureClick`), not only buttons |
 | `on_scroll(dir)` | `"up"`, `"down"`, `"left"`, `"right"`; touchpad scrolling is accumulated into steps |
 | `on_hover(inside)` | Pointer enters or leaves |
-| `dropdown` | A function that builds the content of a popover anchored here, run on each open; `w.dropdown {...}` for options; `false` removes a built-in widget's dropdown. See [dropdowns.md](dropdowns.md) |
+| `dropdown` | A function that builds the content of a popover anchored here, run on each open; `w.dropdown({...})` for options; `false` removes a built-in widget's dropdown. See [dropdowns.md](dropdowns.md) |
 
 Handlers may be `async`, like every callback. A `w.label('text')` shorthand takes the text as the
 only argument; containers take their children as an array (`w.row({ spacing: 4 }, [a, b])`).
+`w.*` returns a blueprint that is built on each mount, and children may be strings, signals and
+component functions; see [Widget syntax](api.md#widget-syntax).
 
 | Primitive | GTK widget | Props | Events | When |
 | --- | --- | --- | --- | --- |
 | `w.row`, `w.column` | `GtkBox`. Container: children in a single line, horizontal (row) or vertical (column) | `spacing`, `homogeneous`, children | | v1 |
+| `w.group` | `GtkBox` with the `group` class. Container: a row CSS can draw as one pill; hides itself while none of its children is visible ([config.md](config.md#sections-and-groups)) | `spacing`, children | | v1 |
 | `w.grid` | `GtkGrid`. Container: children in rows and columns | `columns`; children fill cells left to right; `span` on a child | | v1 |
 | `w.flow` | `GtkFlowBox` (no selection). Container: children wrap onto new lines, like chips | `max_per_line`, `spacing`; children wrap | | v1 |
 | `w.scroll` | `GtkScrolledWindow`. Container (one child): scrollbars once the child exceeds a size | `max_height`, `max_width`, `horizontal`; one child | | v1 |
@@ -46,13 +49,13 @@ only argument; containers take their children as an array (`w.row({ spacing: 4 }
 | `w.button` | `GtkButton`. Container (one child), or leaf with `label`/`icon`: a clickable area | `label`, `icon`, or one child | `on_click` (also keyboard activation) | v1 |
 | `w.slider` | `GtkScale`. Leaf: a draggable value, e.g. volume | `value`, `min`, `max`, `step`, `orientation` | `on_change(v)` | v1 |
 | `w.switch` | `GtkSwitch`. Leaf: an on/off toggle | `active` | `on_toggle(active)` | v1 |
-| `w.each` | None. Structure: one child in its parent per list item | `items` (signal of a list), `key` (field or function), `row(item)` | | v1 |
+| `w.each` | None. Structure: one child in its parent per list item | `items` (signal of a list), `key` (field or function, default `'id'`), `row(item)` | | v1 |
 | `w.show` | None. Structure: a child in its parent while a condition holds | `when`, `child` (function), `fallback` (function) | | v1 |
 | `w.match` | None. Structure: a child in its parent, chosen by a value | `value`, `cases: { [v]: () => widget }`, `default` | | v1 |
 | `w.entry` | `GtkEntry`. Leaf: a one-line text field | `text`, `placeholder`, `password` | `on_change`, `on_submit` | Later (#70) |
 | `w.canvas` | `GtkDrawingArea`. Leaf: free drawing from JS | `draw(ctx, w, h)` with a small drawing API | | Later |
 | `w.select` | `GtkDropDown`. Leaf: pick one item from a list | `items`, `selected` | `on_select` | Later |
-| Rich tooltips | `GtkTooltip` with a widget. Container: a tooltip that holds any widget | `tooltip = <widget>` | | Later |
+| Rich tooltips | `GtkTooltip` with a widget. Container: a tooltip that holds any widget | `tooltip: <widget>` | | Later |
 | Virtualized lists | `GtkListView`. Container: builds only the rows on screen | for thousands of rows | | Later, if `w.each` in `w.scroll` is too slow |
 
 Notes:
@@ -62,12 +65,13 @@ Notes:
   when it isn't; branches are functions so unused ones cost nothing. `w.revealer` keeps its child
   built and animates it in and out, which is what expand-in-place detail panes need.
 - **Structure primitives aren't widgets.** `w.each`, `w.show` and `w.match` insert children into the
-  container they sit in. Used where a single widget is expected (a dropdown function returning `w.each {...}`), they
+  container they sit in. Used where a single widget is expected (a dropdown function returning `w.each({...})`), they
   are wrapped in a `w.column`. `w.each` keeps the rows whose key is unchanged and only builds or
   drops the others; `row` is called once per key. So that a kept row still sees new data (a
-  notification's body replaced, a network's signal strength), `row` receives its item as a signal,
-  which `w.each` updates whenever the item under that key changes:
-  `row: net => w.label({ text: net.map(n => n.ssid) })`.
+  notification's body replaced), `row` receives a plain item as a signal, which `w.each` updates
+  whenever the item under that key changes: `row: n => w.label({ text: n.map(x => x.title) })`.
+  A service's live item (a network, a sink) is passed as it is, since its fields are already
+  signals: `row: net => w.label({ text: net.ssid })` ([api.md](api.md#services-in-js)).
 - **`w.list` is dropped.** With click-only dropdowns a list is `w.each` in a `w.column`, inside a
   `w.scroll` when it's long. `GtkListBox` would add selection and keyboard navigation that the bar
   can't use without keyboard focus.
