@@ -110,6 +110,6 @@ The biggest risk is the Lua API: once people write widgets against it, it's expe
 | Tray (StatusNotifierItem + dbusmenu) edge cases | Medium | Budget 2–3 weeks; test with Steam, Discord, nm-applet and Electron apps |
 | Compositor IPC changes (Niri, Hyprland release often) | Medium | Thin backend trait; pin crate versions; test the Hyprland and Niri backends locally against new releases (CI runs only Sway, spike #7) |
 | GTK4 memory per monitor | Low–medium | Measure early; one process, shared CSS provider |
-| Lua code blocking the UI | Medium | Instruction-count hooks (Lua 5.4); callbacks run as coroutines, so HTTP and D-Bus never block the main loop; warnings for slow callbacks |
+| Lua code blocking the UI | Medium | Instruction-count hooks (Lua 5.4); callbacks run as coroutines, so HTTP and D-Bus never block the main loop; blocking standard-library calls made async in callbacks; incremental GC in idle time; warnings for callbacks over 8 ms and a main-loop watchdog (architecture.md, "Keeping the main loop responsive"). If custom services still stall it, a services VM on its own thread (about 4–6 weeks) |
 
 **Open questions:** none at the moment.

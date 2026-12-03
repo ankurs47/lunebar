@@ -38,6 +38,51 @@ Spike #8 (`spikes/lua-async`, passing on Niri and headless Sway) settled the mec
 - Hooks are per Lua thread in mlua 0.12: `Lua::set_hook` covers only the main thread, so every callback thread installs the instruction-count hook itself. The hook checks wall time per slice (one resume), so time spent suspended doesn't count; a runaway loop is stopped after the budget (200 ms in the spike) and the bar carries on.
 - mlua doesn't report misuse clearly by itself. At config load an async call gives "attempt to yield from outside a coroutine". Inside the user's own `coroutine.wrap` it silently returns mlua's internal pending marker. Lunebar wraps every async function in a guard that checks the current thread is one it drives and raises "`bar.sleep` is async and can't run at config load / inside coroutine.wrap" instead.
 
+**Keeping the main loop responsive.** Lua shares the GLib main loop with drawing and input, and a
+loop only switches tasks when one suspends. A coroutine waiting on I/O costs nothing; Lua that is
+running, or stuck in a blocking call, freezes the bar. Measured costs (calls in nanoseconds, a
+small JSON message in about 6 µs; `docs/research/notes.md`, "Lua costs") leave plenty of room, so
+the rules are about the cases that go wrong:
+
+- **Blocking calls are async.** The instruction-count hook only fires between Lua instructions, so
+  it can't stop a C function that waits. Inside callbacks, the standard library's blocking calls
+  (`io.open`, file reads and `io.lines`, `io.popen`, `os.execute`) are replaced with versions that
+  run on tokio (`spawn_blocking`) and suspend the coroutine, so ordinary code like reading a
+  `/sys` file still works and reads sequentially. Nothing in `bar.*` waits synchronously: a function
+  either returns at once (reading a signal, a setter) or is async.
+- **The sandbox removes the rest.** No stdin (`io.read`, `io.stdin`); `print` goes to Lunebar's
+  logger, which writes from another thread; `os.exit` raises an error; Lua C modules
+  (`package.loadlib`, `.so` on `package.cpath`) can't be loaded, since native code can block or
+  crash with no guard.
+- **Config load still blocks.** Loading needs files (`require`, a palette), so at the top level of
+  `init.lua` the standard library is the ordinary blocking one, and a reload is built beside the old
+  bar but on the same thread. The docs say: never run commands at load; use `bar.process` or
+  `bar.poll`.
+- **Slow callbacks are named.** A run (one resume) longer than about 8 ms, half a frame, logs a
+  warning with `file:line`. The 200 ms budget stays as the runaway stop.
+- **A watchdog catches what slips through.** Each main-loop iteration bumps a heartbeat and records
+  the running callback in an atomic; a watchdog thread logs `main loop stalled 1.2 s in
+  widgets/github.lua:14 (on_click)` when the heartbeat stops. It can't interrupt C code, but it
+  names the culprit.
+- **Garbage collection is incremental,** with steps run from a low-priority GLib idle callback so
+  the work falls between frames, and never a full collect. Generational mode paused for 43 ms on a
+  50 MB heap; incremental stayed under 3.5 ms. Large data stays in Rust: only the fields Lua reads
+  become tables.
+- **Service updates are capped per frame.** The flush runs just above GTK's redraw priority, so the
+  service channel is drained for at most about 4 ms per frame and the rest waits for the next one.
+  A flush itself is never split, since a partial flush would show old and new values together.
+- **The reactive runtime doesn't depend on GLib.** Flushes are scheduled through a small executor
+  trait (GLib on the main thread), so a second VM can later run custom services on a tokio thread
+  of its own ([services.md](services.md), "Later: a services VM").
+
+**Why one VM per thread.** A Lua VM is one unsynchronised heap (one collector, string table and
+registry; `lua_lock` is empty by default), so only one thread may run it at a time. Every
+embeddable runtime works this way per instance (V8 and QuickJS isolates, Python's GIL). A global
+lock (mlua's `send` feature) gives thread-safe access, not parallelism, and costs a lock on every
+call in every VM. Parallelism and isolation come from separate VMs that exchange plain data, which
+is the route for a services VM. Lunebar needs isolation, not parallelism: the measured Lua work is
+microseconds per event.
+
 LuaJIT was rejected because its debug hooks don't fire inside compiled loops, so runaway code can't be stopped; Luau's sandboxing isn't needed for a user's own config. Editor completion comes from LuaLS annotation files shipped with Lunebar.
 
 **Hot reload and errors.** A reload never leaves the bar broken: the new config is built beside the old one and swapped in only if it loads cleanly. File events are debounced by about 150 ms, since editors save by writing a temp file and renaming it.

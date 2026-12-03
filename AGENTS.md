@@ -65,7 +65,12 @@ Status: design phase, no code yet.
   subscribed. Every service has an `available` signal; while false, lists are empty and scalars
   `nil`. Options go under `services` in the config table. Custom services are plain Lua modules
   of the same shape (no registry), with `bar.source { init, start }` for data fetched only while
-  subscribed.
+  subscribed. Aim: most flexibility for custom services. They export plain data only; the Lua I/O
+  layer matches what Rust services use (`bar.ws`, full `bar.dbus`, `bar.http` with conditional
+  requests, `bar.all`/`bar.race`); built-in widgets take a `source` to swap in a Lua service.
+  Built-in services stay Rust (reloads, libpulse/bluer/Wayland, isolation). Declarative sources
+  (Rust-run specs with `jq`) set aside. Later, if needed: a services VM on its own tokio thread.
+  Measured Lua costs are in `docs/research/notes.md` (`spikes/lua-costs`).
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
@@ -89,6 +94,12 @@ Status: design phase, no code yet.
   Spike #8 verified it (`spikes/lua-async`): each callback is its own Lua thread with its own
   instruction-count hook (mlua hooks are per thread), and a guard gives clear errors for async
   calls at config load or inside the user's `coroutine.wrap`.
+- Keeping the main loop responsive (`docs/design/architecture.md`): in callbacks the blocking
+  standard-library calls (`io.open`/reads, `io.popen`, `os.execute`) run on tokio and suspend;
+  nothing in `bar.*` waits synchronously; no stdin, `print` goes to the logger, no C modules;
+  incremental GC stepped in idle time; callbacks over 8 ms logged; a watchdog names stalls; service
+  updates capped at ~4 ms per frame. The reactive runtime goes through an executor trait, not GLib
+  directly.
 - Hot reload builds the new config in a fresh VM (and CSS in a new provider) and swaps only on success;
   failures keep the old bar and show a `.lunebar-error` widget. A broken config at startup falls back
   to a built-in default. Services survive reloads; Lua state does not (`bar.persist` is deferred).

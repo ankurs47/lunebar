@@ -7,6 +7,36 @@ per property, converted on first read and cached per version) is in [lua-api.md]
 "Rust services". This file is the object model: conventions, lifecycle, missing services, and what
 each service exposes (#12).
 
+## Why services are Rust
+
+Built-in widgets are Lua, written against the same API as custom ones. The services under them are
+Rust, and users can still write their own in Lua ([below](#custom-services-in-lua)). Writing the
+built-in services in Lua was considered and rejected:
+
+- **Reloads.** Rust services survive a config reload; Lua state doesn't. Lua services would restart on
+  every save: the tray's StatusNotifierWatcher would drop every registered item (some apps never
+  register again), a Wi-Fi scan or Bluetooth discovery would stop, an in-flight connect or pair would
+  lose its result, and audio, network and compositor state would be re-read from scratch, so widgets
+  flicker. Fixing that would need persistent connections across VMs, far harder than `bar.persist`
+  for values.
+- **Reach.** libpulse is a C API with its own event loop; bluer, udev and the Wayland protocols
+  (ext-workspace, foreign-toplevel, idle-inhibit) need Rust bindings. Exposing them to Lua means
+  writing the Rust binding anyway, plus a Lua API on top. Only the D-Bus services (UPower,
+  power-profiles-daemon, logind, MPRIS, NetworkManager) could be Lua at all.
+- **Cost.** Lua runs on the GTK main thread under the instruction budget. Parsing a Hyprland event
+  burst, diffing NetworkManager's access points or reading `/proc` would compete with drawing. Rust
+  services do that on tokio and compare with `PartialEq`, so unchanged data never wakes Lua or makes
+  garbage.
+- **Isolation.** A Lua error in a shared service would blank every widget reading it. A Rust service
+  fails alone, logs once and reconnects.
+
+What Lua services would have bought comes another way:
+
+- **Keeping the I/O API honest.** One D-Bus service (battery or MPRIS) is ported to Lua as a test
+  and CI example, not shipped. If it's awkward to write, `bar.dbus` needs work.
+- **Replacing a service.** A Lua module of the same shape does that. Built-in widgets take their
+  service as an option (`w.battery { source = require("services.my_battery") }`).
+
 ## Conventions
 
 - **Properties are fields, actions are methods.** `svc.audio.volume` is a read-only signal;
@@ -345,41 +375,99 @@ A custom service is a Lua module with the same shape as `svc.*`: signals as fiel
 with `:`, an `available` signal when what it needs can be missing, and list items with a stable `id`.
 There is no registry and no `bar.service` wrapper. `require` caches the module, and there is one
 VM, so every bar and widget that requires it shares one instance. LuaLS reads its types from the
-module, which a `svc.register("name", M)` registry would lose. Built-in widgets never use Lua
-services, so the shape is a convention for users, not something the bar checks.
+module, which a `svc.register("name", M)` registry would lose.
+
+**Plain data only.** The shape is a convention the bar doesn't check, with one rule: a service's
+signals carry plain data (strings, numbers, booleans, tables of those), and its methods take and
+return plain data. No functions, widgets or userdata cross the service boundary. Configs that
+follow it keep working if custom services later move to a VM of their own (below). A module passed
+to a built-in widget as `source` must also have the fields that widget reads.
+
+A polled service: GitHub, with both requests in parallel and the data fetched only while shown.
 
 ```lua
--- services/home_assistant.lua
+-- services/github.lua
 local bar = require("bar")
 local M = {}
-local base = "http://homeassistant.local:8123/api"
-local auth = { Authorization = "Bearer " .. bar.secret("ha_token") }
+local auth = { Authorization = "Bearer " .. bar.secret("gh_token") }
+local QUERY = [[ ... ]]  -- review requests, my PRs, assigned issues
 
--- Polled only while something reads it (a dropdown that's open)
-M.lights = bar.source { init = {}, start = function(set)
-  local p = bar.poll { every = "10s", init = {}, fn = function()
-    local states = bar.json.decode(bar.http.get(base .. "/states", { headers = auth }).body)
-    local lights = {}
-    for _, s in ipairs(states) do
-      if s.entity_id:match("^light%.") then
-        lights[#lights + 1] = { id = s.entity_id, name = s.attributes.friendly_name, on = s.state == "on" }
-      end
-    end
-    return lights
-  end }
+local function fetch()
+  -- Parallel: the total is the slower request, not the sum. The notifications request is
+  -- conditional, so an unchanged poll is an empty 304 that doesn't count against the rate limit.
+  local work, notifs = bar.all(
+    function() return bar.http.post("https://api.github.com/graphql", { headers = auth, json = { query = QUERY } }) end,
+    function() return bar.http.get("https://api.github.com/notifications?per_page=50", { headers = auth }) end)
+  return { work = bar.json.decode(work.body).data, notifications = bar.json.decode(notifs.body) }
+end
+
+-- Fetched only while something reads it; bar.poll follows GitHub's X-Poll-Interval
+M.summary = bar.source { init = nil, start = function(set)
+  local p = bar.poll { every = "2m", fn = fetch }
   bar.effect(function() set(p:get()) end)
 end }
 
--- Async and raises on failure, like svc methods
-function M:toggle(id)
-  bar.http.post(base .. "/services/light/toggle", { headers = auth, json = { entity_id = id } })
+function M:mark_all_read()  -- async; raises on failure, like svc methods
+  bar.http.put("https://api.github.com/notifications", { headers = auth, json = { read = true } })
 end
 
 return M
 ```
 
-**`bar.source { init, start }`** is the one primitive custom services need: a read-only signal
-that does its work only while subscribed, as the built-in on-demand signals do. When the first
+A push service: Home Assistant over its WebSocket API. Home Assistant's protocol has a handshake,
+numbered requests and per-entity events, which imperative Lua handles more simply than any spec.
+
+```lua
+-- services/home_assistant.lua
+local bar = require("bar")
+local M = {}
+local WATCHED = { "light.desk", "light.living_room", "sensor.washer_time_remaining" }
+
+local states = bar.state({})          -- entity_id -> state string
+local connected = bar.state(false)
+M.available = connected:map(function(c) return c end)  -- read-only view
+M.states = states:map(function(s) return s end)
+
+local ws = bar.ws {
+  url = "ws://homeassistant.local:8123/api/websocket",
+  json = true,          -- frames are encoded and decoded in Rust
+  request_id = "id",    -- ws:request numbers messages and matches replies by this field
+  on_message = function(ws, msg)
+    if msg.type == "auth_required" then        -- sent on every (re)connect
+      ws:send { type = "auth", access_token = bar.secret("ha_token") }
+    elseif msg.type == "auth_ok" then
+      connected:set(true)
+      -- Filter at the source: only the watched entities, not every state change in the house
+      ws:send { id = 1, type = "subscribe_trigger",
+                trigger = { platform = "state", entity_id = WATCHED, to = bar.json.null } }
+    elseif msg.type == "event" and msg.id == 1 then
+      local t = msg.event.variables.trigger
+      states:update(function(old)
+        local new = {}
+        for k, v in pairs(old) do new[k] = v end
+        new[t.entity_id] = t.to_state and t.to_state.state or "unknown"
+        return new
+      end)
+    end
+  end,
+  on_close = function() connected:set(false) end,
+}
+
+function M:toggle(id)  -- async; raises on failure
+  local r = ws:request { type = "call_service", domain = id:match("^(%w+)%."), service = "toggle",
+                         target = { entity_id = id } }
+  if not r.success then error("home_assistant: toggle: " .. r.error.message) end
+end
+
+return M
+```
+
+The connection is created when the module is first required and lives until the next reload. To
+connect only while something reads the service, create it inside a `bar.source` instead. A real
+service also fetches a snapshot with `get_states` after subscribing, as the Quickshell one does.
+
+**`bar.source { init, start }`**, used in the GitHub example, is a read-only signal that does its
+work only while subscribed, as the built-in on-demand signals do. When the first
 computation subscribes, `start(set)` runs under its own owner. Polls, effects, streams and
 `bar.on_cleanup` handlers created there belong to that owner, which is disposed when the last
 subscriber is. `:peek()` returns the last value without starting it. A later subscriber starts it
@@ -387,6 +475,56 @@ again, from the last value. This is Svelte's `readable(init, start)` and Solid's
 should run for the whole session (a bar label's data) need no `bar.source`: a top-level `bar.poll`
 already does that.
 
+**The I/O layer is as capable as the Rust services' own.** The goal is the most flexibility for
+custom services, so none should be second-class: `bar.http` with every method, conditional
+requests and `X-Poll-Interval`; `bar.ws`; `bar.socket` with messages as well as lines;
+`bar.dbus` with method calls, signals, name watching and ObjectManager trees (enough to write an
+MPRIS or UPower service); `bar.process`, `bar.watch.file`, timers; and `bar.all`/`bar.race` to run
+calls in parallel. Details in [lua-api.md](lua-api.md).
+
+**Replacing and extending built-in services.** Built-in widgets take their service as an option,
+`w.battery { source = require("services.my_battery") }`, so a Lua module can stand in for a Rust
+service. A module can also wrap a Rust service: return the `svc.*` object's signals with derived
+ones added, or methods replaced.
+
+**Cost.** Measured in `docs/research/notes.md`, "Lua costs": a call between Lua and Rust costs tens
+of nanoseconds; converting a small JSON message to Lua about 6 µs; the Home Assistant service above
+at double the Quickshell config's size (300 entities) about 47 µs per event, 0.09% of a core at 20
+events a second. The thing to avoid is per-message work that grows with state (copying a
+2,000-entity map costs 205 µs), so the rule for push services is to **filter at the source**:
+subscribe to the entities, topics or events the service shows, never the whole stream.
+
+**Declarative sources: considered, not now.** A spec Rust runs on its own (a URL, `jq` to pick
+fields, a file and a regex) would keep payloads out of Lua and could survive reloads by matching
+specs. It was set aside: it's less flexible than Lua, the measured saving is a quarter of a
+millisecond per large poll, and protocols like Home Assistant's need imperative code anyway. Revisit
+if reload survival or payload size becomes a real problem.
+
 **Limits.** A Lua service restarts on every reload: its state and connections start fresh, and
-polls re-run at once (`bar.persist` is deferred). Lua runs on the main thread under the instruction
-budget, so heavy work (a busy socket, a large parse every second) stays a Rust service's job.
+polls re-run at once (`bar.persist` is deferred); for Home Assistant that's a reconnect and a
+snapshot, about a second. Lua runs on the main thread, so the guards in
+[architecture.md](architecture.md), "Keeping the main loop responsive", apply: blocking
+standard-library calls are async in callbacks, slow callbacks are logged, a watchdog names stalls.
+
+## Later: a services VM
+
+If custom services stall the UI or reload churn hurts, they move to a second Lua VM on a thread of
+its own, running a single-threaded tokio runtime. Not in v1; estimated at 4–6 weeks.
+
+- **Not the shared tokio pool.** A Lua VM runs on one thread at a time, and a slow Lua callback on a
+  worker would stall the Rust services sharing it. A thread of its own means a stall there only
+  slows Lua services.
+- **Bridge.** A signal a service exports appears in the UI VM as a read-only proxy; each change
+  crosses as converted data (about 6 µs for a small message). Methods become messages: a call from
+  a widget runs as a coroutine in the services VM, and the result or error comes back, so on the UI
+  side every service method is async. Item methods are rebuilt on the UI side and map to service
+  methods by `id`. This is why services export plain data only.
+- **Reloads.** The services VM reloads only when its own files change, so editing widgets or CSS
+  keeps connections, polls and their values. This, more than isolation, is the reason to build it.
+- **Simpler async there.** On the tokio thread a Lua coroutine is a tokio task, so `bar.http.get`
+  awaits directly, with no hop between threads, and Rust service updates arrive without GLib.
+- **Cost.** Users must know which VM code runs in, shared helpers load twice, and functions can't be
+  passed to a service. A VM adds a few hundred KB plus its heap. One VM per service is possible
+  (a fresh VM is about 40 KB of Lua heap) if isolation between services matters.
+- **Prepared now** by two v1 rules: the plain-data rule above, and a reactive runtime that doesn't
+  depend on GLib ([architecture.md](architecture.md)).
