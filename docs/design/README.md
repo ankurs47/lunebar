@@ -13,6 +13,7 @@ and follow-ups live in GitHub issues.
 | [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
 | [capabilities.md](capabilities.md) | Compositor capabilities (R11): the set and each backend's support, static probing, fallbacks per widget, blur, testing the degraded paths |
 | [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
+| [builtins.md](builtins.md) | The built-in widgets (R6): what each shows, options, state classes, actions, dropdown, needs, icons |
 | [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
 | [icons.md](icons.md) | Embedded icons and `bar.icon`, Nerd Font glyphs as an opt-in style, app icons, overrides and lookup order |
 | [theming.md](theming.md) | GTK CSS conventions, and what belongs in the config versus CSS |

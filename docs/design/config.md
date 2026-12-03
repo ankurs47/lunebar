@@ -19,7 +19,7 @@ place. The schema and names below were settled in #13; the JS API they use is in
 ## A full example
 
 `~/.config/lunebar/init.js` for a desktop with a laptop beside it. Built-in widget names and their
-options are specified in #16; the ones here show the shape.
+options are specified in [builtins.md](builtins.md).
 
 ```js
 import bar from 'lunebar';

@@ -181,7 +181,8 @@ Volume is clamped to `max_volume`.
 
 Link: `id` (active connection path), `kind` (`"wifi"`, `"ethernet"`, `"vpn"`, `"other"`), `name`
 (profile name or SSID), `device` (interface), `strength` (Wi-Fi only, else `NaN`), `addresses`
-(string array of CIDRs).
+(string array of CIDRs), `gateway` (string or null), `dns` (string array), `hw_address` (the
+device's MAC, or null).
 Network: `id` (SSID), `ssid`, `strength`, `security` (`"open"`, `"wpa2"`, `"wpa3"`, `"enterprise"`),
 `band` (`"2.4"`, `"5"`, `"6"`), `active`, `known` (a saved profile exists).
 Profile: `id` (UUID), `name`, `kind`, `active`.
@@ -345,7 +346,7 @@ these.
 | `items` | list of items | In order of registration |
 
 Item: `id` (bus name and path), `title`, `icon` (themed name or texture, for `w.icon`/`w.image`),
-`status` (`"active"`, `"passive"`, `"attention"`), `tooltip`, `has_menu`.
+`status` (`"active"`, `"passive"`, `"attention"`), `tooltip`, `has_menu`, `menu_only` (SNI `ItemIsMenu`: a click opens the menu).
 
 | Method | Kind |
 | --- | --- |
@@ -355,9 +356,12 @@ Item: `id` (bus name and path), `title`, `icon` (themed name or texture, for `w.
 
 ## Not services
 
-The clock is a built-in widget on a timer; weather, GitHub and the swaync bell are JS widgets
-using HTTP and subprocesses, and notifications belong to swaync. Anything else is a custom service
-in JS (below).
+The clock is a built-in widget on a timer; weather and GitHub are JS widgets using HTTP, and
+notifications belong to swaync. The bell and the quick-settings Do Not Disturb tile read
+`svc.swaync`, a JS service shipped in the binary rather than a Vala one: `available` (swaync's bus
+name is owned), `count`, `dnd` (writable), `toggle_panel()`, fed by `swaync-client
+--subscribe-waybar` and set with `swaync-client -d`. Anything else is a custom service in JS
+(below). Built-in widgets are specified in [builtins.md](builtins.md).
 
 ## Custom services in JavaScript
 

@@ -39,6 +39,7 @@ Options go through `w.dropdown`, which is a value for the `dropdown` prop, not a
 | `arrow` | `false` | GtkPopover's arrow pointing at the anchor; CSS can style it but not turn it on or off |
 | `class` | none | Extra classes on the popover, besides `dropdown` and the widget's `name` |
 | `max_height` | the output's height | Height before the content scrolls; see Sizing |
+| `button` | `"left"` | The mouse button that opens it: `"left"`, `"right"`, `"middle"`. The taskbar's app menu opens on a right click while a left click focuses the app ([builtins.md](builtins.md#wtaskbar)); the widget's handler for that button is replaced |
 
 Rejected:
 
@@ -52,7 +53,8 @@ Rejected:
 **Built-in dropdowns.** Built-in widgets come with their dropdown: the clock opens the calendar, the
 volume widget the mixer, the network widget the Wi-Fi list. `dropdown: false` removes it and a
 function replaces it. The contents are exported as functions in `bar.dropdowns`
-(`bar.dropdowns.mixer(opts)`, `.wifi`, `.calendar`, ...), so a config can reuse one: in a
+(`bar.dropdowns.mixer(opts)`, `.network`, `.calendar`, ...; the list is in
+[builtins.md](builtins.md#the-set)), so a config can reuse one: in a
 quick-settings panel (#49) that unfolds the Wi-Fi list under its tile, or wrapped with extra rows.
 This is how the Quickshell config shares `WifiDetails` between its Wi-Fi popup and quick settings.
 A string registry would be a second namespace beside the language's own modules, so there are no
@@ -117,7 +119,7 @@ dropdown: dd => {
         ]),
         wifi: w.column([
             w.button({ icon: 'go-previous-symbolic', label: 'Wi-Fi', on_click: () => page.set('main') }),
-            bar.dropdowns.wifi(),
+            bar.dropdowns.network(),
         ]),
     } });
 },

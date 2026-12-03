@@ -35,7 +35,7 @@ was taken.
 - **Names are `snake_case` and describe meaning, not artwork:** `cpu`, `memory`, `temperature`,
   `volume_high`, `volume_muted`, `wifi_strength_3`, `battery_charging_60`, `bell`, `bell_off`,
   `github`. The full list is generated into `lunebar.d.ts`, so editors complete it. Built-in widgets
-  use only these names, which makes the vocabulary their exact set of icons, and #16 grows it with
+  use only these names, which makes the vocabulary their exact set of icons; [builtins.md](builtins.md) lists the names each widget adds, and grows it with
   each widget.
 - **Levels** have helpers that pick the step: `bar.icon.battery(percent, { charging })`,
   `bar.icon.volume(level, muted)`, `bar.icon.wifi(strength)`, `bar.icon.brightness(level)`. Each
