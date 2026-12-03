@@ -6,7 +6,7 @@ which of the Quickshell config's features other bars can replicate.
 
 ## Name: Lunebar
 
-*Lune* is French for "moon", a nod to Lua (Portuguese for "moon"). Checked on 2 Dec 2026:
+*Lune* is French for "moon". Checked on 2 Dec 2026:
 
 | Check | Result |
 |---|---|
@@ -37,7 +37,7 @@ sampling. Reproduce them with `tools/bench/`.
 **GTK4 baseline (#6, 2 Dec 2026).** `tools/bench/gtkmin` is the GTK4 counterpart of `qsmin`: a
 32 px gtk4-layer-shell bar per output with a clock label, release build, GTK 4.24.2. It starts at
 25 MB PSS, well under the Quickshell one-clock bar (64 MB), which leaves most of R9's 60–150 MB for
-widgets, services and Lua. The default run matches the Vulkan one (same PSS, RSS and thread
+widgets, services and the script runtime. The default run matches the Vulkan one (same PSS, RSS and thread
 count), so Vulkan is GTK's pick here and the sensible default. Cairo is the
 low-memory option: 16 MB, at the cost of CPU rendering. NGL costs twice Vulkan for nothing in return.
 
@@ -46,9 +46,9 @@ A second output adds under 1 MB with either Vulkan or Cairo (25 → 25 MB and 16
 real per-monitor cost under Vulkan is mostly in VRAM.
 
 These are headless figures, which run low: the full Quickshell config measured 135 MB headless and
-166 MB live on Niri. Re-measure the final candidate live. Ironbar (the closest existing Rust + GTK4
-+ Lua bar) wasn't measured: building it needs dbus, PulseAudio, LuaJIT, libinput and systemd dev
-packages, and Lunebar's own phase 1 bar will give the real number.
+166 MB live on Niri. Re-measure the final candidate live. Ironbar (the closest existing GTK4 bar
+with in-process scripting) wasn't measured: building it needs dbus, PulseAudio, libinput and
+systemd dev packages, and Lunebar's own phase 1 bar will give the real number.
 
 `measure.sh` was fixed alongside: it now walks grandchildren, counts CPU of children that exited
 during the sample (the root's `cutime`/`cstime`), and checks the right PID for "exited early". The
@@ -61,58 +61,78 @@ Source: https://malpenzibo.github.io/ashell/dev-guide/architecture/known-limitat
 
 Target for Lunebar (R9): 60–150 MB PSS, idle CPU under 1%.
 
-## Lua costs (#12, 2 Dec 2026)
+## Runtime measurements (#12, Dec 2026)
 
-mlua 0.12 with vendored Lua 5.4, release build, on the author's desktop. Reproduce with
-`spikes/lua-costs` (`cargo run --release --bin calls`, `ha`, `gc`). The figures are loops of
-hundreds of thousands of calls, so they show cost per call, not a real config's total.
+Measured on the author's desktop (Fedora 45, GTK 4.24, GJS 1.90.2, Python 3.15, Vala 0.56). GTK
+figures come from headless Sway via `tools/bench`, and run 20–25% low on memory compared with a
+live session. Sources: `spikes/language-choice/` and `spikes/gjs/`.
 
-**Calls and conversions** (`calls`):
+**One-clock bar** (a 32 px layer-shell bar with a clock, the `gtkmin` setup in each language):
 
-| Operation | Cost |
-| --- | --- |
-| Lua → Lua function call, for comparison | 15 ns |
-| Lua → Rust function call (int in, int out; string argument) | 33 ns; 92 ns |
-| Lua → Rust method on userdata (`sig:get()`) | 56 ns |
-| Rust → Lua function call | 65 ns |
-| Rust string → Lua: 17 bytes; 1 KB | 51 ns; 217 ns |
-| New coroutine plus resume (once per callback) | 372 ns |
-| Home Assistant diff message, 253 B of JSON → Lua table (parse 1.6 µs included) | 6.2 µs |
-| Lua table → JSON value (sending) | 7.4 µs |
-| GitHub notifications page, 33 KB, 50 items → Lua tables | 457 µs |
-| The same page with 4 fields per item picked out in Rust first | 257 µs |
-| Lua: copying an entity map of 10; 100; 2000 entries | 1.4 µs; 9 µs; 205 µs |
-
-Crossing between Lua and Rust costs about as much as a few Lua calls; converting data is what
-costs. Picking fields in Rust before conversion halves a large payload, which on a 2-minute poll
-saves a quarter of a millisecond: not worth a declarative extraction language.
-
-**A Home Assistant service in Lua** (`ha`). The Quickshell config watches 42 entities named in its
-settings, plus every `light.*` and `update.*` entity (counts that live in Home Assistant; about 100
-assumed), so about 150. The benchmark doubles that. Each event is a realistic `subscribe_trigger`
-message (1,245 B: from and to states, attributes, context), parsed, converted, and folded into a
-`{ entity_id = state }` map that is copied with one entry replaced, as the Quickshell service does:
-
-| Entities | Per event | At 20 events/s | At 200 events/s |
+| Bar | PSS | RSS | Idle CPU |
 | --- | --- | --- | --- |
-| 150 | 31 µs | 0.06% of a core | 0.6% |
-| 300 | 47 µs | 0.09% | 0.9% |
-| 600 | 76 µs | 0.15% | 1.5% |
+| C | 25 MB | 82 MB | 0.03% |
+| C++, GTK's C API | 25 MB | 83 MB | 0.03% |
+| C++, gtkmm | 33 MB | 91 MB | 0.07% |
+| Vala | 25 MB | 83 MB | 0.07% |
+| Zig (GTK functions declared by hand) | 28 MB | 86 MB | 0.03% |
+| Python (PyGObject) | 41 MB | 105 MB | 0.07% |
+| GJS | 45 MB | 105 MB | 0.10% |
 
-Those entities produce well under 20 changes a second. One event uses 0.3% of a 60 Hz frame.
+gtkmm's 8 MB is its six wrapper libraries. Optimisation flags barely matter: the memory is shared
+GTK libraries.
 
-**Garbage-collection pauses** (`gc`). A live heap of small tables, then 50,000 calls of an HA-style
-callback (copy a 300-entry map, build a message table), timing the worst one:
+**Script engines** (the same workload in each; best of 5):
 
-| Live heap | Full collect | Worst callback, incremental | Worst callback, generational |
+| | GJS | Python 3.15 | goja (Go) |
 | --- | --- | --- | --- |
-| 2 MB | 0.3 ms | 0.45 ms | 0.8 ms |
-| 10 MB | 2.3 ms | 1.8 ms | 6.7 ms |
-| 50 MB | 27 ms | 3.3 ms | 43 ms |
+| `fib(30)` | 10 ms | 105 ms | 454 ms |
+| Copying a 300-entry map 5,000× | 33 ms | 69 ms (7 ms with `{**d}`) | 748 ms |
+| Building 200k strings | 30 ms | 47 ms | 226 ms |
+| Closures over a 1,000-item list | 6 ms | 235 ms | 1,792 ms |
+| Home Assistant event, 300 entities (parse 1.2 KB, update a map) | 10.6 µs | 9.5 µs | 173 µs |
 
-Generational mode's major collections pause for whole frames on larger heaps; incremental mode
-stays under a quarter of a frame. A bar config's heap should be a few MB (the benchmark VM held
-40 KB after a collection).
+At 20 events a second the Home Assistant event costs about 0.02% of a core in GJS. The Quickshell
+config watches about 150 entities (42 named in its settings, plus every `light.*` and `update.*`
+entity); 300 is double that.
+
+**Calling the host from scripts** (through GObject introspection):
+
+| | GJS | PyGObject |
+| --- | --- | --- |
+| Call into a Vala library function | 421 ns | 427 ns |
+| GLib function call | 220 ns | 1,577 ns |
+| GObject property set | 389 ns | 1,216 ns |
+| Vala signal delivered to a script handler | 2.1 µs | 1.8 µs |
+| `Gtk.Label.set_text` | 1.4 µs | 1.55 µs |
+
+**Python's GIL.** A 10 ms GLib timer on the GTK thread, timed while a worker thread runs for 3 s:
+idle, worst extra delay 0.7 ms; blocking I/O (subprocesses, sleeps) 0.1 ms; `json.loads` of 40 KB
+nonstop 11 ms; pure Python computation nonstop 15 ms. Threads waiting on I/O release the GIL;
+threads that compute steal the GTK thread's turn in about 5 ms slices.
+
+**Vala's service stack.** libsoup 3: first request 9.4 ms (setup plus connection), then 170 µs per
+keep-alive request of 1.1 KB and 224 µs for 36 KB, against a local server. D-Bus on the system bus:
+first proxy 1.4 ms, another 0.6 ms, a cached property read 0.1 µs, a `Properties.Get` or method
+round trip 131–142 µs. JSON: json-glib takes 32 µs for a 1.1 KB event and 822 µs for a 36 KB page;
+yyjson takes 0.6 µs for the same event.
+
+**Embedded GJS reload.** A fresh `GjsContext` per reload fails from the second one on (`Type name
+NonTemplateBuilderScope is already registered`: GJS's GTK overrides register a GObject type, which
+can't be unregistered). One long-lived context re-importing the config as a new ES module: about
+6 ms per reload; RSS rises to about 150 MB in the first 50 reloads, then about 9 KB per reload
+(153 MB after 400); timers the old generation didn't remove keep firing. Hence restart-on-change.
+
+**GJS: floating-point returns from JS-implemented vfuncs.** `Gdk.Paintable.get_intrinsic_aspect_ratio`
+implemented in JS returning 1.5 reaches C as 5e-324 (the bits of the integer 1); the same for Vala
+interface methods and property getters. `set_ffi_arg()` in `gi/function.cpp` stores floating-point
+results through an integer `ffi_arg`; the code is unchanged from 1.66 to `master`. Out-parameters
+and property reads by name are unaffected. Reproduction and a drafted issue:
+`spikes/gjs/double-return-bug/`.
+
+**Zig 0.16's C importer** (Aro, not Clang) can't translate GLib headers: a macro expanding to two
+`_Pragma` operators in a row (GLib's `G_GNUC_BEGIN_IGNORE_DEPRECATIONS`) fails with "unknown type
+name 'pragma'". Minimal headers in `spikes/language-choice/zig-cimport/`.
 
 ## Compositor protocol support
 
@@ -149,6 +169,7 @@ always need compositor IPC.
 ## Upstream repos studied
 
 Waybar, Ironbar, Ashell, Wayle (+ wayle-services), nwg-panel, sfwbar, Quickshell, AGS, Astal, Eww,
-Fabric, Ignis, Hyprland, River. Links are in the comparison page. Ashell is the closest Rust
-reference for its services layer: `crates/ashell-services`, including libpulse on its own thread.
-Ironbar is the closest GTK4 + Rust reference, including its Lua API and its popups.
+Fabric, Ignis, Hyprland, River. Links are in the comparison page. Ashell's services layer
+(`crates/ashell-services`, including libpulse on its own thread), Ironbar's popups and scripting
+API, and Astal's GObject service libraries (battery, network, Bluetooth, MPRIS, tray, WirePlumber)
+are the closest references for Lunebar's services.

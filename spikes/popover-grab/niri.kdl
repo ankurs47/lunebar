@@ -1,6 +1,0 @@
-// Nested niri for the spike (winit backend: one output).
-hotkey-overlay { skip-at-startup; }
-animations { off; }
-prefer-no-csd
-// drive.sh homes the pointer at the top-left corner.
-gestures { hot-corners { off; }; }

@@ -3,3 +3,7 @@
 ags = "ags"
 AGS = "AGS"
 Relm = "Relm"
+# GIR is GObject introspection's XML format (.gir, --gir, ts-for-gir), not a misspelt "git".
+gir = "gir"
+# MPRIS's signal is named Seeked.
+Seeked = "Seeked"

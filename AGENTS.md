@@ -1,7 +1,8 @@
 # Lunebar
 
-A Wayland status bar: Rust + GTK4 + embedded Lua, styled with GTK CSS. Standard widgets are built
-in; custom widgets, dropdowns and data sources are written in Lua and run in-process.
+A Wayland status bar: Vala + GTK4 with an embedded JavaScript runtime (GJS), styled with GTK CSS.
+Standard widgets are built in; custom widgets, dropdowns and data sources are written in JavaScript
+and run in-process.
 
 Status: design phase, no code yet.
 
@@ -25,18 +26,33 @@ Status: design phase, no code yet.
 
 ## Decisions so far
 
-- Standalone product in Rust + GTK4 + embedded Lua, not built on Quickshell.
-  Licence: MIT. Code from MIT projects (Wayle, Ironbar) may be reused; Ashell is GPL-3.0, so read it
-  but don't copy it.
+- Standalone product in Vala + GTK4, configured in JavaScript run by embedded GJS; not built on
+  Quickshell. Why: the audience is the author (fluent in JS), Vala is GTK's own language with
+  GNOME's libraries, and introspection gives JS bindings for free.
+  Measurements, alternatives and spikes are in `docs/design/language.md`. Licence: MIT. MIT code
+  may be reused with attribution; LGPL libraries (Astal, GNOME's) may be linked; GPL code (Ashell)
+  is read only.
+- One executable: built-in JS, default CSS, the default config and the API typelib are embedded as
+  GResources; GJS imports built-ins from `resource:///` (spike in `spikes/gjs/embed`).
+- Reload is a process restart when config or CSS changes (CSS can reload in place). A fresh
+  `GjsContext` can't load GTK twice, and re-importing modules leaks untracked callbacks.
+- GJS bug: floating-point returns from JS-implemented vfuncs reach C as garbage. Rule: Vala reads
+  JS-provided objects through properties and `notify`, never interface getters; Lunebar interfaces
+  never return `double`.
 - Bar only. Not in scope: lock screen, idle, notification daemon, polkit agent, launcher, and a
   visual settings app.
-- Config: Lua is the only config language. `~/.config/lunebar/init.lua` is the entry point and may
-  `require` other files. Styling is GTK CSS with `@define-color` palettes (matugen-friendly). Hot
-  reload covers every loaded file.
+- Config: JavaScript is the only config language. `~/.config/lunebar/init.js` (an ES module) is the
+  entry point and may `import` other files. Styling is GTK CSS with `@define-color` palettes
+  (matugen-friendly). Any loaded file changing restarts the bar.
+- Friendly custom code: users never touch libsoup, GIO, JSON parsers or GObject. Vala utility
+  classes (`Lunebar.Http`, `WebSocket`, `DBus`, `Process`, `Watch`, ...) wrap the libraries; a thin
+  JS layer embedded in the binary turns them into the `bar.*` API (`bar.http`, `bar.ws`, `bar.poll`,
+  `bar.state`, `bar.service`). Custom services are plain JS objects of reactive signals, and Vala
+  services are wrapped into the same shape, so built-in JS widgets read both alike.
 - Companion programs cover the rest of the Quickshell config: hyprlock, hypridle, hyprpolkitagent,
   swaync, cliphist + fuzzel, swayosd. swayosd is bound to media keys in the compositor; the bar never
   calls it and sets volume/brightness directly. Lunebar ships a swaync-backed bell widget and example
-  screenshot/power menus in Lua.
+  screenshot/power menus in JS.
 - Layout lives in the config; looks live in CSS (GTK CSS can't arrange widgets).
 - Compositors, in order: Hyprland (has every protocol), then Niri, then Sway (a Should, via i3 IPC).
   Headless Sway with the generic backend is the CI compositor from phase 1, including `grim`
@@ -44,7 +60,7 @@ Status: design phase, no code yet.
   (spike #7: on a runner they need vkms + seatd, or nesting in Sway, plus hand-fetched packages).
 - Dropdowns are GtkPopovers (xdg_popup with a grab) on every compositor, Niri included; no
   layer-shell overlays and no hyprland-focus-grab. Verified in spike #5 on Hyprland 0.57.2, Niri
-  26.04 and Sway 1.12; `spikes/popover-grab` reruns it.
+  26.04 and Sway 1.12 (results in issue #5).
 - The bar's layer surface uses keyboard interactivity `none` everywhere, and dropdowns are
   click-only: no text entries for now. Text entries (Wi-Fi password, filters) are #70; with `none`,
   Niri and Sway don't send keys to a popover, and #70 has what the spike found per compositor.
@@ -56,72 +72,60 @@ Status: design phase, no code yet.
   with a signal, no navigation API. Hover-switching between dropdowns and keyboard navigation are
   not in v1 (the latter waits for #70). IPC and `bar.dropdown.open/close/toggle(name)` use the
   widget's `name` (#75).
-- Services object model (#12, `docs/design/services.md`): properties are read-only signals,
-  actions are methods; levels are 0–100, times in seconds, unknown is `nil`; services return data,
-  not icons or colours. Collections are lists of read-only item tables with a stable `id` and
-  methods that act by id. Setters return at once and coalesce; operations whose outcome matters
-  (connect, pair, suspend) are async and raise. A service starts on first read and keeps running;
-  costly data (Wi-Fi scans, media position, fast DDC/CI, per-core stats) is fetched only while
-  subscribed. Every service has an `available` signal; while false, lists are empty and scalars
-  `nil`. Options go under `services` in the config table. Custom services are plain Lua modules
-  of the same shape (no registry), with `bar.source { init, start }` for data fetched only while
-  subscribed. Aim: most flexibility for custom services. They export plain data only; the Lua I/O
-  layer matches what Rust services use (`bar.ws`, full `bar.dbus`, `bar.http` with conditional
-  requests, `bar.all`/`bar.race`); built-in widgets take a `source` to swap in a Lua service.
-  Built-in services stay Rust (reloads, libpulse/bluer/Wayland, isolation). Declarative sources
-  (Rust-run specs with `jq`) set aside. Later, if needed: a services VM on its own tokio thread.
-  Measured Lua costs are in `docs/research/notes.md` (`spikes/lua-costs`).
+- Services object model (#12, `docs/design/services.md`): built-in services are Vala GObjects.
+  State is properties that notify individually; setters are writable properties (the property
+  follows the daemon's confirmation; writes coalesce); commands return at once; operations whose
+  outcome matters are Vala `async` (Promises in JS, rejected with an `Error`). Levels are 0–100,
+  times in seconds; unknown is `null`, or `NaN` for numbers. Collections are `Gio.ListModel`s of
+  live item objects with a construct-only `id`. No methods named `connect`/`disconnect`. Singletons,
+  created and connected on first use, live for the process. Costly data runs while held
+  (`svc.network.hold('networks')`, released on dropdown close). Every service has `available`.
+  Options go under `services` in the config. Built-in widgets take a `source` to swap in another
+  service. No declarative sources (Vala-run specs with `jq`).
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
-  degrade gracefully. Lua sees them as `bar.caps`.
-- Built-in widgets are written against the same Lua-facing API as custom ones.
+  degrade gracefully. Config code sees them as `bar.caps`.
+- Built-in widgets are JS, written against the same API as custom ones and embedded in the binary.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
   `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in
-  `docs/design/lua-api.md`, "Reactivity": `bar.effect` exists and may be async (a newer run cancels a suspended one);
-  sets flush once before the next frame; equality is Lua `==` (no deep compare); tables are replaced,
-  not mutated; an owner tree disposes subscriptions.
+  `docs/design/api.md`, "Reactivity": `bar.effect` exists and may be `async` (a newer run
+  cancels one still awaiting); sets flush once before
+  the next frame; equality is `Object.is` (no deep compare); objects are replaced, not mutated; an
+  owner tree disposes subscriptions.
 - Widget primitives (#9): each maps to one GTK widget; the catalogue, common props and v1/later split
   are in `docs/design/widgets.md`. Events (`on_click`, `on_scroll`, ...) work on any
   primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
   controlled by their signal; animation is CSS plus `w.revealer`/`w.stack`.
-- Widget syntax is plain Lua tables and functions, no preprocessor; signals have `:map(fn)` for
-  derived values. Fennel/JSX-style syntax rejected.
-- Lua 5.4 via mlua. The VM lives on the GTK main thread; services run on tokio and send updates over
-  channels. Every Lua callback runs as a coroutine, and async calls (`bar.http.get`, D-Bus) suspend it
-  instead of blocking. Async calls outside a coroutine (e.g. at config load) raise an error.
-  Spike #8 verified it (`spikes/lua-async`): each callback is its own Lua thread with its own
-  instruction-count hook (mlua hooks are per thread), and a guard gives clear errors for async
-  calls at config load or inside the user's `coroutine.wrap`.
-- Keeping the main loop responsive (`docs/design/architecture.md`): in callbacks the blocking
-  standard-library calls (`io.open`/reads, `io.popen`, `os.execute`) run on tokio and suspend;
-  nothing in `bar.*` waits synchronously; no stdin, `print` goes to the logger, no C modules;
-  incremental GC stepped in idle time; callbacks over 8 ms logged; a watchdog names stalls; service
-  updates capped at ~4 ms per frame. The reactive runtime goes through an executor trait, not GLib
-  directly.
-- Hot reload builds the new config in a fresh VM (and CSS in a new provider) and swaps only on success;
-  failures keep the old bar and show a `.lunebar-error` widget. A broken config at startup falls back
-  to a built-in default. Services survive reloads; Lua state does not (`bar.persist` is deferred).
-- v1 also includes: app_id-to-icon lookup with Lua overrides, matching outputs by model/description
-  with hotplug, a `hide_on_fullscreen` option, and generated LuaLS annotations with `lunebar init` /
-  `lunebar check`.
-- Dependencies: focused crates (`system-tray`, `libpulse-binding`, `bluer`, `niri-ipc`,
-  `swayipc-async`, `oo7`, ...), own thin zbus proxies for NetworkManager/UPower/MPRIS, own Hyprland IPC
-  client. Don't depend on wayle-services; copy pieces (MIT) with attribution. The full table is in
-  `docs/design/architecture.md`.
+- Widget syntax: plain JS objects and functions, no build step (`w.row({ spacing: 4 }, [a, b])`);
+  signals have `.map(fn)` for derived values. Names are `snake_case`, matching the GObject API. API
+  names are drafts until the API brainstorm (`docs/design/api.md`).
+- Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
+  blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
+- Keeping the main loop responsive (`docs/design/architecture.md`): Lunebar's API never waits
+  synchronously; config code uses async APIs (a convention, not a sandbox); a watchdog names stalls.
+- Errors: a broken config at startup falls back to the built-in default; an edited config is checked
+  in a child process before restarting, so a broken edit keeps the running bar and shows a
+  `.lunebar-error` widget.
+- v1 also includes: app_id-to-icon lookup with config overrides, matching outputs by
+  model/description with hotplug, a `hide_on_fullscreen` option, and TypeScript definitions
+  generated from the API's introspection data (ts-for-gir) with `lunebar init` / `lunebar check`.
+- Dependencies: GNOME libraries and thin GIO D-Bus proxies (NetworkManager, UPower, BlueZ, MPRIS,
+  logind, power profiles), libsoup 3, GJS, own SNI host (Astal's Tray as reference), WirePlumber or
+  libpulse for audio, own compositor IPC clients, wayland-client for the generic backend. The full
+  table is in `docs/design/architecture.md`.
 
 ## Workflow
 
 - Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
   enforces this locally (GitHub can't, while the repo is private on the Free plan).
 - CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
-  containers: cargo fmt/clippy/test, cargo deny, the pre-commit hooks, and a headless Sway smoke job.
-  PRs run all of it; pushes to `main` only build and test (and save the build cache); a weekly
-  schedule runs cargo deny.
-  `CI ok` is the one check to require once branch protection is possible.
-- Hooks: `pre-commit install` once per clone. Toolchain is pinned in `rust-toolchain.toml` (rustup);
-  Lua is linted by `lua-language-server --check` with `.luarc.json`, formatted by StyLua.
+  containers: build, lint and test, the pre-commit hooks, and a headless Sway smoke job. PRs run all
+  of it; pushes to `main` only build and test. `CI ok` is the one check to require once branch
+  protection is possible. The build and lint steps are to be set up for Meson, valac and a JS
+  linter and formatter (a follow-up issue).
+- Hooks: `pre-commit install` once per clone.
 
 ## Tools
 

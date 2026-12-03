@@ -1,173 +1,165 @@
 # Services
 
-Services are the Rust side of the standard widgets: audio, network, Bluetooth, battery, power,
-media, compositor, system stats, brightness and tray. Lua sees them as `bar.services` (usually
-bound to `svc`), and built-in widgets read the same objects. How their values reach Lua (one signal
-per property, converted on first read and cached per version) is in [lua-api.md](lua-api.md),
-"Rust services". This file is the object model: conventions, lifecycle, missing services, and what
-each service exposes (#12).
+Services are the data and actions behind the standard widgets: audio, network, Bluetooth, battery,
+power, media, compositor, system stats, brightness and tray. Built-in services are Vala objects,
+exposed to JavaScript through GObject introspection; config code sees them as `bar.services`
+(usually bound to `svc`), and built-in widgets read the same objects. The tables below describe the
+Vala objects; the JS layer presents each property as a reactive signal as well. This file is the object
+model: conventions, lifecycle, missing services, what each service exposes, and how custom
+services are written in JS (#12). The stack itself is in [language.md](language.md).
 
-## Why services are Rust
+## Why built-in services are Vala
 
-Built-in widgets are Lua, written against the same API as custom ones. The services under them are
-Rust, and users can still write their own in Lua ([below](#custom-services-in-lua)). Writing the
-built-in services in Lua was considered and rejected:
+Built-in widgets are JavaScript, written against the same API as custom ones. The services under
+them are Vala:
 
-- **Reloads.** Rust services survive a config reload; Lua state doesn't. Lua services would restart on
-  every save: the tray's StatusNotifierWatcher would drop every registered item (some apps never
-  register again), a Wi-Fi scan or Bluetooth discovery would stop, an in-flight connect or pair would
-  lose its result, and audio, network and compositor state would be re-read from scratch, so widgets
-  flicker. Fixing that would need persistent connections across VMs, far harder than `bar.persist`
-  for values.
-- **Reach.** libpulse is a C API with its own event loop; bluer, udev and the Wayland protocols
-  (ext-workspace, foreign-toplevel, idle-inhibit) need Rust bindings. Exposing them to Lua means
-  writing the Rust binding anyway, plus a Lua API on top. Only the D-Bus services (UPower,
-  power-profiles-daemon, logind, MPRIS, NetworkManager) could be Lua at all.
-- **Cost.** Lua runs on the GTK main thread under the instruction budget. Parsing a Hyprland event
-  burst, diffing NetworkManager's access points or reading `/proc` would compete with drawing. Rust
-  services do that on tokio and compare with `PartialEq`, so unchanged data never wakes Lua or makes
-  garbage.
-- **Isolation.** A Lua error in a shared service would blank every widget reading it. A Rust service
-  fails alone, logs once and reconnects.
+- **Reach.** Some sources have no introspection data and can't be reached from JS: the Wayland
+  protocols of the generic backend (ext-workspace, foreign-toplevel, idle-inhibit) and libpulse.
+- **Types and a stable surface.** A Vala service is compiled and type-checked, and its
+  introspection data is the API contract JS and the TypeScript definitions are generated from.
+- **The safe direction.** JS reading Vala objects is the well-trodden path through GJS; Vala calling
+  into JS for results is where GJS has rough edges (the `double` bug in [language.md](language.md)).
 
-What Lua services would have bought comes another way:
-
-- **Keeping the I/O API honest.** One D-Bus service (battery or MPRIS) is ported to Lua as a test
-  and CI example, not shipped. If it's awkward to write, `bar.dbus` needs work.
-- **Replacing a service.** A Lua module of the same shape does that. Built-in widgets take their
-  service as an option (`w.battery { source = require("services.my_battery") }`).
+JS can still replace any built-in service with its own ([below](#custom-services-in-javascript)).
 
 ## Conventions
 
-- **Properties are fields, actions are methods.** `svc.audio.volume` is a read-only signal;
-  `svc.audio:set_volume(50)` is a method. Names are `snake_case`. Booleans are plain adjectives
-  (`muted`, `connected`, `focused`), not `is_muted`. Collections are plural nouns.
+- **State is GObject properties; actions are methods.** `svc.audio.volume` is a property that
+  notifies on change (`notify::volume`), each property separately, so a widget showing the volume
+  isn't woken when the sink's port list changes. Names are `snake_case`. Booleans are plain
+  adjectives (`muted`, `connected`, `focused`), not `is_muted`. Collections are plural nouns.
+- **Setters are writable properties** (in JS, writable signals: `svc.audio.volume.set(50)`). A write
+  sends the request to the daemon;
+  the property changes, and notifies, when the daemon confirms (the controlled-input rule in
+  [widgets.md](widgets.md)). Writes coalesce: while one is in flight only the newest value waits,
+  so dragging a slider over a DDC/CI monitor (about 0.3 s a write) never builds a queue, and a value
+  equal to the current or pending one isn't sent. A failed write is logged and the property stays.
+  (A `set_volume()` method would collide with the setter Vala generates for `volume`.)
+- **No methods named `connect` or `disconnect`.** In JS they would shadow GObject's signal
+  `connect()`/`disconnect()`, so devices use `connect_device()` and links `deactivate()`.
 - **Units.** Levels are percentages from 0 to 100 (numbers, possibly fractional): volume,
   brightness, battery, signal strength, CPU. Durations are seconds, times are Unix seconds, sizes are
-  bytes, rates are bytes per second, temperatures are °C. A value that isn't known is `nil`, never
-  `0` or `-1`.
+  bytes, rates are bytes per second, temperatures are °C.
+- **Unknown values.** Strings and objects are `null` when unknown. GObject number properties can't
+  be null, so an unknown number is `NaN` (JS: `Number.isNaN(v)`); services treat `NaN` as equal to
+  `NaN`, so it doesn't notify repeatedly. Never `0` or `-1` as a stand-in.
 - **Data, not presentation.** Services don't pick icons from thresholds, colours or formatted
-  strings: that's the widget's job, in Lua and CSS. The exception is an icon name the source itself
+  strings: that's the widget's job, in JS and CSS. The exception is an icon name the source itself
   supplies (BlueZ `Icon`, UPower `icon-name`, an MPRIS or stream's desktop entry), passed through as
   `icon` or `app_id`.
-- **Collections** (sinks, devices, players, workspaces) are signals of arrays of item tables. Every
-  item has an `id` that is stable for as long as the thing exists and unique in its list (a Pulse
-  sink name, a Bluetooth address, a D-Bus path, a compositor's workspace id), so `w.each` uses
-  `key = "id"`. Each service documents its order.
-- **Items are snapshots.** An item is a read-only table; when the device changes, the list carries a
-  new table under the same `id`. Items have methods through a shared metatable
-  (`sink:set_volume(30)`, `device:connect()`). Methods act by `id`, so an older snapshot still acts
-  on the current device, and they raise an error if the device has gone.
-- **Current and default.** Where one item matters most there is a signal for it (`svc.audio.sink`,
-  `svc.media.player`, `svc.compositor.focused_window`, `nil` when there is none), plus scalar
-  shortcuts for its busiest fields (`svc.audio.volume`, `svc.audio.muted`). A bar widget that shows
-  only the volume subscribes to `volume` and isn't woken when the sink's port list changes.
+- **Collections are `Gio.ListModel`s of live item objects** (sinks, devices, players, workspaces).
+  Every item has a construct-only `id`, stable for as long as the thing exists and unique in its
+  list (a Pulse sink name, a Bluetooth address, a D-Bus path, a compositor's workspace id). Adds and
+  removals fire `items-changed`; an item's own changes notify on that item's properties, so a row
+  updates in place. GTK's list widgets can bind a model directly; `w.each` keys rows by `id`. Each
+  service documents its order.
+- **Small records are Vala structs** (boxed types in JS): `memory`, `can`. String lists are string
+  arrays.
+- **Current and default.** Where one item matters most there is a property for it (`svc.audio.sink`,
+  `svc.media.player`, `svc.compositor.focused_window`, `null` when there is none), plus scalar
+  shortcuts for its busiest fields (`svc.audio.volume`, `svc.audio.muted`).
 - **Per output.** Items tied to a monitor carry `output` (its connector name, e.g. `DP-1`), so a
-  widget filters with `:map`: `svc.compositor.workspaces:map(function(l) ... end)`. Each bar knows its
-  own output (#21).
+  widget filters by it. Each bar knows its own output (#21).
 
 ## Methods: sync or async
 
-Methods can be called from any callback (they all run as coroutines). Two kinds:
-
 | Kind | Examples | Returns | On failure |
 | --- | --- | --- | --- |
-| Setters confirmed by a property change | `set_volume`, `set_muted`, `set_level`, `set_profile`, `focus_workspace`, `play_pause` | At once | Logged; the property simply doesn't change |
-| Operations whose outcome matters | `connect`, `pair`, `forget`, `scan`, `suspend` | When the operation finishes (async) | Raises an error, `"<service>: <action>: <reason>"`, catchable with `pcall` |
+| Writable properties | `volume`, `muted`, `level`, `profile`, `powered`, `wifi_enabled` | At once | Logged; the property simply doesn't change |
+| Commands confirmed by a property change | `focus_workspace()`, `play_pause()`, `select()` | At once | Logged |
+| Operations whose outcome matters | `connect_device()`, `pair()`, `forget()`, `scan()`, `suspend()` | A Promise (Vala `async`), resolved when the operation finishes | The Promise rejects with an `Error`: `"<service>: <action>: <reason>"` |
 
-Setters follow the controlled-input rule in [widgets.md](widgets.md): the slider shows the signal,
-and the signal moves when the service confirms. Setters coalesce: while a write is in flight only
-the newest value waits, so dragging a slider over a DDC/CI monitor (about 0.3 s a write) never builds
-a queue, and a value equal to the current or pending one is not sent.
-
-Actions that start something ongoing (Bluetooth discovery) belong to the owner of the code that
-called them and stop when it's disposed, so closing the dropdown that started discovery stops it.
-Calling a method whose compositor capability is missing raises an error naming the capability
-(`compositor: toggle_overview needs caps.overview`); widgets check `bar.caps` first.
+Vala `async` methods are made awaitable once, when Lunebar loads its API (`Gio._promisify`), so
+config code just writes `await device.connect_device()`. Calling a method whose compositor
+capability is missing throws an error naming the capability (`compositor: toggle_overview needs
+caps.overview`); widgets check `bar.caps` first.
 
 ## Lifecycle
 
-- **Lazy start.** A service starts when any of its signals is first read (including `available`),
-  so an unused service never touches D-Bus or the disk. Calling a method also starts it.
-- **Once started it keeps running**, across reloads, until the bar exits. Running services cost
-  only their D-Bus subscriptions or event sources; nothing polls without a reader.
-- **On-demand signals.** Data that costs something to keep fresh (a radio scan, a poll, a slow
-  DDC/CI read) is fetched only while at least one computation subscribes to it, and stops when the
-  last subscriber is disposed, usually when a dropdown closes. `:peek()` returns the last value
-  without starting the fetch. The on-demand signals:
+- **Lazy start.** Each service is a singleton created on first use (`Lunebar.Bluetooth.get_default()`
+  behind `svc.bluetooth`), and only then connects to its daemon, so an unused service never touches
+  D-Bus or the disk.
+- **It runs for the life of the process.** The bar restarts when the config changes, so there's no
+  reload to survive. Running services cost only their D-Bus subscriptions or event sources; nothing
+  polls without a reason.
+- **Costly data is held, not subscribed.** GObject can't count who listens to a property, so data
+  that costs something to keep fresh (a radio scan, a poll, a slow DDC/CI read, Bluetooth
+  discovery) is fetched only while held: `const hold = svc.network.hold('networks')`, released with
+  `hold.release()`. Holds taken inside a dropdown are released when it closes, which is how "DDC/CI
+  is polled only while the dropdown is open" works. The holds:
 
-| Signal | While subscribed |
+| Hold | While held |
 | --- | --- |
-| `svc.network.networks` | Wi-Fi scan about every 10 s |
-| `svc.network.rx_rate`, `tx_rate` | Interface counters read each second |
-| `svc.media.position` | Position read each second while playing (MPRIS doesn't announce it), plus on `Sought` |
-| `svc.brightness.displays` | DDC/CI read every 2 s instead of every 30 s |
-| `svc.system.cores`, `sensors`, `fans`, `disks` | Read with the totals each interval (disks every 30 s) |
+| `svc.network.hold('networks')` | Wi-Fi scan about every 10 s; `networks` stays current |
+| `svc.network.hold('rates')` | Interface counters read each second; `rx_rate`, `tx_rate` current |
+| `svc.media.hold('position')` | Position read each second while playing (MPRIS doesn't announce it), plus on `Seeked` |
+| `svc.brightness.hold('displays')` | DDC/CI read every 2 s instead of every 30 s |
+| `svc.bluetooth.hold('discovery')` | Bluetooth discovery runs; `discovering` is `true` |
+| `svc.system.hold('details')` | `cores`, `sensors`, `fans`, `disks` read with the totals (disks every 30 s) |
 
 ## Missing services and errors
 
-Every service has an `available` signal: `false` when what it needs isn't there (no BlueZ daemon or
-adapter, no laptop battery, no NetworkManager, no backlight or DDC/CI monitor). While unavailable,
-the other properties hold neutral values: lists are empty, scalars `nil`, booleans `false`. Methods
-raise `"bluetooth: unavailable"`. Availability is live: services watch the D-Bus name owner (and udev
-for devices), so starting `bluetoothd` later flips `available` to `true` without a reload. Built-in
-widgets hide while their service is unavailable (`visible = svc.battery.available`).
+Every service has an `available` property: `false` when what it needs isn't there (no BlueZ daemon
+or adapter, no laptop battery, no NetworkManager, no backlight or DDC/CI monitor). While
+unavailable, the other properties hold neutral values: lists are empty, strings and objects `null`,
+numbers `NaN`, booleans `false`. Methods throw `"bluetooth: unavailable"`. Availability is live:
+services watch the D-Bus name owner (and udev for devices), so starting `bluetoothd` later flips
+`available` to `true`. Built-in widgets hide while their service is unavailable.
 
 Where a service combines sources, a missing optional source leaves just its properties neutral:
-without power-profiles-daemon, `svc.power.profiles` is empty and `profile` is `nil`, while the
+without power-profiles-daemon, `svc.power.profiles` is empty and `profile` is `null`, while the
 logind actions still work.
 
 `available` differs from `bar.caps`: capabilities describe the compositor backend and are fixed at
 startup; availability describes system daemons and devices and can change at any time.
 `svc.compositor` is always available (the generic backend is the fallback) and uses `bar.caps` for
-its features; a field the backend can't fill is `nil`.
+its features; a field the backend can't fill is `null` or `NaN`.
 
 A service that loses its daemon mid-session (NetworkManager restarted) goes unavailable and
 reconnects when the name reappears; the error is logged once, not per update.
 
 ## Options
 
-Service options sit in the config's return table under `services`. They are applied when the
-service starts and again on each reload, without restarting it:
+Service options sit in the config under `services` and are applied when each service starts:
 
-```lua
-return {
-  bars = { ... },
-  services = {
-    audio      = { max_volume = 150 },              -- default 100
-    media      = { ignore = { "playerctld" } },      -- bus names, Lua patterns
-    brightness = { ddc = true, min = 1 },            -- min keeps the panel from going black
-    system     = { interval = "2s", temperature = { chip = "k10temp", label = "Tctl" } },
+```js
+export default {
+  bars: [ /* ... */ ],
+  services: {
+    audio:      { max_volume: 150 },                 // default 100
+    media:      { ignore: [/^playerctld/] },         // bus names
+    brightness: { ddc: true, min: 1 },               // min keeps the panel from going black
+    system:     { interval: 2, temperature: { chip: 'k10temp', label: 'Tctl' } },
   },
-}
+};
 ```
 
 ## Per service
 
-Methods are listed with their kind: **s** for setters (return at once), **a** for async.
+Methods are listed with their kind: **w** writable property, **s** command (returns at once),
+**a** async (returns a Promise).
 
-### `svc.audio`: libpulse over pipewire-pulse (#39)
+### `svc.audio`: WirePlumber or libpulse (#39)
 
 | Property | Type | Notes |
 | --- | --- | --- |
-| `available` | boolean | A Pulse server (pipewire-pulse) answers |
-| `sink`, `source` | device or nil | Default output and input |
-| `volume`, `muted` | number, boolean | Shortcuts for the default sink |
-| `mic_volume`, `mic_muted` | number, boolean | Shortcuts for the default source |
+| `available` | boolean | The audio server answers |
+| `sink`, `source` | device or null | Default output and input |
+| `volume`, `muted` | number, boolean | **w**. Shortcuts for the default sink |
+| `mic_volume`, `mic_muted` | number, boolean | **w**. Shortcuts for the default source |
 | `sinks`, `sources` | list of devices | Monitor sources left out; ordered by name |
 | `streams` | list of streams | Apps playing, for a mixer |
 | `recordings` | list of streams | Apps recording, for a microphone-in-use indicator |
 
-Device: `id` (Pulse name), `name` (description), `icon`, `volume`, `muted`, `default`, `ports`
-(`{ id, name, available }`), `port` (active port id).
-Stream: `id`, `app` (application name), `app_id` (for `w.icon`), `title` (media name), `volume`,
-`muted`, `device` (sink or source id).
+Device: `id` (Pulse name or node name), `name` (description), `icon`, `volume` (**w**), `muted`
+(**w**), `default`, `ports` (list of `{ id, name, available }`), `port` (active port id, **w**).
+Stream: `id`, `app` (application name), `app_id` (for `w.icon`), `title` (media name), `volume`
+(**w**), `muted` (**w**), `device` (sink or source id).
 
 | Method | Kind |
 | --- | --- |
-| `svc.audio:set_volume(v)`, `set_muted(b)`, `set_mic_volume(v)`, `set_mic_muted(b)` | s |
-| `device:set_volume(v)`, `set_muted(b)`, `set_port(id)`, `set_default()` | s |
-| `stream:set_volume(v)`, `set_muted(b)`, `move_to(device_id)` | s |
+| `device.make_default()` | s |
+| `stream.move_to(device_id)` | s |
 
 Volume is clamped to `max_volume`.
 
@@ -178,44 +170,42 @@ Volume is clamped to `max_volume`.
 | `available` | boolean | NetworkManager on the system bus |
 | `state` | string | `"connected"`, `"connecting"`, `"disconnected"`, `"asleep"` |
 | `connectivity` | string | `"full"`, `"limited"`, `"portal"`, `"none"`, `"unknown"` |
-| `primary` | link or nil | The connection carrying the default route |
+| `primary` | link or null | The connection carrying the default route |
 | `links` | list of links | Active connections, VPNs included; primary first |
-| `has_wifi`, `wifi_enabled` | boolean | A Wi-Fi device exists; its radio is on |
-| `networks` | list of networks | On demand (scans). Grouped by SSID, hidden SSIDs left out; active first, then by strength |
+| `has_wifi` | boolean | A Wi-Fi device exists |
+| `wifi_enabled` | boolean | **w**. The Wi-Fi radio is on |
+| `networks` | list of networks | Current while `hold('networks')`. Grouped by SSID, hidden SSIDs left out; active first, then by strength |
 | `connections` | list of profiles | Saved profiles, for VPN toggles |
-| `rx_rate`, `tx_rate` | number | On demand. The primary link's bytes per second |
+| `rx_rate`, `tx_rate` | number | Current while `hold('rates')`. The primary link's bytes per second |
 
 Link: `id` (active connection path), `kind` (`"wifi"`, `"ethernet"`, `"vpn"`, `"other"`), `name`
-(profile name or SSID), `device` (interface), `strength` (Wi-Fi only), `addresses` (list of
-CIDR strings).
+(profile name or SSID), `device` (interface), `strength` (Wi-Fi only, else `NaN`), `addresses`
+(string array of CIDRs).
 Network: `id` (SSID), `ssid`, `strength`, `security` (`"open"`, `"wpa2"`, `"wpa3"`, `"enterprise"`),
 `band` (`"2.4"`, `"5"`, `"6"`), `active`, `known` (a saved profile exists).
 Profile: `id` (UUID), `name`, `kind`, `active`.
 
 | Method | Kind |
 | --- | --- |
-| `svc.network:set_wifi_enabled(b)` | s |
-| `svc.network:scan()` | a, returns when results are in |
-| `network:connect(opts)` | a. Known and open networks need no `opts`; otherwise `{ password = ... }` (typed passwords wait for #70, but `bar.secret` works) |
-| `link:disconnect()`, `profile:activate()`, `profile:deactivate()` | a |
+| `svc.network.scan()` | a, resolves when results are in |
+| `network.join(opts)` | a. Known and open networks need no `opts`; otherwise `{ password }` (typed passwords wait for #70, but `bar.secret` works) |
+| `link.deactivate()`, `profile.activate()`, `profile.deactivate()` | a |
 
-### `svc.bluetooth`: BlueZ via bluer (#42)
+### `svc.bluetooth`: BlueZ over D-Bus (#42)
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | bluetoothd running with an adapter (the default one is used) |
-| `powered`, `discovering` | boolean | |
+| `powered` | boolean | **w** |
+| `discovering` | boolean | `true` while `hold('discovery')` |
 | `devices` | list of devices | Known and discovered; connected first, then paired, then by name. Unnamed devices left out |
 
-Device: `id` (address), `name`, `icon` (BlueZ icon name), `paired`, `trusted`, `connected`,
-`busy` (a connect, disconnect or pair from the bar is in flight), `battery` (percent or nil).
+Device: `id` (address), `name`, `icon` (BlueZ icon name), `paired`, `trusted` (**w**), `connected`,
+`busy` (a connect, disconnect or pair from the bar is in flight), `battery` (percent, or `NaN`).
 
 | Method | Kind |
 | --- | --- |
-| `svc.bluetooth:set_powered(b)` | s |
-| `svc.bluetooth:discover()`, `stop_discovery()` | s. Discovery stops when the calling owner is disposed |
-| `device:connect()`, `disconnect()`, `pair()`, `forget()` | a. `pair` works for devices that need no PIN; PIN entry waits for #70 |
-| `device:set_trusted(b)` | s |
+| `device.connect_device()`, `disconnect_device()`, `pair()`, `forget()` | a. `pair` works for devices that need no PIN; PIN entry waits for #70 |
 
 ### `svc.battery`: UPower (#40)
 
@@ -225,8 +215,8 @@ Device: `id` (address), `name`, `icon` (BlueZ icon name), `paired`, `trusted`, `
 | `percent` | number | |
 | `state` | string | `"charging"`, `"discharging"`, `"full"`, `"not_charging"`, `"empty"`, `"unknown"` |
 | `on_battery` | boolean | Running on battery (AC unplugged) |
-| `time_to_empty`, `time_to_full` | number or nil | Seconds, `nil` when UPower doesn't know |
-| `rate` | number or nil | Watts |
+| `time_to_empty`, `time_to_full` | number | Seconds; `NaN` when UPower doesn't know |
+| `rate` | number | Watts; `NaN` when unknown |
 | `devices` | list of batteries | Every UPower device with a battery: laptop, mouse, keyboard, headset; ordered by kind |
 
 Battery: `id` (D-Bus path), `name` (model), `kind` (`"battery"`, `"mouse"`, `"keyboard"`,
@@ -239,20 +229,18 @@ No methods. Warning thresholds are widget options, not service ones.
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | logind on the system bus |
-| `profile` | string or nil | `"power-saver"`, `"balanced"`, `"performance"`; `nil` without power-profiles-daemon |
-| `profiles` | list of strings | Profiles the machine offers; empty without the daemon |
-| `degraded` | string or nil | Why performance is degraded (`"lap-detected"`, `"high-operating-temperature"`) |
-| `can` | table | `{ suspend, hibernate, reboot, power_off }` booleans from logind's `Can*` |
-| `stay_awake` | boolean | The bar is inhibiting idle |
+| `profile` | string or null | **w**. `"power-saver"`, `"balanced"`, `"performance"`; `null` without power-profiles-daemon |
+| `profiles` | string array | Profiles the machine offers; empty without the daemon |
+| `degraded` | string or null | Why performance is degraded (`"lap-detected"`, `"high-operating-temperature"`) |
+| `can` | struct | `{ suspend, hibernate, reboot, power_off }` booleans from logind's `Can*` |
+| `stay_awake` | boolean | **w**. An idle-inhibit surface; hypridle and swayidle honour it |
 
 | Method | Kind |
 | --- | --- |
-| `svc.power:set_profile(name)` | s |
-| `svc.power:set_stay_awake(b)` | s. An idle-inhibit surface; hypridle and swayidle honour it |
-| `svc.power:lock()` | a. logind `LockSession`; the idle daemon runs the locker |
-| `svc.power:suspend()`, `hibernate()`, `reboot()`, `power_off()` | a |
+| `svc.power.lock()` | a. logind `LockSession`; the idle daemon runs the locker |
+| `svc.power.suspend()`, `hibernate()`, `reboot()`, `power_off()` | a |
 
-Logging out is compositor-specific: `svc.compositor:quit()`.
+Logging out is compositor-specific: `svc.compositor.quit()`.
 
 ### `svc.media`: MPRIS (#43)
 
@@ -260,20 +248,21 @@ Logging out is compositor-specific: `svc.compositor:quit()`.
 | --- | --- | --- |
 | `available` | boolean | Always `true` with a session bus; no players means an empty list |
 | `players` | list of players | Stopped players with no track and `ignore`d bus names left out; in order of appearance |
-| `player` | player or nil | The current one: the player picked with `select` if still there, else the one that most recently started playing, else the last |
-| `position` | number or nil | On demand. The current player's position in seconds |
+| `player` | player or null | The current one: the player picked with `select` if still there, else the one that most recently started playing, else the last |
+| `position` | number | Current while `hold('position')`. The current player's position in seconds, `NaN` when unknown |
 
 Player: `id` (bus name), `name` (identity), `app_id` (desktop entry), `status` (`"playing"`,
 `"paused"`, `"stopped"`), `title`, `artist` (artists joined with ", "), `album`, `art_url`,
-`length` (seconds), `can` (`{ play, pause, next, previous, seek }`), `shuffle` and `loop`
-(`"none"`, `"track"`, `"playlist"`), both `nil` when the player doesn't support them, `volume`.
+`length` (seconds), `can` (`{ play, pause, next, previous, seek }`), `shuffle` (**w**) and `loop`
+(**w**, `"none"`, `"track"`, `"playlist"`), both `null` when the player doesn't support them,
+`volume` (**w**).
 
 | Method | Kind |
 | --- | --- |
-| `svc.media:select(id)` | s |
-| `svc.media:play_pause()`, `next()`, `previous()` | s. On the current player |
-| `player:play_pause()`, `play()`, `pause()`, `stop()`, `next()`, `previous()` | s |
-| `player:seek(seconds)`, `set_shuffle(b)`, `set_loop(mode)`, `set_volume(v)` | s. `seek` is absolute |
+| `svc.media.select(id)` | s |
+| `svc.media.play_pause()`, `next()`, `previous()` | s. On the current player |
+| `player.play_pause()`, `play()`, `pause()`, `stop()`, `next()`, `previous()` | s |
+| `player.seek(seconds)` | s. Absolute |
 
 ### `svc.compositor`: the compositor backend (R11; #30, #34, #54, #57)
 
@@ -284,46 +273,46 @@ Player: `id` (bus name), `name` (identity), `app_id` (desktop entry), `status` (
 | `outputs` | list of outputs | In the compositor's order |
 | `workspaces` | list of workspaces | By output, then index. Special workspaces (Hyprland scratchpads) left out |
 | `windows` | list of windows | Needs `caps.windows`; empty otherwise |
-| `focused_output`, `focused_workspace`, `focused_window` | item or nil | |
-| `keyboard_layout` | string or nil | Needs `caps.keyboard_layout` |
-| `keyboard_layouts` | list of strings | |
-| `mode` | string or nil | Sway binding mode or Hyprland submap; `nil` for the default. Needs `caps.modes` |
+| `focused_output`, `focused_workspace`, `focused_window` | item or null | |
+| `keyboard_layout` | string or null | Needs `caps.keyboard_layout` |
+| `keyboard_layouts` | string array | |
+| `mode` | string or null | Sway binding mode or Hyprland submap; `null` for the default. Needs `caps.modes` |
 | `overview` | boolean | Niri's overview is open. Needs `caps.overview` |
 
 Output: `id` (connector name), `description` (make, model, serial), `focused`, `scale`.
-Workspace: `id` (the compositor's id, string or integer), `index` (1-based position on its output),
-`name` (`nil` when unnamed), `output`, `active` (shown on its output), `focused`, `urgent`.
+Workspace: `id` (the compositor's id, as a string), `index` (1-based position on its output),
+`name` (`null` when unnamed), `output`, `active` (shown on its output), `focused`, `urgent`.
 Window: `id`, `title`, `app_id`, `workspace` (id), `output`, `focused`, `urgent`, `floating`,
-`fullscreen`, `column` (position in a scrolling layout: Niri, Hyprland's scrolling layout; `nil`
+`fullscreen`, `column` (position in a scrolling layout: Niri, Hyprland's scrolling layout; `NaN`
 otherwise).
 
 | Method | Kind |
 | --- | --- |
-| `workspace:focus()`, `svc.compositor:focus_workspace(id)` | s |
-| `window:focus()`, `window:close()`, `window:move_to(workspace_id)` | s. Need `caps.windows` |
-| `svc.compositor:set_keyboard_layout(i)`, `next_keyboard_layout()` | s. Need `caps.keyboard_layout` |
-| `svc.compositor:toggle_overview()` | s. Needs `caps.overview` |
-| `svc.compositor:power_off_monitors()`, `quit()` | s. Need `caps.power_off_monitors`, `caps.quit` |
+| `workspace.focus()`, `svc.compositor.focus_workspace(id)` | s |
+| `window.focus()`, `window.close()`, `window.move_to(workspace_id)` | s. Need `caps.windows` |
+| `svc.compositor.set_keyboard_layout_index(i)`, `next_keyboard_layout()` | s. Need `caps.keyboard_layout` |
+| `svc.compositor.toggle_overview()` | s. Needs `caps.overview` |
+| `svc.compositor.power_off_monitors()`, `quit()` | s. Need `caps.power_off_monitors`, `caps.quit` |
 
-There is no raw command method: compositor-specific commands go through `bar.process` (`niri msg`,
-`hyprctl`) or `bar.socket`.
+There is no raw command method: compositor-specific commands run as subprocesses (`niri msg`,
+`hyprctl`) or over the compositor's socket from JS.
 
 ### `svc.system`: `/proc` and `/sys` (#44)
 
-Totals are read once per `interval` (default 2 s) while anything subscribes, shared by every reader.
-History for sparklines comes from `bar.history(signal, n)` ([widgets.md](widgets.md)).
+Totals are read once per `interval` (default 2 s), shared by every reader. History for sparklines
+is kept by the widget layer ([widgets.md](widgets.md)).
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | Always `true` on Linux |
 | `cpu` | number | Total CPU percent since the last read |
-| `cores` | list of numbers | On demand. Per-core percent |
-| `memory`, `swap` | table | `{ total, used, available, percent }` in bytes |
-| `load` | table | `{ 1, 5, 15 }` load averages |
-| `temperature` | number or nil | The configured sensor, else the CPU package sensor (`k10temp` Tctl, `coretemp` Package) |
-| `sensors` | list | On demand. `{ id = "chip/label", chip, label, celsius }` from hwmon |
-| `fans` | list | On demand. `{ id, chip, label, rpm }` |
-| `disks` | list | On demand, every 30 s. `{ id = mount point, total, used, free }` for real filesystems |
+| `cores` | number array | Current while `hold('details')`. Per-core percent |
+| `memory`, `swap` | struct | `{ total, used, available, percent }` in bytes |
+| `load` | number array | 1, 5 and 15 minute load averages |
+| `temperature` | number | The configured sensor, else the CPU package sensor (`k10temp` Tctl, `coretemp` Package); `NaN` if none |
+| `sensors` | list | Current while held. Items: `id` (`"chip/label"`), `chip`, `label`, `celsius`, from hwmon |
+| `fans` | list | Current while held. Items: `id`, `chip`, `label`, `rpm` |
+| `disks` | list | Current while held, every 30 s. Items: `id` (mount point), `total`, `used`, `free`, for real filesystems |
 | `uptime` | number | Seconds |
 
 No methods. GPU stats and process lists are later.
@@ -333,20 +322,17 @@ No methods. GPU stats and process lists are later.
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | A backlight or a DDC/CI monitor was found |
-| `level` | number or nil | The primary display: the backlight if there is one, else the first DDC/CI monitor |
-| `displays` | list of displays | On demand (faster DDC/CI polling). Backlight first |
+| `level` | number | **w**. The primary display: the backlight if there is one, else the first DDC/CI monitor; `NaN` if none |
+| `displays` | list of displays | Backlight first. DDC/CI read every 2 s while `hold('displays')` |
 
 Display: `id` (`"backlight:<name>"` or `"ddc:<bus>"`), `name` (monitor model or backlight name),
-`kind` (`"backlight"`, `"ddc"`), `level`, `output` (connector, when it can be matched, so a bar can
-show its own monitor's brightness).
+`kind` (`"backlight"`, `"ddc"`), `level` (**w**), `output` (connector, when it can be matched, so a
+bar can show its own monitor's brightness).
 
-| Method | Kind |
-| --- | --- |
-| `svc.brightness:set_level(v)`, `display:set_level(v)` | s. Coalesced; never below `min` |
-
-Backlight levels are written through logind `SetBrightness` and followed through udev events with a
-1–2 s poll as fallback; DDC/CI through ddcutil, read every 30 s or every 2 s while `displays` is
-subscribed. Changes made with swayosd's keys show up through these.
+Writes are coalesced and never go below `min`. Backlight levels are written through logind
+`SetBrightness` and followed through udev events with a 1–2 s poll as fallback; DDC/CI through
+ddcutil, read every 30 s, or every 2 s while held. Changes made with swayosd's keys show up through
+these.
 
 ### `svc.tray`: StatusNotifierItem (#47)
 
@@ -360,171 +346,102 @@ Item: `id` (bus name and path), `title`, `icon` (themed name or texture, for `w.
 
 | Method | Kind |
 | --- | --- |
-| `item:activate()`, `secondary_activate()`, `scroll(dir)` | s |
-| `item:menu()` | a. The dbusmenu as a tree of `{ id, label, icon, enabled, toggle, children }`, for a dropdown |
-| `item:click_menu(entry_id)` | s |
+| `item.activate()`, `secondary_activate()`, `scroll(dir)` | s |
+| `item.menu()` | a. The dbusmenu as a tree of `{ id, label, icon, enabled, toggle, children }`, for a dropdown |
+| `item.click_menu(entry_id)` | s |
 
 ## Not services
 
-The clock is a built-in widget on a timer; weather, GitHub and the swaync bell are Lua widgets on `bar.poll`, `bar.http` and `bar.process`, and notifications
-belong to swaync. Anything else is a custom service in Lua (below).
+The clock is a built-in widget on a timer; weather, GitHub and the swaync bell are JS widgets
+using HTTP and subprocesses, and notifications belong to swaync. Anything else is a custom service
+in JS (below).
 
-## Custom services in Lua
+## Custom services in JavaScript
 
-A custom service is a Lua module with the same shape as `svc.*`: signals as fields, methods called
-with `:`, an `available` signal when what it needs can be missing, and list items with a stable `id`.
-There is no registry and no `bar.service` wrapper. `require` caches the module, and there is one
-VM, so every bar and widget that requires it shares one instance. LuaLS reads its types from the
-module, which a `svc.register("name", M)` registry would lose.
+**Goal: writing a custom service is friendly.** Users never touch libsoup, GIO, JSON parsers or
+GObject. Two layers make that work:
 
-**Plain data only.** The shape is a convention the bar doesn't check, with one rule: a service's
-signals carry plain data (strings, numbers, booleans, tables of those), and its methods take and
-return plain data. No functions, widgets or userdata cross the service boundary. Configs that
-follow it keep working if custom services later move to a VM of their own (below). A module passed
-to a built-in widget as `source` must also have the fields that widget reads.
+- **Vala utility classes do the plumbing**, exposed through introspection: `Lunebar.Http` (all
+  methods, timeouts, retries, conditional requests, `X-Poll-Interval`), `Lunebar.WebSocket`
+  (reconnect with backoff, keepalive, request/reply matching by an id field), `Lunebar.DBus`
+  (proxies, calls, properties, signals, name watching), `Lunebar.Process`, `Lunebar.Watch` (files)
+  and `Lunebar.Secret`. They delegate to whichever library is chosen (libsoup, GIO, libsecret,
+  yyjson or json-glib) and can switch without changing the JS API. Payloads cross to JS as text and
+  become objects through SpiderMonkey's native `JSON.parse`, so users only ever see objects.
+- **A thin JS layer, embedded in the binary, is the API users write against:** `bar.http`,
+  `bar.ws`, `bar.dbus`, `bar.process`, `bar.watch`, `bar.secret`, `bar.poll`, `bar.all`, plus the
+  reactive core (`bar.state`, `bar.derive`, `bar.effect`) and `bar.service`, described in
+  [api.md](api.md).
 
-A polled service: GitHub, with both requests in parallel and the data fetched only while shown.
+**A custom service is a plain JS object of reactive signals and async functions**, made with
+`bar.service`, which handles `available`, holds (work that runs only while something needs it) and
+cleanup. No GObject. Built-in widgets are JS too, and the JS layer wraps the Vala services into the
+same shape (a property and its `notify` become a signal), so widgets read built-in and custom
+services alike.
 
-```lua
--- services/github.lua
-local bar = require("bar")
-local M = {}
-local auth = { Authorization = "Bearer " .. bar.secret("gh_token") }
-local QUERY = [[ ... ]]  -- review requests, my PRs, assigned issues
+Home Assistant over its WebSocket API, as a user would write it (API names are a draft, see
+[api.md](api.md)):
 
-local function fetch()
-  -- Parallel: the total is the slower request, not the sum. The notifications request is
-  -- conditional, so an unchanged poll is an empty 304 that doesn't count against the rate limit.
-  local work, notifs = bar.all(
-    function() return bar.http.post("https://api.github.com/graphql", { headers = auth, json = { query = QUERY } }) end,
-    function() return bar.http.get("https://api.github.com/notifications?per_page=50", { headers = auth }) end)
-  return { work = bar.json.decode(work.body).data, notifications = bar.json.decode(notifs.body) }
-end
+```js
+// ~/.config/lunebar/services/home-assistant.js
+import bar from 'lunebar';
 
--- Fetched only while something reads it; bar.poll follows GitHub's X-Poll-Interval
-M.summary = bar.source { init = nil, start = function(set)
-  local p = bar.poll { every = "2m", fn = fetch }
-  bar.effect(function() set(p:get()) end)
-end }
+const WATCH = ['light.desk', 'light.living_room', 'sensor.washer_time_remaining'];
 
-function M:mark_all_read()  -- async; raises on failure, like svc methods
-  bar.http.put("https://api.github.com/notifications", { headers = auth, json = { read = true } })
-end
+export default bar.service('home-assistant', ({ available }) => {
+    const states = bar.state({});              // entity id -> { state, name, attributes }
 
-return M
+    const ws = bar.ws({
+        url: 'ws://homeassistant.local:8123/api/websocket',
+        requestId: 'id',                        // ws.request() numbers messages and matches replies
+        onOpen: () => {},                       // the server speaks first
+        onMessage: async (msg, ws) => {
+            if (msg.type === 'auth_required')
+                ws.send({ type: 'auth', access_token: await bar.secret('ha_token') });
+            else if (msg.type === 'auth_ok') {
+                // Subscribe first, then snapshot: nothing can fall between the two.
+                const sub = ws.subscribe({ type: 'subscribe_trigger',
+                                           trigger: { platform: 'state', entity_id: WATCH } },
+                    ev => setState(ev.variables.trigger.to_state));
+                await sub.ready;
+                for (const s of await ws.request({ type: 'get_states' }))
+                    if (WATCH.includes(s.entity_id)) setState(s);
+                available.set(true);
+            }
+        },
+        onClose: () => available.set(false),   // reconnects by itself
+    });
+
+    const setState = s => states.update(all => ({ ...all, [s.entity_id]:
+        { state: s.state, name: s.attributes.friendly_name, attributes: s.attributes } }));
+
+    return {
+        states,
+        lights: states.map(all => Object.entries(all)
+            .filter(([id]) => id.startsWith('light.'))
+            .map(([id, e]) => ({ id, name: e.name, on: e.state === 'on' }))),
+        toggle: id => ws.request({ type: 'call_service', domain: id.split('.')[0],
+                                   service: 'toggle', target: { entity_id: id } }),
+    };
+});
 ```
 
-A push service: Home Assistant over its WebSocket API. Home Assistant's protocol has a handshake,
-numbered requests and per-entity events, which imperative Lua handles more simply than any spec.
+The same service written directly against libsoup and GObject is in `spikes/gjs/ha-js/` (about
+200 lines, tested against a mock Home Assistant server: auth, `subscribe_trigger`, `get_states`,
+`call_service`, a dropped connection). It proves the plumbing works from GJS; the Vala utility
+classes and the JS layer are what keep users from writing it that way.
 
-```lua
--- services/home_assistant.lua
-local bar = require("bar")
-local M = {}
-local WATCHED = { "light.desk", "light.living_room", "sensor.washer_time_remaining" }
+**Replacing a built-in service.** Built-in widgets take their service as `source`
+(`w.battery({ source: myBattery })`); anything with the same signals works. Where Vala code ever
+reads a JS-provided object, it reads properties by name and listens to `notify`, never interface
+getters, and Lunebar interfaces never return `double`: GJS returns floating-point results from
+JS-implemented interface functions as garbage ([language.md](language.md)).
 
-local states = bar.state({})          -- entity_id -> state string
-local connected = bar.state(false)
-M.available = connected:map(function(c) return c end)  -- read-only view
-M.states = states:map(function(s) return s end)
+**Cost.** JS work is cheap at a bar's rates: in GJS a Home Assistant event (parse 1.2 KB, update a
+300-entry map) takes 10.6 µs (`docs/research/notes.md`, "Runtime measurements"). The thing to avoid is per-message work
+that grows with state, so the rule for push services is to **filter at the source**: subscribe to
+the entities, topics or events the service shows, never the whole stream.
 
-local ws = bar.ws {
-  url = "ws://homeassistant.local:8123/api/websocket",
-  json = true,          -- frames are encoded and decoded in Rust
-  request_id = "id",    -- ws:request numbers messages and matches replies by this field
-  on_message = function(ws, msg)
-    if msg.type == "auth_required" then        -- sent on every (re)connect
-      ws:send { type = "auth", access_token = bar.secret("ha_token") }
-    elseif msg.type == "auth_ok" then
-      connected:set(true)
-      -- Filter at the source: only the watched entities, not every state change in the house
-      ws:send { id = 1, type = "subscribe_trigger",
-                trigger = { platform = "state", entity_id = WATCHED, to = bar.json.null } }
-    elseif msg.type == "event" and msg.id == 1 then
-      local t = msg.event.variables.trigger
-      states:update(function(old)
-        local new = {}
-        for k, v in pairs(old) do new[k] = v end
-        new[t.entity_id] = t.to_state and t.to_state.state or "unknown"
-        return new
-      end)
-    end
-  end,
-  on_close = function() connected:set(false) end,
-}
-
-function M:toggle(id)  -- async; raises on failure
-  local r = ws:request { type = "call_service", domain = id:match("^(%w+)%."), service = "toggle",
-                         target = { entity_id = id } }
-  if not r.success then error("home_assistant: toggle: " .. r.error.message) end
-end
-
-return M
-```
-
-The connection is created when the module is first required and lives until the next reload. To
-connect only while something reads the service, create it inside a `bar.source` instead. A real
-service also fetches a snapshot with `get_states` after subscribing, as the Quickshell one does.
-
-**`bar.source { init, start }`**, used in the GitHub example, is a read-only signal that does its
-work only while subscribed, as the built-in on-demand signals do. When the first
-computation subscribes, `start(set)` runs under its own owner. Polls, effects, streams and
-`bar.on_cleanup` handlers created there belong to that owner, which is disposed when the last
-subscriber is. `:peek()` returns the last value without starting it. A later subscriber starts it
-again, from the last value. This is Svelte's `readable(init, start)` and Solid's `from`. Signals that
-should run for the whole session (a bar label's data) need no `bar.source`: a top-level `bar.poll`
-already does that.
-
-**The I/O layer is as capable as the Rust services' own.** The goal is the most flexibility for
-custom services, so none should be second-class: `bar.http` with every method, conditional
-requests and `X-Poll-Interval`; `bar.ws`; `bar.socket` with messages as well as lines;
-`bar.dbus` with method calls, signals, name watching and ObjectManager trees (enough to write an
-MPRIS or UPower service); `bar.process`, `bar.watch.file`, timers; and `bar.all`/`bar.race` to run
-calls in parallel. Details in [lua-api.md](lua-api.md).
-
-**Replacing and extending built-in services.** Built-in widgets take their service as an option,
-`w.battery { source = require("services.my_battery") }`, so a Lua module can stand in for a Rust
-service. A module can also wrap a Rust service: return the `svc.*` object's signals with derived
-ones added, or methods replaced.
-
-**Cost.** Measured in `docs/research/notes.md`, "Lua costs": a call between Lua and Rust costs tens
-of nanoseconds; converting a small JSON message to Lua about 6 µs; the Home Assistant service above
-at double the Quickshell config's size (300 entities) about 47 µs per event, 0.09% of a core at 20
-events a second. The thing to avoid is per-message work that grows with state (copying a
-2,000-entity map costs 205 µs), so the rule for push services is to **filter at the source**:
-subscribe to the entities, topics or events the service shows, never the whole stream.
-
-**Declarative sources: considered, not now.** A spec Rust runs on its own (a URL, `jq` to pick
-fields, a file and a regex) would keep payloads out of Lua and could survive reloads by matching
-specs. It was set aside: it's less flexible than Lua, the measured saving is a quarter of a
-millisecond per large poll, and protocols like Home Assistant's need imperative code anyway. Revisit
-if reload survival or payload size becomes a real problem.
-
-**Limits.** A Lua service restarts on every reload: its state and connections start fresh, and
-polls re-run at once (`bar.persist` is deferred); for Home Assistant that's a reconnect and a
-snapshot, about a second. Lua runs on the main thread, so the guards in
-[architecture.md](architecture.md), "Keeping the main loop responsive", apply: blocking
-standard-library calls are async in callbacks, slow callbacks are logged, a watchdog names stalls.
-
-## Later: a services VM
-
-If custom services stall the UI or reload churn hurts, they move to a second Lua VM on a thread of
-its own, running a single-threaded tokio runtime. Not in v1; estimated at 4–6 weeks.
-
-- **Not the shared tokio pool.** A Lua VM runs on one thread at a time, and a slow Lua callback on a
-  worker would stall the Rust services sharing it. A thread of its own means a stall there only
-  slows Lua services.
-- **Bridge.** A signal a service exports appears in the UI VM as a read-only proxy; each change
-  crosses as converted data (about 6 µs for a small message). Methods become messages: a call from
-  a widget runs as a coroutine in the services VM, and the result or error comes back, so on the UI
-  side every service method is async. Item methods are rebuilt on the UI side and map to service
-  methods by `id`. This is why services export plain data only.
-- **Reloads.** The services VM reloads only when its own files change, so editing widgets or CSS
-  keeps connections, polls and their values. This, more than isolation, is the reason to build it.
-- **Simpler async there.** On the tokio thread a Lua coroutine is a tokio task, so `bar.http.get`
-  awaits directly, with no hop between threads, and Rust service updates arrive without GLib.
-- **Cost.** Users must know which VM code runs in, shared helpers load twice, and functions can't be
-  passed to a service. A VM adds a few hundred KB plus its heap. One VM per service is possible
-  (a fresh VM is about 40 KB of Lua heap) if isolation between services matters.
-- **Prepared now** by two v1 rules: the plain-data rule above, and a reactive runtime that doesn't
-  depend on GLib ([architecture.md](architecture.md)).
+**No declarative sources.** A spec Vala runs on its own (a URL, `jq` to pick fields) would keep
+payloads out of JS, but it's less flexible than code, GJS is fast enough, and protocols like Home
+Assistant's need imperative code anyway.

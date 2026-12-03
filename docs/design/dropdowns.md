@@ -7,10 +7,10 @@ how popovers work on each compositor (spike #5) follows in "Popovers on every co
 
 **Decision: `dropdown` is a prop on any widget, and takes a function that builds the content.** The
 function runs each time the dropdown opens, under an owner (see Reactivity in
-[lua-api.md](lua-api.md)) that is disposed when it closes:
+[api.md](api.md)) that is disposed when it closes:
 
 - Nothing is built before the first open, and a closed dropdown holds no subscriptions. Polls,
-  effects and service reads started inside it stop on close, which is how "DDC/CI is polled only
+  effects and service holds started inside it stop on close, which is how "DDC/CI is polled only
   while the brightness dropdown is open" works without a special `shown` flag.
 - Every open starts fresh: back on the first page, expanded rows folded, scrolled to the top.
 - State that should outlive a close (a chosen tab) lives in a signal created outside the function.
@@ -18,20 +18,19 @@ function runs each time the dropdown opens, under an owner (see Reactivity in
 Building per open is cheap at this size: the largest reference dropdown has about a hundred
 widgets, and `w.image` caches what it fetches, so album art isn't downloaded again.
 
-```lua
-w.button {
-  name = "mixer", icon = "audio-volume-high-symbolic",
-  dropdown = function(dd)  -- dd: this dropdown; dd.close() closes it
-    return w.column {
-      w.slider { value = svc.audio.volume, on_change = function(v) svc.audio:set_volume(v) end },
-      w.each { items = svc.audio.sinks, key = "id", row = sink_row },
-    }
-  end,
-}
+```js
+w.button({
+    name: 'mixer', icon: 'audio-volume-high-symbolic',
+    dropdown: dd =>  // dd: this dropdown; dd.close() closes it
+        w.column([
+            w.slider({ value: svc.audio.volume, on_change: v => svc.audio.volume.set(v) }),
+            w.each({ items: svc.audio.sinks, key: 'id', row: sink_row }),
+        ]),
+});
 ```
 
 Options go through `w.dropdown`, which is a value for the `dropdown` prop, not a widget of its own:
-`dropdown = w.dropdown { align = "end", content = function(dd) ... end }`.
+`dropdown: w.dropdown({ align: 'end', content: dd => ... })`.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -43,38 +42,41 @@ Options go through `w.dropdown`, which is a value for the `dropdown` prop, not a
 
 Rejected:
 
-- A widget instead of a function (`dropdown = w.column {...}`), built with the bar and kept. Every
+- A widget instead of a function (`dropdown: w.column([...])`), built with the bar and kept. Every
   dropdown on every output would hold widgets and subscriptions from startup, and the function form
   covers its uses. Passing a widget is an error that suggests wrapping it in a function.
-- A standalone `w.dropdown { anchor = ..., content = ... }` placed in the tree and pointing at
-  another widget. Nothing needs a dropdown detached from the widget that opens it.
-- String names for built-in dropdowns (`dropdown = "calendar"`), below.
+- A standalone `w.dropdown({ anchor, content })` placed in the tree and pointing at another widget.
+  Nothing needs a dropdown detached from the widget that opens it.
+- String names for built-in dropdowns (`dropdown: 'calendar'`), below.
 
 **Built-in dropdowns.** Built-in widgets come with their dropdown: the clock opens the calendar, the
-volume widget the mixer, the network widget the Wi-Fi list. `dropdown = false` removes it and a
-function replaces it. The contents are exported as functions in `bar.dropdowns` (`bar.dropdowns.mixer
-(opts)`, `.wifi`, `.calendar`, ...), so a config can reuse one: in a quick-settings panel (#49) that
-unfolds the Wi-Fi list under its tile, or wrapped with extra rows. This is how the Quickshell config
-shares `WifiDetails` between its Wi-Fi popup and quick settings. A string registry would be a second
-namespace beside Lua's own, so the earlier `dropdown = "calendar"` sketch is dropped.
+volume widget the mixer, the network widget the Wi-Fi list. `dropdown: false` removes it and a
+function replaces it. The contents are exported as functions in `bar.dropdowns`
+(`bar.dropdowns.mixer(opts)`, `.wifi`, `.calendar`, ...), so a config can reuse one: in a
+quick-settings panel (#49) that unfolds the Wi-Fi list under its tile, or wrapped with extra rows.
+This is how the Quickshell config shares `WifiDetails` between its Wi-Fi popup and quick settings.
+A string registry would be a second namespace beside the language's own modules, so there are no
+string names.
 
 **One dropdown per widget.** A widget that needs two (left and right click) puts the second on a
 child. The tray's right-click menus are its own: dbusmenu rendered as a `GtkPopoverMenu`.
 
 ## Behaviour
 
-- **One open at a time**, across all outputs. Opening one, by click, IPC or Lua, closes the other.
+- **One open at a time**, across all outputs. Opening one, by click, IPC or config code, closes the
+  other.
 - **Closing:** a click outside it (any surface, any output); a click on its own anchor (the dismiss
-  click isn't passed on, so the anchor doesn't reopen it, which makes the anchor a toggle); `dd.close
-  ()`, e.g. after "Suspend"; a close over IPC or from Lua; Escape where the popover gets keys (see
-  Keyboard); the anchor being hidden or disposed; its output going away; a config reload.
+  click isn't passed on, so the anchor doesn't reopen it, which makes the anchor a toggle);
+  `dd.close()`, e.g. after "Suspend"; a close over IPC or from config code; Escape where the
+  popover gets keys (see Keyboard); the anchor being hidden or disposed; its output going away; the
+  bar restarting.
 - **Moving between dropdowns:** clicking another bar widget while one is open only closes the open
   one, as in GTK apps (see the end of "Popovers on every compositor"). Sliding the pointer across the
   bar to switch, as in a menu bar, is not in v1. `GtkPopoverMenuBar` does it within one surface, so
   it may work from a layer-shell bar, but it needs pointer motion over the bar during the grab, which
   no spike has checked. Revisit if clicking twice feels slow in daily use.
 - **The anchor shows it's open:** it gets the `.open` class while its dropdown is open, and
-  `bar.dropdown.current` is a signal of the open dropdown's name (or `nil`).
+  `bar.dropdown.current` is a signal of the open dropdown's name (or `null`).
 - **Animation:** none built in (spike #5). The shipped CSS fades the contents in over 150 ms with
   `@keyframes`; closing is instant.
 
@@ -105,21 +107,20 @@ Quickshell config uses both patterns:
   and a `w.stack`. Since the content is built per open, the dropdown always reopens on its first
   page.
 
-```lua
-dropdown = function(dd)
-  local page = bar.state("main")
-  return w.stack { page = page, transition = "slide_left_right", pages = {
-    main = w.column {
-      w.button { label = "Wi-Fi  ›", on_click = function() page:set("wifi") end },
-      w.button { label = "Suspend", on_click = function() dd.close(); svc.power:suspend() end },
-    },
-    wifi = w.column {
-      w.button { icon = "go-previous-symbolic", label = "Wi-Fi",
-                 on_click = function() page:set("main") end },
-      bar.dropdowns.wifi {},
-    },
-  } }
-end
+```js
+dropdown: dd => {
+    const page = bar.state('main');
+    return w.stack({ page, transition: 'slide_left_right', pages: {
+        main: w.column([
+            w.button({ label: 'Wi-Fi  ›', on_click: () => page.set('wifi') }),
+            w.button({ label: 'Suspend', on_click: () => { dd.close(); svc.power.suspend(); } }),
+        ]),
+        wifi: w.column([
+            w.button({ icon: 'go-previous-symbolic', label: 'Wi-Fi', on_click: () => page.set('main') }),
+            bar.dropdowns.wifi(),
+        ]),
+    } });
+},
 ```
 
 ## Keyboard
@@ -140,7 +141,7 @@ these too. A filter is then an entry plus a derived list, with no new API.
 ## Opening from outside the bar
 
 The widget's `name` names its dropdown. `lunebar msg open|close|toggle <name> [--output <name>]`
-(#75; the command set is decided in #17) and, from Lua, `bar.dropdown.open/close/toggle(name)` (for
+(#75; the command set is decided in #17) and, from config code, `bar.dropdown.open/close/toggle(name)` (for
 a `bar.ipc.on` handler or another widget's `on_click`). Each output's bar has its own copy of every
 dropdown; the target is the focused output's (from the compositor backend), falling back to the
 first bar. Two widgets with the same name on one bar are a config error at load.
@@ -164,7 +165,7 @@ The Quickshell config uses overlays (popups/Popup.qml is a PanelWindow with excl
 
 The overlay's known limits: a click on another monitor doesn't dismiss it, exclusive keyboard focus blocks typing in apps until it closes, and it adds a full-output surface per open dropdown.
 
-**Spike results (#5, 2 Dec 2026).** A Rust gtk4-layer-shell bar with GtkPopovers holding an entry, a slider and a 40-row list (420×500, from a 30 px bar), run in nested Niri 26.04, Hyprland 0.57.2 and Sway 1.12 driven by wlrctl and wtype, then tried by hand on Niri 26.04. Code and scripts: `spikes/popover-grab`.
+**Spike results (#5, 2 Dec 2026).** A gtk4-layer-shell test bar with GtkPopovers holding an entry, a slider and a 40-row list (420×500, from a 30 px bar), run in nested Niri 26.04, Hyprland 0.57.2 and Sway 1.12 driven by wlrctl and wtype, then tried by hand on Niri 26.04. Details in issue #5.
 
 | Check | Hyprland 0.57.2 | Niri 26.04 | Sway 1.12 |
 | --- | --- | --- | --- |

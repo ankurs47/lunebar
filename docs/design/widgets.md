@@ -23,8 +23,8 @@ the signals it reads change.
 | `on_hover(inside)` | Pointer enters or leaves |
 | `dropdown` | A function that builds the content of a popover anchored here, run on each open; `w.dropdown {...}` for options; `false` removes a built-in widget's dropdown. See [dropdowns.md](dropdowns.md) |
 
-Handlers run as coroutines, like every callback. A `w.label("text")` shorthand takes the text as the
-only argument; containers take their children as the array part of the table.
+Handlers may be `async`, like every callback. A `w.label('text')` shorthand takes the text as the
+only argument; containers take their children as an array (`w.row({ spacing: 4 }, [a, b])`).
 
 | Primitive | GTK widget | Props | Events | When |
 | --- | --- | --- | --- | --- |
@@ -33,13 +33,13 @@ only argument; containers take their children as the array part of the table.
 | `w.flow` | `GtkFlowBox` (no selection). Container: children wrap onto new lines, like chips | `max_per_line`, `spacing`; children wrap | | v1 |
 | `w.scroll` | `GtkScrolledWindow`. Container (one child): scrollbars once the child exceeds a size | `max_height`, `max_width`, `horizontal`; one child | | v1 |
 | `w.overlay` | `GtkOverlay`. Container: children stacked on top of a base child, e.g. a badge on an icon | base child, then overlays with `halign`/`valign` (badges) | | v1 |
-| `w.stack` | `GtkStack`. Container: named pages, one shown at a time, with a transition | `pages = { name = widget }`, `page` (signal of a name), `transition` | | v1 |
+| `w.stack` | `GtkStack`. Container: named pages, one shown at a time, with a transition | `pages: { name: widget }`, `page` (signal of a name), `transition` | | v1 |
 | `w.revealer` | `GtkRevealer`. Container (one child): slides or fades the child in and out | `reveal`, `transition`, `duration`; one child | | v1 |
 | `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `orientation` | | v1 |
 | `w.label` | `GtkLabel`. Leaf: text | `text` or `markup`, `max_chars` (ellipsized), `wrap`, `xalign` | | v1 |
 | `w.icon` | `GtkImage`. Leaf: an icon from the icon theme | `name` (themed, symbolic aware), `app_id` (icon lookup with overrides), `fallback` | | v1 |
 | `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`) | | v1 |
-| `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `value`, `min`, `max`, `marks = { warn = 70, alarm = 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
+| `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `value`, `min`, `max`, `marks: { warn: 70, alarm: 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
 | `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `spinning` | | v1 |
 | `w.graph` | Own widget, drawn with `GskPath`. Leaf: a sparkline, area or bar chart | `values` (array), `kind` (`line`, `area`, `bars`), `min`, `max`, `reference`, `smooth` | | v1 |
 | `w.calendar` | `GtkCalendar`. Leaf: a month grid with day selection | `date`, `week_numbers`, `marked` (days) | `on_select(date)` | v1 |
@@ -48,9 +48,9 @@ only argument; containers take their children as the array part of the table.
 | `w.switch` | `GtkSwitch`. Leaf: an on/off toggle | `active` | `on_toggle(active)` | v1 |
 | `w.each` | None. Structure: one child in its parent per list item | `items` (signal of a list), `key` (field or function), `row(item)` | | v1 |
 | `w.show` | None. Structure: a child in its parent while a condition holds | `when`, `child` (function), `fallback` (function) | | v1 |
-| `w.match` | None. Structure: a child in its parent, chosen by a value | `value`, `cases = { [v] = function }`, `default` | | v1 |
+| `w.match` | None. Structure: a child in its parent, chosen by a value | `value`, `cases: { [v]: () => widget }`, `default` | | v1 |
 | `w.entry` | `GtkEntry`. Leaf: a one-line text field | `text`, `placeholder`, `password` | `on_change`, `on_submit` | Later (#70) |
-| `w.canvas` | `GtkDrawingArea`. Leaf: free drawing from Lua | `draw(ctx, w, h)` with a small drawing API | | Later |
+| `w.canvas` | `GtkDrawingArea`. Leaf: free drawing from JS | `draw(ctx, w, h)` with a small drawing API | | Later |
 | `w.select` | `GtkDropDown`. Leaf: pick one item from a list | `items`, `selected` | `on_select` | Later |
 | Rich tooltips | `GtkTooltip` with a widget. Container: a tooltip that holds any widget | `tooltip = <widget>` | | Later |
 | Virtualized lists | `GtkListView`. Container: builds only the rows on screen | for thousands of rows | | Later, if `w.each` in `w.scroll` is too slow |
@@ -67,7 +67,7 @@ Notes:
   drops the others; `row` is called once per key. So that a kept row still sees new data (a
   notification's body replaced, a network's signal strength), `row` receives its item as a signal,
   which `w.each` updates whenever the item under that key changes:
-  `row = function(net) return w.label { text = net:map(function(n) return n.ssid end) } end`.
+  `row: net => w.label({ text: net.map(n => n.ssid) })`.
 - **`w.list` is dropped.** With click-only dropdowns a list is `w.each` in a `w.column`, inside a
   `w.scroll` when it's long. `GtkListBox` would add selection and keyboard navigation that the bar
   can't use without keyboard focus.
@@ -77,7 +77,7 @@ Notes:
 - **Images.** One `src` prop dispatches on the scheme: MPRIS art URLs are either `file://` or
   `https://`. Raw pixel data from D-Bus (notification `image-data`, tray pixmaps) is turned into an
   opaque texture by the service, and `src` accepts that too. Icons are `w.icon`, never `w.image`.
-- **`w.graph`.** It draws the array it's given; keeping history is Lua's job, with a helper
+- **`w.graph`.** It draws the array it's given; keeping history is the config's job, with a helper
   `bar.history(signal, n)` that returns a signal of the last `n` samples. `min`/`max` default to the
   data's range; set them so overlaid graphs (in `w.overlay`) share a scale. `reference` draws a
   dashed line (a stock's previous close). Colours come from CSS (`color` for the line, with the fill
@@ -86,6 +86,6 @@ Notes:
   warn/alarm thresholds the reference meters use, styled per block in CSS.
 - **Animation** is CSS (transitions and `@keyframes`, both supported by GTK CSS) plus `w.revealer`
   and `w.stack` transitions. A badge bounce is a class toggled for a moment. Property animation from
-  Lua is not planned.
+  JS is not planned.
 - **`w.calendar`** is GTK's, styled with CSS; a fully custom calendar can be built from `w.grid` and
   `w.each`.
