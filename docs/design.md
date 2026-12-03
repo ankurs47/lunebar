@@ -340,7 +340,10 @@ Notes:
 - **Structure primitives aren't widgets.** `w.each`, `w.show` and `w.match` insert children into the
   container they sit in. Used where a single widget is expected (`dropdown = w.each {...}`), they
   are wrapped in a `w.column`. `w.each` keeps the rows whose key is unchanged and only builds or
-  drops the others.
+  drops the others; `row` is called once per key. So that a kept row still sees new data (a
+  notification's body replaced, a network's signal strength), `row` receives its item as a signal,
+  which `w.each` updates whenever the item under that key changes:
+  `row = function(net) return w.label { text = net:map(function(n) return n.ssid end) } end`.
 - **`w.list` is dropped.** With click-only dropdowns a list is `w.each` in a `w.column`, inside a
   `w.scroll` when it's long. `GtkListBox` would add selection and keyboard navigation that the bar
   can't use without keyboard focus.
