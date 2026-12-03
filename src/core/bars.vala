@@ -57,29 +57,38 @@ namespace Lunebar {
             return found;
         }
 
+        // Brings the bars in line with the outputs connected now.
         private void reconcile () {
-            var present = new GenericSet<Output> (direct_hash, direct_equal);
-            for (uint i = 0; i < outputs.get_n_items (); i++) present.add ((Output) outputs.get_item (i));
+            var connected = connected_outputs ();
+            remove_bars_of_gone_outputs (connected);
+            foreach (unowned var output in connected) place_matching_specs (output);
+            warn_once_if_nothing_matches (connected);
+        }
 
+        private Output[] connected_outputs () {
+            Output[] list = {};
+            for (uint i = 0; i < outputs.get_n_items (); i++) list += (Output) outputs.get_item (i);
+            return list;
+        }
+
+        private void remove_bars_of_gone_outputs (Output[] connected) {
             for (int i = placed.length - 1; i >= 0; i--) {
-                if (!present.contains (placed[i].output)) unplace (placed[i]);
+                if (!(placed[i].output in connected)) unplace (placed[i]);
             }
+        }
 
-            for (uint i = 0; i < outputs.get_n_items (); i++) {
-                var output = (Output) outputs.get_item (i);
-                foreach (unowned var spec in specs) {
-                    if (find (output, spec) == null && spec.output.matches (output)) place (spec, output);
-                }
+        private void place_matching_specs (Output output) {
+            foreach (unowned var spec in specs) {
+                if (find (output, spec) == null && spec.output.matches (output)) place (spec, output);
             }
+        }
 
-            if (placed.length == 0 && outputs.get_n_items () > 0 && !warned) {
-                warned = true;
-                string[] seen = {};
-                for (uint i = 0; i < outputs.get_n_items (); i++) {
-                    seen += ((Output) outputs.get_item (i)).to_string ();
-                }
-                warning ("no bar matches any connected output: %s", string.joinv (", ", seen));
-            }
+        private void warn_once_if_nothing_matches (Output[] connected) {
+            if (warned || placed.length > 0 || connected.length == 0) return;
+            warned = true;
+            string[] seen = {};
+            foreach (unowned var o in connected) seen += o.to_string ();
+            warning ("no bar matches any connected output: %s", string.joinv (", ", seen));
         }
 
         private Placement? find (Output output, BarSpec spec) {

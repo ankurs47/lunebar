@@ -4,9 +4,15 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly on main: catches breakage from new runner images and packages with no commit, and runs
+  # the longer leak check.
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Per event too, so a nightly run doesn't displace a queued push run on main.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -16,8 +22,11 @@ env:
   # Ubuntu 24.04 has no gtk4-layer-shell package; 26.04 does.
   APT_BUILD_DEPS: meson valac pkg-config libgtk-4-dev libgtk4-layer-shell-dev libgjs-dev libsoup-3.0-dev
 
-# PRs run everything. Pushes to main build, test and run the smoke tests, which catches PRs that
-# pass alone but break together.
+# What runs when:
+#   PRs: everything.
+#   Pushes to main: everything but lint (already checked on the PR); catches PRs that pass alone
+#   but break together.
+#   Nightly and manual: like main, with the hotplug leak check run five times as long.
 jobs:
   build:
     name: Build and test (Meson, valac)
@@ -82,7 +91,9 @@ jobs:
       - name: Bars per output and hotplug
         run: tools/bench/run.sh tests/smoke/bars.sh builddir
       - name: No leak under hotplug churn
-        run: tools/bench/run.sh tests/perf/churn.sh builddir
+        run: tools/bench/run.sh tests/perf/churn.sh builddir "$CYCLES"
+        env:
+          CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
         run: tools/bench/run.sh tests/perf/budget.sh builddir
       - if: failure()

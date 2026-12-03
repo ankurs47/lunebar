@@ -209,6 +209,28 @@ Status: design phase, no code yet.
   libpulse for audio, own compositor IPC clients, wayland-client for the generic backend. The full
   table is in `docs/design/architecture.md`.
 
+## Code structure
+
+- **One purpose per class and per function**, stated in a one-line comment when the name alone
+  doesn't say it. A class that needs "and" to describe it is two classes; a function with several
+  steps is a short list of calls to functions named after the steps (`Bars.reconcile`).
+- **Small:** functions fit on a screen, about 25 lines at most; files hold one main type and its
+  helpers. Split before adding to something long.
+- **Names say what, not how:** verbs for functions (`place_matching_specs`,
+  `warn_once_if_nothing_matches`), nouns for types (`BarSpec`, `Outputs`). No `Manager`, `Helper`,
+  `Utils`, `do_`/`handle_` prefixes, or abbreviations beyond the domain's own (`dbus`, `ipc`).
+  Booleans read as facts (`exclusive`, `discarded`).
+- **Testable by construction:** logic never reaches for globals (`Gdk.Display.get_default ()`,
+  singletons, the clock) itself; it is given them, or an interface standing in for them
+  (`BarFactory`, `BarHandle`), and only the thin outer layer (`Application`) wires the real ones.
+  Every such interface gets its fake in `tests/support/`.
+- **Pure where possible:** decisions (what to place, what matches) in functions of their inputs;
+  side effects (windows, sockets, files) at the edges, behind a seam.
+- **Every change comes with tests:** unit tests for logic, a headless Sway scenario for what only a
+  compositor shows. A bug fix starts with a failing test.
+- **No reference cycles:** signal handlers that outlive a call are methods, not closures capturing
+  `this`; deferred callbacks hold a `WeakRef`; tests check with a `WeakRef` that objects are freed.
+
 ## Workflow
 
 - Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
@@ -216,7 +238,8 @@ Status: design phase, no code yet.
 - CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
   containers: Meson build and test (valac with `--fatal-warnings`), the unit suite under ASan,
   UBSan and LeakSanitizer, the pre-commit hooks, and a headless Sway job for smoke and perf
-  scripts. PRs run all of it; pushes to `main` skip the pre-commit hooks. `CI ok` is the one check
+  scripts. PRs run all of it; pushes to `main` skip the pre-commit hooks; a nightly
+  schedule (and manual dispatch) runs like `main`, with a 300-cycle hotplug leak check. `CI ok` is the one check
   to require once branch protection is possible.
 - Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
   in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
