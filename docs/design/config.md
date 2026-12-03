@@ -34,7 +34,7 @@ const notifs = bar.poll({ every: '2m', init: [], fn: async () => {
 } });
 
 const github = w.button({
-    name: 'github', icon: 'github-symbolic',
+    name: 'github', icon: bar.icon.github,
     label: notifs.map(n => n.length > 0 ? String(n.length) : null),
     class: notifs.map(n => n.length > 0 ? 'alert' : null),
     dropdown: dd => w.column([   // built on each open, disposed on close
@@ -68,7 +68,7 @@ export default {
         },
     },
     style: ['style.css'],                  // style.css does @import "colors.css" from matugen
-    icons: { 'org.wezfurlong.wezterm': 'utilities-terminal' },
+    icons: { apps: { 'org.wezfurlong.wezterm': 'utilities-terminal' } },
     services: { audio: { max_volume: 150 } },
 };
 ```
@@ -83,8 +83,8 @@ Every key is optional; unknown keys are errors ([Validation](#validation-and-lun
 | `bars` | `bar.default_config.bars` | Bars by name: `{ main: {...}, laptop: {...} }`. Below |
 | `style` | `[]` | CSS files, in order, after the base stylesheet. Paths are relative to the config folder; `~` expands. Each file is watched and reloaded in place |
 | `base_style` | `true` | `false` drops the shipped base stylesheet (the palette names it defines then come from the user's CSS) |
-| `icons` | `{}` | App icon overrides: an object from `app_id` (case-insensitive) to an icon name, or a function `app_id => name` returning `null` to fall through to the normal lookup |
-| `icon_theme` | the system's | Icon theme name |
+| `icons` | `{}` | `{ style, names, apps }`: SVG or Nerd Font glyph style for named icons, overrides and additions to `bar.icon`, and app icon overrides ([icons.md](icons.md#overrides-and-styles)) |
+| `icon_theme` | the system's | Icon theme for theme names and app icons; `bar.icon` names don't use it |
 | `services` | `{}` | Service options by service name, applied when each service starts ([services.md](services.md#options)) |
 | `log_level` | `'info'` | `'debug'`, `'info'`, `'warn'`, `'error'` |
 
@@ -192,6 +192,7 @@ Modules in the config folder import each other with relative paths
 │   └── laptop.js       // per-machine overrides
 ├── jsconfig.json       // written by lunebar init: editor type checking
 ├── types/              // written by lunebar init: lunebar.d.ts
+├── icons/              // SVGs that override or add icons (icons.md)
 ├── style.css           // @import "colors.css"; @import "widgets.css";
 └── widgets.css
 ```

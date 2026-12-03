@@ -113,6 +113,13 @@ Status: design phase, no code yet.
   when_held }) => ...)`. JS only, no TypeScript in v1; `.d.ts` generated (ts-for-gir plus `tsc`
   declarations), checked in, written by `lunebar init`. Keeping an async effect's owner across
   `await` is still to be proved in #24.
+- Icons (`docs/design/icons.md`): a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT)
+  filled SVGs embedded as GResources, so built-ins need no icon theme or font. Config code names
+  them as `bar.icon.<name>` (meaning-based `snake_case` names, typed; level helpers like
+  `bar.icon.battery(pct, { charging })`). Nerd Font glyphs are opt-in (`icons.style: 'glyph'` or
+  `{ glyph, fallback }`), checked for font coverage with fallback; never required. Config `icons`
+  is `{ style, names, apps }`; `~/.config/lunebar/icons/` overrides any icon. Named icons skip the
+  system theme; app icons use it.
 - Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
 - Keeping the main loop responsive (`docs/design/architecture.md`): Lunebar's API never waits

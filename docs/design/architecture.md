@@ -129,7 +129,7 @@ licence and recent activity before the first commit that uses it.
 | Niri, Sway, Hyprland IPC | Own clients over GIO sockets | JSON via json-glib, or yyjson through a small binding where speed matters |
 | Generic protocols (ext-workspace, foreign-toplevel) | `wayland-client` + `wayland-scanner` C code on GDK's connection | Needs a small `.vapi`; not reachable from JS, one reason services are Vala |
 | HTTP, WebSocket | libsoup 3 | Async with `yield` in Vala, Promises in JS |
-| `.desktop` parsing, icons | `GDesktopAppInfo`, GTK's IconTheme |  |
+| `.desktop` parsing, icons | `GDesktopAppInfo`, GTK's IconTheme | Own icons: a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT) SVGs, embedded ([icons.md](icons.md)) |
 | Secrets (`bar.secret`) | libsecret | GObject, with introspection |
 | Files, time | `GFileMonitor`, `GDateTime` |  |
 

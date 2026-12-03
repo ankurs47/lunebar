@@ -13,6 +13,7 @@ and follow-ups live in GitHub issues.
 | [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
 | [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
 | [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
+| [icons.md](icons.md) | Embedded icons and `bar.icon`, Nerd Font glyphs as an opt-in style, app icons, overrides and lookup order |
 | [theming.md](theming.md) | GTK CSS conventions, and what belongs in the config versus CSS |
 | [plan.md](plan.md) | Effort, phases and milestones, CI, risks |
 

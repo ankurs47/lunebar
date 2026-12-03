@@ -13,7 +13,7 @@ For one experienced developer: about 8 weeks to a daily-drivable bar, and 6 to 9
 | Services: PipeWire, NetworkManager, BlueZ, UPower, MPRIS | 4–6 | Vala over GIO D-Bus and GNOME libraries (see Dependencies in [architecture.md](architecture.md)) |
 | Tray: StatusNotifierItem + dbusmenu | 1–2 | Everyone underestimates it; Astal's Tray library is a reference |
 | Graphs, sparklines, images, calendar | 1–2 |  |
-| App icons: app_id to icon lookup | 1 | Exact .desktop id, case-insensitive, StartupWMClass, reverse-DNS tail, generic; all `XDG_DATA_DIRS` incl. Flatpak; cached; config overrides (`icons: { '^steam_app_': 'steam' }`) |
+| App icons: app_id to icon lookup | 1 | Exact .desktop id, case-insensitive, StartupWMClass, reverse-DNS tail, generic; all `XDG_DATA_DIRS` incl. Flatpak; cached; config overrides (`icons.apps`, an object or a function); embedded MDI/Octicons set behind `bar.icon` ([icons.md](icons.md)) |
 | Monitors: matching and hotplug | 1 | output matches a connector or the monitor's model/description, since connector names change with docks; bars follow hotplug (R8) |
 | Fullscreen handling | 0.5 | Compositor default; `hide_on_fullscreen` option via IPC, reported as a capability; IPC show/hide for keybinds. Default behaviour per compositor to verify |
 | Editor support: TypeScript definitions, lunebar init and check | 1 | Definitions generated from the API's introspection data (ts-for-gir) so they can't drift; init writes a starter config and editor settings; check validates a config without starting the bar |

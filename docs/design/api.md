@@ -30,6 +30,7 @@ bind `const { widgets: w, services: svc } = bar`.
 | Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system`, `svc.brightness`, `svc.tray`; `bar.service(name, setup)` | [Services in JS](#services-in-js) and [services.md](services.md) |
 | Widgets | `w.row`, `w.label`, `w.button`, `w.each`, `w.show`, ... and the built-ins (`w.clock`, `w.volume`, ...) | [Widget syntax](#widget-syntax); primitives in [widgets.md](widgets.md) |
 | Dropdowns | `dropdown: dd => ...` on any widget, or `w.dropdown({ content, align, ... })`; `bar.dropdown.open/close/toggle(name, { output })`, `bar.dropdown.current`; `bar.dropdowns.*` (built-in contents) | [dropdowns.md](dropdowns.md) |
+| Icons | `bar.icon.<name>` (`bar.icon.cpu`, `bar.icon.github`), `bar.icon.battery/volume/wifi/brightness(level, ...)` | Named icons embedded in the binary, with Nerd Font glyphs as an opt-in style. [icons.md](icons.md) |
 | IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` and prints what it returns (#17) |
 | Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config` | `bar.caps` is a frozen object of booleans (R11); the rest are in [config.md](config.md) |
 | Logging | `console.log/warn/error` | GJS's console; goes to the journal (or stderr) with `file:line` |
@@ -43,7 +44,7 @@ Plain JS objects and functions, with no build step, so error line numbers point 
 
 ```js
 w.row({ spacing: 4, class: 'cpu' }, [
-    w.icon('cpu-symbolic'),
+    w.icon(bar.icon.cpu),
     cpu.map(c => `${Math.round(c)}%`),   // a signal as a child: a label
     w.graph({ values: bar.history(cpu, 30), kind: 'area' }),
 ])
@@ -51,7 +52,7 @@ w.row({ spacing: 4, class: 'cpu' }, [
 
 - **`w.<primitive>(props, children)`.** Both arguments are optional: `w.row([a, b])`,
   `w.row({ spacing: 4 })`. Leaves with one main value take it alone: `w.label('text')`,
-  `w.icon('name')`.
+  `w.icon(bar.icon.cpu)`.
 - **Any prop may be a value, a signal or a function** that re-runs when the signals it reads change
   (`label: () => ...`). Signals' `.map(fn)` covers most cases without a wrapper function. The
   exceptions are listed in [widgets.md](widgets.md) (`name`, `id`, `dropdown`, the `on_*`
