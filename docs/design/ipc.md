@@ -8,7 +8,7 @@ the running bar over a Unix socket, for compositor keybindings and scripts; `lun
 
 | Command | Does |
 | --- | --- |
-| `lunebar [--config <dir>] [--replace]` | Runs the bar in the foreground. `--config` defaults to `$XDG_CONFIG_HOME/lunebar`; `--replace` asks a running bar on the same display to quit first (below) |
+| `lunebar [--config <dir>] [--replace] [--log-level <spec>]` | Runs the bar in the foreground. `--config` defaults to `$XDG_CONFIG_HOME/lunebar`; `--replace` asks a running bar on the same display to quit first (below); `--log-level` overrides `log_level` (`debug`, or `info,network=debug`; [diagnostics.md](diagnostics.md#the-log)) |
 | `lunebar check [<dir>]` | Loads a config in a child process without showing bars and prints errors as `file:line:col: message` ([config.md](config.md#validation-and-lunebar-check)) |
 | `lunebar init [<dir>] [--types]` | Writes a starter config and editor support (#59, [config.md](config.md#javascript-not-typescript-editor-support)) |
 | `lunebar secret set\|clear <name>` | Stores or removes a secret in the keyring for `bar.secret(name)` ([api.md](api.md#secrets)). `set` reads the value from stdin, never from the arguments, so it stays out of shell history; at a terminal it prompts without echo |
@@ -25,7 +25,11 @@ the running bar over a Unix socket, for compositor keybindings and scripts; `lun
 | `reload` | Checks the config and restarts, as an edit would. A config that fails the check keeps the running bar | The check's errors, if any |
 | `outputs` | Each connected output's `connector`, `make`, `model`, `description`, and the bars on it with their visibility; the fields `output` matches on ([config.md](config.md#matching-outputs)) | A table |
 | `services [--verbose]` | Started services, their feeds, running or lingering, and subscribers ([services.md](services.md)) | A table |
-| `info` | Version, pid, config folder, socket, backend and `bar.caps` | Key–value lines |
+| `info` | Version, pid, uptime, config folder, socket, backend, `bar.caps`, log level, time to first frame | Key–value lines |
+| `errors [clear]` | The caught errors `w.errors` lists, with stacks; `clear` clears the runtime ones ([diagnostics.md](diagnostics.md#the-error-widget)) | A list |
+| `stats` | Memory, reactive-core counts, polls and timers, child processes, stalls and the busiest callback sites ([diagnostics.md](diagnostics.md#looking-inside-a-running-bar)) | Tables |
+| `log <level> [<source>]` | Sets the log level until the next restart ([diagnostics.md](diagnostics.md#the-log)) | Nothing |
+| `heap <file>` | Writes a SpiderMonkey heap dump | Nothing |
 | `quit` | Exits cleanly: `bar.persist` writes flush, children are killed | Nothing |
 
 Every `msg` command takes `--json`, which prints the bar's reply as JSON instead of text, for
@@ -154,8 +158,8 @@ every bar. The open dropdown does not survive.
 `msg reload`, so a systemd unit can use `ExecReload=kill -HUP $MAINPID`. No `SIGUSR1` toggles:
 signals carry no arguments or replies, and `lunebar msg` does it.
 
-**Running it.** `lunebar` logs to stderr, or the journal when started by systemd, and stays in the
-foreground. A packaged user unit, `lunebar.service`, is `PartOf=graphical-session.target`, like the
+**Running it.** `lunebar` logs to stderr, or the journal when started by systemd
+([diagnostics.md](diagnostics.md#the-log)), and stays in the foreground. A packaged user unit, `lunebar.service`, is `PartOf=graphical-session.target`, like the
 reference's `quickshell.service`; compositors that don't use the systemd graphical session start
 `lunebar` from their own config.
 

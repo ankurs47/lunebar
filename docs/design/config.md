@@ -87,7 +87,8 @@ Every key is optional; unknown keys are errors ([Validation](#validation-and-lun
 | `icons` | `{}` | `{ style, names, apps }`: SVG or Nerd Font glyph style for named icons, overrides and additions to `bar.icon`, and app icon overrides ([icons.md](icons.md#overrides-and-styles)) |
 | `icon_theme` | the system's | Icon theme for theme names and app icons; `bar.icon` names don't use it |
 | `services` | `{}` | Service options by service name, applied when each service starts ([services.md](services.md#options)) |
-| `log_level` | `'info'` | `'debug'`, `'info'`, `'warn'`, `'error'` |
+| `log_level` | `'info'` | `'debug'`, `'info'`, `'warn'`, `'error'`, or per source: `{ '*': 'info', weather: 'debug' }`. `--log-level` and `lunebar msg log` override it ([diagnostics.md](diagnostics.md#the-log)) |
+| `notify_errors` | `true` | A desktop notification when an edit fails its check ([diagnostics.md](diagnostics.md#the-error-widget)) |
 
 Global settings sit at the top level rather than under a `settings` key: there are few, and a
 nested key would only add a level to every override.
@@ -111,6 +112,7 @@ an array can't express without indices. The name is also a CSS class on the bar'
 | `class` | none | Extra CSS classes on the bar's window, besides `bar` and its name: a string, a list, or a signal of either (a theme switcher, [theming.md](theming.md#hot-reload-and-theme-switching)) |
 | `hide_on_fullscreen` | `false` | Hides the bar while a fullscreen window is on its output (#52). Needs `caps.fullscreen` |
 | `blur` | `false` | Blur behind the bar (ext-background-effect) and the `.blur` class on its window. Needs `caps.blur` ([capabilities.md](capabilities.md#blur)) |
+| `errors` | `true` | Adds `w.errors` at the outer end of `right` unless the layout places it; `false` leaves it off this bar ([diagnostics.md](diagnostics.md#the-error-widget)) |
 | `left`, `center`, `right` | `[]` | The sections' children. Below |
 | `collapse` | `[]` | Widget names to drop, first first, when the sides would overlap the centre. Below |
 
@@ -272,7 +274,7 @@ init.js:12:3: bars.main.output: { modle } is not a match field (connector, make,
   number). Values given as signals or functions are checked when they first produce a value, at
   runtime, and reported the same way.
 - At startup, an invalid config falls back to `bar.default_config` and shows the errors in the
-  `.lunebar-error` widget; on an edit, the running bar stays ([architecture.md](architecture.md)).
+  `w.errors` widget; on an edit, the running bar stays ([architecture.md](architecture.md)).
 
 `lunebar check [dir]` loads a config in a child process exactly as a restart would, without showing
 bars: it runs `init.js` (with a 10 s limit on its top-level `await`s), validates the config and

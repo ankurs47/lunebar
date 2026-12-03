@@ -17,6 +17,7 @@ and follow-ups live in GitHub issues.
 | [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
 | [icons.md](icons.md) | Embedded icons and `bar.icon`, Nerd Font glyphs as an opt-in style, app icons, overrides and lookup order |
 | [ipc.md](ipc.md) | The CLI (`lunebar`, `check`, `init`, `msg`), the socket and its protocol, `bar.ipc.on`, single instance, restarts and signals, bar visibility |
+| [diagnostics.md](diagnostics.md) | Errors, logging and diagnostics: the log and its levels, `console` from JS, the `w.errors` widget, slow callbacks and the watchdog, `lunebar msg errors`/`stats`/`log`/`heap` |
 | [theming.md](theming.md) | GTK CSS: the theme and provider layers, the palette as custom properties, light and dark, classes and the node tree, the base stylesheet, GTK CSS's limits, and what belongs in the config versus CSS |
 | [plan.md](plan.md) | Effort, phases and milestones, CI, risks |
 
