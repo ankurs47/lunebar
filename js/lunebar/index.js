@@ -4,6 +4,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Lunebar from 'gi://Lunebar';
+import { promisify_namespace } from './promisify.js';
 import { Derive, State } from './signal.js';
 
 export { effect } from './effect.js';
@@ -12,6 +13,8 @@ export { family, history, source } from './source.js';
 
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */
+
+promisify_namespace(Lunebar);
 
 const runtime = Lunebar.Runtime.get_default();
 

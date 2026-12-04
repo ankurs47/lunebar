@@ -293,10 +293,21 @@ The always-on services acquire their own feed at construction. Custom JS service
 from `Service`; the JS layer gives Vala services and `bar.service` the same shape.
 
 **Thread pool.** `Lunebar.Pool` wraps one shared `GLib.ThreadPool` (size: CPU count, at most 4).
-`async T run<T>(owned PoolFunc<T> work)` queues `work`, which must not touch GObjects JS can see,
-and resumes the caller on the main context with the result or the error. JS reaches it only
-through the utilities that use it; config code doesn't schedule pool work itself. The rules in
-"Threads, and avoiding deadlock" above apply.
+`async T run<T>(owned PoolFunc<T> work, Cancellable? cancellable)` queues `work`, which must not
+touch GObjects JS can see, and resumes the caller on its main context with the result or the error.
+Cancelling resumes the caller at once with `IOError.CANCELLED`; work already running can't be
+interrupted, so it finishes and its result is dropped. JS reaches it only through the utilities
+that use it; config code doesn't schedule pool work itself. The rules in "Threads, and avoiding
+deadlock" above apply.
+
+**Calls that end with their owner** (#90). Each JS owner has a `Gio.Cancellable`, made on first use
+and cancelled when the owner is disposed or cleared (an effect's next run). Every `bar.*` call that
+waits goes through one JS helper, `abortable(start)`, which passes the current owner's cancellable
+to the Vala call and rejects with an `AbortError` as soon as the owner goes, without waiting for
+Vala; GIO's `CANCELLED` becomes an `AbortError` too. Vala `async` methods of the API are wrapped
+into Promise-returning ones (`Gio._promisify`) when the JS layer loads, found by their `_finish`
+partners. A failed operation whose outcome matters rejects with `ActionError.FAILED`, made by
+`action_failed (service, action, reason)`, which keeps a cancellation as it is.
 
 **Tests per layer.**
 

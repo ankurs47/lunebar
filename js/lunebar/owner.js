@@ -2,6 +2,7 @@
 // owner current when it was made, and disposing an owner disposes everything under it. The current
 // owner is a global, set while Lunebar runs code for an owner; after an `await` it is lost, which
 // is why code that waits more than once is a generator (task.js).
+import Gio from 'gi://Gio';
 import { report } from './report.js';
 
 /** @type {Owner | null} */
@@ -14,12 +15,24 @@ export class Owner {
     #children = new Set();
     /** @type {(() => void)[]} */
     #cleanups = [];
+    /** @type {Gio.Cancellable | null} */
+    #cancellable = null;
     disposed = false;
 
     /** @param {Owner | null} parent */
     constructor(parent = current) {
         this.#parent = parent;
         parent?.#children.add(this);
+    }
+
+    /**
+     * The cancellable the Vala calls made for this owner take, cancelled when it is cleared or
+     * disposed. Made on first use; a cleared owner (an effect's next run) gets a fresh one.
+     */
+    get cancellable() {
+        this.#cancellable ??= new Gio.Cancellable();
+        if (this.disposed) this.#cancellable.cancel();
+        return this.#cancellable;
     }
 
     /**
@@ -59,6 +72,8 @@ export class Owner {
 
     /** Disposes the children and runs the cleanups, newest first; the owner stays usable. */
     clear() {
+        this.#cancellable?.cancel();
+        this.#cancellable = null;
         for (const child of [...this.#children].reverse()) child.dispose();
         for (const fn of this.#cleanups.splice(0).reverse()) run_cleanup(fn);
     }

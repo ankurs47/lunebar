@@ -4,11 +4,13 @@
 <gresources>
   <gresource prefix="/dev/lunebar">
     <file>Lunebar-1.0.typelib</file>
+    <file>js/lunebar/abortable.js</file>
     <file>js/lunebar/boot.js</file>
     <file>js/lunebar/config.js</file>
     <file>js/lunebar/effect.js</file>
     <file>js/lunebar/index.js</file>
     <file>js/lunebar/owner.js</file>
+    <file>js/lunebar/promisify.js</file>
     <file>js/lunebar/report.js</file>
     <file>js/lunebar/signal.js</file>
     <file>js/lunebar/source.js</file>
