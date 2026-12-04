@@ -12,14 +12,14 @@ void test_levels_from_glib () {
 }
 
 void test_sources_and_domains () {
-    assert_cmpstr (LogSource.to_domain ("core"), EQ, "Lunebar");
-    assert_cmpstr (LogSource.to_domain ("network"), EQ, "Lunebar-network");
-    assert_cmpstr (LogSource.of_domain ("Lunebar"), EQ, "core");
-    assert_cmpstr (LogSource.of_domain ("Lunebar-network"), EQ, "network");
-    assert_cmpstr (LogSource.of_domain ("Gtk"), EQ, "Gtk");
-    assert_cmpstr (LogSource.of_domain (null), EQ, "-");
-    assert_false (LogSource.is_lunebar ("LunebarX"));
-    assert_false (LogSource.is_lunebar (null));
+    assert_cmpstr (LogDomain.for_source ("core"), EQ, "Lunebar");
+    assert_cmpstr (LogDomain.for_source ("network"), EQ, "Lunebar-network");
+    assert_cmpstr (LogDomain.label ("Lunebar"), EQ, "core");
+    assert_cmpstr (LogDomain.label ("Lunebar-network"), EQ, "network");
+    assert_cmpstr (LogDomain.label ("Gtk"), EQ, "Gtk");
+    assert_cmpstr (LogDomain.label (null), EQ, "-");
+    assert_false (LogDomain.is_lunebar ("LunebarX"));
+    assert_false (LogDomain.is_lunebar (null));
 }
 
 void test_filter_threshold () {
@@ -105,6 +105,26 @@ void test_with_carries_the_failure () {
     assert_true (logged_level == LogLevelFlags.LEVEL_INFO);
 }
 
+void test_bound_source () {
+    var log = Lunebar.Log.source ("network");
+    log.warn ("%d access points gone", 3);
+    assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
+    assert_true (logged.has_prefix ("MESSAGE=3 access points gone\nGLIB_DOMAIN=Lunebar-network\n"
+                                    + "LUNEBAR_SOURCE=network\nCODE_FILE=log.vala\nCODE_LINE="));
+    log.debug ("polled");
+    assert_true (logged_level == LogLevelFlags.LEVEL_DEBUG);
+    log.info ("connected");
+    assert_true (logged_level == LogLevelFlags.LEVEL_INFO);
+    log.error ("broken");
+    assert_true (logged_level == LogLevelFlags.LEVEL_CRITICAL);
+
+    log.with (new FileError.NOENT ("no such file")).warn ("can't read %s", "state.json");
+    assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
+    assert_true (logged.has_prefix ("MESSAGE=can't read state.json: no such file\n"
+                                    + "GLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n"));
+    assert_true ("\nLUNEBAR_ERROR_DOMAIN=g-file-error-quark\n" in logged);
+}
+
 // Below the filter's level, nothing is formatted or sent to the writer.
 void test_filtered_levels_skip_the_writer () {
     Lunebar.Log.filter = new LogFilter (LogLevel.INFO, null);
@@ -113,6 +133,11 @@ void test_filtered_levels_skip_the_writer () {
     Lunebar.Log.debug ("network", "%s", "polled");
     assert_cmpstr (logged, EQ, "");
     assert_true (Lunebar.Log.enabled (LogLevel.INFO, "network"));
+    var log = Lunebar.Log.source ("network");
+    assert_false (log.enabled (LogLevel.DEBUG));
+    log.debug ("%s", "polled");
+    log.with (new FileError.NOENT ("no such file")).debug ("skipped");
+    assert_cmpstr (logged, EQ, "");
     Lunebar.Log.filter = null;
 }
 
@@ -134,6 +159,7 @@ int main (string[] args) {
     Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
     Test.add_func ("/log/call-site-strip", test_call_site_strip);
     Test.add_func ("/log/with-carries-the-failure", test_with_carries_the_failure);
+    Test.add_func ("/log/bound-source", test_bound_source);
     Test.add_func ("/log/filtered-levels-skip-the-writer", test_filtered_levels_skip_the_writer);
     Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
     return Test.run ();

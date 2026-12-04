@@ -12,7 +12,7 @@ namespace Lunebar {
         }
 
         public bool shows (LogLevel level, string? domain) {
-            if (level == LogLevel.DEBUG && !LogSource.is_lunebar (domain)) return debugged (domain);
+            if (level == LogLevel.DEBUG && !LogDomain.is_lunebar (domain)) return debugged (domain);
             return level >= threshold;
         }
 
@@ -80,7 +80,7 @@ namespace Lunebar {
             if (journal && GLib.Log.writer_journald (flags, fields) == LogWriterOutput.HANDLED) {
                 return LogWriterOutput.HANDLED;
             }
-            stderr.puts (LogLine.format (new DateTime.now_local (), level, LogSource.of_domain (entry.domain),
+            stderr.puts (LogLine.format (new DateTime.now_local (), level, LogDomain.label (entry.domain),
                                          entry.file, entry.line, entry.message));
             return LogWriterOutput.HANDLED;
         }

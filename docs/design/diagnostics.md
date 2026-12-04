@@ -84,7 +84,9 @@ per level (`Log.debug/info/warn/error(source, format, ...)`, formatted only when
 shown; `Log.enabled(level, source)` guards costly arguments; valac's `[Diagnostics]` supplies the
 call site's `file:line`; `Log.with(error).warn(source, format, ...)`, and likewise for each level,
 appends a caught `GLib.Error`'s message and logs its domain and code as
-`LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE`), and the JS `console` calls
+`LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE`; a service or backend holds
+`Log.source(name)`, bound to its source: `log.warn(format, ...)`, `log.with(e).warn(...)`), and the
+JS `console` calls
 `Log.console(level, source, widget, file, line, message)`, since only it knows the widget and the
 calling frame's `file:line`. It is in the typelib because JS has to reach it, but isn't documented
 or typed for config code; `console` is the API.

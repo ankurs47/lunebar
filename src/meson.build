@@ -14,6 +14,7 @@ lunebar_core = static_library(
   'core/bars.vala',
   'core/errors.vala',
   'core/log.vala',
+  'core/log_source.vala',
   'core/log_writer.vala',
   'core/output.vala',
   'core/outputs.vala',

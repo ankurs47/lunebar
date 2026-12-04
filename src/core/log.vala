@@ -82,6 +82,12 @@ namespace Lunebar {
             return new LogWith (failure);
         }
 
+        // A log bound to one source, held by a service or backend so its calls don't repeat it.
+        [GIR (visible = false)]
+        public static LogSource source (string name) {
+            return new LogSource (name);
+        }
+
         internal static void write (LogLevel level, string source, string format, va_list args, Error? failure) {
             string? file;
             int line;
@@ -101,7 +107,7 @@ namespace Lunebar {
         // message; a failure's domain and code become fields of their own.
         private static void emit (LogLevel level, string source, string? widget, string? file, int line,
                                   string message, Error? failure) {
-            var domain = LogSource.to_domain (source);
+            var domain = LogDomain.for_source (source);
             var line_text = line.to_string ();
             var error_domain = failure != null ? failure.domain.to_string () : "";
             var error_code = failure != null ? failure.code.to_string () : "";
@@ -177,8 +183,8 @@ namespace Lunebar {
     // is `network`. Other domains (`Gtk`, `Gjs`) are libraries.
     [GIR (visible = false)]
     [Compact]
-    public class LogSource {
-        public static string to_domain (string source) {
+    public class LogDomain {
+        public static string for_source (string source) {
             return source == "core" ? "Lunebar" : "Lunebar-" + source;
         }
 
@@ -187,7 +193,7 @@ namespace Lunebar {
         }
 
         // The name shown on a line: the source for Lunebar's domains, the domain for libraries.
-        public static string of_domain (string? domain) {
+        public static string label (string? domain) {
             if (domain == null) return "-";
             if (domain == "Lunebar") return "core";
             return is_lunebar (domain) ? domain.substring ("Lunebar-".length) : domain;
