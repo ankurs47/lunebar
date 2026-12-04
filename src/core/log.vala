@@ -1,0 +1,89 @@
+namespace Lunebar {
+    // Lunebar's log levels (diagnostics.md, "The log").
+    public enum LogLevel {
+        DEBUG,
+        INFO,
+        WARN,
+        ERROR;
+
+        // GLib's flag for the level; `error` is CRITICAL, since GLib's ERROR aborts.
+        [GIR (visible = false)]
+        public LogLevelFlags to_flags () {
+            switch (this) {
+                case DEBUG: return LogLevelFlags.LEVEL_DEBUG;
+                case INFO: return LogLevelFlags.LEVEL_INFO;
+                case WARN: return LogLevelFlags.LEVEL_WARNING;
+                default: return LogLevelFlags.LEVEL_CRITICAL;
+            }
+        }
+
+        // GLib's MESSAGE counts as `info`.
+        [GIR (visible = false)]
+        public static LogLevel from_flags (LogLevelFlags flags) {
+            if ((flags & (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL)) != 0) return ERROR;
+            if ((flags & LogLevelFlags.LEVEL_WARNING) != 0) return WARN;
+            if ((flags & LogLevelFlags.LEVEL_DEBUG) != 0) return DEBUG;
+            return INFO;
+        }
+
+        internal unichar letter () {
+            return "DIWE"[this];
+        }
+    }
+
+    // The one way Lunebar's messages reach the log, from Vala and from the JS console. Not
+    // documented for config code: `console` is the API.
+    public abstract class Log : Object {
+        // A message from `source` (`core`, `config`, a backend or a service), logged with the
+        // source as its GLib domain.
+        public static void write (LogLevel level, string source, string? widget, string? file, int line,
+                                  string message) {
+            var domain = LogSource.to_domain (source);
+            var line_text = line.to_string ();
+            GLib.LogField[] fields = {
+                field ("MESSAGE", message),
+                field ("GLIB_DOMAIN", domain),
+                field ("LUNEBAR_SOURCE", source),
+            };
+            if (widget != null) fields += field ("LUNEBAR_WIDGET", widget);
+            if (file != null) {
+                fields += field ("CODE_FILE", file);
+                fields += field ("CODE_LINE", line_text);
+            }
+            GLib.log_structured_array (level.to_flags (), fields);
+        }
+
+        // Routes every GLib message (Lunebar's, GTK's, GJS's) through `filter`; once per process.
+        [GIR (visible = false)]
+        public static void install (LogFilter filter) {
+            var writer = new LogWriter (filter);
+            GLib.Log.set_writer_func ((flags, fields) => writer.write (flags, fields));
+        }
+
+        private static GLib.LogField field (string key, string value) {
+            GLib.LogField f = { key, value, -1 };
+            return f;
+        }
+    }
+
+    // Lunebar's sources are GLib domains under `Lunebar`: `Lunebar` is `core`, `Lunebar-network`
+    // is `network`. Other domains (`Gtk`, `Gjs`) are libraries.
+    [GIR (visible = false)]
+    [Compact]
+    public class LogSource {
+        public static string to_domain (string source) {
+            return source == "core" ? "Lunebar" : "Lunebar-" + source;
+        }
+
+        public static bool is_lunebar (string? domain) {
+            return domain != null && (domain == "Lunebar" || domain.has_prefix ("Lunebar-"));
+        }
+
+        // The name shown on a line: the source for Lunebar's domains, the domain for libraries.
+        public static string of_domain (string? domain) {
+            if (domain == null) return "-";
+            if (domain == "Lunebar") return "core";
+            return is_lunebar (domain) ? domain.substring ("Lunebar-".length) : domain;
+        }
+    }
+}

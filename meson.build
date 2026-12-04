@@ -11,7 +11,9 @@ add_project_arguments('--fatal-warnings', '--enable-checking', language: 'vala')
 # Without a target, valac binds GLib's pre-2.70 API and flags its deprecated names.
 add_project_arguments('--target-glib=2.80', language: 'vala')
 add_project_arguments('-w', language: 'c')
-# Bindings Lunebar writes itself, for libraries that ship none (libgjs).
+# Lunebar's own messages log under the `Lunebar` domain, as source `core` (diagnostics.md).
+add_project_arguments('-DG_LOG_DOMAIN="Lunebar"', language: 'c')
+# Bindings Lunebar writes itself, for libraries that ship none (libgjs, libgirepository).
 add_project_arguments(
   '--vapidir',
   meson.project_source_root() / 'vapi',
@@ -26,7 +28,10 @@ deps = [
   dependency('gtk4-layer-shell-0'),
   dependency('libsoup-3.0'),
   dependency('gjs-1.0'),
+  dependency('girepository-2.0'),
 ]
+
+gnome = import('gnome')
 
 subdir('src')
 subdir('tests')

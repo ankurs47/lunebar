@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Everything the binary carries (architecture.md): paths mirror the source tree. Base CSS (#27)
+     and icons (#92) join when they exist. -->
+<gresources>
+  <gresource prefix="/dev/lunebar">
+    <file>Lunebar-1.0.typelib</file>
+    <file>js/lunebar/index.js</file>
+    <file>js/default/init.js</file>
+  </gresource>
+</gresources>

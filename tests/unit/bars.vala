@@ -126,7 +126,7 @@ void test_warns_once_when_nothing_matches () {
     var outputs = new FakeOutputs ();
     outputs.plug ("eDP-1", "BOE", "0x0BCA");
 
-    Test.expect_message (null, LogLevelFlags.LEVEL_WARNING, "*no bar matches*eDP-1 (BOE 0x0BCA)*");
+    Test.expect_message ("Lunebar", LogLevelFlags.LEVEL_WARNING, "*no bar matches*eDP-1 (BOE 0x0BCA)*");
     var bars = new Bars (outputs.model, new FakeBarFactory (), { spec ("main", "DP-*") });
     Test.assert_expected_messages ();
 

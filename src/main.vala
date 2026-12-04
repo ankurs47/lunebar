@@ -4,9 +4,18 @@ int main (string[] args) {
         print ("lunebar %s\n", Lunebar.VERSION);
         return 0;
     }
+    // The level comes from --log-level and the config once they exist (#32, #28).
+    var filter = new Lunebar.LogFilter (Lunebar.LogLevel.INFO, Environment.get_variable ("G_MESSAGES_DEBUG"));
+    Lunebar.Log.install (filter);
+    try {
+        Lunebar.ApiTypelib.register ();
+    } catch (Error e) {
+        critical ("can't load the API typelib: %s", e.message);
+        return 1;
+    }
     Gtk.init ();
     if (!GtkLayerShell.is_supported ()) {
-        printerr ("lunebar: the compositor doesn't support wlr-layer-shell\n");
+        critical ("the compositor doesn't support wlr-layer-shell");
         return 1;
     }
     // Until the JS runtime loads a config (#89): one placeholder top bar on every output.
