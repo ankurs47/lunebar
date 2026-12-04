@@ -6,7 +6,8 @@ import Lunebar from 'gi://Lunebar';
 import { a, ConfigError, is_plain_object } from './config.js';
 import { output_match } from './outputs.js';
 import { Owner } from './owner.js';
-import { box_host, fill, Mount } from './widgets/mount.js';
+import { module_host } from './widgets/group.js';
+import { fill, Mount } from './widgets/mount.js';
 import { Range } from './widgets/range.js';
 
 const POSITIONS = { top: Lunebar.BarPosition.TOP, bottom: Lunebar.BarPosition.BOTTOM };
@@ -125,7 +126,8 @@ function dispose_when_removed(widget, owner) {
 }
 
 /**
- * A `box.left` (or `.center`, `.right`) whose children get `.module` (theming.md).
+ * A `box.left` (or `.center`, `.right`) whose children get `.module`, groups' children in their
+ * place (theming.md).
  *
  * @param {string} side
  * @param {unknown[]} children
@@ -133,18 +135,7 @@ function dispose_when_removed(widget, owner) {
  */
 function section(side, children, mount) {
     const box = new Gtk.Box({ css_classes: [side] });
-    const host = box_host(box);
-    fill(
-        new Range({
-            place: (widget, after) => {
-                widget.add_css_class('module');
-                host.place(widget, after);
-            },
-            remove: host.remove,
-        }),
-        children,
-        mount,
-    );
+    fill(new Range(module_host(box)), children, mount);
     return box;
 }
 

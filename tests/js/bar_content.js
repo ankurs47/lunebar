@@ -61,6 +61,59 @@ test('dynamic children become modules when they appear', async () => {
     assert_eq(late.has_css_class('module'), true);
 });
 
+test('a group’s children are modules, and the group isn’t', () => {
+    const box = build({ left: [w.group(['a', w.label('b')], { spacing: 6, class: 'pill' }), 'c'] });
+    const [group, c] = children(box.start_widget);
+    assert_eq(group.has_css_class('group'), true);
+    assert_eq(group.has_css_class('pill'), true);
+    assert_eq(group.has_css_class('module'), false);
+    assert_eq(/** @type {Gtk.Box} */ (group).get_spacing(), 6);
+    assert_eq(children(group).map(text).join(), 'a,b');
+    assert_eq(
+        children(group).every((x) => x.has_css_class('module')),
+        true,
+    );
+    assert_eq(c.has_css_class('module'), true);
+});
+
+test('a group hides while none of its children is visible', async () => {
+    const a = state(true);
+    const b = state(false);
+    const items = state(['x']);
+    const box = build({
+        left: [
+            w.group([w.label('a', { visible: a }), w.label('b', { visible: b })]),
+            w.group([w.each(items, (i) => w.label(i))]),
+        ],
+    });
+    const [group, listed] = children(box.start_widget);
+    assert_eq(group.get_visible(), true);
+    a.set(false);
+    await settle();
+    assert_eq(group.get_visible(), false);
+    b.set(true);
+    await settle();
+    assert_eq(group.get_visible(), true);
+
+    assert_eq(listed.get_visible(), true);
+    items.set([]);
+    await settle();
+    assert_eq(listed.get_visible(), false);
+    items.set(['y']);
+    await settle();
+    assert_eq(listed.get_visible(), true);
+});
+
+test('a group’s visible prop hides it whatever its children', async () => {
+    const wanted = state(false);
+    const box = build({ left: [w.group(['a'], { visible: wanted })] });
+    const [group] = children(box.start_widget);
+    assert_eq(group.get_visible(), false);
+    wanted.set(true);
+    await settle();
+    assert_eq(group.get_visible(), true);
+});
+
 test('each output gets its own widgets, freed with the content', async () => {
     const [spec] = bar_specs({
         main: {
