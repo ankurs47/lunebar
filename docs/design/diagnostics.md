@@ -78,10 +78,12 @@ GJS's behaviour at `debug`. `console.error` logs only; it does not add to the er
 is for errors Lunebar catches, so a config doesn't fill it with things it already handles.
 
 **In Vala.** Built-in services and the core log through GLib's structured logging
-(`log_structured`) with the source as the domain (`Lunebar-network`). One internal function,
-`Lunebar.Log.write(level, source, widget, file, line, message)`, is what the JS `console` calls,
-so both reach the same writer and filter. It is in the typelib because JS has to reach it, but
-isn't documented or typed for config code; `console` is the API.
+(`log_structured`) with the source as the domain (`Lunebar-network`). One internal class,
+`Lunebar.Log`, is what both call, so both reach the same writer and filter: Vala uses one function
+per level (`Log.debug/info/warn/error(source, message)`), and the JS `console` calls
+`Log.console(level, source, widget, file, line, message)`, since only it knows the widget and the
+calling frame's `file:line`. It is in the typelib because JS has to reach it, but isn't documented
+or typed for config code; `console` is the API.
 
 ## The error widget
 

@@ -52,12 +52,46 @@ void test_line_format () {
                    "10:42:07.381 I network connected\n");
 }
 
+// What the process's log writer last received: the level and the fields as `KEY=value` lines.
+LogLevelFlags logged_level;
+string logged;
+
+LogWriterOutput capture (LogLevelFlags flags, GLib.LogField[] fields) {
+    logged_level = flags;
+    logged = "";
+    foreach (unowned var f in fields) logged += "%s=%s\n".printf (f.key, (string) f.value);
+    return LogWriterOutput.HANDLED;
+}
+
+void test_levels_log_under_the_source () {
+    Lunebar.Log.debug ("network", "polled");
+    assert_true (logged_level == LogLevelFlags.LEVEL_DEBUG);
+    Lunebar.Log.error ("network", "broken");
+    assert_true (logged_level == LogLevelFlags.LEVEL_CRITICAL);
+    Lunebar.Log.warn ("network", "gone");
+    assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
+    assert_cmpstr (logged, EQ, "MESSAGE=gone\nGLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n");
+    Lunebar.Log.info ("core", "started");
+    assert_true (logged_level == LogLevelFlags.LEVEL_INFO);
+    assert_cmpstr (logged, EQ, "MESSAGE=started\nGLIB_DOMAIN=Lunebar\nLUNEBAR_SOURCE=core\n");
+}
+
+void test_console_carries_widget_and_frame () {
+    Lunebar.Log.console (LogLevel.WARN, "config", "clock", "init.js", 3, "late");
+    assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
+    assert_cmpstr (logged, EQ, "MESSAGE=late\nGLIB_DOMAIN=Lunebar-config\nLUNEBAR_SOURCE=config\n"
+                   + "LUNEBAR_WIDGET=clock\nCODE_FILE=init.js\nCODE_LINE=3\n");
+}
+
 int main (string[] args) {
     Test.init (ref args);
+    GLib.Log.set_writer_func (capture);
     Test.add_func ("/log/levels-from-glib", test_levels_from_glib);
     Test.add_func ("/log/sources-and-domains", test_sources_and_domains);
     Test.add_func ("/log/filter-threshold", test_filter_threshold);
     Test.add_func ("/log/filter-messages-debug", test_filter_messages_debug);
     Test.add_func ("/log/line-format", test_line_format);
+    Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
+    Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
     return Test.run ();
 }

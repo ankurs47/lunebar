@@ -32,12 +32,30 @@ namespace Lunebar {
     }
 
     // The one way Lunebar's messages reach the log, from Vala and from the JS console. Not
-    // documented for config code: `console` is the API.
+    // documented for config code: `console` is the API. A source is `core`, `config`, a backend or
+    // a service's name.
     public abstract class Log : Object {
-        // A message from `source` (`core`, `config`, a backend or a service), logged with the
-        // source as its GLib domain.
-        public static void write (LogLevel level, string source, string? widget, string? file, int line,
-                                  string message) {
+        public static void debug (string source, string message) {
+            console (LogLevel.DEBUG, source, null, null, 0, message);
+        }
+
+        public static void info (string source, string message) {
+            console (LogLevel.INFO, source, null, null, 0, message);
+        }
+
+        public static void warn (string source, string message) {
+            console (LogLevel.WARN, source, null, null, 0, message);
+        }
+
+        public static void error (string source, string message) {
+            console (LogLevel.ERROR, source, null, null, 0, message);
+        }
+
+        // For the JS `console`, which knows the widget's `name` and the calling frame's file and
+        // line; GLib would only see the console's own code. Logs with the source as the GLib
+        // domain, so the writer filters and shows it like any other message.
+        public static void console (LogLevel level, string source, string? widget, string? file, int line,
+                                    string message) {
             var domain = LogSource.to_domain (source);
             var line_text = line.to_string ();
             GLib.LogField[] fields = {
