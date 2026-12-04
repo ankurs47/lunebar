@@ -1,0 +1,83 @@
+// Prop descriptors: whether a prop may be reactive, and the check its values must pass
+// (config.md: values are checked for type, static ones when the blueprint is made and reactive ones
+// when they produce a value).
+import { Signal } from '../signal.js';
+
+/**
+ * @typedef {(value: unknown) => string | null} Check returns what was expected, or null when the
+ *   value passes
+ *
+ * @typedef {object} Prop
+ * @property {Check} check
+ * @property {boolean} reactive whether a signal or function is read for the value; otherwise a
+ *   function is the value itself (a handler)
+ */
+
+/**
+ * A prop that may be a value, a signal or a function re-run when what it reads changes.
+ *
+ * @param {Check} check
+ * @returns {Prop}
+ */
+export function value(check) {
+    return { check, reactive: true };
+}
+
+/**
+ * A prop read once: a name, or a handler.
+ *
+ * @param {Check} check
+ * @returns {Prop}
+ */
+export function fixed(check) {
+    return { check, reactive: false };
+}
+
+/** @type {Check} */
+export const any = () => null;
+
+/** @type {Check} */
+export const text = (v) =>
+    v == null || typeof v === 'string' || typeof v === 'number' ? null : 'a string';
+
+/** @type {Check} */
+export const number = (v) => (typeof v === 'number' ? null : 'a number');
+
+/** @type {Check} */
+export const boolean = (v) => (typeof v === 'boolean' ? null : 'true or false');
+
+/** @type {Check} */
+export const callback = (v) => (typeof v === 'function' ? null : 'a function');
+
+/** @type {Check} */
+export const name = (v) =>
+    typeof v === 'string' && /^[A-Za-z_][\w-]*$/.test(v)
+        ? null
+        : 'a name of letters, digits, _ and -';
+
+/** @type {Check} */
+export const classes = (v) =>
+    v == null ||
+    typeof v === 'string' ||
+    (Array.isArray(v) && v.every((c) => typeof c === 'string'))
+        ? null
+        : 'a class name or a list of them';
+
+/**
+ * @param {...string} choices
+ * @returns {Check}
+ */
+export function one_of(...choices) {
+    const expected = `one of ${choices.map((c) => `'${c}'`).join(', ')}`;
+    return (v) => (typeof v === 'string' && choices.includes(v) ? null : expected);
+}
+
+/**
+ * Whether a reactive prop's value has to be read: a signal, or a function.
+ *
+ * @param {unknown} v
+ * @returns {v is Signal | (() => unknown)}
+ */
+export function is_dynamic(v) {
+    return v instanceof Signal || typeof v === 'function';
+}

@@ -158,7 +158,7 @@ export function is_plain_object(value) {
  *
  * @param {unknown} value
  */
-function a(value) {
+export function a(value) {
     if (value === null) return 'null';
     if (Array.isArray(value)) return 'an array';
     const type = typeof value;

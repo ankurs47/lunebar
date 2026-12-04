@@ -1,6 +1,15 @@
 // The parts of libgjs Lunebar uses: one context, evaluating scripts and modules.
 [CCode (cheader_filename = "gjs/gjs.h")]
 namespace Gjs {
+    // SYSTEM_EXIT is a module calling `System.exit()`; the exit status comes back separately.
+    [CCode (cname = "GjsError", cprefix = "GJS_ERROR_")]
+    public errordomain Error {
+        FAILED,
+        SYSTEM_EXIT;
+        [CCode (cname = "gjs_error_quark")]
+        public static GLib.Quark quark ();
+    }
+
     [CCode (cname = "GjsContext", type_id = "gjs_context_get_type ()")]
     public class Context : GLib.Object {
         [CCode (cname = "gjs_context_new", has_construct_function = false)]

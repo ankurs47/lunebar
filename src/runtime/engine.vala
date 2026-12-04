@@ -29,12 +29,17 @@ namespace Lunebar {
         }
 
         // For `lunebar --test`: runs the JS test module `file` instead of boot.js, until it and its
-        // top-level awaits finish; returns its exit status. Once per engine.
+        // top-level awaits finish; returns its exit status, which `System.exit()` sets (77 skips a
+        // test that needs a display). Once per engine.
         public uint8 run_test (File file) throws Error {
-            uint8 code;
+            uint8 code = 0;
             open ();
             context.register_module (file.get_uri (), file.get_uri ());
-            context.eval_module (file.get_uri (), out code);
+            try {
+                context.eval_module (file.get_uri (), out code);
+            } catch (Gjs.Error.SYSTEM_EXIT e) {
+                return code;
+            }
             return code;
         }
 

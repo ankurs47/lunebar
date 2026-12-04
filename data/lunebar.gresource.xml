@@ -16,6 +16,21 @@
     <file>js/lunebar/source.js</file>
     <file>js/lunebar/task.js</file>
     <file>js/lunebar/time.js</file>
+    <file>js/lunebar/widgets/bind.js</file>
+    <file>js/lunebar/widgets/blueprint.js</file>
+    <file>js/lunebar/widgets/box.js</file>
+    <file>js/lunebar/widgets/branch.js</file>
+    <file>js/lunebar/widgets/button.js</file>
+    <file>js/lunebar/widgets/common.js</file>
+    <file>js/lunebar/widgets/each.js</file>
+    <file>js/lunebar/widgets/icon.js</file>
+    <file>js/lunebar/widgets/image.js</file>
+    <file>js/lunebar/widgets/index.js</file>
+    <file>js/lunebar/widgets/label.js</file>
+    <file>js/lunebar/widgets/mount.js</file>
+    <file>js/lunebar/widgets/props.js</file>
+    <file>js/lunebar/widgets/range.js</file>
+    <file>js/lunebar/widgets/site.js</file>
     <file>js/default/init.js</file>
   </gresource>
 </gresources>

@@ -41,7 +41,7 @@ component functions; see [Widget syntax](api.md#widget-syntax).
 | `w.revealer` | `GtkRevealer`. Container (one child): slides or fades the child in and out | `reveal`, `transition`, `duration`; one child | | v1 |
 | `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `orientation` | | v1 |
 | `w.label` | `GtkLabel`. Leaf: text | `text` or `markup`, `max_chars` (ellipsized), `wrap`, `xalign` | | v1 |
-| `w.icon` | `GtkImage`, or a `GtkLabel` for a glyph. Leaf: an icon | A `bar.icon` reference, `name` (theme icon, symbolic aware), `app_id` (app icon lookup with overrides), `glyph` (a Nerd Font codepoint), `fallback`. Resolution in [icons.md](icons.md) | | v1 |
+| `w.icon` | `GtkImage`, or a `GtkLabel` for a glyph. Leaf: an icon | `icon`: a `bar.icon` reference, a theme icon name (symbolic aware) or a `Gio.Icon` (`w.icon('printer-symbolic')`; not `name`, which every widget takes as its class), `app_id` (app icon lookup with overrides), `glyph` (a Nerd Font codepoint), `fallback`. Resolution in [icons.md](icons.md) | | v1 |
 | `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `src`: path, `file://`, `https://` (fetched async, cached) or a texture; `fit` (`contain`, `cover`). Clips the picture to its CSS `border-radius`, since GTK CSS has no `overflow` | | v1 |
 | `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `value`, `min`, `max`, `marks: { warn: 70, alarm: 90 }` (become `block.warn` etc. in CSS), `orientation` | | v1 |
 | `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `spinning` | | v1 |
@@ -72,7 +72,16 @@ Notes:
   notification's body replaced), `row` receives a plain item as a signal, which `w.each` updates
   whenever the item under that key changes: `row: n => w.label({ text: n.map(x => x.title) })`.
   A service's live item (a network, a sink) is passed as it is, since its fields are already
-  signals: `row: net => w.label({ text: net.ssid })` ([api.md](api.md#services-in-js)).
+  signals: `row: net => w.label({ text: net.ssid })` ([api.md](api.md#services-in-js)). A string
+  or number item is passed as it is too, and is its own key. Items with the same key are an error;
+  the first is kept. Rows are placed in the parent by a range that remembers its place among the
+  siblings (GTK has no placeholder nodes), so `w.each`, `w.show` and `w.match` work in any
+  container and nested in each other.
+- **Errors in options.** Making a blueprint checks its options: an unknown option or a static value
+  of the wrong type throws at the `w.*` call, with a suggestion for a misspelling. A signal or
+  function is checked on each value it produces; a bad one is logged at the `w.*` call and not
+  applied, so the widget keeps its last value. Component and branch functions must return
+  widgets at once: a Promise is an error.
 - **`w.list` is dropped.** With click-only dropdowns a list is `w.each` in a `w.column`, inside a
   `w.scroll` when it's long. `GtkListBox` would add selection and keyboard navigation that the bar
   can't use without keyboard focus.

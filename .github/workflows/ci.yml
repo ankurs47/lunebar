@@ -94,6 +94,8 @@ jobs:
       - run: meson setup builddir && meson compile -C builddir
       - name: Screencopy works
         run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
+      - name: JS tests that build GTK widgets
+        run: tools/bench/run.sh meson test -C builddir --suite gtk --print-errorlogs
       - name: Bars per output and hotplug
         run: tools/bench/run.sh tests/smoke/bars.sh builddir
       - name: No leak under hotplug churn
