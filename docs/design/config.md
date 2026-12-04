@@ -64,7 +64,7 @@ export default {
             right: [status, w.brightness(), w.battery({ dropdown: false })],
         },
     },
-    style: ['style.css'],                  // style.css does @import "colors.css" from matugen
+    theme: 'nord',                         // themes/nord/theme.css; style.css loads above it
     icons: { apps: { 'org.wezfurlong.wezterm': 'utilities-terminal' } },
     services: { audio: { max_volume: 150 } },
 };
@@ -78,8 +78,8 @@ Every key is optional; unknown keys are errors ([Validation](#validation-and-lun
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `bars` | `bar.default_config.bars` | Bars by name: `{ main: {...}, laptop: {...} }`. Below |
-| `style` | `[]` | CSS files, in order, after the base stylesheet. Paths are relative to the config folder; `~` expands. Each file, and each file it `@import`s, is watched and reloaded in place. They load above the base stylesheet and `gtk.css`, so they always win ([theming.md](theming.md#what-sits-under-lunebars-css)) |
-| `base_style` | `true` | `false` drops the shipped base stylesheet (the custom properties it defines, `--accent` and the rest, then come from the user's CSS) |
+| `theme` | `'default'` | The theme's name: `themes/<name>/theme.css` in the config folder, else a built-in theme. A theme sets only what it changes over the default palette. A string, or a signal or function of one, which switches the theme in place. The config folder's `style.css`, if it exists, loads above the theme without being named. Each file, and each file it `@import`s, is watched and reloaded in place ([theming.md](theming.md#themes)) |
+| `base_style` | `true` | `false` drops the shipped base stylesheet (the bar's structure and states); the palette stays |
 | `icons` | `{}` | `{ style, names, apps }`: SVG or Nerd Font glyph style for named icons, overrides and additions to `bar.icon`, and app icon overrides ([icons.md](icons.md#overrides-and-styles)) |
 | `icon_theme` | the system's | Icon theme for theme names and app icons; `bar.icon` names don't use it |
 | `services` | `{}` | Service options by service name, applied when each service starts ([services.md](services.md#options)) |
@@ -181,7 +181,7 @@ Modules in the config folder import each other with relative paths
 
 ```
 ~/.config/lunebar/
-├── init.js             // entry point: export default { bars, style }
+├── init.js             // entry point: export default { bars, theme }
 ├── bars.js             // layouts
 ├── widgets/
 │   ├── github.js       // one custom widget per file
@@ -193,8 +193,11 @@ Modules in the config folder import each other with relative paths
 ├── jsconfig.json       // written by lunebar init: editor type checking
 ├── types/              // written by lunebar init: lunebar.d.ts
 ├── icons/              // SVGs that override or add icons (icons.md)
-├── style.css           // @import "colors.css"; @import "widgets.css";
-└── widgets.css
+├── themes/
+│   └── nord/
+│       ├── theme.css   // @import "widgets.css"; :root { --accent: #88c0d0; ... }
+│       └── widgets.css
+└── style.css           // personal tweaks over the theme; @import "colors.css" from matugen
 ```
 
 ```js
@@ -215,7 +218,7 @@ import bars from './bars.js';
 
 const host = await try_import(`hosts/${hostname}.js`);  // null if the file doesn't exist
 
-export default merge({ bars, style: ['style.css'] }, host?.default);
+export default merge({ bars, theme: 'nord' }, host?.default);
 ```
 
 ```js

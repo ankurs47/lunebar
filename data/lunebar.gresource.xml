@@ -37,5 +37,6 @@
     <file>js/lunebar/widgets/site.js</file>
     <file>js/default/init.js</file>
     <file>data/style/base.css</file>
+    <file>data/themes/default/theme.css</file>
   </gresource>
 </gresources>

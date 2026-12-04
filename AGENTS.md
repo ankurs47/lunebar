@@ -56,16 +56,21 @@ Status: design phase, no code yet.
   entry point and may `import` other files. Styling is GTK CSS with the palette as CSS custom
   properties (matugen-friendly). Any loaded file changing restarts the bar.
 - Theming (#15, `docs/design/theming.md`): minimum GTK 4.20. GTK's built-in theme is pinned
-  (`GTK_THEME` dropped from the bar's environment, kept for children); the base stylesheet loads
-  at `USER + 1`, above `gtk.css`, and user CSS at `USER + 2`, so it always beats the base. The
+  (`GTK_THEME` dropped from the bar's environment, kept for children). Providers above `gtk.css`,
+  lowest first: the base stylesheet (structure and states, `USER + 1`; `base_style: false` drops
+  it), the built-in default theme's palette (`USER + 2`, under every theme), the theme
+  (`USER + 3`), the config folder's `style.css` (`USER + 4`, loaded when it exists, unnamed) and
+  `bar.css` (`USER + 5`). The config's `theme` key (default `'default'`, or a signal that swaps it in
+  place) names `themes/<name>/theme.css` in the config folder, else a built-in theme; a theme sets
+  only what it changes and pulls in its other files with `@import`. No `style` list. The
   palette is custom properties on `:root` (`--surface`, `--accent`, `--warning`, `--danger`, ...),
   not `@define-color`: they cascade, so a palette can be scoped to a bar or switched by a class.
   Lunebar sets each CSS provider's colour scheme from the portal, so `prefers-color-scheme` works.
   Lunebar's classes are snake_case (`.mic_muted`); values from outside keep their spelling
   (`.power-saver`). Children of sections and groups get `.module`; interactive widgets
   `.clickable`. No blur behind dropdowns yet (they are xdg_popups). Theme switching restarts
-  nothing: presets are classes on the bar from a signal; continuous values go through
-  `bar.css(() => text)` (a provider at `USER + 3`, re-applied when its signals change). Runtime picks
+  nothing: themes swap from a signal, presets within one are classes on the bar from a signal;
+  continuous values go through `bar.css(() => text)` (re-applied when its signals change). Runtime picks
   survive restarts through `bar.persist(key, init)` (v1; JSON in `$XDG_STATE_HOME/lunebar/`,
   writes coalesced).
 - Friendly custom code: users never touch libsoup, GIO, JSON parsers or GObject. Vala utility

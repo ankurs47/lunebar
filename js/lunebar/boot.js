@@ -4,8 +4,10 @@
 import Gio from 'gi://Gio';
 import Lunebar from 'gi://Lunebar';
 import { bar_specs } from './bars.js';
-import { ConfigError, style_options, validate } from './config.js';
+import { ConfigError, style_options, theme_name, validate } from './config.js';
+import { root } from './owner.js';
 import { display_name } from './report.js';
+import { bind } from './widgets/bind.js';
 
 const DEFAULT_CONFIG = 'resource:///dev/lunebar/js/default/init.js';
 // How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
@@ -17,7 +19,7 @@ const config_dir = Gio.File.new_for_path(runtime.config_dir);
 /**
  * @typedef {object} Configured
  * @property {Lunebar.BarSpec[]} specs
- * @property {string[]} style
+ * @property {unknown} theme a name, or a signal or function of one
  * @property {boolean} base_style
  */
 
@@ -118,10 +120,12 @@ function log_config_error(e) {
 }
 
 boot().then(
-    ({ uri, specs, style, base_style }) => {
+    ({ uri, specs, theme, base_style }) => {
         Lunebar.Log.console(Lunebar.LogLevel.INFO, 'config', null, null, 0, `running ${uri}`);
         runtime.config_uri = uri;
-        runtime.style = style;
+        // A signal's later names reach Styles through the runtime; a bad one is logged and the
+        // theme stays.
+        bind(root, theme, (name) => (runtime.theme = theme_name(name)), 'theme');
         runtime.base_style = base_style;
         runtime.place_bars(specs);
     },

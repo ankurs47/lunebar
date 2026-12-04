@@ -266,7 +266,7 @@ bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`);
 - A string loads once; a function is a computation that re-runs when the signals it reads change,
   and its result replaces the previous CSS in place (one reparse per flush, so a slider drag is at
   most one per frame).
-- Each call is its own style provider at `USER + 3`, above the user's `style` files
+- Each call is its own style provider at `USER + 5`, above the theme and `style.css`
   ([theming.md](theming.md#what-sits-under-lunebars-css)), applied to the whole display.
 - It belongs to the current owner and is removed when that owner is disposed. Called at the top
   level of a module, it lives as long as the process; called inside a dropdown, it goes when the

@@ -12,9 +12,10 @@ namespace Lunebar {
         // URI; null until one has.
         public string? config_uri { get; set; }
 
-        // The running config's `style` files, as it gives them (theming.md), and whether the base
-        // stylesheet goes under them (`base_style`); boot.js sets them before placing bars.
-        public string[] style { get; set; default = {}; }
+        // The running config's theme name (theming.md), set again when a theme signal changes, and
+        // whether the base stylesheet goes under it (`base_style`); boot.js sets them before
+        // placing bars.
+        public string theme { get; set; default = "default"; }
         public bool base_style { get; set; default = true; }
 
         // boot.js placed the config's bars (`placed_bars`).

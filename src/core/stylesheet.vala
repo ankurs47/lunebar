@@ -12,6 +12,8 @@ namespace Lunebar {
         public Gtk.InterfaceColorScheme color_scheme { get; set; default = Gtk.InterfaceColorScheme.DEFAULT; }
         // The last load had errors and an older provider is still in place.
         public bool stale { get; private set; }
+        // A missing file is no error: it applies nothing until it's created (`style.css`).
+        public bool optional { get; set; }
 
         private StyleTarget target;
         private Gtk.CssProvider? provider;
@@ -28,6 +30,10 @@ namespace Lunebar {
         // Parses the file and applies it if it parsed, or if nothing was applied before; returns
         // whether it parsed.
         public bool load () {
+            if (optional && !file.query_exists ()) {
+                unload ();
+                return true;
+            }
             var next = new Gtk.CssProvider ();
             next.prefers_color_scheme = color_scheme;
             var errors = new CssErrors (file);

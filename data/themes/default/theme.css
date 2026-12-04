@@ -1,0 +1,35 @@
+/* Lunebar's built-in default theme (docs/design/theming.md): the palette, Catppuccin Mocha, and
+   Latte under a light colour scheme (both MIT). It loads under every theme, so a theme of your
+   own sets only what it changes: `:root { --accent: #88c0d0; }` is a whole theme. */
+
+:root {
+  --surface: #1e1e2e;
+  --surface-sunken: #181825;
+  --surface-raised: #313244;
+  --text: #cdd6f4;
+  --text-dim: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #cba6f7;
+  --on-accent: #1e1e2e;
+  --success: #a6e3a1;
+  --info: #89b4fa;
+  --warning: #f9e2af;
+  --danger: #f38ba8;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface: #eff1f5;
+    --surface-sunken: #e6e9ef;
+    --surface-raised: #ccd0da;
+    --text: #4c4f69;
+    --text-dim: #6c6f85;
+    --text-muted: #9ca0b0;
+    --accent: #8839ef;
+    --on-accent: #eff1f5;
+    --success: #40a02b;
+    --info: #1e66f5;
+    --warning: #df8e1d;
+    --danger: #d20f39;
+  }
+}

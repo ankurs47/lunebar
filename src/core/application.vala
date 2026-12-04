@@ -53,7 +53,9 @@ namespace Lunebar {
         // Before the bars, so they first appear styled.
         private void load_styles (Runtime runtime) {
             var target = new DisplayStyles (Gdk.Display.get_default ());
-            styles = new Styles (target, File.new_for_path (runtime.config_dir), runtime.style, runtime.base_style);
+            styles = new Styles (target, File.new_for_path (runtime.config_dir), runtime.theme, runtime.base_style);
+            // A theme given as a signal changes at runtime.
+            runtime.bind_property ("theme", styles, "theme");
             Gtk.Settings.get_default ().bind_property ("gtk-interface-color-scheme", styles, "color-scheme",
                                                        BindingFlags.SYNC_CREATE);
         }

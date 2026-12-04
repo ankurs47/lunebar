@@ -195,6 +195,7 @@ js/                        Embedded under resource:///dev/lunebar/js/
 data/
   lunebar.gresource.xml    JS, base CSS, icons, the typelib
   style/                   base.css (theming.md)
+  themes/                  Built-in themes; default/theme.css is the palette under every theme
   icons/                   The curated MDI and Octicons SVGs (icons.md)
 protocols/                 Wayland protocol XML, vendored
 vapi/                      Bindings Lunebar writes (libgjs, girepository, the protocols)

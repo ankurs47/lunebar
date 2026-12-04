@@ -1,44 +1,14 @@
-/* Lunebar's base stylesheet (docs/design/theming.md). It loads above gtk.css and below the
-   config's own CSS, which always wins; `base_style: false` drops it, custom properties included.
-   Palettes set the colours below; everything else derives from them. */
+/* Lunebar's base stylesheet (docs/design/theming.md): the bar's structure and states, drawn in
+   the theme's palette (--surface, --accent, ...; themes/default/theme.css). It loads below the
+   theme and style.css, which always win; `base_style: false` drops it. */
 
-/* Catppuccin Mocha (MIT). */
+/* Shape and transparency, which a theme may override. */
 :root {
-  --surface: #1e1e2e;
-  --surface-sunken: #181825;
-  --surface-raised: #313244;
-  --text: #cdd6f4;
-  --text-dim: #a6adc8;
-  --text-muted: #6c7086;
-  --accent: #cba6f7;
-  --on-accent: #1e1e2e;
-  --success: #a6e3a1;
-  --info: #89b4fa;
-  --warning: #f9e2af;
-  --danger: #f38ba8;
   --radius-sm: 4px;
   --radius: 8px;
   --radius-lg: 12px;
   --bar-opacity: 0.9;
   --dropdown-opacity: 0.95;
-}
-
-/* Catppuccin Latte (MIT). */
-@media (prefers-color-scheme: light) {
-  :root {
-    --surface: #eff1f5;
-    --surface-sunken: #e6e9ef;
-    --surface-raised: #ccd0da;
-    --text: #4c4f69;
-    --text-dim: #6c6f85;
-    --text-muted: #9ca0b0;
-    --accent: #8839ef;
-    --on-accent: #eff1f5;
-    --success: #40a02b;
-    --info: #1e66f5;
-    --warning: #df8e1d;
-    --danger: #d20f39;
-  }
 }
 
 /* The bar */

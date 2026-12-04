@@ -98,6 +98,17 @@ namespace Lunebar.Testing {
         public string css (uint i) {
             return ((Gtk.CssProvider) providers[i]).to_string ();
         }
+
+        // The CSS of the one provider at priority `level`; "" if there is none.
+        public string css_at (uint level) {
+            string? found = null;
+            for (uint i = 0; i < providers.length; i++) {
+                if (priority (i) != level) continue;
+                assert_null (found);
+                found = css (i);
+            }
+            return found ?? "";
+        }
     }
 
     // A bar spec with placeholder content, optionally limited to outputs matching a connector glob.
