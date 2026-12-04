@@ -49,7 +49,7 @@ names every example uses. This page writes `bar.x` for the export `x`.
 | Concurrency | `await bar.all(f, g, ...)`, `await bar.race(f, g, ...)` | Run generator or async functions together in the current owner. `all` resolves with every result (the first error cancels the rest and rejects); `race` resolves with the first and cancels the others, for timeouts and fallbacks |
 | Network | `bar.http.request(url, opts)`, `bar.http.get/post/put/patch/delete(url, opts)`, `bar.ws(url, opts)` | [Network](#network) |
 | Processes and files | `await bar.exec(cmd, opts)`, `bar.spawn(cmd)`, `bar.process(cmd, opts)`, `bar.socket(path, opts)`, `bar.watch.file(path, opts)` | [Processes, sockets and files](#processes-sockets-and-files) |
-| D-Bus | `await bar.dbus.system/session.proxy(name, { path, iface })`, `p.prop(name)`, `await p.call(method, ...args)`, `p.on(signal, fn)`, `bus.watch_name(name)`, `bus.objects(name, path)` | [D-Bus](#d-bus) |
+| D-Bus | `await bar.dbus.system/session.proxy(name, { path, iface })`, `p.prop(name)`, `await p.call(method, ...args)`, `p.on(signal, fn)`, `bus.watch_name(name)`, `bus.objects(name, path, { pick })` | [D-Bus](#d-bus) |
 | Secrets | `await bar.secret(name)` | Keyring, then a file; never logged |
 | Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system`, `svc.brightness`, `svc.tray`; `bar.service(name, setup)` | [Services in JS](#services-in-js) and [services.md](services.md) |
 | Widgets | `w.row`, `w.label`, `w.button`, `w.each`, `w.show`, ... and the built-ins (`w.clock`, `w.volume`, ...) | [Widget syntax](#widget-syntax); primitives in [widgets.md](widgets.md) |
@@ -295,12 +295,14 @@ one).
 
 ## Network
 
-**HTTP.** `bar.http.request(url, { method, query, headers, body, json, timeout, check })`, and
-`bar.http.get(url, opts)` and the other verbs as shorthands. `json` sends a JSON body with its
-content type; `query` is an object of query parameters; `timeout` defaults to 10 s.
+**HTTP.** `bar.http.request(url, { method, query, headers, body, json, timeout, check, pick })`,
+and `bar.http.get(url, opts)` and the other verbs as shorthands. `json` sends a JSON body with its
+content type; `query` is an object of query parameters; `timeout` defaults to 10 s; `pick` reduces
+the body on the thread pool ([Reducing large results](#reducing-large-results)).
 
 - The response is `{ status, ok, headers, text, json }`. `json` parses on first access and throws
-  a clear error if the body isn't JSON.
+  a clear error if the body isn't JSON. With `pick`, `json` is the picked result and `text` is
+  absent.
 - **A non-2xx status rejects** with an `HttpError` carrying `status` and `response`, so a poll keeps
   its last value on a 500 or a 401 instead of showing an error page's JSON. `check: false` resolves
   with any status, as `fetch` does.
@@ -325,15 +327,49 @@ other callbacks may wait, as generators or `async` functions ([Reactivity](#reac
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { stdin, env, cwd, timeout, check })` | Runs a command to completion and resolves with `{ stdout, stderr, status }`. `cmd` is an array (no shell; `['sh', '-c', '...']` when one is wanted). A non-zero status rejects unless `check: false`; `timeout` defaults to 10 s |
+| `await bar.exec(cmd, { stdin, env, cwd, timeout, check, pick })` | Runs a command to completion and resolves with `{ stdout, stderr, status }`; with `pick`, `stdout` is parsed as JSON and reduced on the thread pool, and `json` holds the result. `cmd` is an array (no shell; `['sh', '-c', '...']` when one is wanted). A non-zero status rejects unless `check: false`; `timeout` defaults to 10 s |
 | `bar.spawn(cmd)` | Starts a program detached from the bar (an app launched from a click); never waited on, not stopped with its owner |
 | `bar.process(cmd, { env, on_line, on_exit, restart })` | A long-running child whose stdout arrives line by line. Returns `{ running, write(text), kill() }`, `running` a signal; killed with its owner. `restart: true` restarts it with backoff when it exits (`swaync-client --subscribe-waybar`) |
 | `bar.socket(path, { framing, on_open, on_message, on_close })` | A Unix socket client; `framing` is `'lines'` (default) or `'json'` (one JSON value per line). Returns `{ send, connected, close() }`; reconnects with backoff (a compositor's event socket) |
-| `bar.watch.file(path, { format })` | A signal of a file's contents, re-read when it changes: `format` is `'text'` (default), `'lines'` or `'json'`; `null` while the file doesn't exist |
+| `bar.watch.file(path, { format, pick })` | A signal of a file's contents, re-read when it changes: `format` is `'text'` (default), `'lines'` or `'json'`; `null` while the file doesn't exist. `pick` (with `'json'`) reduces each read on the thread pool |
 
 Streams are callbacks rather than signals of the last message: a signal would drop all but the last
 of several messages arriving in one flush, which is wrong for events. State built from them goes
 into a `bar.state`.
+
+### Reducing large results
+
+JS runs on the main thread only, so a large payload costs main-thread time to bring in even when JS
+shows a few fields of it: a 4.8 MB JSON response takes 25 ms to `JSON.parse`, more than a frame
+(unpacked field by field from a GVariant, the same data takes 6 s). `pick` moves that work to the
+thread pool. It's a [jq](https://jqlang.org) program, run through libjq on a worker: the worker
+parses the payload, runs the program and serializes its output, and the main thread parses only
+the small result.
+
+```js
+const notifs = bar.poll('2m', function* () {
+    const r = yield bar.http.get(GITHUB, {
+        headers: { Authorization: `Bearer ${yield bar.secret('gh_token')}` },
+        pick: '[.[] | { id, title: .subject.title, repo: .repository.name }]',
+    });
+    return r.json;   // a few KB, whatever the response's size
+});
+const disks = (await bar.exec(['lsblk', '-J'], { pick: '[.blockdevices[] | { name, size }]' })).json;
+```
+
+- Taken by `bar.http` (every verb), `bar.exec`, `bar.watch.file` with `format: 'json'`, and
+  `bus.objects`. Not by streams (`bar.ws`, `bar.process`, `bar.socket`): each message is small and
+  handled as it arrives.
+- The program must produce exactly one output, which becomes the result; none or several rejects
+  with an error suggesting `[...]` to collect a stream.
+- A program that doesn't compile is an error at the call's `file:line` with jq's message; one that
+  fails on a payload rejects the call, like a parse error, so a poll keeps its last value.
+- Use it for large payloads only. When JS needs most of the data, one `JSON.parse` on the main
+  thread is the fastest path; parsing on a worker and serializing again only pays off when it
+  shrinks the data.
+- Sources stay code: `pick` is one step inside a JS source, not a way to declare sources
+  ([services.md](services.md#custom-services-in-javascript), "Sources are code; reductions may be
+  declarative").
 
 ## D-Bus
 
@@ -349,7 +385,7 @@ object once, so calls convert JS values to the right D-Bus types without signatu
 | `await p.call(method, ...args)` | Calls a method; resolves with its result (a single value, or an array for several) |
 | `p.on(signal, fn)` | `fn(...args)` for each emission, until the owner is disposed |
 | `bus.watch_name(name)` | A signal: `true` while the name has an owner |
-| `bus.objects(name, path)` | A signal of an ObjectManager tree: `{ [path]: { [iface]: { prop: value } } }` |
+| `bus.objects(name, path, { pick })` | A signal of an ObjectManager tree: `{ [path]: { [iface]: { prop: value } } }`; `pick` reduces it on the thread pool ([Reducing large results](#reducing-large-results)) |
 
 ## Secrets
 

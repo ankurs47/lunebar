@@ -120,7 +120,9 @@ Status: design phase, no code yet.
   `lunebar msg services` lists feeds, running or not, and their subscribers. Every service has
   `available`.
   Options go under `services` in the config. Built-in widgets take a `source` to swap in another
-  service. No declarative sources (Vala-run specs with `jq`).
+  service. Sources are code, never Vala-run specs; but I/O calls (`http`, `exec`, `watch.file`,
+  `bus.objects`) take an optional `pick`, a jq program (libjq) run on the thread pool, so a large
+  payload reaches JS already reduced (#117, api.md "Reducing large results").
 - Window thumbnails are deferred past v1; the `window_capture` capability stays so they can be added
   later.
 - R11: every backend reports capabilities. Widgets check capabilities, never compositor names, and
