@@ -74,7 +74,7 @@ expect "$fourth" 30 30
 expect "$third" 30 30
 ok
 
-scenario="lunebar runs its placeholder bar"
+scenario="lunebar runs the default config's bar"
 start "$lunebar"
 y=0
 for _ in $(seq 50); do
@@ -84,6 +84,37 @@ for _ in $(seq 50); do
 done
 [ "$y" -gt 0 ] || fail "no bar on $third ($scenario)"
 expect "$fourth" "$y" "$y"
+ok
+
+scenario="lunebar places the config's bars, owned per output"
+config=$(mktemp -d)
+trap 'stop; rm -rf "$log" "$config"' EXIT
+mkdir "$config/lunebar"
+cat >"$config/lunebar/init.js" <<EOF
+import { on_cleanup } from 'lunebar';
+export default {
+    bars: {
+        main: {
+            height: 30,
+            center: [({ output }) => {
+                on_cleanup(() => console.log(\`cleanup \${output.connector}\`));
+                return output.connector;
+            }],
+        },
+        low: { output: '$fourth', position: 'bottom', height: 20 },
+    },
+};
+EOF
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$third" 30 30
+expect "$fourth" 30 50
+unplug "$fourth"
+for _ in $(seq 25); do
+    grep -q "cleanup $fourth" "$log" && break
+    sleep 0.2
+done
+grep -q "cleanup $fourth" "$log" || fail "the unplugged output's bar kept its owner ($scenario)"
+grep -q "cleanup $third" "$log" && fail "the other output's bar lost its owner ($scenario)"
 ok
 
 scenario="SIGTERM quits lunebar cleanly"

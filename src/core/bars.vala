@@ -57,6 +57,13 @@ namespace Lunebar {
             return found;
         }
 
+        // Takes every bar down and stops following outputs; at shutdown, while the JS that built
+        // the bars' content can still clean up.
+        public void discard_all () {
+            outputs.items_changed.disconnect (reconcile);
+            for (int i = placed.length - 1; i >= 0; i--) unplace (placed[i]);
+        }
+
         // Brings the bars in line with the outputs connected now.
         private void reconcile () {
             var connected = connected_outputs ();

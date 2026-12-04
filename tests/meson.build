@@ -44,7 +44,7 @@ endforeach
 
 # JS tests: modules in js/ run by the real binary's hidden --test entry, so they exercise the
 # embedded JS layer as shipped. They need no display.
-foreach name : ['signals', 'tasks', 'sources', 'async', 'blueprints', 'pick']
+foreach name : ['signals', 'tasks', 'sources', 'async', 'blueprints', 'pick', 'bars']
   test(
     'js-' + name,
     lunebar,
@@ -54,7 +54,7 @@ foreach name : ['signals', 'tasks', 'sources', 'async', 'blueprints', 'pick']
 endforeach
 
 # JS tests that build GTK widgets: they skip without a display, and CI runs them in headless Sway.
-foreach name : ['widgets']
+foreach name : ['widgets', 'bar_content']
   test(
     'js-' + name,
     lunebar,

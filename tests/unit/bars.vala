@@ -80,6 +80,19 @@ void test_all_outputs_gone () {
     assert_cmpstrv (names (bars.on (c)), { "main" });
 }
 
+void test_discard_all_takes_every_bar_down_for_good () {
+    var outputs = new FakeOutputs ({ "DP-1", "DP-2" });
+    var factory = new FakeBarFactory ();
+    var bars = new Bars (outputs.model, factory, { spec ("top"), spec ("low") });
+    assert_cmpuint (factory.live (), CompareOperator.EQ, 4);
+
+    bars.discard_all ();
+    assert_cmpuint (bars.length, CompareOperator.EQ, 0);
+    assert_cmpuint (factory.live (), CompareOperator.EQ, 0);
+    outputs.plug ("DP-3");
+    assert_cmpuint (bars.length, CompareOperator.EQ, 0);
+}
+
 void test_closed_bar_is_rebuilt_while_output_stays () {
     var outputs = new FakeOutputs ();
     var a = outputs.plug ("DP-1");
@@ -186,5 +199,6 @@ int main (string[] args) {
     Test.add_func ("/bars/no-outputs-no-warning", test_no_outputs_no_warning);
     Test.add_func ("/bars/freed-with-pending-rebuild", test_bars_freed_with_manager);
     Test.add_func ("/bars/freed-with-live-bars", test_freed_with_live_bars);
+    Test.add_func ("/bars/discard-all", test_discard_all_takes_every_bar_down_for_good);
     return Test.run ();
 }

@@ -104,7 +104,10 @@ namespace Lunebar {
             return true;
         }
 
+        // Unparents the content first: its owner (bars.js) goes then, at once, rather than when
+        // JS lets go of the widgets, perhaps during a GC that can't call back into JS.
         public void discard () {
+            child = null;
             destroy ();
         }
     }

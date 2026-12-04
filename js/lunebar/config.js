@@ -1,5 +1,8 @@
 // The config's shape (config.md) and its validation.
 
+/** An error in the config, reported as `file: message` with no stack. */
+export class ConfigError extends Error {}
+
 /**
  * One bar (config.md, "Bars"). Widget and output types come with #25 and #21's JS side.
  *
