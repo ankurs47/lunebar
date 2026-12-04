@@ -4,20 +4,28 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly on main: catches breakage from new runner images and packages with no commit, and runs
+  # the longer leak check.
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Per event too, so a nightly run doesn't displace a queued push run on main.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-env:
-  # Ubuntu 24.04 has no gtk4-layer-shell package; 26.04 does.
-  APT_BUILD_DEPS: meson valac pkg-config libgtk-4-dev libgtk4-layer-shell-dev libgjs-dev libsoup-3.0-dev
+# Runners are ubuntu-26.04: 24.04 has no gtk4-layer-shell package. Package lists are in tools/ci/,
+# shared with tools/ci/local.sh, which runs these jobs in a matching container.
 
-# PRs run everything. Pushes to main only build and test, which catches PRs that pass alone but
-# break together.
+# What runs when:
+#   PRs: everything.
+#   Pushes to main: everything but lint (already checked on the PR); catches PRs that pass alone
+#   but break together.
+#   Nightly and manual: like main, with the hotplug leak check run five times as long.
 jobs:
   build:
     name: Build and test (Meson, valac)
@@ -25,16 +33,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends $APT_BUILD_DEPS
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-build.txt
       - run: meson setup builddir
       # valac runs with --fatal-warnings (meson.build), so this is also the Vala lint.
       - run: meson compile -C builddir
       - run: meson test -C builddir --print-errorlogs
 
+  sanitizers:
+    name: Unit tests with ASan, UBSan and leak checks
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-build.txt
+      - run: meson setup build-asan -Db_sanitize=address,undefined -Db_lundef=false
+      - run: meson compile -C build-asan
+      - run: meson test -C build-asan --suite unit --print-errorlogs
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+
   lint:
-    name: JS, shell and text (pre-commit)
+    name: Vala, Meson, JS, shell and text (pre-commit)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
@@ -54,18 +77,24 @@ jobs:
 
   smoke:
     name: Smoke tests (headless Sway)
-    # Add pushes to main once this runs the bar.
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install Sway and grim
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends sway grim
-      # Placeholder until phase 1 has a bar to run: proves headless Sway starts and screencopy works.
-      - name: Start headless Sway and take a screenshot
+      - name: Install build dependencies and Sway
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-build.txt tools/ci/apt-smoke.txt
+      - run: meson setup builddir && meson compile -C builddir
+      - name: Screencopy works
         run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
+      - name: Bars per output and hotplug
+        run: tools/bench/run.sh tests/smoke/bars.sh builddir
+      - name: No leak under hotplug churn
+        run: tools/bench/run.sh tests/perf/churn.sh builddir "$CYCLES"
+        env:
+          CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
+      - name: Startup, memory and CPU budget
+        run: tools/bench/run.sh tests/perf/budget.sh builddir
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -76,7 +105,7 @@ jobs:
   ok:
     name: CI ok
     if: always()
-    needs: [build, lint, smoke]
+    needs: [build, sanitizers, lint, smoke]
     runs-on: ubuntu-26.04
     steps:
       - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" = false ]'

@@ -163,7 +163,10 @@ an install path and a version to keep in step; nothing outside the binary loads 
 **`public` is the JS API.** Only `public` symbols reach the GIR, and so JS and the `.d.ts`
 ([config.md](config.md#javascript-not-typescript-editor-support)). Everything else is `internal`: compositor backends,
 Wayland protocol bindings, the IPC server, the watchdog, CSS provider layers. Making a class public
-is an API decision, reviewed as one.
+is an API decision, reviewed as one. `main.vala` and the tests are compiled apart from
+`lunebar-core` and see only its public symbols, so what they need beyond the API is `public` with
+`[GIR (visible = false)]`: valac then marks it `introspectable="0"`, and neither GJS nor the
+`.d.ts` show it (the bar manager, `Bars`, is the first).
 
 ```
 meson.build
@@ -194,8 +197,11 @@ protocols/                 Wayland protocol XML, vendored
 vapi/                      Bindings Lunebar writes (libgjs, girepository, the protocols)
 tests/
   unit/                    Vala tests (GLib.Test), one executable per area
+  support/                 Fakes and helpers every unit test links (lunebar-testing)
   js/                      JS tests, run by the test runner below
-  smoke/                   Shell scripts run inside headless Sway (tools/bench/run.sh)
+  smoke/                   Shell scripts run inside headless Sway (tools/bench/run.sh), their
+                           helpers (lib.sh) and bar-host, which runs bars from argument specs
+  perf/                    Leak and budget scripts, also inside headless Sway
 types/                     Generated .d.ts, checked in (#95)
 ```
 
@@ -221,6 +227,21 @@ whatever the compositor. Behind it, an internal abstract class `Backend` fills t
 through properties (the GJS rule in [language.md](language.md)); the JS layer freezes it into
 `bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs. Backends are internal and
 written in Vala only, so no JS ever implements a vfunc Lunebar calls.
+
+**Components are `Gtk.Widget`s.** There is no Vala `Component` interface. Each primitive is one
+GTK widget, and `Gtk.Widget` already carries what components share: CSS classes, name,
+visibility, tooltip, sensitivity, packing and event controllers; GTK renders them. A bar is a
+`Gtk.ApplicationWindow`, also a widget, so its classes work like any widget's. Placement isn't
+shared (a bar has a layer, anchors and an exclusive zone; a widget has a parent), so an interface
+over both would be empty or half unimplementable. The two things that are shared live elsewhere:
+
+- **Common props** ([widgets.md](widgets.md): `name`, `class`, `id`, `visible`, `tooltip`, `on_*`,
+  `dropdown`) are applied by one JS function that takes any `Gtk.Widget` and binds the reactive
+  ones under the mount's owner. Every primitive uses it, and so do the bar's own options.
+- **Building per mount** ([api.md](api.md#widget-syntax)): a blueprint is built into widgets with a
+  `Mount` context (output, bar, owner). Today `BarSpec` builds its content from a `BarContent`
+  delegate that takes only the `Output`; with the JS runtime (#89) that delegate takes a `Mount`
+  instead. This is a wider signature, not a class hierarchy.
 
 **Service base class.** Built-in services derive from `Lunebar.Service`, which carries the
 lifecycle in [services.md](services.md#lifecycle) once:
@@ -256,6 +277,16 @@ through the utilities that use it; config code doesn't schedule pool work itself
 | D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session` | `meson test`, CI build job |
 | JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run by `lunebar` with a hidden `--test <file>` entry that boots the runtime without bars | `meson test`; GTK-free tests need no display |
 | Whole bar | Shell scripts in `tests/smoke/`: start the bar, check the layer surface's exclusive zone through Sway IPC, hotplug outputs (`swaymsg create_output`, `output ... unplug`), reload, then `grim` screenshots (#61) | CI smoke job on headless Sway |
+| Memory safety and leaks | The unit suite built with ASan, UBSan and LeakSanitizer (`-Db_sanitize=address,undefined`); unit tests also check with a `WeakRef` that objects are freed | CI sanitizers job |
+| Leaks in the running bar | `tests/perf/churn.sh`: plug and unplug an output 60 times after a warm-up; fails if PSS grows more than 2 MiB | CI smoke job |
+| Performance | `tests/perf/budget.sh`: startup to the exclusive zone, idle PSS and CPU against fixed budgets, as tripwires for gross regressions | CI smoke job |
+
+**Fakes live in `tests/support/`.** Every seam Lunebar introduces (an interface Vala code calls
+through, such as `BarFactory` and `BarHandle`, later backends and daemon proxies) gets its fake
+there, built into the `lunebar-testing` library with the shared helpers (`Testing.add` for tests
+that throw, `flush`, `wait_until`), so a new unit test starts from ready-made pieces instead of its
+own stubs. Code that needs a display or a compositor is reached through such a seam, so the logic
+behind it is unit tested and only the thin GTK side is left to the smoke tests.
 
 The test entry runs inside the real binary, so tests exercise the embedded resources and typelib
 exactly as shipped.

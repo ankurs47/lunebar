@@ -1,0 +1,41 @@
+name: Install apt packages (cached)
+description: >
+  Installs the packages listed in files (one per line, # comments) with apt, keeping the
+  downloaded .deb files in the Actions cache so later runs skip the downloads (and slow mirrors).
+  apt still installs them normally, maintainer scripts included. The cache is per package list and
+  refreshes monthly; apt fetches anything newer. tools/ci/local.sh reads the same files.
+
+inputs:
+  lists:
+    description: Space-separated paths of package list files, e.g. tools/ci/apt-build.txt
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: packages
+      shell: bash
+      env:
+        LISTS: ${{ inputs.lists }}
+      run: |
+        # shellcheck disable=SC2086 # a list of paths, split on purpose
+        names=$(sed 's/#.*//' $LISTS | xargs)
+        echo "names=$names" >>"$GITHUB_OUTPUT"
+        echo "month=$(date +%Y-%m)" >>"$GITHUB_OUTPUT"
+        echo "key=$(tr ' ' '\n' <<<"$names" | sort -u | sha256sum | cut -c1-16)" >>"$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ~/apt-archives
+        key: apt-${{ runner.os }}-${{ steps.packages.outputs.key }}-${{ steps.packages.outputs.month }}
+        restore-keys: apt-${{ runner.os }}-${{ steps.packages.outputs.key }}-
+    - shell: bash
+      env:
+        PACKAGES: ${{ steps.packages.outputs.names }}
+      run: |
+        mkdir -p ~/apt-archives/partial
+        sudo apt-get update -qq
+        # shellcheck disable=SC2086 # a list of names, split on purpose
+        sudo apt-get install -yqq --no-install-recommends \
+          -o Dir::Cache::Archives="$HOME/apt-archives" $PACKAGES
+        sudo chown -R "$USER" ~/apt-archives
+        rm -f ~/apt-archives/lock

@@ -1,7 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # The workflows and the local composite actions they use (actions/cache in apt-install).
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     groups:

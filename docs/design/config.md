@@ -107,7 +107,7 @@ an array can't express without indices. The name is also a CSS class on the bar'
 | `height` | content's | Thickness in pixels. Unset, the bar takes its content's natural height, so CSS (`min-height`, padding) decides |
 | `layer` | `'top'` | Layer-shell layer: `'background'`, `'bottom'`, `'top'`, `'overlay'` |
 | `exclusive` | `true` | Reserves its space so windows don't cover it; `false` floats over them |
-| `margin` | `0` | Gap between the bar and the output's edges: a number, or `{ top, right, bottom, left }`. This is the layer surface's margin; CSS can't move a surface |
+| `margin` | `0` | Gap between the bar and the output's edges: a number, or `{ top, right, bottom, left }`. This is the layer surface's margin; CSS can't move a surface. An exclusive bar reserves both vertical margins, so windows keep the same gap from the bar (`height: 30, margin: 4` reserves 38 px) |
 | `namespace` | `'lunebar'` | Layer-shell namespace, for compositor rules (`layerrule = blur, lunebar` on Hyprland) |
 | `class` | none | Extra CSS classes on the bar's window, besides `bar` and its name: a string, a list, or a signal of either (a theme switcher, [theming.md](theming.md#hot-reload-and-theme-switching)) |
 | `hide_on_fullscreen` | `false` | Hides the bar while a fullscreen window is on its output (#52). Needs `caps.fullscreen` |

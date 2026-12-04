@@ -158,13 +158,16 @@ Status: design phase, no code yet.
 - Source layout (#87, `docs/design/architecture.md`, "Source layout and internals"): all Vala in
   namespace `Lunebar`, built as a static `lunebar-core` linked into the one executable with
   `--export-dynamic`; the GIR names no shared library, so GJS finds symbols in the binary. `public`
-  is the JS API, everything else `internal`. Folders: `src/{core,runtime,api,services,compositor,
+  is the JS API, everything else `internal`; what `main.vala` or tests need beyond the API is
+  `public` with `[GIR (visible = false)]`. Folders: `src/{core,runtime,api,services,compositor,
   wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
   `tests/{unit,js,smoke}`, `types/`. `svc.compositor` is one public `Compositor` filled by an
   internal `Backend` (`async start()` returns `Caps`, a GObject of booleans); chosen by
   `LUNEBAR_BACKEND`, then Hyprland/Niri/Sway env vars, else generic. Services derive from
   `Lunebar.Service` (feeds, linger, `feed_of`, holds, coalescing `Setter`, an options GObject).
-  `Lunebar.Pool.run()` is the one thread pool. Tests: `GLib.Test` units, replayed compositor IPC,
+  `Lunebar.Pool.run()` is the one thread pool. No `Component` interface: components (bars
+  included) are `Gtk.Widget`s, common props are applied by one JS function, and blueprints are
+  built with a `Mount` context (output, bar, owner). Tests: `GLib.Test` units, replayed compositor IPC,
   python-dbusmock, JS tests through a hidden `lunebar --test`, smoke scripts on headless Sway.
 - Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
@@ -208,19 +211,58 @@ Status: design phase, no code yet.
   libpulse for audio, own compositor IPC clients, wayland-client for the generic backend. The full
   table is in `docs/design/architecture.md`.
 
+## Code structure
+
+- **One purpose per class and per function**, stated in a one-line comment when the name alone
+  doesn't say it. A class that needs "and" to describe it is two classes; a function with several
+  steps is a short list of calls to functions named after the steps (`Bars.reconcile`).
+- **Small:** functions fit on a screen, about 25 lines at most; files hold one main type and its
+  helpers. Split before adding to something long.
+- **Names say what, not how:** verbs for functions (`place_matching_specs`,
+  `warn_once_if_nothing_matches`), nouns for types (`BarSpec`, `Outputs`). No `Manager`, `Helper`,
+  `Utils`, `do_`/`handle_` prefixes, or abbreviations beyond the domain's own (`dbus`, `ipc`).
+  Booleans read as facts (`exclusive`, `discarded`).
+- **Testable by construction:** logic never reaches for globals (`Gdk.Display.get_default ()`,
+  singletons, the clock) itself; it is given them, or an interface standing in for them
+  (`BarFactory`, `BarHandle`), and only the thin outer layer (`Application`) wires the real ones.
+  Every such interface gets its fake in `tests/support/`.
+- **Pure where possible:** decisions (what to place, what matches) in functions of their inputs;
+  side effects (windows, sockets, files) at the edges, behind a seam.
+- **Every change comes with tests:** unit tests for logic, a headless Sway scenario for what only a
+  compositor shows. A bug fix starts with a failing test.
+- **No reference cycles:** signal handlers that outlive a call are methods, not closures capturing
+  `this`; deferred callbacks hold a `WeakRef`; tests check with a `WeakRef` that objects are freed.
+
 ## Workflow
 
 - Never push to `main`. Work on a branch, push it, and open a PR with `gh pr create`. A pre-push hook
   enforces this locally (GitHub can't, while the repo is private on the Free plan).
 - CI (`.github/workflows/ci.yml`) runs on `ubuntu-26.04` runners (24.04 lacks gtk4-layer-shell), not
-  containers: Meson build and test (valac with `--fatal-warnings`, which is also the Vala lint), the
-  pre-commit hooks, and a headless Sway smoke job. PRs run all of it; pushes to `main` only build
-  and test. `CI ok` is the one check to require once branch protection is possible.
+  containers: Meson build and test (valac with `--fatal-warnings`), the unit suite under ASan,
+  UBSan and LeakSanitizer, the pre-commit hooks, and a headless Sway job for smoke and perf
+  scripts. PRs run all of it; pushes to `main` skip the pre-commit hooks; a nightly
+  schedule (and manual dispatch) runs like `main`, with a 300-cycle hotplug leak check. `CI ok` is the one check
+  to require once branch protection is possible. Jobs install apt packages through
+  `.github/actions/apt-install`, which caches the downloaded `.deb`s (per package list, refreshed
+  monthly); pre-commit's environments are cached by config hash.
+- Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
+  in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
+  take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
+  (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires).
+- Local CI: run `tools/ci/local.sh` before pushing anything that touches the build, tests or CI.
+  It runs CI's jobs (`build unit sanitizers smoke perf`, or a subset as arguments) on the working
+  tree in a podman container like the runner (`tools/ci/Containerfile`: Ubuntu 26.04, CI's
+  packages, no GPU, no session services), so runner-only failures show up locally; `--ref <rev>`
+  tests a commit instead. Package lists live in `tools/ci/apt-*.txt`, read by both CI and the
+  container: add a dependency there, never inline in the workflow.
 - Build: `meson setup builddir` once, then `meson compile -C builddir && meson test -C builddir`.
   Bindings for libraries without a `.vapi` (libgjs) live in `vapi/`.
-- Hooks: `pre-commit install` once per clone. They run Biome (JS and JSON; settings in
-  `biome.json`, which excludes `spikes/` and `docs/`), shellcheck, typos and the usual text checks,
-  and refuse pushes to `main`.
+- Hooks: `pre-commit install` once per clone. They run vala-lint (`vala-lint.conf`; a container
+  pinned by digest, so docker or podman is needed), `meson format` (`meson.format`; fix with
+  `meson format -c meson.format -i -r .`), Biome (JS and JSON; settings in `biome.json`, which
+  excludes `spikes/` and `docs/`), shellcheck (`.shellcheckrc`), typos and the usual text checks,
+  and refuse pushes to `main`. There is no Vala formatter: uncrustify, which vala-language-server
+  uses, mangles lambdas.
 
 ## Tools
 

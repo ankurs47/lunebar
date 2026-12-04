@@ -8,8 +8,18 @@ env -u WAYLAND_DISPLAY -u SWAYSOCK sway -c "$S/sway.conf" >"$S/sway.log" 2>&1 &
 SP=$!
 for _ in $(seq 50); do sleep 0.2; new=$(comm -13 <(echo "$before") <(sockets) | head -1); [ -n "$new" ] && break; done
 [ -z "$new" ] && { echo "sway failed"; tail -5 "$S/sway.log"; kill "$SP"; exit 1; }
-SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "sway-ipc.*.$SP.sock" | head -1)
+# The Wayland socket comes before Sway answers IPC: wait for its IPC socket and a reply, so the
+# command never races Sway's startup (on CI runners swaymsg got no reply in the first seconds).
+ready=
+for _ in $(seq 50); do
+  SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name "sway-ipc.*.$SP.sock" | head -1)
+  if [ -n "$SWAYSOCK" ] && SWAYSOCK=$SWAYSOCK swaymsg -t get_version >/dev/null 2>&1; then ready=1; break; fi
+  sleep 0.2
+done
+[ -z "$ready" ] && { echo "sway IPC not ready"; tail -5 "$S/sway.log"; kill "$SP"; exit 1; }
 export WAYLAND_DISPLAY=$new XDG_CURRENT_DESKTOP=sway SWAYSOCK
 echo "headless sway on $new"
-"$@"
+rc=0
+"$@" || rc=$?
 kill "$SP"; wait "$SP" 2>/dev/null
+exit "$rc"

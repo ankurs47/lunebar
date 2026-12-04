@@ -1,0 +1,4 @@
+# meson format settings. Format: meson format -c meson.format -i -r .
+# (without -c, meson format ignores this file). The pre-commit hook checks with -q.
+indent_by = '  '
+max_line_length = 100
