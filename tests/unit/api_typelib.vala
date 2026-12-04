@@ -4,7 +4,7 @@ using Lunebar.Testing;
 const string RESOURCES = "resource:///dev/lunebar/";
 
 // One context for the process: GJS can't load GTK into a second one (AGENTS.md).
-Gjs.Context context;
+Gjs.Context? context;
 
 void test_resources_carry_the_js () throws Error {
     foreach (var path in new string[] { "js/lunebar/index.js", "js/default/init.js" }) {
@@ -44,5 +44,8 @@ int main (string[] args) {
     add ("/api-typelib/resources-carry-the-js", test_resources_carry_the_js);
     add ("/api-typelib/gjs-reaches-the-binary", test_gjs_reaches_the_binary);
     add ("/api-typelib/resource-modules-import", test_resource_modules_import);
-    return Test.run ();
+    var status = Test.run ();
+    // Disposed before exit so LeakSanitizer sees mozjs's memory freed.
+    context = null;
+    return status;
 }
