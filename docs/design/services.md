@@ -538,6 +538,10 @@ JS-implemented interface functions as garbage ([language.md](language.md)).
 that grows with state, so the rule for push services is to **filter at the source**: subscribe to
 the entities, topics or events the service shows, never the whole stream.
 
-**No declarative sources.** A spec Vala runs on its own (a URL, `jq` to pick fields) would keep
-payloads out of JS, but it's less flexible than code, GJS is fast enough, and protocols like Home
-Assistant's need imperative code anyway.
+**Sources are code; reductions may be declarative.** A whole source as a spec Vala runs on its own
+(a URL, `jq` to pick fields) is rejected: it's less flexible than code, GJS is fast enough for
+small payloads, and protocols like Home Assistant's need imperative code anyway. Large payloads are
+different: a 4.8 MB JSON response takes 25 ms of main thread to `JSON.parse` (more than a frame),
+and JS usually shows a few fields of it. So I/O calls take an optional `pick`, a jq program run on
+the thread pool that reduces the result before it reaches JS, inside an otherwise ordinary JS
+source ([api.md](api.md#reducing-large-results), #117).
