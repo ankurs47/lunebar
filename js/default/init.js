@@ -4,6 +4,7 @@
 export default {
     bars: {
         main: {
+            height: 30,
             center: [({ output }) => output.connector],
         },
     },

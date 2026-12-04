@@ -92,6 +92,28 @@ export function validate(config) {
 }
 
 /**
+ * The config's `style` and `base_style` with their defaults. Throws a ConfigError for a bad value.
+ *
+ * @param {Config} config validated by `validate`
+ * @returns {{ style: string[], base_style: boolean }}
+ */
+export function style_options(config) {
+    const style = config.style ?? [];
+    if (!Array.isArray(style)) {
+        throw new ConfigError(`style: expected a list of CSS file names, got ${a(style)}`);
+    }
+    const bad = style.findIndex((s) => typeof s !== 'string' || s === '');
+    if (bad >= 0) {
+        throw new ConfigError(`style[${bad}]: expected a CSS file name, got ${a(style[bad])}`);
+    }
+    const base_style = config.base_style ?? true;
+    if (typeof base_style !== 'boolean') {
+        throw new ConfigError(`base_style: expected true or false, got ${a(base_style)}`);
+    }
+    return { style, base_style };
+}
+
+/**
  * @param {Record<string, unknown>} object
  * @param {string[]} known
  * @param {string} prefix the path to `object`, ending in a dot

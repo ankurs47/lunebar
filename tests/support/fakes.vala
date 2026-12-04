@@ -74,6 +74,32 @@ namespace Lunebar.Testing {
         }
     }
 
+    // A display's style providers, in the order they were added, with their priorities.
+    public class FakeStyleTarget : Object, StyleTarget {
+        public GenericArray<Gtk.StyleProvider> providers { get; default = new GenericArray<Gtk.StyleProvider> (); }
+        private HashTable<Gtk.StyleProvider, uint> priorities = new HashTable<Gtk.StyleProvider, uint> (null, null);
+
+        public void add (Gtk.StyleProvider provider, uint priority) {
+            providers.add (provider);
+            priorities[provider] = priority;
+        }
+
+        public void remove (Gtk.StyleProvider provider) {
+            assert_true (providers.remove (provider));
+            priorities.remove (provider);
+        }
+
+        // The priority of the provider at `i`.
+        public uint priority (uint i) {
+            return priorities[providers[i]];
+        }
+
+        // The CSS of the provider at `i`, as GTK prints it back.
+        public string css (uint i) {
+            return ((Gtk.CssProvider) providers[i]).to_string ();
+        }
+    }
+
     // A bar spec with placeholder content, optionally limited to outputs matching a connector glob.
     public BarSpec spec (string name, string glob = "*") {
         var s = new BarSpec (name, (o) => new Gtk.Label (null));

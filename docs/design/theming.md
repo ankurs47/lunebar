@@ -135,7 +135,7 @@ and classes keep GTK's spelling (`scale trough highlight`, `popover.background`)
 
 ```text
 window.bar.<bar name>[.blur][.<class>…]
-└── centerbox
+└── box                                      (a GtkCenterBox, whose node is `box`)
     ├── box.left
     ├── box.center
     └── box.right
@@ -184,8 +184,10 @@ translucent where the compositor blurs and readable where it doesn't. Dropdown c
 
 ## Base stylesheet sketch
 
-Embedded as `resource:///…/base.css`. The full file is written in phase 1 against the CI
-screenshot tests; this is its shape.
+Embedded as `resource:///dev/lunebar/data/style/base.css` (`data/style/base.css`); this is its
+shape. It sets no `min-height` on the bar: GTK never sizes a window below its CSS minimum, which
+would override a bar's `height`, so a bar without one takes its content's height and the default
+config sets `height: 30`.
 
 ```css
 :root {
@@ -206,7 +208,7 @@ window.bar {
   font-variant-numeric: tabular-nums;
 }
 window.bar.blur { --bar-opacity: 0.7; }
-window.bar > centerbox { padding: 0 6px; min-height: 30px; }
+window.bar > box { padding: 0 6px; }
 window.bar box.left, window.bar box.center, window.bar box.right, box.group { border-spacing: 4px; }
 
 .module { padding: 0 8px; border-radius: var(--radius); transition: background-color 150ms; }
@@ -236,7 +238,8 @@ switch:checked { background: var(--accent); }
 ## Hot reload and theme switching
 
 CSS reloads in place ([architecture.md](architecture.md)): the file goes into a new provider, which
-replaces the old one only if it parsed. GTK doesn't report which files an `@import` pulled in, so
+replaces the old one only if it parsed. At startup there is nothing to keep, so a file applies with
+its errors, each logged at its file and line. GTK doesn't report which files an `@import` pulled in, so
 Lunebar reads the `@import` lines itself to watch the imported files too; matugen rewriting
 `colors.css` restyles the bar at once.
 

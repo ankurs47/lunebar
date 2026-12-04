@@ -53,7 +53,8 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
             smoke)
                 step smoke
                 tools/bench/run.sh meson test -C builddir --suite gtk --print-errorlogs || { sway_log; exit 1; }
-                tools/bench/run.sh tests/smoke/bars.sh builddir || { sway_log; exit 1; } ;;
+                tools/bench/run.sh tests/smoke/bars.sh builddir || { sway_log; exit 1; }
+                tools/bench/run.sh tests/smoke/styles.sh builddir || { sway_log; exit 1; } ;;
             perf)
                 step perf
                 tools/bench/run.sh tests/perf/churn.sh builddir "$CYCLES" || { sway_log; exit 1; }

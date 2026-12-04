@@ -1,0 +1,213 @@
+/* Lunebar's base stylesheet (docs/design/theming.md). It loads above gtk.css and below the
+   config's own CSS, which always wins; `base_style: false` drops it, custom properties included.
+   Palettes set the colours below; everything else derives from them. */
+
+/* Catppuccin Mocha (MIT). */
+:root {
+  --surface: #1e1e2e;
+  --surface-sunken: #181825;
+  --surface-raised: #313244;
+  --text: #cdd6f4;
+  --text-dim: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #cba6f7;
+  --on-accent: #1e1e2e;
+  --success: #a6e3a1;
+  --info: #89b4fa;
+  --warning: #f9e2af;
+  --danger: #f38ba8;
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --bar-opacity: 0.9;
+  --dropdown-opacity: 0.95;
+}
+
+/* Catppuccin Latte (MIT). */
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface: #eff1f5;
+    --surface-sunken: #e6e9ef;
+    --surface-raised: #ccd0da;
+    --text: #4c4f69;
+    --text-dim: #6c6f85;
+    --text-muted: #9ca0b0;
+    --accent: #8839ef;
+    --on-accent: #eff1f5;
+    --success: #40a02b;
+    --info: #1e66f5;
+    --warning: #df8e1d;
+    --danger: #d20f39;
+  }
+}
+
+/* The bar */
+
+window.bar {
+  background: alpha(var(--surface), var(--bar-opacity));
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+window.bar.blur {
+  --bar-opacity: 0.7;
+}
+
+window.bar > box {
+  padding: 0 6px;
+}
+
+window.bar box.left,
+window.bar box.center,
+window.bar box.right,
+box.group {
+  border-spacing: 4px;
+}
+
+.module {
+  padding: 0 8px;
+  border-radius: var(--radius);
+  transition: background-color 150ms;
+}
+
+.module.clickable:hover,
+.module.open {
+  background: var(--surface-raised);
+}
+
+/* The bar's buttons draw as part of their module, not as GTK buttons. */
+window.bar button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: inherit;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+/* The state vocabulary */
+
+.warning {
+  color: var(--warning);
+}
+
+.critical,
+.urgent,
+.error {
+  color: var(--danger);
+}
+
+.muted,
+.off,
+.empty {
+  color: var(--text-muted);
+}
+
+.charging {
+  color: var(--success);
+}
+
+.workspaces button {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+}
+
+.workspaces button.active,
+.workspaces button.focused {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Dropdowns */
+
+popover.dropdown > contents {
+  background: alpha(var(--surface), var(--dropdown-opacity));
+  color: var(--text);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  animation: dropdown_in 150ms ease-out;
+}
+
+popover.dropdown > arrow {
+  background: alpha(var(--surface), var(--dropdown-opacity));
+}
+
+@keyframes dropdown_in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Tooltips are surfaces of their own, outside window.bar. */
+tooltip {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+/* Primitives that GTK's theme draws in its own accent */
+
+scale trough,
+levelbar trough {
+  background: var(--surface-sunken);
+}
+
+scale trough highlight,
+levelbar block.filled,
+progressbar progress {
+  background: var(--accent);
+}
+
+scale slider {
+  background: var(--text);
+}
+
+switch {
+  background: var(--surface-sunken);
+}
+
+switch:checked {
+  background: var(--accent);
+}
+
+switch slider {
+  background: var(--text);
+}
+
+checkbutton check:checked,
+checkbutton radio:checked {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+calendar {
+  background: none;
+  color: var(--text);
+}
+
+calendar > grid > label.today {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-sm);
+}
+
+calendar > grid > label.other-month {
+  color: var(--text-muted);
+}
+
+spinner {
+  color: var(--accent);
+}
+
+separator {
+  background: alpha(var(--text), 0.15);
+}
+
+*:focus-visible {
+  outline-color: alpha(var(--accent), 0.6);
+}

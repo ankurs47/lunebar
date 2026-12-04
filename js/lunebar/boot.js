@@ -4,7 +4,7 @@
 import Gio from 'gi://Gio';
 import Lunebar from 'gi://Lunebar';
 import { bar_specs } from './bars.js';
-import { ConfigError, validate } from './config.js';
+import { ConfigError, style_options, validate } from './config.js';
 import { display_name } from './report.js';
 
 const DEFAULT_CONFIG = 'resource:///dev/lunebar/js/default/init.js';
@@ -15,17 +15,25 @@ const runtime = Lunebar.Runtime.get_default();
 const config_dir = Gio.File.new_for_path(runtime.config_dir);
 
 /**
- * The bars of the config at `uri`, ready for Vala; the default config's when it has no `bars`.
+ * @typedef {object} Configured
+ * @property {Lunebar.BarSpec[]} specs
+ * @property {string[]} style
+ * @property {boolean} base_style
+ */
+
+/**
+ * The bars and styles of the config at `uri`, ready for Vala; the default config's bars when it
+ * has no `bars`.
  *
  * @param {string} uri
- * @returns {Promise<Lunebar.BarSpec[]>}
+ * @returns {Promise<Configured>}
  */
 async function configure(uri) {
     const name = display_name(uri);
     const config = await load_config(uri, name);
     const bars = config.bars ?? (await import(DEFAULT_CONFIG)).default.bars;
     try {
-        return bar_specs(bars);
+        return { ...style_options(config), specs: bar_specs(bars) };
     } catch (e) {
         if (!(e instanceof ConfigError)) throw e;
         throw new ConfigError(
@@ -53,17 +61,17 @@ async function load_config(uri, name) {
     return config;
 }
 
-/** @returns {Promise<{ uri: string, specs: Lunebar.BarSpec[] }>} the config that runs */
+/** @returns {Promise<Configured & { uri: string }>} the config that runs */
 async function boot() {
     const user = config_dir.get_child('init.js');
     if (user.query_exists(null)) {
         try {
-            return { uri: user.get_uri(), specs: await configure(user.get_uri()) };
+            return { uri: user.get_uri(), ...(await configure(user.get_uri())) };
         } catch (e) {
             log_config_error(e);
         }
     }
-    return { uri: DEFAULT_CONFIG, specs: await configure(DEFAULT_CONFIG) };
+    return { uri: DEFAULT_CONFIG, ...(await configure(DEFAULT_CONFIG)) };
 }
 
 /**
@@ -110,9 +118,11 @@ function log_config_error(e) {
 }
 
 boot().then(
-    ({ uri, specs }) => {
+    ({ uri, specs, style, base_style }) => {
         Lunebar.Log.console(Lunebar.LogLevel.INFO, 'config', null, null, 0, `running ${uri}`);
         runtime.config_uri = uri;
+        runtime.style = style;
+        runtime.base_style = base_style;
         runtime.place_bars(specs);
     },
     (e) => {

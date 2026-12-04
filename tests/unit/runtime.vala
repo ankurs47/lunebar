@@ -201,6 +201,25 @@ void test_bad_bar_values_fall_back_with_their_paths () throws Error {
     assert_cmpstr (placed (runtime), EQ, "main");
 }
 
+void test_the_configs_style_is_passed_on () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { style: ['style.css', '~/x.css'], base_style: false };");
+    Runtime runtime;
+    assert_cmpstr (load (config, out runtime), EQ, user_config (config));
+    assert_cmpstrv (runtime.style, { "style.css", "~/x.css" });
+    assert_false (runtime.base_style);
+}
+
+void test_bad_style_falls_back () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { style: ['a.css', 3], base_style: 'no' };");
+    Runtime runtime;
+    assert_cmpstr (load (config, out runtime), EQ, DEFAULT_CONFIG);
+    assert_logged ("init.js: style[1]: expected a CSS file name, got a number");
+    assert_cmpuint (runtime.style.length, EQ, 0);
+    assert_true (runtime.base_style);
+}
+
 int main (string[] args) {
     Test.init (ref args);
     logs = new LogCapture ();
@@ -223,5 +242,7 @@ int main (string[] args) {
     add_isolated ("/runtime/the-configs-bars-are-placed", test_the_configs_bars_are_placed);
     add_isolated ("/runtime/without-bars-a-config-gets-the-defaults", test_without_bars_a_config_gets_the_defaults);
     add_isolated ("/runtime/bad-bar-values-fall-back-with-their-paths", test_bad_bar_values_fall_back_with_their_paths);
+    add_isolated ("/runtime/the-configs-style-is-passed-on", test_the_configs_style_is_passed_on);
+    add_isolated ("/runtime/bad-style-falls-back", test_bad_style_falls_back);
     return Test.run ();
 }
