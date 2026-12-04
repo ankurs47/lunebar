@@ -11,6 +11,19 @@ changed value updates only the properties that read it. Nothing is rebuilt or di
 scroll position and typed text survive updates. Built-in widgets are written against the same API,
 so custom widgets can do anything a built-in can.
 
+**Principle: as little boilerplate as possible.** Writing JS for Lunebar should be easy and free of
+friction; every API added later (`poll`, `http`, `ws`, `exec`, `dbus`, `service`, ...) is judged
+by how short and plain the common case reads. In practice:
+
+- The common case is one call with defaults: `poll({ every: '2m', fn })`, `http.get(url)`; options
+  only for what differs. No setup objects, builders, registration or lifecycle code to write.
+- Plain values in and out: strings, numbers, plain objects, arrays, Promises and signals. Never a
+  GObject, GVariant, `GLib.Bytes` or callback-with-`finish` pair; the JS layer converts.
+- Cleanup is automatic through the owner: nothing the user starts needs a matching stop.
+- Named exports, imported where used; no ceremony lines (`const { ... } = bar`) in config files.
+- When a design choice trades API surface against user code, prefer the shorter user code, and
+  write the example first: if it needs a comment to explain the boilerplate, the API is wrong.
+
 **Names are `snake_case` throughout** (`on_click`, `max_chars`, `bar.on_cleanup`), matching the
 GObject API underneath: service properties and methods reach JS through introspection as
 `snake_case`, and a camelCase JS layer would leave config code mixing both styles in one

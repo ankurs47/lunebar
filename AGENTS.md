@@ -73,6 +73,11 @@ Status: design phase, no code yet.
   JS layer embedded in the binary turns them into the `bar.*` API (`bar.http`, `bar.ws`, `bar.poll`,
   `bar.state`, `bar.service`). Custom services are plain JS objects of reactive signals, and Vala
   services are wrapped into the same shape, so built-in JS widgets read both alike.
+- As little boilerplate as possible (`docs/design/api.md`, "Principle"): every JS API, now and
+  later (`poll`, `http`, `exec`, `service`, ...), makes the common case one short call with
+  defaults, takes and returns plain values (strings, objects, Promises, signals; never GObjects or
+  GVariants), cleans up through its owner, and is designed example first: prefer shorter user code
+  over a smaller API.
 - Companion programs cover the rest of the Quickshell config: hyprlock, hypridle, hyprpolkitagent,
   swaync, cliphist + fuzzel, swayosd. swayosd is bound to media keys in the compositor; the bar never
   calls it and sets volume/brightness directly. Lunebar ships a swaync-backed bell widget and example
