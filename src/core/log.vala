@@ -76,37 +76,13 @@ namespace Lunebar {
             if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list (), null);
         }
 
-        // The same, for a caught `GLib.Error`: the message ends with the error's, and its domain
-        // and code are logged as fields.
+        // The level functions again, for a caught `GLib.Error`: `Log.with (e).warn (...)`.
         [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void debug_error (string source, Error failure, string format, ...) {
-            if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list (), failure);
+        public static LogWith @with (Error failure) {
+            return new LogWith (failure);
         }
 
-        [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void info_error (string source, Error failure, string format, ...) {
-            if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list (), failure);
-        }
-
-        [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void warn_error (string source, Error failure, string format, ...) {
-            if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list (), failure);
-        }
-
-        [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void error_error (string source, Error failure, string format, ...) {
-            if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list (), failure);
-        }
-
-        private static void write (LogLevel level, string source, string format, va_list args, Error? failure) {
+        internal static void write (LogLevel level, string source, string format, va_list args, Error? failure) {
             string? file;
             int line;
             var message = CallSite.strip (format, out file, out line).vprintf (args);
@@ -157,6 +133,43 @@ namespace Lunebar {
         private static GLib.LogField field (string key, string value) {
             GLib.LogField f = { key, value, -1 };
             return f;
+        }
+    }
+
+    // A caught error waiting for its level: the message ends with the error's, and its domain
+    // and code are logged as fields of their own.
+    [GIR (visible = false)]
+    [Compact (opaque = true)]
+    public class LogWith {
+        // Used at once, while the caller still holds the error, so it isn't copied.
+        private unowned Error failure;
+
+        internal LogWith (Error failure) {
+            this.failure = failure;
+        }
+
+        [Diagnostics]
+        [PrintfFormat]
+        public void debug (string source, string format, ...) {
+            if (Log.enabled (LogLevel.DEBUG, source)) Log.write (LogLevel.DEBUG, source, format, va_list (), failure);
+        }
+
+        [Diagnostics]
+        [PrintfFormat]
+        public void info (string source, string format, ...) {
+            if (Log.enabled (LogLevel.INFO, source)) Log.write (LogLevel.INFO, source, format, va_list (), failure);
+        }
+
+        [Diagnostics]
+        [PrintfFormat]
+        public void warn (string source, string format, ...) {
+            if (Log.enabled (LogLevel.WARN, source)) Log.write (LogLevel.WARN, source, format, va_list (), failure);
+        }
+
+        [Diagnostics]
+        [PrintfFormat]
+        public void error (string source, string format, ...) {
+            if (Log.enabled (LogLevel.ERROR, source)) Log.write (LogLevel.ERROR, source, format, va_list (), failure);
         }
     }
 
