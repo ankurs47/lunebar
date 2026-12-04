@@ -12,7 +12,7 @@ namespace Lunebar {
         }
 
         public bool shows (LogLevel level, string? domain) {
-            if (level == LogLevel.DEBUG && !LogDomain.is_lunebar (domain)) return debugged (domain);
+            if (level == LogLevel.DEBUG && !Log.is_lunebar (domain)) return debugged (domain);
             return level >= threshold;
         }
 

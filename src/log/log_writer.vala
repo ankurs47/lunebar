@@ -24,25 +24,34 @@ namespace Lunebar {
 
     // GLib's writer for the process: structured entries to journald when stderr is the journal,
     // else short lines on stderr.
-    internal class LogWriter {
+    [GIR (visible = false)]
+    public class LogWriter {
         private LogFilter filter;
         private bool journal;
 
-        public LogWriter (LogFilter filter) {
+        internal LogWriter (LogFilter filter) {
             this.filter = filter;
             journal = GLib.Log.writer_is_journald (stderr.fileno ());
         }
 
-        public LogWriterOutput write (LogLevelFlags flags, GLib.LogField[] fields) {
+        internal LogWriterOutput write (LogLevelFlags flags, GLib.LogField[] fields) {
             var entry = new LogEntry (fields);
             var level = LogLevel.from_flags (flags);
             if (!filter.shows (level, entry.domain)) return LogWriterOutput.HANDLED;
             if (journal && GLib.Log.writer_journald (flags, fields) == LogWriterOutput.HANDLED) {
                 return LogWriterOutput.HANDLED;
             }
-            stderr.puts (LogLine.format (new DateTime.now_local (), level, LogDomain.label (entry.domain),
-                                         entry.file, entry.line, entry.message));
+            stderr.puts (format_line (new DateTime.now_local (), level, Log.label (entry.domain), entry.file,
+                                      entry.line, entry.message));
             return LogWriterOutput.HANDLED;
+        }
+
+        // A message as shown on a terminal: `10:42:07.381 W config  widgets/github.js:12: text`.
+        public static string format_line (DateTime time, LogLevel level, string source, string? file, int line,
+                                          string message) {
+            var at = file != null ? "%s:%d: ".printf (file, line) : "";
+            return "%s.%03d %s %-7s %s%s\n".printf (time.format ("%H:%M:%S"), time.get_microsecond () / 1000,
+                                                    level.letter ().to_string (), source, at, message);
         }
     }
 }

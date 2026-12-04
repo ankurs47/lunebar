@@ -11,8 +11,8 @@ add_project_arguments('--fatal-warnings', '--enable-checking', language: 'vala')
 # Without a target, valac binds GLib's pre-2.70 API and flags its deprecated names.
 add_project_arguments('--target-glib=2.80', language: 'vala')
 add_project_arguments('-w', language: 'c')
-# Lunebar's own messages log under the `Lunebar` domain, as source `core` (diagnostics.md).
-add_project_arguments('-DG_LOG_DOMAIN="Lunebar"', language: 'c')
+# What valac's generated C logs itself (a failed precondition) is source `core` (diagnostics.md).
+add_project_arguments('-DG_LOG_DOMAIN="Lunebar-core"', language: 'c')
 # Bindings Lunebar writes itself, for libraries that ship none (libgjs, libgirepository).
 add_project_arguments(
   '--vapidir',

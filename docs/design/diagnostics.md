@@ -78,7 +78,8 @@ GJS's behaviour at `debug`. `console.error` logs only; it does not add to the er
 is for errors Lunebar catches, so a config doesn't fill it with things it already handles.
 
 **In Vala.** Built-in services and the core log through GLib's structured logging
-(`log_structured`) with the source as the domain (`Lunebar-network`). One internal class,
+(`log_structured`) with the source as the domain (`Lunebar-network`, `Lunebar-core`; any other
+domain is a library). One internal class,
 `Lunebar.Log`, is what both call, so both reach the same writer and filter.
 
 - Vala logs through a logger bound to its source: each service or backend holds

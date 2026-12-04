@@ -45,7 +45,7 @@ namespace Lunebar.Testing {
                 if (f.key == "GLIB_DOMAIN") domain = value;
                 m.fields += "%s=%s\n".printf (f.key, value);
             }
-            if (!LogDomain.is_lunebar (domain)) return GLib.Log.writer_default (flags, fields);
+            if (!Lunebar.Log.is_lunebar (domain)) return GLib.Log.writer_default (flags, fields);
             messages.add (m);
             return LogWriterOutput.HANDLED;
         }

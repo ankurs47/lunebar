@@ -1,8 +1,24 @@
 namespace Lunebar {
     // The one way Lunebar's messages reach the log, from Vala and from the JS console. Not
     // documented for config code: `console` is the API. A source is `core`, `config`, a backend or
-    // a service's name.
+    // a service's name; it logs under the GLib domain `Lunebar-<source>`, so other domains (`Gtk`,
+    // `Gjs`) are libraries.
     public abstract class Log : Object {
+        [GIR (visible = false)]
+        public const string DOMAIN_PREFIX = "Lunebar-";
+
+        [GIR (visible = false)]
+        public static bool is_lunebar (string? domain) {
+            return domain != null && domain.has_prefix (DOMAIN_PREFIX);
+        }
+
+        // What a line shows for a domain: the source for Lunebar's, the domain for a library's.
+        [GIR (visible = false)]
+        public static string label (string? domain) {
+            if (domain == null) return "-";
+            return is_lunebar (domain) ? domain.substring (DOMAIN_PREFIX.length) : domain;
+        }
+
         // What the installed writer shows; null shows everything, as when nothing is installed.
         [GIR (visible = false)]
         public static LogFilter? filter;
@@ -36,7 +52,7 @@ namespace Lunebar {
         internal static void write (LogLevel level, string source, string format, va_list args, Error? failure) {
             string? file;
             int line;
-            var message = CallSite.strip (format, out file, out line).vprintf (args);
+            var message = strip_call_site (format, out file, out line).vprintf (args);
             if (failure != null) message += ": " + failure.message;
             emit (level, source, null, file, line, message, failure);
         }
@@ -52,7 +68,7 @@ namespace Lunebar {
         // message; a failure's domain and code become fields of their own.
         private static void emit (LogLevel level, string source, string? widget, string? file, int line,
                                   string message, Error? failure) {
-            var domain = LogDomain.for_source (source);
+            var domain = DOMAIN_PREFIX + source;
             var line_text = line.to_string ();
             var error_domain = failure != null ? failure.domain.to_string () : "";
             var error_code = failure != null ? failure.code.to_string () : "";
@@ -79,6 +95,21 @@ namespace Lunebar {
             Log.filter = filter;
             var writer = new LogWriter (filter);
             GLib.Log.set_writer_func ((flags, fields) => writer.write (flags, fields));
+        }
+
+        // The format without the `file:line: ` prefix valac's [Diagnostics] added, and the file and
+        // line it named; a format with no prefix comes back whole, with no file.
+        [GIR (visible = false)]
+        public static string strip_call_site (string format, out string? file, out int line) {
+            file = null;
+            line = 0;
+            var end = format.index_of (": ");
+            if (end < 0) return format;
+            var site = format.substring (0, end);
+            var colon = site.last_index_of_char (':');
+            if (colon < 0 || !int.try_parse (site.substring (colon + 1), out line)) return format;
+            file = site.substring (0, colon);
+            return format.substring (end + 2);
         }
 
         private static GLib.LogField field (string key, string value) {

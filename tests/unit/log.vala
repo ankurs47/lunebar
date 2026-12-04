@@ -12,24 +12,22 @@ void test_levels_from_glib () {
     assert_true (LogLevel.ERROR.to_flags () == LogLevelFlags.LEVEL_CRITICAL);
 }
 
-void test_sources_and_domains () {
-    assert_cmpstr (LogDomain.for_source ("core"), EQ, "Lunebar");
-    assert_cmpstr (LogDomain.for_source ("network"), EQ, "Lunebar-network");
-    assert_cmpstr (LogDomain.label ("Lunebar"), EQ, "core");
-    assert_cmpstr (LogDomain.label ("Lunebar-network"), EQ, "network");
-    assert_cmpstr (LogDomain.label ("Gtk"), EQ, "Gtk");
-    assert_cmpstr (LogDomain.label (null), EQ, "-");
-    assert_false (LogDomain.is_lunebar ("LunebarX"));
-    assert_false (LogDomain.is_lunebar (null));
+void test_domains () {
+    assert_cmpstr (Lunebar.Log.label ("Lunebar-core"), EQ, "core");
+    assert_cmpstr (Lunebar.Log.label ("Lunebar-network"), EQ, "network");
+    assert_cmpstr (Lunebar.Log.label ("Gtk"), EQ, "Gtk");
+    assert_cmpstr (Lunebar.Log.label (null), EQ, "-");
+    assert_false (Lunebar.Log.is_lunebar ("Lunebar"));
+    assert_false (Lunebar.Log.is_lunebar (null));
 }
 
 void test_filter_threshold () {
     var filter = new LogFilter (LogLevel.INFO, null);
-    assert_false (filter.shows (LogLevel.DEBUG, "Lunebar"));
+    assert_false (filter.shows (LogLevel.DEBUG, "Lunebar-core"));
     assert_true (filter.shows (LogLevel.INFO, "Lunebar-network"));
     assert_true (filter.shows (LogLevel.WARN, "Gtk"));
     filter.threshold = LogLevel.DEBUG;
-    assert_true (filter.shows (LogLevel.DEBUG, "Lunebar"));
+    assert_true (filter.shows (LogLevel.DEBUG, "Lunebar-core"));
     // A library's debug messages need G_MESSAGES_DEBUG, whatever Lunebar's level.
     assert_false (filter.shows (LogLevel.DEBUG, "Gtk"));
 }
@@ -40,16 +38,16 @@ void test_filter_messages_debug () {
     assert_true (filter.shows (LogLevel.DEBUG, "Gjs"));
     assert_false (filter.shows (LogLevel.DEBUG, "Gdk"));
     // It doesn't change Lunebar's own sources.
-    assert_false (filter.shows (LogLevel.DEBUG, "Lunebar"));
+    assert_false (filter.shows (LogLevel.DEBUG, "Lunebar-core"));
     assert_true (new LogFilter (LogLevel.INFO, "all").shows (LogLevel.DEBUG, null));
     assert_false (new LogFilter (LogLevel.INFO, "all").shows (LogLevel.DEBUG, "Lunebar-core"));
 }
 
 void test_line_format () {
     var time = new DateTime.local (2026, 12, 3, 10, 42, 7.381);
-    assert_cmpstr (LogLine.format (time, LogLevel.WARN, "config", "widgets/github.js", 12, "rate limited"), EQ,
-                   "10:42:07.381 W config  widgets/github.js:12: rate limited\n");
-    assert_cmpstr (LogLine.format (time, LogLevel.INFO, "network", null, 0, "connected"), EQ,
+    assert_cmpstr (LogWriter.format_line (time, LogLevel.WARN, "config", "widgets/github.js", 12, "rate limited"),
+                   EQ, "10:42:07.381 W config  widgets/github.js:12: rate limited\n");
+    assert_cmpstr (LogWriter.format_line (time, LogLevel.INFO, "network", null, 0, "connected"), EQ,
                    "10:42:07.381 I network connected\n");
 }
 
@@ -72,20 +70,21 @@ void test_levels_log_under_the_source () {
 void test_core () {
     Lunebar.Log.core.info ("started");
     assert_true (capture.last.level == LogLevelFlags.LEVEL_INFO);
-    assert_true (capture.last.fields.has_prefix ("MESSAGE=started\nGLIB_DOMAIN=Lunebar\nLUNEBAR_SOURCE=core\n"));
+    assert_true (capture.last.fields.has_prefix ("MESSAGE=started\nGLIB_DOMAIN=Lunebar-core\nLUNEBAR_SOURCE=core\n"));
     assert_true (Lunebar.Log.core == Lunebar.Log.core);
 }
 
 void test_call_site_strip () {
     string? file;
     int line;
-    assert_cmpstr (CallSite.strip ("bars.vala:91: no bar for %s", out file, out line), EQ, "no bar for %s");
+    assert_cmpstr (Lunebar.Log.strip_call_site ("bars.vala:91: no bar for %s", out file, out line), EQ,
+                   "no bar for %s");
     assert_cmpstr (file, EQ, "bars.vala");
     assert_cmpint (line, EQ, 91);
     // Without a prefix, the message is kept whole, even when it has a colon of its own.
-    assert_cmpstr (CallSite.strip ("rate: 5", out file, out line), EQ, "rate: 5");
+    assert_cmpstr (Lunebar.Log.strip_call_site ("rate: 5", out file, out line), EQ, "rate: 5");
     assert_null (file);
-    assert_cmpstr (CallSite.strip ("no colon", out file, out line), EQ, "no colon");
+    assert_cmpstr (Lunebar.Log.strip_call_site ("no colon", out file, out line), EQ, "no colon");
 }
 
 void test_failed_carries_the_error () {
@@ -123,7 +122,7 @@ int main (string[] args) {
     Test.init (ref args);
     capture = new LogCapture ();
     Test.add_func ("/log/levels-from-glib", test_levels_from_glib);
-    Test.add_func ("/log/sources-and-domains", test_sources_and_domains);
+    Test.add_func ("/log/domains", test_domains);
     Test.add_func ("/log/filter-threshold", test_filter_threshold);
     Test.add_func ("/log/filter-messages-debug", test_filter_messages_debug);
     Test.add_func ("/log/line-format", test_line_format);
