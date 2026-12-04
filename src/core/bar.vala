@@ -59,7 +59,9 @@ namespace Lunebar {
 
         construct {
             make_layer_surface ();
-            if (spec.height > 0) set_default_size (-1, spec.height);
+            // Without a height, 1 rather than GTK's 200 px default, so the window takes its
+            // content's minimum height: whatever CSS gives it.
+            set_default_size (-1, spec.height > 0 ? spec.height : 1);
             // Added to the classes GTK gives a window, not assigned over them: replacing them
             // (css_classes = ...) left a bar unmapped after its output was replugged on Sway.
             foreach (unowned var c in spec.css_classes ()) add_css_class (c);

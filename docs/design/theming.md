@@ -17,9 +17,11 @@ specificity. Lowest first:
 | --- | --- | --- |
 | GTK's built-in theme (`Default`) | theme | Pinned; follows the colour scheme (below) |
 | `~/.config/gtk-4.0/gtk.css` | `USER` (800) | GTK loads it for every GTK4 app; there's no way to skip it |
-| Lunebar's base stylesheet | `USER + 1` | Embedded in the binary. `base_style: false` drops it |
-| The config's `style` files, in order | `USER + 2` | One provider per file |
-| `bar.css` from config code | `USER + 3` | One provider per call; for values that change at runtime ([api.md](api.md#generated-css)) |
+| Lunebar's base stylesheet | `USER + 1` | Embedded: the bar's structure and states. `base_style: false` drops it |
+| The default palette | `USER + 2` | Embedded: the built-in `default` theme, under every theme ([Themes](#themes)) |
+| The theme | `USER + 3` | `themes/<name>/theme.css`; none when the theme is the built-in `default` |
+| The config folder's `style.css` | `USER + 4` | Loaded when it exists, without being named; personal tweaks |
+| `bar.css` from config code | `USER + 5` | One provider per call; for values that change at runtime ([api.md](api.md#generated-css)) |
 
 **Decision: pin GTK's built-in theme.** Lunebar sets `gtk-theme-name` to `Default` on its own
 `GtkSettings`, and removes `GTK_THEME` from its environment at startup, since the variable
@@ -40,7 +42,7 @@ Rejected:
   rebuild every widget's geometry and states (slider knobs, switch tracks, focus rings, the
   calendar). Pinning the theme gives the same predictability for far less CSS.
 
-**Decision: Lunebar's CSS sits above `gtk.css`.** At `USER + 1` and `USER + 2` it wins wherever both
+**Decision: Lunebar's CSS sits above `gtk.css`.** At `USER + 1` and up it wins wherever both
 set a property; what `gtk.css` sets and Lunebar doesn't (a global font, say) still applies, and the
 theming guide says so. Loading at the usual application priority would put `gtk.css` above the
 user's own `style.css`, which is surprising. Hiding `gtk.css` with another `XDG_CONFIG_HOME` would
@@ -51,9 +53,35 @@ move every library's config too.
 `style.css` always shows. The cost: a broad user rule (`label { color: white; }`) also overrides the
 base's state colours, as it would in any stylesheet the user owns.
 
-`base_style: false` ([config.md](config.md#top-level-keys)) leaves the pinned theme with only the
-user's CSS, for styling from scratch. The base's custom properties go with it, so the user's CSS
-defines whatever it uses.
+`base_style: false` ([config.md](config.md#top-level-keys)) leaves the pinned GTK theme with the
+palette, the theme and `style.css`, for styling from scratch; the base's shape tokens (`--radius`,
+the opacities) go with it.
+
+## Themes
+
+**Decision: a theme is a folder, named by the config's `theme` key** (default `'default'`).
+Lunebar loads `themes/<name>/theme.css` from the config folder, else the built-in theme of that
+name; the theme's own files come in through `@import`, so the theme decides their order. An unknown
+name is logged and the current theme stays.
+
+```
+~/.config/lunebar/themes/nord/
+├── theme.css      // @import "modules.css"; :root { --accent: #88c0d0; --surface: #2e3440; }
+└── modules.css
+```
+
+**Decision: themes are easy to write.** The built-in `default` theme is the palette, and it loads
+under every theme, so a theme sets only what it changes: `:root { --accent: #88c0d0; }` is a whole
+theme. It also means the base never meets an undefined colour: GTK doesn't map a bar whose
+background is `alpha(var(--surface), ...)` with `--surface` unset.
+
+**Decision: `style.css` needs no key.** The config folder's `style.css`, when it exists, loads
+above the theme, for personal tweaks that survive switching themes (and a matugen `colors.css`
+imported from it). Creating or deleting it applies at once. Rejected: a `style` list of files,
+which `theme` plus `@import` covers with less to learn.
+
+`theme` takes a signal too, so switching themes at runtime swaps the theme's provider in place:
+`theme: bar.persist('theme', 'nord')`, set from IPC or a picker dropdown.
 
 ## Palette and tokens
 
@@ -65,8 +93,9 @@ libadwaita moved to them in 1.6. A palette written with `@define-color` (an exis
 template) still works through a mapping: `:root { --accent: @accent; }`. The reverse fails:
 `@define-color` can't reference a `var()`.
 
-The base stylesheet defines these on `:root`, which matches every bar window and, through
-inheritance, its dropdowns. Names are kebab-case, as CSS properties are.
+The default theme defines the colours on `:root`, which matches every bar window and, through
+inheritance, its dropdowns; the base stylesheet defines the shape tokens (radii, opacities). Names
+are kebab-case, as CSS properties are.
 
 | Property | Role | Default dark (Catppuccin Mocha) |
 | --- | --- | --- |
@@ -88,7 +117,7 @@ inheritance, its dropdowns. Names are kebab-case, as CSS properties are.
 
 The defaults are Catppuccin Mocha and, under `prefers-color-scheme: light`, Latte (both MIT).
 Everything else in the base stylesheet derives from these (`color-mix(in srgb, var(--accent) 15%,
-transparent)` for a tinted hover), so a palette file only sets the table's colours.
+transparent)` for a tinted hover), so a theme only sets the table's colours it changes.
 
 A matugen template (`~/.config/matugen/templates/lunebar.css`, written to
 `~/.config/lunebar/colors.css` and imported from `style.css`):
@@ -135,7 +164,7 @@ and classes keep GTK's spelling (`scale trough highlight`, `popover.background`)
 
 ```text
 window.bar.<bar name>[.blur][.<class>…]
-└── centerbox
+└── box                                      (a GtkCenterBox, whose node is `box`)
     ├── box.left
     ├── box.center
     └── box.right
@@ -184,20 +213,18 @@ translucent where the compositor blurs and readable where it doesn't. Dropdown c
 
 ## Base stylesheet sketch
 
-Embedded as `resource:///…/base.css`. The full file is written in phase 1 against the CI
-screenshot tests; this is its shape.
+Embedded as `resource:///dev/lunebar/data/style/base.css` (`data/style/base.css`); this is its
+shape. It sets no `min-height` on the bar: GTK never sizes a window below its CSS minimum, which
+would override a bar's `height`, so a bar without one takes its content's height and the default
+config sets `height: 30`.
+
+The colours are in the default theme (`data/themes/default/theme.css`): the table above on `:root`,
+and Latte under `@media (prefers-color-scheme: light)`.
 
 ```css
 :root {
-  --surface: #1e1e2e; --surface-sunken: #181825; --surface-raised: #313244;
-  --text: #cdd6f4; --text-dim: #a6adc8; --text-muted: #6c7086;
-  --accent: #cba6f7; --on-accent: #1e1e2e;
-  --success: #a6e3a1; --info: #89b4fa; --warning: #f9e2af; --danger: #f38ba8;
   --radius-sm: 4px; --radius: 8px; --radius-lg: 12px;
   --bar-opacity: 0.9; --dropdown-opacity: 0.95;
-}
-@media (prefers-color-scheme: light) {
-  :root { --surface: #eff1f5; /* … Latte */ }
 }
 
 window.bar {
@@ -206,7 +233,7 @@ window.bar {
   font-variant-numeric: tabular-nums;
 }
 window.bar.blur { --bar-opacity: 0.7; }
-window.bar > centerbox { padding: 0 6px; min-height: 30px; }
+window.bar > box { padding: 0 6px; }
 window.bar box.left, window.bar box.center, window.bar box.right, box.group { border-spacing: 4px; }
 
 .module { padding: 0 8px; border-radius: var(--radius); transition: background-color 150ms; }
@@ -236,17 +263,19 @@ switch:checked { background: var(--accent); }
 ## Hot reload and theme switching
 
 CSS reloads in place ([architecture.md](architecture.md)): the file goes into a new provider, which
-replaces the old one only if it parsed. GTK doesn't report which files an `@import` pulled in, so
+replaces the old one only if it parsed. At startup there is nothing to keep, so a file applies with
+its errors, each logged at its file and line. GTK doesn't report which files an `@import` pulled in, so
 Lunebar reads the `@import` lines itself to watch the imported files too; matugen rewriting
 `colors.css` restyles the bar at once.
 
-Three ways to change the look at runtime, none of which restarts the bar:
+Ways to change the look at runtime, none of which restarts the bar:
 
 | What changes | How |
 | --- | --- |
 | Light or dark | The system's colour scheme, followed automatically (above) |
 | A generated palette | matugen or pywal rewrites `colors.css`; the watch reloads it |
-| A preset (palette, shape, style) | A class on the bar from a signal, with CSS per class |
+| The whole theme | `theme` from a signal; the theme's provider is swapped ([Themes](#themes)) |
+| A preset within a theme (shape, style) | A class on the bar from a signal, with CSS per class |
 | A continuous value (transparency, an album-art colour) | `bar.css` sets a custom property from a signal |
 
 A theme switcher like the reference's (palettes, shapes and styles cycled over IPC, a transparency
@@ -254,17 +283,19 @@ slider) is a few lines of config. `bar.persist` keeps the picks across restarts,
 every config edit ([api.md](api.md#saved-state)):
 
 ```js
-const theme = bar.persist('theme', { palette: 'mocha', shape: 'leaf', style: 'filled' });
+const theme = bar.persist('theme', 'nord');
+const look = bar.persist('look', { shape: 'leaf', style: 'filled' });
 const transparency = bar.persist('transparency', 0.4);
 
-bar.ipc.on('theme', (key, value) => theme.update(t => ({ ...t, [key]: value })));
+bar.ipc.on('theme', (name) => theme.set(name));
+bar.ipc.on('look', (key, value) => look.update(l => ({ ...l, [key]: value })));
 bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`);
 
 export default {
-  style: ['style.css'],
+  theme,                                   // themes/nord/theme.css, themes/mocha/theme.css, ...
   bars: {
     main: {
-      class: theme.map(t => [`palette_${t.palette}`, `shape_${t.shape}`, `style_${t.style}`]),
+      class: look.map(l => [`shape_${l.shape}`, `style_${l.style}`]),
       // …
     },
   },
@@ -272,12 +303,12 @@ export default {
 ```
 
 ```css
-.palette_nord        { --accent: #88c0d0; --surface: #2e3440; /* … */ }
+/* style.css: shapes and styles that work with any theme */
 .shape_leaf .module  { border-radius: var(--radius-lg) 0; }
 .style_glow .module  { box-shadow: 0 0 8px alpha(var(--accent), 0.55); }
 ```
 
-`lunebar msg call theme palette nord` restyles the bar at once, and a picker dropdown sets the same
+`lunebar msg call theme nord` restyles the bar at once, and a picker dropdown sets the same
 signals. Dropdowns follow the bar's classes, being under their anchors in the CSS tree; tooltips
 are separate surfaces, so palettes meant to reach them go on `:root` through `bar.css` (whether
 `:root` reaches tooltips is the phase 1 check above).

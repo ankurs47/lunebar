@@ -98,6 +98,8 @@ jobs:
         run: tools/bench/run.sh meson test -C builddir --suite gtk --print-errorlogs
       - name: Bars per output and hotplug
         run: tools/bench/run.sh tests/smoke/bars.sh builddir
+      - name: CSS loading and hot reload
+        run: tools/bench/run.sh tests/smoke/styles.sh builddir
       - name: No leak under hotplug churn
         run: tools/bench/run.sh tests/perf/churn.sh builddir "$CYCLES"
         env:

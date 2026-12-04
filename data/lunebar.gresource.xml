@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Everything the binary carries (architecture.md): paths mirror the source tree. Base CSS (#27)
-     and icons (#92) join when they exist. -->
+<!-- Everything the binary carries (architecture.md): paths mirror the source tree. Icons (#92)
+     join when they exist. -->
 <gresources>
   <gresource prefix="/dev/lunebar">
     <file>Lunebar-1.0.typelib</file>
@@ -27,6 +27,7 @@
     <file>js/lunebar/widgets/common.js</file>
     <file>js/lunebar/widgets/each.js</file>
     <file>js/lunebar/widgets/fields.js</file>
+    <file>js/lunebar/widgets/group.js</file>
     <file>js/lunebar/widgets/icon.js</file>
     <file>js/lunebar/widgets/image.js</file>
     <file>js/lunebar/widgets/index.js</file>
@@ -36,5 +37,7 @@
     <file>js/lunebar/widgets/range.js</file>
     <file>js/lunebar/widgets/site.js</file>
     <file>js/default/init.js</file>
+    <file>data/style/base.css</file>
+    <file>data/themes/default/theme.css</file>
   </gresource>
 </gresources>

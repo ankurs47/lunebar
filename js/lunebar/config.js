@@ -1,4 +1,5 @@
 // The config's shape (config.md) and its validation.
+import { Signal } from './signal.js';
 
 /** An error in the config, reported as `file: message` with no stack. */
 export class ConfigError extends Error {}
@@ -29,7 +30,7 @@ export class ConfigError extends Error {}
  *
  * @typedef {object} Config
  * @property {Record<string, BarConfig>} [bars] bars by name
- * @property {string[]} [style] CSS files, relative to the config folder
+ * @property {string | import('./signal.js').Signal<string> | (() => string)} [theme] a folder in themes/, else a built-in theme
  * @property {boolean} [base_style] `false` drops the shipped base stylesheet
  * @property {object} [icons] `{ style, names, apps }`
  * @property {string} [icon_theme]
@@ -40,7 +41,7 @@ export class ConfigError extends Error {}
 
 const CONFIG_KEYS = [
     'bars',
-    'style',
+    'theme',
     'base_style',
     'icons',
     'icon_theme',
@@ -89,6 +90,35 @@ export function validate(config) {
         else errors.push(`bars.${name}: expected an object, got ${a(spec)}`);
     }
     return errors;
+}
+
+/**
+ * The config's `theme` and `base_style` with their defaults. A theme given as a signal or a
+ * function is passed on, its names checked as they come. Throws a ConfigError for a bad value.
+ *
+ * @param {Config} config validated by `validate`
+ * @returns {{ theme: unknown, base_style: boolean }}
+ */
+export function style_options(config) {
+    const theme = config.theme ?? 'default';
+    if (!(theme instanceof Signal) && typeof theme !== 'function') theme_name(theme);
+    const base_style = config.base_style ?? true;
+    if (typeof base_style !== 'boolean') {
+        throw new ConfigError(`base_style: expected true or false, got ${a(base_style)}`);
+    }
+    return { theme, base_style };
+}
+
+/**
+ * `value` if it names a theme: a folder name under `themes/`, so no slashes or leading dot.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function theme_name(value) {
+    if (typeof value === 'string' && /^[\w-][\w.-]*$/.test(value)) return value;
+    const got = typeof value === 'string' ? `'${value}'` : a(value);
+    throw new ConfigError(`theme: expected the name of a folder in themes/, got ${got}`);
 }
 
 /**

@@ -77,7 +77,7 @@ void test_try_import_resolves_against_the_folder () throws Error {
         const host = await try_import(`hosts/${'here'}.js`);
         export default host.default;
     """);
-    config.write ("hosts/here.js", "export default { style: ['host.css'] };");
+    config.write ("hosts/here.js", "export default { theme: 'host' };");
     Runtime runtime;
     assert_cmpstr (load (config, out runtime), EQ, user_config (config));
     assert_files (runtime, config, { "init.js", "hosts/elsewhere.js", "hosts/here.js" });
@@ -135,9 +135,9 @@ void test_try_import_rethrows_errors () throws Error {
 
 void test_unknown_keys_fall_back_with_suggestions () throws Error {
     var config = new TempConfig ();
-    config.write ("init.js", "export default { bars: { main: { positon: 'top' } }, styles: [] };");
+    config.write ("init.js", "export default { bars: { main: { positon: 'top' } }, theem: 'nord' };");
     assert_cmpstr (load (config), EQ, DEFAULT_CONFIG);
-    assert_logged ("init.js: styles: unknown key (did you mean 'style'?)");
+    assert_logged ("init.js: theem: unknown key (did you mean 'theme'?)");
     assert_logged ("init.js: bars.main.positon: unknown key (did you mean 'position'?)");
 }
 
@@ -201,6 +201,44 @@ void test_bad_bar_values_fall_back_with_their_paths () throws Error {
     assert_cmpstr (placed (runtime), EQ, "main");
 }
 
+void test_the_configs_theme_is_passed_on () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { theme: 'nord', base_style: false };");
+    Runtime runtime;
+    assert_cmpstr (load (config, out runtime), EQ, user_config (config));
+    assert_cmpstr (runtime.theme, EQ, "nord");
+    assert_false (runtime.base_style);
+}
+
+void test_bad_theme_falls_back () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { theme: '../elsewhere' };");
+    Runtime runtime;
+    assert_cmpstr (load (config, out runtime), EQ, DEFAULT_CONFIG);
+    assert_logged ("init.js: theme: expected the name of a folder in themes/, got '../elsewhere'");
+    assert_cmpstr (runtime.theme, EQ, "default");
+}
+
+// A theme signal's names reach the runtime as they change; a bad one is logged and the last stays.
+void test_a_theme_signal_follows () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", """
+        import { state } from 'lunebar';
+        const theme = state('a');
+        setTimeout(() => theme.set('b'), 50);
+        setTimeout(() => theme.set('../c'), 100);
+        export default { theme };
+    """);
+    Runtime runtime;
+    // Held: the engine's context runs the timers and the theme's binding.
+    Engine engine;
+    assert_cmpstr (load (config, out runtime, out engine), EQ, user_config (config));
+    assert_cmpstr (runtime.theme, EQ, "a");
+    wait_until (() => runtime.theme == "b");
+    wait_until (() => logs.count (LogLevelFlags.LEVEL_CRITICAL, "*got '../c'*") > 0);
+    assert_cmpstr (runtime.theme, EQ, "b");
+}
+
 int main (string[] args) {
     Test.init (ref args);
     logs = new LogCapture ();
@@ -223,5 +261,8 @@ int main (string[] args) {
     add_isolated ("/runtime/the-configs-bars-are-placed", test_the_configs_bars_are_placed);
     add_isolated ("/runtime/without-bars-a-config-gets-the-defaults", test_without_bars_a_config_gets_the_defaults);
     add_isolated ("/runtime/bad-bar-values-fall-back-with-their-paths", test_bad_bar_values_fall_back_with_their_paths);
+    add_isolated ("/runtime/the-configs-theme-is-passed-on", test_the_configs_theme_is_passed_on);
+    add_isolated ("/runtime/bad-theme-falls-back", test_bad_theme_falls_back);
+    add_isolated ("/runtime/a-theme-signal-follows", test_a_theme_signal_follows);
     return Test.run ();
 }

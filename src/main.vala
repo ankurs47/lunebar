@@ -16,6 +16,7 @@ int main (string[] args) {
     }
     // Hidden: runs a JS test module (tests/js/) in the real binary, with no display or bars.
     if (args.length == 3 && args[1] == "--test") return run_test (File.new_for_commandline_arg (args[2]));
+    Lunebar.ThemePin.clear_environment ();
     Gtk.init ();
     if (!GtkLayerShell.is_supported ()) {
         Lunebar.Log.core.error ("the compositor doesn't support wlr-layer-shell");

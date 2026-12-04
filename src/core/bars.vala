@@ -146,17 +146,5 @@ namespace Lunebar {
                 return Source.REMOVE;
             };
         }
-
-        private class WeakTarget {
-            private WeakRef @ref;
-
-            public WeakTarget (Object target) {
-                @ref = WeakRef (target);
-            }
-
-            public Object? get () {
-                return @ref.get ();
-            }
-        }
     }
 }
