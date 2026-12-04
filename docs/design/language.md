@@ -94,7 +94,7 @@ Settled in #13 (config schema and JS API):
 - The widget API's JS form: `w.*` returns blueprints built per mount, and Vala services are wrapped
   as signals ([api.md](api.md#widget-syntax), [api.md](api.md#services-in-js)).
 
-Still open: keeping an async effect's owner across `await` in GJS, to be proved in the reactive
-core (#24); [api.md](api.md#reactivity) has the plan and the fallback.
+- Code that waits more than once is a generator (#90): GJS can't keep an owner across `await`, so
+  callbacks `yield` and Lunebar resumes them with the owner set ([api.md](api.md#reactivity)).
 
 The JS linter and formatter is Biome (`biome.json`).

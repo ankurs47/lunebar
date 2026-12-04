@@ -26,9 +26,11 @@ import { w, poll, http, secret, icon, spawn } from 'lunebar';
 
 // A custom widget. Top-level signals are shared by every bar: one poll, whatever the outputs.
 // A poll runs only while something reads it (here: the label on each bar).
-const notifs = poll({ every: '2m', init: [], fn: async () => {
-    const r = await http.get('https://api.github.com/notifications',
-        { headers: { Authorization: `Bearer ${await secret('gh_token')}` } });
+// It waits twice, so `fn` is a generator: `yield` keeps both calls owned by the poll (api.md).
+const notifs = poll({ every: '2m', init: [], *fn() {
+    const token = yield secret('gh_token');
+    const r = yield http.get('https://api.github.com/notifications',
+        { headers: { Authorization: `Bearer ${token}` } });
     return r.json;
 } });
 

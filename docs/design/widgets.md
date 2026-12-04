@@ -23,7 +23,8 @@ the signals it reads change.
 | `on_hover(inside)` | Pointer enters or leaves |
 | `dropdown` | A function that builds the content of a popover anchored here, run on each open; `w.dropdown({...})` for options; `false` removes a built-in widget's dropdown. See [dropdowns.md](dropdowns.md) |
 
-Handlers may be `async`, like every callback. A `w.label('text')` shorthand takes the text as the
+Handlers may wait, as generators or `async` functions, like every callback
+([api.md](api.md#reactivity)). A `w.label('text')` shorthand takes the text as the
 only argument; containers take their children as an array (`w.row({ spacing: 4 }, [a, b])`).
 `w.*` returns a blueprint that is built on each mount, and children may be strings, signals and
 component functions; see [Widget syntax](api.md#widget-syntax).

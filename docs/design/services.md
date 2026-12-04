@@ -483,16 +483,16 @@ export default bar.service('home_assistant', ({ available, feed, family }) => {
         ws = bar.ws({
             url: 'ws://homeassistant.local:8123/api/websocket',
             request_id: 'id',                   // ws.request() numbers messages and matches replies
-            on_message: async (msg, ws) => {    // the server speaks first
+            *on_message(msg, ws) {              // the server speaks first; waits, so a generator
                 if (msg.type === 'auth_required')
-                    ws.send({ type: 'auth', access_token: await bar.secret('ha_token') });
+                    ws.send({ type: 'auth', access_token: yield bar.secret('ha_token') });
                 else if (msg.type === 'auth_ok') {
                     // Subscribe first, then snapshot: nothing can fall between the two.
                     const sub = ws.subscribe({ type: 'subscribe_trigger',
                                                trigger: { platform: 'state', entity_id: WATCH } },
                         ev => set_state(ev.event.variables.trigger.to_state));
-                    await sub.ready;
-                    for (const s of (await ws.request({ type: 'get_states' })).result)
+                    yield sub.ready;
+                    for (const s of (yield ws.request({ type: 'get_states' })).result)
                         if (WATCH.includes(s.entity_id)) set_state(s);
                     available.set(true);
                     ready();                    // field.ready() and socket.use() resolve now
@@ -514,8 +514,8 @@ export default bar.service('home_assistant', ({ available, feed, family }) => {
         lights: states.map(all => Object.entries(all)
             .filter(([id]) => id.startsWith('light.'))
             .map(([id, e]) => ({ id, name: e.name, on: e.state === 'on' }))),
-        toggle: async id => {
-            await socket.use();                 // opens the socket if nothing reads it
+        *toggle(id) {                           // callers get a Promise: await ha.toggle(id)
+            yield socket.use();                 // opens the socket if nothing reads it
             return ws.request({ type: 'call_service', domain: id.split('.')[0],
                                 service: 'toggle', target: { entity_id: id } });
         },
