@@ -159,8 +159,8 @@ Status: design phase, no code yet.
   namespace `Lunebar`, built as a static `lunebar-core` linked into the one executable with
   `--export-dynamic`; the GIR names no shared library, so GJS finds symbols in the binary. `public`
   is the JS API, everything else `internal`; what `main.vala` or tests need beyond the API is
-  `public` with `[GIR (visible = false)]`. Folders: `src/{core,runtime,api,services,compositor,
-  wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
+  `public` with `[GIR (visible = false)]`. Folders: `src/{core,log,runtime,api,services,
+  compositor,wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
   `tests/{unit,js,smoke}`, `types/`. `svc.compositor` is one public `Compositor` filled by an
   internal `Backend` (`async start()` returns `Caps`, a GObject of booleans); chosen by
   `LUNEBAR_BACKEND`, then Hyprland/Niri/Sway env vars, else generic. Services derive from

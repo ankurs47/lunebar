@@ -1,44 +1,4 @@
 namespace Lunebar {
-    // Which messages are shown: all at `threshold` or above, except libraries' debug messages,
-    // shown only for the domains named in G_MESSAGES_DEBUG (diagnostics.md, "The log").
-    [GIR (visible = false)]
-    public class LogFilter {
-        public LogLevel threshold;
-        private string[] debug_domains;
-
-        public LogFilter (LogLevel threshold, string? messages_debug) {
-            this.threshold = threshold;
-            debug_domains = (messages_debug ?? "").split_set (", ");
-        }
-
-        public bool shows (LogLevel level, string? domain) {
-            if (level == LogLevel.DEBUG && !LogDomain.is_lunebar (domain)) return debugged (domain);
-            return level >= threshold;
-        }
-
-        // `shows` for one of Lunebar's sources, without building its domain: called on every log
-        // call, before the message is formatted. Per-source levels come with --log-level (#32).
-        public bool shows_source (LogLevel level, string source) {
-            return level >= threshold;
-        }
-
-        private bool debugged (string? domain) {
-            return "all" in debug_domains || (domain != null && domain in debug_domains);
-        }
-    }
-
-    // A message as shown on a terminal: `10:42:07.381 W config  widgets/github.js:12: text`.
-    [GIR (visible = false)]
-    [Compact]
-    public class LogLine {
-        public static string format (DateTime time, LogLevel level, string source, string? file, int line,
-                                     string message) {
-            var at = file != null ? "%s:%d: ".printf (file, line) : "";
-            return "%s.%03d %s %-7s %s%s\n".printf (time.format ("%H:%M:%S"), time.get_microsecond () / 1000,
-                                                    level.letter ().to_string (), source, at, message);
-        }
-    }
-
     // The fields of a structured message that a line shows.
     internal class LogEntry {
         public string? domain;

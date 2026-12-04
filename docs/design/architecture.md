@@ -173,7 +173,9 @@ meson.build
 src/
   main.vala                CLI dispatch: run the bar, check, init, secret, msg (ipc.md)
   core/                    Application, bars per output and output matching (#21), config
-                           loading and restart (#28), CSS providers (#27), persist, Log, watchdog
+                           loading and restart (#28), CSS providers (#27), persist, watchdog
+  log/                     Log, bound LogSource loggers, the filter and the GLib writer
+                           (diagnostics.md, "The log")
   runtime/                 The GjsContext, typelib loading, module resolution, owner bookkeeping
                            shared with JS (#89, #91)
   api/                     Public utilities behind bar.*: Http, WebSocket, DBus, Process, Watch,

@@ -1,36 +1,4 @@
 namespace Lunebar {
-    // Lunebar's log levels (diagnostics.md, "The log").
-    public enum LogLevel {
-        DEBUG,
-        INFO,
-        WARN,
-        ERROR;
-
-        // GLib's flag for the level; `error` is CRITICAL, since GLib's ERROR aborts.
-        [GIR (visible = false)]
-        public LogLevelFlags to_flags () {
-            switch (this) {
-                case DEBUG: return LogLevelFlags.LEVEL_DEBUG;
-                case INFO: return LogLevelFlags.LEVEL_INFO;
-                case WARN: return LogLevelFlags.LEVEL_WARNING;
-                default: return LogLevelFlags.LEVEL_CRITICAL;
-            }
-        }
-
-        // GLib's MESSAGE counts as `info`.
-        [GIR (visible = false)]
-        public static LogLevel from_flags (LogLevelFlags flags) {
-            if ((flags & (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL)) != 0) return ERROR;
-            if ((flags & LogLevelFlags.LEVEL_WARNING) != 0) return WARN;
-            if ((flags & LogLevelFlags.LEVEL_DEBUG) != 0) return DEBUG;
-            return INFO;
-        }
-
-        internal unichar letter () {
-            return "DIWE"[this];
-        }
-    }
-
     // The one way Lunebar's messages reach the log, from Vala and from the JS console. Not
     // documented for config code: `console` is the API. A source is `core`, `config`, a backend or
     // a service's name.
@@ -116,46 +84,6 @@ namespace Lunebar {
         private static GLib.LogField field (string key, string value) {
             GLib.LogField f = { key, value, -1 };
             return f;
-        }
-    }
-
-    // Lunebar's sources are GLib domains under `Lunebar`: `Lunebar` is `core`, `Lunebar-network`
-    // is `network`. Other domains (`Gtk`, `Gjs`) are libraries.
-    [GIR (visible = false)]
-    [Compact]
-    public class LogDomain {
-        public static string for_source (string source) {
-            return source == "core" ? "Lunebar" : "Lunebar-" + source;
-        }
-
-        public static bool is_lunebar (string? domain) {
-            return domain != null && (domain == "Lunebar" || domain.has_prefix ("Lunebar-"));
-        }
-
-        // The name shown on a line: the source for Lunebar's domains, the domain for libraries.
-        public static string label (string? domain) {
-            if (domain == null) return "-";
-            if (domain == "Lunebar") return "core";
-            return is_lunebar (domain) ? domain.substring ("Lunebar-".length) : domain;
-        }
-    }
-
-    // The `file:line: ` prefix valac adds to a [Diagnostics] function's format string.
-    [GIR (visible = false)]
-    [Compact]
-    public class CallSite {
-        // The format without its prefix, and the file and line it named; a format with no prefix
-        // comes back whole, with no file.
-        public static string strip (string format, out string? file, out int line) {
-            file = null;
-            line = 0;
-            var end = format.index_of (": ");
-            if (end < 0) return format;
-            var site = format.substring (0, end);
-            var colon = site.last_index_of_char (':');
-            if (colon < 0 || !int.try_parse (site.substring (colon + 1), out line)) return format;
-            file = site.substring (0, colon);
-            return format.substring (end + 2);
         }
     }
 }
