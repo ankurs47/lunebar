@@ -73,7 +73,7 @@ child. The tray's right-click menus are its own: dbusmenu rendered as a `GtkPopo
   click isn't passed on, so the anchor doesn't reopen it, which makes the anchor a toggle);
   `dd.close()`, e.g. after "Suspend"; a close over IPC or from config code; Escape where the
   popover gets keys (see Keyboard); the anchor being hidden or disposed; its output going away; the
-  bar restarting.
+  config reloading.
 - **Moving between dropdowns:** clicking another bar widget while one is open only closes the open
   one, as in GTK apps (see the end of "Popovers on every compositor"). Sliding the pointer across the
   bar to switch, as in a menu bar, is not in v1. `GtkPopoverMenuBar` does it within one surface, so

@@ -279,8 +279,8 @@ Ways to change the look at runtime, none of which restarts the bar:
 | A continuous value (transparency, an album-art colour) | `bar.css` sets a custom property from a signal |
 
 A theme switcher like the reference's (palettes, shapes and styles cycled over IPC, a transparency
-slider) is a few lines of config. `bar.persist` keeps the picks across restarts, which happen on
-every config edit ([api.md](api.md#saved-state)):
+slider) is a few lines of config. `bar.persist` keeps the picks across config reloads, which happen
+on every edit, and across restarts ([api.md](api.md#saved-state)):
 
 ```js
 const theme = bar.persist('theme', 'nord');

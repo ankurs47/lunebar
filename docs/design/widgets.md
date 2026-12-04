@@ -41,7 +41,7 @@ built on each mount, and children may be strings, signals and component function
 | `w.revealer` | `GtkRevealer`. Container (one child): slides or fades the child in and out | `w.revealer(reveal, child, { transition, duration })` | | v1 |
 | `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `w.separator({ orientation })` | | v1 |
 | `w.label` | `GtkLabel`. Leaf: text | `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads the text as Pango markup, `max_chars` ellipsizes | | v1 |
-| `w.icon` | `GtkImage`, or a `GtkLabel` for a glyph. Leaf: an icon | `w.icon(icon)`: a `bar.icon` reference (including `bar.icon.app(app_id)` and `bar.icon.glyph(codepoint, fallback)`), a theme icon name (symbolic aware) or a `Gio.Icon`. Resolution in [icons.md](icons.md) | | v1 |
+| `w.icon` | `GtkImage`, or a `GtkLabel` for a glyph. Leaf: an icon | `w.icon(icon)`: a `bar.icon` reference (including `bar.icon.app(app_id)` and `bar.icon.glyph(codepoint, fallback)`), or a theme icon name (symbolic aware). Resolution in [icons.md](icons.md) | | v1 |
 | `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `w.image(src, { fit })`: a path, `file://`, `https://` (fetched async, cached) or a texture; `fit` is `contain` or `cover`. Clips the picture to its CSS `border-radius`, since GTK CSS has no `overflow` | | v1 |
 | `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `w.progress(value, { min, max, marks, orientation })`; `marks: { warn: 70, alarm: 90 }` become `block.warn` etc. in CSS | | v1 |
 | `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `w.spinner(spinning)` | | v1 |

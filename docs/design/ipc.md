@@ -26,19 +26,19 @@ embedded resources without showing bars and runs one test module
 | `open\|close\|toggle <name> [--output <o>]` | A dropdown, by its widget's `name` (#75, [dropdowns.md](dropdowns.md#opening-from-outside-the-bar)). Default output: the focused one, falling back to the first bar | Nothing |
 | `bar show\|hide\|toggle [<bar>] [--output <o>]` | Bar visibility (#52). Default: every bar on every output; a bar name and `--output` narrow it | Nothing |
 | `call <name> [<arg>...]` | Runs the `bar.ipc.on(name, fn)` handler with the args as strings (below). With no name, lists the handlers | What the handler returns |
-| `reload` | Checks the config and restarts, as an edit would. A config that fails the check keeps the running bar | The check's errors, if any |
+| `reload` | Reloads the config in a new runtime, as an edit would. A config that fails to load keeps the running one | The load's errors, if any |
 | `outputs` | Each connected output's `connector`, `make`, `model`, `description`, and the bars on it with their visibility; the fields `output` matches on ([config.md](config.md#matching-outputs)) | A table |
 | `services [--verbose]` | Started services, their feeds, running or lingering, and subscribers ([services.md](services.md)) | A table |
 | `info` | Version, pid, uptime, config folder, socket, backend, `bar.caps`, log level, time to first frame | Key–value lines |
 | `errors [clear]` | The caught errors `w.errors` lists, with stacks; `clear` clears the runtime ones ([diagnostics.md](diagnostics.md#the-error-widget)) | A list |
 | `stats` | Memory, reactive-core counts, polls and timers, child processes, stalls and the busiest callback sites ([diagnostics.md](diagnostics.md#looking-inside-a-running-bar)) | Tables |
-| `log <level> [<source>]` | Sets the log level until the next restart ([diagnostics.md](diagnostics.md#the-log)) | Nothing |
-| `heap <file>` | Writes a SpiderMonkey heap dump | Nothing |
+| `log <level> [<source>]` | Sets the log level until the bar exits ([diagnostics.md](diagnostics.md#the-log)) | Nothing |
+| `heap` | The JS engine's memory by kind (objects, strings, functions, shapes, atoms) for each live runtime | A table |
 | `quit` | Exits cleanly: `bar.persist` writes flush, children are killed | Nothing |
 
 Every `msg` command takes `--json`, which prints the bar's reply as JSON instead of text, for
 scripts. Exit status: 0 on success, 1 when the bar reports an error (an unknown name, a handler
-that threw, a config that failed the check), 2 for a usage error, 3 when no bar is running. Errors
+that threw, a config that failed to load), 2 for a usage error, 3 when no bar is running. Errors
 go to stderr. An unknown dropdown, bar or handler name lists the known ones:
 
 ```
@@ -46,7 +46,7 @@ $ lunebar msg toggle clok
 lunebar: no dropdown named 'clok' (did you mean 'clock'?); dropdowns: clock, volume, network, ...
 ```
 
-The client path initialises neither GTK nor GJS, so `lunebar msg` costs about a process start,
+The client path initialises neither GTK nor the JS engine, so `lunebar msg` costs about a process start,
 which matters for keybindings.
 
 **Not in v1:** an event stream (`lunebar msg subscribe`); the bar consumes state, it doesn't
@@ -107,8 +107,8 @@ on
 and command forwarding over the session bus for free, but its unique name is per bus, and a nested
 or headless compositor (`tools/bench/run.sh`, local backend tests) shares the session bus with the
 real one, so a test bar would find the desktop's bar and hand its command line over. The bus name
-would also drop for the length of every restart. A socket is per Wayland display, survives the
-restart (below), and any language can reach it (`socat`, `nc -U`, a Python script), as with
+would also drop for the length of every `--replace`. A socket is per Wayland display, and any
+language can reach it (`socat`, `nc -U`, a Python script), as with
 Hyprland's, Niri's and Sway's own sockets. The bar uses GApplication without uniqueness
 (`NON_UNIQUE`).
 
@@ -144,19 +144,16 @@ and exits with status 1, or with `--replace` sends it `quit`, waits up to 5 s fo
 starts. Holding the lock, it removes a stale socket file left by a crash and binds a new one. The
 lock, not a connect attempt, decides, so two bars started at once can't both win.
 
-**Restarts re-exec the process.** On a config edit or `reload`, after the check passes, the bar
-flushes `bar.persist`, then calls `execv` on its own executable with the same arguments, keeping
-its pid (a systemd unit sees no exit). The listening socket and the lock file stay open across the
-exec (they're the only descriptors without close-on-exec; the new process finds the socket through
-`LUNEBAR_LISTEN_FD`), so there is no moment without a socket or a lock. Connections that arrive
-during the restart wait in the socket's backlog and are answered once the new bars are built, well
-inside the client's timeout. The Wayland connection closes with the exec, so the bars disappear
-and come back: the brief flicker [architecture.md](architecture.md) accepts.
+**Reloads stay in the process.** A config edit, `reload` or `SIGHUP` rebuilds the JS runtime and
+keeps the process, its pid, the socket, the lock, the Wayland connection and the services
+([architecture.md](architecture.md#reload-and-errors)). Requests that arrive during a reload are
+answered on the main loop once it finishes, well inside the client's timeout.
 
-**State that crosses a restart.** `bar.persist` values (JSON in `$XDG_STATE_HOME`) and the manual
-visibility from `lunebar msg bar hide`, which the bar passes to the new process in an environment
-variable: a bar hidden from a keybinding stays hidden through a config edit. A fresh start shows
-every bar. The open dropdown does not survive.
+**State that crosses a reload.** Everything on the Rust side: `bar.persist` values, the manual
+visibility from `lunebar msg bar hide` (a bar hidden from a keybinding stays hidden through a
+config edit), bar windows whose options didn't change, and the services' connections. JS state
+and the open dropdown do not survive. A new process (`--replace`, a login) starts with
+`bar.persist` values from `$XDG_STATE_HOME` and every bar shown.
 
 **Signals.** `SIGTERM` and `SIGINT` quit cleanly, like `msg quit`. `SIGHUP` reloads, like
 `msg reload`, so a systemd unit can use `ExecReload=kill -HUP $MAINPID`. No `SIGUSR1` toggles:

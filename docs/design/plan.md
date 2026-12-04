@@ -8,15 +8,15 @@ For one experienced developer: about 8 weeks to a daily-drivable bar, and 6 to 9
 | --- | --- | --- |
 | Core: bars per output, module registry, config and CSS hot reload | 2–3 |  |
 | Dropdown system: anchoring, dismissal, keyboard focus | 2–3 | Popovers on every compositor (spike #5); no overlay path |
-| GJS embedding and the JS widget API | 4–6 | The hardest part to get right; bindings come from introspection, the API design doesn't |
+| JS embedding and the JS widget API | 4–6 | The hardest part to get right. First built on GJS; ported to QuickJS-ng with hand-written bindings over a handle bridge (#134) |
 | Compositor backends: Hyprland first, then Niri, then Sway | 3–4 | Generic in phase 1 (for CI), Hyprland in phase 2, Niri in phase 3, Sway in phase 4 |
-| Services: PipeWire, NetworkManager, BlueZ, UPower, MPRIS | 4–6 | Vala over GIO D-Bus and GNOME libraries (see Dependencies in [architecture.md](architecture.md)) |
+| Services: PipeWire, NetworkManager, BlueZ, UPower, MPRIS | 4–6 | Rust over `gio` D-Bus (see Dependencies in [architecture.md](architecture.md)) |
 | Tray: StatusNotifierItem + dbusmenu | 1–2 | Everyone underestimates it; Astal's Tray library is a reference |
 | Graphs, sparklines, images, calendar | 1–2 |  |
 | App icons: app_id to icon lookup | 1 | Exact .desktop id, case-insensitive, StartupWMClass, reverse-DNS tail, generic; all `XDG_DATA_DIRS` incl. Flatpak; cached; config overrides (`icons.apps`, an object or a function); embedded MDI/Octicons set behind `bar.icon` ([icons.md](icons.md)) |
 | Monitors: matching and hotplug | 1 | output matches a connector or the monitor's model/description, since connector names change with docks; bars follow hotplug (R8) |
 | Fullscreen handling | 0.5 | Compositor default; `hide_on_fullscreen` option via IPC, reported as a capability; IPC show/hide for keybinds. Default behaviour per compositor to verify |
-| Editor support: TypeScript definitions, lunebar init and check | 1 | Definitions generated from the API's introspection data (ts-for-gir) so they can't drift; init writes a starter config and editor settings; check validates a config without starting the bar |
+| Editor support: TypeScript definitions, lunebar init and check | 1 | Definitions generated from the JS layer's JSDoc and the services' field tables so they can't drift; init writes a starter config and editor settings; check validates a config without starting the bar |
 | Docs, packaging, examples | ongoing |  |
 
 ```mermaid
@@ -29,7 +29,7 @@ config:
 flowchart TB
   p0["<b>0: Foundations</b><br/><small>Dev environment, CI, PR-only main<br/>Validation spikes<br/>Design brainstorms</small>"]
   g0{{"<small>CI green on an empty project;<br/>main protected by a pre-push hook;<br/>every brainstorm decided</small>"}}
-  p1["<b>1: Core runtime</b><br/><small>Bars per output, GJS embedding, API typelib<br/>Reactivity, first primitives, CSS<br/>Restart on change, generic backend, CLI/IPC</small>"]
+  p1["<b>1: Core runtime</b><br/><small>Bars per output, JS embedding and bridge<br/>Reactivity, first primitives, CSS<br/>Reload on change, generic backend, CLI/IPC</small>"]
   g1{{"<small>JS-configured clock + workspaces bar<br/>runs on headless Sway in CI</small>"}}
   p2["<b>2: Hyprland daily driver</b><br/><small>Hyprland backend, dropdowns<br/>All standard widgets and services, tray<br/>TypeScript definitions</small>"]
   g2{{"<small>The author replaces the Quickshell bar<br/>on Hyprland, custom widgets ported</small>"}}
@@ -91,7 +91,7 @@ Six phases, each a GitHub milestone with its issues ([milestones](https://github
 | Phase | Goal | Exit criterion | Issues |
 | --- | --- | --- | --- |
 | 0: Foundations | Dev environment, CI, PR-only `main`, validation spikes, design brainstorms | CI green on an empty project; `main` protected by a local pre-push hook (a server-side ruleset once the repo is public); every brainstorm decided and recorded in `docs/design/` | 19 |
-| 1: Core runtime | Bars per output, GJS embedding and the API typelib, reactivity, first primitives, CSS, restart on config change, generic backend, CLI/IPC | A JS-configured clock + workspaces bar runs on headless Sway in CI | 14 |
+| 1: Core runtime | Bars per output, JS embedding and the bridge (ported from Vala + GJS to Rust + QuickJS-ng, #134), reactivity, first primitives, CSS, reload on config change, generic backend, CLI/IPC | A JS-configured clock + workspaces bar runs on headless Sway in CI | 14 |
 | 2: Hyprland daily driver | Hyprland backend, dropdowns, all standard widgets and services, tray, TypeScript definitions | The author replaces the Quickshell bar on Hyprland, custom widgets ported | 20 |
 | 3: Niri | Niri backend; dropdowns are popovers, as on Hyprland | Daily-drivable on Niri | 3 |
 | 4: Sway | Sway backend through i3 IPC | Modes and keyboard layout work on Sway | 1 |
@@ -106,13 +106,13 @@ The biggest risk is the JS API: once widgets are written against it, it's expens
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | JS API churn breaks user configs | High | Version the API (`bar.api = 1`); dogfood it by writing every built-in widget in it before 1.0 |
-| GJS bugs at the Vala–JS boundary | Medium | One found already (floating-point returns from JS-implemented vfuncs, [language.md](language.md)); rule: Vala reads JS objects through properties, interfaces never return `double`. Keep the boundary to properties, signals and Vala-side `async` methods |
-| Vala's small community and slow-moving compiler | Low–medium | Stick to mainstream features (GObject classes, `async`, `[DBus]`); generated C is debuggable with ordinary tools |
-| GJS missing on minimal systems | Low | Packages declare `gjs`; about 22 MB with mozjs |
+| Binding work for every primitive and service | Medium | The bridge keeps a binding to one host function plus a JS wrapper; services are generated from field tables. Spike #133 measured the shape |
+| Re-entry and teardown bugs at the Rust–JS boundary | Medium | Deliveries during a host call are queued and flushed by the host-call wrapper, not by each binding; shutdown frees handles before the runtime; tests compare live counts on both sides ([architecture.md](architecture.md#the-bridge)) |
+| QuickJS-ng too slow for a heavy custom widget | Low | 3.7 µs a label update, 65 µs a Home Assistant event; `pick` keeps large payloads off the interpreter; the engine sits behind `JsEngine`, so another can replace it ([language.md](language.md#swappable-engine)) |
 | A compositor breaks popup grabs on layer-shell surfaces | Medium | Verified on Niri 26.04 and Hyprland 0.57.2 (spike #5); recheck popup grabs on new compositor releases. Layer-shell overlays with a click-catcher remain the known fallback |
 | Tray (StatusNotifierItem + dbusmenu) edge cases | Medium | Budget 2–3 weeks; test with Steam, Discord, nm-applet and Electron apps |
 | Compositor IPC changes (Niri, Hyprland release often) | Medium | Thin backend interface; own IPC clients, checked against each release; test the Hyprland and Niri backends locally against new releases (CI runs only Sway, spike #7) |
 | GTK4 memory per monitor | Low–medium | Measure early; one process, shared CSS provider |
-| JS code blocking the UI | Medium | Async APIs only (Lunebar's never wait; docs and examples avoid `_sync` GIO calls); built-in services do their I/O in Vala; a main-loop watchdog names stalls (architecture.md, "Keeping the main loop responsive"). No sandbox: the config is the user's own code |
+| JS code blocking the UI | Medium | Async APIs only (Lunebar's never wait, and config code has no other way to the system); built-in services do their I/O in Rust; a main-loop watchdog names stalls and JS entries over 5 s are interrupted (architecture.md, "Keeping the main loop responsive"). No sandbox: the config is the user's own code |
 
 **Open questions:** none at the moment.

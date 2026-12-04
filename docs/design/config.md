@@ -1,16 +1,16 @@
 # Config
 
-Decision: **JavaScript as the only config language**, run by GJS, with
+Decision: **JavaScript as the only config language**, run by QuickJS-ng, with
 `~/.config/lunebar/init.js` (an ES module) as the entry point, plus **CSS files** for styling.
 `init.js` exports the config and can `import` any other module in the config folder, so a config
 can be one file or many. Object literals read as declaratively as TOML for simple settings, and the
 same language holds custom widgets, custom services and per-monitor logic
-([language.md](language.md)). The bar restarts when any loaded config file changes; CSS reloads in
-place. The schema and names below were settled in #13; the JS API they use is in [api.md](api.md).
+([language.md](language.md)). The bar reloads the config in process when any loaded config file
+changes; CSS reloads in place. The schema and names below were settled in #13; the JS API they use is in [api.md](api.md).
 
 | Format | Simple settings | Nested widget trees | Logic and custom widgets | Verdict |
 | --- | --- | --- | --- | --- |
-| **JavaScript (GJS)** | Good (object literals) | Good | Yes, in-process | **Chosen** |
+| **JavaScript** | Good (object literals) | Good | Yes, in-process | **Chosen** |
 | TOML | Excellent | Poor (`[[a.b.c]]` arrays) | No, needs a second language | Rejected; Ironbar ended up with TOML plus a scripting language |
 | KDL | Good (familiar from Niri) | Good | No | Rejected |
 | YAML | Good | Good | No | Rejected: indentation pitfalls, `no` becomes false |
@@ -274,35 +274,35 @@ init.js:12:3: bars.main.output: { modle } is not a match field (connector, make,
 - At startup, an invalid config falls back to `bar.default_config` and shows the errors in the
   `w.errors` widget; on an edit, the running bar stays ([architecture.md](architecture.md)).
 
-`lunebar check [dir]` loads a config in a child process exactly as a restart would, without showing
-bars: it runs `init.js` (with a 10 s limit on its top-level `await`s), validates the config and
+`lunebar check [dir]` loads a config exactly as a reload would, without showing bars: it runs
+`init.js` (with a 10 s limit on its top-level `await`s), validates the config and
 every blueprint, and prints errors as `file:line:col: message`, one per line, for editors and
 scripts; the exit status is 0 when the config loads. Services start lazily, so checking a config
-doesn't connect to daemons unless its top-level code reads them. The bar runs the same check before
-restarting on an edit.
+doesn't connect to daemons unless its top-level code reads them. On an edit the bar does the same
+in a new runtime, and swaps to it only if it loads ([architecture.md](architecture.md#reload-and-errors)).
 
 ## JavaScript, not TypeScript; editor support
 
 **Decision: configs are JavaScript, with type checking from generated definitions; no TypeScript
-in v1.** GJS runs JavaScript only. TypeScript would need a strip or bundle step inside the bar,
-which moves error line numbers (or needs source maps) and adds a compiler to the runtime, for what
-`checkJs` with good definitions already gives in an editor. Revisit if GJS gains type stripping.
+in v1.** QuickJS-ng runs JavaScript only. TypeScript would need a strip or bundle step inside the
+bar, which moves error line numbers (or needs source maps) and adds a compiler to the runtime, for
+what `checkJs` with good definitions already gives in an editor.
 
-- **Definitions.** `lunebar.d.ts` has two parts, generated so they can't drift from the code. The
-  Vala side (services, items, utility classes) comes from the `Lunebar` GIR through ts-for-gir; the
-  JS layer is written in JavaScript with JSDoc types, and `tsc --allowJs --declaration` emits its
-  part, mapping the GIR classes to the signal-shaped objects config code sees (a read-only property
-  becomes a read-only signal, a writable one a writable signal, an `async` method a Promise).
-  Both are generated at build time and checked in, and CI fails if they're stale, so building
-  Lunebar doesn't need Node. The definitions are embedded in the binary.
+- **Definitions.** `lunebar.d.ts` has two parts, generated so they can't drift from the code (#95).
+  The JS layer is written in JavaScript with JSDoc types, and `tsc --allowJs --declaration` emits
+  its part. The services (fields, items, methods, events) are generated from their field tables
+  ([architecture.md](architecture.md#service-base)) as the signal-shaped objects config code sees
+  (a read-only field becomes a read-only signal, a writable one a writable signal, an operation a
+  Promise). Both are generated at build time and checked in, and CI fails if they're stale, so
+  building Lunebar doesn't need Node. The definitions are embedded in the binary.
 - **`lunebar init`** (#59) writes a starter `init.js` and `style.css`, `jsconfig.json`
   (`checkJs`, and `paths` mapping `lunebar` to `types/lunebar.d.ts`) and `types/`. `lunebar init
   --types` rewrites only `types/`, after an upgrade; `lunebar check` warns when `types/` is from
   another version.
 - **`// @ts-check`** in a file, or `checkJs` in `jsconfig.json`, gives completion and type errors in
   any editor with a TypeScript language server (Neovim with `ts_ls` or `vtsls`, VS Code, Helix,
-  Zed); Lunebar itself never runs TypeScript. `jsconfig.json` leaves the DOM out of `lib`, since GJS
-  has no `document` or `fetch`.
+  Zed); Lunebar itself never runs TypeScript. `jsconfig.json` leaves the DOM out of `lib`, since the
+  bar has no `document` or `fetch`.
 - **The exported config is typed with a JSDoc line**, which `lunebar init` writes above the export:
   `/** @type {import('lunebar').Config} */`. Without it `export default { ... }` is an untyped
   object, and `bars`, `position` or a misspelt key get no completion or checking. A comment rather

@@ -1,9 +1,9 @@
 # Architecture
 
-One Vala process runs a GTK4 main loop with an embedded GJS (JavaScript) runtime. Services and
-compositor backends are Vala objects on the same loop, talking to their daemons asynchronously
-through GIO, and both built-in and custom widgets read them through GObject introspection. Why
-Vala and GJS: [language.md](language.md).
+One Rust process runs a GTK4 main loop with an embedded QuickJS-ng (JavaScript) runtime. Services
+and compositor backends are Rust objects on the same loop, talking to their daemons asynchronously
+through `gio`, and both built-in and custom widgets reach them through a handle bridge that carries
+only plain values. Why Rust and QuickJS-ng: [language.md](language.md).
 
 ```mermaid
 ---
@@ -13,16 +13,16 @@ config:
     wrappingWidth: 400
 ---
 flowchart TB
-  cfg["<b>init.js</b><br/><small>Your config: layout, module options, custom widgets and services<br/>JavaScript; the bar restarts when it changes</small>"]
+  cfg["<b>init.js</b><br/><small>Your config: layout, module options, custom widgets and services<br/>JavaScript; reloaded in process when it changes</small>"]
   css["<b>style.css + palette</b><br/><small>Classes and states: .alert, :hover<br/>--accent etc. palette from matugen</small>"]
-  rt["<b>JS runtime</b><br/><small>GJS, one context<br/>Reactive state, timers, HTTP, D-Bus, sockets<br/>Built-in widgets, embedded in the binary</small>"]
-  svc["<b>Services</b><br/><small>Vala, async on the GLib loop<br/>Audio, network, Bluetooth, power,<br/>media, tray, system stats</small>"]
+  rt["<b>JS runtime</b><br/><small>QuickJS-ng, one runtime per config generation<br/>Reactive state, timers, HTTP, D-Bus, sockets<br/>Built-in widgets, embedded in the binary</small>"]
+  svc["<b>Services</b><br/><small>Rust, async on the GLib loop<br/>Audio, network, Bluetooth, power,<br/>media, tray, system stats</small>"]
   wd["<b>Widgets and dropdowns</b><br/><small>Built-in and custom, written in one API<br/>Anchored popovers on every compositor</small>"]
   cmp["<b>Compositor backends</b><br/><small>Hyprland IPC first; Niri, then Sway<br/>Generic: ext-workspace, toplevel list</small>"]
   gtk["<b>GTK4 windows</b><br/><small>gtk4-layer-shell: one bar per output, per-output layouts<br/>GSK GPU rendering; CSS provider reloads styles on save</small>"]
 
   cfg --> rt
-  svc -- "&nbsp;&nbsp;GObject properties, via introspection&nbsp;&nbsp;" --> rt
+  svc -- "&nbsp;&nbsp;plain values, through the bridge&nbsp;&nbsp;" --> rt
   rt --> wd
   cmp -- "&nbsp;&nbsp;workspaces, windows&nbsp;&nbsp;" --> wd
   wd --> gtk
@@ -35,176 +35,187 @@ flowchart TB
 The JS runtime is the centre of the design. Built-in widgets go through it too, which keeps the
 API honest. Dropdowns are GTK popovers on every compositor, Niri included (spike #5).
 
-**Vala, GJS and the event loop.** Everything runs on GTK's main loop. Services reach their daemons
-with GIO's async APIs (D-Bus proxies declared as Vala interfaces, libsoup for HTTP and WebSockets,
-GIO sockets for compositor IPC), so there are no worker threads or channels for normal work;
-anything genuinely blocking runs in a GLib thread pool and reports back on the loop. Vala exposes
-Lunebar's API as GObject classes, and valac's introspection output gives GJS bindings for all of
-it: properties with `notify`, signals, list models, and `async` methods that JS awaits as Promises
-(errors arrive as exceptions). Config code is the user's own and runs unsandboxed with full access
-to introspection, so it can use GTK, GLib, Gio and Soup directly as well as Lunebar's API.
+**Rust, QuickJS-ng and the event loop.** Everything runs on GTK's main loop. Services reach their
+daemons with `gio`'s async APIs (D-Bus, sockets for compositor IPC, subprocesses, file monitors),
+driven as futures on GLib's main context (`glib::MainContext::spawn_local`), so there is no second
+executor and no channels for normal work; anything genuinely blocking runs on Lunebar's thread pool
+and reports back on the loop. JS sees none of this directly: it calls host functions that take and
+return plain values, and Rust calls back into JS through one `dispatch` function
+([The bridge](#the-bridge)). Config code is the user's own and runs unsandboxed, but the API is its
+only way out of the engine: there is no `gi://`, and GTK, GLib and Gio aren't visible to JS.
 
-**One executable.** The built-in JS (widgets, the default config), the default CSS, icons and the
-API's typelib are compiled into the binary as GResources. At startup the binary loads its typelib
-from its own resources into GJS's repository, and GJS imports built-in modules from
-`resource:///` URLs. A release is one executable plus system libraries (spike in `spikes/gjs/`).
+**One executable.** The built-in JS (the layer, built-in widgets, the default config), the default
+CSS and themes are compiled into the binary with `include_str!`, from a table `build.rs` generates
+by walking `js/` and `data/`, so a new file needs no registration. Icons are the exception: GTK's
+icon theme looks icons up by resource path, so `build.rs` compiles `data/icons/` into a GResource
+(`glib-build-tools`) that is registered at startup ([icons.md](icons.md)). A release is one
+executable plus GTK4, GLib and gtk4-layer-shell.
 
 **Keeping the main loop responsive.** JS shares the loop with drawing and input, and a loop only
-switches tasks when one awaits. Waiting on I/O costs nothing; JS that computes for long, or calls a
-synchronous API, freezes the bar. Measured costs leave plenty of room (a Home Assistant event takes
-10.6 µs in GJS; a GTK call from JS costs about 1.4 µs), so the rules are about the cases that go
-wrong:
+switches tasks when one awaits. Waiting on I/O costs nothing; JS that computes for long freezes the
+bar. Measured costs leave room (a signal update reaching a label takes 3.7 µs, a host call about
+120 ns, a Home Assistant event 65 µs), so the rules are about the cases that go wrong:
 
-- **Async APIs only.** Lunebar's own API never waits synchronously: a call returns at once or
-  returns a Promise. Config code uses the async forms of GIO, Soup and subprocess calls; the docs
-  say so, and examples never use `_sync` functions or `GLib.spawn_command_line_sync`. This is a
-  convention, not a sandbox.
-- **A watchdog names stalls.** Each main-loop iteration bumps a heartbeat, and Lunebar records
-  which callback it last entered; a watchdog thread logs `main loop stalled 1.2 s in
-  widgets/github.js (on_click)` when the heartbeat stops. It can't interrupt a stuck call, but it
-  names the culprit. Thresholds and how it works are in [diagnostics.md](diagnostics.md#slow-callbacks-and-the-watchdog).
-- **Garbage collection is SpiderMonkey's** incremental, generational collector. Large data stays in
-  Vala where possible: services expose fields as properties rather than handing JS raw payloads.
+- **Async APIs only.** Lunebar's API never waits synchronously: a host call returns at once or
+  returns a Promise. With no `gi://`, config code has no synchronous I/O to reach for.
+- **A watchdog names stalls and stops runaway JS.** Each entry into JS records its site; a watchdog
+  thread logs `main loop stalled 1.2 s in widgets/github.js (on_click)` when an entry runs long,
+  and QuickJS's interrupt handler ends a JS entry that runs past 5 s with an uncatchable error, so
+  `while (true) {}` costs one failed callback, not the bar ([diagnostics.md](diagnostics.md#slow-callbacks-and-the-watchdog)).
+- **Memory is QuickJS's** reference counting, with a cycle collector for the rest, so most garbage
+  goes at once. Large data stays in Rust where possible: services push the fields widgets read,
+  not raw payloads, and `pick` reduces large results before they reach JS.
 - **Service updates are batched per frame** where a reactive flush is involved, so a burst of
-  property changes causes one redraw.
+  changes causes one redraw.
 
-**Threads, and avoiding deadlock.** JS runs on the main thread only, in one context, with no locks.
-The only other threads are a GLib thread pool that Vala code uses for blocking or CPU-heavy work
-(ddcutil's 0.3 s DDC/CI calls, image decoding, picking fields out of a large payload); config code
-reaches it through utilities that return a Promise, so the main loop keeps running while the work
-happens. A promise only helps if the work really is off the main loop: a Vala function that works
-synchronously and then resolves a promise still blocks. Deadlock needs threads waiting on each other,
-so the rules keep that from arising:
+### Threads, and avoiding deadlock
 
-- **The main thread never waits on a worker.** No joins, no synchronous waits, no locks held while
-  waiting. A worker hands its result back to the main loop (an idle callback), which resolves the
-  promise.
+JS runs on the main thread only, with no locks. The only other threads are Lunebar's thread pool,
+which Rust code uses for blocking or CPU-heavy work (ddcutil's 0.3 s DDC/CI calls, image decoding,
+reading and picking fields out of a large payload), and the watchdog. Config code reaches the pool
+through host functions that return a Promise, so the main loop keeps running while the work
+happens. A promise only helps if the work really is off the main loop: a host function that works
+synchronously and then resolves a promise still blocks. Deadlock needs threads waiting on each
+other, so the rules keep that from arising:
+
+- **The main thread never waits on a worker.** No joins, no blocking receives, no locks held while
+  waiting. A worker hands its result back to the main loop, which resolves the promise.
 - **Workers never wait on each other.** A pool task does one self-contained job and never blocks on
   another task; with a bounded pool, two tasks waiting on each other would wait forever.
-- **Only the main thread touches what JS can see.** Workers don't emit signals, change properties or
-  call into JS; they pass results to the main loop. (GJS refuses calls from other threads.) Results
-  should be small, since turning them into JS values is main-thread work.
+- **Only the main thread touches what JS can see.** The compiler enforces this: GTK objects, the
+  bridge and services are `!Send`, and pool work must be `Send + 'static`, so a worker can only
+  return a value. Results should be small, since turning them into JS values is main-thread work.
 - **No synchronous D-Bus calls.** A synchronous call that ends up needing the bar itself to answer
   (the StatusNotifierWatcher it hosts, say) would block the loop that has to reply, until GIO's 25 s
-  timeout. GIO's async API only.
+  timeout. `gio`'s async API only.
 - **No nested main loops.** Nothing runs a main loop inside a callback to wait for something.
 - **Everything that waits has a timeout.** `bar.http` requests, D-Bus calls and WebSocket requests
   fail after a timeout instead of waiting forever, so a server that never replies stalls only the
-  one async function awaiting it, never the bar. Two JS functions awaiting each other is a bug that
+  one function awaiting it, never the bar. Two JS functions awaiting each other is a bug that
   hangs both, but takes no locks.
 - **The watchdog** (above) catches a stopped main loop if anything slips through.
 
-**Reload and errors.** The bar restarts its own process when the config or CSS changes, by
-re-executing itself with the same pid; the IPC socket stays open across it
-([ipc.md](ipc.md#single-instance-and-restarts)). File
-events are debounced by about 150 ms, since editors save by writing a temp file and renaming it.
-The config changes rarely once settled, so a brief flicker is acceptable, and a restart guarantees
-clean state. In-process reload doesn't fit: a fresh `GjsContext` can't load GTK a
-second time (GObject types can't be unregistered), and re-importing modules in one context leaves
-anything the old generation created outside tracked APIs running ([language.md](language.md)).
+### Reload and errors
+
+**A config change rebuilds the runtime in process.** File events are debounced by about 150 ms,
+since editors save by writing a temp file and renaming it. Then:
+
+1. A new runtime with its own bridge loads the config, as at startup ([The JS runtime](#the-js-runtime)).
+   Its bars' content is built into new widgets, not yet in any window.
+2. If the config fails (a syntax error, an exception at load, an invalid value, a 10 s timeout on
+   its default export), the new runtime is shut down and dropped, and the running bar stays, with
+   the error shown. There is no check in a child process: loading is the check.
+3. If it loads, the bars swap to the new content. A bar whose window options (output match, layer,
+   position, size) are unchanged keeps its window, so its exclusive zone never drops; others are
+   replaced. Then the old runtime is shut down: every handle it owns is freed (widgets removed from their parents,
+   handlers disconnected, timers removed, feeds released, calls cancelled), then its `dispatch`
+   function, then the runtime itself.
+
+Everything a runtime starts goes through a handle, so shutting it down leaves nothing running, which
+is what GJS couldn't promise ([language.md](language.md#the-first-stack-vala--gjs)). Services are
+Rust and outlive runtimes: the old runtime's feeds linger ([services.md](services.md#lifecycle)),
+the new one acquires them again, and nothing reconnects. Two runtimes are alive only for the
+swap, a few MB. Rebuilding takes about a millisecond plus the config's own work.
 
 | Case | Behaviour |
 | --- | --- |
 | Config error at startup (syntax, exception at load, malformed config) | Start with the built-in default config (workspaces, clock, tray) instead of exiting, and show the error |
-| Config edited into a broken state | Check the new config first (`lunebar check` in a child process); restart only if it loads, otherwise keep the running bar and show the error |
-| CSS error | Load into a new style provider first; on parse errors keep the old provider, otherwise swap (CSS can reload in place without a restart) |
+| Config edited into a broken state | Keep the running runtime and bars, and show the error |
+| CSS error | Load into a new style provider first; on parse errors keep the old provider, otherwise swap (CSS reloads without touching the runtime) |
 | Runtime error in a callback | Logged, never fatal; the widget gets an `.error` class |
+| JS entry over 5 s | Interrupted: an uncatchable error ends that callback, reported like any exception |
 
 Errors show in the `w.errors` widget on the bar, whose dropdown gives the message with
 `file:line`; config and CSS errors clear when fixed, and a failed edit also sends a desktop
 notification. The log, the widget and the inspection commands are in
-[diagnostics.md](diagnostics.md). Services reconnect on restart; at bar scale that's milliseconds (a D-Bus proxy is about
-0.6 ms, a WebSocket handshake a few). Values chosen at runtime survive restarts through
-`bar.persist(key, init)` ([api.md](api.md#saved-state)).
+[diagnostics.md](diagnostics.md). JS state does not cross a reload: values chosen at runtime
+survive it, and process restarts, through `bar.persist(key, init)` ([api.md](api.md#saved-state)),
+kept in Rust and written to disk. The process itself restarts only on `lunebar --replace`
+([ipc.md](ipc.md#single-instance-and-restarts)).
 
-**Dependencies.** Prefer GNOME's own libraries and thin GIO D-Bus proxies; write small Vala
-bindings (`.vapi`) for C libraries that lack them. LGPL libraries (Astal, GNOME's) may be linked
-dynamically; MIT code may be reused with attribution; GPL code is read only. Check each library's
-licence and recent activity before the first commit that uses it.
+**Dependencies.** Prefer gtk-rs and thin `gio` D-Bus proxies; bind a C library with a small
+`-sys` crate or a hand-written module only when no maintained crate exists. LGPL libraries may be
+linked dynamically; MIT code may be reused with attribution; GPL code is read only. Check each
+crate's licence and recent activity before the first commit that uses it. The gtk-rs crates
+(`gtk4`, `gdk4`, `gio`, `glib`) and `gtk4-layer-shell` move in lockstep: pin one gtk-rs release and
+a `gtk4-layer-shell` built against it.
 
 | Area | Library or approach | Notes |
 | --- | --- | --- |
-| UI | GTK4, gtk4-layer-shell | Both ship Vala bindings and typelibs |
-| Scripting | GJS (`libgjs`, SpiderMonkey) | Embedded; one context per process |
+| UI | `gtk4`, `gtk4-layer-shell` | gtk-rs; GTK and gtk4-layer-shell are linked dynamically |
+| Scripting | QuickJS-ng through `rquickjs` (MIT) | Compiled in; one runtime per config generation, behind `JsEngine` |
 | Reactivity (signals, derives, effects) | alien-signals 3.2.1 (MIT) | Vendored unchanged in `js/lunebar/vendor/alien-signals/` with its licence; Lunebar's layer on top ([api.md](api.md#reactivity), #127). A weekly workflow (`vendor.yml`) opens an issue when npm has a newer release |
-| D-Bus: NetworkManager, UPower, power profiles, MPRIS, logind, BlueZ | GIO D-Bus proxies from `[DBus]` interfaces | Typed proxies with cached properties; libnm and upower-glib are alternatives |
-| Tray (StatusNotifierItem + dbusmenu) | Own SNI host over GIO D-Bus | Astal's Tray library (LGPL) as a reference or a dependency |
-| Audio | WirePlumber (`libwireplumber`, GObject) or libpulse with its GLib main loop | Both reachable from Vala; choose in the audio issue |
-| Niri, Sway, Hyprland IPC | Own clients over GIO sockets | JSON via json-glib, or yyjson through a small binding where speed matters |
-| Generic protocols (ext-workspace, foreign-toplevel) | `wayland-client` + `wayland-scanner` C code on GDK's connection | Needs a small `.vapi`; not reachable from JS, one reason services are Vala |
-| HTTP, WebSocket | libsoup 3 | Async with `yield` in Vala, Promises in JS |
-| `pick` (reducing large results) | libjq (MIT) | jq programs run on the thread pool, one `jq_state` per job ([api.md](api.md#reducing-large-results), #117) |
-| `.desktop` parsing, icons | `GDesktopAppInfo`, GTK's IconTheme | Own icons: a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT) SVGs, embedded ([icons.md](icons.md)) |
-| Secrets (`bar.secret`) | libsecret | GObject, with introspection |
-| Files, time | `GFileMonitor`, `GDateTime` |  |
+| D-Bus: NetworkManager, UPower, power profiles, MPRIS, logind, BlueZ | `gio::DBusProxy`, async, on the main loop | Cached properties and signals without a second executor; zbus was considered and would bring its own |
+| Tray (StatusNotifierItem + dbusmenu) | Own SNI host over `gio` D-Bus | Astal's Tray library (LGPL) as a reference |
+| Audio | libpulse with its GLib main loop (`libpulse-binding`, `libpulse-glib-binding`) or WirePlumber | Choose in the audio issue (#39) |
+| Niri, Sway, Hyprland IPC | Own clients over `gio` sockets | JSON with `serde_json` |
+| Generic protocols (ext-workspace, foreign-toplevel) | `wayland-client` on GDK's connection (`gdk4-wayland`) | Not reachable from JS, one reason services are Rust |
+| HTTP, WebSocket | Decided in #94 | Must run on the main loop or the pool without a second executor; candidates: `async-tungstenite` on `gio`, an HTTP client over `gio` sockets and TLS, `ureq` on the pool |
+| JSON | `serde_json` | Payloads cross to JS as text and are parsed there with `JSON.parse` |
+| `pick` (reducing large results) | `jaq` (MIT, pure Rust) | jq programs run on the pool on `serde_json` values ([api.md](api.md#reducing-large-results), #117) |
+| `.desktop` parsing, icons | `gio::DesktopAppInfo`, GTK's IconTheme | Own icons: a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT) SVGs, embedded ([icons.md](icons.md)) |
+| Secrets (`bar.secret`) | Secret Service over D-Bus (`oo7`, MIT, or `gio` directly) | Decided in #94 |
+| Files, time | `gio::FileMonitor`, `glib::DateTime` | Clock formats stay GLib's strftime ([builtins.md](builtins.md)) |
 
-**Capabilities (R11).** Each compositor backend implements one interface and returns a capability
+**Capabilities (R11).** Each compositor backend implements one trait and returns a capability
 set when it starts; Wayland protocol support is probed from the registry at the same time. Widgets
 and dropdowns read these capabilities rather than the compositor's name, so a new compositor only
 needs a backend, never changes to widgets. A missing capability is logged once at startup, never
 as a repeated error. The set, per-backend table and fallbacks are in [capabilities.md](capabilities.md).
 
-**Memory baseline.** A one-clock gtk4-layer-shell bar uses 25 MB PSS headless in Vala (the same as
-C); 45 MB in GJS, the realistic floor for Lunebar since it embeds GJS. GTK's default Vulkan renderer is used; `GSK_RENDERER=cairo` cuts the
-GTK baseline to 16 MB. Everything sits well inside R9's 60–150 MB. Headless figures run low (the
-Quickshell config: 135 MB headless, 166 MB live on Niri), so re-measure the real bar live. Details
-in `docs/research/notes.md`.
+**Memory baseline.** The spike's idle bar takes 35 MB PSS in headless Sway, against 55 MB for the
+Vala + GJS bar (`spikes/rust-quickjs/README.md`); QuickJS-ng itself is about 2 MB, so GTK is the
+floor (a one-clock gtk4-layer-shell bar is 25 MB in C). GTK's default Vulkan renderer is used;
+`GSK_RENDERER=cairo` cuts the GTK baseline to 16 MB. Everything sits well inside R9's 60–150 MB.
+Headless figures run low (the Quickshell config: 135 MB headless, 166 MB live on Niri), so
+re-measure the real bar live (#64).
 
 ## Source layout and internals
 
-Settled in #87; the skeleton is built in #88.
+Settled in #87 for the first stack and revised for the port (#134).
 
-**One executable, one namespace.** All Vala code is in the `Lunebar` namespace and compiles into a
-static library, `lunebar-core`, linked whole into the `lunebar` executable with
-`-Wl,--export-dynamic`. valac writes `Lunebar-1.0.gir` from it, `gi-compile-repository` turns that
-into the typelib, and the typelib goes into the binary's GResources. The GIR names no shared
-library, so GJS resolves the typelib's symbols in the running executable, as the embed spike does
-(`spikes/gjs/embed`). Tests link the same static library. A separate `liblunebar.so` would only add
-an install path and a version to keep in step; nothing outside the binary loads it.
-
-**`public` is the JS API.** Only `public` symbols reach the GIR, and so JS and the `.d.ts`
-([config.md](config.md#javascript-not-typescript-editor-support)). Everything else is `internal`: compositor backends,
-Wayland protocol bindings, the IPC server, the watchdog, CSS provider layers. Making a class public
-is an API decision, reviewed as one. `main.vala` and the tests are compiled apart from
-`lunebar-core` and see only its public symbols, so what they need beyond the API is `public` with
-`[GIR (visible = false)]`: valac then marks it `introspectable="0"`, and neither GJS nor the
-`.d.ts` show it (the bar manager, `Bars`, is the first).
+**One crate, a library and a binary.** `src/lib.rs` is the library: everything but the CLI.
+`src/main.rs` parses the command line and calls it. Integration tests link the library. Rust
+visibility is ordinary: items are private or `pub(crate)` unless a test or `main.rs` needs them.
+The JS API is not a Rust visibility: it is the host functions the bridge installs plus the JS layer
+in `js/lunebar/`, and adding a host function is an API decision, reviewed as one.
 
 ```
-meson.build
+Cargo.toml
+build.rs                   Table of embedded JS and CSS; data/icons compiled into a GResource
 src/
-  main.vala                CLI dispatch: run the bar, check, init, secret, msg (ipc.md)
-  core/                    Application, bars per output and output matching (#21), config
-                           loading and restart (#28), CSS providers (#27), persist, watchdog
-  log/                     Log, bound LogSource loggers, the filter and the GLib writer
-                           (diagnostics.md, "The log")
-  runtime/                 The GjsContext, typelib loading, module resolution, owner bookkeeping
-                           shared with JS (#89, #91)
-  api/                     Public utilities behind bar.*: Http, WebSocket, DBus, Process, Watch,
-                           Secret, Pool, Pick (#29, #90, #94, #117)
-  services/                Service and Feed base classes; one file or folder per service (#39–#47)
-  compositor/              The public Compositor service and its item classes; internal Backend
-                           and Caps; hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97)
-  wayland/                 wayland-scanner output and .vapi glue for the protocols GTK doesn't
-                           bind: ext-workspace, foreign-toplevel, ext-background-effect
+  main.rs                  CLI dispatch: run the bar, check, init, secret, msg (ipc.md)
+  lib.rs
+  app/                     Application, bars per output and output matching (#21), reload (#28),
+                           CSS providers and themes (#27), file watching, persist
+  log/                     Bound loggers, the filter and the GLib writer (diagnostics.md, "The log")
+  engine/                  JsEngine and its QuickJS-ng implementation; the only user of rquickjs
+  bridge/                  Handle tables, dispatch, the delivery queue, the host-call wrapper
+  host/                    Host functions behind bar.* and w.*: widgets, timers, pool, child, line
+                           stream, pick, watched file, HTTP, D-Bus (#29, #90, #94, #117)
+  services/                Service and Feed; one module per service (#39–#47)
+  compositor/              The compositor service and its items; the Backend trait and Caps;
+                           hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97)
+  wayland/                 Protocols GTK doesn't bind, on GDK's connection: ext-workspace,
+                           foreign-toplevel, ext-background-effect
   ipc/                     Socket server, flock, `lunebar msg` client (#32)
-js/                        Embedded under resource:///dev/lunebar/js/
+  watchdog.rs              The stall-logging thread and the interrupt deadline
+  testing/                 Fakes for every seam and shared test helpers; compiled only for tests
+js/                        Embedded; built-ins import as lunebar:/<path>
   lunebar/                 The JS layer: `import { w, svc } from 'lunebar'`, reactivity, w.*,
-                           service wrappers, bar.service
+                           service wrappers, bar.service, the host wrappers
     vendor/                Third-party JS, unchanged: alien-signals
   widgets/                 Built-in widgets and their default dropdowns
   default/                 The default config (init.js)
 data/
-  lunebar.gresource.xml    JS, base CSS, icons, the typelib
   style/                   base.css (theming.md)
   themes/                  Built-in themes; default/theme.css is the palette under every theme
   icons/                   The curated MDI and Octicons SVGs (icons.md)
 protocols/                 Wayland protocol XML, vendored
-vapi/                      Bindings Lunebar writes (libgjs, girepository, the protocols)
 tests/
-  unit/                    Vala tests (GLib.Test), one executable per area
-  support/                 Fakes and helpers every unit test links (lunebar-testing)
-  js/                      JS tests, run by the test runner below
+  js.rs, gtk.rs            Integration tests: run tests/js/*.js through the runtime, without and
+                           with a display
+  js/                      JS test modules and harness.js
   smoke/                   Shell scripts run inside headless Sway (tools/bench/run.sh), their
                            helpers (lib.sh) and bar-host, which runs bars from argument specs
   perf/                    Leak and budget scripts, also inside headless Sway
@@ -212,132 +223,187 @@ types/                     Generated .d.ts, checked in (#95)
 ```
 
 JS sits at the top level, not under `src/`, so Biome and the `.d.ts` build see one tree and the
-GResource paths mirror the source paths.
+embedded names mirror the source paths.
 
-**Compositor backends.** `Lunebar.Compositor` (`svc.compositor`) is the public service: its
-properties, list models and item classes (`CompositorOutput`, `Workspace`, `Window`) are the same
-whatever the compositor. Behind it, an internal abstract class `Backend` fills them:
+### The JS engine
 
-- `async start(Compositor target) throws Error` connects, takes the first snapshot and returns the
-  `Caps`. It finishes before the config runs ([capabilities.md](capabilities.md#decisions)).
-- Backends update the item objects in place and add or remove them through the compositor's list
-  stores; they never replace an item that still exists, so JS wrappers keep their identity.
-- Commands (`focus_workspace`, `move_to`, `power_off_monitors`, ...) are virtual methods with a
-  default that throws the missing-capability error; a backend overrides what it supports, and the
+`src/engine/` holds the only code that knows QuickJS-ng ([language.md](language.md#swappable-engine)):
+
+```rust
+pub trait JsEngine {
+    /// A fresh runtime with Lunebar's globals and module loader installed.
+    fn new(loader: ModuleLoader, host: &HostTable) -> Result<Self, JsError> where Self: Sized;
+    /// Imports a module and drains the jobs it queued; reports what it loaded to the loader.
+    fn import(&self, specifier: &str) -> Result<(), JsError>;
+    /// Calls the saved dispatch function; drains jobs afterwards.
+    fn dispatch(&self, id: u32, kind: &str, payload: Value) -> Result<(), JsError>;
+    /// Ends the current entry with an uncatchable error once `deadline` passes.
+    fn set_deadline(&self, deadline: Option<Instant>);
+    fn memory(&self) -> MemoryUsage;
+    /// Frees the dispatch function; the runtime is dropped after this.
+    fn shutdown(&mut self);
+}
+```
+
+`Value` is Lunebar's plain value: `Null`, `Bool`, `Int`, `Float`, `String`, `Array`, `Object`.
+`JsError` carries the message, the stack, and the `file:line` of the top frame, taken from the
+exception at the boundary, so a report never reads "exception generated by QuickJS". The engine
+installs the globals the layer needs that QuickJS-ng doesn't provide: `console`, routed to the log
+([diagnostics.md](diagnostics.md#the-log)), and `setTimeout`/`clearTimeout` on GLib timers. It
+installs the host promise rejection tracker, which reports floating promises
+([diagnostics.md](diagnostics.md#the-error-widget)). Promise jobs are drained at the end of every
+entry into JS, synchronously, so microtasks finish before control returns to GTK and a frame never
+shows a half-applied update.
+
+**Modules.** The engine's loader serves two kinds of module. Built-ins are embedded and named
+`lunebar:/<path>` (`lunebar:/lunebar/index.js`); the bare specifier `lunebar` maps to the layer, so
+`import { w } from 'lunebar'` works from any file. Config files are `file://` paths; relative
+specifiers resolve against the importing module, so the config's own imports resolve against its
+folder. The loader records every file it loads, which is the list of files to watch for reload
+(#28): nothing is scanned or hooked. Three kinds of file never load and are tracked by the JS
+layer instead: `init.js` itself (always watched), `bar.try_import` paths that don't exist yet, and
+a module that failed to compile (named by the error).
+
+### The bridge
+
+`src/bridge/` connects one runtime to GTK and the services. Widgets, signal handlers, timers,
+cancel tokens and pending calls live in Rust tables keyed by `u32` handles; JS keeps its callbacks
+in its own `Map` keyed by callback id, and Rust reaches them through one function,
+`dispatch(id, kind, payload)`, saved once by the layer. GTK closures capture only ids and a
+`Weak<Bridge>`, so no reference crosses the two heaps and there are no cross-heap cycles by
+construction; a leak can only be a handle nobody freed, which the live counts show.
+
+- **Host functions** are registered in a `HostTable` by name, written against plain values:
+  `fn(&Bridge, Args) -> Result<Value, HostError>`. Ones that wait return a future instead; the
+  bridge gives the call a callback id, JS gets a Promise for it, and the result comes back through
+  `dispatch` as `ok` or `err`. The JS layer is the only caller: `js/lunebar/host.js` wraps the raw
+  functions, and config code sees `bar.*` and `w.*`.
+- **Re-entry.** GTK emits some signals synchronously inside a call (`set_text` → `notify`,
+  `emit_clicked`, destroy), while the runtime is borrowed and JS can't be entered. A delivery that
+  arrives while JS is running is queued, and the host-call wrapper runs the queue before every host
+  call returns, so to JS a click handler still runs before `emit_clicked` returns. Individual host
+  functions don't flush; the wrapper does it for all of them.
+- **Every entry** into JS (`enter`) runs the call, drains promise jobs, runs queued deliveries, and
+  repeats until both are empty.
+- **Shutdown** frees every handle, the queued deliveries and the `dispatch` function, in that
+  order, before the runtime is dropped; QuickJS asserts if anything is still alive.
+- **Owners.** The JS layer's owner tree ([api.md](api.md#reactivity)) disposes what it made by
+  calling the matching free (`destroy`, `disconnect`, `clear_timer`, `cancel`), so a closed
+  dropdown or an unplugged output frees its handles at once. Tests compare live counts on both
+  sides before and after.
+
+**Components are `gtk::Widget`s.** Each primitive is one GTK widget, and `gtk::Widget` already
+carries what components share: CSS classes, name, visibility, tooltip, sensitivity, packing and
+event controllers. The bridge exposes them as a small set of widget host functions (create a
+primitive, set a property, add a class, append a child, connect an event), each typed per
+primitive in Rust; JS holds handles. Placement isn't shared (a bar has a layer, anchors and an
+exclusive zone; a widget has a parent). The two things that are shared live in JS:
+
+- **Common props** ([widgets.md](widgets.md): `name`, `class`, `id`, `visible`, `tooltip`, `on_*`,
+  `dropdown`) are applied by one JS function that takes any widget handle and binds the reactive
+  ones under the mount's owner. Every primitive uses it, and so do the bar's own options.
+- **Building per mount** ([api.md](api.md#widget-syntax)): a blueprint is built into widgets with a
+  `Mount` context (output, bar, owner). For each bar, Rust asks the runtime for content through
+  `dispatch` with the output; the layer makes the `Mount`, a `GtkCenterBox` of
+  `box.left`/`.center`/`.right` whose children get `.module`, and an owner disposed when the
+  content leaves its window. Removing a bar unparents and frees its content before destroying the
+  window.
+
+### The JS runtime
+
+JS drives; Rust starts it and reacts. `Application` creates a runtime (`JsEngine::new`) with a
+fresh bridge and imports `lunebar:/lunebar/boot.js`; nothing in Rust waits on JS. Boot is the
+program: it imports `$config_dir/init.js`, awaits the default export (a Promise of one is fine; 10
+s limit) and validates it. At startup, a missing `init.js`, an error or an invalid config falls
+back to `js/default/init.js`, with errors logged at their file and line under the source `config`.
+Boot then calls the `place_bars` host function with one plain spec per bar (#122,
+`js/lunebar/bars.js`: options checked, `output` as an output match; a bad value is a config error
+with its path). `Application` reconciles windows against the specs ([Reload and
+errors](#reload-and-errors)). The check's exit status (#28) goes the same way, JS calling Rust.
+
+### Compositor backends
+
+The compositor service (`svc.compositor`) is the public face: its fields, lists and items
+(outputs, workspaces, windows) are the same whatever the compositor. Behind it, a `Backend` trait
+fills them:
+
+- `async fn start(&self, target: &Compositor) -> Result<Caps>` connects, takes the first snapshot
+  and returns the `Caps`. It finishes before the config runs ([capabilities.md](capabilities.md#decisions)).
+- Backends update items in place by `id` and add or remove them through the compositor's lists, so
+  JS keeps each item's identity.
+- Commands (`focus_workspace`, `move_to`, `power_off_monitors`, ...) are trait methods with a
+  default that returns the missing-capability error; a backend overrides what it supports, and the
   compositor checks `caps` before calling.
 - Selection: `LUNEBAR_BACKEND` if set, else `HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`,
   `SWAYSOCK` in that order, else generic. A named backend that fails to start falls back to generic
   with one warning.
 
-`Caps` is a public GObject of read-only boolean properties, one per capability, so JS reads it
-through properties (the GJS rule in [language.md](language.md)); the JS layer freezes it into
-`bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs. Backends are internal and
-written in Vala only, so no JS ever implements a vfunc Lunebar calls.
+`Caps` is a struct of booleans, one per capability, passed to JS as a plain object that the layer
+freezes into `bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs.
 
-**The JS runtime** (#89). JS drives; Vala starts it and reacts. `Engine` (internal to Vala) owns
-the one `GjsContext`: it registers the JS layer under the bare name `lunebar` with
-`gjs_context_register_module` (GJS looks a specifier up in its registry before resolving it, so
-`import { w } from 'lunebar'` works from any file), evaluates `js/lunebar/boot.js` and returns;
-nothing in Vala waits on JS. Boot is the program: it imports `$config_dir/init.js` by its
-`file://` URI, so the config's relative imports resolve against its folder, awaits the default
-export (a Promise of one is fine; 10 s limit) and validates it. A missing `init.js`, an error or
-an invalid config falls back to `js/default/init.js`, with errors logged at their file and line
-under the source `config`. Boot then acts through `Lunebar.Runtime`, a passive public object:
-it sets `config_uri` and calls `place_bars` with one `BarSpec` per bar (#122, `js/lunebar/bars.js`:
-options checked and set as properties, `output` as an `OutputMatch`; a bad value is a config error
-with its path, so the default runs). `main.vala` creates the `Application` before the engine and
-connects `bars_placed` to it, so bars appear once boot has run, from the main loop. The check's
-exit status (#28) goes the same way, JS calling Vala. `Runtime` carries `config_dir` and the files to watch. It is kept apart
-from `Engine`: JS holds the runtime, so if it owned the context the two would keep each other
-alive.
+### Service base
 
-**Which files the config loaded** (for restart on change, #28). GJS has no load event and keeps
-its module registry out of reach, so `src/runtime/module_hook.cpp` chains SpiderMonkey's module
-resolve hook: it calls GJS's hook, then reports the `uri` GJS's loader keeps in the module's
-private value. SpiderMonkey calls that hook for every static import and again when each dynamic
-import finishes, so computed `import()` specifiers are caught too; the cost is one call per import.
-It is C++ because SpiderMonkey's API is, and it is its own static library so valac never sees
-mozjs. Three kinds of file never resolve, so the JS layer tracks them through `Runtime`: `init.js`
-itself (always watched), `bar.try_import` paths that don't exist yet, and a module that failed to
-compile (named by the error). Rejected: scanning the source for import specifiers (misses computed
-imports), interposing `g_file_load_contents` (relies on how GJS reads files, and fails silently if
-that changes), and SpiderMonkey's `Debugger` (needs a second compartment GJS doesn't give, and
-slows the code it watches). Each GJS move to a new SpiderMonkey release may need the file ported;
-that shows as a build error, and the runtime tests catch a change in GJS's module private.
+Built-in services implement the lifecycle in [services.md](services.md#lifecycle) once, through a
+shared `Service` core:
 
-**Components are `Gtk.Widget`s.** There is no Vala `Component` interface. Each primitive is one
-GTK widget, and `Gtk.Widget` already carries what components share: CSS classes, name,
-visibility, tooltip, sensitivity, packing and event controllers; GTK renders them. A bar is a
-`Gtk.ApplicationWindow`, also a widget, so its classes work like any widget's. Placement isn't
-shared (a bar has a layer, anchors and an exclusive zone; a widget has a parent), so an interface
-over both would be empty or half unimplementable. The two things that are shared live elsewhere:
+- `available`, `name`, and one instance per process, made on first access and kept across reloads.
+- **A field table**: each service declares its fields once (name, type, feed, writable), its items'
+  fields, its methods and events. The JS wrapper reads the table to build the service's signals, and
+  the `.d.ts` generator reads the same table (#95), so the two can't drift.
+- Feeds have a name and `start`/`stop`. The core implements `acquire(feed)`, `release(feed)`,
+  linger timers and "connected while any feed runs". The JS wrapper acquires a field's feed while
+  the field's signal has subscribers.
+- **Changes are pushed** to every runtime that has the feed acquired, as deliveries: a field's new
+  value, or a list change (`add`, `update` with the changed fields, `remove`, by item `id`). The
+  wrapper keeps one item object per `id`, so `w.each` keeps its rows.
+- `hold(intent)` returns a `Hold` released on drop; intents are declared like feeds.
+- A `Setter` does coalesced writes (one in flight, newest value waiting, equal values dropped) for
+  writable fields.
+- Options are a per-service struct deserialized from `services.<name>` (serde), with unknown keys
+  rejected and a suggestion, as config keys are.
 
-- **Common props** ([widgets.md](widgets.md): `name`, `class`, `id`, `visible`, `tooltip`, `on_*`,
-  `dropdown`) are applied by one JS function that takes any `Gtk.Widget` and binds the reactive
-  ones under the mount's owner. Every primitive uses it, and so do the bar's own options.
-- **Building per mount** ([api.md](api.md#widget-syntax)): a blueprint is built into widgets with a
-  `Mount` context (output, bar, owner). `BarSpec` builds its content from a `BarContent`
-  delegate that takes the `Output`; for a config's bars it is a JS function that makes the
-  `Mount`, a `GtkCenterBox` of `box.left`/`.center`/`.right` whose children get `.module`, and an
-  owner disposed when the content leaves its window. `Bar.discard()` unparents the content
-  before destroying the window, so that happens at once and never during a GC (which can't call
-  into JS), and `Application.shutdown` discards every bar while the context still runs.
+The always-on services acquire their own feed at construction. Custom JS services don't use the
+core; the JS layer gives Rust services and `bar.service` the same shape.
 
-**Service base class.** Built-in services derive from `Lunebar.Service`, which carries the
-lifecycle in [services.md](services.md#lifecycle) once:
+### Thread pool
 
-- `available` (read-only property), `name`, and the singleton pattern: each service has
-  `get_default()`.
-- Feeds are `Feed` objects the service creates in its constructor with a name, the properties they
-  own and `start`/`stop` callbacks. The base class implements `acquire(feed)`, `release(feed)`,
-  linger timers, "connected while any feed runs", and `feed_of(property)`, which the JS wrapper
-  asks once per property to know which feed to acquire.
-- `hold(intent)` returns a `Hold` with `release()`; intents are declared like feeds.
-- A `Setter` helper does coalesced writes (one in flight, newest value waiting, equal values
-  dropped) for writable properties.
-- Options are a per-service GObject (`AudioOptions`) whose properties are the option names; the JS
-  layer sets them from `services.<name>` before first access, so unknown keys are found from the
-  properties, as config keys are, and the docs list them from the GIR.
+`Pool` is a fixed set of worker threads (CPU count, at most 4) fed by a channel.
+`pool.run(work, cancel) -> impl Future<Output = Result<T>>` queues `work: FnOnce() -> Result<T> +
+Send + 'static` and resolves on the main context with the result or the error. Cancelling resolves
+at once with a cancelled error; work already running can't be interrupted, so it finishes and its
+result is dropped. JS reaches the pool only through host functions that use it; config code doesn't
+schedule pool work itself. The rules in [Threads, and avoiding deadlock](#threads-and-avoiding-deadlock)
+apply.
 
-The always-on services acquire their own feed at construction. Custom JS services never derive
-from `Service`; the JS layer gives Vala services and `bar.service` the same shape.
+### Calls that end with their owner
 
-**Thread pool.** `Lunebar.Pool` wraps one shared `GLib.ThreadPool` (size: CPU count, at most 4).
-`async T run<T>(owned PoolFunc<T> work, Cancellable? cancellable)` queues `work`, which must not
-touch GObjects JS can see, and resumes the caller on its main context with the result or the error.
-Cancelling resumes the caller at once with `IOError.CANCELLED`; work already running can't be
-interrupted, so it finishes and its result is dropped. JS reaches it only through the utilities
-that use it; config code doesn't schedule pool work itself. The rules in "Threads, and avoiding
-deadlock" above apply.
+Each JS owner has a cancel token, a bridge handle for a `gio::Cancellable`, made on first use and
+cancelled when the owner is disposed or cleared (an effect's next run). Every `bar.*` call that
+waits goes through one JS helper, `abortable(start)`, which passes the current owner's token to the
+host call and rejects with an `AbortError` as soon as the owner goes, without waiting for Rust; a
+cancelled host call becomes an `AbortError` too (#90). A failed operation whose outcome matters
+rejects with an error made by `HostError::action_failed(service, action, reason)`, which keeps a
+cancellation as it is.
 
-**Calls that end with their owner** (#90). Each JS owner has a `Gio.Cancellable`, made on first use
-and cancelled when the owner is disposed or cleared (an effect's next run). Every `bar.*` call that
-waits goes through one JS helper, `abortable(start)`, which passes the current owner's cancellable
-to the Vala call and rejects with an `AbortError` as soon as the owner goes, without waiting for
-Vala; GIO's `CANCELLED` becomes an `AbortError` too. Vala `async` methods of the API are wrapped
-into Promise-returning ones (`Gio._promisify`) when the JS layer loads, found by their `_finish`
-partners. A failed operation whose outcome matters rejects with `ActionError.FAILED`, made by
-`action_failed (service, action, reason)`, which keeps a cancellation as it is.
-
-**Tests per layer.**
+### Tests per layer
 
 | Layer | How | Where it runs |
 | --- | --- | --- |
-| Vala logic (output matching, feeds and linger, setters, IPC framing, config diagnostics) | `GLib.Test` executables in `tests/unit/`, linking `lunebar-core`; timing through a fake clock where linger and debouncing matter | `meson test`, CI build job |
-| Compositor backends | Recorded IPC exchanges (Hyprland, Niri, Sway) replayed by a fake socket server in the unit test | `meson test` |
-| D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session` | `meson test`, CI build job |
-| JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run by `lunebar` with a hidden `--test <file>` entry that boots the runtime without bars | `meson test`; GTK-free tests need no display, and widget tests (suite `gtk`) skip without one and run in headless Sway in CI |
+| Rust logic (output matching, feeds and linger, setters, IPC framing, the bridge's tables and queue) | `#[cfg(test)]` modules beside the code, with fakes from `src/testing/`; timing through a fake clock where linger and debouncing matter | `cargo test`, CI build job |
+| Compositor backends | Recorded IPC exchanges (Hyprland, Niri, Sway) replayed by a fake socket server | `cargo test` |
+| D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session` | `cargo test`, CI build job |
+| JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run through `JsEngine` by the hidden `lunebar --test <file>` entry, which boots the runtime without bars; `tests/js.rs` runs each | `cargo test`; widget tests (`tests/gtk.rs`) skip without a display and run in headless Sway in CI |
 | Whole bar | Shell scripts in `tests/smoke/`: start the bar, check the layer surface's exclusive zone through Sway IPC, hotplug outputs (`swaymsg create_output`, `output ... unplug`), reload, then `grim` screenshots (#61) | CI smoke job on headless Sway |
-| Memory safety and leaks | The unit suite built with ASan, UBSan and LeakSanitizer (`-Db_sanitize=address,undefined`); unit tests also check with a `WeakRef` that objects are freed | CI sanitizers job |
-| Leaks in the running bar | `tests/perf/churn.sh`: plug and unplug an output 60 times after a warm-up; fails if PSS grows more than 2 MiB | CI smoke job |
+| Memory safety and leaks | The test suite under AddressSanitizer and LeakSanitizer (nightly `-Zsanitizer=address`); tests check freeing with `glib::WeakRef`/`rc::Weak` and the bridge's live counts | CI sanitizers job |
+| Leaks in the running bar | `tests/perf/churn.sh`: plug and unplug an output 60 times, and reload the config 60 times, after a warm-up; fails if PSS grows more than 2 MiB | CI smoke job |
 | Performance | `tests/perf/budget.sh`: startup to the exclusive zone, idle PSS and CPU against fixed budgets, as tripwires for gross regressions | CI smoke job |
 
-**Fakes live in `tests/support/`.** Every seam Lunebar introduces (an interface Vala code calls
-through, such as `BarFactory` and `BarHandle`, later backends and daemon proxies) gets its fake
-there, built into the `lunebar-testing` library with the shared helpers (`Testing.add` for tests
-that throw, `flush`, `wait_until`), so a new unit test starts from ready-made pieces instead of its
-own stubs. Code that needs a display or a compositor is reached through such a seam, so the logic
-behind it is unit tested and only the thin GTK side is left to the smoke tests.
+**Fakes live in `src/testing/`.** Every seam Lunebar introduces (a trait Rust code calls through:
+the bar factory, backends, daemon proxies, the clock) gets its fake there, with the shared helpers
+(running the main context until a condition holds, capturing the log), so a new test starts from
+ready-made pieces instead of its own stubs. Code that needs a display or a compositor is reached
+through such a seam, so the logic behind it is unit tested and only the thin GTK side is left to
+the smoke tests.
 
-The test entry runs inside the real binary, so tests exercise the embedded resources and typelib
-exactly as shipped.
+The test entry runs inside the real binary, so JS tests exercise the embedded modules exactly as
+shipped.
