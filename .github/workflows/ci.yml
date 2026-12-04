@@ -102,6 +102,10 @@ jobs:
           CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
         run: tools/bench/run.sh tests/perf/budget.sh builddir
+      # A few minutes, so nightly and on manual runs only.
+      - name: No leaks under valgrind
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: tools/bench/run.sh tests/perf/valgrind.sh builddir
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

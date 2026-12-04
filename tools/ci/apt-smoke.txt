@@ -3,3 +3,5 @@ sway
 grim
 jq
 bc
+# tests/perf/valgrind.sh, the nightly leak check.
+valgrind

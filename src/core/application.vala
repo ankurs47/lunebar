@@ -5,6 +5,8 @@ namespace Lunebar {
         private BarSpec[] specs;
         private Outputs outputs;
         private Bars bars;
+        // SIGTERM and SIGINT handlers, removed at shutdown so they don't keep the application alive.
+        private uint[] quit_signals = {};
 
         public Application (BarSpec[] specs) {
             // Single instance is a flock on the IPC socket (ipc.md), not D-Bus.
@@ -17,6 +19,21 @@ namespace Lunebar {
             // Without a hold the application quits when the last output, and so the last window,
             // goes: a laptop docked with its lid shut while monitors are switched.
             hold ();
+            // A clean exit on systemd's stop or Ctrl-C: run() returns and everything is freed, which
+            // leak checkers need too (tests/perf/valgrind.sh).
+            quit_signals += Unix.signal_add (ProcessSignal.TERM, quit_on_signal);
+            quit_signals += Unix.signal_add (ProcessSignal.INT, quit_on_signal);
+        }
+
+        public override void shutdown () {
+            foreach (var id in quit_signals) Source.remove (id);
+            quit_signals = {};
+            base.shutdown ();
+        }
+
+        private bool quit_on_signal () {
+            quit ();
+            return Source.CONTINUE;
         }
 
         public override void activate () {

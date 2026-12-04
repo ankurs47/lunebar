@@ -1,0 +1,37 @@
+# Valgrind suppressions for tests/perf/valgrind.sh, on top of GLib's, GTK's and GJS's own files.
+# Each entry is memory a library keeps for the life of the process by design.
+
+# Fontconfig's configuration and font cache: freed only by FcFini(), which GTK never calls.
+{
+   fontconfig-config-and-cache
+   Memcheck:Leak
+   match-leak-kinds: indirect,possible
+   ...
+   obj:*/libfontconfig.so*
+   ...
+}
+
+# Pango's font-pattern cache, kept by the font map for the life of the process. "Possibly" lost
+# because GLib's g_rc_box hands out a pointer past the block's header.
+{
+   pango-fontmap-patterns
+   Memcheck:Leak
+   match-leak-kinds: possible
+   ...
+   fun:pango_fc_patterns_new
+   ...
+}
+
+# glibc's thread-local storage for a thread SpiderMonkey starts when libgjs loads, before main.
+{
+   mozjs-startup-thread-tls
+   Memcheck:Leak
+   match-leak-kinds: possible
+   ...
+   fun:allocate_dtv
+   ...
+   fun:pthread_create*
+   ...
+   fun:*InitWithFailureDiagnostic*
+   ...
+}

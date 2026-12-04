@@ -266,7 +266,10 @@ Status: design phase, no code yet.
 - Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
   in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
   take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
-  (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires).
+  (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires),
+  `tests/perf/valgrind.sh` (the bar under memcheck, quit by SIGTERM; fails on any leak or memory
+  error; library suppressions with reasons in `tests/perf/valgrind.supp`; nightly, or
+  `tools/ci/local.sh build valgrind`).
 - Local CI: run `tools/ci/local.sh` before pushing anything that touches the build, tests or CI.
   It runs CI's jobs (`build unit sanitizers smoke perf`, or a subset as arguments) on the working
   tree in a podman container like the runner (`tools/ci/Containerfile`: Ubuntu 26.04, CI's
