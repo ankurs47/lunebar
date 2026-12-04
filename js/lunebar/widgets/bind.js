@@ -1,5 +1,5 @@
 // Reactive props (api.md, "Reactivity"): a plain value is applied once; a signal or a function is
-// read by a binding, an effect that may not set signals, and applied again in each flush after
+// read by an effect, and applied again in each flush after
 // what it read changes. A read that throws keeps the last value.
 import { Effect } from '../effect.js';
 import { report } from '../report.js';
@@ -7,11 +7,6 @@ import { is_thenable, Signal, untracked } from '../signal.js';
 import { mismatch } from './blueprint.js';
 import { is_dynamic } from './props.js';
 import { error_at } from './site.js';
-
-/** An effect for a prop: setting a signal in it is an error, as in a derive. */
-class Binding extends Effect {
-    pure = true;
-}
 
 /**
  * Applies `value` now, and again whenever it changes if it's a signal or function, under `owner`.
@@ -31,7 +26,7 @@ export function bind(owner, value, apply, what) {
     const read = value instanceof Signal ? () => value.get() : value;
     const binding = owner.run(
         () =>
-            new Binding(() => {
+            new Effect(() => {
                 const v = read();
                 if (is_thenable(v)) {
                     throw new Error(`${what} returned a Promise: use bar.effect or bar.poll`);

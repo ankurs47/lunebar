@@ -9,6 +9,7 @@
     <file>js/lunebar/boot.js</file>
     <file>js/lunebar/config.js</file>
     <file>js/lunebar/effect.js</file>
+    <file>js/lunebar/flush.js</file>
     <file>js/lunebar/index.js</file>
     <file>js/lunebar/outputs.js</file>
     <file>js/lunebar/owner.js</file>
@@ -21,6 +22,8 @@
     <file>js/lunebar/streams.js</file>
     <file>js/lunebar/task.js</file>
     <file>js/lunebar/time.js</file>
+    <file>js/lunebar/vendor/alien-signals/index.mjs</file>
+    <file>js/lunebar/vendor/alien-signals/system.mjs</file>
     <file>js/lunebar/watch.js</file>
     <file>js/lunebar/widgets/bind.js</file>
     <file>js/lunebar/widgets/blueprint.js</file>

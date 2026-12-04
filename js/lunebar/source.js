@@ -1,11 +1,18 @@
 // Signals fed by work that runs only while something reads them (api.md, "Reactivity"):
 // `bar.source`, and `bar.family` and `bar.history` built on it. Stopped, a source keeps its last
 // value. A service's feeds (#102) are sources of several signals, built on the same idea.
+//
+// alien-signals has no hook for a signal's first and last subscriber, so a source counts its
+// readers itself: each read inside a derive or effect makes a child effect under it, which
+// alien-signals disposes when that reader runs again, stops, or (for a derive) loses its own
+// last reader. The count reaching zero stops the source once the callback going on is over, since
+// a re-run disposes its children before it reads again.
 import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
-import { Signal, untracked } from './signal.js';
+import { Cell, untracked } from './signal.js';
 import { call } from './task.js';
 import { seconds } from './time.js';
+import { effect as alien_effect, getActiveSub } from './vendor/alien-signals/index.mjs';
 
 // How long `ready()` waits for a stopped source's first value (api.md).
 const READY_TIMEOUT_S = 5;
@@ -20,17 +27,22 @@ const READY_TIMEOUT_S = 5;
  */
 
 /** A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`. */
-export class Source extends Signal {
+export class Source extends Cell {
     /** @type {Owner | null} the running start's owner */
     running = null;
     /** Whether a value was set since it started. */
     fresh = false;
     linger_timer = 0;
+    /** The derives, effects and `ready()` calls reading it. */
+    readers = 0;
+    /** Whether a check for no readers is waiting for the callback to end. */
+    stop_queued = false;
+    /** @type {Set<() => void>} `ready()` calls waiting for the next set */
+    waiters = new Set();
 
     /** @param {SourceOptions} opts */
     constructor({ init = null, start, linger = 0, on_stop }) {
-        super();
-        this.value = init;
+        super(init);
         this.start = start;
         this.linger = seconds(linger);
         this.on_stop = on_stop;
@@ -40,7 +52,30 @@ export class Source extends Signal {
     /** @param {any} value */
     set = (value) => {
         this.fresh = true;
-        this.write(value, Object.is);
+        this.write(value);
+        const waiters = [...this.waiters];
+        this.waiters.clear();
+        for (const resolve of waiters) resolve();
+    };
+
+    get() {
+        if (getActiveSub() !== undefined) alien_effect(() => this.add_reader());
+        return super.get();
+    }
+
+    /** Counts one more reader; returns what counts it out. */
+    add_reader() {
+        if (this.readers++ === 0) this.observed();
+        return () => {
+            if (--this.readers > 0 || this.stop_queued) return;
+            this.stop_queued = true;
+            Promise.resolve().then(this.stop_if_unread);
+        };
+    }
+
+    stop_if_unread = () => {
+        this.stop_queued = false;
+        if (this.readers === 0) this.unobserved();
     };
 
     observed() {
@@ -73,37 +108,24 @@ export class Source extends Signal {
     ready() {
         if (this.running && this.fresh) return Promise.resolve(this.value);
         return new Promise((resolve, reject) => {
-            const waiter = new Waiter(this, resolve, reject);
-            this.subscribe(waiter);
-            if (this.fresh) waiter.notify();
+            const release = this.add_reader();
+            if (this.fresh) {
+                release();
+                resolve(this.value);
+                return;
+            }
+            const done = () => {
+                clearTimeout(timer);
+                release();
+                resolve(this.value);
+            };
+            const timer = setTimeout(() => {
+                this.waiters.delete(done);
+                release();
+                reject(new Error(`no value within ${READY_TIMEOUT_S} s`));
+            }, READY_TIMEOUT_S * 1000);
+            this.waiters.add(done);
         });
-    }
-}
-
-/** A subscriber that keeps a source running until its next value, for `ready()`. */
-class Waiter {
-    /**
-     * @param {Source} source
-     * @param {(value: any) => void} resolve
-     * @param {(error: Error) => void} reject
-     */
-    constructor(source, resolve, reject) {
-        this.source = source;
-        this.resolve = resolve;
-        this.timer = setTimeout(() => {
-            this.release();
-            reject(new Error(`no value within ${READY_TIMEOUT_S} s`));
-        }, READY_TIMEOUT_S * 1000);
-    }
-
-    notify() {
-        clearTimeout(this.timer);
-        this.release();
-        this.resolve(this.source.value);
-    }
-
-    release() {
-        this.source.unsubscribe(this);
     }
 }
 
@@ -149,7 +171,7 @@ export function family(make, { linger = 0 } = {}) {
 function keyed(make, key, linger, forget) {
     const start = (/** @type {(value: any) => void} */ set) => {
         const made = make(...key);
-        effect(() => set(made.get()));
+        effect(() => copy(made.get(), set));
     };
     return new Source({ start, linger, on_stop: forget });
 }
@@ -164,7 +186,18 @@ function keyed(make, key, linger, forget) {
 export function history(signal, n) {
     const values = new Source({
         init: [],
-        start: (set) => effect(() => set([...values.peek(), signal.get()].slice(-n))),
+        start: (set) => effect(() => copy([...values.peek(), signal.get()].slice(-n), set)),
     });
     return values;
+}
+
+/**
+ * `set(value)` from inside an effect: a source fed from other signals copies them into its own,
+ * which is no cycle, since nothing the effect reads depends on the source it sets.
+ *
+ * @param {any} value
+ * @param {(value: any) => void} set
+ */
+function copy(value, set) {
+    untracked(() => set(value));
 }

@@ -1,0 +1,22 @@
+name: Vendored libraries
+
+# Weekly: opens an issue when a vendored library (js/lunebar/vendor/) has a newer release.
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check for newer releases
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare with npm
+        run: tools/ci/vendor-check.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

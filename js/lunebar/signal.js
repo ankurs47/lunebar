@@ -1,54 +1,33 @@
-// Signals and the dependency graph (api.md, "Reactivity"). A computation (a derive or an effect)
-// subscribes to what it reads with `get`. Sets change values at once and notify subscribers: a
-// derive only marks itself stale, an effect queues itself for the next flush (effect.js). Derives
-// are pulled: reading one brings it up to date first, so nothing sees a mix of old and new values.
-// A derive with no subscribers subscribes to nothing, so an unread one never keeps a source (and
-// so a service's feed) running; it checks its sources' versions when read instead.
+// Signals (api.md, "Reactivity"), on alien-signals (vendor/). Its graph does the tracking: a
+// derive or an effect subscribes to what it reads, sets mark what depends on them, and derives
+// are pulled, so nothing sees a mix of old and new values. Lunebar adds `Object.is` equality for
+// sets, keeping a derive's last value when it throws, sets in derives and effects as errors, and
+// the flush (flush.js). A derive is only an alien computed while something reads it; read with
+// nothing subscribing, it runs its function untracked instead, so an unread derive never keeps a
+// source (or a service's feed) running and is never kept alive by what it reads.
+import { open_batch } from './flush.js';
 import { report } from './report.js';
+import { computed, getActiveSub, setActiveSub, signal } from './vendor/alien-signals/index.mjs';
 
-/**
- * What subscribes to signals: a derive or an effect.
- *
- * @typedef {object} Computation
- * @property {Map<Signal, number>} sources what the last run read, with the version it saw
- * @property {Set<Signal>} subscriptions what it is subscribed to
- * @property {boolean} subscribed whether it subscribes to what it reads
- * @property {boolean} pure whether setting signals in it is an error (derives, properties)
- * @property {() => void} notify called when a source may have changed
- */
-
-/** @type {Computation | null} the computation running now, which `get` subscribes */
+/** @type {object | null} the derive or effect running now, where setting signals is an error */
 let observer = null;
-/** Bumped by every change, so an unsubscribed derive knows when to check its sources. */
-let epoch = 0;
-
-/**
- * @template T
- * @typedef {false | ((a: T, b: T) => boolean)} Equals
- */
 
 export class Signal {
     /** @type {any} */
     value = null;
-    version = 0;
-    /** @type {Set<Computation>} */
-    observers = new Set();
 
-    /** The current value; subscribes the running computation. */
+    /**
+     * The current value; subscribes the running derive or effect.
+     *
+     * @returns {any}
+     */
     get() {
-        if (observer?.subscribed && !observer.subscriptions.has(this)) {
-            observer.subscriptions.add(this);
-            this.subscribe(observer);
-        }
-        const value = this.peek();
-        observer?.sources.set(this, this.version);
-        return value;
+        return this.value;
     }
 
     /** The current value, without subscribing. */
     peek() {
-        this.bring_up_to_date();
-        return this.value;
+        return untracked(() => this.get());
     }
 
     /**
@@ -64,61 +43,49 @@ export class Signal {
     ready() {
         return Promise.resolve(this.peek());
     }
+}
 
-    /** Brings the value up to date; only derives can be behind. */
-    bring_up_to_date() {}
-
-    /** @param {Computation} computation */
-    subscribe(computation) {
-        if (this.observers.size === 0) this.observed();
-        this.observers.add(computation);
+/** A signal that holds what was set: a state, or a source's latest value. */
+export class Cell extends Signal {
+    /** @param {any} init */
+    constructor(init) {
+        super();
+        this.value = init;
+        this.cell = signal(init);
     }
 
-    /** @param {Computation} computation */
-    unsubscribe(computation) {
-        this.observers.delete(computation);
-        if (this.observers.size === 0) this.unobserved();
+    get() {
+        return this.cell();
     }
 
-    /** The first subscriber came. */
-    observed() {}
-
-    /** The last subscriber went. */
-    unobserved() {}
+    peek() {
+        return this.value;
+    }
 
     /**
-     * Sets the value and notifies subscribers, unless it equals the old one.
+     * Sets the value and marks what depends on it, unless it's `Object.is` the old one.
      *
      * @param {any} value
-     * @param {Equals<any>} equals
      */
-    write(value, equals) {
-        if (observer?.pure) {
-            throw new Error("a signal can't be set inside a derive or property; use bar.effect");
+    write(value) {
+        if (observer !== null) {
+            throw new Error(
+                "a signal can't be set inside a derive, property or effect (before a yield): " +
+                    'derive the value instead, or set it from an event handler',
+            );
         }
-        if (equals !== false && equals(this.value, value)) return;
+        if (Object.is(this.value, value)) return;
         this.value = value;
-        this.version++;
-        epoch++;
-        for (const o of [...this.observers]) o.notify();
+        open_batch();
+        this.cell(value);
     }
 }
 
-/** A writable signal: `bar.state(init, { equals })`. */
-export class State extends Signal {
-    /**
-     * @param {any} init
-     * @param {{ equals?: Equals<any> }} [opts]
-     */
-    constructor(init, { equals = Object.is } = {}) {
-        super();
-        this.value = init;
-        this.equals = equals;
-    }
-
+/** A writable signal: `bar.state(init)`. */
+export class State extends Cell {
     /** @param {any} value */
     set(value) {
-        this.write(value, this.equals);
+        this.write(value);
     }
 
     /** @param {(value: any) => any} fn */
@@ -127,102 +94,46 @@ export class State extends Signal {
     }
 }
 
-/** A read-only signal computed from others, cached: `bar.derive(fn, { equals })`. */
+/** A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`. */
 export class Derive extends Signal {
-    /** @type {Map<Signal, number>} */
-    sources = new Map();
-    /** @type {Set<Signal>} */
-    subscriptions = new Set();
-    subscribed = false;
-    pure = true;
-    computed = false;
-    /** Whether a source changed since the last check, while subscribed. */
-    stale = true;
-    /** The epoch of the last check, while unsubscribed. */
-    checked = -1;
-
-    /**
-     * @param {() => any} fn
-     * @param {{ equals?: Equals<any> }} [opts]
-     */
-    constructor(fn, { equals = Object.is } = {}) {
+    /** @param {() => any} fn */
+    constructor(fn) {
         super();
         this.fn = fn;
-        this.equals = equals;
+        this.computed = computed(() => this.compute());
     }
 
-    bring_up_to_date() {
-        if (this.subscribed ? !this.stale : this.checked === epoch) return;
-        this.stale = false;
-        this.checked = epoch;
-        if (!this.computed || sources_changed(this)) this.compute();
+    get() {
+        return getActiveSub() === undefined ? this.compute() : this.computed();
     }
 
-    /** Runs `fn`; a throw or a Promise keeps the last result. */
+    // A throw keeps the last value. It must not reach alien-signals, whose flush would drop the
+    // effects still queued.
     compute() {
-        let value;
         try {
-            value = track(this, this.fn);
+            this.value = as_observer(this, this.fn);
         } catch (e) {
             report(e, 'a derive');
-            return;
         }
-        if (is_thenable(value)) {
-            report(
-                new Error('a derive returned a Promise: use bar.effect or bar.poll'),
-                'a derive',
-            );
-            return;
-        }
-        this.computed = true;
-        if (this.equals !== false && this.equals(this.value, value)) return;
-        this.value = value;
-        this.version++;
-    }
-
-    notify() {
-        if (this.stale) return;
-        this.stale = true;
-        for (const o of [...this.observers]) o.notify();
-    }
-
-    // Recomputed on subscribing, so what it reads is subscribed (and sources started) first.
-    observed() {
-        this.subscribed = true;
-        this.stale = false;
-        this.compute();
-    }
-
-    unobserved() {
-        this.subscribed = false;
-        this.checked = -1;
-        unsubscribe_all(this);
+        return this.value;
     }
 }
 
 /**
- * Runs `fn` as `computation`'s run: what it reads becomes the computation's sources, and
- * subscriptions to what it no longer reads are dropped.
+ * `fn()` with `running` as the observer, for the check on sets.
  *
  * @template T
- * @param {Computation} computation
+ * @param {object | null} running
  * @param {() => T} fn
  * @returns {T}
  */
-export function track(computation, fn) {
+export function as_observer(running, fn) {
     const previous = observer;
-    observer = computation;
-    computation.sources = new Map();
+    observer = running;
     try {
         return fn();
     } finally {
         observer = previous;
-        for (const s of computation.subscriptions) {
-            if (!computation.sources.has(s)) {
-                computation.subscriptions.delete(s);
-                s.unsubscribe(computation);
-            }
-        }
     }
 }
 
@@ -234,33 +145,12 @@ export function track(computation, fn) {
  * @returns {T}
  */
 export function untracked(fn) {
-    const previous = observer;
-    observer = null;
+    const previous = setActiveSub(undefined);
     try {
-        return fn();
+        return as_observer(null, fn);
     } finally {
-        observer = previous;
+        setActiveSub(previous);
     }
-}
-
-/**
- * Whether any source of `computation` has a newer version than it last saw, bringing derives up
- * to date on the way.
- *
- * @param {Computation} computation
- */
-export function sources_changed(computation) {
-    for (const [source, version] of computation.sources) {
-        source.bring_up_to_date();
-        if (source.version !== version) return true;
-    }
-    return false;
-}
-
-/** @param {Computation} computation */
-export function unsubscribe_all(computation) {
-    for (const s of computation.subscriptions) s.unsubscribe(computation);
-    computation.subscriptions.clear();
 }
 
 /**
