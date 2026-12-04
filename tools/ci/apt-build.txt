@@ -9,3 +9,4 @@ libgtk4-layer-shell-dev
 libgjs-dev
 libsoup-3.0-dev
 libgirepository-2.0-dev
+libjq-dev

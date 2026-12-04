@@ -31,6 +31,8 @@ deps = [
   dependency('libsoup-3.0'),
   dependency('gjs-1.0'),
   dependency('girepository-2.0'),
+  # 1.7 made separate jq_states safe to use on separate threads (pick, on the thread pool).
+  dependency('libjq', version: '>= 1.7'),
 ]
 
 gnome = import('gnome')

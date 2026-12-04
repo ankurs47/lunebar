@@ -180,7 +180,7 @@ src/
   runtime/                 The GjsContext, typelib loading, module resolution, owner bookkeeping
                            shared with JS (#89, #91)
   api/                     Public utilities behind bar.*: Http, WebSocket, DBus, Process, Watch,
-                           Secret, Pool (#29, #90, #94)
+                           Secret, Pool, Pick (#29, #90, #94, #117)
   services/                Service and Feed base classes; one file or folder per service (#39–#47)
   compositor/              The public Compositor service and its item classes; internal Backend
                            and Caps; hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97)

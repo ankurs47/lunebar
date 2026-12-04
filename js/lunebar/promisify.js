@@ -14,7 +14,9 @@ const FINISH = '_finish';
  */
 export function promisify_namespace(namespace) {
     promisify_members(namespace);
-    for (const value of Object.values(namespace)) {
+    // Names, not Object.values: GJS defines a namespace's classes as non-enumerable properties.
+    for (const name of Object.getOwnPropertyNames(namespace)) {
+        const value = namespace[name];
         if (typeof value !== 'function') continue;
         promisify_members(value);
         if (value.prototype) promisify_members(value.prototype);
