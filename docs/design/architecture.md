@@ -126,6 +126,7 @@ licence and recent activity before the first commit that uses it.
 | --- | --- | --- |
 | UI | GTK4, gtk4-layer-shell | Both ship Vala bindings and typelibs |
 | Scripting | GJS (`libgjs`, SpiderMonkey) | Embedded; one context per process |
+| Reactivity (signals, derives, effects) | alien-signals 3.2.1 (MIT) | Vendored unchanged in `js/lunebar/vendor/alien-signals/` with its licence; Lunebar's layer on top ([api.md](api.md#reactivity), #127). A weekly workflow (`vendor.yml`) opens an issue when npm has a newer release |
 | D-Bus: NetworkManager, UPower, power profiles, MPRIS, logind, BlueZ | GIO D-Bus proxies from `[DBus]` interfaces | Typed proxies with cached properties; libnm and upower-glib are alternatives |
 | Tray (StatusNotifierItem + dbusmenu) | Own SNI host over GIO D-Bus | Astal's Tray library (LGPL) as a reference or a dependency |
 | Audio | WirePlumber (`libwireplumber`, GObject) or libpulse with its GLib main loop | Both reachable from Vala; choose in the audio issue |
@@ -190,6 +191,7 @@ src/
 js/                        Embedded under resource:///dev/lunebar/js/
   lunebar/                 The JS layer: `import { w, svc } from 'lunebar'`, reactivity, w.*,
                            service wrappers, bar.service
+    vendor/                Third-party JS, unchanged: alien-signals
   widgets/                 Built-in widgets and their default dropdowns
   default/                 The default config (init.js)
 data/

@@ -1,7 +1,15 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "files": {
-    "includes": ["**/*.js", "**/*.mjs", "**/*.ts", "**/*.json", "!spikes", "!docs"]
+    "includes": [
+      "**/*.js",
+      "**/*.mjs",
+      "**/*.ts",
+      "**/*.json",
+      "!spikes",
+      "!docs",
+      "!js/lunebar/vendor"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

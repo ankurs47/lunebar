@@ -52,19 +52,16 @@ export async function try_import(path) {
  *
  * @template T
  * @param {T} init
- * @param {{ equals?: false | ((a: T, b: T) => boolean) }} [opts] `equals` replaces `Object.is`;
- *   `false` notifies on every set
  */
-export function state(init, opts) {
-    return new State(init, opts);
+export function state(init) {
+    return new State(init);
 }
 
 /**
  * A read-only signal computed from others, cached; it notifies only when its result changes.
  *
- * @param {() => any} fn synchronous: a Promise is an error (use `effect` or `poll`)
- * @param {{ equals?: false | ((a: any, b: any) => boolean) }} [opts]
+ * @param {() => any} fn synchronous: for work that waits, use `effect` or `poll`
  */
-export function derive(fn, opts) {
-    return new Derive(fn, opts);
+export function derive(fn) {
+    return new Derive(fn);
 }

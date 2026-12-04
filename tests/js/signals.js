@@ -1,7 +1,8 @@
 // State, derive, effect and the flush (api.md, "Reactivity").
 
 import { flush } from 'resource:///dev/lunebar/js/lunebar/effect.js';
-import { derive, effect, on_cleanup, state } from 'lunebar';
+import { derive, effect, history, on_cleanup, state } from 'lunebar';
+import System from 'system';
 import { assert_eq, run, settle, test } from './harness.js';
 
 test('set changes the value at once', () => {
@@ -37,19 +38,7 @@ test('an equal set does nothing; NaN equals NaN', async () => {
     assert_eq(runs, 1);
 });
 
-test('equals: false notifies on every set', async () => {
-    const s = state(1, { equals: false });
-    let runs = 0;
-    effect(() => {
-        s.get();
-        runs++;
-    });
-    s.set(1);
-    await settle();
-    assert_eq(runs, 2);
-});
-
-test('a derive is lazy and cached', () => {
+test('a derive is lazy, and cached while subscribed', async () => {
     const s = state(2);
     let computed = 0;
     const d = derive(() => {
@@ -57,12 +46,15 @@ test('a derive is lazy and cached', () => {
         return s.get() * 2;
     });
     assert_eq(computed, 0, 'before a read');
-    assert_eq(d.get(), 4);
-    assert_eq(d.get(), 4);
-    assert_eq(computed, 1, 'after two reads');
+    assert_eq(d.peek(), 4, 'unsubscribed');
     s.set(3);
     assert_eq(d.peek(), 6, 'unsubscribed, read after a set');
-    assert_eq(computed, 2);
+    effect(() => d.get());
+    effect(() => d.get());
+    const before = computed;
+    s.set(4);
+    await settle();
+    assert_eq([d.peek(), computed - before], [8, 2], 'once for both readers, once for the peek');
 });
 
 test('a derive that comes out equal stops the update', async () => {
@@ -136,28 +128,29 @@ test('a throwing derive keeps its last result', () => {
     assert_eq(d.get(), 1);
 });
 
-test('setting a signal in a derive is an error, and a Promise from one too', () => {
+test('setting a signal in a derive is an error', () => {
     const s = state(1);
     const t = state(0);
     const sets = derive(() => {
         t.set(s.get());
         return 'set';
     });
-    const promises = derive(() => Promise.resolve(s.get()));
     assert_eq(sets.get(), null, 'the set threw, so no result');
     assert_eq(t.peek(), 0);
-    assert_eq(promises.get(), null);
 });
 
-test('an effect that keeps setting what it reads is stopped', async () => {
-    const s = state(0);
-    effect(() => s.set(s.get() + 1));
-    flush();
-    const stopped_at = s.peek();
-    s.set(0);
+test('setting a signal in an effect is an error before a yield, and fine after one', async () => {
+    const s = state(1);
+    const t = state(0);
+    effect(() => t.set(s.get()));
+    assert_eq(t.peek(), 0, 'the set threw');
+    effect(function* () {
+        const v = s.get();
+        yield Promise.resolve();
+        t.set(v);
+    });
     await settle();
-    assert_eq(stopped_at <= 102, true, `stopped (at ${stopped_at})`);
-    assert_eq(s.peek(), 0, 'stopped for good');
+    assert_eq(t.peek(), 1, 'after a yield');
 });
 
 test('an effect stops with its owner', async () => {
@@ -173,6 +166,50 @@ test('an effect stops with its owner', async () => {
     s.set(1);
     await settle();
     assert_eq(runs, 1);
+});
+
+test('what a flush sets is run in the same flush', () => {
+    const a = state(1);
+    const last = history(a, 2);
+    const seen = [];
+    effect(() => seen.push(last.get()));
+    a.set(2);
+    flush();
+    assert_eq(seen.at(-1), [1, 2]);
+});
+
+test('a derive read again after its subscriber went sees later sets', async () => {
+    const s = state(1);
+    const d = s.map((x) => x * 10);
+    const stop = effect(() => d.get());
+    stop();
+    s.set(2);
+    assert_eq(d.peek(), 20, 'unsubscribed');
+    const seen = [];
+    effect(() => seen.push(d.get()));
+    s.set(3);
+    await settle();
+    assert_eq(seen, [20, 30], 'subscribed again');
+});
+
+test('unread derives and stopped effects are freed', async () => {
+    const s = state(1);
+    /** @type {WeakRef<object>[]} */
+    const refs = [];
+    (() => {
+        const d = derive(() => s.get() + 1);
+        d.get();
+        const read = derive(() => s.get() + 2);
+        const stop = effect(() => read.get());
+        stop();
+        refs.push(new WeakRef(d), new WeakRef(read));
+    })();
+    await settle();
+    System.gc();
+    assert_eq(
+        refs.map((r) => r.deref() === undefined),
+        [true, true],
+    );
 });
 
 await run();

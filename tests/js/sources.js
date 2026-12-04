@@ -16,7 +16,7 @@ function counted(value = 'fresh', opts = {}) {
     return { signal, counts };
 }
 
-test('a source starts with its first subscriber and stops with its last', () => {
+test('a source starts with its first subscriber and stops with its last', async () => {
     const { signal, counts } = counted();
     assert_eq(signal.get(), 'init', 'read outside a computation');
     assert_eq(counts.starts, 0);
@@ -24,13 +24,16 @@ test('a source starts with its first subscriber and stops with its last', () => 
     assert_eq([counts.starts, signal.peek()], [1, 'fresh']);
     const stop2 = effect(() => signal.get());
     stop();
+    await settle();
     assert_eq(counts, { starts: 1, stops: 0 });
     stop2();
+    assert_eq(counts.stops, 0, 'not inside the callback that stopped the last reader');
+    await settle();
     assert_eq(counts.stops, 1);
     assert_eq(signal.peek(), 'fresh', 'stopped, it keeps its last value');
 });
 
-test('an unread derive keeps nothing running', () => {
+test('an unread derive keeps nothing running', async () => {
     const { signal, counts } = counted();
     const upper = derive(() => signal.get().toUpperCase());
     assert_eq(upper.get(), 'INIT');
@@ -38,7 +41,37 @@ test('an unread derive keeps nothing running', () => {
     const stop = effect(() => upper.get());
     assert_eq([counts.starts, upper.peek()], [1, 'FRESH']);
     stop();
+    await settle();
     assert_eq(counts.stops, 1);
+});
+
+test('a source keeps running while its only reader runs again', async () => {
+    const tick = state(0);
+    const read = counted();
+    effect(() => read.signal.get() + tick.get());
+    const through = counted();
+    const joined = derive(() => through.signal.get() + tick.get());
+    const seen = [];
+    effect(() => seen.push(joined.get()));
+    tick.set(1);
+    await settle();
+    tick.set(2);
+    await settle();
+    assert_eq(read.counts, { starts: 1, stops: 0 }, 'read by an effect');
+    assert_eq(through.counts, { starts: 1, stops: 0 }, 'read through a derive');
+    assert_eq(seen, ['fresh0', 'fresh1', 'fresh2']);
+});
+
+test('a source stops when its reader switches to something else', async () => {
+    const { signal, counts } = counted();
+    const which = state(true);
+    effect(() => (which.get() ? signal.get() : null));
+    which.set(false);
+    await settle();
+    assert_eq(counts, { starts: 1, stops: 1 });
+    which.set(true);
+    await settle();
+    assert_eq(counts, { starts: 2, stops: 1 }, 'and starts again when read again');
 });
 
 test('linger keeps a source running after its last subscriber', async () => {
