@@ -281,7 +281,7 @@ bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`);
 
 | API | What it does |
 | --- | --- |
-| `bar.poll(every, fn, { init, align })` | A read-only signal of `fn()`'s latest result, which may be async. `init` is the value before the first result (default `null`). `align: true` ticks on wall-clock multiples of `every` (a clock showing minutes updates at :00). Has `.refresh()` (run now) and `.error`, a signal of the last failure or `null` |
+| `bar.poll(every, fn, { init, align })` | A read-only signal of `fn()`'s latest result, which may be async. `init` is the value before the first result (default `null`). `align: true` ticks on wall-clock multiples of `every` (a clock showing minutes updates at :00). Has `.refresh()` (run now; while nobody reads it, as soon as something does) and `.error`, a signal of the last failure or `null` |
 | `await bar.sleep(s)` | Resolves after `s`; aborted with its owner |
 | `bar.after(s, fn)`, `bar.every(s, fn)` | One-shot and repeating timers that stop with their owner; each returns a function that cancels it |
 
@@ -289,9 +289,12 @@ bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`);
 dropdown stops when the dropdown closes, wherever the poll was declared. While nobody reads it, it
 keeps its last value; when a reader comes back and the value is older than `every`, it runs at once.
 A failing `fn` is logged once per run of failures, keeps the last value, and sets `.error`. Runs
-never overlap: a slow `fn` delays the next tick rather than starting a second run. When `fn` makes
-HTTP requests, a server's `X-Poll-Interval` stretches `every` (GitHub's notifications API sends
-one).
+never overlap: a slow `fn` delays the next tick rather than starting a second run, and a run still
+waiting when the last reader goes is cancelled. Polls of a second or more that aren't aligned tick
+on whole seconds through `GLib.timeout_add_seconds`, which wakes the process once for all of them
+(up to a second late); aligned and shorter polls keep millisecond timers. When `fn` makes HTTP requests, a server's
+`X-Poll-Interval` stretches `every` (GitHub's notifications API sends one; comes with `bar.http`,
+#94).
 
 ## Network
 
@@ -329,13 +332,22 @@ other callbacks may wait, as generators or `async` functions ([Reactivity](#reac
 | --- | --- |
 | `await bar.exec(cmd, { stdin, env, cwd, timeout, check, pick })` | Runs a command to completion and resolves with `{ stdout, stderr, status }`; with `pick`, `stdout` is parsed as JSON and reduced on the thread pool, and `json` holds the result. `cmd` is an array (no shell; `['sh', '-c', '...']` when one is wanted). A non-zero status rejects unless `check: false`; `timeout` defaults to 10 s |
 | `bar.spawn(cmd)` | Starts a program detached from the bar (an app launched from a click); never waited on, not stopped with its owner |
-| `bar.process(cmd, { env, on_line, on_exit, restart })` | A long-running child whose stdout arrives line by line. Returns `{ running, write(text), kill() }`, `running` a signal; killed with its owner. `restart: true` restarts it with backoff when it exits (`swaync-client --subscribe-waybar`) |
-| `bar.socket(path, { framing, on_open, on_message, on_close })` | A Unix socket client; `framing` is `'lines'` (default) or `'json'` (one JSON value per line). Returns `{ send, connected, close() }`; reconnects with backoff (a compositor's event socket) |
-| `bar.watch.file(path, { format, pick })` | A signal of a file's contents, re-read when it changes: `format` is `'text'` (default), `'lines'` or `'json'`; `null` while the file doesn't exist. `pick` (with `'json'`) reduces each read on the thread pool |
+| `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | A long-running child whose stdout arrives line by line (`framing` as for `bar.socket`); stderr goes to the bar's. `env` is an object added to the bar's environment (which gets the user's `GTK_THEME` back). Returns `{ running, write(text), kill() }`, `running` a signal; killed (SIGTERM) with its owner. `on_exit(status, p)` gets the exit status, or 128 + the signal. `restart: true` restarts it with backoff when it exits (`swaync-client --subscribe-waybar`) |
+| `bar.socket(path, { framing, on_open, on_message, on_close })` | A Unix socket client; `framing` is `'lines'` (default) or `'json'` (one JSON value per line). Returns `{ send, connected, close() }`; `send(msg)` writes an object as JSON or a string as it is, adding a newline, and throws while disconnected. Reconnects with backoff (a compositor's event socket) |
+| `bar.watch.file(path, { format, pick })` | A signal of a file's contents, read on the thread pool while read and again after each save: `format` is `'text'` (default), `'lines'` or `'json'`; `null` while the file doesn't exist. `path` is absolute, `~/...`, or relative to the config folder. `pick` (with `'json'`) reduces each read on the pool. A failed read or parse keeps the last value |
 
 Streams are callbacks rather than signals of the last message: a signal would drop all but the last
 of several messages arriving in one flush, which is wrong for events. State built from them goes
-into a `bar.state`.
+into a `bar.state`. The callbacks get the stream last (`on_message(msg, sock)`) and may be
+generators; `on_line` and `on_message` run under an owner that lasts as long as the connection or
+child. A failure to connect or start is logged once per run of failures.
+
+**Streams are read in Vala.** `Lunebar.LineStream` (and `Lunebar.Child` for processes) reads the
+input on the main loop, splits it into lines and hands JS each read's complete lines as one batch,
+so a burst of events is one crossing into JS, not one per line. Keeping the reading in Vala also
+leaves room to filter lines there (a pattern, or a jq program per message) before JS sees them; not
+in v1. Backoff, shared by reconnecting and restarting, doubles from 0.5 s up to 30 s, and starts
+over once a connection or child stayed up for 10 s.
 
 ### Reducing large results
 

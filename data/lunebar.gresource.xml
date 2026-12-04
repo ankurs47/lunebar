@@ -13,12 +13,15 @@
     <file>js/lunebar/outputs.js</file>
     <file>js/lunebar/owner.js</file>
     <file>js/lunebar/pick.js</file>
+    <file>js/lunebar/poll.js</file>
     <file>js/lunebar/promisify.js</file>
     <file>js/lunebar/report.js</file>
     <file>js/lunebar/signal.js</file>
     <file>js/lunebar/source.js</file>
+    <file>js/lunebar/streams.js</file>
     <file>js/lunebar/task.js</file>
     <file>js/lunebar/time.js</file>
+    <file>js/lunebar/watch.js</file>
     <file>js/lunebar/widgets/bind.js</file>
     <file>js/lunebar/widgets/blueprint.js</file>
     <file>js/lunebar/widgets/box.js</file>
