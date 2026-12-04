@@ -140,10 +140,15 @@ Status: design phase, no code yet.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
   `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in
-  `docs/design/api.md`, "Reactivity": `bar.effect` exists and may be `async` (a newer run
-  cancels one still awaiting); sets flush once before
+  `docs/design/api.md`, "Reactivity": `bar.effect` exists and may wait (a newer run
+  cancels one still waiting); sets flush once before
   the next frame; equality is `Object.is` (no deep compare); objects are replaced, not mutated; an
   owner tree disposes subscriptions.
+- Code that waits more than once is a generator (#90, api.md "Reactivity"): every callback that may
+  wait (effects, poll `fn`, service setup and members, handlers, `bar.all`/`race`) may be a
+  generator that `yield`s Promises; Lunebar resumes it with the owner set, and cancels it with
+  `return()`. `async` functions are accepted too, but own their calls only until the first `await`:
+  GJS can't restore an owner across `await` (both attempts failed, results in #90).
 - Widget primitives (#9): each maps to one GTK widget; the catalogue, common props and v1/later split
   are in `docs/design/widgets.md`. Events (`on_click`, `on_scroll`, ...) work on any
   primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
@@ -162,8 +167,7 @@ Status: design phase, no code yet.
   wrapped as signals (lists as signals of arrays of live items). `bar.service(name, ({ available,
   feed, family, when_held }) => ...)`: `feed` for work behind several signals, `family` for one
   shared signal per key (a Prometheus query), owned by the service; `when_held` for intents. JS only, no TypeScript in v1; `.d.ts` generated (ts-for-gir plus `tsc`
-  declarations), checked in, written by `lunebar init`. Keeping an async effect's owner across
-  `await` is still to be proved in #24.
+  declarations), checked in, written by `lunebar init`.
 - Icons (`docs/design/icons.md`): a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT)
   filled SVGs embedded as GResources, so built-ins need no icon theme or font. Config code names
   them as `bar.icon.<name>` (meaning-based `snake_case` names, typed; level helpers like
