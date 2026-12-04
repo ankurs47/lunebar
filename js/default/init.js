@@ -1,3 +1,10 @@
-// The built-in default config, used when there is none or it fails at startup (config.md).
-// The clock and workspaces bar comes with the first built-ins (#31).
-export default {};
+// The built-in default config, used when there is none or it fails at startup (config.md), and
+// for the bars of a config that has no `bars`. The clock and workspaces come with the first
+// built-ins (#31); until then each bar names its output.
+export default {
+    bars: {
+        main: {
+            center: [({ output }) => output.connector],
+        },
+    },
+};

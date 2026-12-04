@@ -12,7 +12,11 @@ namespace Lunebar {
         // URI; null until one has.
         public string? config_uri { get; set; }
 
+        // boot.js placed the config's bars (`placed_bars`).
+        public signal void bars_placed ();
+
         private static unowned Runtime? running;
+        private BarSpec[] bars = {};
         // The config's modules GJS loaded, in the order they resolved, then the files JS tracked.
         private string[] loaded = {};
         private string[] tracked = {};
@@ -30,6 +34,23 @@ namespace Lunebar {
         [GIR (visible = false)]
         public void make_default () {
             running = this;
+        }
+
+        // From boot.js, once the config has run: the bars to put on outputs.
+        public void place_bars (BarSpec[] specs) {
+            bars = specs;
+            bars_placed ();
+        }
+
+        [GIR (visible = false)]
+        public BarSpec[] placed_bars () {
+            return bars;
+        }
+
+        // Drops the specs, whose content functions live in the JS context, before it goes.
+        [GIR (visible = false)]
+        public void release_bars () {
+            bars = {};
         }
 
         // A file to watch that GJS never loaded: a `try_import` path that doesn't exist yet, or a

@@ -2,13 +2,14 @@ namespace Lunebar {
     // The running bar: its outputs and the bars on them.
     [GIR (visible = false)]
     public class Application : Gtk.Application, BarFactory {
-        private BarSpec[] specs;
+        // Null until the config gives them.
+        private BarSpec[]? specs;
         private Outputs outputs;
         private Bars bars;
         // SIGTERM and SIGINT handlers, removed at shutdown so they don't keep the application alive.
         private uint[] quit_signals = {};
 
-        public Application (BarSpec[] specs) {
+        public Application (BarSpec[]? specs = null) {
             // Single instance is a flock on the IPC socket (ipc.md), not D-Bus.
             Object (application_id: "dev.lunebar.Lunebar", flags: ApplicationFlags.NON_UNIQUE);
             this.specs = specs;
@@ -28,6 +29,7 @@ namespace Lunebar {
         public override void shutdown () {
             foreach (var id in quit_signals) Source.remove (id);
             quit_signals = {};
+            if (bars != null) bars.discard_all ();
             Pick.release ();
             base.shutdown ();
         }
@@ -37,9 +39,21 @@ namespace Lunebar {
             return Source.CONTINUE;
         }
 
+        // The config's bars, which may come before or after activation; once.
+        public void place_from (Runtime runtime) {
+            if (specs != null) return;
+            specs = runtime.placed_bars ();
+            show_bars ();
+        }
+
         public override void activate () {
-            if (bars != null) return;
+            if (outputs != null) return;
             outputs = new Outputs (Gdk.Display.get_default ());
+            show_bars ();
+        }
+
+        private void show_bars () {
+            if (bars != null || specs == null || outputs == null) return;
             bars = new Bars (outputs.model, this, specs);
         }
 

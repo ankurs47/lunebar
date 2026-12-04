@@ -240,8 +240,11 @@ nothing in Vala waits on JS. Boot is the program: it imports `$config_dir/init.j
 export (a Promise of one is fine; 10 s limit) and validates it. A missing `init.js`, an error or
 an invalid config falls back to `js/default/init.js`, with errors logged at their file and line
 under the source `config`. Boot then acts through `Lunebar.Runtime`, a passive public object:
-today it sets `config_uri`; building bars (#31) and the check's exit status (#28) go the same
-way, JS calling Vala. `Runtime` carries `config_dir` and the files to watch. It is kept apart
+it sets `config_uri` and calls `place_bars` with one `BarSpec` per bar (#122, `js/lunebar/bars.js`:
+options checked and set as properties, `output` as an `OutputMatch`; a bad value is a config error
+with its path, so the default runs). `main.vala` creates the `Application` before the engine and
+connects `bars_placed` to it, so bars appear once boot has run, from the main loop. The check's
+exit status (#28) goes the same way, JS calling Vala. `Runtime` carries `config_dir` and the files to watch. It is kept apart
 from `Engine`: JS holds the runtime, so if it owned the context the two would keep each other
 alive.
 
@@ -270,9 +273,12 @@ over both would be empty or half unimplementable. The two things that are shared
   `dropdown`) are applied by one JS function that takes any `Gtk.Widget` and binds the reactive
   ones under the mount's owner. Every primitive uses it, and so do the bar's own options.
 - **Building per mount** ([api.md](api.md#widget-syntax)): a blueprint is built into widgets with a
-  `Mount` context (output, bar, owner). Today `BarSpec` builds its content from a `BarContent`
-  delegate that takes only the `Output`; with the JS runtime (#89) that delegate takes a `Mount`
-  instead. This is a wider signature, not a class hierarchy.
+  `Mount` context (output, bar, owner). `BarSpec` builds its content from a `BarContent`
+  delegate that takes the `Output`; for a config's bars it is a JS function that makes the
+  `Mount`, a `GtkCenterBox` of `box.left`/`.center`/`.right` whose children get `.module`, and an
+  owner disposed when the content leaves its window. `Bar.discard()` unparents the content
+  before destroying the window, so that happens at once and never during a GC (which can't call
+  into JS), and `Application.shutdown` discards every bar while the context still runs.
 
 **Service base class.** Built-in services derive from `Lunebar.Service`, which carries the
 lifecycle in [services.md](services.md#lifecycle) once:

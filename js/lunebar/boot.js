@@ -3,7 +3,8 @@
 // fall back to the default; the error widget and the restart pre-check build on this (#18, #28).
 import Gio from 'gi://Gio';
 import Lunebar from 'gi://Lunebar';
-import { validate } from './config.js';
+import { bar_specs } from './bars.js';
+import { ConfigError, validate } from './config.js';
 import { display_name } from './report.js';
 
 const DEFAULT_CONFIG = 'resource:///dev/lunebar/js/default/init.js';
@@ -13,17 +14,37 @@ const LOAD_TIMEOUT_S = 10;
 const runtime = Lunebar.Runtime.get_default();
 const config_dir = Gio.File.new_for_path(runtime.config_dir);
 
-/** An error in the config, reported as `file: message` with no stack. */
-class ConfigError extends Error {}
+/**
+ * The bars of the config at `uri`, ready for Vala; the default config's when it has no `bars`.
+ *
+ * @param {string} uri
+ * @returns {Promise<Lunebar.BarSpec[]>}
+ */
+async function configure(uri) {
+    const name = display_name(uri);
+    const config = await load_config(uri, name);
+    const bars = config.bars ?? (await import(DEFAULT_CONFIG)).default.bars;
+    try {
+        return bar_specs(bars);
+    } catch (e) {
+        if (!(e instanceof ConfigError)) throw e;
+        throw new ConfigError(
+            e.message
+                .split('\n')
+                .map((line) => `${name}: ${line}`)
+                .join('\n'),
+        );
+    }
+}
 
 /**
  * The validated default export of the module at `uri`.
  *
  * @param {string} uri
+ * @param {string} name `uri` as messages show it
  * @returns {Promise<import('./config.js').Config>}
  */
-async function load_config(uri) {
-    const name = display_name(uri);
+async function load_config(uri, name) {
     const module = await within(import(uri), `${name}: didn't finish loading`);
     if (!('default' in module)) throw new ConfigError(`${name}: no default export`);
     const config = await within(module.default, `${name}: its default export didn't resolve`);
@@ -32,18 +53,17 @@ async function load_config(uri) {
     return config;
 }
 
+/** @returns {Promise<{ uri: string, specs: Lunebar.BarSpec[] }>} the config that runs */
 async function boot() {
     const user = config_dir.get_child('init.js');
     if (user.query_exists(null)) {
         try {
-            await load_config(user.get_uri());
-            return user.get_uri();
+            return { uri: user.get_uri(), specs: await configure(user.get_uri()) };
         } catch (e) {
             log_config_error(e);
         }
     }
-    await load_config(DEFAULT_CONFIG);
-    return DEFAULT_CONFIG;
+    return { uri: DEFAULT_CONFIG, specs: await configure(DEFAULT_CONFIG) };
 }
 
 /**
@@ -89,12 +109,11 @@ function log_config_error(e) {
     }
 }
 
-// Bars are built from the config here once they can be (#31); for now the runtime records which
-// config runs.
 boot().then(
-    (uri) => {
+    ({ uri, specs }) => {
         Lunebar.Log.console(Lunebar.LogLevel.INFO, 'config', null, null, 0, `running ${uri}`);
         runtime.config_uri = uri;
+        runtime.place_bars(specs);
     },
     (e) => {
         const message = e instanceof Error ? `${e}\n${e.stack ?? ''}`.trimEnd() : String(e);

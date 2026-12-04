@@ -156,6 +156,51 @@ void test_a_throw_is_logged_at_its_line () throws Error {
     assert_true ("CODE_FILE=widgets/clock.js\nCODE_LINE=3\n" in assert_logged ("TypeError: no clock*").fields);
 }
 
+// The names of the bars boot.js placed, joined by commas.
+string placed (Runtime runtime) {
+    string[] names = {};
+    foreach (var spec in runtime.placed_bars ()) names += spec.name;
+    return string.joinv (",", names);
+}
+
+void test_the_configs_bars_are_placed () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { bars: { top: {}, low: { position: 'bottom' } } };");
+    Runtime runtime;
+    var signalled = 0;
+    var r = new Runtime (File.new_for_path (config.path));
+    r.bars_placed.connect (() => signalled++);
+    var engine = new Engine (r);
+    engine.start ();
+    wait_until (() => signalled > 0, 15000);
+    runtime = r;
+    assert_cmpstr (placed (runtime), EQ, "top,low");
+    assert_true (runtime.placed_bars ()[1].position == BarPosition.BOTTOM);
+    assert_cmpint (signalled, EQ, 1);
+    runtime.release_bars ();
+    assert_cmpstr (placed (runtime), EQ, "");
+}
+
+void test_without_bars_a_config_gets_the_defaults () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { log_level: 'info' };");
+    Runtime runtime;
+    assert_cmpstr (load (config, out runtime), EQ, user_config (config));
+    wait_until (() => runtime.placed_bars ().length > 0);
+    assert_cmpstr (placed (runtime), EQ, "main");
+}
+
+void test_bad_bar_values_fall_back_with_their_paths () throws Error {
+    var config = new TempConfig ();
+    config.write ("init.js", "export default { bars: { main: { position: 'left', height: 1.5 } } };");
+    Runtime runtime;
+    assert_cmpstr (load (config, out runtime), EQ, DEFAULT_CONFIG);
+    assert_logged ("init.js: bars.main.position: expected 'top', 'bottom', got 'left'");
+    assert_logged ("init.js: bars.main.height: expected a whole number of pixels, got 1.5");
+    wait_until (() => runtime.placed_bars ().length > 0);
+    assert_cmpstr (placed (runtime), EQ, "main");
+}
+
 int main (string[] args) {
     Test.init (ref args);
     logs = new LogCapture ();
@@ -175,5 +220,8 @@ int main (string[] args) {
     add_isolated ("/runtime/unknown-keys-fall-back-with-suggestions", test_unknown_keys_fall_back_with_suggestions);
     add_isolated ("/runtime/a-config-without-a-default-export-falls-back", test_a_config_without_a_default_export_falls_back);
     add_isolated ("/runtime/a-throw-is-logged-at-its-line", test_a_throw_is_logged_at_its_line);
+    add_isolated ("/runtime/the-configs-bars-are-placed", test_the_configs_bars_are_placed);
+    add_isolated ("/runtime/without-bars-a-config-gets-the-defaults", test_without_bars_a_config_gets_the_defaults);
+    add_isolated ("/runtime/bad-bar-values-fall-back-with-their-paths", test_bad_bar_values_fall_back_with_their_paths);
     return Test.run ();
 }

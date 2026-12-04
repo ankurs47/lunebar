@@ -24,16 +24,20 @@ int main (string[] args) {
     // `--config` comes with the CLI (#32).
     var runtime = new Lunebar.Runtime (File.new_build_filename (Environment.get_user_config_dir (), "lunebar"));
     var engine = new Lunebar.Engine (runtime);
+    // Bars come when boot.js has run the config, from the main loop.
+    var app = new Lunebar.Application ();
+    runtime.bars_placed.connect (app.place_from);
     try {
         engine.start ();
     } catch (Error e) {
         Lunebar.Log.core.error ("can't start the JS runtime: %s", e.message);
         return 1;
     }
-    // Until bars are built from the config: one placeholder top bar on every output.
-    var main = new Lunebar.BarSpec ("main", (output) => new Gtk.Label (output.to_string ()));
-    var status = new Lunebar.Application ({ main }).run (null);
-    // Disposed before exit, so LeakSanitizer sees mozjs's memory freed.
+    var status = app.run (null);
+    // The bars' content functions live in the JS context: dropped before it, then the context,
+    // so LeakSanitizer sees mozjs's memory freed.
+    app = null;
+    runtime.release_bars ();
     engine = null;
     return status;
 }
