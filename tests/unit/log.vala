@@ -88,22 +88,14 @@ void test_call_site_strip () {
     assert_cmpstr (CallSite.strip ("no colon", out file, out line), EQ, "no colon");
 }
 
-void test_with_carries_the_failure () {
-    var log = Lunebar.Log.source ("network");
-    var failure = new FileError.NOENT ("no such file");
-    log.with (failure).warn ("can't read %s", "state.json");
+void test_failed_carries_the_error () {
+    Lunebar.Log.source ("network").failed (new FileError.NOENT ("no such file"), "can't read %s", "state.json");
     assert_true (capture.last.level == LogLevelFlags.LEVEL_WARNING);
     assert_true (capture.last.fields.has_prefix ("MESSAGE=can't read state.json: no such file\n"
                                                  + "GLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n"));
     assert_true ("\nCODE_FILE=log.vala\n" in capture.last.fields);
     assert_true (capture.last.fields.has_suffix ("LUNEBAR_ERROR_DOMAIN=g-file-error-quark\n"
                                                  + "LUNEBAR_ERROR_CODE=%d\n".printf (FileError.NOENT)));
-    log.with (failure).error ("broken");
-    assert_true (capture.last.level == LogLevelFlags.LEVEL_CRITICAL);
-    log.with (failure).debug ("skipped");
-    assert_true (capture.last.level == LogLevelFlags.LEVEL_DEBUG);
-    log.with (failure).info ("retrying");
-    assert_true (capture.last.level == LogLevelFlags.LEVEL_INFO);
 }
 
 // Below the filter's level, nothing is formatted or sent to the writer.
@@ -114,7 +106,8 @@ void test_filtered_levels_skip_the_writer () {
     assert_false (log.enabled (LogLevel.DEBUG));
     assert_true (log.enabled (LogLevel.INFO));
     log.debug ("%s", "polled");
-    log.with (new FileError.NOENT ("no such file")).debug ("skipped");
+    Lunebar.Log.filter.threshold = LogLevel.ERROR;
+    log.failed (new FileError.NOENT ("no such file"), "can't read %s", "state.json");
     assert_cmpuint (capture.messages.length, EQ, 0);
     Lunebar.Log.filter = null;
 }
@@ -137,7 +130,7 @@ int main (string[] args) {
     Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
     Test.add_func ("/log/core", test_core);
     Test.add_func ("/log/call-site-strip", test_call_site_strip);
-    Test.add_func ("/log/with-carries-the-failure", test_with_carries_the_failure);
+    Test.add_func ("/log/failed-carries-the-error", test_failed_carries_the_error);
     Test.add_func ("/log/filtered-levels-skip-the-writer", test_filtered_levels_skip_the_writer);
     Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
     return Test.run ();

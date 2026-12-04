@@ -85,8 +85,10 @@ is for errors Lunebar catches, so a config doesn't fill it with things it alread
   `Log.source(name)`, and core code uses `Log.core`. It has one method per level
   (`log.warn(format, ...)`), formatted only when the level is shown, with the call site's
   `file:line` from valac's `[Diagnostics]`; `log.enabled(level)` guards costly arguments.
-  `log.with(e).warn(...)`, and likewise for each level, appends a caught `GLib.Error`'s message
-  and logs its domain and code as `LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE`. Lunebar's code
+  `log.failed(e, format, ...)` logs a caught `GLib.Error` at `warn`, the level for operational
+  failures: the message ends with the error's, and its domain and code go in
+  `LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE` (the once-per-streak rule above will key on them).
+  At another level, the error's message goes in the format instead. Lunebar's code
   doesn't call GLib's `debug()`/`warning()`, whose call site would only be part of the text.
 - The JS `console` calls `Log.console(level, source, widget, file, line, message)`, since only it
   knows the widget and the calling frame's `file:line`. It is in the typelib because JS has to

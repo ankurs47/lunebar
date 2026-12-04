@@ -190,7 +190,7 @@ Status: design phase, no code yet.
   name); `msg log` > `--log-level` > `log_level`; repeats collapse. No logging API besides
   `console`, which adds `file:line`, the source from the owner and the widget; Vala has one
   internal `Lunebar.Log`: Vala logs through bound loggers (`Log.source (name)` held by services and
-  backends, `Log.core`; `log.warn (...)`, `log.with (e).warn (...)`), never GLib's `warning ()`;
+  backends, `Log.core`; `log.warn (...)`, `log.failed (e, ...)` at warn), never GLib's `warning ()`;
   JS through `Log.console`; tests check logs with `LogCapture`. Slow callbacks: 16 ms debug, 50 ms warn, 1 s
   stall (watchdog thread waking every 500 ms).
 - IPC and CLI (#17, `docs/design/ipc.md`): one executable; `lunebar [--config dir] [--replace]

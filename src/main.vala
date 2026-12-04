@@ -10,7 +10,8 @@ int main (string[] args) {
     try {
         Lunebar.ApiTypelib.register ();
     } catch (Error e) {
-        Lunebar.Log.core.with (e).error ("can't load the API typelib");
+        // Fatal, so `error` rather than `failed`.
+        Lunebar.Log.core.error ("can't load the API typelib: %s", e.message);
         return 1;
     }
     Gtk.init ();
