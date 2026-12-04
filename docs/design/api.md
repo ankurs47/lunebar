@@ -361,7 +361,9 @@ const disks = (await bar.exec(['lsblk', '-J'], { pick: '[.blockdevices[] | { nam
   `bus.objects`. Not by streams (`bar.ws`, `bar.process`, `bar.socket`): each message is small and
   handled as it arrives.
 - The program must produce exactly one output, which becomes the result; none or several rejects
-  with an error suggesting `[...]` to collect a stream.
+  with an error suggesting wrapping the program in `[ ]` to collect a stream. The I/O call runs
+  the program in the same pool job as its I/O (`Lunebar.Pick.apply`), so the full payload never
+  reaches JS; `Lunebar.Pick.reduce` is the same as a job of its own.
 - A program that doesn't compile is an error at the call's `file:line` with jq's message; one that
   fails on a payload rejects the call, like a parse error, so a poll keeps its last value.
 - Use it for large payloads only. When JS needs most of the data, one `JSON.parse` on the main

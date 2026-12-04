@@ -14,7 +14,7 @@ lunebar_testing_dep = declare_dependency(
 )
 
 # Vala unit tests: one executable per file in unit/.
-foreach name : ['output_match', 'bar_spec', 'bars', 'log', 'pool']
+foreach name : ['output_match', 'bar_spec', 'bars', 'log', 'pool', 'pick']
   test(
     name.replace('_', '-'),
     executable(
@@ -44,7 +44,7 @@ endforeach
 
 # JS tests: modules in js/ run by the real binary's hidden --test entry, so they exercise the
 # embedded JS layer as shipped. They need no display.
-foreach name : ['signals', 'tasks', 'sources', 'async', 'blueprints']
+foreach name : ['signals', 'tasks', 'sources', 'async', 'blueprints', 'pick']
   test(
     'js-' + name,
     lunebar,

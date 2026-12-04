@@ -10,6 +10,7 @@
     <file>js/lunebar/effect.js</file>
     <file>js/lunebar/index.js</file>
     <file>js/lunebar/owner.js</file>
+    <file>js/lunebar/pick.js</file>
     <file>js/lunebar/promisify.js</file>
     <file>js/lunebar/report.js</file>
     <file>js/lunebar/signal.js</file>

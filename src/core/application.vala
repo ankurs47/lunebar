@@ -28,6 +28,7 @@ namespace Lunebar {
         public override void shutdown () {
             foreach (var id in quit_signals) Source.remove (id);
             quit_signals = {};
+            Pick.release ();
             base.shutdown ();
         }
 
