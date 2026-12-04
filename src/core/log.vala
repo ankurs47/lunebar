@@ -52,44 +52,83 @@ namespace Lunebar {
         [Diagnostics]
         [PrintfFormat]
         public static void debug (string source, string format, ...) {
-            if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list ());
+            if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list (), null);
         }
 
         [GIR (visible = false)]
         [Diagnostics]
         [PrintfFormat]
         public static void info (string source, string format, ...) {
-            if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list ());
+            if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list (), null);
         }
 
         [GIR (visible = false)]
         [Diagnostics]
         [PrintfFormat]
         public static void warn (string source, string format, ...) {
-            if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list ());
+            if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list (), null);
         }
 
         [GIR (visible = false)]
         [Diagnostics]
         [PrintfFormat]
         public static void error (string source, string format, ...) {
-            if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list ());
+            if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list (), null);
         }
 
-        private static void write (LogLevel level, string source, string format, va_list args) {
+        // The same, for a caught `GLib.Error`: the message ends with the error's, and its domain
+        // and code are logged as fields.
+        [GIR (visible = false)]
+        [Diagnostics]
+        [PrintfFormat]
+        public static void debug_error (string source, Error failure, string format, ...) {
+            if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list (), failure);
+        }
+
+        [GIR (visible = false)]
+        [Diagnostics]
+        [PrintfFormat]
+        public static void info_error (string source, Error failure, string format, ...) {
+            if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list (), failure);
+        }
+
+        [GIR (visible = false)]
+        [Diagnostics]
+        [PrintfFormat]
+        public static void warn_error (string source, Error failure, string format, ...) {
+            if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list (), failure);
+        }
+
+        [GIR (visible = false)]
+        [Diagnostics]
+        [PrintfFormat]
+        public static void error_error (string source, Error failure, string format, ...) {
+            if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list (), failure);
+        }
+
+        private static void write (LogLevel level, string source, string format, va_list args, Error? failure) {
             string? file;
             int line;
-            var message_format = CallSite.strip (format, out file, out line);
-            console (level, source, null, file, line, message_format.vprintf (args));
+            var message = CallSite.strip (format, out file, out line).vprintf (args);
+            if (failure != null) message += ": " + failure.message;
+            emit (level, source, null, file, line, message, failure);
         }
 
         // For the JS `console`, which knows the widget's `name` and the calling frame's file and
-        // line; GLib would only see the console's own code. Logs with the source as the GLib
-        // domain, so the writer filters and shows it like any other message.
+        // line; GLib would only see the console's own code.
         public static void console (LogLevel level, string source, string? widget, string? file, int line,
                                     string message) {
+            emit (level, source, widget, file, line, message, null);
+        }
+
+        // Logs with the source as the GLib domain, so the writer filters and shows it like any other
+        // message; a failure's domain and code become fields of their own.
+        private static void emit (LogLevel level, string source, string? widget, string? file, int line,
+                                  string message, Error? failure) {
             var domain = LogSource.to_domain (source);
             var line_text = line.to_string ();
+            var error_domain = failure != null ? failure.domain.to_string () : "";
+            var error_code = failure != null ? failure.code.to_string () : "";
             GLib.LogField[] fields = {
                 field ("MESSAGE", message),
                 field ("GLIB_DOMAIN", domain),
@@ -99,6 +138,10 @@ namespace Lunebar {
             if (file != null) {
                 fields += field ("CODE_FILE", file);
                 fields += field ("CODE_LINE", line_text);
+            }
+            if (failure != null) {
+                fields += field ("LUNEBAR_ERROR_DOMAIN", error_domain);
+                fields += field ("LUNEBAR_ERROR_CODE", error_code);
             }
             GLib.log_structured_array (level.to_flags (), fields);
         }

@@ -89,6 +89,22 @@ void test_call_site_strip () {
     assert_cmpstr (CallSite.strip ("no colon", out file, out line), EQ, "no colon");
 }
 
+void test_error_variants_carry_the_failure () {
+    var failure = new FileError.NOENT ("no such file");
+    Lunebar.Log.warn_error ("network", failure, "can't read %s", "state.json");
+    assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
+    assert_true (logged.has_prefix ("MESSAGE=can't read state.json: no such file\n"));
+    assert_true ("\nCODE_FILE=log.vala\n" in logged);
+    assert_true (logged.has_suffix ("LUNEBAR_ERROR_DOMAIN=g-file-error-quark\nLUNEBAR_ERROR_CODE=%d\n"
+                                    .printf (FileError.NOENT)));
+    Lunebar.Log.error_error ("core", failure, "broken");
+    assert_true (logged_level == LogLevelFlags.LEVEL_CRITICAL);
+    Lunebar.Log.debug_error ("core", failure, "skipped");
+    assert_true (logged_level == LogLevelFlags.LEVEL_DEBUG);
+    Lunebar.Log.info_error ("core", failure, "retrying");
+    assert_true (logged_level == LogLevelFlags.LEVEL_INFO);
+}
+
 // Below the filter's level, nothing is formatted or sent to the writer.
 void test_filtered_levels_skip_the_writer () {
     Lunebar.Log.filter = new LogFilter (LogLevel.INFO, null);
@@ -117,6 +133,7 @@ int main (string[] args) {
     Test.add_func ("/log/line-format", test_line_format);
     Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
     Test.add_func ("/log/call-site-strip", test_call_site_strip);
+    Test.add_func ("/log/error-variants-carry-the-failure", test_error_variants_carry_the_failure);
     Test.add_func ("/log/filtered-levels-skip-the-writer", test_filtered_levels_skip_the_writer);
     Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
     return Test.run ();

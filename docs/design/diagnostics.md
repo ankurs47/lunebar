@@ -82,7 +82,9 @@ is for errors Lunebar catches, so a config doesn't fill it with things it alread
 `Lunebar.Log`, is what both call, so both reach the same writer and filter: Vala uses one function
 per level (`Log.debug/info/warn/error(source, format, ...)`, formatted only when the level is
 shown; `Log.enabled(level, source)` guards costly arguments; valac's `[Diagnostics]` supplies the
-call site's `file:line`), and the JS `console` calls
+call site's `file:line`; `Log.warn_error(source, error, format, ...)` and the other `*_error`
+variants append a caught `GLib.Error`'s message and log its domain and code as
+`LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE`), and the JS `console` calls
 `Log.console(level, source, widget, file, line, message)`, since only it knows the widget and the
 calling frame's `file:line`. It is in the typelib because JS has to reach it, but isn't documented
 or typed for config code; `console` is the API.
