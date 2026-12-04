@@ -34,8 +34,7 @@ missing.
 any loaded file changes; stylesheets reload in place.
 
 ```js
-import bar from 'lunebar';
-const w = bar.widgets;
+import { w } from 'lunebar';
 
 export default {
     bars: {

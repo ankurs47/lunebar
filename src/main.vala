@@ -19,7 +19,19 @@ int main (string[] args) {
         Lunebar.Log.core.error ("the compositor doesn't support wlr-layer-shell");
         return 1;
     }
-    // Until the JS runtime loads a config (#89): one placeholder top bar on every output.
+    // `--config` comes with the CLI (#32).
+    var runtime = new Lunebar.Runtime (File.new_build_filename (Environment.get_user_config_dir (), "lunebar"));
+    var engine = new Lunebar.Engine (runtime);
+    try {
+        engine.start ();
+    } catch (Error e) {
+        Lunebar.Log.core.error ("can't start the JS runtime: %s", e.message);
+        return 1;
+    }
+    // Until bars are built from the config: one placeholder top bar on every output.
     var main = new Lunebar.BarSpec ("main", (output) => new Gtk.Label (output.to_string ()));
-    return new Lunebar.Application ({ main }).run (null);
+    var status = new Lunebar.Application ({ main }).run (null);
+    // Disposed before exit, so LeakSanitizer sees mozjs's memory freed.
+    engine = null;
+    return status;
 }

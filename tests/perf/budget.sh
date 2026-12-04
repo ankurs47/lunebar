@@ -9,7 +9,8 @@ source "$(dirname "$0")/../smoke/lib.sh"
 build=$1
 
 startup_ms=1500  # launch to the exclusive zone in place
-pss_kib=$((60 * 1024))
+# Embedding GJS (#89) took the CI runner from 22 to 64 MiB (51 MiB in tools/ci/local.sh).
+pss_kib=$((80 * 1024))
 cpu_pct=1        # idle, over the sample
 
 first=$(outputs | head -1)

@@ -1,0 +1,22 @@
+# C++ lint (clang-tidy), for src/runtime/module_hook.cpp: the meson test `clang-tidy` and clangd.
+# Off: const-correctness (SpiderMonkey's Rooted locals are conventionally non-const), braces
+# around one-line statements (as in the Vala code), and the `#pragma once` portability check.
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -bugprone-easily-swappable-parameters,
+  -misc-const-correctness,
+  -misc-include-cleaner,
+  -modernize-use-trailing-return-type,
+  -portability-avoid-pragma-once,
+  -readability-braces-around-statements,
+  -readability-identifier-length
+CheckOptions:
+  readability-implicit-bool-conversion.AllowPointerConditions: true
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'src/runtime/.*'

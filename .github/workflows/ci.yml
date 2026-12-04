@@ -36,6 +36,13 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           lists: tools/ci/apt-build.txt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+          cache: pip
+          cache-dependency-path: tools/ci/pip-build.txt
+      # clang-tidy, which meson finds for the `clang-tidy` test.
+      - run: pip install -r tools/ci/pip-build.txt
       - run: meson setup builddir
       # valac runs with --fatal-warnings (meson.build), so this is also the Vala lint.
       - run: meson compile -C builddir
@@ -95,6 +102,10 @@ jobs:
           CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
         run: tools/bench/run.sh tests/perf/budget.sh builddir
+      # A few minutes, so nightly and on manual runs only.
+      - name: No leaks under valgrind
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: tools/bench/run.sh tests/perf/valgrind.sh builddir
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

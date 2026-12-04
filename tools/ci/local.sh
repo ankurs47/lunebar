@@ -2,8 +2,9 @@
 # Runs CI's jobs locally in a container like the runner (tools/ci/Containerfile: Ubuntu 26.04,
 # CI's packages, no GPU, no session services), so failures show up before a push.
 #   tools/ci/local.sh [--ref <rev>] [step...]
-# Steps: build unit sanitizers smoke perf (default: all). The working tree is tested, tracked and
-# untracked files alike, unless --ref names a commit. Needs podman (or docker as podman).
+# Steps: build unit sanitizers smoke perf (default: all), and valgrind (the nightly leak check,
+# a few minutes; only when named). The working tree is tested, tracked and untracked files alike,
+# unless --ref names a commit. Needs podman (or docker as podman).
 set -euo pipefail
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$root"
@@ -56,8 +57,11 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
                 step perf
                 tools/bench/run.sh tests/perf/churn.sh builddir "$CYCLES" || { sway_log; exit 1; }
                 tools/bench/run.sh tests/perf/budget.sh builddir || { sway_log; exit 1; } ;;
+            valgrind)
+                step valgrind
+                tools/bench/run.sh tests/perf/valgrind.sh builddir || { sway_log; exit 1; } ;;
             *)
-                echo "unknown step: $s (build unit sanitizers smoke perf)"; exit 2 ;;
+                echo "unknown step: $s (build unit sanitizers smoke perf valgrind)"; exit 2 ;;
         esac
     done
     echo; echo "all passed: $STEPS"

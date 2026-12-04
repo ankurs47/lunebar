@@ -34,6 +34,17 @@ Status: design phase, no code yet.
   is read only.
 - One executable: built-in JS, default CSS, the default config and the API typelib are embedded as
   GResources; GJS imports built-ins from `resource:///` (spike in `spikes/gjs/embed`).
+- JS runtime (#89, `docs/design/architecture.md`, "The JS runtime"): JS drives, Vala reacts.
+  `Engine` (Vala only) owns the one `GjsContext`, registers `lunebar` with
+  `gjs_context_register_module` and runs `js/lunebar/boot.js`, then returns; boot imports
+  `init.js` (or the default), awaits and validates its export, and acts through
+  `Lunebar.Runtime`, the passive public object JS holds (`config_dir`, `config_uri`, files to
+  watch; apart from `Engine`, or the two would keep each other alive). Loaded files come from
+  chaining SpiderMonkey's module resolve hook (`src/runtime/module_hook.cpp`, the only C++, a
+  static library of its own so valac never sees mozjs); `Runtime` also tracks what never resolves
+  (missing `try_import` paths, files that fail to compile).
+- The 'lunebar' module has named exports, no default (#89 revised #13): `import { w, svc, state }
+  from 'lunebar'`, or `import * as bar from 'lunebar'`; docs write `bar.x` for export `x`.
 - Reload is a process restart when config or CSS changes (CSS can reload in place). A fresh
   `GjsContext` can't load GTK twice, and re-importing modules leaks untracked callbacks.
 - GJS bug: floating-point returns from JS-implemented vfuncs reach C as garbage. Rule: Vala reads
@@ -62,6 +73,11 @@ Status: design phase, no code yet.
   JS layer embedded in the binary turns them into the `bar.*` API (`bar.http`, `bar.ws`, `bar.poll`,
   `bar.state`, `bar.service`). Custom services are plain JS objects of reactive signals, and Vala
   services are wrapped into the same shape, so built-in JS widgets read both alike.
+- As little boilerplate as possible (`docs/design/api.md`, "Principle"): every JS API, now and
+  later (`poll`, `http`, `exec`, `service`, ...), makes the common case one short call with
+  defaults, takes and returns plain values (strings, objects, Promises, signals; never GObjects or
+  GVariants), cleans up through its owner, and is designed example first: prefer shorter user code
+  over a smaller API.
 - Companion programs cover the rest of the Quickshell config: hyprlock, hypridle, hyprpolkitagent,
   swaync, cliphist + fuzzel, swayosd. swayosd is bound to media keys in the compositor; the bar never
   calls it and sets volume/brightness directly. Lunebar ships a swaync-backed bell widget and example
@@ -250,7 +266,10 @@ Status: design phase, no code yet.
 - Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
   in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
   take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
-  (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires).
+  (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires),
+  `tests/perf/valgrind.sh` (the bar under memcheck, quit by SIGTERM; fails on any leak or memory
+  error; library suppressions with reasons in `tests/perf/valgrind.supp`; nightly, or
+  `tools/ci/local.sh build valgrind`).
 - Local CI: run `tools/ci/local.sh` before pushing anything that touches the build, tests or CI.
   It runs CI's jobs (`build unit sanitizers smoke perf`, or a subset as arguments) on the working
   tree in a podman container like the runner (`tools/ci/Containerfile`: Ubuntu 26.04, CI's
@@ -262,9 +281,12 @@ Status: design phase, no code yet.
 - Hooks: `pre-commit install` once per clone. They run vala-lint (`vala-lint.conf`; a container
   pinned by digest, so docker or podman is needed), `meson format` (`meson.format`; fix with
   `meson format -c meson.format -i -r .`), Biome (JS and JSON; settings in `biome.json`, which
-  excludes `spikes/` and `docs/`), shellcheck (`.shellcheckrc`), typos and the usual text checks,
-  and refuse pushes to `main`. There is no Vala formatter: uncrustify, which vala-language-server
-  uses, mangles lambdas.
+  excludes `spikes/` and `docs/`), clang-format (C and C++; `.clang-format`), shellcheck
+  (`.shellcheckrc`), typos and the usual text checks, and refuse pushes to `main`. There is no Vala
+  formatter: uncrustify, which vala-language-server uses, mangles lambdas.
+- C++ lint: clang-tidy (`.clang-tidy`) is the meson test `clang-tidy` (suite `lint`), defined when
+  clang-tidy is installed (CI installs it), since it needs the compile database. `.clangd` points
+  editors at `builddir/compile_commands.json`.
 
 ## Tools
 

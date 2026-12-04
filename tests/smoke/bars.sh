@@ -85,3 +85,17 @@ done
 [ "$y" -gt 0 ] || fail "no bar on $third ($scenario)"
 expect "$fourth" "$y" "$y"
 ok
+
+scenario="SIGTERM quits lunebar cleanly"
+kill -TERM "$pid"
+for _ in $(seq 25); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.2
+done
+kill -0 "$pid" 2>/dev/null && fail "still running 5 s after SIGTERM ($scenario)"
+status=0
+wait "$pid" || status=$?
+pid=
+[ "$status" -eq 0 ] || fail "exited with status $status ($scenario)"
+quiet
+echo "ok: $scenario"
