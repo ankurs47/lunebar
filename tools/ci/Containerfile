@@ -2,12 +2,14 @@
 # no GPU (none is passed in). Rebuilt by podman when the package lists change.
 FROM docker.io/library/ubuntu:26.04
 
-COPY apt-build.txt apt-smoke.txt pip-build.txt /tmp/
+COPY apt-build.txt apt-smoke.txt /tmp/
 RUN apt-get update -qq \
     && sed 's/#.*//' /tmp/apt-build.txt /tmp/apt-smoke.txt | xargs \
         apt-get install -yqq --no-install-recommends git ca-certificates python3-venv \
     && rm -rf /var/lib/apt/lists/*
-# CI's PyPI tools (setup-python and pip there), in a venv on PATH.
+# CI's PyPI tools (setup-python and pip there), in a venv on PATH. Copied after the apt layer, so a
+# change to the pins doesn't reinstall the apt packages.
+COPY pip-build.txt /tmp/
 RUN python3 -m venv /opt/ci-tools && /opt/ci-tools/bin/pip install -q -r /tmp/pip-build.txt
 ENV PATH=/opt/ci-tools/bin:$PATH
 
