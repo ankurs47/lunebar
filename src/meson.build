@@ -26,6 +26,8 @@ if clang_tidy.found()
       meson.current_source_dir() / 'runtime/module_hook.cpp',
     ],
     suite: 'lint',
+    # About 3 s with clang-tidy 23 (tools/ci/pip-build.txt); 21 walks every SpiderMonkey header.
+    timeout: 60,
   )
 endif
 
@@ -47,7 +49,6 @@ lunebar_core = static_library(
   'log/log_writer.vala',
   'runtime/api_typelib.vala',
   'runtime/host.vala',
-  'runtime/module_hook.cpp',
   'runtime/runtime.vala',
   version_vala,
   vala_gir: 'Lunebar-1.0.gir',

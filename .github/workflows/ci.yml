@@ -36,6 +36,13 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           lists: tools/ci/apt-build.txt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+          cache: pip
+          cache-dependency-path: tools/ci/pip-build.txt
+      # clang-tidy, which meson finds for the `clang-tidy` test.
+      - run: pip install -r tools/ci/pip-build.txt
       - run: meson setup builddir
       # valac runs with --fatal-warnings (meson.build), so this is also the Vala lint.
       - run: meson compile -C builddir

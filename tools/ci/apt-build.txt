@@ -1,7 +1,6 @@
 # apt packages to build Lunebar and run its unit tests (CI: build, sanitizers; tools/ci/local.sh).
 gcc
 g++
-clang-tidy
 meson
 valac
 pkg-config
