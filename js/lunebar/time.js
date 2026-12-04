@@ -1,4 +1,7 @@
-// Durations (api.md): seconds, as a number (`5`) or a string with a unit (`'500ms'`, `'2m'`).
+// Durations and timers (api.md, "Time and polling"). Durations are seconds, as a number (`5`) or a
+// string with a unit (`'500ms'`, `'2m'`); timers stop with the owner they were made in.
+import { current_owner } from './owner.js';
+import { AbortError, call } from './task.js';
 
 const UNITS = { ms: 0.001, s: 1, m: 60, h: 3600 };
 
@@ -15,4 +18,67 @@ export function seconds(duration) {
         );
     }
     return Number(match[1]) * UNITS[/** @type {keyof UNITS} */ (match[2])];
+}
+
+/**
+ * `await bar.sleep(s)`: resolves after `s`; rejects with an AbortError when its owner is disposed
+ * first.
+ *
+ * @param {number | string} duration
+ * @returns {Promise<void>}
+ */
+export function sleep(duration) {
+    const ms = seconds(duration) * 1000;
+    const owner = current_owner();
+    if (owner.disposed) return Promise.reject(new AbortError());
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            forget();
+            resolve();
+        }, ms);
+        const forget = owner.on_cleanup(() => {
+            clearTimeout(timer);
+            reject(new AbortError());
+        });
+    });
+}
+
+/**
+ * `bar.after(s, fn)`: runs `fn` once after `s`, unless its owner is disposed first. Returns a
+ * function that cancels it.
+ *
+ * @param {number | string} duration
+ * @param {() => unknown} fn may be a generator
+ */
+export function after(duration, fn) {
+    const ms = seconds(duration) * 1000;
+    const owner = current_owner();
+    const timer = setTimeout(() => {
+        forget();
+        call(owner, 'a timer', fn);
+    }, ms);
+    const forget = owner.on_cleanup(() => clearTimeout(timer));
+    return () => {
+        clearTimeout(timer);
+        forget();
+    };
+}
+
+/**
+ * `bar.every(s, fn)`: runs `fn` every `s` until its owner is disposed. Returns a function that
+ * stops it.
+ *
+ * @param {number | string} duration
+ * @param {() => unknown} fn may be a generator
+ */
+export function every(duration, fn) {
+    const ms = seconds(duration) * 1000;
+    if (ms === 0) throw new Error("every: the interval can't be 0");
+    const owner = current_owner();
+    const timer = setInterval(() => call(owner, 'a timer', fn), ms);
+    const forget = owner.on_cleanup(() => clearInterval(timer));
+    return () => {
+        clearInterval(timer);
+        forget();
+    };
 }

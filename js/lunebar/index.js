@@ -9,7 +9,11 @@ import { Derive, State } from './signal.js';
 
 export { effect } from './effect.js';
 export { on_cleanup } from './owner.js';
+export { poll } from './poll.js';
 export { family, history, source } from './source.js';
+export { process, socket } from './streams.js';
+export { after, every, sleep } from './time.js';
+export * as watch from './watch.js';
 export { w } from './widgets/index.js';
 
 /** @typedef {import('./config.js').Config} Config */

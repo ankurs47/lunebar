@@ -47,7 +47,7 @@ export class Signal {
 
     /** The current value, without subscribing. */
     peek() {
-        this.refresh();
+        this.bring_up_to_date();
         return this.value;
     }
 
@@ -66,7 +66,7 @@ export class Signal {
     }
 
     /** Brings the value up to date; only derives can be behind. */
-    refresh() {}
+    bring_up_to_date() {}
 
     /** @param {Computation} computation */
     subscribe(computation) {
@@ -151,7 +151,7 @@ export class Derive extends Signal {
         this.equals = equals;
     }
 
-    refresh() {
+    bring_up_to_date() {
         if (this.subscribed ? !this.stale : this.checked === epoch) return;
         this.stale = false;
         this.checked = epoch;
@@ -251,7 +251,7 @@ export function untracked(fn) {
  */
 export function sources_changed(computation) {
     for (const [source, version] of computation.sources) {
-        source.refresh();
+        source.bring_up_to_date();
         if (source.version !== version) return true;
     }
     return false;

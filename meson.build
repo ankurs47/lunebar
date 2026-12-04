@@ -26,6 +26,8 @@ deps = [
   dependency('glib-2.0'),
   dependency('gobject-2.0'),
   dependency('gio-2.0'),
+  # UnixSocketAddress, for bar.socket.
+  dependency('gio-unix-2.0'),
   dependency('gtk4'),
   dependency('gtk4-layer-shell-0'),
   dependency('libsoup-3.0'),
