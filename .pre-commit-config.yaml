@@ -37,6 +37,15 @@ repos:
       - id: biome-check
         additional_dependencies: ["@biomejs/biome@2.6.9"]
 
+  # C and C++ formatting, settings in .clang-format. Lint is clang-tidy, run by `meson test`
+  # (src/meson.build), since it needs the compile database.
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v23.1.5
+    hooks:
+      - id: clang-format
+        types_or: [c, c++]
+        exclude: ^spikes/
+
   - repo: local
     hooks:
       # Vala style (settings in vala-lint.conf). The container is pinned by digest; it needs docker

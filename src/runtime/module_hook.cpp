@@ -35,12 +35,13 @@ JS::UniqueChars module_uri (JSContext *cx, JS::HandleObject module) {
 JSObject *resolve (JSContext *cx, JS::HandleValue referencing, JS::HandleObject request) {
     JS::RootedObject module (cx, gjs_resolve (cx, referencing, request));
     if (module && on_resolved) {
-        if (JS::UniqueChars uri = module_uri (cx, module)) on_resolved (uri.get (), on_resolved_data);
+        if (JS::UniqueChars uri = module_uri (cx, module))
+            on_resolved (uri.get (), on_resolved_data);
     }
     return module;
 }
 
-}  // namespace
+} // namespace
 
 extern "C" void lunebar_module_hook_install (GjsContext *context, LunebarModuleResolved resolved,
                                              void *user_data) {

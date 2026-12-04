@@ -12,6 +12,23 @@ module_hook = static_library(
   dependencies: [dependency('gjs-1.0'), dependency('mozjs-140')],
 )
 
+# Its lint (settings in .clang-tidy), wherever clang-tidy is installed; CI installs it. A test
+# rather than a pre-commit hook, since it needs the compile database and the GJS headers.
+clang_tidy = find_program('clang-tidy', required: false)
+if clang_tidy.found()
+  test(
+    'clang-tidy',
+    clang_tidy,
+    args: [
+      '-p',
+      meson.project_build_root(),
+      '--quiet',
+      meson.current_source_dir() / 'runtime/module_hook.cpp',
+    ],
+    suite: 'lint',
+  )
+endif
+
 # All Vala except main.vala; linked whole into the executable, and into the tests
 # (architecture.md, "Source layout and internals"). Its public symbols are the JS API: valac
 # writes them to the GIR, which names no shared library.

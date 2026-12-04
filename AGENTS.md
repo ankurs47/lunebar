@@ -269,9 +269,12 @@ Status: design phase, no code yet.
 - Hooks: `pre-commit install` once per clone. They run vala-lint (`vala-lint.conf`; a container
   pinned by digest, so docker or podman is needed), `meson format` (`meson.format`; fix with
   `meson format -c meson.format -i -r .`), Biome (JS and JSON; settings in `biome.json`, which
-  excludes `spikes/` and `docs/`), shellcheck (`.shellcheckrc`), typos and the usual text checks,
-  and refuse pushes to `main`. There is no Vala formatter: uncrustify, which vala-language-server
-  uses, mangles lambdas.
+  excludes `spikes/` and `docs/`), clang-format (C and C++; `.clang-format`), shellcheck
+  (`.shellcheckrc`), typos and the usual text checks, and refuse pushes to `main`. There is no Vala
+  formatter: uncrustify, which vala-language-server uses, mangles lambdas.
+- C++ lint: clang-tidy (`.clang-tidy`) is the meson test `clang-tidy` (suite `lint`), defined when
+  clang-tidy is installed (CI installs it), since it needs the compile database. `.clangd` points
+  editors at `builddir/compile_commands.json`.
 
 ## Tools
 
