@@ -80,7 +80,8 @@ is for errors Lunebar catches, so a config doesn't fill it with things it alread
 **In Vala.** Built-in services and the core log through GLib's structured logging
 (`log_structured`) with the source as the domain (`Lunebar-network`). One internal class,
 `Lunebar.Log`, is what both call, so both reach the same writer and filter: Vala uses one function
-per level (`Log.debug/info/warn/error(source, message)`), and the JS `console` calls
+per level (`Log.debug/info/warn/error(source, format, ...)`, formatted only when the level is
+shown; `Log.enabled(level, source)` guards costly arguments), and the JS `console` calls
 `Log.console(level, source, widget, file, line, message)`, since only it knows the widget and the
 calling frame's `file:line`. It is in the typelib because JS has to reach it, but isn't documented
 or typed for config code; `console` is the API.

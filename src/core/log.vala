@@ -35,20 +35,43 @@ namespace Lunebar {
     // documented for config code: `console` is the API. A source is `core`, `config`, a backend or
     // a service's name.
     public abstract class Log : Object {
-        public static void debug (string source, string message) {
-            console (LogLevel.DEBUG, source, null, null, 0, message);
+        // What the installed writer shows; null shows everything, as when nothing is installed.
+        [GIR (visible = false)]
+        public static LogFilter? filter;
+
+        // Whether a message at `level` from `source` would be shown: a guard for arguments that
+        // are costly to compute.
+        public static bool enabled (LogLevel level, string source) {
+            return filter == null || filter.shows_source (level, source);
         }
 
-        public static void info (string source, string message) {
-            console (LogLevel.INFO, source, null, null, 0, message);
+        // The level functions for Vala format the message only when it will be shown.
+        [GIR (visible = false)]
+        [PrintfFormat]
+        public static void debug (string source, string format, ...) {
+            if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list ());
         }
 
-        public static void warn (string source, string message) {
-            console (LogLevel.WARN, source, null, null, 0, message);
+        [GIR (visible = false)]
+        [PrintfFormat]
+        public static void info (string source, string format, ...) {
+            if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list ());
         }
 
-        public static void error (string source, string message) {
-            console (LogLevel.ERROR, source, null, null, 0, message);
+        [GIR (visible = false)]
+        [PrintfFormat]
+        public static void warn (string source, string format, ...) {
+            if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list ());
+        }
+
+        [GIR (visible = false)]
+        [PrintfFormat]
+        public static void error (string source, string format, ...) {
+            if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list ());
+        }
+
+        private static void write (LogLevel level, string source, string format, va_list args) {
+            console (level, source, null, null, 0, format.vprintf (args));
         }
 
         // For the JS `console`, which knows the widget's `name` and the calling frame's file and
@@ -74,6 +97,7 @@ namespace Lunebar {
         // Routes every GLib message (Lunebar's, GTK's, GJS's) through `filter`; once per process.
         [GIR (visible = false)]
         public static void install (LogFilter filter) {
+            Log.filter = filter;
             var writer = new LogWriter (filter);
             GLib.Log.set_writer_func ((flags, fields) => writer.write (flags, fields));
         }

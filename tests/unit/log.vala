@@ -68,12 +68,24 @@ void test_levels_log_under_the_source () {
     assert_true (logged_level == LogLevelFlags.LEVEL_DEBUG);
     Lunebar.Log.error ("network", "broken");
     assert_true (logged_level == LogLevelFlags.LEVEL_CRITICAL);
-    Lunebar.Log.warn ("network", "gone");
+    Lunebar.Log.warn ("network", "%d access points gone", 3);
     assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
-    assert_cmpstr (logged, EQ, "MESSAGE=gone\nGLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n");
+    assert_cmpstr (logged, EQ,
+                   "MESSAGE=3 access points gone\nGLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n");
     Lunebar.Log.info ("core", "started");
     assert_true (logged_level == LogLevelFlags.LEVEL_INFO);
     assert_cmpstr (logged, EQ, "MESSAGE=started\nGLIB_DOMAIN=Lunebar\nLUNEBAR_SOURCE=core\n");
+}
+
+// Below the filter's level, nothing is formatted or sent to the writer.
+void test_filtered_levels_skip_the_writer () {
+    Lunebar.Log.filter = new LogFilter (LogLevel.INFO, null);
+    logged = "";
+    assert_false (Lunebar.Log.enabled (LogLevel.DEBUG, "network"));
+    Lunebar.Log.debug ("network", "%s", "polled");
+    assert_cmpstr (logged, EQ, "");
+    assert_true (Lunebar.Log.enabled (LogLevel.INFO, "network"));
+    Lunebar.Log.filter = null;
 }
 
 void test_console_carries_widget_and_frame () {
@@ -92,6 +104,7 @@ int main (string[] args) {
     Test.add_func ("/log/filter-messages-debug", test_filter_messages_debug);
     Test.add_func ("/log/line-format", test_line_format);
     Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
+    Test.add_func ("/log/filtered-levels-skip-the-writer", test_filtered_levels_skip_the_writer);
     Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
     return Test.run ();
 }
