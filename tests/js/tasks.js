@@ -1,0 +1,149 @@
+// Effects that wait: generators keep their owner across every yield and are cancelled with
+// return(); async functions are accepted (api.md, "Reactivity").
+
+import { current_owner, root } from 'resource:///dev/lunebar/js/lunebar/owner.js';
+import { AbortError, run_task } from 'resource:///dev/lunebar/js/lunebar/task.js';
+import { effect, on_cleanup, state } from 'lunebar';
+import { assert_eq, run, settle, test, wait } from './harness.js';
+
+/** A Promise and the functions that settle it. */
+function deferred() {
+    let resolve = (/** @type {any} */ _) => {};
+    let reject = (/** @type {any} */ _) => {};
+    const promise = new Promise((ok, fail) => {
+        resolve = ok;
+        reject = fail;
+    });
+    return { promise, resolve, reject };
+}
+
+test('a generator keeps its owner across yields', async () => {
+    const owners = [];
+    effect(function* () {
+        owners.push(current_owner());
+        yield wait(5);
+        owners.push(current_owner());
+        yield Promise.resolve();
+        owners.push(current_owner());
+    });
+    await wait(20);
+    assert_eq(owners.length, 3);
+    assert_eq(owners[1] === owners[0] && owners[2] === owners[0], true, 'same owner throughout');
+});
+
+test("other code doesn't see a task's owner", async () => {
+    effect(function* () {
+        yield wait(5);
+    });
+    await wait(10);
+    assert_eq(current_owner() === root, true, 'the root, not the effect');
+});
+
+test('a dependency change cancels a waiting run: no more steps, finally runs', async () => {
+    const city = state('pune');
+    const gate = deferred();
+    const log = [];
+    effect(function* () {
+        const c = city.get();
+        try {
+            log.push(`start ${c}`);
+            yield c === 'pune' ? gate.promise : null;
+            log.push(`done ${c}`);
+        } finally {
+            log.push(`finally ${c}`);
+        }
+    });
+    city.set('oslo');
+    await settle();
+    gate.resolve(undefined);
+    await settle();
+    assert_eq(log, ['start pune', 'finally pune', 'start oslo', 'done oslo', 'finally oslo']);
+});
+
+test('only reads before the first yield are tracked', async () => {
+    const before = state(0);
+    const after = state(0);
+    let runs = 0;
+    effect(function* () {
+        runs++;
+        before.get();
+        yield null;
+        after.get();
+    });
+    await settle();
+    after.set(1);
+    await settle();
+    assert_eq(runs, 1, 'a read after a yield');
+    before.set(1);
+    await settle();
+    assert_eq(runs, 2);
+});
+
+test('cleanups registered after a yield run with the run', async () => {
+    const s = state(0);
+    const log = [];
+    effect(function* () {
+        const v = s.get();
+        yield wait(1);
+        on_cleanup(() => log.push(`cleanup ${v}`));
+    });
+    await wait(10);
+    s.set(1);
+    await settle();
+    assert_eq(log, ['cleanup 0']);
+});
+
+test('a rejection is thrown into the generator', async () => {
+    let caught = null;
+    effect(function* () {
+        try {
+            yield Promise.reject(new Error('nope'));
+        } catch (e) {
+            caught = String(e);
+        }
+    });
+    await settle();
+    assert_eq(caught, 'Error: nope');
+});
+
+test('a task resolves with its return value, and rejects with AbortError when its owner goes', async () => {
+    const owner = current_owner();
+    const value = yield_value();
+    assert_eq(await run_task(value, owner), 42);
+    const gate = deferred();
+    const task = run_task(
+        (function* () {
+            yield gate.promise;
+        })(),
+        owner,
+    );
+    owner.clear();
+    let error = null;
+    try {
+        await task;
+    } catch (e) {
+        error = e;
+    }
+    assert_eq(error instanceof AbortError, true, 'AbortError');
+});
+
+function* yield_value() {
+    const x = yield Promise.resolve(40);
+    return x + 2;
+}
+
+test('async effects are accepted', async () => {
+    const s = state(1);
+    const seen = [];
+    effect(async () => {
+        const v = s.get();
+        await wait(1);
+        seen.push(v);
+    });
+    await wait(10);
+    s.set(2);
+    await wait(10);
+    assert_eq(seen, [1, 2]);
+});
+
+await run();

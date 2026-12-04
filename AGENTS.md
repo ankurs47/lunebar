@@ -268,7 +268,9 @@ Status: design phase, no code yet.
   `.github/actions/apt-install`, which caches the downloaded `.deb`s (per package list, refreshed
   monthly); pre-commit's environments are cached by config hash.
 - Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
-  in `tests/support/`. Put every new seam's fake there, never in one test. Smoke and perf scripts
+  in `tests/support/`. Put every new seam's fake there, never in one test. JS tests are modules in
+  `tests/js/` using `tests/js/harness.js`, run by `lunebar --test <file>` (`--suite js`; one by
+  hand: `builddir/src/lunebar --test tests/js/signals.js`). Smoke and perf scripts
   take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
   (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires),
   `tests/perf/valgrind.sh` (the bar under memcheck, quit by SIGTERM; fails on any leak or memory

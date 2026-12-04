@@ -131,7 +131,7 @@ property given as a function or signal, a `bar.derive`, or a `bar.effect`. Readi
 | `s.set(v)` | Sets the value now; dependents update in the next flush |
 | `s.update(fn)` | `s.set(fn(s.peek()))` |
 | `s.map(fn)` | Shorthand for `bar.derive(() => fn(s.get()))` |
-| `bar.derive(fn, opts)` | A read-only signal computed from others, cached; notifies only when its result changes |
+| `bar.derive(fn, opts)` | A read-only signal computed from others, cached; notifies only when its result changes. Lazy: computed when read, and subscribed to what it reads only while something subscribes to it, so an unread derive keeps no source or feed running |
 | `bar.effect(fn)` | Runs `fn` now and again whenever what it read changes. For side effects: a notification when the battery is low, a fetch when a selected city changes. May wait: a generator or `async` function (below). Returns a function that stops it |
 | `bar.on_cleanup(fn)` | Runs `fn` when the current owner (below) is disposed or the effect re-runs |
 | `bar.source({ init, start, linger })` | A read-only signal whose `start(set)` runs under its own owner while anything subscribes, and is disposed `linger` seconds (default 0) after nothing does |

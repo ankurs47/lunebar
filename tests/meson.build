@@ -42,5 +42,16 @@ foreach name : ['api_typelib', 'runtime']
   )
 endforeach
 
+# JS tests: modules in js/ run by the real binary's hidden --test entry, so they exercise the
+# embedded JS layer as shipped. They need no display.
+foreach name : ['signals', 'tasks', 'sources']
+  test(
+    'js-' + name,
+    lunebar,
+    args: ['--test', files('js' / name + '.js')],
+    suite: 'js',
+  )
+endforeach
+
 # Bars from command-line specs, driven by the smoke tests in headless Sway (smoke/bars.sh).
 executable('bar-host', 'smoke/bar_host.vala', dependencies: lunebar_core_dep)
