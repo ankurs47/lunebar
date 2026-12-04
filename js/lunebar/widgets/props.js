@@ -1,6 +1,7 @@
 // Prop descriptors: whether a prop may be reactive, and the check its values must pass
 // (config.md: values are checked for type, static ones when the blueprint is made and reactive ones
 // when they produce a value).
+import { is_plain_object } from '../config.js';
 import { Signal } from '../signal.js';
 
 /**
@@ -57,11 +58,9 @@ export const name = (v) =>
 
 /** @type {Check} */
 export const classes = (v) =>
-    v == null ||
-    typeof v === 'string' ||
-    (Array.isArray(v) && v.every((c) => typeof c === 'string'))
+    v == null || typeof v === 'string' || is_plain_object(v)
         ? null
-        : 'a class name or a list of them';
+        : "class names ('a b') or an object of conditions by class";
 
 /**
  * @param {...string} choices

@@ -480,8 +480,7 @@ export default bar.service('home_assistant', ({ available, feed, family }) => {
     // it), and closes 10 s after the last reader goes.
     const socket = feed('socket', ({ ready }) => {
         available.set(false);                  // until authenticated
-        ws = bar.ws({
-            url: 'ws://homeassistant.local:8123/api/websocket',
+        ws = bar.ws('ws://homeassistant.local:8123/api/websocket', {
             request_id: 'id',                   // ws.request() numbers messages and matches replies
             *on_message(msg, ws) {              // the server speaks first; waits, so a generator
                 if (msg.type === 'auth_required')

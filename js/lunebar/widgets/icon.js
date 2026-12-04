@@ -14,11 +14,10 @@ export const icon_check = (v) =>
         ? null
         : 'an icon name or a Gio.Icon';
 
-/** `w.icon('printer-symbolic')` or `w.icon({ icon })`. */
+/** `w.icon('printer-symbolic', options)`. */
 export const icon = define({
     type: 'icon',
-    main: 'icon',
-    children: 'none',
+    content: ['icon'],
     props: { ...COMMON_PROPS, icon: value(icon_check) },
     build(bp, mount) {
         const widget = new Gtk.Image();

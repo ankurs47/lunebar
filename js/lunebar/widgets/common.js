@@ -1,8 +1,9 @@
 // The common props every widget primitive takes (widgets.md), applied by one function to any
 // Gtk.Widget. `dropdown` joins them with the dropdown system (#35).
 import Gtk from 'gi://Gtk?version=4.0';
+import { is_plain_object } from '../config.js';
 import { call } from '../task.js';
-import { bind_prop } from './bind.js';
+import { bind, bind_prop } from './bind.js';
 import { boolean, callback, classes, fixed, name, one_of, text, value } from './props.js';
 
 const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
@@ -60,6 +61,36 @@ function apply_names(widget, bp, mount) {
     const { props } = bp;
     if (typeof props.name === 'string') widget.add_css_class(props.name);
     if (typeof props.id === 'string') widget.set_name(props.id);
+    if (is_plain_object(props.class)) toggle_classes(widget, bp, mount);
+    else replace_classes(widget, bp, mount);
+}
+
+/**
+ * `class: { critical: low, charging }`: each class on while its value (a value, signal or
+ * function) is truthy.
+ *
+ * @param {Gtk.Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+function toggle_classes(widget, bp, mount) {
+    const what = `w.${bp.primitive.type} 'class'`;
+    for (const [c, on] of Object.entries(/** @type {object} */ (bp.props.class))) {
+        const apply = (/** @type {unknown} */ v) =>
+            v ? widget.add_css_class(c) : widget.remove_css_class(c);
+        bind(mount.owner, on, apply, `${what} '${c}'`);
+    }
+}
+
+/**
+ * `class: 'a b'`, or a signal or function of it: the classes it added last time are
+ * replaced by the new ones.
+ *
+ * @param {Gtk.Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+function replace_classes(widget, bp, mount) {
     /** @type {string[]} */
     let added = [];
     bind_prop(bp, 'class', mount, (v) => {
@@ -70,14 +101,15 @@ function apply_names(widget, bp, mount) {
 }
 
 /**
- * `'a b'`, `['a', 'b']` or null, as a list of class names.
+ * `'a b'`, `{ a: true, b: false }` or null, as a list of class names.
  *
- * @param {string | string[] | null | undefined} v
+ * @param {string | Record<string, unknown> | null | undefined} v
  * @returns {string[]}
  */
 export function class_list(v) {
     if (v == null) return [];
-    return (Array.isArray(v) ? v : [v]).flatMap((c) => c.split(/\s+/)).filter((c) => c !== '');
+    if (is_plain_object(v)) return Object.keys(v).filter((c) => v[c]);
+    return v.split(/\s+/).filter((c) => c !== '');
 }
 
 /** @param {(typeof ALIGN)[number]} v */

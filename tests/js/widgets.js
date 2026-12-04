@@ -34,9 +34,7 @@ function texts(box) {
 
 test('a label follows its signal, once per flush', async () => {
     const s = state('a');
-    const label = /** @type {Gtk.Label} */ (
-        mount(w.label({ text: s.map((x) => x.toUpperCase()) }))
-    );
+    const label = /** @type {Gtk.Label} */ (mount(w.label(s.map((x) => x.toUpperCase()))));
     assert_eq(label.get_text(), 'A');
     s.set('b');
     assert_eq(label.get_text(), 'A', 'before the flush');
@@ -56,7 +54,7 @@ test('children: strings, numbers and signals become labels', async () => {
 
 test('class, name and id: reactive classes replace the ones they added', async () => {
     const c = state('warning');
-    const label = mount(w.label({ text: 'x', name: 'cpu', id: 'main', class: c }));
+    const label = mount(w.label('x', { name: 'cpu', id: 'main', class: c }));
     assert_eq(label.get_css_classes().sort(), ['cpu', 'warning']);
     assert_eq(label.get_name(), 'main');
     c.set('critical blink');
@@ -64,10 +62,25 @@ test('class, name and id: reactive classes replace the ones they added', async (
     assert_eq(label.get_css_classes().sort(), ['blink', 'cpu', 'critical']);
 });
 
+test('class as an object: each class follows its own condition', async () => {
+    const low = state(true);
+    const label = mount(
+        w.label('x', { class: { critical: low, charging: false, on: () => !low.get() } }),
+    );
+    assert_eq(label.get_css_classes().sort(), ['critical']);
+    low.set(false);
+    await settle();
+    assert_eq(label.get_css_classes().sort(), ['on']);
+});
+
+test('markup: true reads the text as Pango markup', () => {
+    const label = /** @type {Gtk.Label} */ (mount(w.label('<b>x</b>', { markup: true })));
+    assert_eq([label.get_text(), label.get_use_markup()], ['x', true]);
+});
+
 test('common props: visible, tooltip, sensitive, packing', () => {
     const label = mount(
-        w.label({
-            text: 'x',
+        w.label('x', {
             visible: false,
             tooltip: '<b>t</b>',
             sensitive: false,
@@ -84,16 +97,16 @@ test('common props: visible, tooltip, sensitive, packing', () => {
 
 test('a reactive value of the wrong type is not applied; the last one stays', async () => {
     const s = state(4);
-    const row = /** @type {Gtk.Box} */ (mount(w.row({ spacing: s })));
+    const row = /** @type {Gtk.Box} */ (mount(w.row([], { spacing: s })));
     s.set(/** @type {any} */ ('8px'));
     await settle();
     assert_eq(row.get_spacing(), 4);
 });
 
-test('a button: label and icon, on_click from clicked, and the clickable class', () => {
+test('a button: several children in a row, on_click from clicked, the clickable class', () => {
     let clicks = 0;
     const button = /** @type {Gtk.Button} */ (
-        mount(w.button({ label: 'Go', icon: 'go-next-symbolic', on_click: () => clicks++ }))
+        mount(w.button([w.icon('go-next-symbolic'), 'Go'], { on_click: () => clicks++ }))
     );
     button.emit('clicked');
     assert_eq(clicks, 1);
@@ -106,8 +119,10 @@ test('a button: label and icon, on_click from clicked, and the clickable class',
 });
 
 test('a button with one child', () => {
-    const button = /** @type {Gtk.Button} */ (mount(w.button({}, [w.icon('go-next-symbolic')])));
+    const button = /** @type {Gtk.Button} */ (mount(w.button(w.icon('go-next-symbolic'))));
     assert_eq(button.get_child() instanceof Gtk.Image, true);
+    const text = /** @type {Gtk.Button} */ (mount(w.button('Go')));
+    assert_eq(/** @type {Gtk.Label} */ (text.get_child()).get_text(), 'Go');
 });
 
 test('components are called once per mount with its context and owner', () => {
@@ -135,9 +150,9 @@ test('w.each keeps rows by key, moves them and drops the rest', async () => {
     const row = (/** @type {any} */ item) => {
         made++;
         on_cleanup(() => dropped++);
-        return w.label({ text: item.map((/** @type {any} */ x) => x.t) });
+        return w.label(item.t);
     };
-    const box = mount(w.row(['<', w.each({ items, row }), '>']));
+    const box = mount(w.row(['<', w.each(items, row), '>']));
     assert_eq(texts(box), ['<', 'a', 'b', '>']);
     const first = children(box)[1];
     items.set([
@@ -152,21 +167,41 @@ test('w.each keeps rows by key, moves them and drops the rest', async () => {
 
 test('w.each: strings are their own keys; a key function', async () => {
     const names = state(['x', 'y']);
-    const box = mount(w.column([w.each({ items: names, row: (/** @type {string} */ n) => n })]));
+    const box = mount(w.column([w.each(names, (/** @type {string} */ n) => n)]));
     names.set(['y', 'z', 'x']);
     await settle();
     assert_eq(texts(box), ['y', 'z', 'x']);
     const objs = state([{ k: 'a' }]);
-    const keyed = mount(
-        w.column([
-            w.each({
-                items: objs,
-                key: (/** @type {any} */ o) => o.k,
-                row: (/** @type {any} */ o) => o.map((/** @type {any} */ x) => x.k),
-            }),
-        ]),
-    );
+    const by_k = (/** @type {any} */ o) => o.k;
+    const keyed = mount(w.each(objs, (/** @type {any} */ o) => o.k, { key: by_k }));
     assert_eq(texts(keyed), ['a']);
+});
+
+test('w.each: a row gets its fields as signals, then the item signal', async () => {
+    const items = state([{ id: 1, title: 'a', n: 1 }]);
+    /** @type {any} */
+    let whole = null;
+    const row = (/** @type {any} */ f, /** @type {any} */ item) => {
+        whole = item;
+        return w.row([f.title, f.n]);
+    };
+    const box = mount(w.each(items, row));
+    items.set([{ id: 1, title: 'b', n: 2 }]);
+    await settle();
+    assert_eq(texts(/** @type {Gtk.Widget} */ (box.get_first_child())), ['b', '2']);
+    assert_eq(whole.get().title, 'b');
+});
+
+test('w.show: a child function gets the value fields', async () => {
+    const player = state(/** @type {any} */ (null));
+    const box = mount(w.show(player, (/** @type {any} */ p) => p.title, 'none'));
+    assert_eq(texts(box), ['none']);
+    player.set({ title: 'Song' });
+    await settle();
+    assert_eq(texts(box), ['Song']);
+    player.set({ title: 'Next' });
+    await settle();
+    assert_eq(texts(box), ['Next']);
 });
 
 test('w.show builds a branch only while chosen and disposes it after', async () => {
@@ -176,7 +211,7 @@ test('w.show builds a branch only while chosen and disposes it after', async () 
         on_cleanup(() => disposed++);
         return 'on';
     };
-    const box = mount(w.row(['[', w.show({ when: on, child, fallback: () => 'off' }), ']']));
+    const box = mount(w.row(['[', w.show(on, child, () => 'off'), ']']));
     assert_eq(texts(box), ['[', 'on', ']']);
     on.set(false);
     await settle();
@@ -191,17 +226,28 @@ test('w.show rebuilds only when truthiness changes', async () => {
         built++;
         return 'x';
     };
-    mount(w.show({ when: n, child }));
+    mount(w.show(n, child));
     n.set(2);
     await settle();
     assert_eq(built, 1);
 });
 
-test('w.match picks a case by value, else the default', async () => {
+test('branches may be children rather than functions', async () => {
+    const on = state(false);
     const v = state('a');
     const box = mount(
-        w.match({ value: v, cases: { a: () => 'A', b: () => 'B' }, default: () => '?' }),
+        w.row([w.show(on, w.label('on'), 'off'), w.match(v, { a: 'A' }, w.label('?'))]),
     );
+    assert_eq(texts(box), ['off', 'A']);
+    on.set(true);
+    v.set('z');
+    await settle();
+    assert_eq(texts(box), ['on', '?']);
+});
+
+test('w.match picks a case by value, else the fallback', async () => {
+    const v = state('a');
+    const box = mount(w.match(v, { a: () => 'A', b: () => 'B' }, () => '?'));
     assert_eq(texts(box), ['A']);
     v.set('b');
     await settle();
@@ -212,9 +258,7 @@ test('w.match picks a case by value, else the default', async () => {
 });
 
 test('an image takes a path relative to the config folder', () => {
-    const picture = /** @type {Gtk.Picture} */ (
-        mount(w.image({ src: 'harness.js', fit: 'cover' }))
-    );
+    const picture = /** @type {Gtk.Picture} */ (mount(w.image('harness.js', { fit: 'cover' })));
     assert_eq(picture.get_file()?.get_basename(), 'harness.js');
     assert_eq(picture.get_content_fit(), Gtk.ContentFit.COVER);
 });

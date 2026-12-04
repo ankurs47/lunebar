@@ -33,13 +33,17 @@ export class Mount {
 
 /**
  * Builds a child into one widget, for a place that takes a single widget (a button's child, a
- * dropdown's content). Anything but a widget primitive is wrapped in a column.
+ * dropdown's content). Text is a label; a component or structure primitive, which may make any
+ * number of widgets, is wrapped in a column.
  *
  * @param {import('./blueprint.js').Child} child
  * @param {Mount} mount
  * @returns {Gtk.Widget}
  */
 export function build(child, mount) {
+    if (!(child instanceof Blueprint) && typeof child !== 'function') {
+        return build(label(child), mount);
+    }
     if (child instanceof Blueprint && !child.primitive.structure) {
         return mount.owner.run(() => child.primitive.build(child, mount));
     }
@@ -59,13 +63,7 @@ export function fill(range, children, mount) {
     for (const child of children) {
         if (child instanceof Blueprint) build_blueprint(range, child, mount);
         else if (typeof child === 'function') build_component(range, child, mount);
-        else
-            range.append(
-                build(
-                    label(/** @type {string | number | import('../signal.js').Signal} */ (child)),
-                    mount,
-                ),
-            );
+        else range.append(build(/** @type {import('./blueprint.js').Child} */ (child), mount));
     }
 }
 

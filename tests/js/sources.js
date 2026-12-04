@@ -7,15 +7,12 @@ import { assert_eq, run, settle, test, wait } from './harness.js';
 /** A source counting its starts and stops, set to `value` when started. */
 function counted(value = 'fresh', opts = {}) {
     const counts = { starts: 0, stops: 0 };
-    const signal = source({
-        init: 'init',
-        ...opts,
-        start: (set) => {
-            counts.starts++;
-            set(value);
-            on_cleanup(() => counts.stops++);
-        },
-    });
+    const start = (/** @type {(v: any) => void} */ set) => {
+        counts.starts++;
+        set(value);
+        on_cleanup(() => counts.stops++);
+    };
+    const signal = source(start, { init: 'init', ...opts });
     return { signal, counts };
 }
 
@@ -57,11 +54,9 @@ test('linger keeps a source running after its last subscriber', async () => {
 test('ready() starts a stopped source for its first value', async () => {
     const plain = state(3);
     assert_eq(await plain.ready(), 3);
-    const s = source({
-        start: function* (set) {
-            yield wait(5);
-            set('late');
-        },
+    const s = source(function* (set) {
+        yield wait(5);
+        set('late');
     });
     assert_eq(await s.ready(), 'late');
 });

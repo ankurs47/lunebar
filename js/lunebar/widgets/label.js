@@ -5,25 +5,23 @@ import Pango from 'gi://Pango';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common, COMMON_PROPS } from './common.js';
-import { boolean, number, text, value } from './props.js';
+import { boolean, fixed, number, text, value } from './props.js';
 
-/** `w.label('text')` or `w.label({ text, markup, max_chars, wrap, xalign })`. */
+/** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */
 export const label = define({
     type: 'label',
-    main: 'text',
-    children: 'none',
+    content: ['text'],
     props: {
         ...COMMON_PROPS,
         text: value(text),
-        markup: value(text),
+        markup: fixed(boolean),
         max_chars: value(number),
         wrap: value(boolean),
         xalign: value(number),
     },
     build(bp, mount) {
-        const widget = new Gtk.Label();
-        bind_prop(bp, 'text', mount, (v) => widget.set_text(v == null ? '' : String(v)));
-        bind_prop(bp, 'markup', mount, (v) => widget.set_markup(v == null ? '' : String(v)));
+        const widget = new Gtk.Label({ use_markup: bp.props.markup === true });
+        bind_prop(bp, 'text', mount, (v) => widget.set_label(v == null ? '' : String(v)));
         bind_prop(bp, 'max_chars', mount, (v) => limit_width(widget, v));
         bind_prop(bp, 'wrap', mount, (v) => {
             widget.set_wrap(v);

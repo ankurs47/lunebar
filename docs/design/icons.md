@@ -28,7 +28,7 @@ system, since only the system knows the installed apps.
 ## `bar.icon`
 
 `bar.icon` is a frozen object of named icons. Each value is an icon reference, accepted anywhere an
-icon is (`w.icon(bar.icon.cpu)`, `w.button({ icon: bar.icon.github })`, a built-in's `icon` option).
+icon is (`w.icon(bar.icon.cpu)`, `w.button(w.icon(bar.icon.github), { on_click })`, a built-in's `icon` option).
 A reference is resolved when the widget is built, so config overrides apply wherever the reference
 was taken.
 
@@ -76,8 +76,8 @@ named after a theme icon (`firefox.svg`) replaces that.
 | --- | --- |
 | `bar.icon.<name>` | `icons.names` override → the glyph, if `style: 'glyph'` and a font covers it → `lunebar-<name>-symbolic` (the config's `icons/` folder, then the embedded set) |
 | A theme name (`w.icon('printer-symbolic')`) | The config's `icons/` folder → the icon theme (`icon_theme`, else the system's) → the embedded set → `fallback` → `image-missing` |
-| An app (`w.icon({ app_id })`) | `icons.apps` → `.desktop` lookup: exact id, case-insensitive, `StartupWMClass`, reverse-DNS tail; every `XDG_DATA_DIRS` including Flatpak's; cached → `bar.icon.app_generic` |
-| A glyph (`w.icon({ glyph, fallback })`) | The glyph, if a font covers the codepoint → `fallback` |
+| An app (`w.icon(bar.icon.app(app_id))`) | `icons.apps` → `.desktop` lookup: exact id, case-insensitive, `StartupWMClass`, reverse-DNS tail; every `XDG_DATA_DIRS` including Flatpak's; cached → `bar.icon.app_generic` |
+| A glyph (`w.icon(bar.icon.glyph(codepoint, fallback))`) | The glyph, if a font covers the codepoint → `fallback` |
 
 Named icons deliberately skip the system theme, so the bar looks the same on every machine; a user
 who wants their theme's look points `icons.names` at theme names. A glyph renders as a label (with

@@ -23,6 +23,7 @@
     <file>js/lunebar/widgets/button.js</file>
     <file>js/lunebar/widgets/common.js</file>
     <file>js/lunebar/widgets/each.js</file>
+    <file>js/lunebar/widgets/fields.js</file>
     <file>js/lunebar/widgets/icon.js</file>
     <file>js/lunebar/widgets/image.js</file>
     <file>js/lunebar/widgets/index.js</file>

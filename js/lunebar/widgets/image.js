@@ -26,11 +26,10 @@ const src_check = (v) => {
         : null;
 };
 
-/** `w.image('cover.png')` or `w.image({ src, fit })`. */
+/** `w.image('cover.png', { fit })`. */
 export const image = define({
     type: 'image',
-    main: 'src',
-    children: 'none',
+    content: ['src'],
     props: {
         ...COMMON_PROPS,
         src: value(src_check),

@@ -1,7 +1,8 @@
 // `w.each` (widgets.md): one row per list item, matched by key, so a replaced list builds only rows
 // whose key is new, drops those whose key is gone and moves the rest. A plain object item reaches
-// its row as a signal, updated when the item under its key changes; a live item (a service's
-// GObject) and a string or number are passed as they are.
+// its row as its fields (`n.title`, a signal updated when the item under its key changes), with
+// the item's signal second; a live item (a service's GObject, whose fields are already signals)
+// and a string or number are passed as they are.
 import { is_plain_object } from '../config.js';
 import { Owner } from '../owner.js';
 import { report } from '../report.js';
@@ -9,6 +10,7 @@ import { State } from '../signal.js';
 import { call } from '../task.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
+import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
 import { callback, fixed, value } from './props.js';
 import { Range } from './range.js';
@@ -21,11 +23,10 @@ const list = (v) => (Array.isArray(v) ? null : 'a list');
 const key_check = (v) =>
     typeof v === 'string' || typeof v === 'function' ? null : 'a field name or a function';
 
-/** `w.each({ items, key, row })`. */
+/** `w.each(items, row, { key })`. */
 export const each = define({
     type: 'each',
-    main: null,
-    children: 'none',
+    content: ['items', 'row'],
     structure: true,
     props: { items: value(list), key: fixed(key_check), row: fixed(callback) },
     build(bp, mount, range) {
@@ -99,12 +100,9 @@ class Rows {
         const owner = new Owner(this.owner);
         const signal = is_plain_object(item) ? owner.run(() => new State(item)) : null;
         const range = new Range(this.range.host);
-        const result = call(
-            owner,
-            'w.each row',
-            /** @type {Function} */ (this.bp.props.row),
-            signal ?? item,
-        );
+        const row = /** @type {Function} */ (this.bp.props.row);
+        const args = signal ? [fields(signal), signal] : [item];
+        const result = call(owner, 'w.each row', row, ...args);
         fill(range, as_children(result, 'w.each row'), this.mount.with_owner(owner));
         return { owner, range, item: signal };
     }

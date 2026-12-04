@@ -21,14 +21,33 @@ function thrown(fn) {
     throw new Error('expected a throw');
 }
 
-test('arguments: props and children, children alone, or the main value', () => {
-    const a = w.row({ spacing: 4 }, ['x', w.label('y')]);
-    assert_eq(a.props.spacing, 4);
-    assert_eq(a.children.length, 2);
-    assert_eq(w.row(['x']).children, ['x']);
-    assert_eq(w.label('hi').props.text, 'hi');
+test('content first, then options', () => {
+    const a = w.row(['x', w.label('y')], { spacing: 4 });
+    assert_eq([a.props.spacing, a.children.length], [4, 2]);
+    assert_eq(w.row('x').children, ['x'], 'a single child');
+    assert_eq(w.row().children, []);
     const s = state('t');
-    assert_eq(w.label(s).props.text === s, true, 'a signal as the main value');
+    assert_eq(w.label(s).props.text === s, true, 'a signal as the content');
+    assert_eq(w.label('hi', { class: 'a' }).props, { class: 'a', text: 'hi' });
+    const row = () => 'x';
+    const each = w.each(state([]), row, { key: 'name' });
+    assert_eq([each.props.row === row, each.props.key], [true, 'name']);
+    assert_eq(w.show(true, 'on').props, { when: true, child: 'on' });
+});
+
+test('wrong argument shapes throw with the usage', () => {
+    assert_eq(
+        thrown(() => w.label('a', 'b')).message,
+        'w.label(text, options): expected an object of options last, got a string',
+    );
+    assert_eq(
+        thrown(() => w.label('a', {}, {})).message,
+        'w.label(text, options): too many arguments',
+    );
+    assert_eq(
+        thrown(() => w.label('a', { text: 'b' })).message,
+        "w.label(text, options): 'text' goes first, not in the options",
+    );
 });
 
 test('children are flattened, and null, undefined and booleans dropped', () => {
@@ -37,42 +56,40 @@ test('children are flattened, and null, undefined and booleans dropped', () => {
 });
 
 test('a misspelt option throws at the caller, with a suggestion', () => {
-    const e = thrown(() => w.button({ lable: 'x' }));
-    assert_eq(e.message, "w.button: 'lable' is not an option (did you mean 'label'?)");
+    const e = thrown(() => w.label('x', { max_char: 3 }));
+    assert_eq(e.message, "w.label: 'max_char' is not an option (did you mean 'max_chars'?)");
     assert_eq(e.fileName?.endsWith('/tests/js/blueprints.js'), true, `file ${e.fileName}`);
 });
 
 test('a static value of the wrong type throws; a signal is checked when built', () => {
-    const e = thrown(() => w.row({ spacing: '4px' }));
+    const e = thrown(() => w.row([], { spacing: '4px' }));
     assert_eq(e.message, `w.row: 'spacing': expected a number, got the string "4px"`);
-    w.row({ spacing: state('4px') });
-    const align = thrown(() => w.label({ text: 'x', halign: 'left' }));
+    w.row([], { spacing: state('4px') });
+    const align = thrown(() => w.label('x', { halign: 'left' }));
     assert_eq(
         align.message,
         "w.label: 'halign': expected one of 'start', 'center', 'end', 'fill', got the string \"left\"",
     );
 });
 
-test('bad children and child counts throw', () => {
+test('a bad child throws', () => {
     assert_eq(
-        thrown(() => w.row([{}])).message,
-        'w.row: children[0]: expected a widget, text, a signal or a function, got an object',
+        thrown(() => w.row([1, [new Map()]])).message,
+        'w.row: children[1]: expected a widget, text, a signal or a function, got an object',
     );
-    assert_eq(thrown(() => w.button({}, ['a', 'b'])).message, 'w.button: takes one child, got 2');
-    assert_eq(thrown(() => w.label({}, ['a'])).message, 'w.label: takes no children');
 });
 
 test('handlers and names are not reactive: a function is the value', () => {
     const fn = () => {};
-    assert_eq(w.label({ on_click: fn }).props.on_click === fn, true);
+    assert_eq(w.label('x', { on_click: fn }).props.on_click === fn, true);
     assert_eq(
-        thrown(() => w.label({ name: 'has space' })).message.startsWith("w.label: 'name'"),
+        thrown(() => w.label('x', { name: 'has space' })).message.startsWith("w.label: 'name'"),
         true,
     );
 });
 
 test('an undefined prop counts as not given', () => {
-    const bp = w.label({ text: 'x', visible: undefined });
+    const bp = w.label('x', { visible: undefined });
     assert_eq('visible' in bp.props, false);
 });
 

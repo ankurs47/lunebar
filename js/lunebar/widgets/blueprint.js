@@ -12,8 +12,8 @@ import { call_site, error_at } from './site.js';
  * @typedef {object} Primitive
  * @property {string} type `'label'`, as in `w.label`
  * @property {Record<string, import('./props.js').Prop>} props its options, common ones included
- * @property {string | null} main the option a lone non-object argument sets (`w.label('text')`)
- * @property {'many' | 'one' | 'none'} children how many children it takes
+ * @property {string[]} content what the arguments before the options set, in order; `children`
+ *   is the children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
  * @property {(bp: Blueprint, mount: import('./mount.js').Mount) => any} build makes its GTK
  *   widget, or for a structure primitive (`w.each`) fills a range
  * @property {boolean} [structure] it inserts children into its parent instead of being a widget
@@ -43,35 +43,47 @@ export class Blueprint {
 }
 
 /**
- * The `w.<type>(props, children)` function for `primitive`.
+ * The `w.<type>(...)` function for `primitive`.
  *
  * @param {Primitive} primitive
- * @returns {(props?: unknown, children?: unknown) => Blueprint}
+ * @returns {(...args: unknown[]) => Blueprint}
  */
 export function define(primitive) {
-    return (first, second) => {
+    return (...args) => {
         const site = call_site();
-        const [props, children] = split_arguments(primitive, first, second, site);
+        const [props, children] = split_arguments(primitive, args, site);
         check_props(primitive, props, site);
         return new Blueprint(primitive, props, flatten(primitive, children, site), site);
     };
 }
 
 /**
- * `(props, children)`, `(children)` or `(main value)`, as props and a list of children.
+ * `(content..., options)` as props and children: the content in order, then an optional object of
+ * options, which can't repeat the content.
  *
  * @param {Primitive} primitive
- * @param {unknown} first
- * @param {unknown} second
+ * @param {unknown[]} args
  * @param {import('./site.js').Site | null} site
  * @returns {[Record<string, unknown>, unknown[]]}
  */
-function split_arguments(primitive, first, second, site) {
-    const children = second === undefined ? [] : [second];
-    if (first === undefined || is_plain_object(first)) return [given(first ?? {}), children];
-    if (Array.isArray(first) && primitive.children !== 'none') return [{}, [first]];
-    if (primitive.main && second === undefined) return [{ [primitive.main]: first }, []];
-    throw error_at(site, `w.${primitive.type}: expected an object of options, got ${a(first)}`);
+function split_arguments(primitive, args, site) {
+    const { type, content } = primitive;
+    const usage = `w.${type}(${[...content, 'options'].join(', ')})`;
+    if (args.length > content.length + 1) throw error_at(site, `${usage}: too many arguments`);
+    const options = args[content.length] ?? {};
+    if (!is_plain_object(options)) {
+        throw error_at(site, `${usage}: expected an object of options last, got ${a(options)}`);
+    }
+    const repeated = content.find((name) => name in options);
+    if (repeated) throw error_at(site, `${usage}: '${repeated}' goes first, not in the options`);
+    /** @type {Record<string, unknown>} */
+    const props = given(options);
+    let children = /** @type {unknown[]} */ ([]);
+    content.forEach((name, i) => {
+        if (name === 'children') children = args[i] === undefined ? [] : [args[i]];
+        else if (args[i] !== undefined) props[name] = args[i];
+    });
+    return [props, children];
 }
 
 /**
@@ -115,12 +127,6 @@ function flatten(primitive, children, site) {
     const flat = /** @type {unknown[]} */ (children.flat(Infinity)).filter(
         (c) => c != null && typeof c !== 'boolean',
     );
-    if (primitive.children === 'none' && flat.length > 0) {
-        throw error_at(site, `w.${primitive.type}: takes no children`);
-    }
-    if (primitive.children === 'one' && flat.length > 1) {
-        throw error_at(site, `w.${primitive.type}: takes one child, got ${flat.length}`);
-    }
     const bad = flat.findIndex((c) => !is_child(c));
     if (bad >= 0) {
         throw error_at(

@@ -14,8 +14,7 @@ import { Range } from './range.js';
 function box(type, orientation) {
     return define({
         type,
-        main: null,
-        children: 'many',
+        content: ['children'],
         props: { ...COMMON_PROPS, spacing: value(number), homogeneous: value(boolean) },
         build(bp, mount) {
             const widget = new Gtk.Box({ orientation });
@@ -28,8 +27,8 @@ function box(type, orientation) {
     });
 }
 
-/** `w.row({ spacing }, children)`: children side by side. */
+/** `w.row(children, { spacing })`: children side by side. */
 export const row = box('row', Gtk.Orientation.HORIZONTAL);
 
-/** `w.column({ spacing }, children)`: children one above the other. */
+/** `w.column(children, { spacing })`: children one above the other. */
 export const column = box('column', Gtk.Orientation.VERTICAL);

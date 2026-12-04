@@ -1,44 +1,48 @@
 // `w.show` and `w.match` (widgets.md): a child chosen by a value, built only while it's chosen and
 // disposed, with everything it made, when it isn't. They insert into the container they sit in.
+// A branch is a child (a blueprint or text, which cost nothing until built) or a function, called
+// with the value's fields as signals (`p => w.label(p.title)`) and then the value's signal.
 import { current_owner } from '../owner.js';
-import { Derive, Signal } from '../signal.js';
+import { Derive, Signal, State } from '../signal.js';
 import { call } from '../task.js';
 import { bind } from './bind.js';
-import { define } from './blueprint.js';
+import { define, is_child } from './blueprint.js';
+import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
-import { any, callback, fixed, value } from './props.js';
+import { any, fixed, value } from './props.js';
+
+/** @type {import('./props.js').Check} */
+const branch_check = (v) => (is_child(v) ? null : 'a widget, text or a function');
 
 /** @type {import('./props.js').Check} */
 const cases_check = (v) =>
-    v !== null && typeof v === 'object' && Object.values(v).every((f) => typeof f === 'function')
+    v !== null && typeof v === 'object' && Object.values(v).every(is_child)
         ? null
-        : 'an object of functions by value';
+        : 'an object of widgets (or functions) by value';
 
-/** `w.show({ when, child, fallback })`: `child()` while `when` is truthy, else `fallback()`. */
+/** `w.show(when, child, fallback)`: `child` while `when` is truthy, else `fallback`. */
 export const show = define({
     type: 'show',
-    main: null,
-    children: 'none',
+    content: ['when', 'child', 'fallback'],
     structure: true,
-    props: { when: value(any), child: fixed(callback), fallback: fixed(callback) },
+    props: { when: value(any), child: fixed(branch_check), fallback: fixed(branch_check) },
     build(bp, mount, range) {
         const { when, child, fallback } = bp.props;
-        const truthy = (/** @type {unknown} */ v) => Boolean(v);
-        branch(mount, range, when, truthy, (on) => (on ? child : fallback), 'w.show');
+        const choose = (/** @type {unknown} */ v) => (v ? child : fallback);
+        branch(mount, range, when, (v) => Boolean(v), choose, 'w.show');
     },
 });
 
-/** `w.match({ value, cases: { [v]: () => widget }, default })`. */
+/** `w.match(value, { [v]: widget }, fallback)`. */
 export const match = define({
     type: 'match',
-    main: null,
-    children: 'none',
+    content: ['value', 'cases', 'fallback'],
     structure: true,
-    props: { value: value(any), cases: fixed(cases_check), default: fixed(callback) },
+    props: { value: value(any), cases: fixed(cases_check), fallback: fixed(branch_check) },
     build(bp, mount, range) {
-        const cases = /** @type {Record<string, Function>} */ (bp.props.cases ?? {});
+        const cases = /** @type {Record<string, unknown>} */ (bp.props.cases ?? {});
         const choose = (/** @type {unknown} */ v) =>
-            Object.hasOwn(cases, String(v)) ? cases[String(v)] : bp.props.default;
+            Object.hasOwn(cases, String(v)) ? cases[String(v)] : bp.props.fallback;
         branch(mount, range, bp.props.value, (v) => v, choose, 'w.match');
     },
 });
@@ -51,23 +55,38 @@ export const match = define({
  * @param {import('./range.js').Range} range
  * @param {unknown} input a value, a signal or a function
  * @param {(v: unknown) => unknown} key_of
- * @param {(key: any) => unknown} choose returns the branch function, if any
+ * @param {(key: any) => unknown} choose returns the branch, if any
  * @param {string} what for the log
  */
 function branch(mount, range, input, key_of, choose, what) {
-    const read = input instanceof Signal ? () => input.get() : input;
-    const key = typeof read === 'function' ? new Derive(() => key_of(read())) : key_of(input);
+    const current = as_signal(input);
+    const key = new Derive(() => key_of(current.get()));
     bind(
         mount.owner,
         key,
         (k) => {
             range.clear();
-            const fn = choose(k);
-            if (typeof fn !== 'function') return;
+            const chosen = choose(k);
+            if (chosen == null) return;
             const owner = current_owner();
-            const children = as_children(call(owner, `${what} branch`, fn), `${what} branch`);
-            fill(range, children, mount.with_owner(owner));
+            const made =
+                typeof chosen === 'function'
+                    ? call(owner, `${what} branch`, chosen, fields(current), current)
+                    : chosen;
+            fill(range, as_children(made, `${what} branch`), mount.with_owner(owner));
         },
         what,
     );
+}
+
+/**
+ * `input` as a signal: itself, a derive of a function, or a constant.
+ *
+ * @param {unknown} input
+ * @returns {Signal}
+ */
+function as_signal(input) {
+    if (input instanceof Signal) return input;
+    if (typeof input === 'function') return new Derive(/** @type {() => unknown} */ (input));
+    return new State(input);
 }

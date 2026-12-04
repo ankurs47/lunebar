@@ -20,22 +20,23 @@ Building per open is cheap at this size: the largest reference dropdown has abou
 widgets, and `w.image` caches what it fetches, so album art isn't downloaded again.
 
 ```js
-w.button({
-    name: 'mixer', icon: 'audio-volume-high-symbolic',
+w.button(w.icon('audio-volume-high-symbolic'), {
+    name: 'mixer',
     dropdown: dd =>  // dd: this dropdown; dd.close() closes it; dd.output, dd.bar as in a component
         w.column([
-            w.slider({ value: svc.audio.volume, on_change: v => svc.audio.volume.set(v) }),
-            w.each({ items: svc.audio.sinks, key: 'id', row: sink_row }),
+            w.slider(svc.audio.volume, { on_change: v => svc.audio.volume.set(v) }),
+            w.each(svc.audio.sinks, sink_row),
         ]),
 });
 ```
 
 Options go through `w.dropdown`, which is a value for the `dropdown` prop, not a widget of its own:
-`dropdown: w.dropdown({ align: 'end', content: dd => ... })`.
+`dropdown: w.dropdown(dd => ..., { align: 'end' })`.
+
+The content function comes first; the options below all have defaults.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `content` | required | The function that builds the content |
 | `align` | `"auto"` | Horizontal placement against the anchor: `"start"` (left edges aligned), `"center"`, `"end"`. `"auto"` is `start` for an anchor in the left third of the output, `end` in the right third, `center` in the middle, as in the Quickshell config |
 | `arrow` | `false` | GtkPopover's arrow pointing at the anchor; CSS can style it but not turn it on or off |
 | `class` | none | Extra classes on the popover, besides `dropdown` and the widget's `name` |
@@ -47,7 +48,7 @@ Rejected:
 - A widget instead of a function (`dropdown: w.column([...])`), built with the bar and kept. Every
   dropdown on every output would hold widgets and subscriptions from startup, and the function form
   covers its uses. Passing a widget is an error that suggests wrapping it in a function.
-- A standalone `w.dropdown({ anchor, content })` placed in the tree and pointing at another widget.
+- A standalone `w.dropdown(content, { anchor })` placed in the tree and pointing at another widget.
   Nothing needs a dropdown detached from the widget that opens it.
 - String names for built-in dropdowns (`dropdown: 'calendar'`), below.
 
@@ -113,16 +114,16 @@ Quickshell config uses both patterns:
 ```js
 dropdown: dd => {
     const page = bar.state('main');
-    return w.stack({ page, transition: 'slide_left_right', pages: {
+    return w.stack(page, {
         main: w.column([
-            w.button({ label: 'Wi-Fi  ›', on_click: () => page.set('wifi') }),
-            w.button({ label: 'Suspend', on_click: () => { dd.close(); svc.power.suspend(); } }),
+            w.button('Wi-Fi  ›', { on_click: () => page.set('wifi') }),
+            w.button('Suspend', { on_click: () => { dd.close(); svc.power.suspend(); } }),
         ]),
         wifi: w.column([
-            w.button({ icon: 'go-previous-symbolic', label: 'Wi-Fi', on_click: () => page.set('main') }),
+            w.button([w.icon('go-previous-symbolic'), 'Wi-Fi'], { on_click: () => page.set('main') }),
             bar.dropdowns.network(),
         ]),
-    } });
+    }, { transition: 'slide_left_right' });
 },
 ```
 
