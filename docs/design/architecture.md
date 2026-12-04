@@ -228,6 +228,21 @@ through properties (the GJS rule in [language.md](language.md)); the JS layer fr
 `bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs. Backends are internal and
 written in Vala only, so no JS ever implements a vfunc Lunebar calls.
 
+**Components are `Gtk.Widget`s.** There is no Vala `Component` interface. Each primitive is one
+GTK widget, and `Gtk.Widget` already carries what components share: CSS classes, name,
+visibility, tooltip, sensitivity, packing and event controllers; GTK renders them. A bar is a
+`Gtk.ApplicationWindow`, also a widget, so its classes work like any widget's. Placement isn't
+shared (a bar has a layer, anchors and an exclusive zone; a widget has a parent), so an interface
+over both would be empty or half unimplementable. The two things that are shared live elsewhere:
+
+- **Common props** ([widgets.md](widgets.md): `name`, `class`, `id`, `visible`, `tooltip`, `on_*`,
+  `dropdown`) are applied by one JS function that takes any `Gtk.Widget` and binds the reactive
+  ones under the mount's owner. Every primitive uses it, and so do the bar's own options.
+- **Building per mount** ([api.md](api.md#widget-syntax)): a blueprint is built into widgets with a
+  `Mount` context (output, bar, owner). Today `BarSpec` builds its content from a `BarContent`
+  delegate that takes only the `Output`; with the JS runtime (#89) that delegate takes a `Mount`
+  instead. This is a wider signature, not a class hierarchy.
+
 **Service base class.** Built-in services derive from `Lunebar.Service`, which carries the
 lifecycle in [services.md](services.md#lifecycle) once:
 

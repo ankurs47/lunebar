@@ -165,7 +165,9 @@ Status: design phase, no code yet.
   internal `Backend` (`async start()` returns `Caps`, a GObject of booleans); chosen by
   `LUNEBAR_BACKEND`, then Hyprland/Niri/Sway env vars, else generic. Services derive from
   `Lunebar.Service` (feeds, linger, `feed_of`, holds, coalescing `Setter`, an options GObject).
-  `Lunebar.Pool.run()` is the one thread pool. Tests: `GLib.Test` units, replayed compositor IPC,
+  `Lunebar.Pool.run()` is the one thread pool. No `Component` interface: components (bars
+  included) are `Gtk.Widget`s, common props are applied by one JS function, and blueprints are
+  built with a `Mount` context (output, bar, owner). Tests: `GLib.Test` units, replayed compositor IPC,
   python-dbusmock, JS tests through a hidden `lunebar --test`, smoke scripts on headless Sway.
 - Event loop: everything on GTK's main loop. Vala services talk to daemons with GIO async APIs;
   blocking work goes to a GLib thread pool. JS awaits Vala `async` methods as Promises.
