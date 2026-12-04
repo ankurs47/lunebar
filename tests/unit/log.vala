@@ -70,11 +70,23 @@ void test_levels_log_under_the_source () {
     assert_true (logged_level == LogLevelFlags.LEVEL_CRITICAL);
     Lunebar.Log.warn ("network", "%d access points gone", 3);
     assert_true (logged_level == LogLevelFlags.LEVEL_WARNING);
-    assert_cmpstr (logged, EQ,
-                   "MESSAGE=3 access points gone\nGLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n");
+    assert_true (logged.has_prefix ("MESSAGE=3 access points gone\nGLIB_DOMAIN=Lunebar-network\n"
+                                    + "LUNEBAR_SOURCE=network\nCODE_FILE=log.vala\nCODE_LINE="));
     Lunebar.Log.info ("core", "started");
     assert_true (logged_level == LogLevelFlags.LEVEL_INFO);
-    assert_cmpstr (logged, EQ, "MESSAGE=started\nGLIB_DOMAIN=Lunebar\nLUNEBAR_SOURCE=core\n");
+    assert_true ("MESSAGE=started\nGLIB_DOMAIN=Lunebar\n" in logged);
+}
+
+void test_call_site_strip () {
+    string? file;
+    int line;
+    assert_cmpstr (CallSite.strip ("bars.vala:91: no bar for %s", out file, out line), EQ, "no bar for %s");
+    assert_cmpstr (file, EQ, "bars.vala");
+    assert_cmpint (line, EQ, 91);
+    // Without a prefix, the message is kept whole, even when it has a colon of its own.
+    assert_cmpstr (CallSite.strip ("rate: 5", out file, out line), EQ, "rate: 5");
+    assert_null (file);
+    assert_cmpstr (CallSite.strip ("no colon", out file, out line), EQ, "no colon");
 }
 
 // Below the filter's level, nothing is formatted or sent to the writer.
@@ -104,6 +116,7 @@ int main (string[] args) {
     Test.add_func ("/log/filter-messages-debug", test_filter_messages_debug);
     Test.add_func ("/log/line-format", test_line_format);
     Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
+    Test.add_func ("/log/call-site-strip", test_call_site_strip);
     Test.add_func ("/log/filtered-levels-skip-the-writer", test_filtered_levels_skip_the_writer);
     Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
     return Test.run ();

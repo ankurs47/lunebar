@@ -45,33 +45,42 @@ namespace Lunebar {
             return filter == null || filter.shows_source (level, source);
         }
 
-        // The level functions for Vala format the message only when it will be shown.
+        // The level functions for Vala format the message only when it will be shown. With
+        // [Diagnostics], valac prefixes the format with the call site (`bars.vala:91: `), which
+        // `write` turns back into the file and line.
         [GIR (visible = false)]
+        [Diagnostics]
         [PrintfFormat]
         public static void debug (string source, string format, ...) {
             if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list ());
         }
 
         [GIR (visible = false)]
+        [Diagnostics]
         [PrintfFormat]
         public static void info (string source, string format, ...) {
             if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list ());
         }
 
         [GIR (visible = false)]
+        [Diagnostics]
         [PrintfFormat]
         public static void warn (string source, string format, ...) {
             if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list ());
         }
 
         [GIR (visible = false)]
+        [Diagnostics]
         [PrintfFormat]
         public static void error (string source, string format, ...) {
             if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list ());
         }
 
         private static void write (LogLevel level, string source, string format, va_list args) {
-            console (level, source, null, null, 0, format.vprintf (args));
+            string? file;
+            int line;
+            var message_format = CallSite.strip (format, out file, out line);
+            console (level, source, null, file, line, message_format.vprintf (args));
         }
 
         // For the JS `console`, which knows the widget's `name` and the calling frame's file and
@@ -126,6 +135,25 @@ namespace Lunebar {
             if (domain == null) return "-";
             if (domain == "Lunebar") return "core";
             return is_lunebar (domain) ? domain.substring ("Lunebar-".length) : domain;
+        }
+    }
+
+    // The `file:line: ` prefix valac adds to a [Diagnostics] function's format string.
+    [GIR (visible = false)]
+    [Compact]
+    public class CallSite {
+        // The format without its prefix, and the file and line it named; a format with no prefix
+        // comes back whole, with no file.
+        public static string strip (string format, out string? file, out int line) {
+            file = null;
+            line = 0;
+            var end = format.index_of (": ");
+            if (end < 0) return format;
+            var site = format.substring (0, end);
+            var colon = site.last_index_of_char (':');
+            if (colon < 0 || !int.try_parse (site.substring (colon + 1), out line)) return format;
+            file = site.substring (0, colon);
+            return format.substring (end + 2);
         }
     }
 }
