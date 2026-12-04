@@ -26,13 +26,6 @@ void test_gjs_reaches_the_binary () throws Error {
     assert_true (ok);
 }
 
-void test_resource_modules_import () throws Error {
-    context.register_module ("lunebar", RESOURCES + "js/lunebar/index.js");
-    uint8 code;
-    assert_true (context.eval_module ("lunebar", out code));
-    assert_cmpuint (code, EQ, 0);
-}
-
 int main (string[] args) {
     Test.init (ref args);
     try {
@@ -43,7 +36,6 @@ int main (string[] args) {
     context = new Gjs.Context ();
     add ("/api-typelib/resources-carry-the-js", test_resources_carry_the_js);
     add ("/api-typelib/gjs-reaches-the-binary", test_gjs_reaches_the_binary);
-    add ("/api-typelib/resource-modules-import", test_resource_modules_import);
     var status = Test.run ();
     // Disposed before exit so LeakSanitizer sees mozjs's memory freed.
     context = null;

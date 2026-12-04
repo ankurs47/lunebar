@@ -230,6 +230,32 @@ through properties (the GJS rule in [language.md](language.md)); the JS layer fr
 `bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs. Backends are internal and
 written in Vala only, so no JS ever implements a vfunc Lunebar calls.
 
+**The JS runtime** (#89). `Runtime` (internal to Vala) owns the one `GjsContext`. It registers the
+JS layer under the bare name `lunebar` with `gjs_context_register_module` (GJS looks a specifier
+up in its registry before resolving it, so `import bar from 'lunebar'` works from any file), then
+evaluates `js/lunebar/boot.js`. Boot imports `$config_dir/init.js` by its `file://` URI, so the
+config's relative imports resolve against its folder, awaits the default export (a Promise of one
+is fine; 10 s limit), and validates it. A missing `init.js`, an error or an invalid config falls
+back to `js/default/init.js`, with errors logged at their file and line under the source `config`.
+Boot reports the outcome through `Lunebar.Host`, a small public object that JS holds and that
+carries `config_dir` and the paths `bar.try_import` asked for. It is kept apart from `Runtime`:
+an object JS holds and that also owned the context would keep the context alive, and the context
+would keep it alive.
+
+**Which files the config loaded** (for restart on change, #28). GJS has no load event and keeps
+its module registry out of reach, so `src/runtime/module_hook.cpp` chains SpiderMonkey's module
+resolve hook: it calls GJS's hook, then reports the `uri` GJS's loader keeps in the module's
+private value. SpiderMonkey calls that hook for every static import and again when each dynamic
+import finishes, so computed `import()` specifiers are caught too; the cost is one call per import.
+It is C++ because SpiderMonkey's API is, and it is its own static library so valac never sees
+mozjs. Three kinds of file never resolve, so the JS layer tracks them through `Host`: `init.js`
+itself (always watched), `bar.try_import` paths that don't exist yet, and a module that failed to
+compile (named by the error). Rejected: scanning the source for import specifiers (misses computed
+imports), interposing `g_file_load_contents` (relies on how GJS reads files, and fails silently if
+that changes), and SpiderMonkey's `Debugger` (needs a second compartment GJS doesn't give, and
+slows the code it watches). Each GJS move to a new SpiderMonkey release may need the file ported;
+that shows as a build error, and the runtime tests catch a change in GJS's module private.
+
 **Components are `Gtk.Widget`s.** There is no Vala `Component` interface. Each primitive is one
 GTK widget, and `Gtk.Widget` already carries what components share: CSS classes, name,
 visibility, tooltip, sensitivity, packing and event controllers; GTK renders them. A bar is a

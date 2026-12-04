@@ -4,6 +4,14 @@ version_vala = configure_file(
   configuration: {'VERSION': meson.project_version()},
 )
 
+# The C++ that talks to SpiderMonkey (the version GJS is built against, its Requires.private),
+# apart from the Vala, which would otherwise ask valac for a mozjs binding.
+module_hook = static_library(
+  'lunebar-module-hook',
+  'runtime/module_hook.cpp',
+  dependencies: [dependency('gjs-1.0'), dependency('mozjs-140')],
+)
+
 # All Vala except main.vala; linked whole into the executable, and into the tests
 # (architecture.md, "Source layout and internals"). Its public symbols are the JS API: valac
 # writes them to the GIR, which names no shared library.
@@ -21,8 +29,13 @@ lunebar_core = static_library(
   'log/log_source.vala',
   'log/log_writer.vala',
   'runtime/api_typelib.vala',
+  'runtime/host.vala',
+  'runtime/module_hook.cpp',
+  'runtime/runtime.vala',
   version_vala,
   vala_gir: 'Lunebar-1.0.gir',
+  # link_with, so whatever links lunebar-core also gets this library and libmozjs.
+  link_with: module_hook,
   dependencies: deps,
 )
 

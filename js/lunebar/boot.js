@@ -1,0 +1,105 @@
+// Runs the config for the runtime: the user's init.js, else the built-in default (config.md), and
+// reports which one loaded. Errors in the user's config are logged and fall back to the default;
+// the error widget and the restart pre-check build on this (#18, #28).
+import Gio from 'gi://Gio';
+import Lunebar from 'gi://Lunebar';
+import { validate } from './config.js';
+
+const DEFAULT_CONFIG = 'resource:///dev/lunebar/js/default/init.js';
+// How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
+const LOAD_TIMEOUT_S = 10;
+
+const host = Lunebar.Host.get_default();
+const config_dir = Gio.File.new_for_path(host.config_dir);
+
+/** An error in the config, reported as `file: message` with no stack. */
+class ConfigError extends Error {}
+
+/**
+ * The validated default export of the module at `uri`.
+ *
+ * @param {string} uri
+ * @returns {Promise<import('./config.js').Config>}
+ */
+async function load_config(uri) {
+    const name = display_name(uri);
+    const module = await within(import(uri), `${name}: didn't finish loading`);
+    if (!('default' in module)) throw new ConfigError(`${name}: no default export`);
+    const config = await within(module.default, `${name}: its default export didn't resolve`);
+    const errors = validate(config);
+    if (errors.length > 0) throw new ConfigError(errors.map((e) => `${name}: ${e}`).join('\n'));
+    return config;
+}
+
+async function boot() {
+    const user = config_dir.get_child('init.js');
+    if (user.query_exists(null)) {
+        try {
+            await load_config(user.get_uri());
+            return user.get_uri();
+        } catch (e) {
+            log_config_error(e);
+        }
+    }
+    await load_config(DEFAULT_CONFIG);
+    return DEFAULT_CONFIG;
+}
+
+/**
+ * `promise`, or a rejection with `message` after the load timeout.
+ *
+ * @template T
+ * @param {Promise<T> | T} promise
+ * @param {string} message
+ * @returns {Promise<T>}
+ */
+function within(promise, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(
+            () => reject(new ConfigError(`${message} within ${LOAD_TIMEOUT_S} s`)),
+            LOAD_TIMEOUT_S * 1000,
+        );
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Logs an error from the user's config at its file and line, as `lunebar check` prints it.
+ *
+ * @param {unknown} e
+ */
+function log_config_error(e) {
+    const error = Lunebar.LogLevel.ERROR;
+    if (e instanceof ConfigError) {
+        for (const line of e.message.split('\n')) {
+            Lunebar.Log.console(error, 'config', null, null, 0, line);
+        }
+    } else if (e instanceof Error) {
+        // A module that failed to compile never resolves, so the runtime didn't see it load.
+        if (e.fileName?.startsWith('file://')) {
+            host.track_module(Gio.File.new_for_uri(e.fileName).get_path());
+        }
+        const file = e.fileName ? display_name(e.fileName) : null;
+        const stack = e instanceof SyntaxError ? '' : `\n${e.stack ?? ''}`.trimEnd();
+        Lunebar.Log.console(error, 'config', null, file, e.lineNumber ?? 0, `${e}${stack}`);
+    } else {
+        Lunebar.Log.console(error, 'config', null, null, 0, `init.js threw ${String(e)}`);
+    }
+}
+
+/**
+ * A module's path relative to the config folder when it's inside it (`widgets/github.js`).
+ *
+ * @param {string} uri
+ */
+function display_name(uri) {
+    if (!uri.includes('://')) return uri;
+    const file = Gio.File.new_for_uri(uri);
+    return config_dir.get_relative_path(file) ?? file.get_path() ?? uri;
+}
+
+boot().then(
+    (uri) => host.emit('loaded', uri),
+    (e) => host.emit('failed', e instanceof Error ? `${e}\n${e.stack ?? ''}`.trimEnd() : String(e)),
+);

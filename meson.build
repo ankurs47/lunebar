@@ -1,9 +1,11 @@
 project(
   'lunebar',
-  ['vala', 'c'],
+  # C++ only for the one file that talks to SpiderMonkey (src/runtime/module_hook.cpp).
+  ['vala', 'c', 'cpp'],
   version: '0.0.0',
   license: 'MIT',
   meson_version: '>= 1.4',
+  default_options: ['cpp_std=c++20'],
 )
 
 # valac's own warnings fail the build; the C it generates is noisy, so C warnings are off.

@@ -4,7 +4,10 @@
 <gresources>
   <gresource prefix="/dev/lunebar">
     <file>Lunebar-1.0.typelib</file>
+    <file>js/lunebar/boot.js</file>
+    <file>js/lunebar/config.js</file>
     <file>js/lunebar/index.js</file>
+    <file>js/lunebar/modules.js</file>
     <file>js/default/init.js</file>
   </gresource>
 </gresources>
