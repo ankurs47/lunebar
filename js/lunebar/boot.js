@@ -1,6 +1,6 @@
-// Runs the config for the runtime: the user's init.js, else the built-in default (config.md), and
-// reports which one loaded. Errors in the user's config are logged and fall back to the default;
-// the error widget and the restart pre-check build on this (#18, #28).
+// The program the engine runs: loads the user's init.js, else the built-in default (config.md),
+// and drives Vala through the runtime with the result. Errors in the user's config are logged and
+// fall back to the default; the error widget and the restart pre-check build on this (#18, #28).
 import Gio from 'gi://Gio';
 import Lunebar from 'gi://Lunebar';
 import { validate } from './config.js';
@@ -9,8 +9,8 @@ const DEFAULT_CONFIG = 'resource:///dev/lunebar/js/default/init.js';
 // How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
 const LOAD_TIMEOUT_S = 10;
 
-const host = Lunebar.Host.get_default();
-const config_dir = Gio.File.new_for_path(host.config_dir);
+const runtime = Lunebar.Runtime.get_default();
+const config_dir = Gio.File.new_for_path(runtime.config_dir);
 
 /** An error in the config, reported as `file: message` with no stack. */
 class ConfigError extends Error {}
@@ -78,7 +78,7 @@ function log_config_error(e) {
     } else if (e instanceof Error) {
         // A module that failed to compile never resolves, so the runtime didn't see it load.
         if (e.fileName?.startsWith('file://')) {
-            host.track_module(Gio.File.new_for_uri(e.fileName).get_path());
+            runtime.track_module(Gio.File.new_for_uri(e.fileName).get_path());
         }
         const file = e.fileName ? display_name(e.fileName) : null;
         const stack = e instanceof SyntaxError ? '' : `\n${e.stack ?? ''}`.trimEnd();
@@ -99,7 +99,22 @@ function display_name(uri) {
     return config_dir.get_relative_path(file) ?? file.get_path() ?? uri;
 }
 
+// Bars are built from the config here once they can be (#31); for now the runtime records which
+// config runs.
 boot().then(
-    (uri) => host.emit('loaded', uri),
-    (e) => host.emit('failed', e instanceof Error ? `${e}\n${e.stack ?? ''}`.trimEnd() : String(e)),
+    (uri) => {
+        Lunebar.Log.console(Lunebar.LogLevel.INFO, 'config', null, null, 0, `running ${uri}`);
+        runtime.config_uri = uri;
+    },
+    (e) => {
+        const message = e instanceof Error ? `${e}\n${e.stack ?? ''}`.trimEnd() : String(e);
+        Lunebar.Log.console(
+            Lunebar.LogLevel.ERROR,
+            'config',
+            null,
+            null,
+            0,
+            `no config loaded, not even the default: ${message}`,
+        );
+    },
 );

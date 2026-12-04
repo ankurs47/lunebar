@@ -1,40 +1,35 @@
 using Lunebar;
 using Lunebar.Testing;
 
-const string DEFAULT_CONFIG = Runtime.JS + "default/init.js";
+const string DEFAULT_CONFIG = Engine.JS + "default/init.js";
 
 LogCapture logs;
 
-// Runs `config`'s init.js in a fresh runtime; returns the URI that loaded.
-string load (TempConfig config, out Runtime runtime = null) throws Error {
+// Runs `config`'s init.js in a fresh engine until a config runs; returns that config's URI.
+string load (TempConfig config, out Runtime runtime = null, out Engine engine = null) throws Error {
+    logs.clear ();
     var r = new Runtime (File.new_for_path (config.path));
-    string? uri = null;
-    Error? failure = null;
-    var done = false;
-    r.load.begin ((obj, res) => {
-        try {
-            uri = r.load.end (res);
-        } catch (Error e) {
-            failure = e;
-        }
-        done = true;
-    });
-    wait_until (() => done, 15000);
+    var e = new Engine (r);
+    e.start ();
+    wait_until (() => r.config_uri != null, 15000);
     runtime = r;
-    if (failure != null) throw failure;
-    return uri;
+    engine = e;
+    return r.config_uri;
 }
 
 string user_config (TempConfig config) {
     return File.new_for_path (config.file ("init.js")).get_uri ();
 }
 
-void assert_logged (string pattern) {
-    if (logs.count (LogLevelFlags.LEVEL_CRITICAL, pattern) == 0) {
-        var seen = new StringBuilder ();
-        foreach (unowned var m in logs.messages) seen.append_printf ("\n  %s", m.message);
-        error ("nothing logged matching '%s'; logged:%s", pattern, seen.str);
+// The first error logged that matches the glob `pattern`; fails the test if there is none.
+unowned LoggedMessage assert_logged (string pattern) {
+    var spec = new PatternSpec (pattern);
+    var seen = new StringBuilder ();
+    foreach (unowned var m in logs.messages) {
+        if ((m.level & LogLevelFlags.LEVEL_CRITICAL) != 0 && spec.match_string (m.message)) return m;
+        seen.append_printf ("\n  %s", m.message);
     }
+    error ("nothing logged matching '%s'; logged:%s", pattern, seen.str);
 }
 
 void test_no_init_js_loads_the_default () throws Error {
@@ -42,26 +37,31 @@ void test_no_init_js_loads_the_default () throws Error {
     assert_cmpstr (load (config), EQ, DEFAULT_CONFIG);
 }
 
-// JS holds the Host, not the Runtime, so dropping the runtime frees it and its context.
-void test_a_loaded_runtime_is_freed () throws Error {
+// JS holds the runtime, not the engine, so dropping both frees them and the context.
+void test_an_engine_and_its_runtime_are_freed () throws Error {
     var config = new TempConfig ();
     Runtime runtime;
-    load (config, out runtime);
-    var weak = WeakRef (runtime);
+    Engine engine;
+    load (config, out runtime, out engine);
+    var weak_engine = WeakRef (engine);
+    var weak_runtime = WeakRef (runtime);
+    engine = null;
     runtime = null;
     flush ();
-    assert_null (weak.get ());
-    assert_null (Host.get_default ());
+    assert_null (weak_engine.get ());
+    assert_null (weak_runtime.get ());
+    assert_null (Runtime.get_default ());
 }
 
 // Assertions run inside the config: a throw falls back to the default, which the test sees.
 void test_config_imports_lunebar_and_its_folder () throws Error {
     var config = new TempConfig ();
     config.write ("init.js", """
-        import bar from 'lunebar';
+        import { config_dir } from 'lunebar';
+        import * as bar from 'lunebar';
         import GLib from 'gi://GLib';
         import { bars } from './parts/bars.js';
-        if (bar.config_dir !== '%s') throw new Error(`config_dir is ${bar.config_dir}`);
+        if (config_dir !== '%s') throw new Error(`config_dir is ${config_dir}`);
         if (bar.hostname !== GLib.get_host_name()) throw new Error(`hostname is ${bar.hostname}`);
         export default Promise.resolve({ bars });
     """.printf (config.path));
@@ -72,9 +72,9 @@ void test_config_imports_lunebar_and_its_folder () throws Error {
 void test_try_import_resolves_against_the_folder () throws Error {
     var config = new TempConfig ();
     config.write ("init.js", """
-        import bar from 'lunebar';
-        if (await bar.try_import('hosts/elsewhere.js') !== null) throw new Error('missing file imported');
-        const host = await bar.try_import(`hosts/${'here'}.js`);
+        import { try_import } from 'lunebar';
+        if (await try_import('hosts/elsewhere.js') !== null) throw new Error('missing file imported');
+        const host = await try_import(`hosts/${'here'}.js`);
         export default host.default;
     """);
     config.write ("hosts/here.js", "export default { style: ['host.css'] };");
@@ -127,11 +127,10 @@ void test_module_files_include_a_broken_import () throws Error {
 
 void test_try_import_rethrows_errors () throws Error {
     var config = new TempConfig ();
-    config.write ("init.js", "import bar from 'lunebar'; await bar.try_import('broken.js'); export default {};");
+    config.write ("init.js", "import { try_import } from 'lunebar'; await try_import('broken.js'); export default {};");
     config.write ("broken.js", "export default {\n  bars: [\n};");
     assert_cmpstr (load (config), EQ, DEFAULT_CONFIG);
-    assert_logged ("SyntaxError*");
-    assert_true ("CODE_FILE=broken.js\nCODE_LINE=3\n" in logs.last.fields);
+    assert_true ("CODE_FILE=broken.js\nCODE_LINE=3\n" in assert_logged ("SyntaxError*").fields);
 }
 
 void test_unknown_keys_fall_back_with_suggestions () throws Error {
@@ -154,8 +153,7 @@ void test_a_throw_is_logged_at_its_line () throws Error {
     config.write ("init.js", "import './widgets/clock.js';\nexport default {};");
     config.write ("widgets/clock.js", "\n\nthrow new TypeError('no clock');");
     assert_cmpstr (load (config), EQ, DEFAULT_CONFIG);
-    assert_logged ("TypeError: no clock*");
-    assert_true ("CODE_FILE=widgets/clock.js\nCODE_LINE=3\n" in logs.last.fields);
+    assert_true ("CODE_FILE=widgets/clock.js\nCODE_LINE=3\n" in assert_logged ("TypeError: no clock*").fields);
 }
 
 int main (string[] args) {
@@ -167,7 +165,7 @@ int main (string[] args) {
         error ("register: %s", e.message);
     }
     add ("/runtime/no-init-js-loads-the-default", test_no_init_js_loads_the_default);
-    add ("/runtime/a-loaded-runtime-is-freed", test_a_loaded_runtime_is_freed);
+    add ("/runtime/an-engine-and-its-runtime-are-freed", test_an_engine_and_its_runtime_are_freed);
     add ("/runtime/config-imports-lunebar-and-its-folder", test_config_imports_lunebar_and_its_folder);
     add ("/runtime/try-import-resolves-against-the-folder", test_try_import_resolves_against_the_folder);
     add ("/runtime/try-import-rethrows-errors", test_try_import_rethrows_errors);

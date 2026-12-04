@@ -22,24 +22,23 @@ place. The schema and names below were settled in #13; the JS API they use is in
 options are specified in [builtins.md](builtins.md).
 
 ```js
-import bar from 'lunebar';
-const { widgets: w, services: svc } = bar;
+import { w, poll, http, secret, icon, spawn } from 'lunebar';
 
 // A custom widget. Top-level signals are shared by every bar: one poll, whatever the outputs.
 // A poll runs only while something reads it (here: the label on each bar).
-const notifs = bar.poll({ every: '2m', init: [], fn: async () => {
-    const r = await bar.http.get('https://api.github.com/notifications',
-        { headers: { Authorization: `Bearer ${await bar.secret('gh_token')}` } });
+const notifs = poll({ every: '2m', init: [], fn: async () => {
+    const r = await http.get('https://api.github.com/notifications',
+        { headers: { Authorization: `Bearer ${await secret('gh_token')}` } });
     return r.json;
 } });
 
 const github = w.button({
-    name: 'github', icon: bar.icon.github,
+    name: 'github', icon: icon.github,
     label: notifs.map(n => n.length > 0 ? String(n.length) : null),
     class: notifs.map(n => n.length > 0 ? 'alert' : null),
     dropdown: dd => w.column([   // built on each open, disposed on close
         w.each({ items: notifs, key: 'id', row: n =>  // n: a signal of one notification
-            w.button({ on_click: () => { bar.spawn(['xdg-open', n.peek().url]); dd.close(); } }, [
+            w.button({ on_click: () => { spawn(['xdg-open', n.peek().url]); dd.close(); } }, [
                 w.column([
                     w.label({ text: n.map(x => x.subject.title), max_chars: 60 }),
                     w.label({ text: n.map(x => x.repository.name), class: 'muted' }),
@@ -203,8 +202,8 @@ Modules in the config folder import each other with relative paths
 
 ```js
 // widgets/github.js
-import bar from 'lunebar';
-export default bar.widgets.button({ name: 'github', /* ... */ });
+import { w } from 'lunebar';
+export default w.button({ name: 'github', /* ... */ });
 ```
 
 ## Per-host overrides and `bar.merge`
@@ -214,19 +213,18 @@ per-host module changes what differs.
 
 ```js
 // init.js
-import bar from 'lunebar';
+import { hostname, merge, try_import } from 'lunebar';
 import bars from './bars.js';
 
-const host = await bar.try_import(`hosts/${bar.hostname}.js`);  // null if the file doesn't exist
+const host = await try_import(`hosts/${hostname}.js`);  // null if the file doesn't exist
 
-export default bar.merge({ bars, style: ['style.css'] }, host?.default);
+export default merge({ bars, style: ['style.css'] }, host?.default);
 ```
 
 ```js
 // hosts/laptop.js: one bar on whatever output there is, at the bottom, with a shorter right side
-import bar from 'lunebar';
+import { w } from 'lunebar';
 import { status } from '../bars.js';
-const w = bar.widgets;
 
 /** @type {import('lunebar').ConfigOverride} */
 export default {

@@ -1,7 +1,7 @@
 # Config API
 
 The API config code is written against: JavaScript, run by GJS ([language.md](language.md)). It
-lives in a thin JS layer embedded in the binary (`import bar from 'lunebar'`), on top of Vala
+lives in a thin JS layer embedded in the binary (`import { w, svc } from 'lunebar'`), on top of Vala
 utility classes and services exposed through GObject introspection; users never need libsoup, GIO,
 JSON parsers or GObject directly ([services.md](services.md)). The names here were settled in #13;
 the config schema they're used in is [config.md](config.md).
@@ -15,8 +15,13 @@ so custom widgets can do anything a built-in can.
 GObject API underneath: service properties and methods reach JS through introspection as
 `snake_case`, and a camelCase JS layer would leave config code mixing both styles in one
 expression (`svc.audio.sink.get().make_default()` beside `onClick`). D-Bus member names keep their
-own spelling (`p.call('GetAll')`). The module is a single default export, `bar`; configs usually
-bind `const { widgets: w, services: svc } = bar`.
+own spelling (`p.call('GetAll')`).
+
+**Decision: named exports, no default export** (revised in #89). A config file imports what it
+uses, `import { w, svc, state, poll } from 'lunebar'`, so there is no `const { ... } = bar` line
+to write, and editors add imports as names are used; `import * as bar from 'lunebar'` gives the
+whole API as one object. The widget and service namespaces are exported as `w` and `svc`, the
+names every example uses. This page writes `bar.x` for the export `x`.
 
 | Area | API | Notes |
 | --- | --- | --- |
@@ -303,7 +308,7 @@ and `lunebar secret set <name>` stores one in the keyring, reading it from stdin
 
 ## Services in JS
 
-**Vala services** reach config code as `svc.<name>` (`bar.services.<name>`), each wrapped once, on
+**Vala services** reach config code as `svc.<name>`, each wrapped once, on
 first access, so it looks like a custom service:
 
 - **Each GObject property is a signal** of the same name, fed by its `notify`: `svc.audio.volume`,

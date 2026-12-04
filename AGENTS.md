@@ -34,13 +34,17 @@ Status: design phase, no code yet.
   is read only.
 - One executable: built-in JS, default CSS, the default config and the API typelib are embedded as
   GResources; GJS imports built-ins from `resource:///` (spike in `spikes/gjs/embed`).
-- JS runtime (#89, `docs/design/architecture.md`, "The JS runtime"): `Runtime` (Vala only) owns
-  the one `GjsContext`, registers `lunebar` with `gjs_context_register_module` and runs
-  `js/lunebar/boot.js`, which imports `init.js` (or the default), awaits and validates its export
-  and reports through `Lunebar.Host`, the small public object JS holds (a JS-held runtime would
-  never be freed). Loaded files come from chaining SpiderMonkey's module resolve hook
-  (`src/runtime/module_hook.cpp`, the only C++, a static library of its own so valac never sees
-  mozjs); `Host` tracks what never resolves (missing `try_import` paths, files that fail to compile).
+- JS runtime (#89, `docs/design/architecture.md`, "The JS runtime"): JS drives, Vala reacts.
+  `Engine` (Vala only) owns the one `GjsContext`, registers `lunebar` with
+  `gjs_context_register_module` and runs `js/lunebar/boot.js`, then returns; boot imports
+  `init.js` (or the default), awaits and validates its export, and acts through
+  `Lunebar.Runtime`, the passive public object JS holds (`config_dir`, `config_uri`, files to
+  watch; apart from `Engine`, or the two would keep each other alive). Loaded files come from
+  chaining SpiderMonkey's module resolve hook (`src/runtime/module_hook.cpp`, the only C++, a
+  static library of its own so valac never sees mozjs); `Runtime` also tracks what never resolves
+  (missing `try_import` paths, files that fail to compile).
+- The 'lunebar' module has named exports, no default (#89 revised #13): `import { w, svc, state }
+  from 'lunebar'`, or `import * as bar from 'lunebar'`; docs write `bar.x` for export `x`.
 - Reload is a process restart when config or CSS changes (CSS can reload in place). A fresh
   `GjsContext` can't load GTK twice, and re-importing modules leaks untracked callbacks.
 - GJS bug: floating-point returns from JS-implemented vfuncs reach C as garbage. Rule: Vala reads

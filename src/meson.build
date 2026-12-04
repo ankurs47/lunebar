@@ -48,7 +48,7 @@ lunebar_core = static_library(
   'log/log_source.vala',
   'log/log_writer.vala',
   'runtime/api_typelib.vala',
-  'runtime/host.vala',
+  'runtime/engine.vala',
   'runtime/runtime.vala',
   version_vala,
   vala_gir: 'Lunebar-1.0.gir',

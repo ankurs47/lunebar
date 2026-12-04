@@ -2,8 +2,8 @@
 
 Services are the data and actions behind the standard widgets: audio, network, Bluetooth, battery,
 power, media, compositor, system stats, brightness and tray. Built-in services are Vala objects,
-exposed to JavaScript through GObject introspection; config code sees them as `bar.services`
-(usually bound to `svc`), and built-in widgets read the same objects. The tables below describe the
+exposed to JavaScript through GObject introspection; config code sees them as `svc` (exported by
+'lunebar'), and built-in widgets read the same objects. The tables below describe the
 Vala objects; the JS layer presents each property as a reactive signal and each list as a signal
 of an array ([api.md](api.md#services-in-js)). This file is the object
 model: conventions, lifecycle, missing services, what each service exposes, and how custom
@@ -469,7 +469,7 @@ Home Assistant over its WebSocket API, as a user would write it (the API is in
 
 ```js
 // ~/.config/lunebar/services/home-assistant.js
-import bar from 'lunebar';
+import * as bar from 'lunebar';
 
 const WATCH = ['light.desk', 'light.living_room', 'sensor.washer_time_remaining'];
 
