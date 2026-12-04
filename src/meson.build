@@ -36,6 +36,7 @@ endif
 # writes them to the GIR, which names no shared library.
 lunebar_core = static_library(
   'lunebar-core',
+  'api/pool.vala',
   'core/application.vala',
   'core/bar.vala',
   'core/bars.vala',

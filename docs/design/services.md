@@ -68,7 +68,7 @@ JS can still replace any built-in service with its own ([below](#custom-services
 | --- | --- | --- | --- |
 | Writable properties | `volume`, `muted`, `level`, `profile`, `powered`, `wifi_enabled` | At once | Logged; the property simply doesn't change |
 | Commands confirmed by a property change | `focus_workspace()`, `play_pause()`, `select()` | At once | Logged |
-| Operations whose outcome matters | `connect_device()`, `pair()`, `forget()`, `scan()`, `suspend()` | A Promise (Vala `async`), resolved when the operation finishes | The Promise rejects with an `Error`: `"<service>: <action>: <reason>"` |
+| Operations whose outcome matters | `connect_device()`, `pair()`, `forget()`, `scan()`, `suspend()` | A Promise (Vala `async`), resolved when the operation finishes | The Promise rejects with an `Error`: `"<service>: <action>: <reason>"` (Vala's `action_failed`, [architecture.md](architecture.md)); with an `AbortError` when its owner goes first |
 
 Vala `async` methods are made awaitable once, when Lunebar loads its API (`Gio._promisify`), so
 config code just writes `await device.connect_device()`. Calling a method whose compositor
