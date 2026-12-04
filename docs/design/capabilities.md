@@ -88,7 +88,7 @@ enough; no signal or `w.show` is needed, and children skip `null`:
 
 ```js
 const overview = bar.caps.overview
-    ? w.button({ icon: bar.icon.overview, on_click: () => svc.compositor.toggle_overview() })
+    ? w.button(w.icon(bar.icon.overview), { on_click: () => svc.compositor.toggle_overview() })
     : null;
 ```
 

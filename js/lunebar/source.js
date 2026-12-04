@@ -108,12 +108,13 @@ class Waiter {
 }
 
 /**
- * `bar.source(opts)`.
+ * `bar.source(start, { init, linger })`.
  *
- * @param {SourceOptions} opts
+ * @param {SourceOptions['start']} start
+ * @param {{ init?: any, linger?: number | string }} [opts]
  */
-export function source(opts) {
-    return new Source(opts);
+export function source(start, opts = {}) {
+    return new Source({ ...opts, start });
 }
 
 /**

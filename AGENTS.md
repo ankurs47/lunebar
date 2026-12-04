@@ -73,6 +73,10 @@ Status: design phase, no code yet.
   JS layer embedded in the binary turns them into the `bar.*` API (`bar.http`, `bar.ws`, `bar.poll`,
   `bar.state`, `bar.service`). Custom services are plain JS objects of reactive signals, and Vala
   services are wrapped into the same shape, so built-in JS widgets read both alike.
+- One argument shape for every JS call (api.md, "Principle"): `name(content, options)`. Content is
+  only what has no sensible default (`bar.poll(every, fn)`, `bar.ws(url)`, `w.label(text)`);
+  everything with a default goes in an optional options object last; content never goes inside the
+  options.
 - As little boilerplate as possible (`docs/design/api.md`, "Principle"): every JS API, now and
   later (`poll`, `http`, `exec`, `service`, ...), makes the common case one short call with
   defaults, takes and returns plain values (strings, objects, Promises, signals; never GObjects or
@@ -94,7 +98,7 @@ Status: design phase, no code yet.
   click-only: no text entries for now. Text entries (Wi-Fi password, filters) are #70; with `none`,
   Niri and Sway don't send keys to a popover, and #70 has what the spike found per compositor.
 - Dropdown API (#11, `docs/design/dropdowns.md`): `dropdown: dd => ...` on any widget
-  (options via `w.dropdown({ content, align, arrow, class, max_height })`); the content is built on
+  (options via `w.dropdown(content, { align, arrow, class, max_height })`); the content is built on
   each open under an owner disposed on close. Built-in widgets have default dropdowns (`false`
   removes them), exported as `bar.dropdowns.*` for reuse; no string names. One open at a time; the
   anchor gets `.open`; content taller than the output scrolls. Sub-views are `w.stack`/`w.revealer`
@@ -136,7 +140,7 @@ Status: design phase, no code yet.
   built-in's default `name` is its type; state is classes, thresholds are options; `format`
   options are functions (strftime for the clock). Power and screenshot menus, column dots and the
   overview button are examples; the author's home widgets are dogfood (#53). Right-click dropdowns
-  use `w.dropdown({ button: 'right' })`; the app menu uses `bar.apps.lookup(app_id)`.
+  use `w.dropdown(content, { button: 'right' })`; the app menu uses `bar.apps.lookup(app_id)`.
 - Reactivity is fine-grained signals (Solid-style): the widget tree is built once, any property may be
   a function that re-runs when the signals it reads change; `w.each` (keyed lists), `w.show` and
   `w.match` handle dynamic structure. No virtual tree or diffing. Details (#10) are in
@@ -153,8 +157,12 @@ Status: design phase, no code yet.
   are in `docs/design/widgets.md`. Events (`on_click`, `on_scroll`, ...) work on any
   primitive; `w.list` is dropped in favour of `w.each`; `w.entry` waits for #70; inputs are
   controlled by their signal; animation is CSS plus `w.revealer`/`w.stack`.
-- Widget syntax: plain JS objects and functions, no build step (`w.row({ spacing: 4 }, [a, b])`);
-  signals have `.map(fn)` for derived values. Names are `snake_case`, matching the GObject API.
+- Widget syntax: plain JS objects and functions, no build step. One form per primitive,
+  `w.x(content, options)`: `w.row([a, b], { spacing: 4 })`, `w.label(text, { class })`,
+  `w.button([w.icon(i), 'Go'], { on_click })`, `w.each(items, n => w.label(n.title))` (rows and
+  `w.show` branches get an item's fields as signals), `w.show(when, child, fallback)`,
+  `w.match(value, cases, fallback)`. No alternative forms; `class` is a string or an object of
+  conditions. Signals have `.map(fn)` for derived values. Names are `snake_case`, matching the GObject API.
 - Config schema and JS API (#13, `docs/design/config.md`, `docs/design/api.md`): `w.*` returns
   blueprints built per mount (each bar, dropdown open, `w.each` row), so one layout serves every
   output; per-mount state goes in component functions `({ output, bar }) => ...`. `bars` is an
@@ -270,7 +278,9 @@ Status: design phase, no code yet.
 - Tests: Vala unit tests in `tests/unit/` (`meson test -C builddir --suite unit`); fakes and helpers
   in `tests/support/`. Put every new seam's fake there, never in one test. JS tests are modules in
   `tests/js/` using `tests/js/harness.js`, run by `lunebar --test <file>` (`--suite js`; one by
-  hand: `builddir/src/lunebar --test tests/js/signals.js`). Smoke and perf scripts
+  hand: `builddir/src/lunebar --test tests/js/signals.js`). JS tests that build GTK widgets are
+  also in suite `gtk` and skip (exit 77) without a display; run them with
+  `tools/bench/run.sh meson test -C builddir --suite gtk`. Smoke and perf scripts
   take the build dir: `tools/bench/run.sh tests/smoke/bars.sh builddir`, `tests/perf/churn.sh`
   (leaks under hotplug), `tests/perf/budget.sh` (startup, idle memory and CPU tripwires),
   `tests/perf/valgrind.sh` (the bar under memcheck, quit by SIGTERM; fails on any leak or memory

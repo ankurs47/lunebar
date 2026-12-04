@@ -1,6 +1,6 @@
 // The JS layer config code imports as 'lunebar' (api.md): named exports, so a file imports what it
 // uses (`import { w, svc, state } from 'lunebar'`), or all of it (`import * as bar from 'lunebar'`).
-// Later issues add widgets (#25) and the rest of the API here.
+// Later issues add the rest of the API here.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Lunebar from 'gi://Lunebar';
@@ -10,6 +10,7 @@ import { Derive, State } from './signal.js';
 export { effect } from './effect.js';
 export { on_cleanup } from './owner.js';
 export { family, history, source } from './source.js';
+export { w } from './widgets/index.js';
 
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */

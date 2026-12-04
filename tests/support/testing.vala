@@ -4,13 +4,30 @@ namespace Lunebar.Testing {
 
     // Test.add_func for tests that may throw: an error fails the test with its message.
     public void add (string path, owned TestFunc test) {
+        Test.add_data_func (path, () => run_or_fail (path, test));
+    }
+
+    // `add`, with the test run in a subprocess of its own: for tests of something a process can do
+    // only once, such as a GjsContext loading GTK (its overrides register GObject types).
+    public void add_isolated (string path, owned TestFunc test) {
         Test.add_data_func (path, () => {
-            try {
-                test ();
-            } catch (Error e) {
-                error ("%s: %s", path, e.message);
+            if (Test.subprocess ()) {
+                run_or_fail (path, test);
+                // At once: the child frees GLib's test suite at the end of its run, which leaves the
+                // other tests' closures unreachable, and LeakSanitizer would report them.
+                Process.exit (0);
             }
+            Test.trap_subprocess (null, 0, TestSubprocessFlags.STDOUT | TestSubprocessFlags.STDERR);
+            Test.trap_assert_passed ();
         });
+    }
+
+    void run_or_fail (string path, TestFunc test) {
+        try {
+            test ();
+        } catch (Error e) {
+            error ("%s: %s", path, e.message);
+        }
     }
 
     // Runs everything pending on the main context: idle callbacks, timeouts already due.

@@ -26,27 +26,22 @@ import { w, poll, http, secret, icon, spawn } from 'lunebar';
 
 // A custom widget. Top-level signals are shared by every bar: one poll, whatever the outputs.
 // A poll runs only while something reads it (here: the label on each bar).
-// It waits twice, so `fn` is a generator: `yield` keeps both calls owned by the poll (api.md).
-const notifs = poll({ every: '2m', init: [], *fn() {
+// It waits twice, so it's a generator: `yield` keeps both calls owned by the poll (api.md).
+const notifs = poll('2m', function* () {
     const token = yield secret('gh_token');
     const r = yield http.get('https://api.github.com/notifications',
         { headers: { Authorization: `Bearer ${token}` } });
     return r.json;
-} });
+}, { init: [] });
 
-const github = w.button({
-    name: 'github', icon: icon.github,
-    label: notifs.map(n => n.length > 0 ? String(n.length) : null),
-    class: notifs.map(n => n.length > 0 ? 'alert' : null),
-    dropdown: dd => w.column([   // built on each open, disposed on close
-        w.each({ items: notifs, key: 'id', row: n =>  // n: a signal of one notification
-            w.button({ on_click: () => { spawn(['xdg-open', n.peek().url]); dd.close(); } }, [
-                w.column([
-                    w.label({ text: n.map(x => x.subject.title), max_chars: 60 }),
-                    w.label({ text: n.map(x => x.repository.name), class: 'muted' }),
-                ]),
-            ]) }),
-    ]),
+const github = w.button([w.icon(icon.github), notifs.map(n => n.length || '')], {
+    name: 'github',
+    class: { alert: () => notifs.get().length > 0 },
+    dropdown: dd => w.each(notifs, n =>   // built on each open, disposed on close
+        w.button(w.column([                // n: the notification's fields, each a signal
+            w.label(n.subject.map(s => s.title), { max_chars: 60 }),
+            w.label(n.repository.map(r => r.name), { class: 'muted' }),
+        ]), { on_click: () => { spawn(['xdg-open', n.url.peek()]); dd.close(); } })),
 });
 
 const left = [w.workspaces(), w.focused_window({ max_chars: 50 })];
@@ -205,7 +200,7 @@ Modules in the config folder import each other with relative paths
 ```js
 // widgets/github.js
 import { w } from 'lunebar';
-export default w.button({ name: 'github', /* ... */ });
+export default w.button(/* ... */, { name: 'github' });
 ```
 
 ## Per-host overrides and `bar.merge`

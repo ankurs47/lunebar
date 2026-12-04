@@ -164,15 +164,16 @@ int main (string[] args) {
     } catch (Error e) {
         error ("register: %s", e.message);
     }
-    add ("/runtime/no-init-js-loads-the-default", test_no_init_js_loads_the_default);
-    add ("/runtime/an-engine-and-its-runtime-are-freed", test_an_engine_and_its_runtime_are_freed);
-    add ("/runtime/config-imports-lunebar-and-its-folder", test_config_imports_lunebar_and_its_folder);
-    add ("/runtime/try-import-resolves-against-the-folder", test_try_import_resolves_against_the_folder);
-    add ("/runtime/try-import-rethrows-errors", test_try_import_rethrows_errors);
-    add ("/runtime/module-files-are-what-loaded", test_module_files_are_what_loaded);
-    add ("/runtime/module-files-include-a-broken-import", test_module_files_include_a_broken_import);
-    add ("/runtime/unknown-keys-fall-back-with-suggestions", test_unknown_keys_fall_back_with_suggestions);
-    add ("/runtime/a-config-without-a-default-export-falls-back", test_a_config_without_a_default_export_falls_back);
-    add ("/runtime/a-throw-is-logged-at-its-line", test_a_throw_is_logged_at_its_line);
+    // Isolated: the 'lunebar' module imports GTK, which only the first GjsContext in a process can.
+    add_isolated ("/runtime/no-init-js-loads-the-default", test_no_init_js_loads_the_default);
+    add_isolated ("/runtime/an-engine-and-its-runtime-are-freed", test_an_engine_and_its_runtime_are_freed);
+    add_isolated ("/runtime/config-imports-lunebar-and-its-folder", test_config_imports_lunebar_and_its_folder);
+    add_isolated ("/runtime/try-import-resolves-against-the-folder", test_try_import_resolves_against_the_folder);
+    add_isolated ("/runtime/try-import-rethrows-errors", test_try_import_rethrows_errors);
+    add_isolated ("/runtime/module-files-are-what-loaded", test_module_files_are_what_loaded);
+    add_isolated ("/runtime/module-files-include-a-broken-import", test_module_files_include_a_broken_import);
+    add_isolated ("/runtime/unknown-keys-fall-back-with-suggestions", test_unknown_keys_fall_back_with_suggestions);
+    add_isolated ("/runtime/a-config-without-a-default-export-falls-back", test_a_config_without_a_default_export_falls_back);
+    add_isolated ("/runtime/a-throw-is-logged-at-its-line", test_a_throw_is_logged_at_its_line);
     return Test.run ();
 }

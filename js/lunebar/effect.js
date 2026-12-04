@@ -28,10 +28,14 @@ export class Effect extends Owner {
     subscribed = true;
     pure = false;
 
-    /** @param {() => unknown} fn */
-    constructor(fn) {
+    /**
+     * @param {() => unknown} fn
+     * @param {string} [what] for the log when `fn` throws
+     */
+    constructor(fn, what = 'an effect') {
         super();
         this.fn = fn;
+        this.what = what;
     }
 
     notify() {
@@ -47,7 +51,7 @@ export class Effect extends Owner {
     // Reads up to a task's first `yield` (or an async function's first `await`) are tracked.
     execute() {
         this.clear();
-        track(this, () => call(this, 'an effect', this.fn));
+        track(this, () => call(this, this.what, this.fn));
     }
 
     dispose() {

@@ -203,7 +203,7 @@ IPC is not useful; `bar.dropdown.open('taskbar')` is not supported.
 | Icons | `chevron_left`, `chevron_right` |
 
 The clock ticks on the minute boundary, or the second when `format` has seconds (`%S`, `%T`,
-`%r`), aligned with `bar.poll({ align })`. The calendar ticks seconds only while open. Parsing the
+`%r`), aligned with `bar.poll(every, fn, { align: true })`. The calendar ticks seconds only while open. Parsing the
 format decides the tick, so `%s` and `%c` count as seconds. (#48 named `jiff`; formats are GLib's.)
 
 ## Audio, network, Bluetooth
@@ -323,12 +323,12 @@ knows where the data comes from: Prometheus, a file, a custom service. A `bar.po
 runs only while the dropdown shows its graph, since it's read only there:
 
 ```js
-const range = query => bar.poll({ every: '1m', init: [], fn: async () => {
+const range = query => bar.poll('1m', async () => {
     const end = Date.now() / 1000;
     const r = await bar.http.get('http://prometheus:9090/api/v1/query_range',
         { query: { query, start: end - 1800, end, step: 60 } });
     return r.json.data.result[0]?.values.map(([, v]) => Number(v)) ?? [];
-} });
+}, { init: [] });
 
 w.system({
     history: {
@@ -419,7 +419,7 @@ Added to each bar unless the layout places it or the bar has `errors: false`. Sp
 - **Twenty built-ins**, above (`w.errors` added in #18); power and screenshot menus, column dots and the overview button
   are examples, and the author's home widgets are dogfood (#53).
 - **A built-in's default `name` is its type**, so IPC and `collapse` work with no `name`.
-- **Right-click dropdowns**: `w.dropdown({ button: 'right' })`, needed by the taskbar's app menu.
+- **Right-click dropdowns**: `w.dropdown(content, { button: 'right' })`, needed by the taskbar's app menu.
 - **Service additions** for parity, in [services.md](services.md): a link's `gateway`, `dns` and
   `hw_address`; a tray item's `menu_only`; `svc.swaync`. **API addition** in [api.md](api.md):
   `bar.apps.lookup(app_id)` for the app menu's name, "New window" and desktop actions; and

@@ -1,0 +1,157 @@
+// Blueprints, ranges and other widget logic that needs no display (widgets.md, api.md "Widget
+// syntax"). Building into GTK widgets is tested in widgets.js.
+
+import { scroll_steps } from 'resource:///dev/lunebar/js/lunebar/widgets/common.js';
+import { Range } from 'resource:///dev/lunebar/js/lunebar/widgets/range.js';
+import { state, w } from 'lunebar';
+import { assert_eq, run, test } from './harness.js';
+
+/**
+ * The error `fn` throws.
+ *
+ * @param {() => unknown} fn
+ * @returns {Error}
+ */
+function thrown(fn) {
+    try {
+        fn();
+    } catch (e) {
+        return /** @type {Error} */ (e);
+    }
+    throw new Error('expected a throw');
+}
+
+test('content first, then options', () => {
+    const a = w.row(['x', w.label('y')], { spacing: 4 });
+    assert_eq([a.props.spacing, a.children.length], [4, 2]);
+    assert_eq(w.row('x').children, ['x'], 'a single child');
+    assert_eq(w.row().children, []);
+    const s = state('t');
+    assert_eq(w.label(s).props.text === s, true, 'a signal as the content');
+    assert_eq(w.label('hi', { class: 'a' }).props, { class: 'a', text: 'hi' });
+    const row = () => 'x';
+    const each = w.each(state([]), row, { key: 'name' });
+    assert_eq([each.props.row === row, each.props.key], [true, 'name']);
+    assert_eq(w.show(true, 'on').props, { when: true, child: 'on' });
+});
+
+test('wrong argument shapes throw with the usage', () => {
+    assert_eq(
+        thrown(() => w.label('a', 'b')).message,
+        'w.label(text, options): expected an object of options last, got a string',
+    );
+    assert_eq(
+        thrown(() => w.label('a', {}, {})).message,
+        'w.label(text, options): too many arguments',
+    );
+    assert_eq(
+        thrown(() => w.label('a', { text: 'b' })).message,
+        "w.label(text, options): 'text' goes first, not in the options",
+    );
+});
+
+test('children are flattened, and null, undefined and booleans dropped', () => {
+    const bp = w.column([null, ['a', [false, 'b']], undefined, true, 3]);
+    assert_eq(bp.children, ['a', 'b', 3]);
+});
+
+test('a misspelt option throws at the caller, with a suggestion', () => {
+    const e = thrown(() => w.label('x', { max_char: 3 }));
+    assert_eq(e.message, "w.label: 'max_char' is not an option (did you mean 'max_chars'?)");
+    assert_eq(e.fileName?.endsWith('/tests/js/blueprints.js'), true, `file ${e.fileName}`);
+});
+
+test('a static value of the wrong type throws; a signal is checked when built', () => {
+    const e = thrown(() => w.row([], { spacing: '4px' }));
+    assert_eq(e.message, `w.row: 'spacing': expected a number, got the string "4px"`);
+    w.row([], { spacing: state('4px') });
+    const align = thrown(() => w.label('x', { halign: 'left' }));
+    assert_eq(
+        align.message,
+        "w.label: 'halign': expected one of 'start', 'center', 'end', 'fill', got the string \"left\"",
+    );
+});
+
+test('a bad child throws', () => {
+    assert_eq(
+        thrown(() => w.row([1, [new Map()]])).message,
+        'w.row: children[1]: expected a widget, text, a signal or a function, got an object',
+    );
+});
+
+test('handlers and names are not reactive: a function is the value', () => {
+    const fn = () => {};
+    assert_eq(w.label('x', { on_click: fn }).props.on_click === fn, true);
+    assert_eq(
+        thrown(() => w.label('x', { name: 'has space' })).message.startsWith("w.label: 'name'"),
+        true,
+    );
+});
+
+test('an undefined prop counts as not given', () => {
+    const bp = w.label('x', { visible: undefined });
+    assert_eq('visible' in bp.props, false);
+});
+
+test('blueprints are frozen', () => {
+    const bp = w.label('x');
+    assert_eq(
+        Object.isFrozen(bp) && Object.isFrozen(bp.props) && Object.isFrozen(bp.children),
+        true,
+    );
+});
+
+/** A host that records its children in order, standing in for a GtkBox. */
+function fake_host() {
+    /** @type {string[]} */
+    const children = [];
+    return {
+        children,
+        place: (/** @type {string} */ widget, /** @type {string | null} */ after) => {
+            const i = children.indexOf(widget);
+            if (i >= 0) children.splice(i, 1);
+            children.splice(after === null ? 0 : children.indexOf(after) + 1, 0, widget);
+        },
+        remove: (/** @type {string} */ widget) => children.splice(children.indexOf(widget), 1),
+    };
+}
+
+test('a range keeps its place among its siblings', () => {
+    const host = fake_host();
+    const top = new Range(host);
+    top.append('a');
+    const nested = new Range(host);
+    top.append(nested);
+    top.append('z');
+    nested.append('m');
+    nested.append('n');
+    assert_eq(host.children, ['a', 'm', 'n', 'z']);
+    nested.set_parts(['n', 'x', 'm']);
+    assert_eq(host.children, ['a', 'n', 'x', 'm', 'z']);
+    nested.clear();
+    assert_eq(host.children, ['a', 'z']);
+});
+
+test('an empty range first in its parent places after the parent range’s predecessor', () => {
+    const host = fake_host();
+    const top = new Range(host);
+    top.append('a');
+    const outer = new Range(host);
+    top.append(outer);
+    const inner = new Range(host);
+    outer.append(inner);
+    outer.append('o');
+    inner.append('i');
+    assert_eq(host.children, ['a', 'i', 'o']);
+    outer.set_parts(['o', inner]);
+    assert_eq(host.children, ['a', 'o', 'i']);
+});
+
+test('scroll steps: one per discrete step, vertical first', () => {
+    assert_eq(scroll_steps(0, -1), ['up']);
+    assert_eq(scroll_steps(0, 2), ['down', 'down']);
+    assert_eq(scroll_steps(1, 0), ['right']);
+    assert_eq(scroll_steps(0, 0), []);
+});
+
+await run();
