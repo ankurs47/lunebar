@@ -159,8 +159,8 @@ Status: design phase, no code yet.
   namespace `Lunebar`, built as a static `lunebar-core` linked into the one executable with
   `--export-dynamic`; the GIR names no shared library, so GJS finds symbols in the binary. `public`
   is the JS API, everything else `internal`; what `main.vala` or tests need beyond the API is
-  `public` with `[GIR (visible = false)]`. Folders: `src/{core,runtime,api,services,compositor,
-  wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
+  `public` with `[GIR (visible = false)]`. Folders: `src/{core,log,runtime,api,services,
+  compositor,wayland,ipc}`, top-level `js/{lunebar,widgets,default}`, `data/`, `protocols/`, `vapi/`,
   `tests/{unit,js,smoke}`, `types/`. `svc.compositor` is one public `Compositor` filled by an
   internal `Backend` (`async start()` returns `Caps`, a GObject of booleans); chosen by
   `LUNEBAR_BACKEND`, then Hyprland/Niri/Sway env vars, else generic. Services derive from
@@ -189,8 +189,10 @@ Status: design phase, no code yet.
   GLib writer; levels `debug|info|warn|error` per source (`core`, `config`, backend, service
   name); `msg log` > `--log-level` > `log_level`; repeats collapse. No logging API besides
   `console`, which adds `file:line`, the source from the owner and the widget; Vala has one
-  internal `Lunebar.Log.write`. Slow callbacks: 16 ms debug, 50 ms warn, 1 s stall (watchdog
-  thread waking every 500 ms).
+  internal `Lunebar.Log`: Vala logs through bound loggers (`Log.source (name)` held by services and
+  backends, `Log.core`; `log.warn (...)`, `log.failed (e, ...)` at warn), never GLib's `warning ()`;
+  JS through `Log.console`; tests check logs with `LogCapture`. Slow callbacks: 16 ms debug, 50 ms warn, 1 s
+  stall (watchdog thread waking every 500 ms).
 - IPC and CLI (#17, `docs/design/ipc.md`): one executable; `lunebar [--config dir] [--replace]
   [--log-level spec]`, `check`, `init`, `secret set|clear`, and `lunebar msg` with
   `open|close|toggle <dropdown>`, `bar show|hide|toggle [bar]`, `call <name> [args]`, `reload`,

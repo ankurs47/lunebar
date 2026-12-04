@@ -78,10 +78,24 @@ GJS's behaviour at `debug`. `console.error` logs only; it does not add to the er
 is for errors Lunebar catches, so a config doesn't fill it with things it already handles.
 
 **In Vala.** Built-in services and the core log through GLib's structured logging
-(`log_structured`) with the source as the domain (`Lunebar-network`). One internal function,
-`Lunebar.Log.write(level, source, widget, file, line, message)`, is what the JS `console` calls,
-so both reach the same writer and filter. It is in the typelib because JS has to reach it, but
-isn't documented or typed for config code; `console` is the API.
+(`log_structured`) with the source as the domain (`Lunebar-network`, `Lunebar-core`; any other
+domain is a library). One internal class,
+`Lunebar.Log`, is what both call, so both reach the same writer and filter.
+
+- Vala logs through a logger bound to its source: each service or backend holds
+  `Log.source(name)`, and core code uses `Log.core`. It has one method per level
+  (`log.warn(format, ...)`), formatted only when the level is shown, with the call site's
+  `file:line` from valac's `[Diagnostics]`; `log.enabled(level)` guards costly arguments.
+  `log.failed(e, format, ...)` logs a caught `GLib.Error` at `warn`, the level for operational
+  failures: the message ends with the error's, and its domain and code go in
+  `LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE` (the once-per-streak rule above will key on them).
+  At another level, the error's message goes in the format instead. Lunebar's code
+  doesn't call GLib's `debug()`/`warning()`, whose call site would only be part of the text.
+- The JS `console` calls `Log.console(level, source, widget, file, line, message)`, since only it
+  knows the widget and the calling frame's `file:line`. It is in the typelib because JS has to
+  reach it, but isn't documented or typed for config code; `console` is the API.
+- Unit tests check what was logged through `LogCapture` (`tests/support/`), which records
+  Lunebar's messages in place of the writer.
 
 ## The error widget
 

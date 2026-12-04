@@ -1,0 +1,136 @@
+using Lunebar;
+using Lunebar.Testing;
+
+void test_levels_from_glib () {
+    assert_true (LogLevel.from_flags (LogLevelFlags.LEVEL_DEBUG) == LogLevel.DEBUG);
+    assert_true (LogLevel.from_flags (LogLevelFlags.LEVEL_INFO) == LogLevel.INFO);
+    assert_true (LogLevel.from_flags (LogLevelFlags.LEVEL_MESSAGE) == LogLevel.INFO);
+    assert_true (LogLevel.from_flags (LogLevelFlags.LEVEL_WARNING) == LogLevel.WARN);
+    assert_true (LogLevel.from_flags (LogLevelFlags.LEVEL_CRITICAL) == LogLevel.ERROR);
+    assert_true (LogLevel.from_flags (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.FLAG_FATAL) == LogLevel.ERROR);
+    // Lunebar's `error` must not abort, as GLib's ERROR does.
+    assert_true (LogLevel.ERROR.to_flags () == LogLevelFlags.LEVEL_CRITICAL);
+}
+
+void test_domains () {
+    assert_cmpstr (Lunebar.Log.label ("Lunebar-core"), EQ, "core");
+    assert_cmpstr (Lunebar.Log.label ("Lunebar-network"), EQ, "network");
+    assert_cmpstr (Lunebar.Log.label ("Gtk"), EQ, "Gtk");
+    assert_cmpstr (Lunebar.Log.label (null), EQ, "-");
+    assert_false (Lunebar.Log.is_lunebar ("Lunebar"));
+    assert_false (Lunebar.Log.is_lunebar (null));
+}
+
+void test_filter_threshold () {
+    var filter = new LogFilter (LogLevel.INFO, null);
+    assert_false (filter.shows (LogLevel.DEBUG, "Lunebar-core"));
+    assert_true (filter.shows (LogLevel.INFO, "Lunebar-network"));
+    assert_true (filter.shows (LogLevel.WARN, "Gtk"));
+    filter.threshold = LogLevel.DEBUG;
+    assert_true (filter.shows (LogLevel.DEBUG, "Lunebar-core"));
+    // A library's debug messages need G_MESSAGES_DEBUG, whatever Lunebar's level.
+    assert_false (filter.shows (LogLevel.DEBUG, "Gtk"));
+}
+
+void test_filter_messages_debug () {
+    var filter = new LogFilter (LogLevel.INFO, "Gtk,Gjs");
+    assert_true (filter.shows (LogLevel.DEBUG, "Gtk"));
+    assert_true (filter.shows (LogLevel.DEBUG, "Gjs"));
+    assert_false (filter.shows (LogLevel.DEBUG, "Gdk"));
+    // It doesn't change Lunebar's own sources.
+    assert_false (filter.shows (LogLevel.DEBUG, "Lunebar-core"));
+    assert_true (new LogFilter (LogLevel.INFO, "all").shows (LogLevel.DEBUG, null));
+    assert_false (new LogFilter (LogLevel.INFO, "all").shows (LogLevel.DEBUG, "Lunebar-core"));
+}
+
+void test_line_format () {
+    var time = new DateTime.local (2026, 12, 3, 10, 42, 7.381);
+    assert_cmpstr (LogWriter.format_line (time, LogLevel.WARN, "config", "widgets/github.js", 12, "rate limited"),
+                   EQ, "10:42:07.381 W config  widgets/github.js:12: rate limited\n");
+    assert_cmpstr (LogWriter.format_line (time, LogLevel.INFO, "network", null, 0, "connected"), EQ,
+                   "10:42:07.381 I network connected\n");
+}
+
+LogCapture capture;
+
+void test_levels_log_under_the_source () {
+    var log = Lunebar.Log.source ("network");
+    log.debug ("polled");
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_DEBUG);
+    log.info ("connected");
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_INFO);
+    log.error ("broken");
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_CRITICAL);
+    log.warn ("%d access points gone", 3);
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_WARNING);
+    assert_true (capture.last.fields.has_prefix ("MESSAGE=3 access points gone\nGLIB_DOMAIN=Lunebar-network\n"
+                                                 + "LUNEBAR_SOURCE=network\nCODE_FILE=log.vala\nCODE_LINE="));
+}
+
+void test_core () {
+    Lunebar.Log.core.info ("started");
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_INFO);
+    assert_true (capture.last.fields.has_prefix ("MESSAGE=started\nGLIB_DOMAIN=Lunebar-core\nLUNEBAR_SOURCE=core\n"));
+    assert_true (Lunebar.Log.core == Lunebar.Log.core);
+}
+
+void test_call_site_strip () {
+    string? file;
+    int line;
+    assert_cmpstr (Lunebar.Log.strip_call_site ("bars.vala:91: no bar for %s", out file, out line), EQ,
+                   "no bar for %s");
+    assert_cmpstr (file, EQ, "bars.vala");
+    assert_cmpint (line, EQ, 91);
+    // Without a prefix, the message is kept whole, even when it has a colon of its own.
+    assert_cmpstr (Lunebar.Log.strip_call_site ("rate: 5", out file, out line), EQ, "rate: 5");
+    assert_null (file);
+    assert_cmpstr (Lunebar.Log.strip_call_site ("no colon", out file, out line), EQ, "no colon");
+}
+
+void test_failed_carries_the_error () {
+    Lunebar.Log.source ("network").failed (new FileError.NOENT ("no such file"), "can't read %s", "state.json");
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_WARNING);
+    assert_true (capture.last.fields.has_prefix ("MESSAGE=can't read state.json: no such file\n"
+                                                 + "GLIB_DOMAIN=Lunebar-network\nLUNEBAR_SOURCE=network\n"));
+    assert_true ("\nCODE_FILE=log.vala\n" in capture.last.fields);
+    assert_true (capture.last.fields.has_suffix ("LUNEBAR_ERROR_DOMAIN=g-file-error-quark\n"
+                                                 + "LUNEBAR_ERROR_CODE=%d\n".printf (FileError.NOENT)));
+}
+
+// Below the filter's level, nothing is formatted or sent to the writer.
+void test_filtered_levels_skip_the_writer () {
+    Lunebar.Log.filter = new LogFilter (LogLevel.INFO, null);
+    capture.clear ();
+    var log = Lunebar.Log.source ("network");
+    assert_false (log.enabled (LogLevel.DEBUG));
+    assert_true (log.enabled (LogLevel.INFO));
+    log.debug ("%s", "polled");
+    Lunebar.Log.filter.threshold = LogLevel.ERROR;
+    log.failed (new FileError.NOENT ("no such file"), "can't read %s", "state.json");
+    assert_cmpuint (capture.messages.length, EQ, 0);
+    Lunebar.Log.filter = null;
+}
+
+void test_console_carries_widget_and_frame () {
+    Lunebar.Log.console (LogLevel.WARN, "config", "clock", "init.js", 3, "late");
+    assert_true (capture.last.level == LogLevelFlags.LEVEL_WARNING);
+    assert_cmpstr (capture.last.fields, EQ, "MESSAGE=late\nGLIB_DOMAIN=Lunebar-config\nLUNEBAR_SOURCE=config\n"
+                   + "LUNEBAR_WIDGET=clock\nCODE_FILE=init.js\nCODE_LINE=3\n");
+}
+
+int main (string[] args) {
+    Test.init (ref args);
+    capture = new LogCapture ();
+    Test.add_func ("/log/levels-from-glib", test_levels_from_glib);
+    Test.add_func ("/log/domains", test_domains);
+    Test.add_func ("/log/filter-threshold", test_filter_threshold);
+    Test.add_func ("/log/filter-messages-debug", test_filter_messages_debug);
+    Test.add_func ("/log/line-format", test_line_format);
+    Test.add_func ("/log/levels-log-under-the-source", test_levels_log_under_the_source);
+    Test.add_func ("/log/core", test_core);
+    Test.add_func ("/log/call-site-strip", test_call_site_strip);
+    Test.add_func ("/log/failed-carries-the-error", test_failed_carries_the_error);
+    Test.add_func ("/log/filtered-levels-skip-the-writer", test_filtered_levels_skip_the_writer);
+    Test.add_func ("/log/console-carries-widget-and-frame", test_console_carries_widget_and_frame);
+    return Test.run ();
+}

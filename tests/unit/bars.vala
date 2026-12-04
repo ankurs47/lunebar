@@ -126,18 +126,21 @@ void test_warns_once_when_nothing_matches () {
     var outputs = new FakeOutputs ();
     outputs.plug ("eDP-1", "BOE", "0x0BCA");
 
-    Test.expect_message (null, LogLevelFlags.LEVEL_WARNING, "*no bar matches*eDP-1 (BOE 0x0BCA)*");
+    capture.clear ();
     var bars = new Bars (outputs.model, new FakeBarFactory (), { spec ("main", "DP-*") });
-    Test.assert_expected_messages ();
+    assert_cmpuint (capture.count (LogLevelFlags.LEVEL_WARNING, "no bar matches*eDP-1 (BOE 0x0BCA)*"), EQ, 1);
 
-    // Later outputs that still match nothing don't warn again (an unexpected warning is fatal).
+    // Later outputs that still match nothing don't warn again.
     outputs.plug ("HDMI-A-1");
     assert_cmpuint (bars.length, CompareOperator.EQ, 0);
+    assert_cmpuint (capture.count (LogLevelFlags.LEVEL_WARNING, "*"), EQ, 1);
 }
 
 void test_no_outputs_no_warning () {
+    capture.clear ();
     var bars = new Bars (new FakeOutputs ().model, new FakeBarFactory (), { spec ("main") });
     assert_cmpuint (bars.length, CompareOperator.EQ, 0);
+    assert_cmpuint (capture.count (LogLevelFlags.LEVEL_WARNING, "*"), EQ, 0);
 }
 
 void test_bars_freed_with_manager () {
@@ -166,8 +169,11 @@ void test_freed_with_live_bars () {
     outputs.plug ("DP-3");
 }
 
+LogCapture capture;
+
 int main (string[] args) {
     Test.init (ref args);
+    capture = new LogCapture ();
     Test.add_func ("/bars/one-bar-per-matching-output", test_one_bar_per_matching_output);
     Test.add_func ("/bars/hotplug-adds-and-removes", test_hotplug_adds_and_removes);
     Test.add_func ("/bars/replug-builds-a-new-bar", test_replug_builds_a_new_bar);

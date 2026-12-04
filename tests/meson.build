@@ -2,6 +2,7 @@
 lunebar_testing = static_library(
   'lunebar-testing',
   'support/fakes.vala',
+  'support/log_capture.vala',
   'support/testing.vala',
   dependencies: lunebar_core_dep,
 )
@@ -12,7 +13,7 @@ lunebar_testing_dep = declare_dependency(
 )
 
 # Vala unit tests: one executable per file in unit/.
-foreach name : ['output_match', 'bar_spec', 'bars']
+foreach name : ['output_match', 'bar_spec', 'bars', 'log']
   test(
     name.replace('_', '-'),
     executable(
@@ -23,6 +24,19 @@ foreach name : ['output_match', 'bar_spec', 'bars']
     suite: 'unit',
   )
 endforeach
+
+# The typelib as GJS sees it: like the executable, the whole library and its symbols exported.
+test(
+  'api-typelib',
+  executable(
+    'test-api-typelib',
+    'unit/api_typelib.vala',
+    link_whole: lunebar_core,
+    link_args: '-Wl,--export-dynamic',
+    dependencies: lunebar_testing_dep,
+  ),
+  suite: 'unit',
+)
 
 # Bars from command-line specs, driven by the smoke tests in headless Sway (smoke/bars.sh).
 executable('bar-host', 'smoke/bar_host.vala', dependencies: lunebar_core_dep)
