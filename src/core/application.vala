@@ -57,7 +57,13 @@ namespace Lunebar {
             // A theme given as a signal changes at runtime.
             runtime.bind_property ("theme", styles, "theme");
             Gtk.Settings.get_default ().bind_property ("gtk-interface-color-scheme", styles, "color-scheme",
-                                                       BindingFlags.SYNC_CREATE);
+                                                       BindingFlags.SYNC_CREATE, same_value);
+        }
+
+        // GTK's colour scheme as Lunebar's ColorScheme, which has the same values.
+        private static bool same_value (Binding binding, Value from, ref Value to) {
+            to.set_enum (from.get_enum ());
+            return true;
         }
 
         public override void activate () {

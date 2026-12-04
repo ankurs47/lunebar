@@ -16,7 +16,7 @@ namespace Lunebar {
         public const uint USER_PRIORITY = Gtk.STYLE_PROVIDER_PRIORITY_USER + 4;
 
         // Set from GtkSettings by the application.
-        public Gtk.InterfaceColorScheme color_scheme { get; set; default = Gtk.InterfaceColorScheme.DEFAULT; }
+        public ColorScheme color_scheme { get; set; default = ColorScheme.DEFAULT; }
         // The theme's name: `themes/<name>/theme.css` in the config folder, else a built-in one.
         public string theme { get; set; default = "default"; }
 

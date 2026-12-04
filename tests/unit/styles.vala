@@ -135,11 +135,11 @@ void test_layers_and_color_scheme () throws Error {
     assert_true (".red" in target.css_at (Gtk.STYLE_PROVIDER_PRIORITY_USER + 3));
     assert_true (".blue" in target.css_at (Gtk.STYLE_PROVIDER_PRIORITY_USER + 4));
 
-    styles.color_scheme = Gtk.InterfaceColorScheme.LIGHT;
+    styles.color_scheme = ColorScheme.LIGHT;
     foreach (unowned var p in target.providers) {
-        Gtk.InterfaceColorScheme scheme;
+        int scheme;
         p.get ("prefers-color-scheme", out scheme);
-        assert_true (scheme == Gtk.InterfaceColorScheme.LIGHT);
+        assert_cmpint (scheme, EQ, ColorScheme.LIGHT);
     }
 }
 

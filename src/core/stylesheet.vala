@@ -1,4 +1,14 @@
 namespace Lunebar {
+    // GtkInterfaceColorScheme (GTK 4.20), value for value. GTK's type isn't named in Vala: the
+    // gtk4.vapi bundled with valac on Ubuntu 26.04 predates it, so its properties are set by name.
+    [GIR (visible = false)]
+    public enum ColorScheme {
+        UNSUPPORTED,
+        DEFAULT,
+        DARK,
+        LIGHT
+    }
+
     // One CSS file in a provider of its own, at one priority (theming.md). Each load parses into a
     // new provider, which replaces the old one only if it parsed; the first load applies even with
     // errors, as there is nothing to keep. Errors are logged at their file and line.
@@ -9,7 +19,7 @@ namespace Lunebar {
         // Files under it are named relative to it in messages: the config folder.
         public File? root { get; construct; }
         // Which `@media (prefers-color-scheme)` branch applies; follows the system's (Styles).
-        public Gtk.InterfaceColorScheme color_scheme { get; set; default = Gtk.InterfaceColorScheme.DEFAULT; }
+        public ColorScheme color_scheme { get; set; default = ColorScheme.DEFAULT; }
         // The last load had errors and an older provider is still in place.
         public bool stale { get; private set; }
         // A missing file is no error: it applies nothing until it's created (`style.css`).
@@ -35,7 +45,7 @@ namespace Lunebar {
                 return true;
             }
             var next = new Gtk.CssProvider ();
-            next.prefers_color_scheme = color_scheme;
+            next.set ("prefers-color-scheme", color_scheme);
             var errors = new CssErrors (file);
             var id = next.parsing_error.connect (errors.add);
             next.load_from_file (file);
@@ -70,7 +80,7 @@ namespace Lunebar {
         }
 
         private void apply_color_scheme () {
-            if (provider != null) provider.prefers_color_scheme = color_scheme;
+            if (provider != null) provider.set ("prefers-color-scheme", color_scheme);
         }
 
         public override void dispose () {
