@@ -4,6 +4,7 @@
 import Gio from 'gi://Gio';
 import Lunebar from 'gi://Lunebar';
 import { validate } from './config.js';
+import { display_name } from './report.js';
 
 const DEFAULT_CONFIG = 'resource:///dev/lunebar/js/default/init.js';
 // How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
@@ -86,17 +87,6 @@ function log_config_error(e) {
     } else {
         Lunebar.Log.console(error, 'config', null, null, 0, `init.js threw ${String(e)}`);
     }
-}
-
-/**
- * A module's path relative to the config folder when it's inside it (`widgets/github.js`).
- *
- * @param {string} uri
- */
-function display_name(uri) {
-    if (!uri.includes('://')) return uri;
-    const file = Gio.File.new_for_uri(uri);
-    return config_dir.get_relative_path(file) ?? file.get_path() ?? uri;
 }
 
 // Bars are built from the config here once they can be (#31); for now the runtime records which

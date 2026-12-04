@@ -1,4 +1,4 @@
-// Entry point: the CLI dispatch (#32) will grow here; for now --version or the bar.
+// Entry point: the CLI dispatch (#32) will grow here; for now --version, --test or the bar.
 int main (string[] args) {
     if ("--version" in args) {
         print ("lunebar %s\n", Lunebar.VERSION);
@@ -14,6 +14,8 @@ int main (string[] args) {
         Lunebar.Log.core.error ("can't load the API typelib: %s", e.message);
         return 1;
     }
+    // Hidden: runs a JS test module (tests/js/) in the real binary, with no display or bars.
+    if (args.length == 3 && args[1] == "--test") return run_test (File.new_for_commandline_arg (args[2]));
     Gtk.init ();
     if (!GtkLayerShell.is_supported ()) {
         Lunebar.Log.core.error ("the compositor doesn't support wlr-layer-shell");
@@ -34,4 +36,15 @@ int main (string[] args) {
     // Disposed before exit, so LeakSanitizer sees mozjs's memory freed.
     engine = null;
     return status;
+}
+
+// The test module's exit status; a module that throws fails with 1.
+int run_test (File file) {
+    var engine = new Lunebar.Engine (new Lunebar.Runtime (file.get_parent ()));
+    try {
+        return engine.run_test (file);
+    } catch (Error e) {
+        Lunebar.Log.core.error ("%s", e.message);
+        return 1;
+    }
 }

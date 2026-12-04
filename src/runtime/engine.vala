@@ -22,14 +22,28 @@ namespace Lunebar {
 
         // Runs boot.js, which carries on from the main loop. Once per engine.
         public void start () throws Error {
+            uint8 code;
+            open ();
+            context.register_module (BOOT, BOOT);
+            context.eval_module (BOOT, out code);
+        }
+
+        // For `lunebar --test`: runs the JS test module `file` instead of boot.js, until it and its
+        // top-level awaits finish; returns its exit status. Once per engine.
+        public uint8 run_test (File file) throws Error {
+            uint8 code;
+            open ();
+            context.register_module (file.get_uri (), file.get_uri ());
+            context.eval_module (file.get_uri (), out code);
+            return code;
+        }
+
+        private void open () throws Error {
             assert (context == null);
             runtime.make_default ();
             context = new Gjs.Context ();
             install_module_hook (context, runtime.module_resolved);
             context.register_module ("lunebar", JS + "lunebar/index.js");
-            context.register_module (BOOT, BOOT);
-            uint8 code;
-            context.eval_module (BOOT, out code);
         }
 
         public override void dispose () {

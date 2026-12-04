@@ -6,7 +6,14 @@
     <file>Lunebar-1.0.typelib</file>
     <file>js/lunebar/boot.js</file>
     <file>js/lunebar/config.js</file>
+    <file>js/lunebar/effect.js</file>
     <file>js/lunebar/index.js</file>
+    <file>js/lunebar/owner.js</file>
+    <file>js/lunebar/report.js</file>
+    <file>js/lunebar/signal.js</file>
+    <file>js/lunebar/source.js</file>
+    <file>js/lunebar/task.js</file>
+    <file>js/lunebar/time.js</file>
     <file>js/default/init.js</file>
   </gresource>
 </gresources>

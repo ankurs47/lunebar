@@ -1,9 +1,14 @@
 // The JS layer config code imports as 'lunebar' (api.md): named exports, so a file imports what it
 // uses (`import { w, svc, state } from 'lunebar'`), or all of it (`import * as bar from 'lunebar'`).
-// Later issues add reactivity (#24), widgets (#25) and the rest of the API here.
+// Later issues add widgets (#25) and the rest of the API here.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Lunebar from 'gi://Lunebar';
+import { Derive, State } from './signal.js';
+
+export { effect } from './effect.js';
+export { on_cleanup } from './owner.js';
+export { family, history, source } from './source.js';
 
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */
@@ -32,4 +37,26 @@ export async function try_import(path) {
     runtime.track_module(file.get_path());
     if (!file.query_exists(null)) return null;
     return import(file.get_uri());
+}
+
+/**
+ * A writable signal.
+ *
+ * @template T
+ * @param {T} init
+ * @param {{ equals?: false | ((a: T, b: T) => boolean) }} [opts] `equals` replaces `Object.is`;
+ *   `false` notifies on every set
+ */
+export function state(init, opts) {
+    return new State(init, opts);
+}
+
+/**
+ * A read-only signal computed from others, cached; it notifies only when its result changes.
+ *
+ * @param {() => any} fn synchronous: a Promise is an error (use `effect` or `poll`)
+ * @param {{ equals?: false | ((a: any, b: any) => boolean) }} [opts]
+ */
+export function derive(fn, opts) {
+    return new Derive(fn, opts);
 }
