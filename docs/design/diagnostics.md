@@ -79,17 +79,20 @@ is for errors Lunebar catches, so a config doesn't fill it with things it alread
 
 **In Vala.** Built-in services and the core log through GLib's structured logging
 (`log_structured`) with the source as the domain (`Lunebar-network`). One internal class,
-`Lunebar.Log`, is what both call, so both reach the same writer and filter: Vala uses one function
-per level (`Log.debug/info/warn/error(source, format, ...)`, formatted only when the level is
-shown; `Log.enabled(level, source)` guards costly arguments; valac's `[Diagnostics]` supplies the
-call site's `file:line`; `Log.with(error).warn(source, format, ...)`, and likewise for each level,
-appends a caught `GLib.Error`'s message and logs its domain and code as
-`LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE`; a service or backend holds
-`Log.source(name)`, bound to its source: `log.warn(format, ...)`, `log.with(e).warn(...)`), and the
-JS `console` calls
-`Log.console(level, source, widget, file, line, message)`, since only it knows the widget and the
-calling frame's `file:line`. It is in the typelib because JS has to reach it, but isn't documented
-or typed for config code; `console` is the API.
+`Lunebar.Log`, is what both call, so both reach the same writer and filter.
+
+- Vala logs through a logger bound to its source: each service or backend holds
+  `Log.source(name)`, and core code uses `Log.core`. It has one method per level
+  (`log.warn(format, ...)`), formatted only when the level is shown, with the call site's
+  `file:line` from valac's `[Diagnostics]`; `log.enabled(level)` guards costly arguments.
+  `log.with(e).warn(...)`, and likewise for each level, appends a caught `GLib.Error`'s message
+  and logs its domain and code as `LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE`. Lunebar's code
+  doesn't call GLib's `debug()`/`warning()`, whose call site would only be part of the text.
+- The JS `console` calls `Log.console(level, source, widget, file, line, message)`, since only it
+  knows the widget and the calling frame's `file:line`. It is in the typelib because JS has to
+  reach it, but isn't documented or typed for config code; `console` is the API.
+- Unit tests check what was logged through `LogCapture` (`tests/support/`), which records
+  Lunebar's messages in place of the writer.
 
 ## The error widget
 

@@ -2,6 +2,7 @@
 lunebar_testing = static_library(
   'lunebar-testing',
   'support/fakes.vala',
+  'support/log_capture.vala',
   'support/testing.vala',
   dependencies: lunebar_core_dep,
 )

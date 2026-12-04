@@ -88,7 +88,7 @@ namespace Lunebar {
             warned = true;
             string[] seen = {};
             foreach (unowned var o in connected) seen += o.to_string ();
-            warning ("no bar matches any connected output: %s", string.joinv (", ", seen));
+            Log.core.warn ("no bar matches any connected output: %s", string.joinv (", ", seen));
         }
 
         private Placement? find (Output output, BarSpec spec) {
@@ -99,7 +99,7 @@ namespace Lunebar {
         }
 
         private void place (BarSpec spec, Output output) {
-            debug ("bar %s on %s", spec.name, output.to_string ());
+            Log.core.debug ("bar %s on %s", spec.name, output.to_string ());
             var p = new Placement () { spec = spec, output = output, bar = factory.create (spec, output) };
             // A method, not a closure: Vala connects it without a reference to this, so bars never
             // keep their manager alive.

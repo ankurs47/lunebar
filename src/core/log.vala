@@ -45,49 +45,26 @@ namespace Lunebar {
             return filter == null || filter.shows_source (level, source);
         }
 
-        // The level functions for Vala format the message only when it will be shown. With
-        // [Diagnostics], valac prefixes the format with the call site (`bars.vala:91: `), which
-        // `write` turns back into the file and line.
+        private static LogSource? core_source;
+
+        // Vala code logs through a LogSource: one held by each service or backend, and this one
+        // for the core (`Log.core.warn (...)`). Made on first use, since a static field's
+        // initializer would wait for the class to be instantiated, which an abstract one never is.
         [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void debug (string source, string format, ...) {
-            if (enabled (LogLevel.DEBUG, source)) write (LogLevel.DEBUG, source, format, va_list (), null);
+        public static LogSource core {
+            get {
+                if (core_source == null) core_source = new LogSource ("core");
+                return core_source;
+            }
         }
 
-        [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void info (string source, string format, ...) {
-            if (enabled (LogLevel.INFO, source)) write (LogLevel.INFO, source, format, va_list (), null);
-        }
-
-        [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void warn (string source, string format, ...) {
-            if (enabled (LogLevel.WARN, source)) write (LogLevel.WARN, source, format, va_list (), null);
-        }
-
-        [GIR (visible = false)]
-        [Diagnostics]
-        [PrintfFormat]
-        public static void error (string source, string format, ...) {
-            if (enabled (LogLevel.ERROR, source)) write (LogLevel.ERROR, source, format, va_list (), null);
-        }
-
-        // The level functions again, for a caught `GLib.Error`: `Log.with (e).warn (...)`.
-        [GIR (visible = false)]
-        public static LogWith @with (Error failure) {
-            return new LogWith (failure);
-        }
-
-        // A log bound to one source, held by a service or backend so its calls don't repeat it.
+        // A log bound to the source `name`, for its owner to hold so its calls don't repeat it.
         [GIR (visible = false)]
         public static LogSource source (string name) {
             return new LogSource (name);
         }
 
+        // Formats a LogSource's message; [Diagnostics] put the call site at the start of `format`.
         internal static void write (LogLevel level, string source, string format, va_list args, Error? failure) {
             string? file;
             int line;
@@ -139,43 +116,6 @@ namespace Lunebar {
         private static GLib.LogField field (string key, string value) {
             GLib.LogField f = { key, value, -1 };
             return f;
-        }
-    }
-
-    // A caught error waiting for its level: the message ends with the error's, and its domain
-    // and code are logged as fields of their own.
-    [GIR (visible = false)]
-    [Compact (opaque = true)]
-    public class LogWith {
-        // Used at once, while the caller still holds the error, so it isn't copied.
-        private unowned Error failure;
-
-        internal LogWith (Error failure) {
-            this.failure = failure;
-        }
-
-        [Diagnostics]
-        [PrintfFormat]
-        public void debug (string source, string format, ...) {
-            if (Log.enabled (LogLevel.DEBUG, source)) Log.write (LogLevel.DEBUG, source, format, va_list (), failure);
-        }
-
-        [Diagnostics]
-        [PrintfFormat]
-        public void info (string source, string format, ...) {
-            if (Log.enabled (LogLevel.INFO, source)) Log.write (LogLevel.INFO, source, format, va_list (), failure);
-        }
-
-        [Diagnostics]
-        [PrintfFormat]
-        public void warn (string source, string format, ...) {
-            if (Log.enabled (LogLevel.WARN, source)) Log.write (LogLevel.WARN, source, format, va_list (), failure);
-        }
-
-        [Diagnostics]
-        [PrintfFormat]
-        public void error (string source, string format, ...) {
-            if (Log.enabled (LogLevel.ERROR, source)) Log.write (LogLevel.ERROR, source, format, va_list (), failure);
         }
     }
 

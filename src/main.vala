@@ -10,12 +10,12 @@ int main (string[] args) {
     try {
         Lunebar.ApiTypelib.register ();
     } catch (Error e) {
-        critical ("can't load the API typelib: %s", e.message);
+        Lunebar.Log.core.with (e).error ("can't load the API typelib");
         return 1;
     }
     Gtk.init ();
     if (!GtkLayerShell.is_supported ()) {
-        critical ("the compositor doesn't support wlr-layer-shell");
+        Lunebar.Log.core.error ("the compositor doesn't support wlr-layer-shell");
         return 1;
     }
     // Until the JS runtime loads a config (#89): one placeholder top bar on every output.

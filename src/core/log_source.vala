@@ -1,6 +1,7 @@
 namespace Lunebar {
-    // A log bound to one source (a service's or a backend's name), made by `Log.source` and held
-    // by its owner: `log.warn ("gone")`, `log.with (e).warn ("can't connect")`.
+    // A log bound to one source (a service's or a backend's name, or `core`), made by `Log.source`
+    // and held by its owner: `log.warn ("gone")`, `log.with (e).warn ("can't connect")`. Messages
+    // are formatted only when shown, and carry the call site's file and line.
     [GIR (visible = false)]
     [Compact (opaque = true)]
     public class LogSource {
@@ -44,7 +45,8 @@ namespace Lunebar {
         }
     }
 
-    // `LogWith` for a bound source: a caught error waiting for its level.
+    // A caught error waiting for its level: the message ends with the error's, and its domain and
+    // code are logged as fields of their own.
     [GIR (visible = false)]
     [Compact (opaque = true)]
     public class LogSourceWith {
