@@ -20,7 +20,8 @@ export class Poll extends Source {
     error = new State(null);
     /** When the last run started, by `now(this.align)`. */
     last_run = -Infinity;
-    timer = 0;
+    /** Cancels the pending tick's timer. */
+    cancel_timer = () => {};
     /** Whether a run is going. */
     busy = false;
     /** Whether `refresh()` came during a run, which asks for another. */
@@ -53,24 +54,17 @@ export class Poll extends Source {
     }
 
     halt() {
-        clearTimeout(this.timer);
-        this.timer = 0;
+        this.cancel_timer();
         this.busy = false;
         this.again = false;
     }
 
     schedule() {
-        clearTimeout(this.timer);
-        this.timer = 0;
+        this.cancel_timer();
         const due = this.again ? 0 : this.due_in();
         this.again = false;
         if (due === 0) this.tick();
-        // Rounded up, and a millisecond late for aligned polls, so a tick lands past its multiple.
-        else
-            this.timer = setTimeout(
-                () => this.tick(),
-                Math.ceil(due * 1000) + (this.align ? 1 : 0),
-            );
+        else this.cancel_timer = start_timer(due, this.align || this.every < 1, () => this.tick());
     }
 
     /** Seconds until the next run: an interval after the last, or the next wall-clock multiple. */
@@ -82,8 +76,7 @@ export class Poll extends Source {
     }
 
     tick() {
-        clearTimeout(this.timer);
-        this.timer = 0;
+        this.cancel_timer();
         const owner = this.running;
         if (!owner || this.busy) return;
         this.busy = true;
@@ -114,6 +107,32 @@ export class Poll extends Source {
         if (this.error.peek() === null) report(e, 'a poll');
         this.error.set(e);
     }
+}
+
+/**
+ * Calls `fn` once after `due` seconds; returns a function that cancels it. A precise timer is
+ * rounded up to the millisecond, plus one so an aligned tick lands past its multiple. Otherwise
+ * it's whole seconds through `timeout_add_seconds`, which GLib fires together with the process's
+ * other such timers, so polls share wakeups (up to a second late).
+ *
+ * @param {number} due
+ * @param {boolean} precise
+ * @param {() => void} fn
+ */
+function start_timer(due, precise, fn) {
+    let pending = true;
+    const once = () => {
+        pending = false;
+        fn();
+        return GLib.SOURCE_REMOVE;
+    };
+    const id = precise
+        ? GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.ceil(due * 1000) + 1, once)
+        : GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.ceil(due), once);
+    return () => {
+        if (pending) GLib.source_remove(id);
+        pending = false;
+    };
 }
 
 /**

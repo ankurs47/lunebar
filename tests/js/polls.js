@@ -139,6 +139,15 @@ test('align ticks on wall-clock multiples', async () => {
     for (const t of times.slice(1)) assert_eq(t < 15, true, `${t} ms past a multiple`);
 });
 
+test('intervals of a second or more tick on shared whole-second wakeups', async () => {
+    let runs = 0;
+    const p = poll(1, () => ++runs);
+    const stop = effect(() => p.get());
+    await wait(2300);
+    stop();
+    assert_eq(runs >= 2 && runs <= 3, true, `ran ${runs} times`);
+});
+
 test('a zero interval is an error', () => {
     try {
         poll(0, () => 1);

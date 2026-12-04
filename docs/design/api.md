@@ -290,7 +290,9 @@ dropdown stops when the dropdown closes, wherever the poll was declared. While n
 keeps its last value; when a reader comes back and the value is older than `every`, it runs at once.
 A failing `fn` is logged once per run of failures, keeps the last value, and sets `.error`. Runs
 never overlap: a slow `fn` delays the next tick rather than starting a second run, and a run still
-waiting when the last reader goes is cancelled. When `fn` makes HTTP requests, a server's
+waiting when the last reader goes is cancelled. Polls of a second or more that aren't aligned tick
+on whole seconds through `GLib.timeout_add_seconds`, which wakes the process once for all of them
+(up to a second late); aligned and shorter polls keep millisecond timers. When `fn` makes HTTP requests, a server's
 `X-Poll-Interval` stretches `every` (GitHub's notifications API sends one; comes with `bar.http`,
 #94).
 
