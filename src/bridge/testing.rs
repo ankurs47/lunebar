@@ -5,7 +5,9 @@ use std::path::Path;
 use std::rc::{Rc, Weak};
 
 use gtk::gio::prelude::*;
+use gtk::prelude::*;
 use gtk::{gio, glib};
+use gtk4_layer_shell::{Edge, LayerShell};
 
 use super::{Bridge, Handle, add};
 use crate::compositor::caps::{Cap, Caps};
@@ -47,6 +49,17 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // compositor_commands(): the commands run since the last call, as Rust debug text.
     host.add("compositor_commands", move |_| {
         Ok(Value::Array(fake.take_commands().iter().map(|c| format!("{c:?}").into()).collect()))
+    });
+    // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
+    // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
+    // Not a toplevel: headless Sway never configures a popup on one, and GTK waits for that.
+    add(host, weak, "test_window", |b, args| {
+        let window = gtk::Window::new();
+        window.init_layer_shell();
+        window.set_anchor(Edge::Top, true);
+        window.set_child(Some(&b.widget(args.u32(0)?)?));
+        window.present();
+        Ok(b.handles.insert(Handle::Widget(window.upcast())).into())
     });
     host.add("path_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
     add(host, weak, "serve", |b, args| {

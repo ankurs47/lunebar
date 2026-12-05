@@ -53,5 +53,7 @@ js_tests!(
     bar_content,
     caps,
     compositor,
-    builtins
+    builtins,
+    dropdowns,
+    dropdown_widgets
 );

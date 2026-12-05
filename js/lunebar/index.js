@@ -7,6 +7,7 @@ import { info, resolve } from './paths.js';
 import { Derive, State } from './signal.js';
 
 export { caps } from './caps.js';
+export { dropdown } from './dropdowns.js';
 export { effect } from './effect.js';
 export { on_cleanup } from './owner.js';
 export { poll } from './poll.js';

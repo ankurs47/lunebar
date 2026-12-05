@@ -6,6 +6,7 @@ import { workspaces } from '../builtins/workspaces.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
 import { button } from './button.js';
+import { dropdown } from './dropdown.js';
 import { each } from './each.js';
 import { group } from './group.js';
 import { icon } from './icon.js';
@@ -26,4 +27,5 @@ export const w = Object.freeze({
     each,
     show,
     match,
+    dropdown,
 });

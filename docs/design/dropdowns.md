@@ -80,7 +80,11 @@ child. The tray's right-click menus are its own: dbusmenu rendered as a `GtkPopo
   it may work from a layer-shell bar, but it needs pointer motion over the bar during the grab, which
   no spike has checked. Revisit if clicking twice feels slow in daily use.
 - **The anchor shows it's open:** it gets the `.open` class while its dropdown is open, and
-  `bar.dropdown.current` is a signal of the open dropdown's name (or `null`).
+  `bar.dropdown.current` is a signal of the open dropdown's name (`null` when none is open, or the
+  open one's widget has no `name`).
+- **Only a shown anchor opens:** a popover needs its anchor in a shown window, so opening the
+  dropdown of a hidden widget, or of a bar not on screen, does nothing. (GTK crashes showing a
+  popover on an unshown anchor; the host refuses it.)
 - **Animation:** none built in (spike #5). The shipped CSS fades the contents in over 150 ms with
   `@keyframes`; closing is instant.
 
@@ -91,13 +95,19 @@ child. The tray's right-click menus are its own: dbusmenu rendered as a `GtkPopo
   (spike #5).
 - Its size is the content's natural size. Fixed widths are CSS: `min-width` on
   `popover.dropdown.wifi > contents`.
-- Its height is capped at the output's height minus the bar and a margin, or at `max_height`.
+- Its height is capped at the output's height minus the bar and 16 px, or at `max_height` when
+  smaller (the host's `geometry` gives the anchor's position and the window and output sizes).
   Lunebar wraps every dropdown's content in a scrolled window that shows a scrollbar only past the
   cap, so content is never cut off and a long list needs no `w.scroll` of its own. A `w.scroll`
   inside is still how one part scrolls under fixed rows (a network list under the Wi-Fi switch).
 - The popover resizes with its content (a page switch, a row unfolding) and stays anchored;
-  `w.stack` and `w.revealer` transitions animate the change. Resizing an open xdg_popup
-  (`xdg_popup.reposition`) is to be checked on all three compositors in #35.
+  `w.stack` and `w.revealer` transitions animate the change. Checked in #35 by growing an open
+  dropdown from 2 to 30 rows: it resizes and stays anchored on Sway 1.12 (nested) and Niri 26.04,
+  and a 200-row list stops at the cap and scrolls; Hyprland is still to check.
+
+**Testing popovers.** Headless Sway never configures a popup whose parent is an xdg_toplevel, and
+GTK blocks waiting for that, so the JS tests show anchors in a layer-shell window
+(`host.test_window`), as a bar does. Its seat has no pointer, so clicks are tested in nested Sway.
 
 ## Sub-views
 
@@ -146,9 +156,11 @@ these too. A filter is then an entry plus a derived list, with no new API.
 
 The widget's `name` names its dropdown. `lunebar msg open|close|toggle <name> [--output <name>]`
 (#75; all commands in [ipc.md](ipc.md)) and, from config code, `bar.dropdown.open/close/toggle(name, { output })` (for
-a `bar.ipc.on` handler or another widget's `on_click`). Each output's bar has its own copy of every
-dropdown; the target is the focused output's (from the compositor backend), falling back to the
-first bar. Two widgets with the same name on one bar are a config error at load.
+a `bar.ipc.on` handler or another widget's `on_click`); `bar.dropdown.close()` with no name closes
+whichever is open. Each output's bar has its own copy of every dropdown; the target is the focused
+output's (the output of `svc.compositor.focused_workspace`, where `caps.workspaces`), falling back
+to the first bar. Two widgets with the same name on one bar are reported as a config error, and
+only the first opens by name.
 
 Opened from a keybinding, the bar has had no recent input, and a compositor may refuse the popup
 grab without an input serial. #75 checks this first; the fallback is a popover without a grab,

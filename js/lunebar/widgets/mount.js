@@ -19,11 +19,13 @@ import { Widget } from './widget.js';
 export class Mount {
     /**
      * @param {{ output?: import('../outputs.js').Output | null, bar?: string | null,
-     *   owner: Owner }} opts
+     *   position?: 'top' | 'bottom' | null, owner: Owner }} opts `position` is the bar's edge,
+     *   which dropdowns open away from
      */
-    constructor({ output = null, bar = null, owner }) {
+    constructor({ output = null, bar = null, position = null, owner }) {
         this.output = output;
         this.bar = bar;
+        this.position = position;
         this.owner = owner;
     }
 
@@ -38,7 +40,7 @@ export class Mount {
 
     /** @param {Owner} owner */
     with_owner(owner) {
-        return new Mount({ output: this.output, bar: this.bar, owner });
+        return new Mount({ output: this.output, bar: this.bar, position: this.position, owner });
     }
 }
 

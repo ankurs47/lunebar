@@ -128,7 +128,7 @@ class Errors {
  */
 export function build_content(spec, output) {
     const owner = new Owner(null);
-    const mount = new Mount({ output, bar: spec.name, owner });
+    const mount = new Mount({ output, bar: spec.name, position: spec.position, owner });
     const widget = owner.run(() => {
         const [start, center, end] = SECTIONS.map((side, i) =>
             section(side, spec.sections[i], mount),

@@ -80,3 +80,15 @@ export function one_of(...choices) {
 export function is_dynamic(v) {
     return v instanceof Signal || typeof v === 'function';
 }
+
+/**
+ * `'a b'`, `{ a: true, b: false }` or null, as a list of class names.
+ *
+ * @param {string | Record<string, unknown> | null | undefined} v
+ * @returns {string[]}
+ */
+export function class_list(v) {
+    if (v == null) return [];
+    if (is_plain_object(v)) return Object.keys(v).filter((c) => v[c]);
+    return v.split(/\s+/).filter((c) => c !== '');
+}

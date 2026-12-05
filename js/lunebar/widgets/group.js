@@ -3,7 +3,8 @@
 // none of its children is visible.
 import { bind_prop } from './bind.js';
 import { Blueprint, define } from './blueprint.js';
-import { apply_common, COMMON_PROPS } from './common.js';
+import { apply_common } from './common.js';
+import { COMMON_PROPS } from './common_props.js';
 import { box_host, fill } from './mount.js';
 import { number, value } from './props.js';
 import { Range } from './range.js';

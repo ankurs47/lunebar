@@ -2,7 +2,8 @@
 // become labels too.
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
-import { apply_common, COMMON_PROPS } from './common.js';
+import { apply_common } from './common.js';
+import { COMMON_PROPS } from './common_props.js';
 import { boolean, fixed, number, text, value } from './props.js';
 import { Widget } from './widget.js';
 
