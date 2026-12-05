@@ -33,18 +33,21 @@ export default { bars: { main: { height: 30 } } };
 EOF
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$first" 30 30
-missing="move_windows, urgent, columns, keyboard_layout, modes, overview, quit, blur, popup_keys"
-grep -q "generic backend; missing: $missing; 1 workspaces, 0 windows" "$log" ||
-    fail "no startup summary ($scenario)"
-grep -q "caps: workspaces true, windows true, blur false" "$log" || fail "bar.caps ($scenario)"
+# Sway 1.12 added ext-workspace (CI's Ubuntu has 1.11); foreign-toplevel is in both.
+summary=$(grep -o "generic backend; missing: [^;]*" "$log") || fail "no summary ($scenario)"
+missing=", ${summary#*missing: },"
+case "$missing" in *", workspaces,"*) has_workspaces=false ;; *) has_workspaces=true ;; esac
+case "$missing" in *", windows,"*) fail "windows missing: $summary ($scenario)" ;; esac
+grep -q "caps: workspaces $has_workspaces, windows true, blur false" "$log" ||
+    fail "bar.caps disagrees with '$summary' ($scenario)"
 ok
 
 scenario="LUNEBAR_CAPS turns capabilities off, and their lists empty"
-LUNEBAR_CAPS=-workspaces XDG_CONFIG_HOME=$config start "$lunebar"
+LUNEBAR_CAPS=-windows XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$first" 30 30
-grep -q "generic backend; missing: workspaces, $missing; 0 workspaces" "$log" ||
-    fail "workspaces still on ($scenario)"
-grep -q "caps: workspaces false, windows true" "$log" || fail "bar.caps ($scenario)"
+grep -Eq "generic backend; missing: ([a-z_]+, )*windows[,;].* 0 windows" "$log" ||
+    fail "windows still on ($scenario)"
+grep -q "caps: workspaces $has_workspaces, windows false" "$log" || fail "bar.caps ($scenario)"
 ok
 
 scenario="bottom bar"
