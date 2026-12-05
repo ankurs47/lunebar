@@ -1,6 +1,9 @@
 // The widget primitives and the built-in widgets as `w` (widgets.md, builtins.md).
 
 import { clock } from '../builtins/clock.js';
+import { focused_window } from '../builtins/focused_window.js';
+import { taskbar } from '../builtins/taskbar.js';
+import { urgent } from '../builtins/urgent.js';
 import { workspaces } from '../builtins/workspaces.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
@@ -29,6 +32,9 @@ import { toggle_switch } from './switch.js';
 export const w = Object.freeze({
     clock,
     workspaces,
+    focused_window,
+    taskbar,
+    urgent,
     row,
     column,
     group,
