@@ -57,6 +57,7 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
         }
         Ok(Value::Null)
     });
+    on(host, bridge, app, "caps", |app, _, _| Ok(app.caps().to_value()));
     on(host, bridge, app, "is_reload", |_, (role, _), _| Ok((role == Role::Pending).into()));
 }
 

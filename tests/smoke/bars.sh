@@ -25,6 +25,28 @@ bars "{ main: { height: 30 } }"
 expect "$first" 30 30
 ok
 
+scenario="the generic backend probes Sway's globals before the config runs (#30)"
+cat >"$dir/init.js" <<'EOF'
+import { caps } from 'lunebar';
+console.log(`caps: workspaces ${caps.workspaces}, windows ${caps.windows}, blur ${caps.blur}`);
+export default { bars: { main: { height: 30 } } };
+EOF
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$first" 30 30
+missing="move_windows, urgent, columns, keyboard_layout, modes, overview, quit, blur, popup_keys"
+grep -q "generic backend; missing: $missing; 1 workspaces, 0 windows" "$log" ||
+    fail "no startup summary ($scenario)"
+grep -q "caps: workspaces true, windows true, blur false" "$log" || fail "bar.caps ($scenario)"
+ok
+
+scenario="LUNEBAR_CAPS turns capabilities off, and their lists empty"
+LUNEBAR_CAPS=-workspaces XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$first" 30 30
+grep -q "generic backend; missing: workspaces, $missing; 0 workspaces" "$log" ||
+    fail "workspaces still on ($scenario)"
+grep -q "caps: workspaces false, windows true" "$log" || fail "bar.caps ($scenario)"
+ok
+
 scenario="bottom bar"
 bars "{ main: { position: 'bottom', height: 30 } }"
 expect "$first" 0 30

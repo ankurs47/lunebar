@@ -8,6 +8,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::{Bridge, Handle, add};
+use crate::compositor::caps::Caps;
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::lines::pump;
 
@@ -26,6 +27,8 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         std::fs::remove_file(args.string(0)?).map_err(|e| HostError::failed(e.to_string()))?;
         Ok(Value::Null)
     });
+    // No compositor runs under `--test`: no capability holds.
+    host.add("caps", |_| Ok(Caps::default().to_value()));
     host.add("path_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
     add(host, weak, "serve", |b, args| {
         let server = TestServer::listen(&args.string(0)?, Rc::downgrade(b), args.u32(1)?)?;

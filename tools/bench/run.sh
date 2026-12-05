@@ -1,7 +1,8 @@
 #!/bin/bash
 S=$(dirname "$0")
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
-unset DISPLAY
+# The host session's compositor variables would pick its backend (#30); inside, only Sway's count.
+unset DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
 sockets() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -regex '.*/wayland-[0-9]+' -printf '%f\n' | sort; }
 before=$(sockets)
 env -u WAYLAND_DISPLAY -u SWAYSOCK sway -c "$S/sway.conf" >"$S/sway.log" 2>&1 &

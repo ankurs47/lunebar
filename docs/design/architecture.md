@@ -198,9 +198,10 @@ src/
                            (jaq), file watches and reads, line streams and processes (#29, #117)
   services/                Service and Feed; one module per service (#39–#47)
   compositor/              The compositor service and its items; the Backend trait and Caps;
-                           hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97)
-  wayland/                 Protocols GTK doesn't bind, on GDK's connection: ext-workspace,
-                           foreign-toplevel, ext-background-effect
+                           hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97); generic/ holds
+                           the ext-workspace and foreign-toplevel clients
+  wayland/                 Protocols GTK doesn't bind, on GDK's connection: the event pump (a
+                           GLib source per queue), the registry probe, ext-background-effect
   ipc/                     Socket server, flock, `lunebar msg` client (#32)
   watchdog.rs              The stall-logging thread and the interrupt deadline
   testing/                 Fakes for every seam and shared test helpers; compiled only for tests
@@ -351,8 +352,14 @@ The compositor service (`svc.compositor`) is the public face: its fields, lists 
 (outputs, workspaces, windows) are the same whatever the compositor. Behind it, a `Backend` trait
 fills them:
 
-- `async fn start(&self, target: &Compositor) -> Result<Caps>` connects, takes the first snapshot
-  and returns the `Caps`. It finishes before the config runs ([capabilities.md](capabilities.md#decisions)).
+- `start(&self, wayland: &Connection, items: &Rc<Items>)` (a boxed future of `Result<Caps>`)
+  connects, probes the Wayland globals on its own event queue, takes the first snapshot and returns
+  the `Caps`. It finishes, or times out after 5 s with no capabilities, before the config runs
+  ([capabilities.md](capabilities.md#decisions)).
+- Each backend has one event queue on GDK's connection, the registry included. GDK reads the same
+  socket, so the queue runs from a GLib source that is also ready while the queue already holds
+  events, and that reads only in `dispatch`: a read between GDK's `prepare` and `check` would wait
+  for GDK's own read and block the loop.
 - Backends update items in place by `id` and add or remove them through the compositor's lists, so
   JS keeps each item's identity.
 - Commands (`focus_workspace`, `move_to`, `power_off_monitors`, ...) are trait methods with a
@@ -362,8 +369,9 @@ fills them:
   `SWAYSOCK` in that order, else generic. A named backend that fails to start falls back to generic
   with one warning.
 
-`Caps` is a struct of booleans, one per capability, passed to JS as a plain object that the layer
-freezes into `bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs.
+`Caps` is a set of `Cap`s, passed to JS as a plain object of booleans that the layer freezes into
+`bar.caps`. `LUNEBAR_CAPS` is applied to it before the config runs, and the compositor's lists are
+empty for a capability it removed, even when the backend fills them.
 
 ### Service base
 

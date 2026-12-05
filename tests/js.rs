@@ -50,5 +50,6 @@ js_tests!(
     watch,
     streams,
     widgets,
-    bar_content
+    bar_content,
+    caps
 );

@@ -17,6 +17,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::bridge::{Bridge, Options};
+use crate::compositor::{self, Compositor, caps::Caps};
 use crate::engine::{Delivery, Value};
 use crate::host::files::FileWatch;
 use styles::Styles;
@@ -72,6 +73,9 @@ pub struct App {
     active: RefCell<Option<Rc<Runtime>>>,
     pending: RefCell<Option<Rc<Runtime>>>,
     styles: RefCell<Option<Styles>>,
+    compositor: Rc<Compositor>,
+    // Starts the compositor, then the first runtime; cancelled by shutdown.
+    compositor_start: RefCell<Option<glib::JoinHandle<()>>>,
     config_watch: RefCell<Option<FileWatch>>,
     // Keeps the application running while no window is open (every output unplugged).
     hold: RefCell<Option<gio::ApplicationHoldGuard>>,
@@ -89,6 +93,8 @@ impl App {
             active: RefCell::default(),
             pending: RefCell::default(),
             styles: RefCell::default(),
+            compositor: Compositor::new(&compositor::choose(|v| std::env::var(v).ok())),
+            compositor_start: RefCell::default(),
             config_watch: RefCell::default(),
             hold: RefCell::default(),
             sources: RefCell::default(),
@@ -118,7 +124,28 @@ impl App {
                 app.reload();
             }
         }));
-        self.start_runtime(Role::Active);
+        self.start_compositor(display);
+    }
+
+    // The config runs once the capabilities are known (capabilities.md, "Static").
+    fn start_compositor(self: &Rc<Self>, display: gtk::gdk::Display) {
+        let (weak, compositor) = (Rc::downgrade(self), self.compositor.clone());
+        let start = glib::spawn_future_local(async move {
+            compositor.start(&display).await;
+            if let Some(app) = weak.upgrade() {
+                app.start_runtime(Role::Active);
+            }
+        });
+        *self.compositor_start.borrow_mut() = Some(start);
+    }
+
+    fn outputs_changed(&self) {
+        self.compositor.outputs_changed();
+        self.send_outputs();
+    }
+
+    fn caps(&self) -> Caps {
+        self.compositor.caps()
     }
 
     // A clean exit on systemd's stop or Ctrl-C, so everything is freed; SIGHUP reloads.
@@ -149,7 +176,7 @@ impl App {
             (position..position + added)
                 .filter_map(|i| list.item(i).and_downcast())
                 .for_each(|m| app.follow_connector(&m));
-            app.send_outputs();
+            app.outputs_changed();
         });
         (0..monitors.n_items())
             .filter_map(|i| monitors.item(i).and_downcast())
@@ -161,7 +188,7 @@ impl App {
         let weak = Rc::downgrade(self);
         monitor.connect_connector_notify(move |_| {
             if let Some(app) = weak.upgrade() {
-                app.send_outputs();
+                app.outputs_changed();
             }
         });
     }
@@ -183,6 +210,10 @@ impl App {
         {
             runtime.bridge.shutdown();
         }
+        if let Some(start) = self.compositor_start.borrow_mut().take() {
+            start.abort();
+        }
+        self.compositor.stop();
         self.styles.borrow_mut().take();
         self.hold.borrow_mut().take();
     }

@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+gdk-wayland = { version = "0.11", package = "gdk4-wayland", features = ["wayland_crate", "v4_20"] }
 glib-unix = "0.22"
 gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
 gtk4-layer-shell = { version = "0.9", features = ["v1_3"] }
@@ -25,6 +26,11 @@ jaq-json = "2"
 jaq-std = "3"
 log = "0.4"
 rquickjs = { version = "0.15", features = ["loader"] }
+# Loads libwayland-client at runtime rather than linking it: gtk4-layer-shell overrides some of its
+# functions, and that only works while gtk4-layer-shell comes first in the link order.
+wayland-client = { version = "0.31", features = ["dlopen"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
 [profile.release]
 lto = "thin"
