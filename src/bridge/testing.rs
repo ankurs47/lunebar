@@ -1,5 +1,5 @@
-// Host functions for JS tests only (`lunebar --test`): files in a temp folder and a Unix socket
-// server to test clients against. Never installed for a config.
+// Host functions for JS tests only (`lunebar --test`): files in a temp folder, a Unix socket
+// server to test clients against and a fake compositor. Never installed for a config.
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::{Rc, Weak};
@@ -8,7 +8,9 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::{Bridge, Handle, add};
-use crate::compositor::caps::Caps;
+use crate::compositor::caps::{Cap, Caps};
+use crate::compositor::fake::Fake;
+use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::lines::pump;
 
@@ -27,8 +29,25 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         std::fs::remove_file(args.string(0)?).map_err(|e| HostError::failed(e.to_string()))?;
         Ok(Value::Null)
     });
-    // No compositor runs under `--test`: no capability holds.
-    host.add("caps", |_| Ok(Caps::default().to_value()));
+    // fake_compositor({ caps, workspaces, windows }): the compositor as if a backend sent these;
+    // `caps` is a list of names. Call before importing 'lunebar', which reads `bar.caps` once.
+    let fake = Rc::new(Fake::default());
+    let faked = fake.clone();
+    add(host, weak, "fake_compositor", move |b, args| {
+        let state = args.get(0);
+        let caps = names(state.get("caps"))
+            .iter()
+            .map(|n| Cap::from_name(n).ok_or_else(|| HostError::invalid(format!("no cap {n}"))))
+            .collect::<Result<Vec<_>, _>>()?;
+        let workspaces = list(state.get("workspaces")).iter().map(workspace).collect();
+        let windows = list(state.get("windows")).iter().map(window).collect();
+        b.options.services.compositor().fake(faked.clone(), Caps::of(&caps), workspaces, windows);
+        Ok(Value::Null)
+    });
+    // compositor_commands(): the commands run since the last call, as Rust debug text.
+    host.add("compositor_commands", move |_| {
+        Ok(Value::Array(fake.take_commands().iter().map(|c| format!("{c:?}").into()).collect()))
+    });
     host.add("path_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
     add(host, weak, "serve", |b, args| {
         let server = TestServer::listen(&args.string(0)?, Rc::downgrade(b), args.u32(1)?)?;
@@ -39,6 +58,52 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         with_server(b, args.u32(0)?, |s| s.send(&text))
     });
     add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
+}
+
+fn list(v: &Value) -> &[Value] {
+    match v {
+        Value::Array(items) => items,
+        _ => &[],
+    }
+}
+
+fn names(v: &Value) -> Vec<String> {
+    list(v).iter().filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
+fn string(v: &Value, key: &str) -> Option<String> {
+    v.get(key).as_str().map(str::to_owned)
+}
+
+fn flag(v: &Value, key: &str) -> bool {
+    v.get(key).as_bool().unwrap_or(false)
+}
+
+fn workspace(v: &Value) -> Workspace {
+    Workspace {
+        id: string(v, "id").unwrap_or_default(),
+        index: v.get("index").as_i64().and_then(|i| u32::try_from(i).ok()).unwrap_or(1),
+        name: string(v, "name"),
+        output: string(v, "output"),
+        active: flag(v, "active"),
+        focused: flag(v, "focused"),
+        urgent: flag(v, "urgent"),
+    }
+}
+
+fn window(v: &Value) -> Window {
+    Window {
+        id: string(v, "id").unwrap_or_default(),
+        title: string(v, "title").unwrap_or_default(),
+        app_id: string(v, "app_id").unwrap_or_default(),
+        workspace: string(v, "workspace"),
+        output: string(v, "output"),
+        focused: flag(v, "focused"),
+        urgent: flag(v, "urgent"),
+        floating: flag(v, "floating"),
+        fullscreen: flag(v, "fullscreen"),
+        column: v.get("column").as_i64().and_then(|c| u32::try_from(c).ok()),
+    }
 }
 
 fn with_server(b: &Bridge, id: u32, f: impl FnOnce(&TestServer)) -> Result<Value, HostError> {

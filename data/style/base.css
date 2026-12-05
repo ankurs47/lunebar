@@ -56,35 +56,46 @@ window.bar button {
   padding: 0;
 }
 
-/* The state vocabulary */
+/* The state vocabulary. Each also under window.bar, to outrank the bar's button reset above
+   (`color: inherit`) on a button with the state, such as an urgent workspace. GTK CSS has no
+   :where() to lower the reset instead. */
 
-.warning {
+.warning,
+window.bar .warning {
   color: var(--warning);
 }
 
 .critical,
 .urgent,
-.error {
+.error,
+window.bar .critical,
+window.bar .urgent,
+window.bar .error {
   color: var(--danger);
 }
 
 .muted,
 .off,
-.empty {
+.empty,
+window.bar .muted,
+window.bar .off,
+window.bar .empty {
   color: var(--text-muted);
 }
 
-.charging {
+.charging,
+window.bar .charging {
   color: var(--success);
 }
 
-.workspaces button {
-  padding: 0 6px;
+/* Under window.bar, to outrank the bar's button reset above. */
+window.bar .workspaces button {
+  padding: 0 8px;
   border-radius: var(--radius-sm);
 }
 
-.workspaces button.active,
-.workspaces button.focused {
+window.bar .workspaces button.active,
+window.bar .workspaces button.focused {
   background: var(--accent);
   color: var(--on-accent);
 }

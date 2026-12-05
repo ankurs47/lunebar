@@ -5,6 +5,7 @@ pub mod compositor;
 pub mod engine;
 pub mod host;
 pub mod log;
+pub mod services;
 #[cfg(test)]
 pub mod testing;
 pub mod wayland;

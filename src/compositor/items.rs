@@ -1,6 +1,7 @@
 // The compositor's lists (services.md, `svc.compositor`): the same fields whatever the backend.
 // A field the backend can't fill is `None`.
 use std::cell::{Cell, Ref, RefCell};
+use std::rc::Rc;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Workspace {
@@ -47,16 +48,34 @@ impl KeyboardLayouts {
     }
 }
 
-/// The lists a backend fills, outliving the runtimes that read them.
+/// The lists a backend fills, outliving the runtimes that read them. A backend sets what changed,
+/// then calls `changed()` once for the whole snapshot.
 #[derive(Default)]
 pub struct Items {
     workspaces: RefCell<Vec<Workspace>>,
     windows: RefCell<Vec<Window>>,
     keyboard_layouts: RefCell<KeyboardLayouts>,
     overview: Cell<bool>,
+    listener: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl Items {
+    /// Calls `f` after each snapshot, in place of the previous listener. The one listener is
+    /// `svc.compositor`'s, made once per process, which fans changes out to every runtime; a
+    /// runtime never listens here itself.
+    pub fn listen(&self, f: impl Fn() + 'static) {
+        *self.listener.borrow_mut() = Some(Rc::new(f));
+    }
+
+    /// Tells the listener a snapshot is complete.
+    pub fn changed(&self) {
+        // Called outside the borrow: the listener reads the lists, and may replace itself.
+        let listener = self.listener.borrow().clone();
+        if let Some(f) = listener {
+            f();
+        }
+    }
+
     pub fn keyboard_layouts(&self) -> KeyboardLayouts {
         self.keyboard_layouts.borrow().clone()
     }

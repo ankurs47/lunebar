@@ -157,6 +157,7 @@ fn publish(items: &Weak<Items>, workspaces: Vec<Workspace>, windows: Vec<Window>
     );
     items.set_workspaces(workspaces);
     items.set_windows(windows);
+    items.changed();
 }
 
 impl Dispatch<WlCallback, Synced> for State {

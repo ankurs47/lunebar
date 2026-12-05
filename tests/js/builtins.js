@@ -1,0 +1,179 @@
+// The first built-ins (builtins.md): w.clock and w.workspaces, built into a bar on DP-1 over the
+// fake compositor. Needs a display, so it skips (exit 77) without one; run it in headless Sway.
+import { host } from 'lunebar:/lunebar/host.js';
+import { assert_eq, needs_display, run, settle, test } from './harness.js';
+
+needs_display();
+
+/**
+ * @param {string} id
+ * @param {string | null} output
+ * @param {Record<string, unknown>} [fields]
+ */
+const ws = (id, output, fields = {}) => ({ id, index: Number(id), output, ...fields });
+
+/** @param {Record<string, unknown>[]} workspaces */
+const send = (workspaces) => host.fake_compositor({ caps: ['workspaces'], workspaces });
+
+// Before importing the JS layer, which reads bar.caps once.
+send([
+    ws('1', 'DP-1', { active: true, focused: true }),
+    ws('2', 'DP-1', { name: 'web', urgent: true }),
+    ws('3', 'HDMI-A-1', { active: true }),
+]);
+const { state, svc, w } = await import('lunebar');
+const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
+const { has_seconds } = await import('lunebar:/lunebar/builtins/clock.js');
+const { step } = await import('lunebar:/lunebar/builtins/workspaces.js');
+const { builtin } = await import('lunebar:/lunebar/builtins/builtin.js');
+
+/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+
+const output = { connector: 'DP-1', make: '', model: '', description: '' };
+
+/**
+ * The bar's centre section's first widget, as a tree, re-read on each call.
+ *
+ * @param {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} widget
+ */
+function build(widget) {
+    const [spec] = bar_specs({ main: { center: [widget] } });
+    const { widget: content } = build_content(spec, output);
+    return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
+}
+
+/** The text of every label under `t`, in order. @param {Tree} t @returns {string[]} */
+const texts = (t) => (t.text !== null ? [t.text] : t.children.flatMap(texts));
+
+/** The buttons of a workspaces widget. @param {Tree} t */
+const buttons = (t) => t.children.filter((c) => c.type === 'GtkButton');
+
+/** @param {Tree} t @param {string} c */
+const has = (t, c) => t.classes.includes(c);
+
+/** @param {() => unknown} fn */
+function thrown(fn) {
+    try {
+        fn();
+    } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+    }
+    throw new Error('it did not throw');
+}
+
+test('the clock shows the time in its format, with its type and name as classes', () => {
+    const clock = build(w.clock({ format: 'year %Y', timezone: 'UTC' }))();
+    assert_eq(clock.text, host.format_time('year %Y', host.real_us(), 'UTC'));
+    assert_eq([has(clock, 'clock'), has(clock, 'module')], [true, true]);
+    const named = build(w.clock({ name: 'utc_clock' }))();
+    assert_eq([has(named, 'clock'), has(named, 'utc_clock')], [true, true]);
+});
+
+test('a time zone that isn’t one, or a format that isn’t a string, is an error', () => {
+    assert_eq(
+        thrown(() => w.clock({ timezone: 'Mars/Olympus' })).includes(
+            "w.clock: 'timezone': expected an IANA time zone",
+        ),
+        true,
+    );
+    assert_eq(
+        thrown(() => w.clock({ format: /** @type {any} */ (null) })),
+        "w.clock: 'format': expected a strftime format string, got null",
+    );
+});
+
+test('a built-in that isn’t available builds nothing at all', () => {
+    const missing = builtin({
+        type: 'missing',
+        options: {},
+        available: () => false,
+        render: () => ({ child: 'never' }),
+    });
+    const [spec] = bar_specs({ main: { center: [missing(), 'after'] } });
+    const { widget } = build_content(spec, output);
+    const center = /** @type {Tree} */ (host.inspect(widget.id)).children[1];
+    assert_eq(texts(center), ['after']);
+    assert_eq(center.children.length, 1);
+});
+
+test('the clock ticks on seconds only when the format shows them', () => {
+    assert_eq(['%H:%M', '%T', '%-S', '%r', '%c', '100%%S'].map(has_seconds), [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+    ]);
+});
+
+test('workspaces: this output’s, labelled by name else index, state as classes', () => {
+    const widget = build(w.workspaces())();
+    assert_eq(has(widget, 'workspaces'), true);
+    const [one, two] = buttons(widget);
+    assert_eq(buttons(widget).length, 2);
+    assert_eq(texts(widget), ['1', 'web']);
+    assert_eq([has(one, 'active'), has(one, 'focused'), has(one, 'urgent')], [true, true, false]);
+    assert_eq([has(two, 'active'), has(two, 'urgent')], [false, true]);
+});
+
+test('workspaces follow snapshots; one with no output shows on every bar', async () => {
+    const widget = build(w.workspaces());
+    send([ws('2', 'DP-1', { name: 'mail', active: true }), ws('4', null), ws('3', 'HDMI-A-1')]);
+    await settle();
+    assert_eq(texts(widget()), ['mail', '4']);
+    assert_eq(has(buttons(widget())[0], 'active'), true);
+});
+
+test('output: all, and format given the workspace as plain values', async () => {
+    send([ws('1', 'DP-1'), ws('3', 'HDMI-A-1', { name: 'x' })]);
+    await settle();
+    const widget = build(
+        w.workspaces({
+            output: 'all',
+            format: (/** @type {Record<string, any>} */ ws) => `${ws.index}:${ws.name ?? '-'}`,
+        }),
+    )();
+    assert_eq(texts(widget), ['1:-', '3:x']);
+});
+
+test('scrolling steps to the next or previous workspace, stopping at the ends', async () => {
+    send([ws('1', 'DP-1'), ws('2', 'DP-1', { active: true }), ws('3', 'DP-1')]);
+    await settle();
+    const list = svc.compositor.workspaces.get();
+    host.compositor_commands();
+    for (const dir of ['down', 'up', 'right', 'left']) step(list, dir);
+    assert_eq(host.compositor_commands(), [
+        'FocusWorkspace("3")',
+        'FocusWorkspace("1")',
+        'FocusWorkspace("3")',
+        'FocusWorkspace("1")',
+    ]);
+    send([ws('1', 'DP-1', { active: true }), ws('2', 'DP-1')]);
+    await settle();
+    step(svc.compositor.workspaces.get(), 'up');
+    assert_eq(host.compositor_commands(), []);
+});
+
+// A custom service's live item: not a plain object, so `w.each` passes it as it is.
+class Live {}
+
+test('source: any object with a workspaces signal of live items', () => {
+    const item = (/** @type {string} */ id, /** @type {boolean} */ active) =>
+        Object.assign(new Live(), {
+            id,
+            index: state(Number(id)),
+            name: state(null),
+            output: state('DP-1'),
+            active: state(active),
+            focused: state(false),
+            urgent: state(false),
+            focus: () => {},
+        });
+    const source = { workspaces: state([item('7', true), item('8', false)]) };
+    const widget = build(w.workspaces({ source }))();
+    assert_eq(texts(widget), ['7', '8']);
+    assert_eq(has(buttons(widget)[0], 'active'), true);
+});
+
+await run();

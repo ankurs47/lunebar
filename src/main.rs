@@ -6,8 +6,10 @@ use std::rc::Rc;
 
 use gtk::glib;
 use lunebar::bridge::{Bridge, Options};
+use lunebar::compositor::Compositor;
 use lunebar::host::streams::USER_GTK_THEME;
 use lunebar::log::Filter;
+use lunebar::services::Services;
 
 fn main() -> ExitCode {
     take_gtk_theme();
@@ -67,6 +69,9 @@ fn run_test(file: &Path) -> i32 {
             quit.quit();
         }),
         register: None,
+        // No compositor runs under `--test`: none is started, so no capability holds until a
+        // test fakes one (bridge/testing.rs).
+        services: Services::new(Compositor::new("generic", |_| None)),
     };
     let bridge = match Bridge::start(options) {
         Ok(bridge) => bridge,

@@ -1,12 +1,15 @@
 // The built-in default config, used when there is none or it fails at startup (config.md), and
-// for the bars of a config that has no `bars`. The clock and workspaces come with the first
-// built-ins (#31); until then each bar names its output.
+// for the bars of a config that has no `bars`. The other widgets of builtins.md's default join as
+// they're built.
+import { w } from 'lunebar';
+
 /** @type {import('../lunebar/config.js').Config} */
 export default {
     bars: {
         main: {
             height: 30,
-            center: [({ output }) => output.connector],
+            left: [w.workspaces()],
+            center: [w.clock()],
         },
     },
 };

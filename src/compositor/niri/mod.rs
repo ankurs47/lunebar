@@ -183,6 +183,7 @@ fn publish(items: &Items, state: &State) {
     items.set_windows(state.windows());
     items.set_keyboard_layouts(state.keyboard_layouts());
     items.set_overview(state.overview());
+    items.changed();
 }
 
 #[cfg(test)]
