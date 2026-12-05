@@ -100,6 +100,103 @@ window.bar .workspaces button.focused {
   color: var(--on-accent);
 }
 
+/* A workspace's label and app icons, the focused window's icon and title, the urgent alert and
+   icons. */
+window.bar .workspaces button > box,
+window.bar .focused_window,
+window.bar .urgent > box {
+  border-spacing: 6px;
+}
+
+window.bar .taskbar button {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms;
+}
+
+window.bar .taskbar button.focused {
+  background: alpha(var(--accent), 0.2);
+}
+
+window.bar .taskbar button:hover,
+window.bar .taskbar button.open {
+  background: var(--surface-raised);
+}
+
+/* The taskbar's app menu */
+
+.app_menu {
+  border-spacing: 8px;
+  min-width: 260px;
+}
+
+.app_menu .header {
+  border-spacing: 10px;
+}
+
+.app_menu .header .app_icon {
+  -gtk-icon-size: 24px;
+}
+
+.app_menu .header .title {
+  font-weight: bold;
+}
+
+.app_menu .subtitle,
+.app_menu .caption {
+  color: var(--text-muted);
+}
+
+.app_menu .caption {
+  font-size: smaller;
+}
+
+.app_menu .window {
+  border-spacing: 6px;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.app_menu .window:hover,
+.app_menu .action:hover {
+  background: var(--surface-raised);
+}
+
+.app_menu .window.focused .title {
+  font-weight: bold;
+}
+
+.app_menu .workspace {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+.app_menu .workspace.here {
+  color: var(--accent);
+}
+
+.app_menu button {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.app_menu .action {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.app_menu .action > box {
+  border-spacing: 8px;
+}
+
+.app_menu .close,
+.app_menu .close_all {
+  color: var(--danger);
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

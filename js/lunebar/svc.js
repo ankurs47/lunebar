@@ -17,11 +17,26 @@ import { wrap } from './service.js';
  * @property {Signal} urgent
  * @property {() => void} focus
  *
+ * @typedef {object} Window a live item of `svc.compositor.windows`
+ * @property {string} id
+ * @property {Signal} title
+ * @property {Signal} app_id
+ * @property {Signal} workspace the workspace's id, or `null` where the backend can't tell
+ * @property {Signal} output the output's connector name, or `null`
+ * @property {Signal} focused
+ * @property {Signal} urgent
+ * @property {Signal} floating
+ * @property {Signal} fullscreen
+ * @property {Signal} column
+ * @property {() => void} focus
+ * @property {() => void} close
+ * @property {(workspace_id: string) => void} move_to
+ *
  * @typedef {object} CompositorService
  * @property {true} available
  * @property {string} name `'niri'`, `'generic'`, ...: for compositor-specific commands only
  * @property {Signal} workspaces of `Workspace[]`, by output, then index
- * @property {Signal} windows of live windows
+ * @property {Signal} windows of `Window[]`
  * @property {Signal} focused_workspace a `Workspace` or `null`
  * @property {Signal} focused_window a window or `null`
  * @property {Signal} keyboard_layout

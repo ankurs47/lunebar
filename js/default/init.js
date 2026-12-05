@@ -8,8 +8,9 @@ export default {
     bars: {
         main: {
             height: 30,
-            left: [w.workspaces()],
+            left: [w.workspaces(), w.focused_window()],
             center: [w.clock()],
+            collapse: ['focused_window'],
         },
     },
 };

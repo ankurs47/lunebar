@@ -104,7 +104,7 @@ bars: { main: {
 | Classes | On each button: `.active` (shown on its output), `.focused` (the focused output's active one), `.urgent`, `.empty` (no windows; only with `caps.windows`) |
 | Actions | Click: focus the workspace. Scroll: down or right the next workspace on the output, up or left the previous, stopping at the ends (Niri stacks workspaces downwards) |
 | Dropdown | None |
-| Needs | `workspaces`. Uses `windows` for `apps` and `.empty` (left out where `window.workspace` is unknown, the generic backend), `urgent` for `.urgent` |
+| Needs | `workspaces`. Uses `windows` for `apps` and `.empty` (left out while there are windows and none has a `window.workspace`, the generic backend; a single window without one is skipped), `urgent` for `.urgent` |
 | Icons | App icons |
 
 The reference animates the active one's width and colour; here that's CSS transitions on `.active`.
@@ -126,11 +126,11 @@ Each button keeps its identity by workspace `id` (`w.each`), so the transition r
 
 | | |
 | --- | --- |
-| Shows | An icon per open app, windows grouped by `app_id`, in order of first appearance |
+| Shows | An icon per open app, windows grouped by `app_id`, in order of first appearance; a window with no `app_id` is an icon of its own. Hidden while there are none |
 | Options | `group`: `true` (default), one icon per app; `false`, one per window. `filter`: `'all'` (default), `'output'` (windows on this bar's output), `'workspace'` (on this output's active workspace) |
 | Classes | On each icon: `.focused` (the app has the focused window), `.urgent`, `.open` while its menu is open |
 | Actions | Click: focus the app, or, when it already has focus, its next window. Right click: the app menu. Middle click: nothing by default (`on_middle_click` sets one) |
-| Dropdown | `app_menu`, on right click: the app's name and window count; its windows (title, workspace; click focuses; "bring here" moves it to this output's active workspace; × closes); "New window" and the app's desktop actions (`bar.apps.lookup`); "Close all *n* windows". Closes when the app's last window goes |
+| Dropdown | `app_menu`, on right click: the app's name and window count; its windows (title, workspace; click focuses; "bring here" moves it to this output's active workspace; × closes); "New window" and the app's desktop actions (`bar.apps.lookup`); "Close all *n* windows". Closes when the app's last window goes. Its content has the class `app_menu` |
 | Needs | `windows`. Uses `move_windows` (without it, no "bring here"), `urgent` |
 | Icons | App icons; `close`, `bring_here`, `new_window` |
 
