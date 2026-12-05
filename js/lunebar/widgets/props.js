@@ -3,6 +3,7 @@
 // when they produce a value).
 import { is_plain_object } from '../config.js';
 import { Signal } from '../signal.js';
+import { seconds } from '../time.js';
 
 /**
  * @typedef {(value: unknown) => string | null} Check returns what was expected, or null when the
@@ -43,6 +44,30 @@ export const text = (v) =>
 
 /** @type {Check} */
 export const number = (v) => (typeof v === 'number' ? null : 'a number');
+
+/** @type {Check} */
+export const optional_number = (v) => (v == null || typeof v === 'number' ? null : 'a number');
+
+/** @type {Check} */
+export const numbers = (v) =>
+    Array.isArray(v) && v.every((n) => n == null || typeof n === 'number')
+        ? null
+        : 'a list of numbers';
+
+/** @type {Check} */
+export const duration = (v) => {
+    if (typeof v !== 'number' && typeof v !== 'string') return "seconds, or a string like '200ms'";
+    try {
+        seconds(v);
+        return null;
+    } catch {
+        return "seconds, or a string like '200ms'";
+    }
+};
+
+/** @type {Check} */
+export const orientation = (v) =>
+    v === 'horizontal' || v === 'vertical' ? null : "'horizontal' or 'vertical'";
 
 /** @type {Check} */
 export const boolean = (v) => (typeof v === 'boolean' ? null : 'true or false');

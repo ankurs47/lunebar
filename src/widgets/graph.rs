@@ -1,0 +1,215 @@
+// `w.graph` (widgets.md): a sparkline, area or bar chart of the values it's given, drawn with
+// GskPath. The line is CSS `color`, the area's fill is that colour faded, and the dashed reference
+// line is the colour of the `.reference` child node.
+use gtk::glib;
+use gtk::gsk;
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+
+use super::plot::Plot;
+
+/// A graph's values, as a GObject property.
+#[derive(Clone, Debug, Default, PartialEq, glib::Boxed)]
+#[boxed_type(name = "LunebarSamples")]
+pub struct Samples(pub Vec<f64>);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, glib::Enum)]
+#[enum_type(name = "LunebarGraphKind")]
+pub enum GraphKind {
+    #[default]
+    Line,
+    Area,
+    Bars,
+}
+
+const LINE_WIDTH: f32 = 1.5;
+const FILL_ALPHA: f32 = 0.25;
+const DASH: [f32; 2] = [4.0, 3.0];
+
+mod imp {
+    use std::cell::{Cell, RefCell};
+
+    use super::*;
+
+    #[derive(glib::Properties)]
+    #[properties(wrapper_type = super::Graph)]
+    pub struct Graph {
+        #[property(get, set)]
+        pub values: RefCell<Samples>,
+        #[property(get, set, builder(GraphKind::Line))]
+        pub kind: Cell<GraphKind>,
+        // NaN can't be a paramspec's declared default (it fails GLib's range check), so these
+        // start at NaN through `Default` below.
+        /// The bottom of the scale; NaN for the data's.
+        #[property(get, set)]
+        pub min: Cell<f64>,
+        /// The top of the scale; NaN for the data's.
+        #[property(get, set)]
+        pub max: Cell<f64>,
+        /// Where the dashed line goes; NaN for none.
+        #[property(get, set)]
+        pub reference: Cell<f64>,
+        #[property(get, set)]
+        pub smooth: Cell<bool>,
+        pub reference_node: RefCell<Option<gtk::Widget>>,
+    }
+
+    impl Default for Graph {
+        fn default() -> Self {
+            Self {
+                values: RefCell::default(),
+                kind: Cell::default(),
+                min: Cell::new(f64::NAN),
+                max: Cell::new(f64::NAN),
+                reference: Cell::new(f64::NAN),
+                smooth: Cell::new(false),
+                reference_node: RefCell::default(),
+            }
+        }
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Graph {
+        const NAME: &'static str = "LunebarGraph";
+        type Type = super::Graph;
+        type ParentType = gtk::Widget;
+
+        fn class_init(class: &mut Self::Class) {
+            class.set_css_name("graph");
+        }
+    }
+
+    #[glib::derived_properties]
+    impl ObjectImpl for Graph {
+        fn constructed(&self) {
+            self.parent_constructed();
+            let graph = self.obj();
+            // Never shown: only its CSS colour is read.
+            let node = gtk::Box::builder().css_classes(["reference"]).visible(false).build();
+            node.set_parent(&*graph);
+            self.reference_node.replace(Some(node.upcast()));
+            graph.connect_notify_local(None, |g, _| g.queue_draw());
+        }
+
+        fn dispose(&self) {
+            if let Some(node) = self.reference_node.take() {
+                node.unparent();
+            }
+        }
+    }
+
+    impl WidgetImpl for Graph {
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            let graph = self.obj();
+            let size = (graph.width() as f32, graph.height() as f32);
+            let values = self.values.borrow();
+            let kind = self.kind.get();
+            let from_zero = kind == GraphKind::Bars;
+            let Some(plot) = Plot::new(&values.0, self.min.get(), self.max.get(), from_zero, size)
+            else {
+                return;
+            };
+            let color = graph.color();
+            match kind {
+                GraphKind::Line => {
+                    stroke(snapshot, &line(&plot, &values.0, self.smooth.get()), &color)
+                }
+                GraphKind::Area => {
+                    let line = line_builder(&plot, &values.0, self.smooth.get());
+                    let faded = color.with_alpha(color.alpha() * FILL_ALPHA);
+                    snapshot.append_fill(
+                        &area(&plot, &values.0, self.smooth.get()),
+                        gsk::FillRule::Winding,
+                        &faded,
+                    );
+                    stroke(snapshot, &line.to_path(), &color);
+                }
+                GraphKind::Bars => {
+                    snapshot.append_fill(&bars(&plot, &values.0), gsk::FillRule::Winding, &color);
+                }
+            }
+            self.draw_reference(snapshot, &plot);
+        }
+    }
+
+    impl Graph {
+        fn draw_reference(&self, snapshot: &gtk::Snapshot, plot: &Plot) {
+            let value = self.reference.get();
+            let node = self.reference_node.borrow();
+            let (true, Some(node)) = (value.is_finite(), node.as_ref()) else { return };
+            let y = plot.y(value);
+            let path = gsk::PathBuilder::new();
+            path.move_to(0.0, y);
+            path.line_to(plot.width, y);
+            let dashed = gsk::Stroke::new(1.0);
+            dashed.set_dash(&DASH);
+            snapshot.append_stroke(&path.to_path(), &dashed, &node.color());
+        }
+    }
+
+    fn stroke(snapshot: &gtk::Snapshot, path: &gsk::Path, color: &gtk::gdk::RGBA) {
+        snapshot.append_stroke(path, &gsk::Stroke::new(LINE_WIDTH), color);
+    }
+}
+
+glib::wrapper! {
+    pub struct Graph(ObjectSubclass<imp::Graph>) @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl Graph {
+    pub fn new() -> Self {
+        glib::Object::new()
+    }
+}
+
+impl Default for Graph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn line(plot: &Plot, values: &[f64], smooth: bool) -> gsk::Path {
+    line_builder(plot, values, smooth).to_path()
+}
+
+/// Through each point, or with `smooth` a curve through the midpoints between them, which never
+/// overshoots the data.
+fn line_builder(plot: &Plot, values: &[f64], smooth: bool) -> gsk::PathBuilder {
+    let path = gsk::PathBuilder::new();
+    let points = plot.points(values);
+    let Some((&(x, y), rest)) = points.split_first() else { return path };
+    path.move_to(x, y);
+    if !smooth {
+        rest.iter().for_each(|&(x, y)| path.line_to(x, y));
+        return path;
+    }
+    for pair in rest.windows(2) {
+        let ((cx, cy), (nx, ny)) = (pair[0], pair[1]);
+        path.quad_to(cx, cy, (cx + nx) / 2.0, (cy + ny) / 2.0);
+    }
+    if let Some(&(x, y)) = rest.last() {
+        path.line_to(x, y);
+    }
+    path
+}
+
+/// The line closed along the bottom edge.
+fn area(plot: &Plot, values: &[f64], smooth: bool) -> gsk::Path {
+    let path = line_builder(plot, values, smooth);
+    let points = plot.points(values);
+    if let (Some(first), Some(last)) = (points.first(), points.last()) {
+        path.line_to(last.0, plot.height);
+        path.line_to(first.0, plot.height);
+        path.close();
+    }
+    path.to_path()
+}
+
+fn bars(plot: &Plot, values: &[f64]) -> gsk::Path {
+    let path = gsk::PathBuilder::new();
+    for (x, y, width, height) in plot.bars(values) {
+        path.add_rect(&gtk::graphene::Rect::new(x, y, width, height));
+    }
+    path.to_path()
+}

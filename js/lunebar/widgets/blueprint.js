@@ -18,6 +18,7 @@ import { call_site, error_at } from './site.js';
  *   range?: import('./range.js').Range) => any} build makes its GTK widget, or for a structure
  *   primitive (`w.each`) fills `range`
  * @property {boolean} [structure] it inserts children into its parent instead of being a widget
+ * @property {string[]} [required] the content that must be given: `w.stack`'s pages
  */
 
 /**
@@ -78,6 +79,8 @@ function split_arguments(primitive, args, site) {
     }
     const repeated = content.find((name) => name in options);
     if (repeated) throw error_at(site, `${usage}: '${repeated}' goes first, not in the options`);
+    const missing = (primitive.required ?? []).find((name) => args[content.indexOf(name)] == null);
+    if (missing) throw error_at(site, `${usage}: '${missing}' is missing`);
     /** @type {Record<string, unknown>} */
     const props = given(options);
     let children = /** @type {unknown[]} */ ([]);

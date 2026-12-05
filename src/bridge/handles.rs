@@ -52,7 +52,7 @@ impl Handle {
             Handle::Task(task) => task.abort(),
             Handle::Widget(widget) => match widget.downcast_ref::<gtk::Window>() {
                 Some(window) => window.destroy(),
-                None => super::widgets::unparent(&widget),
+                None => super::containers::unparent(&widget),
             },
             Handle::Signal(object, id) => object.disconnect(id),
             Handle::Controller(widget, controller) => widget.remove_controller(&controller),

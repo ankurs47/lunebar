@@ -203,6 +203,7 @@ src/
                            stream's state and the command requests
   wayland/                 Protocols GTK doesn't bind, on GDK's connection: the event pump (a
                            GLib source per queue), the registry probe, ext-background-effect
+  widgets/                 GTK widgets of Lunebar's own: the graph (`w.graph`) and its geometry
   ipc/                     Socket server, flock, `lunebar msg` client (#32)
   watchdog.rs              The stall-logging thread and the interrupt deadline
   testing/                 Fakes for every seam and shared test helpers; compiled only for tests

@@ -1,0 +1,324 @@
+// The second set of widget primitives (widgets.md, #36): containers, meters and inputs. Needs a
+// display, so it skips (exit 77) without one; run it in headless Sway:
+// `tools/bench/run.sh cargo test --test js`.
+import { host } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { cell_positions } from 'lunebar:/lunebar/widgets/grid.js';
+import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { offset_bands } from 'lunebar:/lunebar/widgets/progress.js';
+import { snapped } from 'lunebar:/lunebar/widgets/slider.js';
+import { state, w } from 'lunebar';
+import { assert_eq, needs_display, run, settle, test, wait } from './harness.js';
+
+needs_display();
+
+/**
+ * @typedef {{ type: string, classes: string[], visible: boolean, text: string | null,
+ *   cell: { column: number, row: number, width: number } | null, children: Tree[] }} Tree
+ * @typedef {import('lunebar:/lunebar/widgets/widget.js').Widget} Widget
+ */
+
+/**
+ * @param {any} child
+ * @returns {Widget}
+ */
+function mount(child) {
+    return build(child, new Mount({ owner: new Owner(current_owner()) }));
+}
+
+/**
+ * @param {Widget} widget
+ * @returns {Tree}
+ */
+function tree(widget) {
+    return host.inspect(widget.id);
+}
+
+/**
+ * Every node under `t`, depth first.
+ *
+ * @param {Tree} t
+ * @returns {Tree[]}
+ */
+function nodes(t) {
+    return [t, ...t.children.flatMap(nodes)];
+}
+
+test('cell positions: left to right, wrapping, spans', () => {
+    assert_eq(cell_positions([1, 1, 1], 2), [
+        [0, 0, 1],
+        [1, 0, 1],
+        [0, 1, 1],
+    ]);
+    assert_eq(cell_positions([1, 2, 3], 2), [
+        [0, 0, 1],
+        [0, 1, 2],
+        [0, 2, 2],
+    ]);
+});
+
+test('offset bands: each mark names the band above it', () => {
+    assert_eq(offset_bands({ alarm: 90, warn: 70 }, 0, 100), [
+        ['normal', 70],
+        ['warn', 90],
+        ['alarm', 100],
+    ]);
+    assert_eq(
+        offset_bands({ warn: 70 }, 0, 50),
+        [
+            ['normal', 50],
+            ['warn', 50],
+        ],
+        'clamped to the range',
+    );
+    assert_eq(offset_bands({}, 0, 100), []);
+});
+
+test('snapping to the step, within the range', () => {
+    assert_eq(
+        [snapped(3.4, 0, 10, 1), snapped(0.29, 0, 1, 0.1), snapped(12, 0, 10, 5)],
+        [3, 0.3, 10],
+    );
+});
+
+test('separator and spinner', () => {
+    const line = mount(w.separator({ orientation: 'vertical' }));
+    assert_eq([tree(line).type, line.get('orientation')], ['GtkSeparator', 'vertical']);
+    const spinning = state(true);
+    const spinner = mount(w.spinner(spinning));
+    assert_eq(spinner.get('spinning'), true);
+    assert_eq(mount(w.spinner()).get('spinning'), true, 'spinning by default');
+});
+
+test('progress: the value is shown again when the range grows', async () => {
+    const max = state(50);
+    const bar = mount(w.progress(80, { max }));
+    assert_eq(bar.get('value'), 50);
+    max.set(100);
+    await settle();
+    assert_eq(bar.get('value'), 80);
+});
+
+test("progress: marks become the filled block's class", async () => {
+    const level = state(50);
+    const bar = mount(w.progress(level, { marks: { warn: 70, alarm: 90 } }));
+    const filled = () => nodes(tree(bar)).find((n) => n.classes.includes('filled'))?.classes ?? [];
+    assert_eq(filled().includes('normal'), true);
+    level.set(95);
+    await settle();
+    assert_eq([filled().includes('alarm'), filled().includes('normal')], [true, false]);
+});
+
+test('graph: values, kind and an unset scale', async () => {
+    const values = state([1, 2, null, 3]);
+    const graph = mount(w.graph(values, { kind: 'area', max: 10 }));
+    assert_eq(
+        [tree(graph).type, graph.get('values'), graph.get('kind')],
+        ['LunebarGraph', [1, 2, 3], 'area'],
+    );
+    assert_eq([graph.get('max'), Number.isNaN(graph.get('min'))], [10, true]);
+    values.set([4]);
+    await settle();
+    assert_eq(graph.get('values'), [4]);
+});
+
+test('slider: shows its signal; user moves call on_change snapped and throttled', async () => {
+    const volume = state(30);
+    /** @type {number[]} */
+    const changes = [];
+    const slider = mount(
+        w.slider(volume, {
+            max: 50,
+            step: 5,
+            on_change: (/** @type {number} */ v) => changes.push(v),
+        }),
+    );
+    assert_eq([slider.get('adjustment.value'), slider.get('adjustment.upper')], [30, 50]);
+    slider.emit('change', 12);
+    slider.emit('change', 41);
+    assert_eq(changes, [10], 'the first at once');
+    await wait(80);
+    assert_eq(changes, [10, 40], 'the latest after the wait');
+    volume.set(40);
+    await settle();
+    assert_eq(slider.get('adjustment.value'), 40);
+});
+
+test('switch: a flip asks on_toggle and leaves the state to the signal', async () => {
+    const on = state(false);
+    /** @type {boolean[]} */
+    const asked = [];
+    const sw = mount(w.switch(on, { on_toggle: (/** @type {boolean} */ v) => asked.push(v) }));
+    sw.emit('toggle');
+    assert_eq([asked, sw.get('state')], [[true], false]);
+    on.set(true);
+    await settle();
+    assert_eq([sw.get('state'), sw.get('active'), asked], [true, true, [true]]);
+});
+
+test('calendar: shows its date, on_select only for the user, marks in the shown month', async () => {
+    const date = state('2026-03-14');
+    /** @type {string[]} */
+    const selected = [];
+    const cal = mount(
+        w.calendar(date, {
+            marked: ['2026-03-02', '2026-04-02', new Date(2026, 2, 20)],
+            on_select: (/** @type {string} */ d) => selected.push(d),
+        }),
+    );
+    assert_eq([cal.get('year'), cal.get('month'), cal.get('day')], [2026, 2, 14]);
+    const marked = (/** @type {number} */ d) => cal.invoke('day_is_marked', d);
+    assert_eq([marked(2), marked(20), marked(14)], [true, true, false]);
+    date.set('2026-04-01');
+    await settle();
+    assert_eq(selected, [], 'not for a set date');
+    assert_eq([marked(2), marked(20)], [true, false], 'April’s marks');
+    cal.emit('select', '2026-04-09');
+    assert_eq(selected, ['2026-04-09']);
+});
+
+test('scroll: a limit and the axis', () => {
+    const scroll = mount(w.scroll(w.label('x'), { max_height: 200 }));
+    assert_eq(
+        ['max_content_height', 'vscrollbar_policy', 'hscrollbar_policy'].map((p) => scroll.get(p)),
+        [200, 'automatic', 'never'],
+    );
+    const sideways = mount(w.scroll(['a', 'b'], { horizontal: true }));
+    assert_eq(
+        [sideways.get('hscrollbar_policy'), sideways.get('vscrollbar_policy')],
+        ['automatic', 'never'],
+    );
+});
+
+test('overlay: the first child is the base, the rest on top', () => {
+    const overlay = mount(
+        w.overlay([w.icon('mail-unread-symbolic'), w.label('3', { halign: 'end' })]),
+    );
+    const types = tree(overlay).children.map((c) => c.type);
+    assert_eq(types.sort(), ['GtkImage', 'GtkLabel']);
+});
+
+test('stack: every page built, the shown one follows its signal', async () => {
+    const page = state('main');
+    const stack = mount(
+        w.stack(page, { main: 'Main', wifi: w.label('Wi-Fi') }, { transition: 'slide_left_right' }),
+    );
+    assert_eq(
+        [stack.get('visible_child_name'), stack.get('transition_type')],
+        ['main', 'slide_left_right'],
+    );
+    assert_eq(tree(stack).children.length, 2);
+    page.set('wifi');
+    await settle();
+    assert_eq(stack.get('visible_child_name'), 'wifi');
+    page.set('nope');
+    await settle();
+    assert_eq(stack.get('visible_child_name'), 'wifi', 'an unknown page is not applied');
+});
+
+test('revealer: reveal follows its signal; duration in seconds', async () => {
+    const open = state(false);
+    const revealer = mount(
+        w.revealer(open, w.label('details'), { duration: '100ms', transition: 'crossfade' }),
+    );
+    assert_eq([revealer.get('reveal_child'), revealer.get('transition_duration')], [false, 100]);
+    open.set(true);
+    await settle();
+    assert_eq(revealer.get('reveal_child'), true);
+});
+
+test('grid: cells left to right, spans, and children inserted by w.each', async () => {
+    const items = state(['b', 'c']);
+    const wide = state(1);
+    const grid = mount(
+        w.grid(
+            [w.label('a', { span: wide }), w.each(items, (/** @type {string} */ s) => w.label(s))],
+            {
+                columns: 2,
+            },
+        ),
+    );
+    // By text: GTK's child order isn't the cells' order.
+    const cells = () =>
+        Object.fromEntries(
+            tree(grid)
+                .children.map((c) => /** @type {const} */ ([c.text ?? '', c.cell]))
+                .sort(([a], [b]) => a.localeCompare(b)),
+        );
+    assert_eq(cells(), {
+        a: { column: 0, row: 0, width: 1 },
+        b: { column: 1, row: 0, width: 1 },
+        c: { column: 0, row: 1, width: 1 },
+    });
+    wide.set(2);
+    items.set(['c', 'b', 'd']);
+    await settle();
+    assert_eq(cells(), {
+        a: { column: 0, row: 0, width: 2 },
+        b: { column: 1, row: 1, width: 1 },
+        c: { column: 0, row: 1, width: 1 },
+        d: { column: 0, row: 2, width: 1 },
+    });
+});
+
+test('flow: children in order through w.each, with spacing', async () => {
+    const items = state(['a', 'b', 'c']);
+    const flow = mount(
+        w.flow([w.each(items, (/** @type {string} */ s) => w.label(s))], {
+            spacing: 4,
+            max_per_line: 2,
+        }),
+    );
+    const texts = () => tree(flow).children.map((c) => c.children[0].text);
+    assert_eq(texts(), ['a', 'b', 'c']);
+    assert_eq(
+        [flow.get('row_spacing'), flow.get('max_children_per_line'), flow.get('selection_mode')],
+        [4, 2, 'none'],
+    );
+    items.set(['c', 'a']);
+    await settle();
+    assert_eq(texts(), ['c', 'a']);
+});
+
+test('options are checked when the blueprint is made', () => {
+    /** @param {() => unknown} fn */
+    const message = (fn) => {
+        try {
+            fn();
+            return null;
+        } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+        }
+    };
+    assert_eq(message(() => w.progress(1, { marks: { warn: '70' } }))?.includes("'marks'"), true);
+    assert_eq(
+        message(() => w.revealer(true, 'x', { duration: 'soon' }))?.includes("'duration'"),
+        true,
+    );
+    assert_eq(message(() => w.stack('a', {}))?.includes("'pages'"), true);
+    assert_eq(message(() => w.stack('a'))?.includes("'pages' is missing"), true);
+    assert_eq(message(() => w.calendar('5 Dec'))?.includes("'date'"), true);
+    assert_eq(
+        message(() => w.calendar(null, { marked: ['2026-02-30'] }))?.includes("'marked'"),
+        true,
+    );
+});
+
+test("a range above the default one: min isn't clamped to the old max", async () => {
+    const bar = mount(w.progress(150, { min: 120, max: 200 }));
+    assert_eq(
+        ['min_value', 'max_value', 'value'].map((p) => bar.get(p)),
+        [120, 200, 150],
+    );
+    const low = state(120);
+    const slider = mount(w.slider(150, { min: low, max: 200 }));
+    assert_eq(
+        ['lower', 'upper', 'value'].map((p) => slider.get(`adjustment.${p}`)),
+        [120, 200, 150],
+    );
+    low.set(-50);
+    await settle();
+    assert_eq(slider.get('adjustment.lower'), -50);
+});
+
+await run();
