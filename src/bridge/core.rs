@@ -30,7 +30,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(Value::Null)
     });
     host.add("log", |args| {
-        let level = log_level(&args.string(0)?)?;
+        let name = args.string(0)?;
+        let level = crate::log::level_named(&name)
+            .ok_or_else(|| HostError::invalid(format!("log: no level '{name}'")))?;
         let (source, widget, file) = (args.string(1)?, args.opt_string(2)?, args.opt_string(3)?);
         let line = u32::try_from(args.i64(4)?).unwrap_or(0);
         crate::log::console(
@@ -70,14 +72,4 @@ fn info(b: &Bridge) -> Value {
         ("test_file", b.options.test_file.as_deref().map_or(Value::Null, path)),
         ("display", (gtk::is_initialized() && gtk::gdk::Display::default().is_some()).into()),
     ])
-}
-
-fn log_level(name: &str) -> Result<log::Level, HostError> {
-    Ok(match name {
-        "debug" => log::Level::Debug,
-        "info" => log::Level::Info,
-        "warn" => log::Level::Warn,
-        "error" => log::Level::Error,
-        other => return Err(HostError::invalid(format!("log: no level '{other}'"))),
-    })
 }

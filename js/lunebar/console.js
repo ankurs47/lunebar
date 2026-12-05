@@ -3,9 +3,7 @@
 // log level like everything else. `%s`, `%d`, `%i`, `%f`, `%o`, `%O` and `%j` format as usual.
 import { host } from './host.js';
 import { display_name } from './paths.js';
-import { frames } from './report.js';
-
-const LAYER = 'lunebar:/lunebar/';
+import { user_frame } from './report.js';
 
 /** @type {Map<string, number>} */
 const timers = new Map();
@@ -17,7 +15,7 @@ const timers = new Map();
  * @param {unknown[]} args
  */
 function write(level, args) {
-    const site = frames(new Error().stack).find((f) => !f.file.startsWith(LAYER));
+    const site = user_frame(new Error().stack);
     const file = site ? display_name(site.file) : null;
     host.log(level, 'config', null, file, site?.line ?? 0, format(args));
 }

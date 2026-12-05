@@ -14,7 +14,10 @@ use crate::engine::HostError;
 type Filter = compile::Filter<Native<data::JustLut<Val>>>;
 
 // Compiled programs are kept per pool thread, keyed by their text: compiling jaq's standard
-// library each time would dominate small payloads, and a filter is not `Send`.
+// library each time would dominate small payloads, and a filter is not `Send`. Past `CACHED`
+// programs (a config building them on the fly) the cache starts over.
+const CACHED: usize = 256;
+
 thread_local! {
     static COMPILED: RefCell<HashMap<String, Rc<Filter>>> = RefCell::new(HashMap::new());
 }
@@ -51,7 +54,13 @@ fn compiled(program: &str) -> Result<Rc<Filter>, HostError> {
         return Ok(filter);
     }
     let filter = Rc::new(compile_program(program)?);
-    COMPILED.with(|c| c.borrow_mut().insert(program.to_owned(), filter.clone()));
+    COMPILED.with(|c| {
+        let mut cache = c.borrow_mut();
+        if cache.len() >= CACHED {
+            cache.clear();
+        }
+        cache.insert(program.to_owned(), filter.clone());
+    });
     Ok(filter)
 }
 

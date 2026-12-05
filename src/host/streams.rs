@@ -116,10 +116,6 @@ impl Stream {
             let _ = writer.unbounded_send(text.as_bytes().to_vec());
         }
     }
-
-    pub fn process_id(&self) -> Option<String> {
-        self.process.as_ref().and_then(|p| p.identifier()).map(Into::into)
-    }
 }
 
 impl Drop for Stream {

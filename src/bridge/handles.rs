@@ -61,9 +61,9 @@ pub struct Handles {
 }
 
 impl Handles {
-    /// An id never used before in this runtime; 0 is never one, so JS can use it for "none".
+    /// A fresh id; 0 is never one, so JS can use it for "none".
     pub fn reserve(&self) -> u32 {
-        let id = self.next.get() + 1;
+        let id = self.next.get().checked_add(1).unwrap_or(1);
         self.next.set(id);
         id
     }
@@ -97,8 +97,31 @@ impl Handles {
         all.into_iter().for_each(Handle::release);
     }
 
-    pub fn with<R>(&self, id: u32, f: impl FnOnce(Option<&Handle>) -> R) -> R {
+    fn with<R>(&self, id: u32, f: impl FnOnce(Option<&Handle>) -> R) -> R {
         f(self.items.borrow().get(&id))
+    }
+
+    pub fn widget(&self, id: u32) -> Option<gtk::Widget> {
+        self.with(id, |h| match h {
+            Some(Handle::Widget(w)) => Some(w.clone()),
+            _ => None,
+        })
+    }
+
+    /// `f` on stream `id`, if it's open.
+    pub fn with_stream<R>(&self, id: u32, f: impl FnOnce(&Stream) -> R) -> Option<R> {
+        self.with(id, |h| match h {
+            Some(Handle::Stream(stream)) => Some(f(stream)),
+            _ => None,
+        })
+    }
+
+    /// `f` on test object `id`, if it's a `T`.
+    pub fn with_test<T: 'static, R>(&self, id: u32, f: impl FnOnce(&T) -> R) -> Option<R> {
+        self.with(id, |h| match h {
+            Some(Handle::Test(any)) => any.downcast_ref::<T>().map(f),
+            _ => None,
+        })
     }
 
     /// The cancellable of token `id`, or a fresh one for 0 (no owner) or a freed token.

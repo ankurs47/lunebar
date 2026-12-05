@@ -4,9 +4,7 @@
 // at the user's line, and `reduce` serves payloads that are already in hand.
 import { abortable } from './abortable.js';
 import { call } from './host.js';
-import { frames } from './report.js';
-
-const BUILT_IN = 'lunebar:/';
+import { LAYER, user_frame } from './report.js';
 
 /**
  * `json` reduced by `program`, parsed. Rejects as `pick_error` describes.
@@ -39,11 +37,10 @@ export function pick_error(e, site) {
     if (!(e instanceof Error) || e.name !== 'PickError') return e;
     const error = new Error(`pick: ${e.message}`);
     error.name = 'PickError';
-    const user = frames(site.stack).filter((f) => !f.file.startsWith(BUILT_IN));
-    const at = user[0];
+    const at = user_frame(site.stack);
     error.stack = (site.stack ?? '')
         .split('\n')
-        .filter((line) => line.trim() && !line.includes(BUILT_IN))
+        .filter((line) => line.trim() && !line.includes(LAYER))
         .join('\n');
     if (at) Object.assign(error, { fileName: at.file, lineNumber: at.line });
     return error;

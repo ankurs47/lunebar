@@ -39,13 +39,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 }
 
 fn with_server(b: &Bridge, id: u32, f: impl FnOnce(&TestServer)) -> Result<Value, HostError> {
-    b.handles.with(id, |h| match h {
-        Some(Handle::Test(any)) => any
-            .downcast_ref::<TestServer>()
-            .map(f)
-            .ok_or_else(|| HostError::invalid("not a server")),
-        _ => Err(HostError::invalid("no such server")),
-    })?;
+    b.handles.with_test(id, f).ok_or_else(|| HostError::invalid("no such server"))?;
     Ok(Value::Null)
 }
 

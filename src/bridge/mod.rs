@@ -101,10 +101,6 @@ impl Bridge {
         }
     }
 
-    pub fn handles(&self) -> &Handles {
-        &self.handles
-    }
-
     pub fn memory(&self) -> Option<MemoryUsage> {
         self.engine.borrow().as_ref().map(JsEngine::memory)
     }

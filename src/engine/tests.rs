@@ -27,6 +27,11 @@ static FILES: &[(&str, &str)] = &[
         "t/values.js",
         "__host.record(JSON.stringify(__host.echo({ a: [1, 2.5, 'x', null, true] })));\n",
     ),
+    (
+        "t/cycle.js",
+        "const a = {}; a.self = a;\n\
+         try { __host.echo(a); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n",
+    ),
 ];
 
 struct Fixture {
@@ -82,6 +87,10 @@ fn a_module_that_throws_is_an_error_at_its_line() {
     let e = f.engine.import("lunebar:/t/throws.js").unwrap_err();
     assert_eq!((e.name.as_str(), e.message.as_str()), ("RangeError", "bad"));
     assert_eq!((e.file.as_deref(), e.line), (Some("lunebar:/t/throws.js"), 3));
+    assert!(
+        f.uncaught.borrow().is_empty(),
+        "reported once, as the error, not again as a rejection"
+    );
 }
 
 #[test]
@@ -106,6 +115,14 @@ fn values_round_trip() {
     let f = fixture();
     f.engine.import("lunebar:/t/values.js").unwrap();
     assert_eq!(f.records.borrow()[0], r#"{"a":[1,2.5,"x",null,true]}"#);
+}
+
+#[test]
+fn a_cyclic_value_is_a_type_error_not_a_stack_overflow() {
+    let f = fixture();
+    f.engine.import("lunebar:/t/cycle.js").unwrap();
+    let record = &f.records.borrow()[0];
+    assert!(record.starts_with("TypeError: echo: a value nested more than"), "{record}");
 }
 
 #[test]

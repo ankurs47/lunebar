@@ -184,7 +184,7 @@ export class BarProvider {
     #event(kind, payload) {
         try {
             if (kind === 'outputs') host.set_bars(this.placements(payload));
-            else if (kind === 'build') this.#build(payload.key, payload.output);
+            else if (kind === 'build') this.#build(payload.key, payload.bar, payload.output);
             else if (kind === 'unbuild') this.#unbuild(payload.key);
         } catch (e) {
             report(e, `the bars (${kind})`);
@@ -220,12 +220,12 @@ export class BarProvider {
     }
 
     /**
-     * @param {string} key
+     * @param {string} key the placement
+     * @param {string} bar the bar's name
      * @param {import('./outputs.js').Output} output
      */
-    #build(key, output) {
-        const name = key.slice(0, key.lastIndexOf('@'));
-        const spec = this.specs.find((s) => s.name === name);
+    #build(key, bar, output) {
+        const spec = this.specs.find((s) => s.name === bar);
         if (!spec) return;
         this.#unbuild(key);
         const { widget, owner } = build_content(spec, output);

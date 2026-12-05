@@ -24,7 +24,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // timeout_seconds(s, callback): once, on a whole second, woken together with the process's
     // other second timers.
     add(host, weak, "timeout_seconds", |b, args| {
-        let s = u32::try_from(args.i64(0)?.max(0)).unwrap_or(0);
+        let s = u32::try_from(args.i64(0)?.max(0)).unwrap_or(u32::MAX);
         Ok(once(b, args.u32(1)?, |fire| glib::timeout_add_seconds_local_once(s, fire)).into())
     });
     // idle(priority, callback): once, when the main loop gets to `priority`.
@@ -36,11 +36,8 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         };
         let callback = args.u32(1)?;
         Ok(once(b, callback, move |fire| {
-            let mut fire = Some(fire);
             glib::idle_add_local_full(glib::Priority::from(priority), move || {
-                if let Some(f) = fire.take() {
-                    f();
-                }
+                fire();
                 glib::ControlFlow::Break
             })
         })
@@ -49,11 +46,11 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 }
 
 // A one-shot source delivering `event` to `callback`; its handle is forgotten when it fires, so
-// freeing it afterwards doesn't remove a source that's gone.
+// freeing it afterwards doesn't remove a source that's gone. `attach` runs `fire` once.
 fn once(
     b: &Rc<Bridge>,
     callback: u32,
-    attach: impl FnOnce(Box<dyn FnOnce()>) -> glib::SourceId,
+    attach: impl FnOnce(Box<dyn Fn()>) -> glib::SourceId,
 ) -> u32 {
     let id = b.handles.reserve();
     let weak = Rc::downgrade(b);

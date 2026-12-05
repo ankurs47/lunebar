@@ -34,6 +34,20 @@ export function callback(fn) {
 }
 
 /**
+ * Registers `fn` for one call: it's forgotten as it runs. For a timer, an idle or a call's answer.
+ *
+ * @param {Callback} fn
+ * @returns {number}
+ */
+export function once(fn) {
+    const id = callback((kind, payload) => {
+        forget(id);
+        fn(kind, payload);
+    });
+    return id;
+}
+
+/**
  * Forgets a callback: Rust calls to it are dropped from now on.
  *
  * @param {number} id
@@ -57,8 +71,7 @@ export function callback_count() {
  */
 export function call(name, ...args) {
     return new Promise((resolve, reject) => {
-        const id = callback((kind, payload) => {
-            forget(id);
+        const id = once((kind, payload) => {
             if (kind === 'ok') resolve(payload);
             else reject(host_error(payload));
         });
@@ -94,8 +107,7 @@ const timers = new Map();
  * @returns {number}
  */
 function set_timeout(fn, ms = 0, ...args) {
-    const id = callback(() => {
-        forget(id);
+    const id = once(() => {
         timers.delete(handle);
         fn(...args);
     });

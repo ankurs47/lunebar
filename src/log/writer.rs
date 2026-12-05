@@ -5,7 +5,7 @@ use std::io::Write as _;
 use gtk::glib;
 use log::Level;
 
-use super::{DOMAIN_PREFIX, filter};
+use super::{DOMAIN_PREFIX, filter, level_of_glib};
 
 pub fn install() {
     let journal = glib::log_writer_is_journald(std::io::stderr());
@@ -19,12 +19,7 @@ fn write(
 ) -> glib::LogWriterOutput {
     let field = |key: &str| fields.iter().find(|f| f.key() == key).and_then(|f| f.value_str());
     let domain = field("GLIB_DOMAIN");
-    let level_ours = match level {
-        glib::LogLevel::Error | glib::LogLevel::Critical => Level::Error,
-        glib::LogLevel::Warning => Level::Warn,
-        glib::LogLevel::Message | glib::LogLevel::Info => Level::Info,
-        glib::LogLevel::Debug => Level::Debug,
-    };
+    let level_ours = level_of_glib(level);
     if !filter().shows(level_ours, domain) {
         return glib::LogWriterOutput::Handled;
     }

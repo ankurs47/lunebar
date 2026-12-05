@@ -80,15 +80,16 @@ fn inspect(widget: &gtk::Widget) -> Value {
 
 impl Bridge {
     pub fn widget(&self, id: u32) -> Result<gtk::Widget, HostError> {
-        self.handles.with(id, |h| match h {
-            Some(Handle::Widget(w)) => Ok(w.clone()),
-            _ => Err(HostError::invalid(format!("no widget {id}"))),
-        })
+        self.handles.widget(id).ok_or_else(|| HostError::invalid(format!("no widget {id}")))
     }
 }
 
 // The primitives' GTK widgets, by the names the JS layer uses.
 fn make(kind: &str) -> Result<gtk::Widget, HostError> {
+    // GTK panics if asked for a widget before it starts (no display, as in `--test` on CI).
+    if !gtk::is_initialized() {
+        return Err(HostError::failed("no display: GTK hasn't started"));
+    }
     Ok(match kind {
         "box" => gtk::Box::new(gtk::Orientation::Horizontal, 0).upcast(),
         "center_box" => gtk::CenterBox::new().upcast(),
@@ -114,6 +115,13 @@ fn set_property(
     value: &Value,
 ) -> Result<(), HostError> {
     let spec = property_spec(object, name)?;
+    // glib-rs panics on a read-only or construct-only property; a bug in the JS layer is a TypeError.
+    let flags = spec.flags();
+    if !flags.contains(glib::ParamFlags::WRITABLE)
+        || flags.contains(glib::ParamFlags::CONSTRUCT_ONLY)
+    {
+        return Err(HostError::invalid(format!("{}.{name} can't be set", object.type_())));
+    }
     let converted = to_gvalue(b, spec.value_type(), value).map_err(|expected| {
         HostError::invalid(format!(
             "{}.{name}: expected {expected}, got {}",
@@ -191,6 +199,9 @@ fn to_gvalue(b: &Bridge, ty: glib::Type, value: &Value) -> Result<glib::Value, S
 
 fn get_property(object: &glib::Object, name: &str) -> Result<Value, HostError> {
     let spec = property_spec(object, name)?;
+    if !spec.flags().contains(glib::ParamFlags::READABLE) {
+        return Err(HostError::invalid(format!("{}.{name} can't be read", object.type_())));
+    }
     let value = object.property_value(spec.name());
     Ok(match spec.value_type() {
         t if t == glib::Type::BOOL => value.get::<bool>().ok().into(),

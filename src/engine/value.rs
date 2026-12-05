@@ -39,7 +39,12 @@ impl Value {
     pub fn as_i64(&self) -> Option<i64> {
         match self {
             Value::Int(i) => Some(*i),
-            Value::Float(f) if f.fract() == 0.0 && f.is_finite() => Some(*f as i64),
+            // In range only: `as` would saturate 1e20 to i64::MAX.
+            Value::Float(f)
+                if f.fract() == 0.0 && (-(2f64.powi(63))..2f64.powi(63)).contains(f) =>
+            {
+                Some(*f as i64)
+            }
             _ => None,
         }
     }
@@ -265,6 +270,8 @@ mod tests {
     fn integral_floats_are_whole_numbers() {
         assert_eq!(Value::Float(3.0).as_i64(), Some(3));
         assert_eq!(Value::Float(3.5).as_i64(), None);
+        assert_eq!(Value::Float(1e20).as_i64(), None, "out of range, not saturated");
+        assert_eq!(Value::Float(f64::NAN).as_i64(), None);
     }
 
     #[test]

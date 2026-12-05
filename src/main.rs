@@ -59,8 +59,11 @@ fn run_test(file: &Path) -> i32 {
     let options = Options {
         config_dir: file.parent().map_or_else(|| PathBuf::from("."), Path::to_owned),
         test_file: Some(file),
+        // The first status counts: a module that skips (77) and then stops by throwing stays skipped.
         on_exit: Box::new(move |code| {
-            set.set(Some(code));
+            if set.get().is_none() {
+                set.set(Some(code));
+            }
             quit.quit();
         }),
         register: None,

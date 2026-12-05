@@ -1,8 +1,6 @@
 // Where in the user's code a blueprint was made, so errors in its options point there
 // (config.md, "Validation and lunebar check").
-import { frames } from '../report.js';
-
-const LUNEBAR_JS = 'lunebar:/lunebar/';
+import { user_frame } from '../report.js';
 
 /** @typedef {import('../report.js').Site} Site */
 
@@ -13,7 +11,7 @@ const LUNEBAR_JS = 'lunebar:/lunebar/';
  * @returns {Site | null}
  */
 export function call_site() {
-    return frames(new Error().stack).find((f) => !f.file.startsWith(LUNEBAR_JS)) ?? null;
+    return user_frame(new Error().stack);
 }
 
 /**

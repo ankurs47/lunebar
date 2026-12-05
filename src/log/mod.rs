@@ -143,6 +143,27 @@ fn glib_level(level: Level) -> glib::LogLevel {
     }
 }
 
+// Ours for GLib's: its MESSAGE counts as `info`.
+fn level_of_glib(level: glib::LogLevel) -> Level {
+    match level {
+        glib::LogLevel::Error | glib::LogLevel::Critical => Level::Error,
+        glib::LogLevel::Warning => Level::Warn,
+        glib::LogLevel::Message | glib::LogLevel::Info => Level::Info,
+        glib::LogLevel::Debug => Level::Debug,
+    }
+}
+
+/// A level by the name config code and the JS `console` use: `debug`, `info`, `warn`, `error`.
+pub fn level_named(name: &str) -> Option<Level> {
+    Some(match name {
+        "debug" => Level::Debug,
+        "info" => Level::Info,
+        "warn" => Level::Warn,
+        "error" => Level::Error,
+        _ => return None,
+    })
+}
+
 // Logs with the source as the GLib domain, so the writer filters and shows it like any message.
 fn emit(record: Record) {
     if let Some(records) = CAPTURE.with(|c| c.borrow().clone()) {

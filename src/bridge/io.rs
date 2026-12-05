@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 use gtk::gio;
+use gtk::gio::prelude::*;
 
 use super::{Bridge, Handle, add};
 use crate::engine::{Delivery, Host, HostError, Value};
@@ -50,13 +51,10 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // write(stream, text): queued after earlier writes.
     add(host, weak, "write", |b, args| {
         let text = args.string(1)?;
-        b.handles.with(args.u32(0)?, |h| match h {
-            Some(Handle::Stream(stream)) => {
-                stream.write(&text);
-                Ok(Value::Null)
-            }
-            _ => Err(HostError::failed("the stream is closed")),
-        })
+        b.handles
+            .with_stream(args.u32(0)?, |stream| stream.write(&text))
+            .ok_or_else(|| HostError::failed("the stream is closed"))?;
+        Ok(Value::Null)
     });
 }
 
@@ -66,11 +64,13 @@ fn connect_socket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, Ho
     let (path, token, callback) = (args.string(0)?, args.u32(1)?, args.u32(2)?);
     let cancel = b.handles.cancellable(token);
     let weak = Rc::downgrade(b);
+    let id = b.handles.reserve();
     b.spawn_call(callback, 0, async move {
-        let id = weak.upgrade().map_or(0, |bridge| bridge.handles.reserve());
         let (on_lines, on_end) = stream_events(&weak, callback, id);
         let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
-        let bridge = weak.upgrade().ok_or_else(HostError::cancelled)?;
+        // Its owner may have gone as the connection came up; dropping the stream closes it.
+        let bridge =
+            weak.upgrade().filter(|_| !cancel.is_cancelled()).ok_or_else(HostError::cancelled)?;
         bridge.handles.put(id, Handle::Stream(stream));
         Ok(Value::object([("open", Value::from(id))]))
     });
@@ -80,6 +80,10 @@ fn connect_socket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, Ho
 // spawn(argv, env, callback): the stream's id at once; `lines` and `ended` follow on the callback.
 fn spawn_process(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
     let argv = args.strings(0)?;
+    // GLib asserts on an empty argv.
+    if argv.is_empty() {
+        return Err(HostError::invalid("spawn: argv is empty"));
+    }
     let Value::Object(fields) = args.get(1) else {
         return Err(HostError::invalid("spawn: env is an object"));
     };

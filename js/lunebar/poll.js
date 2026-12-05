@@ -2,7 +2,7 @@
 // interval while something reads it. Stopped, it keeps its last value; read again when that value
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
-import { callback, forget, host } from './host.js';
+import { forget, host, once } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
 import { report } from './report.js';
 import { State } from './signal.js';
@@ -122,9 +122,8 @@ export class Poll extends Source {
  */
 function start_timer(due, precise, fn) {
     let pending = true;
-    const id = callback(() => {
+    const id = once(() => {
         pending = false;
-        forget(id);
         fn();
     });
     const handle = precise

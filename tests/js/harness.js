@@ -1,7 +1,7 @@
 // A small test harness for JS test modules, run by `lunebar --test <file>` (tests/js.rs). A module
 // registers tests with `test`, then ends with `await run()`, which throws (failing the process) if
 // any failed. Each test runs under an owner of its own, disposed after it.
-import { callback, forget, host } from 'lunebar:/lunebar/host.js';
+import { host, once } from 'lunebar:/lunebar/host.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
 import { info } from 'lunebar:/lunebar/paths.js';
 
@@ -35,21 +35,24 @@ export async function run() {
     if (failed.length > 0) throw new Error(`${failed.length} of ${tests.length} failed`);
 }
 
-/** Skips the whole module (exit 77) unless there is a display: for tests that build widgets. */
+/**
+ * Skips the whole module (exit 77) unless there is a display: for tests that build widgets. The
+ * throw stops the module; the runner keeps the first status.
+ */
 export function needs_display() {
-    if (!info.display) host.exit(77);
-    return info.display;
+    if (info.display) return;
+    host.exit(77);
+    throw new Error('skipped: no display');
 }
 
 /** Resolves once the main loop is idle: pending flushes and timers already due have run. */
 export function settle() {
-    return new Promise((resolve) => {
-        const id = callback(() => {
-            forget(id);
-            resolve(undefined);
-        });
-        host.idle('low', id);
-    });
+    return new Promise((resolve) =>
+        host.idle(
+            'low',
+            once(() => resolve(undefined)),
+        ),
+    );
 }
 
 /**

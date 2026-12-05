@@ -52,14 +52,19 @@ impl JsEngine for QuickJs {
 
     fn import(&self, specifier: &str) -> Result<(), JsError> {
         self.enter(|ctx| {
-            let promise = Module::import(ctx, specifier).catch(ctx).map_err(|e| caught(ctx, e))?;
+            let promise = Module::import(ctx, specifier).catch(ctx).map_err(caught)?;
             drain_jobs(ctx, &self.host);
-            match promise.state() {
-                PromiseState::Rejected => match promise.result::<JsValue>().map(|r| r.catch(ctx)) {
-                    Some(Err(e)) => Err(caught(ctx, e)),
-                    _ => Err(JsError::plain("the module failed")),
-                },
-                _ => Ok(()),
+            if promise.state() != PromiseState::Rejected {
+                return Ok(());
+            }
+            // Returned as the error, so not reported again as an unhandled rejection.
+            let rejected = promise.clone().into_value();
+            self.unhandled
+                .borrow_mut()
+                .retain(|(p, _)| p.clone().restore(ctx).is_ok_and(|p| p != rejected));
+            match promise.result::<JsValue>().map(|r| r.catch(ctx)) {
+                Some(Err(e)) => Err(caught(e)),
+                _ => Err(JsError::plain("the module failed")),
             }
         })
     }
@@ -167,7 +172,7 @@ fn call_dispatch(ctx: &Ctx, host: &Host, dispatch: &RefCell<Option<Saved>>, d: D
         f.call::<_, ()>((d.callback, d.kind, payload))
     });
     if let Err(e) = result.catch(ctx) {
-        host.report(Uncaught::Callback, caught(ctx, e));
+        host.report(Uncaught::Callback, caught(e));
     }
 }
 
@@ -219,14 +224,11 @@ fn throw(ctx: &Ctx, name: &str, message: &str) -> rquickjs::Error {
     }
 }
 
-fn caught(ctx: &Ctx, e: CaughtError) -> JsError {
+fn caught(e: CaughtError) -> JsError {
     match e {
         CaughtError::Exception(ex) => error_of(&ex.into_value()),
         CaughtError::Value(v) => error_of(&v),
-        CaughtError::Error(e) => {
-            let _ = ctx;
-            JsError::plain(e.to_string())
-        }
+        CaughtError::Error(e) => JsError::plain(e.to_string()),
     }
 }
 
@@ -267,7 +269,17 @@ pub fn top_frame(stack: &str) -> Option<(String, u32)> {
     })
 }
 
+// Plain values nest this deep at most; a deeper (or cyclic) one is an error, not a stack overflow.
+const MAX_DEPTH: usize = 64;
+
 fn from_js(value: &JsValue) -> Result<Value, String> {
+    from_js_at(value, 0)
+}
+
+fn from_js_at(value: &JsValue, depth: usize) -> Result<Value, String> {
+    if depth > MAX_DEPTH {
+        return Err(format!("a value nested more than {MAX_DEPTH} deep (or a cycle)"));
+    }
     if value.is_null() || value.is_undefined() {
         return Ok(Value::Null);
     }
@@ -286,7 +298,7 @@ fn from_js(value: &JsValue) -> Result<Value, String> {
     if let Some(array) = value.as_array() {
         return array
             .iter::<JsValue>()
-            .map(|v| from_js(&v.map_err(|e| e.to_string())?))
+            .map(|v| from_js_at(&v.map_err(|e| e.to_string())?, depth + 1))
             .collect::<Result<_, _>>()
             .map(Value::Array);
     }
@@ -298,7 +310,7 @@ fn from_js(value: &JsValue) -> Result<Value, String> {
     };
     let fields = object.props::<String, JsValue>().map(|entry| {
         let (key, v) = entry.map_err(|e| e.to_string())?;
-        Ok((key, from_js(&v)?))
+        Ok((key, from_js_at(&v, depth + 1)?))
     });
     fields.collect::<Result<_, String>>().map(Value::Object)
 }

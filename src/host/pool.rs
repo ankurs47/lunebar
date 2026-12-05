@@ -28,12 +28,15 @@ fn start_workers() -> Sender<Job> {
     sender
 }
 
-// A worker: one job at a time, until the channel closes with the process.
+// A worker: one job at a time, until the channel closes with the process. A job that panics fails
+// its caller only (its result channel drops); the worker carries on.
 fn work(receiver: &Mutex<Receiver<Job>>) {
     loop {
         let job = receiver.lock().unwrap_or_else(|e| e.into_inner()).recv();
         match job {
-            Ok(job) => job(),
+            Ok(job) => {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+            }
             Err(_) => return,
         }
     }
@@ -73,9 +76,12 @@ mod tests {
     }
 
     #[test]
-    fn a_panicking_job_fails_its_caller_only() {
+    fn panicking_jobs_fail_their_callers_and_the_workers_carry_on() {
         let ctx = glib::MainContext::new();
-        assert_eq!(ctx.block_on(run(|| -> u8 { panic!("expected") })), Err(Panicked));
+        // More panics than workers: a worker that died with its job would leave none.
+        for _ in 0..=MAX_THREADS {
+            assert_eq!(ctx.block_on(run(|| -> u8 { panic!("expected") })), Err(Panicked));
+        }
         assert_eq!(ctx.block_on(run(|| 2 + 2)), Ok(4));
     }
 }

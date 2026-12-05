@@ -63,7 +63,7 @@ impl Stylesheet {
         });
         match &self.source {
             Source::BuiltIn(name) => {
-                next.load_from_string(crate::embedded_file(name).unwrap_or_default())
+                next.load_from_string(crate::embedded_file(name).map_or("", |(_, text)| text))
             }
             Source::File(path) => next.load_from_path(path),
         }
@@ -242,10 +242,7 @@ fn theme_source(config_dir: &Path, name: &str) -> Option<Source> {
     if user.exists() {
         return Some(Source::File(user));
     }
-    let built_in = format!("data/themes/{name}/theme.css");
-    crate::embedded::FILES
-        .iter()
-        .find(|(path, _)| *path == built_in)
+    crate::embedded_file(&format!("data/themes/{name}/theme.css"))
         .map(|(path, _)| Source::BuiltIn(path))
 }
 

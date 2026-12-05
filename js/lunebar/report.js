@@ -26,6 +26,20 @@ export function frames(stack) {
     return sites;
 }
 
+/** The prefix of Lunebar's own JS layer, whose frames errors and logs skip to reach the user's. */
+export const LAYER = 'lunebar:/lunebar/';
+
+/**
+ * The innermost frame of `stack` outside Lunebar's JS layer (the config's, or a built-in
+ * widget's), or null when there is none.
+ *
+ * @param {string | undefined} stack
+ * @returns {Site | null}
+ */
+export function user_frame(stack) {
+    return frames(stack).find((f) => !f.file.startsWith(LAYER)) ?? null;
+}
+
 /**
  * Where `e` happened: the file and line Lunebar gave it (`error_at`), else its stack's top frame.
  *
@@ -66,5 +80,3 @@ export function report(e, what) {
 export function log_config(level, file, line, message) {
     host.log(level, 'config', null, file ? display_name(file) : null, line, message);
 }
-
-export { display_name };

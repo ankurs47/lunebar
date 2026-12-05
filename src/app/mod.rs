@@ -213,6 +213,9 @@ impl App {
         }
         if let Err(e) = bridge.import("lunebar:/lunebar/boot.js") {
             log::error!("boot.js failed: {e}");
+            if role == Role::Pending {
+                self.reject();
+            }
         }
     }
 
@@ -272,14 +275,15 @@ impl App {
 
     /// Tells the active runtime which outputs are connected; it answers with `set_bars`.
     fn send_outputs(&self) {
+        self.tell_bars("outputs", Value::Array(outputs::describe_all()));
+    }
+
+    /// Sends `kind` to the active runtime's `BarProvider`, once it has placed its bars.
+    fn tell_bars(&self, kind: &'static str, payload: Value) {
         let Some(runtime) = self.active.borrow().clone() else { return };
         let callback = runtime.bars.get();
         if callback != 0 {
-            runtime.bridge.deliver(Delivery::new(
-                callback,
-                "outputs",
-                Value::Array(outputs::describe_all()),
-            ));
+            runtime.bridge.deliver(Delivery::new(callback, kind, payload));
         }
     }
 
@@ -333,31 +337,27 @@ impl App {
     // frees the content's widgets and runs its cleanups.
     fn drop_window(&self, key: &str) {
         let Some(window) = self.windows.borrow_mut().remove(key) else { return };
-        let runtime = self.active.borrow().clone();
-        if let Some(runtime) = runtime.filter(|r| window.has_content && r.bars.get() != 0) {
-            runtime.bridge.deliver(Delivery::new(
-                runtime.bars.get(),
-                "unbuild",
-                Value::object([("key", key.into())]),
-            ));
+        if window.has_content {
+            self.tell_bars("unbuild", Value::object([("key", key.into())]));
         }
         window.discard();
     }
 
     fn request_content(&self) {
-        let Some(runtime) = self.active.borrow().clone() else { return };
-        let callback = runtime.bars.get();
-        let wanted: Vec<(String, String)> = self
+        let wanted: Vec<(String, String, String)> = self
             .windows
             .borrow()
             .iter()
             .filter(|(_, w)| !w.has_content)
-            .map(|(k, w)| (k.clone(), w.output.clone()))
+            .map(|(k, w)| (k.clone(), w.options.name.clone(), w.output.clone()))
             .collect();
-        for (key, output) in wanted {
-            let payload =
-                Value::object([("key", key.into()), ("output", outputs::describe(&output))]);
-            runtime.bridge.deliver(Delivery::new(callback, "build", payload));
+        for (key, bar, output) in wanted {
+            let payload = Value::object([
+                ("key", key.into()),
+                ("bar", bar.into()),
+                ("output", outputs::describe(&output)),
+            ]);
+            self.tell_bars("build", payload);
         }
     }
 

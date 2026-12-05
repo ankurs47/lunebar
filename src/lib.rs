@@ -12,7 +12,7 @@ pub mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
 }
 
-/// An embedded file by its name in `embedded::FILES`.
-pub fn embedded_file(name: &str) -> Option<&'static str> {
-    embedded::FILES.iter().find(|(path, _)| *path == name).map(|(_, text)| *text)
+/// An embedded file by its name in `embedded::FILES`: the name as stored, and the text.
+pub fn embedded_file(name: &str) -> Option<(&'static str, &'static str)> {
+    embedded::FILES.iter().find(|(path, _)| *path == name).copied()
 }
