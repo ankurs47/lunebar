@@ -9,6 +9,7 @@ pub mod services;
 #[cfg(test)]
 pub mod testing;
 pub mod wayland;
+pub mod widgets;
 
 /// Files compiled into the binary: `js/` by path (`lunebar/index.js`), `data/` as `data/...`.
 pub mod embedded {

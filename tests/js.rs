@@ -55,5 +55,6 @@ js_tests!(
     compositor,
     builtins,
     dropdowns,
-    dropdown_widgets
+    dropdown_widgets,
+    primitives
 );

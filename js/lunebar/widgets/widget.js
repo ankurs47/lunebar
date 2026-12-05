@@ -7,7 +7,8 @@ import { current_owner } from '../owner.js';
 /** The primitives' GTK widgets, by the names the host knows. */
 /**
  * @typedef {'box' | 'center_box' | 'label' | 'button' | 'image' | 'picture' | 'popover'
- *   | 'scroll'} WidgetType
+ *   | 'scroll' | 'grid' | 'flow' | 'overlay' | 'stack' | 'revealer' | 'separator' | 'level_bar'
+ *   | 'spinner' | 'graph' | 'calendar' | 'scale' | 'switch'} WidgetType
  */
 
 /**
@@ -101,8 +102,21 @@ export class Widget {
     }
 
     /**
-     * Listens to `event` (`clicked`, `click`, `scroll`, `hover`, `notify::<prop>`) until the
-     * current owner goes; returns a function that stops listening sooner.
+     * Calls one of the few GTK methods that aren't properties, by GTK's name:
+     * `invoke('add_named', page, 'main')` on a stack.
+     *
+     * @param {string} method
+     * @param {...unknown} args plain values or Widgets
+     * @returns {any}
+     */
+    invoke(method, ...args) {
+        return host.invoke(this.id, method, ...args.map((a) => (a instanceof Widget ? a.id : a)));
+    }
+
+    /**
+     * Listens to `event` (`clicked`, `click`, `scroll`, `hover`, `hold`, `change`, `toggle`,
+     * `select`, `notify::<prop>`) until the current owner goes; returns a function that stops
+     * listening sooner.
      *
      * @param {string} event
      * @param {Listener} fn gets the event's payload
@@ -124,9 +138,10 @@ export class Widget {
     /**
      * Emits `event` as a user would; for tests.
      *
-     * @param {'clicked'} event
+     * @param {'clicked' | 'toggle' | 'change' | 'select'} event
+     * @param {unknown} [value] the scale's new value, the calendar's date
      */
-    emit(event) {
-        host.emit(this.id, event);
+    emit(event, value = null) {
+        host.emit(this.id, event, value);
     }
 }

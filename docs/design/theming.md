@@ -256,6 +256,10 @@ popover.dropdown > contents {
 
 scale trough { background: var(--surface-sunken); }
 scale trough highlight, levelbar block.filled { background: var(--accent); }
+levelbar block.filled.warning { background: var(--warning); }
+levelbar block.filled.critical { background: var(--danger); }
+graph { min-width: 40px; min-height: 16px; color: var(--accent); }
+graph > .reference { color: var(--text-muted); }
 switch:checked { background: var(--accent); }
 /* … check buttons, calendar, spinner, separators, tooltip */
 ```

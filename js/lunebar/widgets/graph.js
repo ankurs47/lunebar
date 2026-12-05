@@ -1,0 +1,41 @@
+// `w.graph`: a sparkline, area or bar chart of a list of numbers, drawn by Lunebar's own widget
+// (widgets.md). It draws the list it's given; `bar.history(signal, n)` keeps one. The line is CSS
+// `color`, the area is that colour faded, and `.reference` colours the dashed reference line.
+import { bind_prop } from './bind.js';
+import { define } from './blueprint.js';
+import { apply_common } from './common.js';
+import { COMMON_PROPS } from './common_props.js';
+import { boolean, numbers, one_of, optional_number, value } from './props.js';
+import { Widget } from './widget.js';
+
+/** `w.graph(values, { kind, min, max, reference, smooth })`; `kind` is `line`, `area` or `bars`. */
+export const graph = define({
+    type: 'graph',
+    content: ['values'],
+    props: {
+        ...COMMON_PROPS,
+        values: value(numbers),
+        kind: value(one_of('line', 'area', 'bars')),
+        min: value(optional_number),
+        max: value(optional_number),
+        reference: value(optional_number),
+        smooth: value(boolean),
+    },
+    build(bp, mount) {
+        const widget = new Widget('graph');
+        bind_prop(bp, 'values', mount, (v) =>
+            widget.set(
+                'values',
+                v.filter((/** @type {unknown} */ n) => typeof n === 'number'),
+            ),
+        );
+        bind_prop(bp, 'kind', mount, (v) => widget.set('kind', v));
+        // NaN is the widget's "none": the data's own range, no reference line.
+        for (const prop of ['min', 'max', 'reference']) {
+            bind_prop(bp, prop, mount, (v) => widget.set(prop, v ?? Number.NaN));
+        }
+        bind_prop(bp, 'smooth', mount, (v) => widget.set('smooth', v));
+        apply_common(widget, bp, mount);
+        return widget;
+    },
+});

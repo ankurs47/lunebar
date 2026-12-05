@@ -6,6 +6,7 @@ import { Anchor } from './anchor.js';
 import { bind, bind_prop } from './bind.js';
 import { as_spec } from './dropdown.js';
 import { class_list } from './props.js';
+import { set_span } from './span.js';
 
 const CLICKS = /** @type {const} */ ([
     ['on_click', 1],
@@ -28,6 +29,7 @@ export function apply_common(widget, bp, mount) {
     for (const prop of ['sensitive', 'hexpand', 'vexpand', 'halign', 'valign']) {
         bind_prop(bp, prop, mount, (v) => widget.set(prop, v));
     }
+    bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
     connect_handlers(widget, bp, mount);
 }
 

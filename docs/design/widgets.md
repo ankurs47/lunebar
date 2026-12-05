@@ -18,6 +18,7 @@ the signals it reads change.
 | `tooltip` | Text or Pango markup |
 | `sensitive` | `false` greys it out and ignores input |
 | `hexpand`, `vexpand`, `halign`, `valign` | GTK packing: `"start"`, `"center"`, `"end"`, `"fill"`. Sizes, margins and padding are CSS |
+| `span` | The number of columns it takes in a `w.grid` (default 1); ignored elsewhere |
 | `on_click`, `on_right_click`, `on_middle_click` | Click handlers, on any widget (a `GtkGestureClick`), not only buttons |
 | `on_scroll(dir)` | `"up"`, `"down"`, `"left"`, `"right"`; touchpad scrolling is accumulated into steps |
 | `on_hover(inside)` | Pointer enters or leaves |
@@ -33,22 +34,22 @@ built on each mount, and children may be strings, signals and component function
 | --- | --- | --- | --- | --- |
 | `w.row`, `w.column` | `GtkBox`. Container: children in a single line, horizontal (row) or vertical (column) | `w.row(children, { spacing, homogeneous })` | | v1 |
 | `w.group` | `GtkBox` with the `group` class. Container: a row CSS can draw as one pill; hides itself while none of its children is visible ([config.md](config.md#sections-and-groups)) | `w.group(children, { spacing })` | | v1 |
-| `w.grid` | `GtkGrid`. Container: children in rows and columns | `w.grid(children, { columns })`; children fill cells left to right; `span` on a child | | v1 |
+| `w.grid` | `GtkGrid`. Container: children in rows and columns | `w.grid(children, { columns })`; children fill cells left to right, wrapping after `columns` (default 2); `span` on a child | | v1 |
 | `w.flow` | `GtkFlowBox` (no selection). Container: children wrap onto new lines, like chips | `w.flow(children, { max_per_line, spacing })` | | v1 |
-| `w.scroll` | `GtkScrolledWindow`. Container (one child): scrollbars once the child exceeds a size | `w.scroll(child, { max_height, max_width, horizontal })` | | v1 |
+| `w.scroll` | `GtkScrolledWindow`. Container (one child): scrollbars once the child exceeds a size | `w.scroll(child, { max_height, max_width, horizontal })`: the child's size until the limit; scrolls vertically unless `horizontal` | | v1 |
 | `w.overlay` | `GtkOverlay`. Container: children stacked on top of a base child, e.g. a badge on an icon | `w.overlay([base, ...overlays])`, overlays placed with `halign`/`valign` (badges) | | v1 |
-| `w.stack` | `GtkStack`. Container: named pages, one shown at a time, with a transition | `w.stack(page, { name: widget }, { transition })`; `page` is a signal of a name | | v1 |
-| `w.revealer` | `GtkRevealer`. Container (one child): slides or fades the child in and out | `w.revealer(reveal, child, { transition, duration })` | | v1 |
-| `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `w.separator({ orientation })` | | v1 |
+| `w.stack` | `GtkStack`. Container: named pages, one shown at a time, with a transition | `w.stack(page, { name: widget }, { transition })`; `page` is a signal of a name; every page is built and kept, and the stack takes the shown page's size | | v1 |
+| `w.revealer` | `GtkRevealer`. Container (one child): slides or fades the child in and out | `w.revealer(reveal, child, { transition, duration })`; `duration` in seconds, like every duration | | v1 |
+| `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `w.separator({ orientation })`: horizontal by default, as GTK's; `'vertical'` between the items of a row | | v1 |
 | `w.label` | `GtkLabel`. Leaf: text | `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads the text as Pango markup, `max_chars` ellipsizes | | v1 |
 | `w.icon` | `GtkImage`, or a `GtkLabel` for a glyph. Leaf: an icon | `w.icon(icon)`: a `bar.icon` reference (including `bar.icon.app(app_id)` and `bar.icon.glyph(codepoint, fallback)`), or a theme icon name (symbolic aware). Resolution in [icons.md](icons.md) | | v1 |
 | `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `w.image(src, { fit })`: a path, `file://`, `https://` (fetched async, cached) or a texture; `fit` is `contain` or `cover`. Clips the picture to its CSS `border-radius`, since GTK CSS has no `overflow` | | v1 |
-| `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `w.progress(value, { min, max, marks, orientation })`; `marks: { warn: 70, alarm: 90 }` become `block.warn` etc. in CSS | | v1 |
-| `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `w.spinner(spinning)` | | v1 |
+| `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `w.progress(value, { min, max, marks, orientation })`, 0 to 100 by default; `marks: { warning: 70, critical: 90 }` name the bands above each threshold, which become `block.filled.warning` etc. in CSS (`.normal` below the lowest) | | v1 |
+| `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `w.spinner(spinning)`, spinning unless `false` | | v1 |
 | `w.graph` | Own widget, drawn with `GskPath`. Leaf: a sparkline, area or bar chart | `w.graph(values, { kind, min, max, reference, smooth })`; `kind` is `line`, `area` or `bars` | | v1 |
-| `w.calendar` | `GtkCalendar`. Leaf: a month grid with day selection | `w.calendar(date, { week_numbers, marked })` | `on_select(date)` | v1 |
+| `w.calendar` | `GtkCalendar`. Leaf: a month grid with day selection | `w.calendar(date, { week_numbers, marked })`: dates as `'YYYY-MM-DD'` (or a `Date` going in); `marked` days show in whichever month is shown | `on_select(date)`, user picks only | v1 |
 | `w.button` | `GtkButton`. Container: a clickable area around its content | `w.button(content, { on_click })`: a child, or several side by side (`[w.icon(i), 'Go']`) | `on_click` (also keyboard activation) | v1 |
-| `w.slider` | `GtkScale`. Leaf: a draggable value, e.g. volume | `w.slider(value, { min, max, step, orientation })` | `on_change(v)` | v1 |
+| `w.slider` | `GtkScale`. Leaf: a draggable value, e.g. volume | `w.slider(value, { min, max, step, orientation })`, 0 to 100 in steps of 1 by default | `on_change(v)`, snapped to `step` | v1 |
 | `w.switch` | `GtkSwitch`. Leaf: an on/off toggle | `w.switch(active)` | `on_toggle(active)` | v1 |
 | `w.each` | None. Structure: one child in its parent per list item | `w.each(items, row, { key })`: `items` (signal of a list), `row(fields, item)`, `key` (field or function, default `'id'`) | | v1 |
 | `w.show` | None. Structure: a child in its parent while a condition holds | `w.show(when, child, fallback)`: each branch a child, or a function given the value's fields | | v1 |
@@ -91,17 +92,24 @@ Notes:
   can't use without keyboard focus.
 - **Inputs are controlled.** `w.slider` and `w.switch` show their `value`/`active` signal; user input
   calls the handler, and the widget follows the signal when the service confirms. While the pointer
-  holds the slider, incoming values are ignored so it doesn't jump, and `on_change` is throttled.
+  holds the slider, incoming values are ignored so it doesn't jump; letting go shows the signal
+  again (what changed meanwhile, or the drag undone if the service refused it). `on_change` is
+  throttled to once per 50 ms, the latest value last. A flipped switch that the signal hasn't
+  confirmed yet is drawn by GTK as pending (`active` and `state` differ).
 - **Images.** One `src` prop dispatches on the scheme: MPRIS art URLs are either `file://` or
   `https://`. Raw pixel data from D-Bus (notification `image-data`, tray pixmaps) is turned into an
   opaque texture by the service, and `src` accepts that too. Icons are `w.icon`, never `w.image`.
 - **`w.graph`.** It draws the array it's given; keeping history is the config's job, with a helper
   `bar.history(signal, n)` that returns a signal of the last `n` samples. `min`/`max` default to the
-  data's range; set them so overlaid graphs (in `w.overlay`) share a scale. `reference` draws a
-  dashed line (a stock's previous close). Colours come from CSS (`color` for the line, with the fill
-  derived from it; `.reference` for the dashed line). One series per graph in v1; multi-series later.
+  data's range (bars stand on zero unless `min` is set); set them so overlaid graphs (in
+  `w.overlay`) share a scale. `reference` draws a dashed line (a stock's previous close). Colours
+  come from CSS (`color` for the line, with the fill derived from it; `graph > .reference` for the
+  dashed line); its size is CSS too, 40×16 px in the base stylesheet. `smooth` curves through the
+  midpoints between samples, so it never overshoots the data. One series per graph in v1;
+  multi-series later.
 - **`w.progress` uses `GtkLevelBar`**, not `GtkProgressBar`, because its named offsets give the
-  warn/alarm thresholds the reference meters use, styled per block in CSS.
+  warning/critical thresholds the reference meters use, styled per block in CSS. The base
+  stylesheet colours `.warning` and `.critical` blocks; other mark names are the theme's to style.
 - **Animation** is CSS (transitions and `@keyframes`, both supported by GTK CSS) plus `w.revealer`
   and `w.stack` transitions. A badge bounce is a class toggled for a moment. Property animation from
   JS is not planned.

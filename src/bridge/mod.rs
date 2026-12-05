@@ -2,10 +2,14 @@
 // host functions over them. Rust reaches JS only through `deliver`, which queues while JS runs
 // (re-entry) and dispatches otherwise; host closures hold a `Weak<Bridge>`, so the runtime never
 // keeps its bridge alive.
+mod containers;
 mod core;
+mod events;
 mod geometry;
 mod handles;
 mod io;
+mod methods;
+mod properties;
 mod services;
 mod testing;
 mod time;
@@ -24,8 +28,8 @@ use crate::engine::{
     Uncaught, Value,
 };
 use crate::services::Services;
+pub use containers::unparent;
 pub use handles::{Handle, Handles};
-pub use widgets::unparent;
 
 /// Adds an embedder's own host functions to a runtime as it starts.
 pub type Register = Box<dyn FnOnce(&Host, &Weak<Bridge>)>;

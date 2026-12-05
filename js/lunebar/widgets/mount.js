@@ -66,6 +66,18 @@ export function build(child, mount) {
 }
 
 /**
+ * The one child of a container that holds one (`w.scroll`, `w.revealer`): several given are put
+ * in a column.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @returns {import('./blueprint.js').Child}
+ */
+export function single(bp) {
+    if (bp.children.length === 1) return bp.children[0];
+    return () => bp.children;
+}
+
+/**
  * Builds `children` into `range`, in order.
  *
  * @param {Range} range

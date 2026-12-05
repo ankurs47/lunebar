@@ -1,17 +1,29 @@
-// The widget primitives and the built-in widgets as `w` (widgets.md, builtins.md). The second set
-// of primitives comes with #36.
+// The widget primitives and the built-in widgets as `w` (widgets.md, builtins.md).
 
 import { clock } from '../builtins/clock.js';
 import { workspaces } from '../builtins/workspaces.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
 import { button } from './button.js';
+import { calendar } from './calendar.js';
 import { dropdown } from './dropdown.js';
 import { each } from './each.js';
+import { flow } from './flow.js';
+import { graph } from './graph.js';
+import { grid } from './grid.js';
 import { group } from './group.js';
 import { icon } from './icon.js';
 import { image } from './image.js';
 import { label } from './label.js';
+import { overlay } from './overlay.js';
+import { progress } from './progress.js';
+import { revealer } from './revealer.js';
+import { scroll } from './scroll.js';
+import { separator } from './separator.js';
+import { slider } from './slider.js';
+import { spinner } from './spinner.js';
+import { stack } from './stack.js';
+import { toggle_switch } from './switch.js';
 
 /** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
 export const w = Object.freeze({
@@ -20,10 +32,23 @@ export const w = Object.freeze({
     row,
     column,
     group,
+    grid,
+    flow,
+    scroll,
+    overlay,
+    stack,
+    revealer,
+    separator,
     label,
     icon,
     image,
+    progress,
+    spinner,
+    graph,
+    calendar,
     button,
+    slider,
+    switch: toggle_switch,
     each,
     show,
     match,

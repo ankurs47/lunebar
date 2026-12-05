@@ -144,8 +144,28 @@ progressbar progress {
   background: var(--accent);
 }
 
+/* `w.progress` marks named after the state vocabulary. */
+levelbar block.filled.warning {
+  background: var(--warning);
+}
+
+levelbar block.filled.critical {
+  background: var(--danger);
+}
+
 scale slider {
   background: var(--text);
+}
+
+/* `w.graph` measures nothing of its own: this is its size until a theme sets one. */
+graph {
+  min-width: 40px;
+  min-height: 16px;
+  color: var(--accent);
+}
+
+graph > .reference {
+  color: var(--text-muted);
 }
 
 switch {
