@@ -12,7 +12,7 @@ pub struct State {
 
 impl State {
     /// The first snapshot is complete: Niri sends each of these once on connecting, in no
-    /// promised order.
+    /// promised order. The overview's needs Niri 25.05, the oldest supported.
     pub fn ready(&self) -> bool {
         self.workspaces.is_some()
             && self.windows.is_some()

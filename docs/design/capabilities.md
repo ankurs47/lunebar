@@ -58,7 +58,9 @@ the focused window's output, or, with no focused window, the only active workspa
 just one. Workspaces the compositor marks hidden are left out, and a window's `id` is Lunebar's
 own (foreign-toplevel has none).
 
-The Niri backend reads Niri's event stream on one connection of `$NIRI_SOCKET`; the bar starts
+The Niri backend needs Niri 25.05 or later (the first with the overview's event), and an older one
+times out at startup and falls back to generic. It reads Niri's event stream on one connection of
+`$NIRI_SOCKET`; the bar starts
 once its whole first snapshot (workspaces, windows, keyboard layouts, overview) has arrived. Each
 command opens a connection of its own, as `niri msg` does, and logs Niri's refusal. A window's
 `output` is its workspace's, `column` is its column in the scrolling layout (`NaN` when floating),

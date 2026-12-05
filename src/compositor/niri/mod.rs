@@ -84,8 +84,9 @@ impl Backend for Niri {
     ) -> LocalBoxFuture<'a, Result<Caps, String>> {
         let items = items.clone();
         Box::pin(async move {
-            let registry = Registry::probe(wayland).await?;
+            // Niri first: without it, generic takes over and probes for itself.
             let events = self.connect(&items).await?;
+            let registry = Registry::probe(wayland).await?;
             let caps = caps_from(&registry.globals);
             *self.running.borrow_mut() = Some((events, registry));
             Ok(caps)
@@ -126,7 +127,7 @@ async fn open(
 }
 
 /// Sends one request on a connection of its own, as `niri msg` does, and waits for the answer.
-/// No connection outlives its request, and every Niri release takes one request per connection.
+/// No connection outlives its request, so a closed one can't lose later commands.
 async fn send(path: &str, line: &str) -> Result<(), String> {
     let (answered, answer) = oneshot::channel();
     let mut answered = Some(answered);
