@@ -1,6 +1,6 @@
 // The compositor's lists (services.md, `svc.compositor`): the same fields whatever the backend.
 // A field the backend can't fill is `None`.
-use std::cell::{Ref, RefCell};
+use std::cell::{Cell, Ref, RefCell};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Workspace {
@@ -33,14 +33,47 @@ pub struct Window {
     pub column: Option<u32>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KeyboardLayouts {
+    pub names: Vec<String>,
+    /// Index into `names` of the active layout.
+    pub current: Option<usize>,
+}
+
+impl KeyboardLayouts {
+    /// The active layout's name.
+    pub fn current_name(&self) -> Option<&str> {
+        self.current.and_then(|i| self.names.get(i)).map(String::as_str)
+    }
+}
+
 /// The lists a backend fills, outliving the runtimes that read them.
 #[derive(Default)]
 pub struct Items {
     workspaces: RefCell<Vec<Workspace>>,
     windows: RefCell<Vec<Window>>,
+    keyboard_layouts: RefCell<KeyboardLayouts>,
+    overview: Cell<bool>,
 }
 
 impl Items {
+    pub fn keyboard_layouts(&self) -> KeyboardLayouts {
+        self.keyboard_layouts.borrow().clone()
+    }
+
+    pub fn set_keyboard_layouts(&self, layouts: KeyboardLayouts) {
+        *self.keyboard_layouts.borrow_mut() = layouts;
+    }
+
+    /// Niri's overview is open.
+    pub fn overview(&self) -> bool {
+        self.overview.get()
+    }
+
+    pub fn set_overview(&self, open: bool) {
+        self.overview.set(open);
+    }
+
     pub fn workspaces(&self) -> Ref<'_, Vec<Workspace>> {
         self.workspaces.borrow()
     }

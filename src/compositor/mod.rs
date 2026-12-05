@@ -3,10 +3,12 @@
 // outlive runtimes.
 mod backend;
 pub mod caps;
+pub mod command;
 mod generic;
 pub mod items;
+mod niri;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::pin::pin;
 use std::rc::Rc;
 use std::time::Duration;
@@ -17,7 +19,8 @@ use gtk::glib;
 use crate::wayland;
 use backend::Backend;
 use caps::{Cap, Caps};
-use items::{Items, Window, Workspace};
+use command::Command;
+use items::{Items, KeyboardLayouts, Window, Workspace};
 
 // How long the probe and the backend's first snapshot may take.
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -36,58 +39,85 @@ pub fn choose(var: impl Fn(&str) -> Option<String>) -> String {
 }
 
 pub struct Compositor {
-    backend: Box<dyn Backend>,
+    backend: RefCell<Rc<dyn Backend>>,
     items: Rc<Items>,
     caps: Cell<Caps>,
 }
 
 impl Compositor {
-    /// The backend `name` names; generic until the others are written.
-    pub fn new(name: &str) -> Rc<Self> {
-        if name != "generic" {
-            log::info!(target: "compositor", "no {name} backend yet; using generic");
-        }
+    /// The backend `name` names; generic for a compositor without one.
+    pub fn new(name: &str, var: impl Fn(&str) -> Option<String>) -> Rc<Self> {
+        let backend: Rc<dyn Backend> = match name {
+            "niri" => Rc::new(niri::Niri::new(var("NIRI_SOCKET"))),
+            "generic" => Rc::new(generic::Generic::default()),
+            _ => {
+                log::info!(target: "compositor", "no {name} backend yet; using generic");
+                Rc::new(generic::Generic::default())
+            }
+        };
         Rc::new(Self {
-            backend: Box::new(generic::Generic::default()),
+            backend: RefCell::new(backend),
             items: Rc::default(),
             caps: Cell::default(),
         })
     }
 
-    /// Probes the globals and starts the backend; without either, no capability holds. Logs the
-    /// backend and what's missing, once.
+    /// Probes the globals and starts the backend, falling back to generic if a named one fails;
+    /// if that fails too, no capability holds. Logs the backend and what's missing, once.
     pub async fn start(&self, display: &gtk::gdk::Display) {
-        let caps = match within(START_TIMEOUT, self.try_start(display)).await {
-            Ok(caps) => caps,
-            Err(e) => {
-                log::warn!(target: "compositor", "{} backend: {e}", self.backend.name());
-                Caps::default()
-            }
-        };
-        let (caps, problems) =
-            caps.restricted_by(&std::env::var("LUNEBAR_CAPS").unwrap_or_default());
+        let mut caps = self.start_backend(display).await;
+        if caps.is_none() && self.name() != "generic" {
+            *self.backend.borrow_mut() = Rc::new(generic::Generic::default());
+            caps = self.start_backend(display).await;
+        }
+        let (caps, problems) = caps
+            .unwrap_or_default()
+            .restricted_by(&std::env::var("LUNEBAR_CAPS").unwrap_or_default());
         problems.iter().for_each(|p| log::warn!(target: "compositor", "{p}"));
         self.caps.set(caps);
         log::info!(target: "compositor", "{}", self.summary());
     }
 
-    async fn try_start(&self, display: &gtk::gdk::Display) -> Result<Caps, String> {
-        let connection = wayland::connection(display).ok_or("not a Wayland display")?;
-        self.backend.start(&connection, &self.items).await
+    // The current backend's caps, or `None` after logging why it didn't start.
+    async fn start_backend(&self, display: &gtk::gdk::Display) -> Option<Caps> {
+        let backend = self.backend();
+        let started = within(START_TIMEOUT, async {
+            let connection = wayland::connection(display).ok_or("not a Wayland display")?;
+            backend.start(&connection, &self.items).await
+        });
+        started
+            .await
+            .inspect_err(|e| log::warn!(target: "compositor", "{} backend: {e}", backend.name()))
+            .ok()
     }
 
     /// GDK's outputs or their connector names changed: the lists name outputs by connector.
     pub fn outputs_changed(&self) {
-        self.backend.outputs_changed();
+        self.backend().outputs_changed();
+    }
+
+    /// Runs `command`, or says which capability it needs (`compositor: toggle_overview needs
+    /// caps.overview`).
+    pub fn run(&self, command: Command) -> Result<(), String> {
+        let needs = command.needs();
+        if !self.caps().has(needs) {
+            return Err(format!("compositor: {} needs caps.{}", command.name(), needs.name()));
+        }
+        self.backend().run(command);
+        Ok(())
     }
 
     /// Disconnects the backend, for shutdown.
     pub fn stop(&self) {
-        self.backend.stop();
+        self.backend().stop();
     }
 
     pub fn name(&self) -> &'static str {
-        self.backend.name()
+        self.backend().name()
+    }
+
+    fn backend(&self) -> Rc<dyn Backend> {
+        self.backend.borrow().clone()
     }
 
     pub fn caps(&self) -> Caps {
@@ -102,7 +132,25 @@ impl Compositor {
 
     /// The windows; none without `caps.windows`.
     pub fn windows(&self) -> Vec<Window> {
-        gated(self.caps().has(Cap::Windows), &self.items.windows())
+        let caps = self.caps();
+        let mut windows = gated(caps.has(Cap::Windows), &self.items.windows());
+        for w in &mut windows {
+            w.urgent &= caps.has(Cap::Urgent);
+            w.fullscreen &= caps.has(Cap::Fullscreen);
+            w.column = w.column.filter(|_| caps.has(Cap::Columns));
+        }
+        windows
+    }
+
+    /// The keyboard layouts; none without `caps.keyboard_layout`.
+    pub fn keyboard_layouts(&self) -> KeyboardLayouts {
+        let allowed = self.caps().has(Cap::KeyboardLayout);
+        if allowed { self.items.keyboard_layouts() } else { KeyboardLayouts::default() }
+    }
+
+    /// Niri's overview is open; `false` without `caps.overview`.
+    pub fn overview(&self) -> bool {
+        self.caps().has(Cap::Overview) && self.items.overview()
     }
 
     // "generic backend; missing: move_windows, urgent; 2 workspaces, 3 windows"
@@ -129,7 +177,7 @@ async fn within<T>(
 ) -> Result<T, String> {
     match select(pin!(future), pin!(glib::timeout_future(timeout))).await {
         Either::Left((result, _)) => result,
-        Either::Right(_) => Err(format!("didn't start within {} s", timeout.as_secs())),
+        Either::Right(_) => Err(format!("no answer within {} s", timeout.as_secs())),
     }
 }
 
@@ -157,7 +205,7 @@ mod tests {
 
     #[test]
     fn lists_are_empty_without_their_capability() {
-        let compositor = Compositor::new("generic");
+        let compositor = Compositor::new("generic", |_| None);
         compositor.items.set_workspaces(vec![Workspace::default()]);
         compositor.items.set_windows(vec![Window::default()]);
         compositor.caps.set(Caps::of(&[Cap::Windows]));
@@ -166,5 +214,48 @@ mod tests {
         compositor.caps.set(Caps::of(&[Cap::Workspaces]));
         assert_eq!(compositor.workspaces().len(), 1);
         assert!(compositor.windows().is_empty());
+    }
+
+    #[test]
+    fn window_fields_are_neutral_without_their_capability() {
+        let compositor = Compositor::new("niri", |_| None);
+        let window =
+            Window { urgent: true, fullscreen: true, column: Some(2), ..Window::default() };
+        compositor.items.set_windows(vec![window.clone()]);
+        compositor.caps.set(Caps::of(&[Cap::Windows]));
+        assert_eq!(compositor.windows(), [Window::default()]);
+        compositor.caps.set(Caps::of(&[Cap::Windows, Cap::Urgent, Cap::Fullscreen, Cap::Columns]));
+        assert_eq!(compositor.windows(), [window]);
+    }
+
+    #[test]
+    fn keyboard_layouts_and_overview_need_their_capabilities() {
+        let compositor = Compositor::new("niri", |_| None);
+        compositor.items.set_overview(true);
+        let layouts = KeyboardLayouts { names: vec!["US".into()], current: Some(0) };
+        compositor.items.set_keyboard_layouts(layouts.clone());
+        assert!(!compositor.overview());
+        assert_eq!(compositor.keyboard_layouts(), KeyboardLayouts::default());
+        compositor.caps.set(Caps::of(&[Cap::Overview, Cap::KeyboardLayout]));
+        assert!(compositor.overview());
+        assert_eq!(compositor.keyboard_layouts(), layouts);
+    }
+
+    #[test]
+    fn commands_need_their_capability() {
+        let compositor = Compositor::new("niri", |_| None);
+        assert_eq!(compositor.name(), "niri");
+        assert_eq!(
+            compositor.run(Command::ToggleOverview),
+            Err("compositor: toggle_overview needs caps.overview".to_owned())
+        );
+        compositor.caps.set(Caps::of(&[Cap::Overview]));
+        // Not connected: the backend logs it, the call itself succeeds.
+        assert_eq!(compositor.run(Command::ToggleOverview), Ok(()));
+    }
+
+    #[test]
+    fn unwritten_backends_are_generic() {
+        assert_eq!(Compositor::new("sway", |_| None).name(), "generic");
     }
 }

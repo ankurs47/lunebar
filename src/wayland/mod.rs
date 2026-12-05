@@ -15,7 +15,7 @@ use wayland_client::backend::WaylandError;
 use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::{Connection, EventQueue, Proxy, QueueHandle};
 
-pub use globals::{Global, Globals, Probe, probe};
+pub use globals::{Global, Globals, Probe, Registry, probe};
 use source::QueueSource;
 
 /// GDK's connection, shared: requests made on it go out on GDK's socket.

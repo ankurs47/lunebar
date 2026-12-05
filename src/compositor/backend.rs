@@ -5,6 +5,7 @@ use futures_util::future::LocalBoxFuture;
 use wayland_client::Connection;
 
 use super::caps::Caps;
+use super::command::Command;
 use super::items::Items;
 
 pub trait Backend {
@@ -22,6 +23,11 @@ pub trait Backend {
 
     /// GDK's outputs or their connector names changed.
     fn outputs_changed(&self);
+
+    /// Runs `command`, which the backend's capabilities cover; failures are logged.
+    fn run(&self, command: Command) {
+        log::warn!(target: "compositor", "{}: {} isn't supported", self.name(), command.name());
+    }
 
     /// Disconnects; the lists stay as they were.
     fn stop(&self);

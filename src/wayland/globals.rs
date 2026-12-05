@@ -2,9 +2,9 @@
 // first round trip. Later globals are ignored until the next restart.
 use std::sync::Mutex;
 
-use wayland_client::protocol::wl_callback::WlCallback;
+use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
-use wayland_client::{Dispatch, Proxy};
+use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 
 use super::{Pump, Synced};
 
@@ -64,4 +64,48 @@ where
     synced.await.map_err(|_| "the registry probe was dropped".to_owned())?;
     let globals = registry.data::<Probe>().map(Probe::finish).unwrap_or_default();
     Ok((registry, globals))
+}
+
+/// The globals on `connection`, for a backend that binds none of them, probed on a queue of its
+/// own. The registry can't be destroyed, so the queue lives as long as this does and takes the
+/// registry's later events.
+pub struct Registry {
+    pub globals: Globals,
+    _pump: Pump<Probing>,
+}
+
+impl Registry {
+    pub async fn probe(connection: &Connection) -> Result<Self, String> {
+        let pump = Pump::new(connection, Probing, |_| None::<()>, |()| {});
+        let (_, globals) = probe(&pump).await?;
+        Ok(Self { globals, _pump: pump })
+    }
+}
+
+struct Probing;
+
+impl Dispatch<WlRegistry, Probe> for Probing {
+    fn event(
+        _: &mut Self,
+        _: &WlRegistry,
+        event: wl_registry::Event,
+        probe: &Probe,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        probe.record(event);
+    }
+}
+
+impl Dispatch<WlCallback, Synced> for Probing {
+    fn event(
+        _: &mut Self,
+        _: &WlCallback,
+        event: wl_callback::Event,
+        synced: &Synced,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        synced.answer(&event);
+    }
 }
