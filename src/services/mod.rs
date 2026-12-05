@@ -14,6 +14,7 @@ pub use published::{Published, Subscription};
 
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
+use crate::icons::apps::Apps;
 
 pub trait Service {
     fn published(&self) -> &Rc<Published>;
@@ -22,14 +23,20 @@ pub trait Service {
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError>;
 }
 
-/// The process's services, by the name JS reaches them by (`svc.compositor`).
+/// The process's services, by the name JS reaches them by (`svc.compositor`), and the installed
+/// apps, which outlive runtimes too.
 pub struct Services {
     compositor: Rc<CompositorService>,
+    apps: Rc<Apps>,
 }
 
 impl Services {
     pub fn new(compositor: Rc<Compositor>) -> Rc<Self> {
-        Rc::new(Self { compositor: CompositorService::new(compositor) })
+        Rc::new(Self { compositor: CompositorService::new(compositor), apps: Apps::new() })
+    }
+
+    pub fn apps(&self) -> &Rc<Apps> {
+        &self.apps
     }
 
     pub fn get(&self, name: &str) -> Option<Rc<dyn Service>> {

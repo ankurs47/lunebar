@@ -4,6 +4,7 @@ pub mod bridge;
 pub mod compositor;
 pub mod engine;
 pub mod host;
+pub mod icons;
 pub mod log;
 pub mod services;
 #[cfg(test)]

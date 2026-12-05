@@ -52,8 +52,11 @@ fn exit_code(status: i32) -> ExitCode {
 // starts only when there is a display, so widget tests can skip (77) without one.
 fn run_test(file: &Path) -> i32 {
     let file = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_owned());
-    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-        let _ = gtk::init();
+    if std::env::var_os("WAYLAND_DISPLAY").is_some()
+        && gtk::init().is_ok()
+        && let Some(display) = gtk::gdk::Display::default()
+    {
+        lunebar::icons::register(&display);
     }
     let main_loop = glib::MainLoop::new(None, false);
     let status = Rc::new(Cell::new(None));

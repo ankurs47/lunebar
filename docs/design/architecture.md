@@ -153,7 +153,7 @@ a `gtk4-layer-shell` built against it.
 | HTTP, WebSocket | Decided in #94 | Must run on the main loop or the pool without a second executor; candidates: `async-tungstenite` on `gio`, an HTTP client over `gio` sockets and TLS, `ureq` on the pool |
 | JSON | `serde_json` | Payloads cross to JS as text and are parsed there with `JSON.parse` |
 | `pick` (reducing large results) | `jaq` (MIT, pure Rust) | jq programs run on the pool on `serde_json` values ([api.md](api.md#reducing-large-results), #117) |
-| `.desktop` parsing, icons | `gio::DesktopAppInfo`, GTK's IconTheme | Own icons: a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT) SVGs, embedded ([icons.md](icons.md)) |
+| `.desktop` parsing, icons | `gio_unix::DesktopAppInfo` (the `gio-unix` crate since gtk-rs 0.22), GTK's IconTheme; `glib-build-tools` compiles the GResource | Own icons: a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT) SVGs, embedded ([icons.md](icons.md)) |
 | Secrets (`bar.secret`) | Secret Service over D-Bus (`oo7`, MIT, or `gio` directly) | Decided in #94 |
 | Files, time | `gio::FileMonitor`, `glib::DateTime` | Clock formats stay GLib's strftime ([builtins.md](builtins.md)) |
 
@@ -204,6 +204,8 @@ src/
   wayland/                 Protocols GTK doesn't bind, on GDK's connection: the event pump (a
                            GLib source per queue), the registry probe, ext-background-effect
   widgets/                 GTK widgets of Lunebar's own: the graph (`w.graph`) and its geometry
+  icons/                   The embedded set's registration, the config's icons/ overrides, the
+                           glyph paintable and Nerd Font choice, the installed-apps index (#92)
   ipc/                     Socket server, flock, `lunebar msg` client (#32)
   watchdog.rs              The stall-logging thread and the interrupt deadline
   testing/                 Fakes for every seam and shared test helpers; compiled only for tests
@@ -211,12 +213,14 @@ js/                        Embedded; built-ins import as lunebar:/<path>
   lunebar/                 The JS layer: `import { w, svc } from 'lunebar'`, reactivity, w.*,
                            service wrappers, bar.service; host.js is the JS half of the bridge
     vendor/                Third-party JS, unchanged: alien-signals
+    icons/                 bar.icon, the `icons` settings, codepoints.js (generated)
   widgets/                 Built-in widgets and their default dropdowns
   default/                 The default config (init.js)
 data/
   style/                   base.css (theming.md)
   themes/                  Built-in themes; default/theme.css is the palette under every theme
-  icons/                   The curated MDI and Octicons SVGs (icons.md)
+  icons/                   The curated MDI and Octicons SVGs, their licences and CREDITS, written
+                           by tools/icons/vendor.sh from tools/icons/sources.txt (icons.md)
 protocols/                 Wayland protocol XML, vendored
 tests/
   js.rs                    Runs each tests/js/*.js through the binary; widget tests skip (77)
