@@ -93,7 +93,9 @@ impl App {
             active: RefCell::default(),
             pending: RefCell::default(),
             styles: RefCell::default(),
-            compositor: Compositor::new(&compositor::choose(|v| std::env::var(v).ok())),
+            compositor: Compositor::new(&compositor::choose(|v| std::env::var(v).ok()), |v| {
+                std::env::var(v).ok()
+            }),
             compositor_start: RefCell::default(),
             config_watch: RefCell::default(),
             hold: RefCell::default(),

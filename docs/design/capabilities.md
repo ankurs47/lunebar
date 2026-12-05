@@ -42,7 +42,7 @@ feature (blur, window capture). Protocol support is from `docs/research/protocol
 | `windows` | `windows`, `focused_window`, `window.focus()`, `window.close()` | IPC | IPC | IPC | wlr-foreign-toplevel (no `window.workspace`) |
 | `move_windows` | `window.move_to(workspace_id)` | IPC | IPC | IPC | no |
 | `urgent` | Windows and workspaces report `urgent` | IPC | IPC | IPC | no (ext-workspace's urgent state only fills `workspace.urgent`) |
-| `fullscreen` | Windows report `fullscreen` and its output, so `hide_on_fullscreen` works | IPC | to verify in #52 | IPC | wlr-foreign-toplevel |
+| `fullscreen` | Windows report `fullscreen` and its output, so `hide_on_fullscreen` works | IPC | no (the IPC reports no fullscreen state; #52) | IPC | wlr-foreign-toplevel |
 | `columns` | Windows report `column` in a scrolling layout | IPC (scrolling layout) | IPC | no | no |
 | `keyboard_layout` | `keyboard_layout`, `keyboard_layouts`, switching | IPC | IPC | IPC | no |
 | `modes` | `mode`: Sway binding mode, Hyprland submap | IPC | no | IPC | no |
@@ -57,6 +57,11 @@ ext-workspace has no focus, so on the generic backend the focused workspace is t
 the focused window's output, or, with no focused window, the only active workspace if there is
 just one. Workspaces the compositor marks hidden are left out, and a window's `id` is Lunebar's
 own (foreign-toplevel has none).
+
+The Niri backend reads Niri's event stream on one connection of `$NIRI_SOCKET` and sends commands
+on a second. A window's `output` is its workspace's, `column` is its column in the scrolling layout
+(`NaN` when floating), and `move_to` brings a window without following it. Niri's IPC exposes no
+fullscreen state, so `fullscreen` is false there until #52 finds another source.
 
 `popup_keys` is measured, not probed: it records what spike #5 found per compositor
 ([dropdowns.md](dropdowns.md#keyboard)), and #70 may change it. The generic backend assumes `false`.

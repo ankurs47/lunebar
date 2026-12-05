@@ -199,7 +199,8 @@ src/
   services/                Service and Feed; one module per service (#39–#47)
   compositor/              The compositor service and its items; the Backend trait and Caps;
                            hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97); generic/ holds
-                           the ext-workspace and foreign-toplevel clients
+                           the ext-workspace and foreign-toplevel clients; niri/ the event
+                           stream's state and the command requests
   wayland/                 Protocols GTK doesn't bind, on GDK's connection: the event pump (a
                            GLib source per queue), the registry probe, ext-background-effect
   ipc/                     Socket server, flock, `lunebar msg` client (#32)
@@ -362,9 +363,10 @@ fills them:
   for GDK's own read and block the loop.
 - Backends update items in place by `id` and add or remove them through the compositor's lists, so
   JS keeps each item's identity.
-- Commands (`focus_workspace`, `move_to`, `power_off_monitors`, ...) are trait methods with a
-  default that returns the missing-capability error; a backend overrides what it supports, and the
-  compositor checks `caps` before calling.
+- Commands (`focus_workspace`, `move_to`, `power_off_monitors`, ...) are one `Command` enum,
+  each naming the capability it needs. `Compositor::run` returns the missing-capability error
+  without calling the backend; otherwise the backend's `run` sends it and logs a failure (the
+  trait's default logs that it isn't supported).
 - Selection: `LUNEBAR_BACKEND` if set, else `HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`,
   `SWAYSOCK` in that order, else generic. A named backend that fails to start falls back to generic
   with one warning.
