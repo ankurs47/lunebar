@@ -6,14 +6,18 @@ use crate::compositor::items::{KeyboardLayouts, Window, Workspace};
 pub struct State {
     workspaces: Option<Vec<events::Workspace>>,
     windows: Option<Vec<events::Window>>,
-    keyboard_layouts: KeyboardLayouts,
-    overview: bool,
+    keyboard_layouts: Option<KeyboardLayouts>,
+    overview: Option<bool>,
 }
 
 impl State {
-    /// Both lists have arrived: the first snapshot is complete.
+    /// The first snapshot is complete: Niri sends each of these once on connecting, in no
+    /// promised order.
     pub fn ready(&self) -> bool {
-        self.workspaces.is_some() && self.windows.is_some()
+        self.workspaces.is_some()
+            && self.windows.is_some()
+            && self.keyboard_layouts.is_some()
+            && self.overview.is_some()
     }
 
     pub fn apply(&mut self, event: Event) {
@@ -25,9 +29,11 @@ impl State {
             Event::WorkspaceActivated { id, focused } => self.activate(id, focused),
             Event::WindowsChanged { windows } => self.windows = Some(windows),
             Event::WindowOpenedOrChanged { window } => self.put(window),
-            Event::WindowClosed { id } => self.windows_mut().retain(|w| w.id != id),
+            Event::WindowClosed { id } => {
+                self.windows.iter_mut().for_each(|list| list.retain(|w| w.id != id));
+            }
             Event::WindowFocusChanged { id } => {
-                self.windows_mut().iter_mut().for_each(|w| w.is_focused = Some(w.id) == id);
+                self.windows.iter_mut().flatten().for_each(|w| w.is_focused = Some(w.id) == id);
             }
             Event::WindowUrgencyChanged { id, urgent } => {
                 self.window(id).into_iter().for_each(|w| w.is_urgent = urgent);
@@ -38,15 +44,15 @@ impl State {
                 }
             }
             Event::KeyboardLayoutsChanged { keyboard_layouts } => {
-                self.keyboard_layouts = KeyboardLayouts {
+                self.keyboard_layouts = Some(KeyboardLayouts {
                     names: keyboard_layouts.names,
                     current: Some(keyboard_layouts.current_idx as usize),
-                };
+                });
             }
             Event::KeyboardLayoutSwitched { idx } => {
-                self.keyboard_layouts.current = Some(idx as usize);
+                self.keyboard_layouts.iter_mut().for_each(|k| k.current = Some(idx as usize));
             }
-            Event::OverviewOpenedOrClosed { is_open } => self.overview = is_open,
+            Event::OverviewOpenedOrClosed { is_open } => self.overview = Some(is_open),
         }
     }
 
@@ -65,11 +71,11 @@ impl State {
     }
 
     pub fn keyboard_layouts(&self) -> KeyboardLayouts {
-        self.keyboard_layouts.clone()
+        self.keyboard_layouts.clone().unwrap_or_default()
     }
 
     pub fn overview(&self) -> bool {
-        self.overview
+        self.overview.unwrap_or_default()
     }
 
     /// The workspace is now active on its output, and focused overall if `focused`.
@@ -85,9 +91,10 @@ impl State {
         }
     }
 
-    /// Adds or replaces `window`; a newly focused window unfocuses the rest.
+    /// Adds or replaces `window`; a newly focused window unfocuses the rest. Before the window
+    /// list it's dropped: the list will hold it.
     fn put(&mut self, window: events::Window) {
-        let windows = self.windows_mut();
+        let Some(windows) = self.windows.as_mut() else { return };
         if window.is_focused {
             windows.iter_mut().for_each(|w| w.is_focused = false);
         }
@@ -123,11 +130,7 @@ impl State {
     }
 
     fn window(&mut self, id: u64) -> Option<&mut events::Window> {
-        self.windows_mut().iter_mut().find(|w| w.id == id)
-    }
-
-    fn windows_mut(&mut self) -> &mut Vec<events::Window> {
-        self.windows.get_or_insert_default()
+        self.windows.iter_mut().flatten().find(|w| w.id == id)
     }
 }
 
@@ -186,13 +189,33 @@ mod tests {
         list.iter().filter(|w| w.focused).map(|w| w.id.as_str()).collect()
     }
 
+    fn layouts() -> Event {
+        let keyboard_layouts = events::KeyboardLayouts { names: vec!["US".into()], current_idx: 0 };
+        Event::KeyboardLayoutsChanged { keyboard_layouts }
+    }
+
     #[test]
-    fn ready_after_both_lists() {
+    fn ready_after_the_whole_snapshot_in_any_order() {
         let mut state = State::default();
         state.apply(Event::WorkspacesChanged { workspaces: vec![] });
-        assert!(!state.ready());
         state.apply(Event::WindowsChanged { windows: vec![] });
+        assert!(!state.ready());
+        state.apply(Event::OverviewOpenedOrClosed { is_open: false });
+        assert!(!state.ready());
+        state.apply(layouts());
         assert!(state.ready());
+    }
+
+    #[test]
+    fn changes_before_the_window_list_dont_count_as_it() {
+        let mut state = State::default();
+        state.apply(Event::WorkspacesChanged { workspaces: vec![] });
+        state.apply(layouts());
+        state.apply(Event::OverviewOpenedOrClosed { is_open: false });
+        state.apply(Event::WindowOpenedOrChanged { window: win(1, 1, true) });
+        state.apply(Event::WindowClosed { id: 1 });
+        state.apply(Event::WindowFocusChanged { id: None });
+        assert!(!state.ready());
     }
 
     #[test]

@@ -58,10 +58,16 @@ the focused window's output, or, with no focused window, the only active workspa
 just one. Workspaces the compositor marks hidden are left out, and a window's `id` is Lunebar's
 own (foreign-toplevel has none).
 
-The Niri backend reads Niri's event stream on one connection of `$NIRI_SOCKET` and sends commands
-on a second. A window's `output` is its workspace's, `column` is its column in the scrolling layout
-(`NaN` when floating), and `move_to` brings a window without following it. Niri's IPC exposes no
-fullscreen state, so `fullscreen` is false there until #52 finds another source.
+The Niri backend reads Niri's event stream on one connection of `$NIRI_SOCKET`; the bar starts
+once its whole first snapshot (workspaces, windows, keyboard layouts, overview) has arrived. Each
+command opens a connection of its own, as `niri msg` does, and logs Niri's refusal. A window's
+`output` is its workspace's, `column` is its column in the scrolling layout (`NaN` when floating),
+and `move_to` brings a window without following it. Niri's IPC exposes no fullscreen state, so
+`fullscreen` is false there until #52 finds another source.
+
+A window's `urgent`, `fullscreen` and `column` are neutral without their capability, so
+`LUNEBAR_CAPS=-urgent` hides them like a backend without it. `workspace.urgent` stays, since the
+generic backend fills it without `caps.urgent`.
 
 `popup_keys` is measured, not probed: it records what spike #5 found per compositor
 ([dropdowns.md](dropdowns.md#keyboard)), and #70 may change it. The generic backend assumes `false`.

@@ -132,7 +132,14 @@ impl Compositor {
 
     /// The windows; none without `caps.windows`.
     pub fn windows(&self) -> Vec<Window> {
-        gated(self.caps().has(Cap::Windows), &self.items.windows())
+        let caps = self.caps();
+        let mut windows = gated(caps.has(Cap::Windows), &self.items.windows());
+        for w in &mut windows {
+            w.urgent &= caps.has(Cap::Urgent);
+            w.fullscreen &= caps.has(Cap::Fullscreen);
+            w.column = w.column.filter(|_| caps.has(Cap::Columns));
+        }
+        windows
     }
 
     /// The keyboard layouts; none without `caps.keyboard_layout`.
@@ -170,7 +177,7 @@ async fn within<T>(
 ) -> Result<T, String> {
     match select(pin!(future), pin!(glib::timeout_future(timeout))).await {
         Either::Left((result, _)) => result,
-        Either::Right(_) => Err(format!("didn't start within {} s", timeout.as_secs())),
+        Either::Right(_) => Err(format!("no answer within {} s", timeout.as_secs())),
     }
 }
 
@@ -207,6 +214,18 @@ mod tests {
         compositor.caps.set(Caps::of(&[Cap::Workspaces]));
         assert_eq!(compositor.workspaces().len(), 1);
         assert!(compositor.windows().is_empty());
+    }
+
+    #[test]
+    fn window_fields_are_neutral_without_their_capability() {
+        let compositor = Compositor::new("niri", |_| None);
+        let window =
+            Window { urgent: true, fullscreen: true, column: Some(2), ..Window::default() };
+        compositor.items.set_windows(vec![window.clone()]);
+        compositor.caps.set(Caps::of(&[Cap::Windows]));
+        assert_eq!(compositor.windows(), [Window::default()]);
+        compositor.caps.set(Caps::of(&[Cap::Windows, Cap::Urgent, Cap::Fullscreen, Cap::Columns]));
+        assert_eq!(compositor.windows(), [window]);
     }
 
     #[test]

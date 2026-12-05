@@ -66,11 +66,20 @@ where
     Ok((registry, globals))
 }
 
-/// The globals on `connection`, for a backend that binds none of them: probed on a queue of its
-/// own, dropped afterwards.
-pub async fn globals(connection: &Connection) -> Result<Globals, String> {
-    let pump = Pump::new(connection, Probing, |_| None::<()>, |()| {});
-    probe(&pump).await.map(|(_, globals)| globals)
+/// The globals on `connection`, for a backend that binds none of them, probed on a queue of its
+/// own. The registry can't be destroyed, so the queue lives as long as this does and takes the
+/// registry's later events.
+pub struct Registry {
+    pub globals: Globals,
+    _pump: Pump<Probing>,
+}
+
+impl Registry {
+    pub async fn probe(connection: &Connection) -> Result<Self, String> {
+        let pump = Pump::new(connection, Probing, |_| None::<()>, |()| {});
+        let (_, globals) = probe(&pump).await?;
+        Ok(Self { globals, _pump: pump })
+    }
 }
 
 struct Probing;
