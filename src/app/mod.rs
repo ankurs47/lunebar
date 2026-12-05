@@ -118,6 +118,7 @@ impl App {
         self.handle_signals();
         let display = gtk::gdk::Display::default().expect("GTK has started");
         *self.styles.borrow_mut() = Some(Styles::new(&display, &self.config_dir));
+        crate::icons::register(&display);
         self.follow_monitors(&display);
         let weak = Rc::downgrade(self);
         *self.config_watch.borrow_mut() = Some(FileWatch::new(move |paths| {

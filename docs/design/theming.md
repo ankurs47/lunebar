@@ -189,7 +189,6 @@ tooltip                                        (its own surface: not under windo
 | `clickable` | Any widget with `on_click`, `on_scroll` or a dropdown | So hover styles only interactive widgets |
 | `open` | A dropdown's anchor, a tray item or taskbar icon with its menu open | While open |
 | `error` | A widget whose callback threw | Until it next succeeds ([architecture.md](architecture.md)) |
-| `glyph` | A Nerd Font icon label | Always ([icons.md](icons.md)) |
 | `dropdown`, the widget's `name`, its `class` | The popover | Always |
 
 **State vocabulary.** The state classes each built-in sets are in [builtins.md](builtins.md). They

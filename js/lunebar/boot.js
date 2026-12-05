@@ -5,6 +5,7 @@
 import { BarProvider, bar_specs } from './bars.js';
 import { ConfigError, style_options, theme_name, validate } from './config.js';
 import { host } from './host.js';
+import { configure_icons } from './icons/settings.js';
 import { root } from './owner.js';
 import { info } from './paths.js';
 import { location, log_config } from './report.js';
@@ -32,6 +33,7 @@ async function configure(name) {
     const config = await load_config(name, shown);
     const bars = config.bars ?? (await import(DEFAULT_CONFIG)).default.bars;
     try {
+        configure_icons(config.icons);
         return { ...style_options(config), specs: bar_specs(bars) };
     } catch (e) {
         if (!(e instanceof ConfigError)) throw e;

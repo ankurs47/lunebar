@@ -56,5 +56,7 @@ js_tests!(
     builtins,
     dropdowns,
     dropdown_widgets,
-    primitives
+    primitives,
+    icons,
+    icon_widgets
 );

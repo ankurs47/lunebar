@@ -1,0 +1,169 @@
+// Nerd Font glyphs as icons (icons.md, `style: 'glyph'`): a symbolic paintable that draws one
+// character, so a glyph shows in the same GtkImage as any icon, sized by `-gtk-icon-size` and
+// coloured by CSS `color`. Glyphs come from one installed Nerd Font family, never Pango's fallback:
+// other fonts put their own characters at the same private-use codepoints (DejaVu Sans has U+F408).
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+use gtk::{gdk, glib, graphene, pango};
+
+/// The font to install for glyphs.
+const RECOMMENDED: &str = "Symbols Nerd Font";
+
+glib::wrapper! {
+    pub struct Glyph(ObjectSubclass<imp::Glyph>)
+        @implements gdk::Paintable, gtk::SymbolicPaintable;
+}
+
+impl Glyph {
+    /// `character` in the Nerd Font family, shaped with `context` (the image's, for its font map
+    /// and options).
+    pub fn new(character: char, context: &pango::Context) -> Self {
+        let glyph: Self = glib::Object::new();
+        *glyph.imp().text.borrow_mut() = character.to_string();
+        *glyph.imp().context.borrow_mut() = Some(context.clone());
+        *glyph.imp().family.borrow_mut() =
+            nerd_family(context).unwrap_or_else(|| RECOMMENDED.to_owned());
+        glyph
+    }
+}
+
+/// Whether the Nerd Font family has `codepoint`; logs, once, which font to install when there is
+/// no such family.
+pub fn covered(context: &pango::Context, codepoint: u32) -> bool {
+    thread_local! {
+        static COVERED: RefCell<HashMap<u32, bool>> = RefCell::default();
+    }
+    let Some(family) = nerd_family(context) else { return false };
+    COVERED.with_borrow_mut(|covered| {
+        *covered.entry(codepoint).or_insert_with(|| has_character(context, &family, codepoint))
+    })
+}
+
+// The installed family glyphs are drawn in, chosen once.
+fn nerd_family(context: &pango::Context) -> Option<String> {
+    thread_local! {
+        static FAMILY: RefCell<Option<Option<String>>> = const { RefCell::new(None) };
+    }
+    FAMILY.with_borrow_mut(|family| {
+        family
+            .get_or_insert_with(|| {
+                let map = context.font_map()?;
+                let names: Vec<String> =
+                    map.list_families().iter().map(|f| f.name().to_string()).collect();
+                let chosen = pick_family(&names);
+                if chosen.is_none() {
+                    log::warn!(
+                        "no Nerd Font is installed: install {RECOMMENDED} for icons: \
+                         {{ style: 'glyph' }}; until then icons are the SVGs"
+                    );
+                }
+                chosen
+            })
+            .clone()
+    })
+}
+
+/// The best Nerd Font family of `names`: Symbols Nerd Font, else a monospaced one (its icons are
+/// one width), else any.
+fn pick_family(names: &[String]) -> Option<String> {
+    let rank = |name: &str| match name {
+        "Symbols Nerd Font Mono" => Some(0),
+        "Symbols Nerd Font" => Some(1),
+        n if n.ends_with("Nerd Font Mono") => Some(2),
+        n if n.ends_with("Nerd Font") => Some(3),
+        _ => None,
+    };
+    names.iter().filter_map(|n| rank(n).map(|r| (r, n))).min().map(|(_, n)| n.clone())
+}
+
+fn has_character(context: &pango::Context, family: &str, codepoint: u32) -> bool {
+    let language = pango::Language::default();
+    let mut description = pango::FontDescription::new();
+    description.set_family(family);
+    let Some(font) = context.load_font(&description) else { return false };
+    let Ok(index) = i32::try_from(codepoint) else { return false };
+    font.coverage(&language).get(index) != pango::CoverageLevel::None
+}
+
+mod imp {
+    use super::*;
+
+    #[derive(Default)]
+    pub struct Glyph {
+        pub text: RefCell<String>,
+        pub context: RefCell<Option<pango::Context>>,
+        pub family: RefCell<String>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Glyph {
+        const NAME: &'static str = "LunebarGlyph";
+        type Type = super::Glyph;
+        type Interfaces = (gdk::Paintable, gtk::SymbolicPaintable);
+    }
+
+    impl ObjectImpl for Glyph {}
+
+    impl PaintableImpl for Glyph {
+        fn flags(&self) -> gdk::PaintableFlags {
+            gdk::PaintableFlags::STATIC_SIZE | gdk::PaintableFlags::STATIC_CONTENTS
+        }
+
+        // No intrinsic size, so the image sizes it by `-gtk-icon-size`.
+        fn snapshot(&self, snapshot: &gdk::Snapshot, width: f64, height: f64) {
+            self.snapshot_symbolic(snapshot, width, height, &[]);
+        }
+    }
+
+    impl SymbolicPaintableImpl for Glyph {
+        // The character as tall as the box, its ink centred, in the foreground colour.
+        fn snapshot_symbolic(
+            &self,
+            snapshot: &gdk::Snapshot,
+            width: f64,
+            height: f64,
+            colors: &[gdk::RGBA],
+        ) {
+            let (Some(snapshot), Some(context)) =
+                (snapshot.downcast_ref::<gtk::Snapshot>(), self.context.borrow().clone())
+            else {
+                return;
+            };
+            let layout = pango::Layout::new(&context);
+            let mut description = pango::FontDescription::new();
+            description.set_family(&self.family.borrow());
+            description.set_absolute_size(width.min(height) * f64::from(pango::SCALE));
+            layout.set_font_description(Some(&description));
+            layout.set_text(&self.text.borrow());
+            let (ink, _) = layout.pixel_extents();
+            let x = (width - f64::from(ink.width())) / 2.0 - f64::from(ink.x());
+            let y = (height - f64::from(ink.height())) / 2.0 - f64::from(ink.y());
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new(x as f32, y as f32));
+            snapshot.append_layout(&layout, colors.first().unwrap_or(&gdk::RGBA::BLACK));
+            snapshot.restore();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|n| (*n).to_owned()).collect()
+    }
+
+    #[test]
+    fn prefers_the_symbols_font_then_a_monospaced_one() {
+        let all = ["DejaVu Sans", "FiraCode Nerd Font", "JetBrainsMono Nerd Font Mono"];
+        assert_eq!(pick_family(&names(&all)).as_deref(), Some("JetBrainsMono Nerd Font Mono"));
+        let symbols = [&all[..], &["Symbols Nerd Font"]].concat();
+        assert_eq!(pick_family(&names(&symbols)).as_deref(), Some("Symbols Nerd Font"));
+        assert_eq!(pick_family(&names(&all[..2])).as_deref(), Some("FiraCode Nerd Font"));
+        assert_eq!(pick_family(&names(&["DejaVu Sans", "Font Awesome 7 Brands"])), None);
+    }
+}

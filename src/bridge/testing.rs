@@ -15,6 +15,7 @@ use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::lines::pump;
+use crate::icons::apps::AppEntry;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host.add("temp_dir", |_| {
@@ -60,6 +61,21 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         window.set_child(Some(&b.widget(args.u32(0)?)?));
         window.present();
         Ok(b.handles.insert(Handle::Widget(window.upcast())).into())
+    });
+    // fake_apps([{ id, name, icon, wm_class, actions: [{ id, name }] }]): the installed apps.
+    add(host, weak, "fake_apps", |b, args| {
+        b.options.services.apps().fake(list(args.get(0)).iter().map(app).collect());
+        Ok(Value::Null)
+    });
+    // icon_shown(image): what a GtkImage shows, as `{ kind, value }`, for icon tests.
+    add(host, weak, "icon_shown", |b, args| {
+        let image = b.widget(args.u32(0)?)?.downcast::<gtk::Image>().ok();
+        Ok(image.as_ref().map_or(Value::Null, icon_shown))
+    });
+    host.add("icon_theme_has", |args| {
+        let display =
+            gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
+        Ok(gtk::IconTheme::for_display(&display).has_icon(&args.string(0)?).into())
     });
     host.add("path_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
     add(host, weak, "serve", |b, args| {
@@ -117,6 +133,39 @@ fn window(v: &Value) -> Window {
         fullscreen: flag(v, "fullscreen"),
         column: v.get("column").as_i64().and_then(|c| u32::try_from(c).ok()),
     }
+}
+
+fn app(v: &Value) -> AppEntry {
+    let action =
+        |a: &Value| (string(a, "id").unwrap_or_default(), string(a, "name").unwrap_or_default());
+    AppEntry {
+        id: string(v, "id").unwrap_or_default(),
+        name: string(v, "name").unwrap_or_default(),
+        icon: string(v, "icon"),
+        wm_class: string(v, "wm_class"),
+        actions: list(v.get("actions")).iter().map(action).collect(),
+    }
+}
+
+// `{ kind: 'icon_name', value: 'firefox' }`, `'file'` with a path, `'glyph'` with the paintable's
+// type, or `'empty'`.
+fn icon_shown(image: &gtk::Image) -> Value {
+    let (kind, value): (&str, Value) = match image.storage_type() {
+        gtk::ImageType::IconName => ("icon_name", image.icon_name().map(|n| n.to_string()).into()),
+        gtk::ImageType::Gicon => {
+            let path = image
+                .gicon()
+                .and_downcast::<gio::FileIcon>()
+                .and_then(|i| i.file().path())
+                .map(|p| p.to_string_lossy().into_owned());
+            ("file", path.into())
+        }
+        gtk::ImageType::Paintable => {
+            ("glyph", image.paintable().map(|p| p.type_().name().to_owned()).into())
+        }
+        _ => ("empty", Value::Null),
+    };
+    Value::object([("kind", kind.into()), ("value", value)])
 }
 
 fn with_server(b: &Bridge, id: u32, f: impl FnOnce(&TestServer)) -> Result<Value, HostError> {

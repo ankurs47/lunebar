@@ -7,6 +7,7 @@ mod core;
 mod events;
 mod geometry;
 mod handles;
+mod icons;
 mod io;
 mod methods;
 mod properties;
@@ -54,6 +55,7 @@ pub struct Bridge {
     handles: Handles,
     options: Options,
     tracked: RefCell<Vec<String>>,
+    icons: icons::Icons,
 }
 
 impl Bridge {
@@ -68,6 +70,7 @@ impl Bridge {
             services::register(&host, weak);
             widgets::register(&host, weak);
             geometry::register(&host, weak);
+            icons::register(&host, weak);
             if options.test_file.is_some() {
                 testing::register(&host, weak);
             }
@@ -78,6 +81,7 @@ impl Bridge {
                 host: Rc::new(host),
                 engine: RefCell::new(None),
                 handles: Handles::default(),
+                icons: icons::Icons::new(options.config_dir.join("icons")),
                 options,
                 tracked: RefCell::default(),
             }

@@ -1,14 +1,23 @@
 // Writes the table of files embedded in the binary: the JS layer, built-in widgets and the default
 // config (`js/`, served as `lunebar:/<path>`) and the CSS (`data/`), so a new file needs no
-// registration (architecture.md, "One executable").
+// registration (architecture.md, "One executable"). The icons in `data/icons/` go into a GResource
+// instead, where GTK's icon theme looks them up (icons.md).
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 const ROOTS: &[(&str, &[&str])] = &[("js", &["js", "mjs"]), ("data", &["css"])];
 
+/// Where the icons are in the GResource; the app adds it to the icon theme.
+const ICON_PREFIX: &str = "/org/lunebar/icons";
+
 fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("set by cargo"));
+    embed_files(&manifest);
+    compile_icons(&manifest);
+}
+
+fn embed_files(manifest: &Path) {
     let mut table = String::from("pub static FILES: &[(&str, &str)] = &[\n");
     for (root, extensions) in ROOTS {
         println!("cargo:rerun-if-changed={root}");
@@ -23,6 +32,31 @@ fn main() {
     table.push_str("];\n");
     let out = PathBuf::from(env::var("OUT_DIR").expect("set by cargo")).join("embedded.rs");
     fs::write(out, table).expect("OUT_DIR is writable");
+}
+
+// `icons.gresource` in OUT_DIR, from a manifest listing every SVG in `data/icons/`. They sit at the
+// prefix's root, not in a size folder, so GTK treats them as unthemed fallbacks: a theme can't
+// shadow them, and their `lunebar-` names collide with nothing.
+fn compile_icons(manifest: &Path) {
+    let dir = manifest.join("data/icons");
+    let mut files = Vec::new();
+    collect(&dir, &["svg"], &mut files);
+    files.sort();
+    let mut xml = format!("<gresources><gresource prefix=\"{ICON_PREFIX}\">\n");
+    for file in &files {
+        let name = file.file_name().and_then(|n| n.to_str()).expect("file names are UTF-8");
+        writeln!(xml, "<file>{name}</file>").expect("a String");
+    }
+    xml.push_str("</gresource></gresources>\n");
+    let out = PathBuf::from(env::var("OUT_DIR").expect("set by cargo"));
+    let manifest_xml = out.join("icons.gresource.xml");
+    fs::write(&manifest_xml, xml).expect("OUT_DIR is writable");
+    glib_build_tools::compile_resources(
+        &[&dir],
+        manifest_xml.to_str().expect("paths are UTF-8"),
+        "icons.gresource",
+    );
+    println!("cargo:rustc-env=LUNEBAR_ICON_PREFIX={ICON_PREFIX}");
 }
 
 // `js/lunebar/index.js` as `("lunebar/index.js", ...)`; `data/style/base.css` as `("data/style/base.css", ...)`.
