@@ -3,6 +3,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::sync::mpsc::{Receiver, channel};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use gtk::glib::spawn_future_local;
@@ -21,11 +22,16 @@ const SNAPSHOT: [&str; 3] = [
     "{\"OverviewOpenedOrClosed\":{\"is_open\":true}}\n",
 ];
 
-fn fake_niri(dir: &TempDir, answer: &'static str) -> (String, Receiver<String>) {
+// Answers `expected` requests, then ends; join it to see its own assertions fail.
+fn fake_niri(
+    dir: &TempDir,
+    answer: &'static str,
+    expected: usize,
+) -> (String, Receiver<String>, JoinHandle<()>) {
     let path = dir.path().join("niri.sock");
     let listener = UnixListener::bind(&path).expect("a socket");
     let (sent, requests) = channel();
-    std::thread::spawn(move || {
+    let server = std::thread::spawn(move || {
         let (mut events, _) = listener.accept().expect("the event stream");
         let mut asked = String::new();
         BufReader::new(&events).read_line(&mut asked).expect("a request");
@@ -34,14 +40,14 @@ fn fake_niri(dir: &TempDir, answer: &'static str) -> (String, Receiver<String>) 
             events.write_all(chunk.as_bytes()).expect("the snapshot");
             std::thread::sleep(Duration::from_millis(20));
         }
-        for mut request in listener.incoming().map_while(Result::ok) {
+        for mut request in listener.incoming().map_while(Result::ok).take(expected) {
             let mut line = String::new();
             BufReader::new(&request).read_line(&mut line).expect("a request");
             let _ = request.write_all(answer.as_bytes());
             let _ = sent.send(line);
         }
     });
-    (path.to_string_lossy().into_owned(), requests)
+    (path.to_string_lossy().into_owned(), requests, server)
 }
 
 /// Runs `future` on the main context until it finishes.
@@ -57,7 +63,7 @@ fn finish<T: 'static>(future: impl Future<Output = T> + 'static) -> T {
 fn connecting_waits_for_the_whole_snapshot() {
     on_main_context(|| {
         let dir = TempDir::new();
-        let (path, _) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n");
+        let (path, _, server) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n", 0);
         let (niri, items) = (Rc::new(Niri::new(Some(path))), Rc::new(Items::default()));
         let (n, i) = (niri.clone(), items.clone());
         let events = finish(async move { n.connect(&i).await });
@@ -66,6 +72,7 @@ fn connecting_waits_for_the_whole_snapshot() {
         assert_eq!(items.windows()[0].column, Some(2));
         assert_eq!(items.keyboard_layouts().current_name(), Some("English (US)"));
         assert!(items.overview());
+        server.join().expect("the fake niri");
     });
 }
 
@@ -73,7 +80,7 @@ fn connecting_waits_for_the_whole_snapshot() {
 fn each_command_goes_on_a_connection_of_its_own() {
     on_main_context(|| {
         let dir = TempDir::new();
-        let (path, requests) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n");
+        let (path, requests, server) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n", 2);
         let niri = Rc::new(Niri::new(Some(path.clone())));
         let n = niri.clone();
         let _events = finish(async move { n.connect(&Rc::default()).await });
@@ -84,8 +91,11 @@ fn each_command_goes_on_a_connection_of_its_own() {
             lines.extend(requests.try_recv());
             lines.len() == 2
         }));
-        assert_eq!(lines[0], "{\"Action\":{\"ToggleOverview\":{}}}\n");
-        assert!(lines[1].contains("\"Next\""), "{}", lines[1]);
+        // Separate connections: either may reach Niri first.
+        lines.sort();
+        assert_eq!(lines[0], "{\"Action\":{\"SwitchLayout\":{\"layout\":\"Next\"}}}\n");
+        assert_eq!(lines[1], "{\"Action\":{\"ToggleOverview\":{}}}\n");
+        server.join().expect("the fake niri");
     });
 }
 
@@ -93,12 +103,13 @@ fn each_command_goes_on_a_connection_of_its_own() {
 fn a_refused_command_is_an_error() {
     on_main_context(|| {
         let dir = TempDir::new();
-        let (path, _) = fake_niri(&dir, "{\"Err\":\"no such window\"}\n");
+        let (path, _, server) = fake_niri(&dir, "{\"Err\":\"no such window\"}\n", 1);
         let p = path.clone();
         let _events =
             finish(async move { Niri::new(Some(p)).connect(&Rc::default()).await.map(|_| ()) });
         let answer = finish(async move { send(&path, "{}\n").await });
         assert_eq!(answer, Err("no such window".to_owned()));
+        server.join().expect("the fake niri");
     });
 }
 
