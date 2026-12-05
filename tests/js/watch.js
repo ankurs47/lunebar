@@ -1,10 +1,10 @@
 // watch.file (api.md, "Processes, sockets and files"): a file's contents as a signal, read on the
 // thread pool and again after each save.
-import GLib from 'gi://GLib';
+import { host } from 'lunebar:/lunebar/host.js';
 import { effect, watch } from 'lunebar';
 import { assert_eq, run, test, wait } from './harness.js';
 
-const dir = GLib.dir_make_tmp('lunebar-watch-XXXXXX');
+const dir = host.temp_dir();
 // FileWatch settles a save for 80 ms before reporting it; the read follows on the pool.
 const SAVED_MS = 200;
 
@@ -13,13 +13,13 @@ const SAVED_MS = 200;
  * @param {string} text
  */
 function write(name, text) {
-    GLib.file_set_contents(`${dir}/${name}`, text);
+    host.write_file(`${dir}/${name}`, text);
 }
 
 /**
  * Reads `signal` in an effect until the test's owner goes.
  *
- * @param {import('resource:///dev/lunebar/js/lunebar/signal.js').Signal} signal
+ * @param {import('lunebar:/lunebar/signal.js').Signal} signal
  */
 async function read(signal) {
     effect(() => signal.get());
@@ -43,7 +43,7 @@ test('null while missing; read once it is created', async () => {
     write('later.txt', 'here');
     await wait(SAVED_MS);
     assert_eq(text.peek(), 'here');
-    GLib.unlink(`${dir}/later.txt`);
+    host.remove_file(`${dir}/later.txt`);
     await wait(SAVED_MS);
     assert_eq(text.peek(), null, 'deleted');
 });
@@ -91,6 +91,7 @@ test('options are checked', () => {
         "watch.file: pick needs format: 'json'",
     );
     assert_eq(
+        // @ts-expect-error: a wrong format, on purpose
         message(() => watch.file('x', { format: 'yaml' })),
         "watch.file: format is one of 'text', 'lines', 'json'",
     );

@@ -10,6 +10,8 @@
 import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
 import { Cell, untracked } from './signal.js';
+
+/** @typedef {import('./signal.js').Signal} Signal */
 import { call } from './task.js';
 import { seconds } from './time.js';
 import { effect as alien_effect, getActiveSub } from './vendor/alien-signals/index.mjs';

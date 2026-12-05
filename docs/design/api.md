@@ -1,9 +1,10 @@
 # Config API
 
-The API config code is written against: JavaScript, run by GJS ([language.md](language.md)). It
-lives in a thin JS layer embedded in the binary (`import { w, svc } from 'lunebar'`), on top of Vala
-utility classes and services exposed through GObject introspection; users never need libsoup, GIO,
-JSON parsers or GObject directly ([services.md](services.md)). The names here were settled in #13;
+The API config code is written against: JavaScript, run by QuickJS-ng ([language.md](language.md)).
+It lives in a thin JS layer embedded in the binary (`import { w, svc } from 'lunebar'`), on top of
+Rust host functions and services reached through the bridge
+([architecture.md](architecture.md#the-bridge)); it is config code's only way to the system, and
+users never need sockets, D-Bus wire types or JSON parsers ([services.md](services.md)). The names here were settled in #13;
 the config schema they're used in is [config.md](config.md).
 
 Everything in the API is reactive, with fine-grained signals: the widget tree is built once, and a
@@ -23,16 +24,17 @@ by how short and plain the common case reads. In practice:
   (`bar.poll('2m', fn, { init: [] })`). Trailing content with a sensible default may be left out
   (`w.row()`, `w.show(when, child)`). No call takes its content inside an options object. No setup objects, builders, registration or lifecycle code to write.
 - Plain values in and out: strings, numbers, plain objects, arrays, Promises and signals. Never a
-  GObject, GVariant, `GLib.Bytes` or callback-with-`finish` pair; the JS layer converts.
+  handle, a wire type (D-Bus variants, bytes) or a callback-with-`finish` pair; the JS layer
+  converts.
 - Cleanup is automatic through the owner: nothing the user starts needs a matching stop.
 - Named exports, imported where used; no ceremony lines (`const { ... } = bar`) in config files.
 - When a design choice trades API surface against user code, prefer the shorter user code, and
   write the example first: if it needs a comment to explain the boilerplate, the API is wrong.
 
 **Names are `snake_case` throughout** (`on_click`, `max_chars`, `bar.on_cleanup`), matching the
-GObject API underneath: service properties and methods reach JS through introspection as
-`snake_case`, and a camelCase JS layer would leave config code mixing both styles in one
-expression (`svc.audio.sink.get().make_default()` beside `onClick`). D-Bus member names keep their
+Rust underneath: service fields and methods keep their Rust names in JS, and a camelCase layer
+would either rename every one or leave config code mixing both styles in one expression
+(`svc.audio.sink.get().make_default()` beside `onClick`). D-Bus member names keep their
 own spelling (`p.call('GetAll')`).
 
 **Decision: named exports, no default export** (revised in #89). A config file imports what it
@@ -58,7 +60,7 @@ names every example uses. This page writes `bar.x` for the export `x`.
 | IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` with string args and prints what it returns. One handler per name; register at a module's top level. [ipc.md](ipc.md#custom-commands-baripcon) |
 | Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config`, `bar.defaults` | `bar.caps` is a frozen object of booleans, fixed at startup ([capabilities.md](capabilities.md)); `bar.defaults` holds built-ins' default lists (`quick_settings_tiles`, [builtins.md](builtins.md)); the rest are in [config.md](config.md) |
 | Apps | `bar.apps.lookup(app_id)` | The app's desktop entry, through the same lookup as app icons ([icons.md](icons.md#resolving)): `{ name, icon, actions: [{ id, name }], launch(), launch_action(id) }`, or `null`. Used by the taskbar's app menu |
-| Logging | `console.log/debug/info/warn/error` | GJS's console formatting, plus `file:line`, the source (a custom service's name, or `config`) and the widget; to the journal or stderr, filtered by `log_level` ([diagnostics.md](diagnostics.md#the-log)) |
+| Logging | `console.log/debug/info/warn/error` | Lunebar's console formatting (`%s`, `%o`, objects printed), plus `file:line`, the source (a custom service's name, or `config`) and the widget; to the journal or stderr, filtered by `log_level` ([diagnostics.md](diagnostics.md#the-log)) |
 | Errors | `bar.errors`, `bar.errors.clear()` | A signal of the errors Lunebar caught, as `w.errors` shows them ([diagnostics.md](diagnostics.md#the-error-widget)) |
 
 Durations are seconds, as everywhere in Lunebar, given as a number (`every: 5`) or a string with a
@@ -119,7 +121,7 @@ just a helper; it runs once, where it's called.
 
 **Rejected:**
 
-- **JSX.** GJS has no JSX transform, so it needs a build step, which breaks line numbers and adds a
+- **JSX.** QuickJS-ng has no JSX transform, so it needs a build step, which breaks line numbers and adds a
   toolchain to a config folder. The function form is about as short.
 - **Widgets built at once** (`w.row(...)` returning a `Gtk.Box`). One GTK widget can't sit on two
   bars, so every multi-output config would have to wrap its layout in functions.
@@ -187,7 +189,9 @@ so callers get a Promise: `await svc.home_assistant.toggle(id)`.
 it, the code no longer knows which run it belongs to, so calls it makes aren't aborted with the run,
 and a cancelled run keeps going to its end (its result is dropped, but its side effects happen).
 JavaScript has no async context: the engine resumes an `async` function itself, with no Lunebar code
-in between to set the owner. In GJS 1.90, restoring the owner from Lunebar's own Promises failed
+in between to set the owner. QuickJS-ng's promise hooks don't help: in 0.18 they don't fire around
+`await` continuations or `.then` callbacks (`spikes/rust-quickjs/`). In GJS 1.90, under the first
+stack, restoring the owner from Lunebar's own Promises failed
 both ways it was tried: a Promise subclass that sets the owner in `then()` loses it (the awaiting
 code resumes in a later job, after `then()` has returned), and a thenable that sets it and leaves it
 set gives other code the wrong owner (a plain `await` elsewhere in the same batch of jobs saw it,
@@ -240,8 +244,8 @@ subscriptions are dropped, `bar.on_cleanup` handlers run, pending `bar.*` calls 
 polls, timers and service holds created there stop, and its reads of service fields count no
 more toward their feeds. Owners are disposed when a branch switches
 away, a row's key disappears, a dropdown closes, or an output is unplugged. Signals and polls at
-the top level of a module belong to the root and live as long as the process (the bar restarts
-when the config changes). Disposal follows owners, not GTK widget lifetimes: a widget can be removed
+the top level of a module belong to the root and live as long as the runtime (a config change
+replaces the runtime). Disposal follows owners, not GTK widget lifetimes: a widget can be removed
 from its parent for a moment (a stack page) without losing its bindings.
 
 **Errors.** A computation that throws is logged with `file:line` and, for a programming error,
@@ -251,15 +255,15 @@ signal from inside a property or derive is an error; that's what effects are for
 
 ### Saved state
 
-**Decision: `bar.persist(key, init)` is in v1.** The bar restarts on every config edit, so a choice
-made at runtime (a theme pick, a selected city, a collapsed section) held in `bar.state` is lost
-each time; the reference keeps such picks in a state file.
+**Decision: `bar.persist(key, init)` is in v1.** Every config edit replaces the JS runtime, so a
+choice made at runtime (a theme pick, a selected city, a collapsed section) held in `bar.state` is
+lost each time, as it is when the bar exits; the reference keeps such picks in a state file.
 
 `bar.persist(key, init)` returns a writable signal like `bar.state(init)`, whose value is kept in
-`$XDG_STATE_HOME/lunebar/state.json` under `key`. Lunebar reads the file once before the config
-runs, so the signal starts with the saved value and no read waits. Writes are coalesced and saved
-500 ms after the last set (a slider drag is one write), and pending ones are flushed before a
-restart or exit; the file is replaced atomically. Values are JSON: plain objects, arrays, strings,
+`$XDG_STATE_HOME/lunebar/state.json` under `key`. Rust holds the values: it reads the file once at
+startup, so the signal starts with the saved value and no read waits, and a reload hands the
+current values to the new runtime directly. Writes are coalesced and saved 500 ms after the last
+set (a slider drag is one write), and pending ones are flushed before exit; the file is replaced atomically. Values are JSON: plain objects, arrays, strings,
 numbers, booleans and `null`; anything else throws at `set`. The saved value wins over `init`
 until the key is cleared; `init` is used when the key is missing or its saved value doesn't parse.
 Keys are global to the config: two calls with one key return the same signal. Saved keys the config
@@ -360,9 +364,9 @@ into a `bar.state`. The callbacks get the stream last (`on_message(msg, sock)`) 
 generators; `on_line` and `on_message` run under an owner that lasts as long as the connection or
 child. A failure to connect or start is logged once per run of failures.
 
-**Streams are read in Vala.** `Lunebar.LineStream` (and `Lunebar.Child` for processes) reads the
+**Streams are read in Rust.** The line stream host (and the child host for processes) reads the
 input on the main loop, splits it into lines and hands JS each read's complete lines as one batch,
-so a burst of events is one crossing into JS, not one per line. Keeping the reading in Vala also
+so a burst of events is one crossing into JS, not one per line. Keeping the reading in Rust also
 leaves room to filter lines there (a pattern, or a jq program per message) before JS sees them; not
 in v1. Backoff, shared by reconnecting and restarting, doubles from 0.5 s up to 30 s, and starts
 over once a connection or child stayed up for 10 s.
@@ -429,21 +433,21 @@ and `lunebar secret set <name>` stores one in the keyring, reading it from stdin
 
 ## Services in JS
 
-**Vala services** reach config code as `svc.<name>`, each wrapped once, on
-first access, so it looks like a custom service:
+**Rust services** reach config code as `svc.<name>`, each wrapped once per runtime, on first
+access, from the service's field table ([architecture.md](architecture.md#service-base)), so it
+looks like a custom service:
 
-- **Each GObject property is a signal** of the same name, fed by its `notify`: `svc.audio.volume`,
-  `svc.audio.muted`. Writable properties are writable signals (`svc.audio.volume.set(50)` sends the
-  request; the signal moves when the daemon confirms).
-- **A list model is a signal of an array** of live items, rebuilt on `items-changed`. Items are
-  wrapped the same way (their properties are signals), and each GObject keeps one wrapper, so an
-  item's identity is stable across updates and `w.each` keeps its row.
-- **Construct-only properties are plain values** (`item.id`), since they never change.
-- **Structs are frozen plain objects** inside their signal (`svc.system.memory.get().percent`).
-- **Methods are forwarded**; `async` ones return Promises. GObject's own `connect`, `disconnect`,
-  `notify` and friends are hidden; `.gobject` is the raw object for anything the wrapper doesn't
-  cover.
-- **GObject signals are events**: `svc.media.on('seeked', ({ player, position }) => ...)`. The
+- **Each field is a signal** of the same name, fed by the service's pushed changes:
+  `svc.audio.volume`, `svc.audio.muted`. Writable fields are writable signals
+  (`svc.audio.volume.set(50)` sends the request; the signal moves when the daemon confirms).
+- **A list is a signal of an array** of live items, updated by `add`, `update` and `remove`
+  changes. Items are wrapped the same way (their fields are signals), and each `id` keeps one item
+  object, so an item's identity is stable across updates and `w.each` keeps its row.
+- **Fields that never change are plain values** (`item.id`).
+- **Records are frozen plain objects** inside their signal (`svc.system.memory.get().percent`).
+- **Methods are forwarded**; operations whose outcome matters return Promises. There is no raw
+  object underneath to reach for: what the wrapper doesn't cover isn't in the API.
+- **Events**: `svc.media.on('seeked', ({ player, position }) => ...)`. The
   handler belongs to the current owner and keeps the event's feed running while registered; `on`
   returns a function that removes it ([services.md](services.md#lifecycle)). Unknown event names
   throw with a suggestion.

@@ -1,0 +1,123 @@
+// Host functions for I/O: cancel tokens, `pick`, file reads and watches, sockets and processes.
+// Calls that wait take a callback id and a token (0 for none) and answer with `ok` or `err`.
+use std::path::PathBuf;
+use std::rc::{Rc, Weak};
+
+use gtk::gio;
+use gtk::gio::prelude::*;
+
+use super::{Bridge, Handle, add};
+use crate::engine::{Delivery, Host, HostError, Value};
+use crate::host::files::{self, FileWatch};
+use crate::host::streams::{Ended, Stream};
+use crate::host::{pick, pool};
+
+pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
+    // token(): a cancel token for an owner; freeing it cancels the calls that took it.
+    add(host, weak, "token", |b, _| {
+        Ok(b.handles.insert(Handle::Token(gio::Cancellable::new())).into())
+    });
+    // pick(program, json, token, callback): `json` reduced on the pool.
+    add(host, weak, "pick", |b, args| {
+        let (program, json) = (args.string(0)?, args.string(1)?);
+        b.spawn_call(args.u32(3)?, args.u32(2)?, async move {
+            let reduced = pool::run(move || pick::apply(&program, json.as_bytes())).await;
+            reduced.map_err(|_| HostError::failed("pick panicked"))?.map(Value::from)
+        });
+        Ok(Value::Null)
+    });
+    // read_file(path, pick, token, callback): the text, or null when missing.
+    add(host, weak, "read_file", |b, args| {
+        let (path, program) = (PathBuf::from(args.string(0)?), args.opt_string(1)?);
+        b.spawn_call(args.u32(3)?, args.u32(2)?, async move {
+            files::read(path, program).await.map(Value::from)
+        });
+        Ok(Value::Null)
+    });
+    // watch_file(path, callback): `changed` after each save settles.
+    add(host, weak, "watch_file", |b, args| {
+        let (path, callback) = (args.string(0)?, args.u32(1)?);
+        let weak = Rc::downgrade(b);
+        let watch = FileWatch::new(move |_| {
+            if let Some(bridge) = weak.upgrade() {
+                bridge.deliver(Delivery::new(callback, "changed", Value::Null));
+            }
+        });
+        watch.watch([path]);
+        Ok(b.handles.insert(Handle::Watch(watch)).into())
+    });
+    add(host, weak, "socket", connect_socket);
+    add(host, weak, "spawn", spawn_process);
+    // write(stream, text): queued after earlier writes.
+    add(host, weak, "write", |b, args| {
+        let text = args.string(1)?;
+        b.handles
+            .with_stream(args.u32(0)?, |stream| stream.write(&text))
+            .ok_or_else(|| HostError::failed("the stream is closed"))?;
+        Ok(Value::Null)
+    });
+}
+
+// socket(path, token, callback): `open` with the stream's id, or `err`; then `lines` and `ended`
+// on the same callback.
+fn connect_socket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+    let (path, token, callback) = (args.string(0)?, args.u32(1)?, args.u32(2)?);
+    let cancel = b.handles.cancellable(token);
+    let weak = Rc::downgrade(b);
+    let id = b.handles.reserve();
+    b.spawn_call(callback, 0, async move {
+        let (on_lines, on_end) = stream_events(&weak, callback, id);
+        let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
+        // Its owner may have gone as the connection came up; dropping the stream closes it.
+        let bridge =
+            weak.upgrade().filter(|_| !cancel.is_cancelled()).ok_or_else(HostError::cancelled)?;
+        bridge.handles.put(id, Handle::Stream(stream));
+        Ok(Value::object([("open", Value::from(id))]))
+    });
+    Ok(Value::Null)
+}
+
+// spawn(argv, env, callback): the stream's id at once; `lines` and `ended` follow on the callback.
+fn spawn_process(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+    let argv = args.strings(0)?;
+    // GLib asserts on an empty argv.
+    if argv.is_empty() {
+        return Err(HostError::invalid("spawn: argv is empty"));
+    }
+    let Value::Object(fields) = args.get(1) else {
+        return Err(HostError::invalid("spawn: env is an object"));
+    };
+    let env: Vec<(String, String)> =
+        fields.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let callback = args.u32(2)?;
+    let id = b.handles.reserve();
+    let (on_lines, on_end) = stream_events(&Rc::downgrade(b), callback, id);
+    let stream = Stream::spawn(&argv, &env, on_lines, on_end)?;
+    b.handles.put(id, Handle::Stream(stream));
+    Ok(id.into())
+}
+
+// A stream's lines and end as deliveries; the end also forgets its handle.
+fn stream_events(
+    weak: &Weak<Bridge>,
+    callback: u32,
+    id: u32,
+) -> (impl FnMut(String) + 'static, impl FnOnce(Ended) + 'static) {
+    let (lines_to, end_to) = (weak.clone(), weak.clone());
+    let on_lines = move |text: String| {
+        if let Some(bridge) = lines_to.upgrade() {
+            bridge.deliver(Delivery::new(callback, "lines", text));
+        }
+    };
+    let on_end = move |ended: Ended| {
+        if let Some(bridge) = end_to.upgrade() {
+            // Dropped later: the stream is still running the future that called this.
+            let handle = bridge.handles.forget(id);
+            gtk::glib::idle_add_local_once(move || drop(handle));
+            let payload =
+                Value::object([("error", ended.error.into()), ("status", ended.status.into())]);
+            bridge.deliver(Delivery::new(callback, "ended", payload));
+        }
+    };
+    (on_lines, on_end)
+}

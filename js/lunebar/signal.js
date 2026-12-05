@@ -12,6 +12,10 @@ import { computed, getActiveSub, setActiveSub, signal } from './vendor/alien-sig
 /** @type {object | null} the derive or effect running now, where setting signals is an error */
 let observer = null;
 
+/**
+ * A reactive value (api.md, "Reactivity"): `get()` reads it and subscribes the computation running
+ * now, `peek()` reads it without subscribing. `State`, `Derive` and sources are signals.
+ */
 export class Signal {
     /** @type {any} */
     value = null;

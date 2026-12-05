@@ -2,7 +2,7 @@
 // interval while something reads it. Stopped, it keeps its last value; read again when that value
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
-import GLib from 'gi://GLib';
+import { forget, host, once } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
 import { report } from './report.js';
 import { State } from './signal.js';
@@ -12,9 +12,10 @@ import { seconds } from './time.js';
 
 /** Now, in seconds: wall-clock for aligned polls, which tick on its multiples; else monotonic. */
 function now(/** @type {boolean} */ align) {
-    return (align ? GLib.get_real_time() : GLib.get_monotonic_time()) / 1e6;
+    return (align ? host.real_us() : host.monotonic_us()) / 1e6;
 }
 
+/** The signal `bar.poll` returns: a source re-run every interval while read, with its `error`. */
 export class Poll extends Source {
     /** The last failure, or `null` since the last success. */
     error = new State(null);
@@ -121,17 +122,17 @@ export class Poll extends Source {
  */
 function start_timer(due, precise, fn) {
     let pending = true;
-    const once = () => {
+    const id = once(() => {
         pending = false;
         fn();
-        return GLib.SOURCE_REMOVE;
-    };
-    const id = precise
-        ? GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.ceil(due * 1000) + 1, once)
-        : GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.ceil(due), once);
+    });
+    const handle = precise
+        ? host.timeout(Math.ceil(due * 1000) + 1, id)
+        : host.timeout_seconds(Math.ceil(due), id);
     return () => {
-        if (pending) GLib.source_remove(id);
+        if (pending) host.free(handle);
         pending = false;
+        forget(id);
     };
 }
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Performance budget for the bar as shipped, inside headless Sway:
-#   tools/bench/run.sh tests/perf/budget.sh builddir
+#   tools/bench/run.sh tests/perf/budget.sh target/release
 # Fails when startup, idle memory or idle CPU go over budget. Headless figures run low (no real
 # GPU, nothing on the bar yet), so these are regression tripwires, not R9's targets; tighten or
 # loosen them in the PR that changes what the bar does, with the measurements.
@@ -9,15 +9,15 @@ source "$(dirname "$0")/../smoke/lib.sh"
 build=$1
 
 startup_ms=1500  # launch to the exclusive zone in place
-# Embedding GJS (#89) took the CI runner from 22 to 64 MiB (51 MiB in tools/ci/local.sh).
-pss_kib=$((80 * 1024))
+# The port to QuickJS-ng (#134) took the idle bar from 51 MiB (GJS) to 23 MiB in headless Sway.
+pss_kib=$((40 * 1024))
 cpu_pct=1        # idle, over the sample
 
 first=$(outputs | head -1)
 
 scenario="startup under ${startup_ms} ms"
 t0=$(date +%s%N)
-start "$build/src/lunebar"
+start "$build/lunebar"
 y=0
 while [ "$y" -eq 0 ]; do
     read -r y _ <<<"$(area "$first")"

@@ -1,3 +1,0 @@
-namespace Lunebar {
-    public const string VERSION = "@VERSION@";
-}

@@ -10,6 +10,7 @@ import { define, is_child } from './blueprint.js';
 import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
 import { any, fixed, value } from './props.js';
+import { built_into } from './range.js';
 
 /** @type {import('./props.js').Check} */
 const branch_check = (v) => (is_child(v) ? null : 'a widget, text or a function');
@@ -29,7 +30,7 @@ export const show = define({
     build(bp, mount, range) {
         const { when, child, fallback } = bp.props;
         const choose = (/** @type {unknown} */ v) => (v ? child : fallback);
-        branch(mount, range, when, (v) => Boolean(v), choose, 'w.show');
+        branch(mount, built_into(range), when, (v) => Boolean(v), choose, 'w.show');
     },
 });
 
@@ -43,7 +44,7 @@ export const match = define({
         const cases = /** @type {Record<string, unknown>} */ (bp.props.cases ?? {});
         const choose = (/** @type {unknown} */ v) =>
             Object.hasOwn(cases, String(v)) ? cases[String(v)] : bp.props.fallback;
-        branch(mount, range, bp.props.value, (v) => v, choose, 'w.match');
+        branch(mount, built_into(range), bp.props.value, (v) => v, choose, 'w.match');
     },
 });
 

@@ -1,7 +1,7 @@
 # Install once per clone:
 #   pre-commit install    (installs both the pre-commit and pre-push hooks)
-# pre-commit downloads and pins every tool below. Vala is checked by the build itself: valac runs
-# with --fatal-warnings (meson compile -C builddir).
+# pre-commit downloads and pins every tool below except rustfmt, which comes with the toolchain in
+# rust-toolchain.toml. Rust lint is clippy (`cargo clippy --all-targets -- -D warnings`, CI's build).
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 
@@ -37,33 +37,26 @@ repos:
       - id: biome-check
         additional_dependencies: ["@biomejs/biome@2.6.9"]
 
-  # C and C++ formatting, settings in .clang-format. Lint is clang-tidy, run by `meson test`
-  # (src/meson.build), since it needs the compile database.
-  - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
-    hooks:
-      - id: clang-format
-        types_or: [c, c++]
-        exclude: ^spikes/
-
   - repo: local
     hooks:
-      # Vala style (settings in vala-lint.conf). The container is pinned by digest; it needs docker
-      # or podman. Type errors and warnings come from valac itself (--fatal-warnings).
-      - id: vala-lint
-        name: vala-lint
-        language: docker_image
-        entry: --entrypoint /usr/bin/io.elementary.vala-lint docker.io/valalang/lint@sha256:144a55cf6ff94ca4d58b38aa62990421d170313b3e8ef0ed2b9802644c3c07db
-        args: [-c, vala-lint.conf]
-        files: \.vala$
+      # Rust formatting, settings in rustfmt.toml. Fix with: cargo fmt
+      - id: rustfmt
+        name: cargo fmt
+        language: system
+        entry: cargo fmt --check
+        files: \.rs$
         exclude: ^spikes/
-      # Meson's own formatter, settings in meson.format. Fix with: meson format -c meson.format -i -r .
-      - id: meson-format
-        name: meson format
-        language: python
-        additional_dependencies: ["meson==1.12.1"]
-        entry: meson format -c meson.format -q
-        files: (^|/)meson\.build$
+        pass_filenames: false
+      # The JS layer's and the JS tests' JSDoc types, settings in tsconfig.json (#95): strict, no
+      # emit (QuickJS-ng runs the .js files as they are), no DOM (the bar has no document or
+      # fetch); the globals the layer installs are in types/globals.d.ts.
+      - id: tsc
+        name: tsc (JSDoc types)
+        language: node
+        additional_dependencies: ["typescript@7.0.2"]
+        entry: tsc -p tsconfig.json
+        files: ^(js/|tests/js/|types/|tsconfig\.json$)
+        pass_filenames: false
       - id: no-push-to-main
         name: refuse pushes to main (open a PR instead)
         language: script

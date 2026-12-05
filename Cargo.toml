@@ -1,0 +1,37 @@
+[package]
+name = "lunebar"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A Wayland status bar: GTK4 with embedded JavaScript (QuickJS-ng)"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "lunebar"
+path = "src/main.rs"
+
+[dependencies]
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+glib-unix = "0.22"
+gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+gtk4-layer-shell = { version = "0.9", features = ["v1_3"] }
+jaq-core = "3"
+jaq-json = "2"
+jaq-std = "3"
+log = "0.4"
+rquickjs = { version = "0.15", features = ["loader"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

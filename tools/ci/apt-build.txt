@@ -1,12 +1,7 @@
-# apt packages to build Lunebar and run its unit tests (CI: build, sanitizers; tools/ci/local.sh).
+# apt packages to build Lunebar and run its tests (CI: build, sanitizers; tools/ci/local.sh). Rust
+# comes from rustup, not apt. QuickJS-ng is compiled from source by rquickjs, so it needs a C
+# compiler; GTK and gtk4-layer-shell are linked dynamically.
 gcc
-g++
-meson
-valac
 pkg-config
 libgtk-4-dev
 libgtk4-layer-shell-dev
-libgjs-dev
-libsoup-3.0-dev
-libgirepository-2.0-dev
-libjq-dev

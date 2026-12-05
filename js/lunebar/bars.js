@@ -1,30 +1,47 @@
-// The config's `bars` as the specs Vala places on outputs (config.md, "Bars"): each bar's options
-// as BarSpec properties, and its sections built for every output it lands on.
-import Gtk from 'gi://Gtk?version=4.0';
-import LayerShell from 'gi://Gtk4LayerShell';
-import Lunebar from 'gi://Lunebar';
+// The config's `bars` as plain specs (config.md, "Bars"): each bar's window options, which outputs
+// it goes on, and its sections, built for every output it lands on. The host owns the windows;
+// `BarProvider` answers it: which bars go on the outputs connected now, and their content.
 import { a, ConfigError, is_plain_object } from './config.js';
+import { callback, host } from './host.js';
 import { output_match } from './outputs.js';
-import { Owner } from './owner.js';
+import { Owner, root } from './owner.js';
+import { report } from './report.js';
 import { module_host } from './widgets/group.js';
 import { fill, Mount } from './widgets/mount.js';
 import { Range } from './widgets/range.js';
+import { Widget } from './widgets/widget.js';
 
-const POSITIONS = { top: Lunebar.BarPosition.TOP, bottom: Lunebar.BarPosition.BOTTOM };
-const LAYERS = {
-    background: LayerShell.Layer.BACKGROUND,
-    bottom: LayerShell.Layer.BOTTOM,
-    top: LayerShell.Layer.TOP,
-    overlay: LayerShell.Layer.OVERLAY,
-};
+const POSITIONS = ['top', 'bottom'];
+const LAYERS = ['background', 'bottom', 'top', 'overlay'];
 const SIDES = /** @type {const} */ (['top', 'right', 'bottom', 'left']);
 const SECTIONS = /** @type {const} */ (['left', 'center', 'right']);
+
+/**
+ * A bar's layer-shell window, as the host makes it.
+ *
+ * @typedef {object} WindowOptions
+ * @property {'top' | 'bottom'} position
+ * @property {'background' | 'bottom' | 'top' | 'overlay'} layer
+ * @property {number} height 0 lets the content's natural height (CSS) decide
+ * @property {boolean} exclusive
+ * @property {string} namespace
+ * @property {string[]} classes the window's: `bar`, the bar's name, then its own
+ * @property {{ top: number, right: number, bottom: number, left: number }} margin
+ */
+
+/**
+ * @typedef {WindowOptions & {
+ *   name: string,
+ *   output: import('./outputs.js').OutputMatch,
+ *   sections: unknown[][],
+ * }} BarSpec
+ */
 
 /**
  * One spec per bar, in the config's order. Throws a ConfigError listing every bad value.
  *
  * @param {Record<string, import('./config.js').BarConfig>} bars validated by `validate`
- * @returns {Lunebar.BarSpec[]}
+ * @returns {BarSpec[]}
  */
 export function bar_specs(bars) {
     const errors = new Errors();
@@ -32,12 +49,13 @@ export function bar_specs(bars) {
         errors.check(() => bar_spec(name, options)),
     );
     errors.throw_any();
-    return /** @type {Lunebar.BarSpec[]} */ (specs);
+    return /** @type {BarSpec[]} */ (specs);
 }
 
 /**
  * @param {string} name
  * @param {import('./config.js').BarConfig} options
+ * @returns {BarSpec}
  */
 function bar_spec(name, options) {
     const path = `bars.${name}`;
@@ -45,22 +63,32 @@ function bar_spec(name, options) {
     const sections = SECTIONS.map(
         (side) => errors.check(() => children(options[side], `${path}.${side}`)) ?? [],
     );
-    const spec = Lunebar.BarSpec.new(name, (output) => build_content(name, sections, output));
-    /** @param {string} key @param {() => unknown} value */
-    const set = (key, value) => {
-        const v = errors.check(value);
-        if (v !== undefined) spec[key] = v;
+    const zero = { top: 0, right: 0, bottom: 0, left: 0 };
+    const spec = {
+        name,
+        sections,
+        output: errors.check(() => output_match(options.output, `${path}.output`)) ?? (() => false),
+        position:
+            errors.check(() => one_of(POSITIONS, options.position ?? 'top', `${path}.position`)) ??
+            'top',
+        layer: errors.check(() => one_of(LAYERS, options.layer ?? 'top', `${path}.layer`)) ?? 'top',
+        height: errors.check(() => pixels(options.height ?? 0, `${path}.height`)) ?? 0,
+        exclusive:
+            errors.check(() => boolean(options.exclusive ?? true, `${path}.exclusive`)) ?? true,
+        namespace:
+            errors.check(() => string(options.namespace ?? 'lunebar', `${path}.namespace`)) ??
+            'lunebar',
+        classes: [
+            ...new Set([
+                'bar',
+                name,
+                ...(errors.check(() => classes(options.class, `${path}.class`)) ?? []),
+            ]),
+        ],
+        margin: errors.check(() => margins(options.margin ?? 0, `${path}.margin`)) ?? zero,
     };
-    set('output', () => output_match(options.output, `${path}.output`));
-    set('position', () => pick(POSITIONS, options.position ?? 'top', `${path}.position`));
-    set('layer', () => pick(LAYERS, options.layer ?? 'top', `${path}.layer`));
-    set('height', () => pixels(options.height ?? 0, `${path}.height`));
-    set('exclusive', () => boolean(options.exclusive ?? true, `${path}.exclusive`));
-    set('namespace', () => string(options.namespace ?? 'lunebar', `${path}.namespace`));
-    set('classes', () => classes(options.class, `${path}.class`));
-    errors.check(() => set_margin(spec, options.margin ?? 0, `${path}.margin`));
     errors.throw_any();
-    return spec;
+    return /** @type {BarSpec} */ (spec);
 }
 
 /** ConfigErrors collected, so one pass reports every bad value. */
@@ -91,38 +119,27 @@ class Errors {
 }
 
 /**
- * The bar's widgets for one output, under an owner disposed when the bar goes.
+ * A bar's widgets for one output: a centre box of `box.left`, `.center` and `.right`, under an
+ * owner the caller disposes when the content goes.
  *
- * @param {string} name
- * @param {unknown[][]} sections the children of `left`, `center` and `right`
- * @param {Lunebar.Output} output
+ * @param {BarSpec} spec
+ * @param {import('./outputs.js').Output} output
+ * @returns {{ widget: Widget, owner: Owner }}
  */
-function build_content(name, sections, output) {
+export function build_content(spec, output) {
     const owner = new Owner(null);
-    const mount = new Mount({ output, bar: name, owner });
-    const [left, center, right] = SECTIONS.map((side, i) => section(side, sections[i], mount));
-    const box = new Gtk.CenterBox({ start_widget: left, center_widget: center, end_widget: right });
-    dispose_when_removed(box, owner);
-    return box;
-}
-
-/**
- * Disposes `owner` when `widget`, once placed, leaves its parent: the bar window going unparents
- * it at once, while its `destroy` waits until JS lets go of it.
- *
- * @param {Gtk.Widget} widget
- * @param {Owner} owner
- */
-function dispose_when_removed(widget, owner) {
-    let placed = false;
-    const id = widget.connect('notify::parent', () => {
-        if (widget.get_parent()) {
-            placed = true;
-        } else if (placed) {
-            widget.disconnect(id);
-            owner.dispose();
-        }
+    const mount = new Mount({ output, bar: spec.name, owner });
+    const widget = owner.run(() => {
+        const [start, center, end] = SECTIONS.map((side, i) =>
+            section(side, spec.sections[i], mount),
+        );
+        return new Widget('center_box', {
+            start_widget: start,
+            center_widget: center,
+            end_widget: end,
+        });
     });
+    return { widget, owner };
 }
 
 /**
@@ -134,9 +151,93 @@ function dispose_when_removed(widget, owner) {
  * @param {Mount} mount
  */
 function section(side, children, mount) {
-    const box = new Gtk.Box({ css_classes: [side] });
+    const box = new Widget('box');
+    box.add_class(side);
     fill(new Range(module_host(box)), children, mount);
     return box;
+}
+
+/**
+ * Answers the host for one runtime's bars: on `outputs` it says which bars go where
+ * (`host.set_bars`), on `build` it builds a placement's content and hands it over
+ * (`host.set_content`), on `unbuild` it disposes that content's owner.
+ */
+export class BarProvider {
+    /** @type {Map<string, Owner>} content owners by placement key */
+    #built = new Map();
+
+    /** @param {BarSpec[]} specs */
+    constructor(specs) {
+        this.specs = specs;
+        this.callback = callback((kind, payload) => root.run(() => this.#event(kind, payload)));
+    }
+
+    /** Hands the bars to the host, which asks for placements from now on. */
+    start() {
+        host.place_bars(this.callback);
+    }
+
+    /**
+     * @param {string} kind
+     * @param {any} payload
+     */
+    #event(kind, payload) {
+        try {
+            if (kind === 'outputs') host.set_bars(this.placements(payload));
+            else if (kind === 'build') this.#build(payload.key, payload.bar, payload.output);
+            else if (kind === 'unbuild') this.#unbuild(payload.key);
+        } catch (e) {
+            report(e, `the bars (${kind})`);
+        }
+    }
+
+    /**
+     * The bars for `outputs`: one per output and matching spec, keyed `name@connector`.
+     *
+     * @param {import('./outputs.js').Output[]} outputs
+     */
+    placements(outputs) {
+        return outputs.flatMap((output) =>
+            this.specs
+                .filter((spec) => spec.output(output))
+                .map(
+                    ({ name, position, layer, height, exclusive, namespace, classes, margin }) => ({
+                        key: `${name}@${output.connector}`,
+                        output: output.connector,
+                        window: {
+                            name,
+                            position,
+                            layer,
+                            height,
+                            exclusive,
+                            namespace,
+                            classes,
+                            margin,
+                        },
+                    }),
+                ),
+        );
+    }
+
+    /**
+     * @param {string} key the placement
+     * @param {string} bar the bar's name
+     * @param {import('./outputs.js').Output} output
+     */
+    #build(key, bar, output) {
+        const spec = this.specs.find((s) => s.name === bar);
+        if (!spec) return;
+        this.#unbuild(key);
+        const { widget, owner } = build_content(spec, output);
+        this.#built.set(key, owner);
+        host.set_content(key, widget.id);
+    }
+
+    /** @param {string} key */
+    #unbuild(key) {
+        this.#built.get(key)?.dispose();
+        this.#built.delete(key);
+    }
 }
 
 /**
@@ -151,27 +252,26 @@ function children(value, path) {
 }
 
 /**
- * @template T
- * @param {Record<string, T>} choices
+ * @param {string[]} choices
  * @param {unknown} value
  * @param {string} path
- * @returns {T}
+ * @returns {any}
  */
-function pick(choices, value, path) {
-    if (typeof value === 'string' && Object.hasOwn(choices, value)) return choices[value];
-    const names = Object.keys(choices).map((c) => `'${c}'`);
-    throw new ConfigError(`${path}: expected ${names.join(', ')}, got ${show(value)}`);
+function one_of(choices, value, path) {
+    if (typeof value === 'string' && choices.includes(value)) return value;
+    throw new ConfigError(
+        `${path}: expected ${choices.map((c) => `'${c}'`).join(', ')}, got ${show(value)}`,
+    );
 }
 
 /**
- * @param {Lunebar.BarSpec} spec
  * @param {unknown} margin a number, or `{ top, right, bottom, left }`
  * @param {string} path
  */
-function set_margin(spec, margin, path) {
+function margins(margin, path) {
     if (typeof margin === 'number') {
-        for (const side of SIDES) spec[`margin_${side}`] = pixels(margin, path);
-        return;
+        const px = pixels(margin, path);
+        return { top: px, right: px, bottom: px, left: px };
     }
     if (!is_plain_object(margin)) {
         throw new ConfigError(
@@ -182,12 +282,15 @@ function set_margin(spec, margin, path) {
         if (!SIDES.includes(/** @type {any} */ (key)))
             throw new ConfigError(`${path}.${key}: not a side`);
     }
-    for (const side of SIDES) spec[`margin_${side}`] = pixels(margin[side] ?? 0, `${path}.${side}`);
+    const side = (/** @type {(typeof SIDES)[number]} */ s) =>
+        pixels(margin[s] ?? 0, `${path}.${s}`);
+    return { top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left') };
 }
 
 /**
  * @param {unknown} value
  * @param {string} path
+ * @returns {string[]}
  */
 function classes(value, path) {
     if (value === undefined) return [];
@@ -196,26 +299,42 @@ function classes(value, path) {
     throw new ConfigError(`${path}: expected a string or a list of strings, got ${a(value)}`);
 }
 
-/** @param {unknown} value @param {string} path */
+/**
+ * @param {unknown} value
+ * @param {string} path
+ * @returns {number}
+ */
 function pixels(value, path) {
     if (Number.isInteger(value) && /** @type {number} */ (value) >= 0)
         return /** @type {number} */ (value);
     throw new ConfigError(`${path}: expected a whole number of pixels, got ${show(value)}`);
 }
 
-/** @param {unknown} value @param {string} path */
+/**
+ * @param {unknown} value
+ * @param {string} path
+ * @returns {boolean}
+ */
 function boolean(value, path) {
     if (typeof value === 'boolean') return value;
     throw new ConfigError(`${path}: expected true or false, got ${show(value)}`);
 }
 
-/** @param {unknown} value @param {string} path */
+/**
+ * @param {unknown} value
+ * @param {string} path
+ * @returns {string}
+ */
 function string(value, path) {
     if (typeof value === 'string' && value !== '') return value;
     throw new ConfigError(`${path}: expected a name, got ${show(value)}`);
 }
 
-/** A value as messages show it: strings quoted, numbers as they are, others by kind. */
+/**
+ * A value as messages show it: strings quoted, numbers as they are, others by kind.
+ *
+ * @param {unknown} value
+ */
 function show(value) {
     if (typeof value === 'string') return `'${value}'`;
     if (typeof value === 'number' || typeof value === 'boolean') return String(value);

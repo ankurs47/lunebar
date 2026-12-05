@@ -1,100 +1,137 @@
-# Language: Vala core, JavaScript (GJS) config
+# Language: Rust core, JavaScript (QuickJS-ng) config
 
-**Decision:** the bar is written in **Vala**, and configs, custom widgets and custom services are
-written in **JavaScript, run by GJS** (GNOME's SpiderMonkey-based runtime). Built-in services are
-Vala; built-in widgets are JavaScript, written against the same API as custom ones.
+**Decision (#134):** the bar is written in **Rust** (gtk4-rs, gtk4-layer-shell), and configs, custom
+widgets and custom services are written in **JavaScript, run by QuickJS-ng** through `rquickjs`.
+Built-in services are Rust; built-in widgets are JavaScript, written against the same API as custom
+ones. This replaces the first stack, Vala + GJS ([below](#the-first-stack-vala--gjs)).
 
 ## Why
 
 - **The audience is the author.** Lunebar is built for one user first, so the deciding factors are
   how quickly they can build and fix it and how pleasant the config is to write. The author writes
-  JavaScript daily (alongside Java, Python, Go and C++).
-- **GTK's own stack.** Vala is GNOME's language: GTK4, GIO, libsoup and gtk4-layer-shell ship Vala
-  bindings, D-Bus interfaces become typed proxies from a declaration, and everything is async with
-  `yield` on GTK's main loop. One event loop, no channels between threads.
-- **Free bindings.** Vala generates GObject introspection data for Lunebar's own API, so GJS sees
-  every service and widget class with no hand-written binding layer. The same data feeds
-  TypeScript definitions (ts-for-gir), so config authors can get completion and type checking.
-- **Fast enough by a wide margin.** GJS's JIT makes it the fastest script engine measured, and the
-  whole bar fits easily in R9's 60–150 MB (below).
-- **One executable.** Built-in JS, default CSS, the default config and the API's introspection
-  data are embedded as GResources, so a release is one binary plus system libraries.
+  JavaScript daily, and the config stays JavaScript whatever the core is written in.
+- **Memory.** An idle bar takes 35 MB PSS against 55 MB for the Vala + GJS bar, measured like for
+  like in headless Sway (`spikes/rust-quickjs/README.md`). QuickJS-ng itself is about 2 MB; GTK is
+  now the floor.
+- **In-process reload.** A fresh runtime costs about 1.1 ms to build, load and tear down, and
+  memory levels off over hundreds of rebuilds. So a config change rebuilds the runtime instead of
+  restarting the process, and Rust-side services stay connected across it
+  ([architecture.md](architecture.md#reload-and-errors)). GJS can't do this (below).
+- **One binary, few runtime dependencies.** No `gjs`, `mozjs`, `libsoup` or `json-glib`: QuickJS-ng
+  is compiled in from C source by `rquickjs` (MIT). The spike's binary is 1.8 MB. GTK4, GLib and
+  gtk4-layer-shell stay dynamically linked, as they must.
+- **The compiler checks the threading rules.** JS-visible state is `!Send` (`Rc`, GTK objects), and
+  work handed to the thread pool must be `Send + 'static`, so "only the main thread touches what JS
+  can see" ([architecture.md](architecture.md#threads-and-avoiding-deadlock)) is a type error to
+  break, not a convention.
+- **Fast enough for a bar.** QuickJS-ng has no JIT and loses on tight loops, but a bar's work is
+  small: a signal update through an effect to `Label.set_text` takes 3.7 µs (GJS: 1.4 µs), a JS to
+  Rust call 102–125 ns, a Home Assistant event 65 µs (`docs/research/js-engine-benchmarks.md`).
+
+**Costs**, accepted:
+
+- **Hand-written bindings.** No GObject introspection: every `w.*` primitive and `bar.*` utility is
+  a Rust host function plus its JS wrapper. The bridge keeps each binding short
+  ([architecture.md](architecture.md#the-bridge)).
+- **No ts-for-gir.** TypeScript definitions come from the JS layer's JSDoc (`tsc`) and from the
+  services' declared fields, not from a GIR (#95).
+- **The generator rule stays.** QuickJS-ng's promise hooks don't fire around `await`
+  continuations either, so code that waits more than once is still a generator
+  ([api.md](api.md#reactivity)).
+- **Re-entry.** A GTK signal emitted synchronously during a host call can't enter JS while the
+  runtime is borrowed; the bridge queues it and runs it before the host call returns
+  ([architecture.md](architecture.md#the-bridge)).
+- **Slower cold Rust builds** than valac; CI caches `~/.cargo` and `target/`.
 
 ## What was compared
 
-All on one machine; GTK figures in headless Sway (20–25% low on memory compared with a live
-session). Details: `docs/research/notes.md`, "Runtime measurements".
+`docs/research/js-engine-benchmarks.md` has the engines (GJS, V8, JavaScriptCore, QuickJS-ng,
+Boa), measured headless on one machine; `docs/research/notes.md` ("Runtime measurements") has the
+earlier host-language comparison.
 
-| Option | One-clock bar PSS | Script engine | Verdict |
+| Option | PSS | Engine | Verdict |
 | --- | --- | --- | --- |
-| **Vala + GJS** | 25 MB (Vala) / 45 MB (GJS bar) | Fastest measured (`fib(30)` 10 ms); GTK calls 1.4 µs from JS | **Chosen** |
-| Vala/C + PyGObject | 41 MB | Python: quick on dict and JSON work, 10× slower than GJS on logic; GTK calls 1.6 µs | Free bindings too, but slower calls and a GIL to manage |
-| C, C++ with an embedded engine | 25 MB (33 MB with gtkmm) | Depends on the engine; bindings by hand | More binding work, no safety gain |
-| Zig with an embedded engine | 28 MB | Bindings by hand | Zig 0.16's C importer fails on GLib headers; pre-1.0 churn |
-| Go + goja | not measured | goja 45× slower than GJS on `fib(30)` | Pure-Go engines are slow; real ones need cgo |
+| **Rust + QuickJS-ng** | 35 MB idle bar; engine 1.9 MB | Interpreter: `fib(30)` 130 ms, host call 102 ns, 2.3 ms cold start | **Chosen** |
+| Vala + GJS | 55 MB idle bar; engine 23.6 MB | JIT: `fib(30)` 10 ms, GTK call 1.4 µs | The first stack; replaced (below) |
+| Rust + V8 | engine 24.3 MB | JIT, fastest host calls (33 ns) | 48 MB binary, prebuilt static library that distro packaging forbids |
+| Rust + JavaScriptCore | engine 36.9 MB | JIT | Most memory of all; LGPL, so linked dynamically against WebKitGTK |
+| Rust + Boa | engine 13.6 MB | Pure Rust | Slower than QuickJS-ng on every measure (31 µs a signal update), 13 MB binary |
+| Vala/C + PyGObject | 41 MB one-clock bar | Python | Slower calls and a GIL to manage |
+| Zig, C, C++ with an embedded engine | 25–33 MB one-clock bar | Bindings by hand | Bindings by hand without Rust's checks; Zig's C importer fails on GLib headers |
 
-Also rejected: V8 (weight and build complexity), declarative-only configs such as TOML (they cap
-flexibility at what the core anticipated), and a Java host (JVM weight).
+Also rejected: declarative-only configs such as TOML (they cap flexibility at what the core
+anticipated), and a Java host (JVM weight). Iced and other non-GTK toolkits fail R1 and R2
+([README.md](README.md#options-considered)).
+
+## Swappable engine
+
+QuickJS-ng is chosen for its size, not because nothing else could work, so switching engines (V8, a
+newer QuickJS fork) touches one module:
+
+- All engine-specific code (runtime, module loading, the job queue, value conversion, error
+  reports, the interrupt handler) sits behind one Rust trait, `JsEngine`, in `src/engine/`. Nothing
+  else imports `rquickjs`.
+- Host functions are written once against that trait, taking and returning plain values only
+  (integers, floats, strings, booleans, `null`, plain objects and arrays), never engine handles.
+- The bridge holds no engine value but the one `dispatch` function; widgets, handlers and timers
+  are `u32` handles.
+- The JS layer uses standard ES2023 plus the host object: no engine-specific globals or
+  extensions.
+- The JS test suite runs through the trait, so a second engine is checked by running the same
+  tests.
 
 ## Spikes behind the decision
 
-All in `spikes/gjs/`.
+- **Rust + QuickJS-ng** (`spikes/rust-quickjs/`, #133): a layer-shell bar with a clock, the load
+  average and a click counter on every output, on a handle bridge and a small owner tree. Results:
+  35 vs 55 MB PSS; a signal reaching a label through an effect; re-entry handled by the queue;
+  disposing an owner frees every handle on both sides; blocking work on a pool resolving a Promise;
+  a generator task keeping its owner across waits; 1.1 ms per runtime rebuild with memory levelling
+  off; promise hooks don't fire around `await`.
+- **Engine benchmarks** (`docs/research/js-engine-benchmarks.md`): the five engines above on the
+  same scripts, alien-signals included.
 
-- **Embedding GJS, and reload.** A fresh `GjsContext` per reload doesn't work: GJS's GTK overrides
-  register a GObject type, and types can't be unregistered, so a second context can't import GTK.
-  One long-lived context that re-imports the config as a new ES module works (about 6 ms per
-  reload; memory levels off near 150 MB RSS), but anything the old generation created outside
-  tracked APIs keeps running. **Decision: the bar restarts its process when the config changes.**
-  Once settled the config rarely changes, and a restart guarantees clean state.
-- **One executable** (`embed/`). JS modules, CSS and the API's typelib are compiled in as
-  GResources; the binary loads its typelib into GJS's repository from its own resources at
-  startup, and GJS imports `resource:///` modules, relative imports included. Run from an empty
-  directory with no typelib path set: works.
-- **Service shape** (`service-shape/`). A Vala service used from GJS: `async` methods are awaitable
-  (errors become exceptions), `Gio.ListStore` models notify adds and per-item property changes,
-  properties notify individually.
-- **A GJS bug** (`double-return-bug/`). A JS-implemented interface or virtual function returning
-  `float`/`double` reaches C as garbage: `set_ffi_arg()` in `gi/function.cpp` stores floating-point
-  results through an integer `ffi_arg`, unchanged since at least 1.66. Out-parameters and property
-  reads by name work. **Rule: Vala code reads JS-provided objects through properties and `notify`,
-  never interface getters; Lunebar interfaces never return `double`.** An upstream issue is drafted.
-- **Vala's service stack** (`spikes/language-choice/vala-http-dbus/`). libsoup: about 170 µs of
-  client overhead per keep-alive request. D-Bus: 0.14 ms round trips, 0.1 µs cached property reads.
-  json-glib is slow (32 µs for a 1 KB event) but irrelevant at bar rates; yyjson (0.6 µs) is the
-  fast option through a small binding.
+## The first stack: Vala + GJS
+
+Lunebar was first built in Vala with GJS (through #132). What that taught, and why it was replaced:
+
+- **GJS can't reload in process.** A fresh `GjsContext` can't import GTK a second time (GJS's GTK
+  overrides register a GObject type, and types can't be unregistered), and re-importing the config
+  in one context leaves anything the old generation created outside tracked APIs running. So a
+  config change restarted the process (`spikes/gjs/`).
+- **Weight.** GJS with mozjs is about 22 MB, often absent on minimal Hyprland and Niri systems.
+- **A GJS bug at the boundary** (`spikes/gjs/double-return-bug/`): a JS-implemented interface
+  function returning `double` reached C as garbage. The handle bridge has no JS-implemented
+  interfaces, so the rule that came from it is gone.
+- **Introspection was the main gain**: free bindings for every Vala class and ts-for-gir
+  definitions. The port gives that up for the reasons above.
+- **The owner can't cross `await`** in GJS 1.90 either (#90): the generator rule predates the port.
 
 ## Consequences
 
-- **Built-in services are Vala** (D-Bus via GIO, HTTP/WebSocket via libsoup, compositor IPC over
-  GIO sockets, audio via WirePlumber or libpulse). Some sources have no introspection data (the
-  Wayland protocols of the generic backend, libpulse), which is one reason services aren't JS.
-- **Custom services are friendly JavaScript.** Users never touch libsoup, GIO, JSON parsers or
-  GObject: Vala utility classes wrap the libraries, and a thin JS layer embedded in the binary turns
-  them into the `bar.*` API. A custom service is a plain JS object of reactive signals made with
-  `bar.service`, and Vala services are wrapped into the same shape. A Home Assistant WebSocket
-  service written straight against libsoup (`spikes/gjs/ha-js/`) proves the plumbing; details in
-  [services.md](services.md).
-- **Reload is a process restart.** Owner-style cleanup is still needed for dropdowns, whose content
-  is built on open and disposed on close.
-- **No script sandbox.** The config is the user's own code with full access to GObject
-  introspection; there is no instruction budget. Keeping the main loop responsive is a convention
-  (async APIs only), backed by a watchdog.
-- **Dependencies:** GTK4, gtk4-layer-shell, libsoup 3, GJS (with mozjs, about 22 MB; present on
-  GNOME desktops, often absent on minimal Hyprland/Niri systems, so packages declare it).
-- **Tooling:** Meson, valac, vala-language-server, and a JS/TS linter and formatter.
+- **Built-in services are Rust** (D-Bus, compositor IPC and files through `gio` on GLib's main
+  loop; audio through libpulse or WirePlumber). Some sources can't be reached from JS at all (the
+  Wayland protocols of the generic backend, libpulse), which is one reason services aren't JS
+  ([services.md](services.md#why-built-in-services-are-rust)).
+- **Config code reaches the system only through Lunebar's API.** There is no `gi://`: GTK, GLib and
+  Gio aren't visible to JS. Custom services use `bar.http`, `bar.dbus`, `bar.process` and the rest
+  ([api.md](api.md)); widgets are built from `w.*`.
+- **Reload is in process**, with the previous runtime kept on a bad config.
+- **No script sandbox.** The config is the user's own code; the API is the only way out of the
+  engine. Keeping the main loop responsive is a convention (async APIs only), backed by a watchdog,
+  which can now interrupt runaway JS ([diagnostics.md](diagnostics.md#slow-callbacks-and-the-watchdog)).
+- **Dependencies:** GTK4, gtk4-layer-shell, GLib; everything else compiled in.
+- **Tooling:** cargo, rustfmt, clippy (warnings fail the build), rust-analyzer; Biome for JS.
 
 ## Open questions
 
-Settled in #13 (config schema and JS API):
+Settled in #13 (config schema and JS API), unchanged by the port:
 
 - Configs are JavaScript, with no TypeScript in v1; type checking comes from generated definitions
-  (ts-for-gir for the Vala side, `tsc` declarations for the JS layer), written into the config
-  folder by `lunebar init` ([config.md](config.md#javascript-not-typescript-editor-support)).
+  written into the config folder by `lunebar init` ([config.md](config.md#javascript-not-typescript-editor-support)).
 - The utility API's names and shapes ([api.md](api.md)).
-- The widget API's JS form: `w.*` returns blueprints built per mount, and Vala services are wrapped
+- The widget API's JS form: `w.*` returns blueprints built per mount, and Rust services are wrapped
   as signals ([api.md](api.md#widget-syntax), [api.md](api.md#services-in-js)).
-
-- Code that waits more than once is a generator (#90): GJS can't keep an owner across `await`, so
-  callbacks `yield` and Lunebar resumes them with the owner set ([api.md](api.md#reactivity)).
+- Code that waits more than once is a generator (#90).
 
 The JS linter and formatter is Biome (`biome.json`).

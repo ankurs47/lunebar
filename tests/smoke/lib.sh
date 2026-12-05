@@ -77,8 +77,12 @@ alive() {
     fail "the bar exited with status $status ($scenario)"
 }
 
+# Fails on a warning or error from Lunebar's core or a library (GTK, GLib): lines are
+# `10:42:07.381 W source ...`. The config's own errors are what some scenarios test for.
 quiet() {
-    if grep -E -- '-(CRITICAL|WARNING) \*\*' "$log"; then fail "the bar logged warnings ($scenario)"; fi
+    if grep -E '^[0-9:.]+ [WE] ' "$log" | grep -Ev '^[0-9:.]+ [WE] config '; then
+        fail "the bar logged warnings ($scenario)"
+    fi
 }
 
 ok() {

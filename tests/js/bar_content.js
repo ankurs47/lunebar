@@ -1,120 +1,113 @@
 // A bar's content built per output (#122): sections in a centre box, `.module` on their children,
 // components given the mount's context, and everything owned until the content goes. Needs a
-// display, so it skips (exit 77) without one; CI runs it in headless Sway (suite `gtk`).
-import Gtk from 'gi://Gtk?version=4.0';
-import Lunebar from 'gi://Lunebar';
-import { bar_specs } from 'resource:///dev/lunebar/js/lunebar/bars.js';
+// display, so it skips (exit 77) without one; run it in headless Sway.
+import { bar_specs, build_content } from 'lunebar:/lunebar/bars.js';
+import { host } from 'lunebar:/lunebar/host.js';
 import { on_cleanup, state, w } from 'lunebar';
-import System from 'system';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test } from './harness.js';
 
-if (!Gtk.init_check()) System.exit(77);
+needs_display();
 
-const output = new Lunebar.Output({ connector: 'DP-1' });
+const output = { connector: 'DP-1', make: '', model: '', description: '' };
 
-/** @param {Gtk.Widget} widget */
-function children(widget) {
-    const out = [];
-    for (let c = widget.get_first_child(); c; c = c.get_next_sibling()) out.push(c);
-    return out;
-}
+/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
 
-/** @param {Gtk.Widget} widget */
-function text(widget) {
-    return /** @type {Gtk.Label} */ (widget).get_text();
-}
-
-/** @param {object} options one bar's config */
+/**
+ * One bar's content for `output`, as a tree: the centre box's start, center and end children.
+ *
+ * @param {import('lunebar:/lunebar/config.js').BarConfig} options one bar's config
+ */
 function build(options) {
     const [spec] = bar_specs({ main: options });
-    return /** @type {Gtk.CenterBox} */ (spec.build(output));
+    const { widget } = build_content(spec, output);
+    return () => /** @type {Tree} */ (host.inspect(widget.id));
 }
 
+/** @param {Tree} t */
+const has = (t, /** @type {string} */ c) => t.classes.includes(c);
+
 test('sections are the centre box’s boxes, their children modules', () => {
-    const box = build({ left: ['a', w.label('b')], center: ['c'] });
-    const [left, center, right] = [box.start_widget, box.center_widget, box.end_widget];
+    const content = build({ left: ['a', w.label('b')], center: ['c'] });
+    const [left, center, right] = content().children;
+    // `horizontal` is GTK's own orientation class.
+    const own = (/** @type {Tree} */ s) => s.classes.filter((c) => c !== 'horizontal');
+    assert_eq([left, center, right].map(own), [['left'], ['center'], ['right']]);
+    assert_eq(left.children.map((c) => c.text).join(), 'a,b');
     assert_eq(
-        JSON.stringify([left, center, right].map((s) => s.get_css_classes())),
-        '[["left"],["center"],["right"]]',
-    );
-    assert_eq(children(left).map(text).join(), 'a,b');
-    assert_eq(
-        children(left).every((c) => c.has_css_class('module')),
+        left.children.every((c) => has(c, 'module')),
         true,
     );
-    assert_eq(children(right).length, 0);
+    assert_eq(right.children.length, 0);
 });
 
 test('components get the output and the bar’s name', () => {
-    const box = build({ center: [({ output, bar }) => `${bar} on ${output.connector}`] });
-    assert_eq(text(children(box.center_widget)[0]), 'main on DP-1');
+    const content = build({ center: [({ output, bar }) => `${bar} on ${output.connector}`] });
+    assert_eq(content().children[1].children[0].text, 'main on DP-1');
 });
 
 test('dynamic children become modules when they appear', async () => {
     const shown = state(false);
-    const box = build({ right: [w.show(shown, 'late')] });
-    assert_eq(children(box.end_widget).length, 0);
+    const content = build({ right: [w.show(shown, 'late')] });
+    assert_eq(content().children[2].children.length, 0);
     shown.set(true);
     await settle();
-    const [late] = children(box.end_widget);
-    assert_eq(text(late), 'late');
-    assert_eq(late.has_css_class('module'), true);
+    const [late] = content().children[2].children;
+    assert_eq(late.text, 'late');
+    assert_eq(has(late, 'module'), true);
 });
 
 test('a group’s children are modules, and the group isn’t', () => {
-    const box = build({ left: [w.group(['a', w.label('b')], { spacing: 6, class: 'pill' }), 'c'] });
-    const [group, c] = children(box.start_widget);
-    assert_eq(group.has_css_class('group'), true);
-    assert_eq(group.has_css_class('pill'), true);
-    assert_eq(group.has_css_class('module'), false);
-    assert_eq(/** @type {Gtk.Box} */ (group).get_spacing(), 6);
-    assert_eq(children(group).map(text).join(), 'a,b');
+    const content = build({
+        left: [w.group(['a', w.label('b')], { spacing: 6, class: 'pill' }), 'c'],
+    });
+    const [group, c] = content().children[0].children;
+    assert_eq([has(group, 'group'), has(group, 'pill'), has(group, 'module')], [true, true, false]);
+    assert_eq(group.children.map((x) => x.text).join(), 'a,b');
     assert_eq(
-        children(group).every((x) => x.has_css_class('module')),
+        group.children.every((x) => has(x, 'module')),
         true,
     );
-    assert_eq(c.has_css_class('module'), true);
+    assert_eq(has(c, 'module'), true);
 });
 
 test('a group hides while none of its children is visible', async () => {
     const a = state(true);
     const b = state(false);
     const items = state(['x']);
-    const box = build({
+    const content = build({
         left: [
             w.group([w.label('a', { visible: a }), w.label('b', { visible: b })]),
-            w.group([w.each(items, (i) => w.label(i))]),
+            w.group([w.each(items, (/** @type {string} */ i) => w.label(i))]),
         ],
     });
-    const [group, listed] = children(box.start_widget);
-    assert_eq(group.get_visible(), true);
+    const groups = () => content().children[0].children;
+    assert_eq(groups()[0].visible, true);
     a.set(false);
     await settle();
-    assert_eq(group.get_visible(), false);
+    assert_eq(groups()[0].visible, false);
     b.set(true);
     await settle();
-    assert_eq(group.get_visible(), true);
-
-    assert_eq(listed.get_visible(), true);
+    assert_eq(groups()[0].visible, true);
+    assert_eq(groups()[1].visible, true);
     items.set([]);
     await settle();
-    assert_eq(listed.get_visible(), false);
+    assert_eq(groups()[1].visible, false);
     items.set(['y']);
     await settle();
-    assert_eq(listed.get_visible(), true);
+    assert_eq(groups()[1].visible, true);
 });
 
 test('a group’s visible prop hides it whatever its children', async () => {
     const wanted = state(false);
-    const box = build({ left: [w.group(['a'], { visible: wanted })] });
-    const [group] = children(box.start_widget);
-    assert_eq(group.get_visible(), false);
+    const content = build({ left: [w.group(['a'], { visible: wanted })] });
+    assert_eq(content().children[0].children[0].visible, false);
     wanted.set(true);
     await settle();
-    assert_eq(group.get_visible(), true);
+    assert_eq(content().children[0].children[0].visible, true);
 });
 
-test('each output gets its own widgets, freed with the content', async () => {
+test('each output gets its own widgets, freed with its content', () => {
+    let cleaned = 0;
     const [spec] = bar_specs({
         main: {
             center: [
@@ -125,21 +118,15 @@ test('each output gets its own widgets, freed with the content', async () => {
             ],
         },
     });
-    let cleaned = 0;
-    const a = /** @type {Gtk.CenterBox} */ (spec.build(output));
-    const b = /** @type {Gtk.CenterBox} */ (spec.build(new Lunebar.Output({ connector: 'DP-2' })));
-    assert_eq(a.center_widget === b.center_widget, false);
-    // A discarded bar window, which no JS holds, is disposed and unparents its child; these windows
-    // are held here, so the test unparents directly.
-    const first = new Gtk.Window({ child: a });
-    const second = new Gtk.Window({ child: b });
-    first.set_child(null);
-    await settle();
-    assert_eq(cleaned, 1, 'the removed bar’s owner only');
-    second.set_child(null);
+    const before = host.handle_counts().widgets ?? 0;
+    const a = build_content(spec, output);
+    const b = build_content(spec, { ...output, connector: 'DP-2' });
+    assert_eq(a.widget.id === b.widget.id, false);
+    a.owner.dispose();
+    assert_eq(cleaned, 1, 'the removed content’s owner only');
+    b.owner.dispose();
     assert_eq(cleaned, 2);
-    first.destroy();
-    second.destroy();
+    assert_eq(host.handle_counts().widgets ?? 0, before, 'every widget handle freed');
 });
 
 await run();

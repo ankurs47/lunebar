@@ -20,7 +20,7 @@ export class AbortError extends Error {
  *
  * @param {import('./owner.js').Owner} owner
  * @param {string} what for the log: `'an effect'`
- * @param {(...args: any[]) => any} fn
+ * @param {Function} fn config code's function, as it gave it
  * @param {...any} args
  */
 export function call(owner, what, fn, ...args) {

@@ -1,43 +1,63 @@
 // Reactive engine benchmark (#127): memory per signal and per derive, and update throughput.
-// Run: builddir/src/lunebar --test tools/bench/signals.js
-import GLib from 'gi://GLib';
-import { flush } from 'resource:///dev/lunebar/js/lunebar/effect.js';
-import { derive, effect, state } from 'resource:///dev/lunebar/js/lunebar/index.js';
-import { Owner, root } from 'resource:///dev/lunebar/js/lunebar/owner.js';
-import System from 'system';
+// Run: target/release/lunebar --test tools/bench/signals.js
+import { flush } from 'lunebar:/lunebar/effect.js';
+import { host } from 'lunebar:/lunebar/host.js';
+import { derive, effect, state } from 'lunebar:/lunebar/index.js';
+import { Owner, root } from 'lunebar:/lunebar/owner.js';
 
 const N = 100_000;
 
-function rss_bytes() {
-    const [, bytes] = GLib.file_get_contents('/proc/self/statm');
-    const pages = Number(new TextDecoder().decode(bytes).split(' ')[1]);
+/** The process's resident size in bytes, after a collection. */
+function heap_bytes() {
+    host.gc();
+    const pages = Number(String(host.read_text('/proc/self/statm')).split(' ')[1]);
     return pages * 4096;
 }
 
-/** Bytes per item that `make(i)` keeps alive, over N items. */
+/**
+ * Bytes per item that `make(i)` keeps alive, over N items.
+ *
+ * @param {(i: number) => unknown} make
+ */
 function bytes_per(make) {
-    System.gc();
-    const before = rss_bytes();
+    const before = heap_bytes();
     const kept = [];
     for (let i = 0; i < N; i++) kept.push(make(i));
-    System.gc();
-    const per = (rss_bytes() - before) / N;
+    const per = (heap_bytes() - before) / N;
     kept.length = 0;
     return Math.round(per);
 }
 
-/** Milliseconds per round of `step`, best of 5 runs of `rounds`. */
+// Each run stops after this long, so a measurement stays well inside the 5 s a JS entry may take.
+const RUN_BUDGET_US = 400_000;
+
+/**
+ * Milliseconds per round of `step`, best of 5 runs of at most `rounds` (or the run budget).
+ *
+ * @param {number} rounds
+ * @param {(i: number) => void} step
+ */
 function ms_per(rounds, step) {
     let best = Infinity;
     for (let run = 0; run < 5; run++) {
-        const t = GLib.get_monotonic_time();
-        for (let i = 0; i < rounds; i++) step(i);
-        best = Math.min(best, (GLib.get_monotonic_time() - t) / 1000 / rounds);
+        const t = host.monotonic_us();
+        let done = 0;
+        while (done < rounds && host.monotonic_us() - t < RUN_BUDGET_US) step(done++);
+        best = Math.min(best, (host.monotonic_us() - t) / 1000 / done);
     }
     return best.toFixed(3);
 }
 
-/** Runs `fn` under a fresh owner, disposed after. */
+/** Lets the main loop run: each measurement below is an entry of its own. */
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Runs `fn` under a fresh owner, disposed after.
+ *
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
 function owned(fn) {
     const owner = new Owner(root);
     try {
@@ -47,9 +67,11 @@ function owned(fn) {
     }
 }
 
+/** @type {Record<string, unknown>} */
 const results = {};
 
 results.state_bytes = bytes_per((i) => state(i));
+await tick();
 results.derive_unread_bytes = owned(() => {
     const s = state(1);
     return bytes_per(() => {
@@ -58,6 +80,7 @@ results.derive_unread_bytes = owned(() => {
         return d;
     });
 });
+await tick();
 results.derive_watched_bytes = owned(() => {
     const s = state(1);
     return bytes_per(() => {
@@ -67,6 +90,7 @@ results.derive_watched_bytes = owned(() => {
     });
 });
 
+await tick();
 results.fan_1000_ms = owned(() => {
     const s = state(0);
     for (let i = 0; i < 1000; i++) {
@@ -79,10 +103,13 @@ results.fan_1000_ms = owned(() => {
     });
 });
 
-results.chain_1000_ms = owned(() => {
+await tick();
+// 200 deep, not 1000 as under GJS: each level is about six interpreter frames, and 1000 levels
+// overflow QuickJS-ng's stack limit (4 MB, src/engine/quickjs.rs).
+results.chain_200_ms = owned(() => {
     const s = state(0);
     let last = s;
-    for (let i = 0; i < 1000; i++) {
+    for (let i = 0; i < 200; i++) {
         const prev = last;
         last = derive(() => prev.get() + 1);
     }
@@ -94,6 +121,7 @@ results.chain_1000_ms = owned(() => {
     });
 });
 
+await tick();
 results.unread_chain_100_ms = owned(() => {
     const s = state(0);
     let last = s;
@@ -108,4 +136,4 @@ results.unread_chain_100_ms = owned(() => {
     });
 });
 
-print(JSON.stringify(results));
+host.print(JSON.stringify(results), false);

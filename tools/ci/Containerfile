@@ -1,19 +1,17 @@
-# The CI runner, for tools/ci/local.sh: Ubuntu 26.04 with CI's apt packages, a non-root user, and
-# no GPU (none is passed in). Rebuilt by podman when the package lists change.
+# The CI runner, for tools/ci/local.sh: Ubuntu 26.04 with CI's apt packages, rustup, a non-root
+# user, and no GPU (none is passed in). Rebuilt by podman when the package lists change.
 FROM docker.io/library/ubuntu:26.04
 
 COPY apt-build.txt apt-smoke.txt /tmp/
 RUN apt-get update -qq \
     && sed 's/#.*//' /tmp/apt-build.txt /tmp/apt-smoke.txt | xargs \
-        apt-get install -yqq --no-install-recommends git ca-certificates python3-venv \
+        apt-get install -yqq --no-install-recommends git ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
-# CI's PyPI tools (setup-python and pip there), in a venv on PATH. Copied after the apt layer, so a
-# change to the pins doesn't reinstall the apt packages.
-COPY pip-build.txt /tmp/
-RUN python3 -m venv /opt/ci-tools && /opt/ci-tools/bin/pip install -q -r /tmp/pip-build.txt
-ENV PATH=/opt/ci-tools/bin:$PATH
 
 RUN useradd --create-home tester
 USER tester
-ENV XDG_RUNTIME_DIR=/tmp/runtime
+ENV XDG_RUNTIME_DIR=/tmp/runtime PATH=/home/tester/.cargo/bin:$PATH
+# The toolchain in rust-toolchain.toml installs on first use; nightly is for the sanitizers step.
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --quiet --profile minimal --default-toolchain none \
+    && rustup toolchain install --profile minimal nightly
 WORKDIR /home/tester

@@ -13,7 +13,7 @@ import { define } from './blueprint.js';
 import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
 import { callback, fixed, value } from './props.js';
-import { Range } from './range.js';
+import { built_into, Range } from './range.js';
 import { error_at } from './site.js';
 
 /** @type {import('./props.js').Check} */
@@ -30,7 +30,7 @@ export const each = define({
     structure: true,
     props: { items: value(list), key: fixed(key_check), row: fixed(callback) },
     build(bp, mount, range) {
-        const rows = new Rows(bp, mount, range);
+        const rows = new Rows(bp, mount, built_into(range));
         bind_prop(bp, 'items', mount, (items) => rows.update(items));
     },
 });
@@ -114,7 +114,9 @@ class Rows {
      * @param {unknown} item
      */
     key_of(item) {
-        const key = this.bp.props.key ?? 'id';
+        const key = /** @type {string | ((item: unknown) => unknown)} */ (
+            this.bp.props.key ?? 'id'
+        );
         if (typeof key === 'function') return key(item);
         if (item === null || typeof item !== 'object') return item;
         const k = /** @type {Record<string, unknown>} */ (item)[key];

@@ -1,8 +1,7 @@
 // Streams (api.md, "Processes, sockets and files"): bar.process and bar.socket, lines read and split
-// in Vala.
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import { backoff } from 'resource:///dev/lunebar/js/lunebar/streams.js';
+// by the host.
+import { callback, host } from 'lunebar:/lunebar/host.js';
+import { backoff } from 'lunebar:/lunebar/streams.js';
 import { process, socket } from 'lunebar';
 import { assert_eq, run, test, wait } from './harness.js';
 
@@ -61,7 +60,7 @@ test('process: killed with its owner', async () => {
     });
     await until(() => pid > 0);
     p.kill();
-    await until(() => !GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS));
+    await until(() => !host.path_exists(`/proc/${pid}`));
 });
 
 test('process: restart starts it again with backoff', async () => {
@@ -74,60 +73,30 @@ test('backoff doubles up to a cap', () => {
     assert_eq([0, 1, 2, 10].map(backoff), [0.5, 1, 2, 30]);
 });
 
-/** A Unix socket server that records what it's sent and can send lines to its client. */
+/** A Unix socket server (a test host function) that records what it's sent and can send to its client. */
 class Server {
     /** @type {string[]} */
     received = [];
-    /** @type {Gio.SocketConnection | null} */
-    client = null;
-    accepted = 0;
 
     constructor() {
-        this.path = `${GLib.dir_make_tmp('lunebar-socket-XXXXXX')}/s.sock`;
-        this.service = new Gio.SocketService();
-        this.service.add_address(
-            Gio.UnixSocketAddress.new(this.path),
-            Gio.SocketType.STREAM,
-            Gio.SocketProtocol.DEFAULT,
-            null,
+        this.path = `${host.temp_dir()}/s.sock`;
+        this.id = host.serve(
+            this.path,
+            callback((_, line) => this.received.push(line)),
         );
-        this.service.connect('incoming', (_, connection) => {
-            this.accepted++;
-            this.client = connection;
-            this.read(Gio.DataInputStream.new(connection.get_input_stream()));
-            return true;
-        });
-        this.service.start();
-    }
-
-    /** @param {Gio.DataInputStream} input */
-    read(input) {
-        input.read_line_async(GLib.PRIORITY_DEFAULT, null, (_, result) => {
-            try {
-                const [line] = input.read_line_finish_utf8(result);
-                if (line === null) return;
-                this.received.push(line);
-                this.read(input);
-            } catch {
-                // The connection closed.
-            }
-        });
     }
 
     /** @param {string} text */
     send(text) {
-        this.client?.get_output_stream().write_all(new TextEncoder().encode(text), null);
+        host.server_send(this.id, text);
     }
 
     drop() {
-        this.client?.close(null);
-        this.client = null;
+        host.server_drop(this.id);
     }
 
     stop() {
-        this.drop();
-        this.service.stop();
-        this.service.close();
+        host.free(this.id);
     }
 }
 

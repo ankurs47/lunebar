@@ -1,4 +1,0 @@
-# PyPI tools for the build job (CI and tools/ci/local.sh), pinned. clang-tidy comes from here,
-# not apt: Ubuntu's 21 walks every SpiderMonkey header (25 s), 23 skips system headers (3 s), and
-# this keeps CI on the version developers run.
-clang-tidy==23.1.6

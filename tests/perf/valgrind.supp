@@ -1,4 +1,4 @@
-# Valgrind suppressions for tests/perf/valgrind.sh, on top of GLib's, GTK's and GJS's own files.
+# Valgrind suppressions for tests/perf/valgrind.sh, on top of GLib's and GTK's own files.
 # Each entry is memory a library keeps for the life of the process by design.
 
 # Fontconfig's configuration and font cache: freed only by FcFini(), which GTK never calls.
@@ -22,16 +22,41 @@
    ...
 }
 
-# glibc's thread-local storage for a thread SpiderMonkey starts when libgjs loads, before main.
+# The property bindings GtkSettings makes for the display when GTK starts (the icon theme's among
+# them); they live as long as the display, which GTK never closes. "Possibly" lost for the same
+# g_rc_box reason as above.
 {
-   mozjs-startup-thread-tls
+   gtk-settings-display-bindings
    Memcheck:Leak
    match-leak-kinds: possible
    ...
-   fun:allocate_dtv
+   fun:g_object_bind_property*
    ...
-   fun:pthread_create*
+   fun:gtk_settings_create_for_display
    ...
-   fun:*InitWithFailureDiagnostic*
+}
+
+# Pango's table of languages, filled once from the locale at gtk_init and never freed.
+{
+   pango-default-language
+   Memcheck:Leak
+   match-leak-kinds: possible
+   ...
+   fun:pango_language_from_string
+   ...
+   fun:gtk_init*
+   ...
+}
+
+# A colour GtkSettings' style provider makes for a CSS lookup and never frees: GTK 4.20's
+# gtk_settings_style_provider_get_color returns a new value its caller keeps a second reference to.
+{
+   gtk-settings-provider-color
+   Memcheck:Leak
+   match-leak-kinds: definite
+   ...
+   fun:gtk_css_color_value_new_from_rgba
+   ...
+   fun:gtk_settings_style_provider_get_color
    ...
 }

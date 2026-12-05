@@ -1,9 +1,10 @@
 # Lunebar
 
-A Wayland status bar written in Vala with GTK4. You configure it in JavaScript, style it with GTK
-CSS, and write custom widgets and services in JavaScript that run inside the bar.
+A Wayland status bar written in Rust with GTK4. You configure it in JavaScript, style it with GTK
+CSS, and write custom widgets and services in JavaScript that run inside the bar (QuickJS-ng).
 
-> **Status:** design phase. There's no code yet.
+> **Status:** early. Bars per output, the widget primitives, CSS themes and in-process config
+> reload work; the built-in widgets and services come next.
 
 ## Goals
 
@@ -62,19 +63,19 @@ volume/brightness OSD (swayosd).
 One-time setup on Fedora:
 
 ```sh
-sudo dnf install meson vala gtk4-devel gtk4-layer-shell-devel gjs-devel libsoup3-devel pre-commit
+sudo dnf install rustup gcc gtk4-devel gtk4-layer-shell-devel pre-commit
+rustup-init -y              # the toolchain in rust-toolchain.toml installs on first build
 pre-commit install          # pre-commit and pre-push hooks
-meson setup builddir        # once per clone
 ```
 
-Build and test with `meson compile -C builddir && meson test -C builddir`. valac runs with
-`--fatal-warnings`, so warnings fail the build. The hooks run Biome (JS and JSON), shellcheck and
-typos, and refuse pushes to `main`. Work on a branch and open a pull request;
+Build and test with `cargo build && cargo test`; `cargo clippy --all-targets -- -D warnings` is the
+lint CI runs. The hooks run rustfmt, tsc over the JS layer's JSDoc types, Biome (JS and JSON),
+shellcheck and typos, and refuse pushes to `main`. Work on a branch and open a pull request;
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow, labels and milestones.
 
 ## Repository layout
 
-- `src/`: the bar (Vala); `vapi/`: Vala bindings Lunebar writes itself
+- `src/`: the bar (Rust); `js/`: its JavaScript layer, built-in widgets and default config
 - `docs/design/`: the design, one file per topic
 - `docs/research/`: a comparison of Wayland bars, measurements, and per-compositor protocol lists
 - `spikes/`: experiments behind the design decisions

@@ -1,61 +1,64 @@
 # Services
 
 Services are the data and actions behind the standard widgets: audio, network, Bluetooth, battery,
-power, media, compositor, system stats, brightness and tray. Built-in services are Vala objects,
-exposed to JavaScript through GObject introspection; config code sees them as `svc` (exported by
-'lunebar'), and built-in widgets read the same objects. The tables below describe the
-Vala objects; the JS layer presents each property as a reactive signal and each list as a signal
-of an array ([api.md](api.md#services-in-js)). This file is the object
-model: conventions, lifecycle, missing services, what each service exposes, and how custom
-services are written in JS (#12). The stack itself is in [language.md](language.md).
+power, media, compositor, system stats, brightness and tray. Built-in services are Rust objects
+that push plain values to JavaScript through the bridge ([architecture.md](architecture.md#service-base));
+config code sees them as `svc` (exported by 'lunebar'), and built-in widgets read the same
+services. The tables below describe each service's fields; the JS layer presents each field as a
+reactive signal and each list as a signal of an array ([api.md](api.md#services-in-js)). This file
+is the object model: conventions, lifecycle, missing services, what each service exposes, and how
+custom services are written in JS (#12). The stack itself is in [language.md](language.md).
 
-## Why built-in services are Vala
+## Why built-in services are Rust
 
 Built-in widgets are JavaScript, written against the same API as custom ones. The services under
-them are Vala:
+them are Rust:
 
-- **Reach.** Some sources have no introspection data and can't be reached from JS: the Wayland
-  protocols of the generic backend (ext-workspace, foreign-toplevel, idle-inhibit) and libpulse.
-- **Types and a stable surface.** A Vala service is compiled and type-checked, and its
-  introspection data is the API contract JS and the TypeScript definitions are generated from.
-- **The safe direction.** JS reading Vala objects is the well-trodden path through GJS; Vala calling
-  into JS for results is where GJS has rough edges (the `double` bug in [language.md](language.md)).
+- **Reach.** Some sources can't be reached from JS at all: the Wayland protocols of the generic
+  backend (ext-workspace, foreign-toplevel, idle-inhibit) and libpulse.
+- **Types and a stable surface.** A Rust service is compiled and type-checked, and its field table
+  is the contract the JS wrapper and the TypeScript definitions are built from.
+- **They outlive the runtime.** A config reload replaces the JS runtime but not the services, so
+  they stay connected to their daemons across it ([architecture.md](architecture.md#reload-and-errors)).
+- **Cost.** Parsing and filtering daemon traffic in Rust keeps it off the interpreter; JS gets the
+  fields widgets read.
 
 JS can still replace any built-in service with its own ([below](#custom-services-in-javascript)).
 
 ## Conventions
 
-- **State is GObject properties; actions are methods.** `svc.audio.volume` is a property that
-  notifies on change (`notify::volume`), each property separately, so a widget showing the volume
-  isn't woken when the sink's port list changes. Names are `snake_case`. Booleans are plain
+- **State is fields; actions are methods.** `svc.audio.volume` is a field that notifies on change,
+  each field separately, so a widget showing the volume isn't woken when the sink's port list
+  changes. Names are `snake_case`. Booleans are plain
   adjectives (`muted`, `connected`, `focused`), not `is_muted`. Collections are plural nouns.
-- **Setters are writable properties** (in JS, writable signals: `svc.audio.volume.set(50)`). A write
+- **Setters are writable fields** (in JS, writable signals: `svc.audio.volume.set(50)`). A write
   sends the request to the daemon;
-  the property changes, and notifies, when the daemon confirms (the controlled-input rule in
+  the field changes, and notifies, when the daemon confirms (the controlled-input rule in
   [widgets.md](widgets.md)). Writes coalesce: while one is in flight only the newest value waits,
   so dragging a slider over a DDC/CI monitor (about 0.3 s a write) never builds a queue, and a value
-  equal to the current or pending one isn't sent. A failed write is logged and the property stays.
-  (A `set_volume()` method would collide with the setter Vala generates for `volume`.)
-- **No methods named `connect` or `disconnect`.** In JS they would shadow GObject's signal
-  `connect()`/`disconnect()`, so devices use `connect_device()` and links `deactivate()`.
+  equal to the current or pending one isn't sent. A failed write is logged and the field stays.
+  No `set_volume()` methods beside them: one way to write a value.
+- **Method names say what they act on** where a bare verb would be ambiguous: devices use
+  `connect_device()`, links `deactivate()`.
 - **Units.** Levels are percentages from 0 to 100 (numbers, possibly fractional): volume,
   brightness, battery, signal strength, CPU. Durations are seconds, times are Unix seconds, sizes are
   bytes, rates are bytes per second, temperatures are °C.
-- **Unknown values.** Strings and objects are `null` when unknown. GObject number properties can't
-  be null, so an unknown number is `NaN` (JS: `Number.isNaN(v)`); services treat `NaN` as equal to
-  `NaN`, so it doesn't notify repeatedly. Never `0` or `-1` as a stand-in.
+- **Unknown values.** Strings and objects are `null` when unknown. An unknown number is `NaN` (JS:
+  `Number.isNaN(v)`), so a number field always holds a number and arithmetic on it never throws;
+  services treat `NaN` as equal to `NaN`, so it doesn't notify repeatedly. Never `0` or `-1` as a
+  stand-in.
 - **Data, not presentation.** Services don't pick icons from thresholds, colours or formatted
   strings: that's the widget's job, in JS and CSS. The exception is an icon name the source itself
   supplies (BlueZ `Icon`, UPower `icon-name`, an MPRIS or stream's desktop entry), passed through as
   `icon` or `app_id`.
-- **Collections are `Gio.ListModel`s of live item objects** (sinks, devices, players, workspaces).
-  Every item has a construct-only `id`, stable for as long as the thing exists and unique in its
-  list (a Pulse sink name, a Bluetooth address, a D-Bus path, a compositor's workspace id). Adds and
-  removals fire `items-changed`; an item's own changes notify on that item's properties, so a row
-  updates in place. GTK's list widgets can bind a model directly; `w.each` keys rows by `id`. Each
-  service documents its order.
-- **Small records are Vala structs** (boxed types in JS): `memory`, `can`. String lists are string
-  arrays.
+- **Collections are lists of live items** (sinks, devices, players, workspaces). Every item has an
+  `id` that never changes, stable for as long as the thing exists and unique in its list (a Pulse
+  sink name, a Bluetooth address, a D-Bus path, a compositor's workspace id). Adds and removals
+  change the list; an item's own changes notify on that item's fields, so a row updates in place.
+  The JS wrapper keeps one item object per `id`, and `w.each` keys rows by `id`. Each service
+  documents its order.
+- **Small records are plain objects**, frozen, replaced whole when any part changes: `memory`,
+  `can`. String lists are string arrays.
 - **Current and default.** Where one item matters most there is a property for it (`svc.audio.sink`,
   `svc.media.player`, `svc.compositor.focused_window`, `null` when there is none), plus scalar
   shortcuts for its busiest fields (`svc.audio.volume`, `svc.audio.muted`).
@@ -68,10 +71,10 @@ JS can still replace any built-in service with its own ([below](#custom-services
 | --- | --- | --- | --- |
 | Writable properties | `volume`, `muted`, `level`, `profile`, `powered`, `wifi_enabled` | At once | Logged; the property simply doesn't change |
 | Commands confirmed by a property change | `focus_workspace()`, `play_pause()`, `select()` | At once | Logged |
-| Operations whose outcome matters | `connect_device()`, `pair()`, `forget()`, `scan()`, `suspend()` | A Promise (Vala `async`), resolved when the operation finishes | The Promise rejects with an `Error`: `"<service>: <action>: <reason>"` (Vala's `action_failed`, [architecture.md](architecture.md)); with an `AbortError` when its owner goes first |
+| Operations whose outcome matters | `connect_device()`, `pair()`, `forget()`, `scan()`, `suspend()` | A Promise (an async host function), resolved when the operation finishes | The Promise rejects with an `Error`: `"<service>: <action>: <reason>"` (`HostError::action_failed`, [architecture.md](architecture.md#calls-that-end-with-their-owner)); with an `AbortError` when its owner goes first |
 
-Vala `async` methods are made awaitable once, when Lunebar loads its API (`Gio._promisify`), so
-config code just writes `await device.connect_device()`. Calling a method whose compositor
+Async host functions return Promises through the bridge, so config code just writes
+`await device.connect_device()`. Calling a method whose compositor
 capability is missing throws an error naming the capability (`compositor: toggle_overview needs
 caps.overview`); widgets check `bar.caps` first.
 
@@ -84,8 +87,8 @@ names a service's internals.
 - **Feeds.** Each service splits its work into feeds: a D-Bus subscription, a poll, a scan. Every
   field (property, list, and the fields of its items) belongs to one feed. A feed runs while any of
   its fields has a subscriber, and the service connects to its daemon while any of its feeds runs.
-  The service object is a singleton (`Lunebar.Bluetooth.get_default()` behind `svc.bluetooth`) made
-  on first access; an unread service never touches D-Bus or the disk.
+  The service is one Rust object per process (behind `svc.bluetooth`), made on first access and kept
+  across reloads; an unread service never touches D-Bus or the disk.
 - **Subscribers are computations.** Reading a field with `.get()` in a widget property, a
   `bar.derive` or a `bar.effect` subscribes that computation ([api.md](api.md#reactivity)), and
   disposing its owner unsubscribes it. A widget therefore subscribes while it is **built**, not
@@ -94,11 +97,13 @@ names a service's internals.
   keep subscriptions; `w.show`, `w.match`, a closed dropdown and an unplugged output drop them.
   So `w.system` on the bar runs the system service's `totals` feed; its dropdown, while open, also
   runs `details` and whatever its `history` signals come from.
-- **How the wrapper knows.** GObject can't count listeners to a property, but config code never
-  listens to the GObject: it reads the JS signal wrapped around it ([api.md](api.md#services-in-js)),
-  and a signal knows its subscribers. The wrapper keeps a count per feed and calls the Vala
-  service's `acquire(feed)` and `release(feed)`; each Vala service declares which feed every
-  property belongs to. Vala-side consumers (`hide_on_fullscreen`, IPC) acquire the same way.
+- **How the wrapper knows.** Config code never reads the Rust service directly: it reads the JS
+  signal wrapped around each field ([api.md](api.md#services-in-js)), and a signal knows its
+  subscribers. The wrapper keeps a count per feed and calls the service's `acquire(feed)` and
+  `release(feed)`; each service's field table says which feed every field belongs to. Rust-side
+  consumers (`hide_on_fullscreen`, IPC) acquire the same way. A runtime that is shut down on reload
+  releases everything it acquired, so the feeds linger (below) and the next runtime picks them up
+  without a reconnect.
 - **Linger.** A feed stops 10 s after its last subscriber goes, not at once, so reopening a dropdown
   or rebuilding a `w.each` row doesn't restart a scan or reconnect. The service disconnects when its
   last feed stops. Per service: `services: { network: { linger: 30 } }`; `0` stops at once.
@@ -167,8 +172,9 @@ doesn't see earlier ones.
 `seeked` is the only built-in event in v1. Others are added when a widget needs something state
 can't express.
 
-Custom services declare events on a feed ([api.md](api.md#services-in-js)). Vala services expose
-theirs as GObject signals, which the wrapper turns into `on` subscriptions.
+Custom services declare events on a feed ([api.md](api.md#services-in-js)). Rust services declare
+theirs in the field table and push them as deliveries, which the wrapper turns into `on`
+subscriptions.
 
 **Seeing what runs.** `lunebar msg services` ([ipc.md](ipc.md)) lists each started service with its feeds:
 whether each is running or lingering, how many subscribers it has and, with `--verbose`, which
@@ -435,23 +441,23 @@ Item: `id` (bus name and path), `title`, `icon` (themed name or texture, for `w.
 
 The clock is a built-in widget on a timer; weather and GitHub are JS widgets using HTTP, and
 notifications belong to swaync. The bell and the quick-settings Do Not Disturb tile read
-`svc.swaync`, a JS service shipped in the binary rather than a Vala one: `available` (swaync's bus
+`svc.swaync`, a JS service shipped in the binary rather than a Rust one: `available` (swaync's bus
 name is owned), `count`, `dnd` (writable), `toggle_panel()`, fed by `swaync-client
 --subscribe-waybar` and set with `swaync-client -d`. Anything else is a custom service in JS
 (below). Built-in widgets are specified in [builtins.md](builtins.md).
 
 ## Custom services in JavaScript
 
-**Goal: writing a custom service is friendly.** Users never touch libsoup, GIO, JSON parsers or
-GObject. Two layers make that work:
+**Goal: writing a custom service is friendly.** Users never touch sockets, D-Bus wire types or
+JSON parsers. Two layers make that work:
 
-- **Vala utility classes do the plumbing**, exposed through introspection: `Lunebar.Http` (all
-  methods, timeouts, retries, conditional requests, `X-Poll-Interval`), `Lunebar.WebSocket`
-  (reconnect with backoff, keepalive, request/reply matching by an id field), `Lunebar.DBus`
-  (proxies, calls, properties, signals, name watching), `Lunebar.Process`, `Lunebar.Watch` (files)
-  and `Lunebar.Secret`. They delegate to whichever library is chosen (libsoup, GIO, libsecret,
-  yyjson or json-glib) and can switch without changing the JS API. Payloads cross to JS as text and
-  become objects through SpiderMonkey's native `JSON.parse`, so users only ever see objects.
+- **Rust host functions do the plumbing**, through the bridge: HTTP (all methods, timeouts,
+  retries, conditional requests, `X-Poll-Interval`), WebSocket (reconnect with backoff, keepalive,
+  request/reply matching by an id field), D-Bus (proxies, calls, properties, signals, name
+  watching), processes, file watches and secrets. They delegate to whichever library is chosen
+  ([architecture.md](architecture.md), "Dependencies") and can switch without changing the JS API.
+  Payloads cross to JS as text and become objects through the engine's `JSON.parse`, so users only
+  ever see objects.
 - **A thin JS layer, embedded in the binary, is the API users write against:** `bar.http`,
   `bar.ws`, `bar.dbus`, `bar.process`, `bar.watch`, `bar.secret`, `bar.poll`, `bar.all`, plus the
   reactive core (`bar.state`, `bar.derive`, `bar.effect`) and `bar.service`, described in
@@ -460,8 +466,8 @@ GObject. Two layers make that work:
 **A custom service is a plain JS object of reactive signals and async functions**, made with
 `bar.service`, which handles `available`, feeds (work that runs only while its signals are read),
 keyed families (a signal per query or entity) and cleanup, by the same rules as the built-in
-services ([Lifecycle](#lifecycle)). No GObject. Built-in widgets are JS too, and the JS layer wraps the Vala services into the
-same shape (a property and its `notify` become a signal), so widgets read built-in and custom
+services ([Lifecycle](#lifecycle)). Built-in widgets are JS too, and the JS layer wraps the Rust
+services into the same shape (each field becomes a signal), so widgets read built-in and custom
 services alike.
 
 Home Assistant over its WebSocket API, as a user would write it (the API is in
@@ -522,26 +528,26 @@ export default bar.service('home_assistant', ({ available, feed, family }) => {
 });
 ```
 
-The same service written directly against libsoup and GObject is in `spikes/gjs/ha-js/` (about
-200 lines, tested against a mock Home Assistant server: auth, `subscribe_trigger`, `get_states`,
-`call_service`, a dropped connection). It proves the plumbing works from GJS; the Vala utility
-classes and the JS layer are what keep users from writing it that way.
+The same service written directly against libsoup in GJS, under the first stack, is in
+`spikes/gjs/ha-js/` (about 200 lines, tested against a mock Home Assistant server: auth,
+`subscribe_trigger`, `get_states`, `call_service`, a dropped connection). The host functions and
+the JS layer are what keep users from writing it that way.
 
 **Replacing a built-in service.** Built-in widgets take their service as `source`
-(`w.battery({ source: myBattery })`); anything with the same signals works. Where Vala code ever
-reads a JS-provided object, it reads properties by name and listens to `notify`, never interface
-getters, and Lunebar interfaces never return `double`: GJS returns floating-point results from
-JS-implemented interface functions as garbage ([language.md](language.md)).
+(`w.battery({ source: myBattery })`); anything with the same signals works. Rust never calls into
+a JS-provided service: widgets read it in JS.
 
-**Cost.** JS work is cheap at a bar's rates: in GJS a Home Assistant event (parse 1.2 KB, update a
-300-entry map) takes 10.6 µs (`docs/research/notes.md`, "Runtime measurements"). The thing to avoid is per-message work
+**Cost.** JS work is cheap at a bar's rates: in QuickJS-ng a Home Assistant event (parse 1.2 KB,
+update a 300-entry map) takes 65 µs, about 0.13% of a core at 20 events a second
+(`docs/research/js-engine-benchmarks.md`). The thing to avoid is per-message work
 that grows with state, so the rule for push services is to **filter at the source**: subscribe to
 the entities, topics or events the service shows, never the whole stream.
 
-**Sources are code; reductions may be declarative.** A whole source as a spec Vala runs on its own
-(a URL, `jq` to pick fields) is rejected: it's less flexible than code, GJS is fast enough for
-small payloads, and protocols like Home Assistant's need imperative code anyway. Large payloads are
-different: a 4.8 MB JSON response takes 25 ms of main thread to `JSON.parse` (more than a frame),
+**Sources are code; reductions may be declarative.** A whole source as a spec Rust runs on its own
+(a URL, `jq` to pick fields) is rejected: it's less flexible than code, QuickJS-ng is fast enough
+for small payloads, and protocols like Home Assistant's need imperative code anyway. Large payloads
+are different: a 4.8 MB JSON response took 25 ms of main thread to `JSON.parse` in GJS, and
+QuickJS-ng parses several times slower (more than a frame either way),
 and JS usually shows a few fields of it. So I/O calls take an optional `pick`, a jq program run on
 the thread pool that reduces the result before it reaches JS, inside an otherwise ordinary JS
 source ([api.md](api.md#reducing-large-results), #117).

@@ -1,9 +1,9 @@
 #!/bin/bash
 # The bar under Valgrind's memcheck, inside headless Sway, with a config that imports modules:
-#   tools/bench/run.sh tests/perf/valgrind.sh builddir
+#   tools/bench/run.sh tests/perf/valgrind.sh target/debug
 # Lets the config load, quits the bar with SIGTERM (a clean exit), and fails on any leak Valgrind
-# reports (definitely, indirectly or possibly lost) or any memory error, after GLib's, GTK's and
-# GJS's suppressions and tests/perf/valgrind.supp. Slow (a few minutes), so it runs by hand and
+# reports (definitely, indirectly or possibly lost) or any memory error, after GLib's and GTK's
+# suppressions and tests/perf/valgrind.supp. Slow (a few minutes), so it runs by hand and
 # nightly, not on every PR. The full report is in $VALGRIND_LOG (default: a temporary file).
 # shellcheck source=../smoke/lib.sh
 source "$(dirname "$0")/../smoke/lib.sh"
@@ -26,25 +26,23 @@ echo "export const bars = { main: { position: 'top' } };" >"$config/lunebar/bars
 echo "export const extra = new Array(1000).fill('x').join('');" >"$config/lunebar/extra.js"
 
 scenario="no leaks or memory errors under valgrind"
-# JIT code confuses memcheck; gc-friendly makes GLib clear freed memory so stale pointers don't
-# hide leaks.
-XDG_CONFIG_HOME=$config GJS_DISABLE_JIT=1 G_DEBUG=gc-friendly start \
+# gc-friendly makes GLib clear freed memory so stale pointers don't hide leaks.
+XDG_CONFIG_HOME=$config G_DEBUG=gc-friendly start \
     valgrind --tool=memcheck --error-exitcode=99 --num-callers=40 \
     --leak-check=full --show-leak-kinds=definite,indirect,possible \
     --errors-for-leak-kinds=definite,indirect,possible \
     --suppressions=/usr/share/glib-2.0/valgrind/glib.supp \
     --suppressions=/usr/share/gtk-4.0/valgrind/gtk.supp \
-    --suppressions=/usr/share/gjs-1.0/valgrind/gjs.supp \
     --suppressions="$here/valgrind.supp" \
-    --log-file="$report" "$build/src/lunebar"
+    --log-file="$report" "$build/lunebar"
 
-# Under valgrind the config takes tens of seconds to load.
+# Under valgrind the config takes a while to load.
 for _ in $(seq 300); do
-    grep -q 'running file://' "$log" && break
+    grep -q 'running /' "$log" && break
     alive
     sleep 1
 done
-grep -q 'running file://' "$log" || fail "the config didn't load within 300 s ($scenario)"
+grep -q 'running /' "$log" || fail "the config didn't load within 300 s ($scenario)"
 # The config can load before the application has started; its bar reserving space means it has,
 # so SIGTERM reaches the handler rather than killing the bar.
 first=$(outputs | head -1)

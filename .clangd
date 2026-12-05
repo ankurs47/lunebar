@@ -1,3 +1,0 @@
-# clangd (editors): Meson writes the compile database to builddir, not the repo root.
-CompileFlags:
-  CompilationDatabase: builddir

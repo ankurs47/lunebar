@@ -1,5 +1,5 @@
 // Timers and polls (api.md, "Time and polling").
-import { Owner } from 'resource:///dev/lunebar/js/lunebar/owner.js';
+import { Owner } from 'lunebar:/lunebar/owner.js';
 import { after, effect, every, poll, sleep } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
 
@@ -130,6 +130,7 @@ test('refresh runs now; stopping cancels a waiting run', async () => {
 });
 
 test('align ticks on wall-clock multiples', async () => {
+    /** @type {number[]} */
     const times = [];
     const p = poll('50ms', () => times.push(Date.now() % 50), { align: true });
     const stop = effect(() => p.get());

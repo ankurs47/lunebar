@@ -14,8 +14,9 @@ import { call_site, error_at } from './site.js';
  * @property {Record<string, import('./props.js').Prop>} props its options, common ones included
  * @property {string[]} content what the arguments before the options set, in order; `children`
  *   is the children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
- * @property {(bp: Blueprint, mount: import('./mount.js').Mount) => any} build makes its GTK
- *   widget, or for a structure primitive (`w.each`) fills a range
+ * @property {(bp: Blueprint, mount: import('./mount.js').Mount,
+ *   range?: import('./range.js').Range) => any} build makes its GTK widget, or for a structure
+ *   primitive (`w.each`) fills `range`
  * @property {boolean} [structure] it inserts children into its parent instead of being a widget
  */
 
@@ -23,14 +24,15 @@ import { call_site, error_at } from './site.js';
  * A child as given in a children array: a blueprint, text or a signal of it (a label), or a
  * component function.
  *
- * @typedef {Blueprint | string | number | Signal | ((ctx: object) => unknown)} Child
+ * @typedef {Blueprint | string | number | Signal
+ *   | ((ctx: import('./mount.js').Context) => unknown)} Child
  */
 
 export class Blueprint {
     /**
      * @param {Primitive} primitive
      * @param {Record<string, unknown>} props
-     * @param {Child[]} children
+     * @param {readonly Child[]} children
      * @param {import('./site.js').Site | null} site
      */
     constructor(primitive, props, children, site) {

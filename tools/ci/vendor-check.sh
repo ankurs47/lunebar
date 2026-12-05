@@ -29,6 +29,7 @@ $name $latest is out; \`$dir/\` has $vendored. Changes: https://github.com/stack
 - [ ] Copy \`esm/index.mjs\` and \`esm/system.mjs\` from \`npm pack $name@$latest\` over the vendored files, keeping each file's licence header with the new version number.
 - [ ] Update the version in the dependency table in \`docs/design/architecture.md\`.
 - [ ] Check the release notes against what Lunebar's layer relies on (\`signal.js\`, \`effect.js\`, \`flush.js\`, \`source.js\`): \`startBatch\`/\`endBatch\` and the flush running everything queued during it; child effects disposed when their parent re-runs or stops, and a computed's when it loses its last subscriber; \`getActiveSub\`/\`setActiveSub\`; a computed or effect read with no active subscriber linking nothing.
-- [ ] \`meson test -C builddir\` (and the \`gtk\` suite under \`tools/bench/run.sh\`); compare \`tools/bench/signals.js\` before and after.
+- [ ] Copy \`types/index.d.ts\` and \`types/system.d.ts\` over \`index.d.mts\` and \`system.d.ts\` the same way, for tsc.
+- [ ] \`cargo test\` (and \`tools/bench/run.sh cargo test --test js\` for the widget tests); compare \`tools/bench/signals.js\` before and after.
 EOF
 )"

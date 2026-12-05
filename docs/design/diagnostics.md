@@ -17,8 +17,8 @@ it fixes itself.
 **Destinations.** One stream: stderr. When stderr is the journal (`JOURNAL_STREAM` matches it, as
 under `lunebar.service`), Lunebar writes structured entries to journald instead, so
 `journalctl --user -u lunebar` filters by level and field. Lunebar installs its own GLib log writer
-(`g_log_set_writer_func`), so GTK's, GJS's and GLib's messages go the same way and obey the same
-level. No log file: the journal or the terminal already keeps it, and a file needs rotating.
+(`g_log_set_writer_func`), so GTK's and GLib's messages go the same way as Lunebar's and obey the
+same level. No log file: the journal or the terminal already keeps it, and a file needs rotating.
 
 On a terminal a line is short, with the time only when stderr isn't the journal:
 
@@ -33,28 +33,31 @@ one).
 
 **Levels.** `debug`, `info`, `warn`, `error`, mapped to GLib's `DEBUG`, `INFO`, `WARNING` and
 `CRITICAL`. The default is `info`. Libraries' messages map the same way (GLib's `MESSAGE`
-counts as `info`).
+counts as `info`), but their `info` and `debug` show only for the domains `G_MESSAGES_DEBUG`
+names, as under GLib's own writer, so GTK's start-up chatter (its Vulkan loader messages) stays
+out of the log.
 
 | Level | Used for |
 | --- | --- |
 | `error` | Programming errors (each also goes to the error widget, below); a config that fails its check |
 | `warn` | Operational failures, logged once per streak (a service going away, a poll failing) and again on recovery; slow callbacks; library warnings |
-| `info` | Startup and restart (config folder, backend, outputs, time to first frame), bars mapped and unmapped, services starting and stopping |
+| `info` | Startup and reload (config folder, backend, outputs, time to first frame), bars mapped and unmapped, services starting and stopping |
 | `debug` | Feeds starting and stopping, every IPC request, D-Bus and HTTP calls, callbacks over one frame (16 ms) |
 
 **Choosing the level.** Most specific wins:
 
-1. `lunebar msg log <level> [<source>]`: changes it in the running bar until the next restart,
-   for turning on debug without an edit (which would restart and lose the state being looked at).
-2. `lunebar --log-level <spec>`: for the process, across restarts.
+1. `lunebar msg log <level> [<source>]`: changes it in the running bar until it exits, across
+   reloads, for turning on debug without an edit (which would reload and lose the state being
+   looked at).
+2. `lunebar --log-level <spec>`: for the process.
 3. `log_level` in the config ([config.md](config.md#top-level-keys)).
 
 A level is one word (`'debug'`) or per source:
 `{ '*': 'info', network: 'debug', weather: 'debug' }`; the flag takes `info,network=debug`. A source
 is `core`, `config` (code outside any service), the backend (`hyprland`, `niri`, `sway`,
-`generic`), or a service's name, built-in or custom. `G_MESSAGES_DEBUG` still turns on debug for
-library domains (`G_MESSAGES_DEBUG=Gtk`), since it's what those libraries' docs say; it doesn't
-change Lunebar's own sources.
+`generic`), or a service's name, built-in or custom. `G_MESSAGES_DEBUG` still turns on info and
+debug for library domains (`G_MESSAGES_DEBUG=Gtk`), since it's what those libraries' docs say; it
+doesn't change Lunebar's own sources.
 
 **Repeats are collapsed.** A callback that throws on every frame would fill the journal. Each
 message site (`file:line` and the message) logs its first five occurrences in 10 s, then holds the
@@ -62,40 +65,39 @@ rest and logs `repeated 340 times in the last 10 s` when the burst ends. The err
 instead (below).
 
 **Logging from JS.** Config code and custom services use `console.log/info/warn/error/debug`; no
-other logging API. Lunebar replaces GJS's `console` methods with ones that keep GJS's formatting
-(`%s`, `%o`, objects printed) and add:
+other logging API. QuickJS-ng has no `console`; Lunebar installs one with the usual formatting
+(`%s`, `%o`, objects printed) that adds:
 
 - `file:line` from the calling frame, relative to the config folder (`widgets/github.js:12`), or
-  `resource:` paths shortened to `builtin/clock.js` for built-ins.
+  `lunebar:/` names shortened to `builtin/clock.js` for built-ins.
 - The source from the current owner ([api.md](api.md#reactivity)): code running in a
   `bar.service('weather', ...)` setup, its feeds, families and effects logs as `weather`; other
   config code as `config`. So `log_level: { weather: 'debug' }` shows one service's
   `console.debug` without the rest, with no logger object to pass around.
 - The widget's `name`, when the owner belongs to a mount.
 
-`console.log` is `info`. `console.trace` logs the stack at `debug`; `console.time`/`timeEnd` keep
-GJS's behaviour at `debug`. `console.error` logs only; it does not add to the error widget, which
+`console.log` is `info`. `console.trace` logs the stack at `debug`; `console.time`/`timeEnd` log
+the elapsed time at `debug`. `console.error` logs only; it does not add to the error widget, which
 is for errors Lunebar catches, so a config doesn't fill it with things it already handles.
 
-**In Vala.** Built-in services and the core log through GLib's structured logging
-(`log_structured`) with the source as the domain (`Lunebar-network`, `Lunebar-core`; any other
-domain is a library). One internal class,
-`Lunebar.Log`, is what both call, so both reach the same writer and filter.
+**In Rust.** Built-in services and the core log through GLib's structured logging with the source
+as the domain (`Lunebar-network`, `Lunebar-core`; any other domain is a library). One module,
+`src/log/`, is what both Rust and the JS `console` call, so both reach the same writer and filter.
 
-- Vala logs through a logger bound to its source: each service or backend holds
-  `Log.source(name)`, and core code uses `Log.core`. It has one method per level
-  (`log.warn(format, ...)`), formatted only when the level is shown, with the call site's
-  `file:line` from valac's `[Diagnostics]`; `log.enabled(level)` guards costly arguments.
-  `log.failed(e, format, ...)` logs a caught `GLib.Error` at `warn`, the level for operational
-  failures: the message ends with the error's, and its domain and code go in
-  `LUNEBAR_ERROR_DOMAIN`/`LUNEBAR_ERROR_CODE` (the once-per-streak rule above will key on them).
-  At another level, the error's message goes in the format instead. Lunebar's code
-  doesn't call GLib's `debug()`/`warning()`, whose call site would only be part of the text.
-- The JS `console` calls `Log.console(level, source, widget, file, line, message)`, since only it
-  knows the widget and the calling frame's `file:line`. It is in the typelib because JS has to
-  reach it, but isn't documented or typed for config code; `console` is the API.
-- Unit tests check what was logged through `LogCapture` (`tests/support/`), which records
-  Lunebar's messages in place of the writer.
+- Rust logs with the `log` crate's macros. A service or backend passes its name as the target,
+  `log::warn!(target: "network", "gone")`; any other code logs as `core` (a target that is a
+  module path, `lunebar::...`, counts as `core`). The macros format only when the level is shown,
+  and `log` records the call site's `file:line`; `log::log_enabled!` guards costly arguments. An
+  operational failure is logged at `warn` with the error at the end of the message
+  (`"can't connect: {e}"`). Lunebar's code doesn't use `eprintln!` or GLib's `g_warning!`.
+- One `log::Log` implementation in `src/log/` sends the macros' records to GLib's structured log,
+  so they reach the writer that GTK's messages reach.
+- The JS `console` (`js/lunebar/console.js`) reaches the log through the `log` host function
+  with the level, source, widget, `file:line` and message, since only JS knows the widget and the
+  calling frame. The host function isn't documented or typed for config code; `console` is the
+  API.
+- Tests check what was logged through `log::capture()`, which records the thread's messages in
+  place of the writer while it lives.
 
 ## The error widget
 
@@ -119,20 +121,20 @@ any built-in's type class; `.error` is the different state class on a widget who
 
 A programming error is a JS `Error` other than an operational one: `TypeError`, `ReferenceError`,
 `RangeError`, `SyntaxError`, a plain `Error` thrown by config code, and errors Lunebar raises for
-API misuse (writing to a signal in a derive, an unknown option). Operational errors are a
-`GLib.Error` from I/O or D-Bus, `bar.http`'s HTTP and timeout errors, and `AbortError`; those are
+API misuse (writing to a signal in a derive, an unknown option). Operational errors are an I/O or
+D-Bus failure from a host function, `bar.http`'s HTTP and timeout errors, and `AbortError`; those are
 logged at `warn` and reach the poll's or service's `.error`, not the widget. A config can still
 throw an operational error on purpose and see it logged.
 
 Lunebar knows the site of everything it calls (it wraps effects, handlers, polls and timers, and
 awaits what they return), so most rejections are caught there with their widget and `file:line`.
-A floating promise in user code is reported by GJS's unhandled-rejection hook, which Lunebar's log
-writer recognises and adds as a `rejection` with the stack GJS gives.
+A floating promise in user code is reported by the engine's promise rejection tracker, which adds
+it as a `rejection` with the reason's stack.
 
 **Entries are deduplicated** by kind, `file:line` and message: a repeat bumps a count and the last
 time. At most 50 entries are kept; past that the oldest runtime entries go and the dropdown says how
-many were dropped. Restarts start empty, except that a `config` entry from a failed check is carried
-across the restart it caused, so the bar that comes up on the default config still says why.
+many were dropped. A reload that loads drops the runtime entries, which belong to the old
+runtime's code; `config` and `css` entries follow their own rules above.
 
 **The widget** shows `bar.icon.alert` and, with more than one entry, the count; `.warning` while
 only `stall` entries are present, otherwise none (so CSS colours it with `--danger` by default).
@@ -160,7 +162,7 @@ applies, since the new one didn't load.
 ## Slow callbacks and the watchdog
 
 Every callback Lunebar enters from the main loop (JS properties, derives, effects, event handlers,
-polls, timers, IPC handlers, service updates, and Vala handlers of daemon events) goes through one
+polls, timers, IPC handlers, service updates, and Rust handlers of daemon events) goes through one
 wrapper that records the site and the entry time in an atomic, and the time spent when it returns.
 Reading the monotonic clock twice costs tens of nanoseconds, so it's always on.
 
@@ -169,13 +171,18 @@ Reading the monotonic clock twice costs tens of nanoseconds, so it's always on.
 | Over 16 ms (one frame) | `debug` log with the site and duration |
 | Over 50 ms (about three frames, a visible hitch) | `warn` log: `slow callback 84 ms in widgets/github.js:12 (on_click, github)`, collapsed like any repeat |
 | Over 1 s | The watchdog logs at `warn` while it's still stuck; when it returns, an `error` log with the total and a `stall` entry in the error widget |
+| Over 5 s in JS | The engine interrupts the call: an uncatchable error ends it, reported as an `exception` at its site |
 
 **The watchdog** is one thread that wakes every 500 ms and reads the atomic: if a callback has been
 running over 1 s it logs `main loop stalled 1.2 s in widgets/github.js:12 (on_click)`, once, then
 again at 5 s and 30 s. It touches no GTK or JS state (GLib's logging is thread-safe), so it works
-while the main thread is stuck, but it can't interrupt the call. It wakes twice a second rather than
-per callback, which keeps the idle cost (R9) to a sleeping thread's wakeups; a stall is noticed
-between 1 and 1.5 s.
+while the main thread is stuck. It wakes twice a second rather than per callback, which keeps the
+idle cost (R9) to a sleeping thread's wakeups; a stall is noticed between 1 and 1.5 s.
+
+**Interrupting JS.** Each entry into JS sets a deadline 5 s ahead (`JsEngine::set_deadline`), and
+QuickJS's interrupt handler, which the engine polls while running JS, ends the call once it passes:
+`while (true) {}` costs one failed callback instead of the bar. Time spent inside a host function
+or GTK can't be interrupted, which the async-only rule keeps short; the watchdog still names it.
 
 It only sees stalls inside wrapped callbacks. GTK's own layout and drawing aren't wrapped; a slow
 frame there shows as GTK's frame-clock warnings at `debug` (`GDK_DEBUG=frames`).
@@ -200,15 +207,14 @@ ones [ipc.md](ipc.md) already has. All take `--json`.
 | `errors [clear]` | The error widget's entries, as the dropdown shows them with stacks; `clear` clears the runtime ones |
 | `stats` | Memory: RSS and PSS (from `/proc/self/smaps_rollup`). Reactive core: live signals, effects, owners and mounts per bar. Polls and timers: each with `file:line`, interval, whether it runs, last duration and failures. Child processes with pids and commands. Main loop: stalls, slow callbacks, and the ten sites with the most total time |
 | `log <level> [<source>]` | Sets the log level until the next restart (above) |
-| `heap <file>` | Writes a SpiderMonkey heap dump (GJS's `System.dumpHeap`) for chasing leaks; a path is required, since dumps are large |
+| `heap` | The JS engine's memory by kind (objects, strings, functions, shapes, atoms; count and bytes) for each live runtime (`JsEngine::memory`), and the bridge's live handles by kind, for chasing leaks |
 
-`stats` counts what Lunebar tracks itself. Counting every GObject or the JS heap's size needs
-debug builds of GLib or SpiderMonkey internals that GJS doesn't expose, so it doesn't; `heap` is the
-tool for that.
+`stats` counts what Lunebar tracks itself. Counting every GObject needs debug builds of GLib, so it
+doesn't; `heap` covers the JS side.
 
 ## Decided here
 
-- **Programming errors are shown, operational failures are logged**; `GLib.Error`, HTTP and
+- **Programming errors are shown, operational failures are logged**; I/O, D-Bus, HTTP and
   timeout errors are operational.
 - **Log to stderr, or journald when stderr is the journal**, through one GLib writer for Lunebar
   and its libraries. No log file.
@@ -216,7 +222,7 @@ tool for that.
   `log_level`. `G_MESSAGES_DEBUG` still works for library domains. Repeats collapse after five in
   10 s.
 - **No logging API besides `console`.** Lunebar's `console` adds `file:line`, the source (from the
-  owner: a custom service's name, or `config`) and the widget. One internal Vala entry point,
+  owner: a custom service's name, or `config`) and the widget. One internal host function,
   undocumented for config code.
 - **The error widget is a built-in, `w.errors`** (renaming the `.lunebar-error` placeholder to fit
   the snake_case and type-class conventions), added to each bar unless placed or `errors: false`.
@@ -224,7 +230,7 @@ tool for that.
   config and CSS entries clear when fixed, the rest by "Clear". `bar.errors` exposes the list.
 - **A failed edit sends one desktop notification**, replaced and withdrawn as checks change;
   `notify_errors: false` turns it off.
-- **Slow callbacks:** 16 ms debug, 50 ms warn, 1 s stall (watchdog, error widget), fixed. The
-  watchdog wakes every 500 ms.
+- **Slow callbacks:** 16 ms debug, 50 ms warn, 1 s stall (watchdog, error widget), 5 s in JS
+  interrupted, fixed. The watchdog wakes every 500 ms.
 - **No `msg debug`:** `info` gains uptime, log level and startup time; new `errors`, `stats`, `log`
   and `heap`.
