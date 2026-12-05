@@ -100,9 +100,9 @@ bars: { main: {
 | | |
 | --- | --- |
 | Shows | A button per workspace on the bar's output, in index order, labelled with its name, else its index |
-| Options | `output`: `'own'` (default) or `'all'`, every output's workspaces. `format`: `ws => string`, the label. `apps`: `false` (default); `true` adds the icons of the workspace's windows after the label. `scroll`: `true` (default) switches to the next or previous workspace on this output |
+| Options | `output`: `'own'` (default) or `'all'`, every output's workspaces. `format`: `ws => string`, the label, given the workspace's current values as a plain object (`ws => ws.name ?? ws.index`). `apps`: `false` (default); `true` adds the icons of the workspace's windows after the label. `scroll`: `true` (default) switches to the next or previous workspace on this output |
 | Classes | On each button: `.active` (shown on its output), `.focused` (the focused output's active one), `.urgent`, `.empty` (no windows; only with `caps.windows`) |
-| Actions | Click: focus the workspace. Scroll: next or previous workspace on the output, stopping at the ends |
+| Actions | Click: focus the workspace. Scroll: down or right the next workspace on the output, up or left the previous, stopping at the ends (Niri stacks workspaces downwards) |
 | Dropdown | None |
 | Needs | `workspaces`. Uses `windows` for `apps` and `.empty` (left out where `window.workspace` is unknown, the generic backend), `urgent` for `.urgent` |
 | Icons | App icons |

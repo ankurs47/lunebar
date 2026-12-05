@@ -51,5 +51,7 @@ js_tests!(
     streams,
     widgets,
     bar_content,
-    caps
+    caps,
+    compositor,
+    builtins
 );

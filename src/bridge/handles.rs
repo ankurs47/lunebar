@@ -9,6 +9,7 @@ use gtk::{gio, glib};
 
 use crate::host::files::FileWatch;
 use crate::host::streams::Stream;
+use crate::services::Subscription;
 
 pub enum Handle {
     Timer(glib::SourceId),
@@ -24,6 +25,8 @@ pub enum Handle {
     Controller(gtk::Widget, gtk::EventController),
     /// Something only `lunebar --test` makes (a socket server); it stops when dropped.
     Test(Box<dyn std::any::Any>),
+    /// A runtime's subscription to a service's changes; it unsubscribes when dropped.
+    Subscription(Subscription),
 }
 
 impl Handle {
@@ -37,6 +40,7 @@ impl Handle {
             Handle::Widget(_) => "widgets",
             Handle::Signal(..) | Handle::Controller(..) => "handlers",
             Handle::Test(_) => "test",
+            Handle::Subscription(_) => "subscriptions",
         }
     }
 
@@ -49,7 +53,7 @@ impl Handle {
             Handle::Widget(widget) => super::widgets::unparent(&widget),
             Handle::Signal(object, id) => object.disconnect(id),
             Handle::Controller(widget, controller) => widget.remove_controller(&controller),
-            Handle::Watch(_) | Handle::Stream(_) | Handle::Test(_) => {}
+            Handle::Watch(_) | Handle::Stream(_) | Handle::Test(_) | Handle::Subscription(_) => {}
         }
     }
 }

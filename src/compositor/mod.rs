@@ -4,6 +4,7 @@
 mod backend;
 pub mod caps;
 pub mod command;
+pub mod fake;
 mod generic;
 pub mod items;
 mod niri;
@@ -76,6 +77,29 @@ impl Compositor {
         problems.iter().for_each(|p| log::warn!(target: "compositor", "{p}"));
         self.caps.set(caps);
         log::info!(target: "compositor", "{}", self.summary());
+        // The capabilities gate the lists, so what readers saw before may have changed.
+        self.items.changed();
+    }
+
+    /// Calls `f` whenever the lists may have changed: after each snapshot, and once started.
+    pub fn listen(&self, f: impl Fn() + 'static) {
+        self.items.listen(f);
+    }
+
+    /// Puts `fake` in place of the backend, with `caps`, `workspaces` and `windows` as if it had
+    /// sent them, for `lunebar --test`.
+    pub fn fake(
+        &self,
+        fake: Rc<fake::Fake>,
+        caps: Caps,
+        workspaces: Vec<Workspace>,
+        windows: Vec<Window>,
+    ) {
+        *self.backend.borrow_mut() = fake;
+        self.caps.set(caps);
+        self.items.set_workspaces(workspaces);
+        self.items.set_windows(windows);
+        self.items.changed();
     }
 
     // The current backend's caps, or `None` after logging why it didn't start.

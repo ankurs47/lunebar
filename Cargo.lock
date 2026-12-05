@@ -753,6 +753,7 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "gdk4-wayland",
+ "glib",
  "glib-unix",
  "gtk4",
  "gtk4-layer-shell",

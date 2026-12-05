@@ -5,6 +5,7 @@
 mod core;
 mod handles;
 mod io;
+mod services;
 mod testing;
 mod time;
 mod widgets;
@@ -21,6 +22,7 @@ use crate::engine::{
     Args, Delivery, Engine, Host, HostError, JsEngine, JsError, MemoryUsage, ModuleLoader,
     Uncaught, Value,
 };
+use crate::services::Services;
 pub use handles::{Handle, Handles};
 pub use widgets::unparent;
 
@@ -37,6 +39,8 @@ pub struct Options {
     pub on_exit: Box<dyn Fn(i32)>,
     /// Adds the embedder's own host functions (the app's: bars, styles, reload).
     pub register: Option<Register>,
+    /// The process's built-in services, which outlive runtimes.
+    pub services: Rc<Services>,
 }
 
 pub struct Bridge {
@@ -56,6 +60,7 @@ impl Bridge {
             core::register(&host, weak);
             time::register(&host, weak);
             io::register(&host, weak);
+            services::register(&host, weak);
             widgets::register(&host, weak);
             if options.test_file.is_some() {
                 testing::register(&host, weak);

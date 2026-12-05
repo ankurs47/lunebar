@@ -17,9 +17,10 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::bridge::{Bridge, Options};
-use crate::compositor::{self, Compositor, caps::Caps};
+use crate::compositor::{self, Compositor};
 use crate::engine::{Delivery, Value};
 use crate::host::files::FileWatch;
+use crate::services::Services;
 use styles::Styles;
 use windows::{BarWindow, Placement};
 
@@ -74,6 +75,7 @@ pub struct App {
     pending: RefCell<Option<Rc<Runtime>>>,
     styles: RefCell<Option<Styles>>,
     compositor: Rc<Compositor>,
+    services: Rc<Services>,
     // Starts the compositor, then the first runtime; cancelled by shutdown.
     compositor_start: RefCell<Option<glib::JoinHandle<()>>>,
     config_watch: RefCell<Option<FileWatch>>,
@@ -86,6 +88,8 @@ pub struct App {
 
 impl App {
     fn new(gtk_app: gtk::Application, config_dir: &Path) -> Rc<Self> {
+        let var = |v: &str| std::env::var(v).ok();
+        let compositor = Compositor::new(&compositor::choose(var), var);
         Rc::new(Self {
             gtk_app,
             config_dir: config_dir.to_owned(),
@@ -93,9 +97,8 @@ impl App {
             active: RefCell::default(),
             pending: RefCell::default(),
             styles: RefCell::default(),
-            compositor: Compositor::new(&compositor::choose(|v| std::env::var(v).ok()), |v| {
-                std::env::var(v).ok()
-            }),
+            services: Services::new(compositor.clone()),
+            compositor,
             compositor_start: RefCell::default(),
             config_watch: RefCell::default(),
             hold: RefCell::default(),
@@ -144,10 +147,6 @@ impl App {
     fn outputs_changed(&self) {
         self.compositor.outputs_changed();
         self.send_outputs();
-    }
-
-    fn caps(&self) -> Caps {
-        self.compositor.caps()
     }
 
     // A clean exit on systemd's stop or Ctrl-C, so everything is freed; SIGHUP reloads.
@@ -230,6 +229,7 @@ impl App {
             test_file: None,
             on_exit: Box::new(move |_| quit.quit()),
             register: Some(Box::new(move |host, bridge| host::register(host, bridge, &weak))),
+            services: self.services.clone(),
         };
         let bridge = match Bridge::start(options) {
             Ok(bridge) => bridge,

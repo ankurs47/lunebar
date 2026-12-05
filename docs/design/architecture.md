@@ -387,9 +387,14 @@ shared `Service` core:
 - Feeds have a name and `start`/`stop`. The core implements `acquire(feed)`, `release(feed)`,
   linger timers and "connected while any feed runs". The JS wrapper acquires a field's feed while
   the field's signal has subscribers.
-- **Changes are pushed** to every runtime that has the feed acquired, as deliveries: a field's new
-  value, or a list change (`add`, `update` with the changed fields, `remove`, by item `id`). The
-  wrapper keeps one item object per `id`, so `w.each` keeps its rows.
+- **Changes are pushed** to every runtime that has the feed acquired, one delivery per snapshot,
+  `{ lists, values }`: per changed list its change (`add`, `update` with the changed fields,
+  `remove`, by item `id`, and the new `order` when it moved), then the changed fields' new values.
+  The core keeps what it last published and diffs each snapshot against it (NaN equal to itself),
+  so a runtime opened after a reload starts from the same values. JS applies the lists first, so a
+  field naming an item (`focused_window`) finds one added in the same snapshot, and the whole
+  snapshot lands in one reactive batch. The wrapper keeps one item object per `id`, so `w.each`
+  keeps its rows.
 - `hold(intent)` returns a `Hold` released on drop; intents are declared like feeds.
 - A `Setter` does coalesced writes (one in flight, newest value waiting, equal values dropped) for
   writable fields.
@@ -398,6 +403,11 @@ shared `Service` core:
 
 The always-on services acquire their own feed at construction. Custom JS services don't use the
 core; the JS layer gives Rust services and `bar.service` the same shape.
+
+**Built so far (#31):** the field table, published values, the snapshot diff and per-runtime
+subscriptions (`src/services/`; a subscription is a bridge handle, freed with its runtime), and the
+JS wrapper (`js/lunebar/service.js`, `svc.js`), enough for the always-on `svc.compositor`. Feeds,
+linger, holds, `Setter` and options come with the first service that starts work on demand.
 
 ### Thread pool
 

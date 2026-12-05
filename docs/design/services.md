@@ -364,6 +364,9 @@ Player: `id` (bus name), `name` (identity), `app_id` (desktop entry), `status` (
 | `mode` | string or null | Sway binding mode or Hyprland submap; `null` for the default. Needs `caps.modes` |
 | `overview` | boolean | Niri's overview is open. Needs `caps.overview` |
 
+In JS since #31, except `outputs` and `mode`, which come with the backends that report them (a
+bar's own output is its components' `output`).
+
 Output: `id` (connector name), `description` (make, model, serial), `focused`, `scale`.
 Workspace: `id` (the compositor's id, as a string), `index` (1-based position on its output),
 `name` (`null` when unnamed), `output`, `active` (shown on its output), `focused`, `urgent`.

@@ -109,10 +109,13 @@ expect "$fourth" 30 30
 expect "$third" 30 30
 ok
 
-scenario="lunebar runs the default config's bar without an init.js"
+scenario="lunebar runs the default config's bar without an init.js: workspaces and clock (#31)"
 rm "$dir/init.js"
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$third" 30 30
+sleep 1
+# The built-ins are JS like a config's, so their errors would log under `config`.
+if grep -E '^[0-9:.]+ E ' "$log"; then fail "the default config logged errors ($scenario)"; fi
 ok
 
 scenario="the config's bars, owned per output"
