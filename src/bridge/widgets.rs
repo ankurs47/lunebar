@@ -97,6 +97,8 @@ fn make(kind: &str) -> Result<gtk::Widget, HostError> {
         "button" => gtk::Button::new().upcast(),
         "image" => gtk::Image::new().upcast(),
         "picture" => gtk::Picture::new().upcast(),
+        "popover" => gtk::Popover::new().upcast(),
+        "scroll" => gtk::ScrolledWindow::new().upcast(),
         other => return Err(HostError::invalid(format!("no widget type '{other}'"))),
     })
 }
@@ -115,6 +117,7 @@ fn set_property(
     value: &Value,
 ) -> Result<(), HostError> {
     let spec = property_spec(object, name)?;
+    check_popover_shown(object, spec.name(), value)?;
     // glib-rs panics on a read-only or construct-only property; a bug in the JS layer is a TypeError.
     let flags = spec.flags();
     if !flags.contains(glib::ParamFlags::WRITABLE)
@@ -130,6 +133,16 @@ fn set_property(
         ))
     })?;
     object.set_property_from_value(spec.name(), &converted);
+    Ok(())
+}
+
+// GTK crashes showing a popover whose anchor isn't in a shown window.
+fn check_popover_shown(object: &glib::Object, name: &str, value: &Value) -> Result<(), HostError> {
+    let Some(popover) = object.downcast_ref::<gtk::Popover>() else { return Ok(()) };
+    let anchor_shown = popover.parent().is_some_and(|p| p.is_mapped());
+    if name == "visible" && value.as_bool() == Some(true) && !anchor_shown {
+        return Err(HostError::invalid("a popover shows only on a shown widget"));
+    }
     Ok(())
 }
 
@@ -221,12 +234,19 @@ fn get_property(object: &glib::Object, name: &str) -> Result<Value, HostError> {
 }
 
 // Puts `child` right after `after` (first when None) in the box `parent`, whether or not it's a
-// child yet.
+// child yet. A popover goes on any widget, its anchor.
 fn place(
     parent: &gtk::Widget,
     child: &gtk::Widget,
     after: Option<&gtk::Widget>,
 ) -> Result<(), HostError> {
+    if child.is::<gtk::Popover>() {
+        if child.parent().as_ref() != Some(parent) {
+            unparent(child);
+            child.set_parent(parent);
+        }
+        return Ok(());
+    }
     let parent = parent
         .downcast_ref::<gtk::Box>()
         .ok_or_else(|| HostError::invalid("children go in a box"))?;
@@ -242,12 +262,28 @@ fn place(
 /// Takes `child` out of whatever holds it, through the parent's own API where it keeps state.
 pub fn unparent(child: &gtk::Widget) {
     let Some(parent) = child.parent() else { return };
-    if let Some(container) = parent.downcast_ref::<gtk::Box>() {
+    // A popover is attached to its anchor, not a child in the anchor's own slot.
+    if let Some(popover) = child.downcast_ref::<gtk::Popover>() {
+        // Ends its grab through GTK before it loses its anchor.
+        popover.popdown();
+        popover.unparent();
+    } else if let Some(container) = parent.downcast_ref::<gtk::Box>() {
         container.remove(child);
     } else if let Some(button) = parent.downcast_ref::<gtk::Button>() {
         button.set_child(None::<&gtk::Widget>);
     } else if let Some(window) = parent.downcast_ref::<gtk::Window>() {
         window.set_child(None::<&gtk::Widget>);
+    } else if let Some(popover) = parent.downcast_ref::<gtk::Popover>() {
+        popover.set_child(None::<&gtk::Widget>);
+    } else if let Some(scroll) = parent.downcast_ref::<gtk::ScrolledWindow>() {
+        scroll.set_child(None::<&gtk::Widget>);
+    } else if let Some(viewport) = parent.downcast_ref::<gtk::Viewport>() {
+        // A scrolled window wraps a child that doesn't scroll itself in a viewport.
+        if let Some(scroll) = viewport.parent().and_downcast::<gtk::ScrolledWindow>() {
+            scroll.set_child(None::<&gtk::Widget>);
+        } else {
+            viewport.set_child(None::<&gtk::Widget>);
+        }
     } else if let Some(center) = parent.downcast_ref::<gtk::CenterBox>() {
         for (slot, set) in [
             (

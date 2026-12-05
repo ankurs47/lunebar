@@ -4,7 +4,8 @@
 // tooltip). The widget carries its type class, and its type is its default `name`. A structure
 // primitive, so one that's unavailable builds nothing at all.
 import { Blueprint, define } from '../widgets/blueprint.js';
-import { apply_common, COMMON_PROPS } from '../widgets/common.js';
+import { apply_common } from '../widgets/common.js';
+import { COMMON_PROPS } from '../widgets/common_props.js';
 import { build } from '../widgets/mount.js';
 
 /**

@@ -50,7 +50,10 @@ impl Handle {
             Handle::Timer(source) => source.remove(),
             Handle::Token(cancellable) => cancellable.cancel(),
             Handle::Task(task) => task.abort(),
-            Handle::Widget(widget) => super::widgets::unparent(&widget),
+            Handle::Widget(widget) => match widget.downcast_ref::<gtk::Window>() {
+                Some(window) => window.destroy(),
+                None => super::widgets::unparent(&widget),
+            },
             Handle::Signal(object, id) => object.disconnect(id),
             Handle::Controller(widget, controller) => widget.remove_controller(&controller),
             Handle::Watch(_) | Handle::Stream(_) | Handle::Test(_) | Handle::Subscription(_) => {}

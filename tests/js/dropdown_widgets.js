@@ -1,0 +1,201 @@
+// Dropdowns as popovers on their anchors (dropdowns.md): built on each open under an owner freed on
+// close, the anchor's `.open` class, and closing when the anchor goes. Each anchor is shown in a
+// window of its own, since a popover needs a shown anchor. Needs a display, so it skips (exit 77)
+// without one; run it in headless Sway.
+import { dropdowns } from 'lunebar:/lunebar/dropdowns.js';
+import { host } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { dropdown, on_cleanup, state, w } from 'lunebar';
+import { assert_eq, needs_display, run, settle, test, wait } from './harness.js';
+
+needs_display();
+
+/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+/** @typedef {import('lunebar:/lunebar/widgets/dropdown.js').Handle} Handle */
+
+const output = { connector: 'DP-1', make: '', model: '', description: '' };
+
+/**
+ * `child` built as on a bar on DP-1 under an owner of its own, shown in a window; resolves once
+ * the window is shown. The window closes with the test's owner.
+ *
+ * @param {any} child
+ */
+async function mount(child) {
+    const owner = new Owner(current_owner());
+    const widget = build(child, new Mount({ output, bar: 'main', position: 'top', owner }));
+    const window = host.test_window(widget.id);
+    on_cleanup(() => host.free(window));
+    for (let i = 0; i < 100 && !widget.geometry(); i++) await wait(20);
+    if (!widget.geometry()) throw new Error('the test window never showed');
+    return { widget, owner, tree: () => /** @type {Tree} */ (host.inspect(widget.id)) };
+}
+
+/**
+ * The anchor's popover, if it has one.
+ *
+ * @param {Tree} anchor
+ */
+const popover = (anchor) => anchor.children.find((c) => c.type === 'GtkPopover');
+
+/**
+ * Every label's text under `t`, but empty ones (GTK's own).
+ *
+ * @param {Tree} t
+ * @returns {string[]}
+ */
+const texts = (t) => [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)];
+
+/** @param {Tree} t */
+const is_open = (t) => t.classes.includes('open');
+
+test('nothing is built until it opens, and each open builds afresh', async () => {
+    let builds = 0;
+    const { widget, tree } = await mount(
+        w.button('x', {
+            name: 'clock',
+            dropdown: () => {
+                builds++;
+                return w.label(`open ${builds}`);
+            },
+        }),
+    );
+    assert_eq([builds, popover(tree())], [0, undefined]);
+    assert_eq(tree().classes.includes('clickable'), true);
+    widget.emit('clicked');
+    const shown = popover(tree());
+    assert_eq(shown?.classes.includes('dropdown'), true);
+    assert_eq(shown?.classes.includes('clock'), true);
+    assert_eq(shown?.visible, true);
+    assert_eq(texts(tree()), ['x', 'open 1']);
+    assert_eq([is_open(tree()), dropdown.current.get()], [true, 'clock']);
+    widget.emit('clicked');
+    assert_eq([popover(tree()), is_open(tree())], [undefined, false]);
+    assert_eq(dropdown.current.get(), null);
+    dropdown.open('clock');
+    assert_eq(texts(tree()), ['x', 'open 2']);
+    dropdown.close();
+});
+
+test('the content sits in a scrolled window; options set the popover', async () => {
+    const { tree } = await mount(
+        w.label('x', {
+            name: 'mixer',
+            dropdown: w.dropdown(() => ['a', 'b'], { arrow: true, class: 'wide' }),
+        }),
+    );
+    dropdown.open('mixer');
+    const shown = /** @type {Tree} */ (popover(tree()));
+    assert_eq(shown.classes.includes('wide'), true);
+    const scroll = JSON.stringify(shown).includes('dropdown_scroll');
+    assert_eq(scroll, true, 'a scrolled window with .dropdown_scroll');
+    assert_eq(texts(shown), ['a', 'b']);
+    dropdown.close();
+});
+
+test('closing frees what the content made, its subscriptions included', async () => {
+    const s = state('a');
+    let cleaned = 0;
+    const { tree } = await mount(
+        w.button('x', {
+            name: 'clock',
+            dropdown: () => {
+                on_cleanup(() => cleaned++);
+                return w.label(s);
+            },
+        }),
+    );
+    const before = host.handle_counts();
+    dropdown.open('clock');
+    s.set('b');
+    await settle();
+    assert_eq(texts(tree()), ['x', 'b']);
+    dropdown.close();
+    assert_eq(cleaned, 1);
+    assert_eq(host.handle_counts(), before, 'every handle the open made is freed');
+});
+
+test('dd.close() closes it, and opening another closes the first', async () => {
+    /** @type {Handle | null} */
+    let handle = null;
+    const a = await mount(
+        w.button('a', {
+            name: 'a',
+            dropdown: (/** @type {Handle} */ dd) => {
+                handle = dd;
+                return 'in a';
+            },
+        }),
+    );
+    const b = await mount(w.button('b', { name: 'b', dropdown: () => 'in b' }));
+    dropdown.open('a');
+    const dd = /** @type {Handle} */ (/** @type {unknown} */ (handle));
+    assert_eq([dd.bar, dd.output.connector], ['main', 'DP-1']);
+    dropdown.open('b');
+    assert_eq([popover(a.tree()), popover(b.tree()) !== undefined], [undefined, true]);
+    assert_eq([is_open(a.tree()), is_open(b.tree())], [false, true]);
+    dropdown.open('a');
+    dd.close();
+    assert_eq([popover(a.tree()), dropdown.current.get()], [undefined, null]);
+});
+
+test('a content function that closes it or builds nothing leaves it closed', async () => {
+    const a = await mount(
+        w.button('x', { name: 'quick', dropdown: (/** @type {Handle} */ dd) => dd.close() }),
+    );
+    dropdown.open('quick');
+    assert_eq(
+        [popover(a.tree()), is_open(a.tree()), dropdown.current.get()],
+        [undefined, false, null],
+    );
+});
+
+test('the dropdown closes and unregisters when its anchor goes or hides', async () => {
+    const shown = state(true);
+    const a = await mount(w.button('x', { name: 'gone', visible: shown, dropdown: () => 'in' }));
+    dropdown.open('gone');
+    shown.set(false);
+    await settle();
+    assert_eq([popover(a.tree()), dropdown.current.get()], [undefined, null]);
+    dropdown.open('gone');
+    assert_eq(popover(a.tree()), undefined, "a hidden anchor doesn't open");
+    shown.set(true);
+    await settle();
+    dropdown.open('gone');
+    assert_eq(dropdown.current.get(), 'gone');
+    a.owner.dispose();
+    assert_eq(dropdown.current.get(), null);
+    let message = '';
+    try {
+        dropdowns.open('gone');
+    } catch (e) {
+        message = /** @type {Error} */ (e).message;
+    }
+    assert_eq(message.startsWith("no dropdown named 'gone'"), true);
+});
+
+test('an anchor that isn’t shown doesn’t open', () => {
+    const owner = new Owner(current_owner());
+    const widget = build(
+        w.button('x', { name: 'hidden', dropdown: () => 'in' }),
+        new Mount({ output, bar: 'main', owner }),
+    );
+    dropdown.open('hidden');
+    assert_eq([dropdown.current.get(), host.inspect(widget.id).children.length], [null, 1]);
+});
+
+test('button: right leaves the left click to on_click', async () => {
+    let left = 0;
+    const { widget, tree } = await mount(
+        w.button('x', {
+            name: 'app',
+            on_click: () => left++,
+            dropdown: w.dropdown(() => 'menu', { button: 'right' }),
+        }),
+    );
+    widget.emit('clicked');
+    assert_eq([left, popover(tree())], [1, undefined]);
+});
+
+await run();

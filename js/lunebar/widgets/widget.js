@@ -5,7 +5,18 @@ import { callback, forget, host } from '../host.js';
 import { current_owner } from '../owner.js';
 
 /** The primitives' GTK widgets, by the names the host knows. */
-/** @typedef {'box' | 'center_box' | 'label' | 'button' | 'image' | 'picture'} WidgetType */
+/**
+ * @typedef {'box' | 'center_box' | 'label' | 'button' | 'image' | 'picture' | 'popover'
+ *   | 'scroll'} WidgetType
+ */
+
+/**
+ * Where a widget sits in its window, and the sizes around it; `x` is from the window's left edge,
+ * and `monitor_height` is null until the window is known to be on a monitor.
+ *
+ * @typedef {{ x: number, width: number, window_width: number, window_height: number,
+ *   monitor_height: number | null }} Geometry
+ */
 
 /** @typedef {(payload: any) => void} Listener */
 
@@ -66,13 +77,22 @@ export class Widget {
 
     /**
      * Puts `child` in this box right after `after`, or first when null, whether or not it's a
-     * child yet.
+     * child yet. A popover goes on any widget, `after` ignored.
      *
      * @param {Widget} child
      * @param {Widget | null} after
      */
     place(child, after) {
         host.place(this.id, child.id, after?.id ?? 0);
+    }
+
+    /**
+     * Where it sits on its output, or null when it isn't in a shown window.
+     *
+     * @returns {Geometry | null}
+     */
+    geometry() {
+        return host.geometry(this.id);
     }
 
     /** @param {Widget} child */

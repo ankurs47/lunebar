@@ -3,6 +3,7 @@
 // (re-entry) and dispatches otherwise; host closures hold a `Weak<Bridge>`, so the runtime never
 // keeps its bridge alive.
 mod core;
+mod geometry;
 mod handles;
 mod io;
 mod services;
@@ -62,6 +63,7 @@ impl Bridge {
             io::register(&host, weak);
             services::register(&host, weak);
             widgets::register(&host, weak);
+            geometry::register(&host, weak);
             if options.test_file.is_some() {
                 testing::register(&host, weak);
             }

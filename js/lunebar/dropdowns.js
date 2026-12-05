@@ -1,0 +1,190 @@
+// The dropdowns of every bar (dropdowns.md): one open at a time across all outputs, and opening one
+// by its widget's name from config code (`bar.dropdown.open(name, { output })`). Each mounted
+// anchor registers here; the anchor builds and shows the popover itself (widgets/dropdown.js).
+import { caps } from './caps.js';
+import { closest } from './config.js';
+import { report } from './report.js';
+import { Derive, State } from './signal.js';
+import { svc } from './svc.js';
+
+/**
+ * A mounted widget with a dropdown, as the registry drives it.
+ *
+ * @typedef {object} Entry
+ * @property {string | null} name the widget's `name`; an unnamed one can't be opened by name
+ * @property {string | null} output the connector of the bar it's on
+ * @property {string | null} bar the bar's name
+ * @property {() => void} open
+ * @property {() => void} close
+ */
+
+/** @typedef {{ output?: string }} Target */
+
+export class Dropdowns {
+    /** @type {Entry[]} in the order they were mounted: bars in config order, then outputs */
+    #entries = [];
+    /** @type {Entry | null} */
+    #open = null;
+    #current = new State(/** @type {string | null} */ (null));
+    /** The open dropdown's name, or null: read-only. */
+    current = new Derive(() => this.#current.get());
+
+    /**
+     * @param {() => string | null} focused_output the focused output's connector, or null when
+     *   the compositor doesn't say: where a dropdown opens when no output is given
+     */
+    constructor(focused_output = () => null) {
+        this.focused_output = focused_output;
+    }
+
+    /**
+     * Adds a mounted anchor; returns a function that removes it. A second widget of the same
+     * name on one bar is reported, and only the first opens by name.
+     *
+     * @param {Entry} entry
+     */
+    add(entry) {
+        if (entry.name !== null && this.#entries.some((e) => same_place(e, entry))) {
+            report(
+                new Error(`two widgets named '${entry.name}' on bar '${entry.bar}' have dropdowns`),
+                'the dropdowns',
+            );
+        }
+        this.#entries.push(entry);
+        return () => {
+            this.#entries = this.#entries.filter((e) => e !== entry);
+        };
+    }
+
+    /**
+     * Called by an anchor as its dropdown opens: the open one closes first.
+     *
+     * @param {Entry} entry
+     */
+    opened(entry) {
+        const previous = this.#open;
+        this.#open = entry;
+        if (previous && previous !== entry) previous.close();
+        this.#current.set(entry.name);
+    }
+
+    /**
+     * Called by an anchor as its dropdown closes.
+     *
+     * @param {Entry} entry
+     */
+    closed(entry) {
+        if (this.#open !== entry) return;
+        this.#open = null;
+        this.#current.set(null);
+    }
+
+    /**
+     * @param {string} name
+     * @param {Target} [target]
+     */
+    open(name, target) {
+        this.#find(name, target).open();
+    }
+
+    /**
+     * Closes the dropdown `name` if it's open, or whichever is open when no name is given.
+     *
+     * @param {string} [name]
+     * @param {Target} [target]
+     */
+    close(name, target) {
+        if (name === undefined) {
+            this.#open?.close();
+            return;
+        }
+        const entry = this.#find(name, target);
+        if (this.#open === entry) entry.close();
+    }
+
+    /**
+     * @param {string} name
+     * @param {Target} [target]
+     */
+    toggle(name, target) {
+        const entry = this.#find(name, target);
+        if (this.#open === entry) entry.close();
+        else entry.open();
+    }
+
+    /**
+     * The anchor named `name` on `target.output`; with no output given, the focused output's,
+     * else the first bar's that has one.
+     *
+     * @param {string} name
+     * @param {Target} [target]
+     * @returns {Entry}
+     */
+    #find(name, { output } = {}) {
+        const named = this.#entries.filter((e) => e.name === name);
+        if (named.length === 0) throw new Error(this.#unknown(name));
+        if (output === undefined) {
+            const focused = this.focused_output();
+            return named.find((e) => e.output === focused) ?? named[0];
+        }
+        const found = named.find((e) => e.output === output);
+        if (!found) {
+            const on = [...new Set(named.map((e) => e.output))].join(', ');
+            throw new Error(`no dropdown named '${name}' on output '${output}'; it's on ${on}`);
+        }
+        return found;
+    }
+
+    /** @param {string} name */
+    #unknown(name) {
+        const names = [...new Set(this.#entries.flatMap((e) => (e.name ? [e.name] : [])))];
+        const near = closest(name, names);
+        const hint = near ? ` (did you mean '${near}'?)` : '';
+        const list = names.length > 0 ? names.join(', ') : 'none';
+        return `no dropdown named '${name}'${hint}; dropdowns: ${list}`;
+    }
+}
+
+/**
+ * @param {Entry} a
+ * @param {Entry} b
+ */
+function same_place(a, b) {
+    return a.name === b.name && a.bar === b.bar && a.output === b.output;
+}
+
+/**
+ * The output of the compositor's focused workspace, or null when it has no workspaces.
+ *
+ * @returns {string | null}
+ */
+function focused_output() {
+    if (!caps.workspaces) return null;
+    return svc.compositor.focused_workspace.peek()?.output.peek() ?? null;
+}
+
+/** Every bar's dropdowns. */
+export const dropdowns = new Dropdowns(focused_output);
+
+/**
+ * `bar.dropdown`: open, close and toggle a dropdown by its widget's name, and `current`, the open
+ * one's name. The output defaults to the focused one, else the first bar's that has it.
+ */
+export const dropdown = Object.freeze({
+    /**
+     * @param {string} name
+     * @param {Target} [options]
+     */
+    open: (name, options) => dropdowns.open(name, options),
+    /**
+     * @param {string} [name] the open one when not given
+     * @param {Target} [options]
+     */
+    close: (name, options) => dropdowns.close(name, options),
+    /**
+     * @param {string} name
+     * @param {Target} [options]
+     */
+    toggle: (name, options) => dropdowns.toggle(name, options),
+    current: dropdowns.current,
+});

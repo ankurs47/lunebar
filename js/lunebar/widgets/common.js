@@ -1,35 +1,17 @@
 // The common props every widget primitive takes (widgets.md), applied by one function to any
-// widget. `dropdown` joins them with the dropdown system (#35).
+// widget; their descriptors are in common_props.js.
 import { is_plain_object } from '../config.js';
 import { call } from '../task.js';
+import { Anchor } from './anchor.js';
 import { bind, bind_prop } from './bind.js';
-import { boolean, callback, classes, fixed, name, one_of, text, value } from './props.js';
+import { as_spec } from './dropdown.js';
+import { class_list } from './props.js';
 
-const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
 const CLICKS = /** @type {const} */ ([
     ['on_click', 1],
     ['on_middle_click', 2],
     ['on_right_click', 3],
 ]);
-
-/** The props every primitive takes (widgets.md, "Common props"), by name. */
-export const COMMON_PROPS = {
-    name: fixed(name),
-    class: value(classes),
-    id: fixed(name),
-    visible: value(boolean),
-    tooltip: value(text),
-    sensitive: value(boolean),
-    hexpand: value(boolean),
-    vexpand: value(boolean),
-    halign: value(one_of(...ALIGN)),
-    valign: value(one_of(...ALIGN)),
-    on_click: fixed(callback),
-    on_right_click: fixed(callback),
-    on_middle_click: fixed(callback),
-    on_scroll: fixed(callback),
-    on_hover: fixed(callback),
-};
 
 /**
  * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner.
@@ -100,20 +82,8 @@ function replace_classes(widget, bp, mount) {
 }
 
 /**
- * `'a b'`, `{ a: true, b: false }` or null, as a list of class names.
- *
- * @param {string | Record<string, unknown> | null | undefined} v
- * @returns {string[]}
- */
-export function class_list(v) {
-    if (v == null) return [];
-    if (is_plain_object(v)) return Object.keys(v).filter((c) => v[c]);
-    return v.split(/\s+/).filter((c) => c !== '');
-}
-
-/**
- * The `on_*` handlers; a widget with a click or scroll handler gets the `clickable` class
- * (theming.md).
+ * The `on_*` handlers and the dropdown, which replaces the handler for the button that opens it; a
+ * widget with any of them but `on_hover` gets the `clickable` class (theming.md).
  *
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
@@ -126,13 +96,17 @@ function connect_handlers(widget, bp, mount) {
         const what = `w.${bp.primitive.type} ${key}`;
         return (/** @type {any[]} */ ...args) => call(mount.owner, what, fn, ...args);
     };
-    const clicks = CLICKS.filter(([key]) => key in props);
-    if (clicks.length > 0) {
-        connect_clicks(
-            widget,
-            clicks.map(([key, button]) => [button, handler(key)]),
-        );
+    /** @type {[number, () => void][]} */
+    let clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [b, handler(key)]);
+    const spec = as_spec(props.dropdown);
+    if (spec) {
+        const anchor = new Anchor(widget, bp, spec, mount);
+        clicks = [
+            ...clicks.filter(([b]) => b !== anchor.button),
+            [anchor.button, () => anchor.toggle()],
+        ];
     }
+    if (clicks.length > 0) connect_clicks(widget, clicks);
     if ('on_scroll' in props) {
         const fn = handler('on_scroll');
         widget.on('scroll', ({ dx, dy }) => {

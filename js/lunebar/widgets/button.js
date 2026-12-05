@@ -1,7 +1,8 @@
 // `w.button`: a clickable area, as a GtkButton (widgets.md). Its content is a child, or several
 // side by side: `w.button('Go', { on_click })`, `w.button([w.icon(name), 'Go'], { on_click })`.
 import { define } from './blueprint.js';
-import { apply_common, COMMON_PROPS } from './common.js';
+import { apply_common } from './common.js';
+import { COMMON_PROPS } from './common_props.js';
 import { box_host, build, fill } from './mount.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
