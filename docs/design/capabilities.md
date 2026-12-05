@@ -53,6 +53,11 @@ feature (blur, window capture). Protocol support is from `docs/research/protocol
 | `popup_keys` | An open dropdown receives keys (Escape, Tab, arrows) | yes | no | no | no |
 | `window_capture` | Per-window capture is possible. No v1 consumer: kept so thumbnails can come later | ext-image-copy-capture | no | ext-image-copy-capture | ext-image-copy-capture + toplevel source, if present |
 
+ext-workspace has no focus, so on the generic backend the focused workspace is the active one on
+the focused window's output, or, with no focused window, the only active workspace if there is
+just one. Workspaces the compositor marks hidden are left out, and a window's `id` is Lunebar's
+own (foreign-toplevel has none).
+
 `popup_keys` is measured, not probed: it records what spike #5 found per compositor
 ([dropdowns.md](dropdowns.md#keyboard)), and #70 may change it. The generic backend assumes `false`.
 

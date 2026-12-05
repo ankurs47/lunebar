@@ -1,11 +1,13 @@
 // Lunebar: a Wayland status bar, GTK4 with embedded JavaScript (docs/design/architecture.md).
 pub mod app;
 pub mod bridge;
+pub mod compositor;
 pub mod engine;
 pub mod host;
 pub mod log;
 #[cfg(test)]
 pub mod testing;
+pub mod wayland;
 
 /// Files compiled into the binary: `js/` by path (`lunebar/index.js`), `data/` as `data/...`.
 pub mod embedded {
