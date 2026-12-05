@@ -1,8 +1,8 @@
 // State, derive, effect and the flush (api.md, "Reactivity").
 
-import { flush } from 'resource:///dev/lunebar/js/lunebar/effect.js';
+import { flush } from 'lunebar:/lunebar/effect.js';
+import { host } from 'lunebar:/lunebar/host.js';
 import { derive, effect, history, on_cleanup, state } from 'lunebar';
-import System from 'system';
 import { assert_eq, run, settle, test } from './harness.js';
 
 test('set changes the value at once', () => {
@@ -16,6 +16,7 @@ test('set changes the value at once', () => {
 test('effects run now, then once per flush however many sets', async () => {
     const a = state(1);
     const b = state(10);
+    /** @type {number[]} */
     const seen = [];
     effect(() => seen.push(a.get() + b.get()));
     a.set(2);
@@ -74,6 +75,7 @@ test('nothing sees a mix of old and new values', async () => {
     const a = state(1);
     const double = a.map((x) => x * 2);
     const plus = a.map((x) => x + 1);
+    /** @type {number[][]} */
     const seen = [];
     effect(() => seen.push([a.get(), double.get(), plus.get()]));
     a.set(5);
@@ -105,6 +107,7 @@ test('an effect drops what it no longer reads', async () => {
 
 test('cleanups run before a re-run and on stop; children are disposed', async () => {
     const s = state(0);
+    /** @type {string[]} */
     const log = [];
     const stop = effect(() => {
         const v = s.get();
@@ -171,6 +174,7 @@ test('an effect stops with its owner', async () => {
 test('what a flush sets is run in the same flush', () => {
     const a = state(1);
     const last = history(a, 2);
+    /** @type {unknown[]} */
     const seen = [];
     effect(() => seen.push(last.get()));
     a.set(2);
@@ -185,6 +189,7 @@ test('a derive read again after its subscriber went sees later sets', async () =
     stop();
     s.set(2);
     assert_eq(d.peek(), 20, 'unsubscribed');
+    /** @type {unknown[]} */
     const seen = [];
     effect(() => seen.push(d.get()));
     s.set(3);
@@ -205,7 +210,7 @@ test('unread derives and stopped effects are freed', async () => {
         refs.push(new WeakRef(d), new WeakRef(read));
     })();
     await settle();
-    System.gc();
+    host.gc();
     assert_eq(
         refs.map((r) => r.deref() === undefined),
         [true, true],

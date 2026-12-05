@@ -1,0 +1,289 @@
+// Plain values: all that crosses between Rust and JS (language.md, "Swappable engine").
+use std::fmt;
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub enum Value {
+    /// `null` and `undefined`.
+    #[default]
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    String(String),
+    Array(Vec<Value>),
+    /// A plain object, keys in insertion order.
+    Object(Vec<(String, Value)>),
+}
+
+impl Value {
+    pub fn object<K: Into<String>>(fields: impl IntoIterator<Item = (K, Value)>) -> Self {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Value::String(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Value::Int(i) => Some(*i as f64),
+            Value::Float(f) => Some(*f),
+            _ => None,
+        }
+    }
+
+    /// A whole number, from an integer or an integral float (JS has one number type).
+    pub fn as_i64(&self) -> Option<i64> {
+        match self {
+            Value::Int(i) => Some(*i),
+            Value::Float(f) if f.fract() == 0.0 && f.is_finite() => Some(*f as i64),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Value::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    pub fn is_null(&self) -> bool {
+        matches!(self, Value::Null)
+    }
+
+    /// A field of an object; `Null` when absent or not an object.
+    pub fn get(&self, key: &str) -> &Value {
+        const NULL: Value = Value::Null;
+        match self {
+            Value::Object(fields) => {
+                fields.iter().find(|(k, _)| k == key).map_or(&NULL, |(_, v)| v)
+            }
+            _ => &NULL,
+        }
+    }
+
+    /// What kind of value it is, for error messages.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Value::Null => "null",
+            Value::Bool(_) => "a boolean",
+            Value::Int(_) | Value::Float(_) => "a number",
+            Value::String(_) => "a string",
+            Value::Array(_) => "an array",
+            Value::Object(_) => "an object",
+        }
+    }
+}
+
+impl From<bool> for Value {
+    fn from(b: bool) -> Self {
+        Value::Bool(b)
+    }
+}
+
+impl From<i32> for Value {
+    fn from(i: i32) -> Self {
+        Value::Int(i.into())
+    }
+}
+
+impl From<u32> for Value {
+    fn from(i: u32) -> Self {
+        Value::Int(i.into())
+    }
+}
+
+impl From<i64> for Value {
+    fn from(i: i64) -> Self {
+        Value::Int(i)
+    }
+}
+
+impl From<f64> for Value {
+    fn from(f: f64) -> Self {
+        Value::Float(f)
+    }
+}
+
+impl From<&str> for Value {
+    fn from(s: &str) -> Self {
+        Value::String(s.to_owned())
+    }
+}
+
+impl From<String> for Value {
+    fn from(s: String) -> Self {
+        Value::String(s)
+    }
+}
+
+impl<T: Into<Value>> From<Option<T>> for Value {
+    fn from(v: Option<T>) -> Self {
+        v.map_or(Value::Null, Into::into)
+    }
+}
+
+impl<T: Into<Value>> From<Vec<T>> for Value {
+    fn from(v: Vec<T>) -> Self {
+        Value::Array(v.into_iter().map(Into::into).collect())
+    }
+}
+
+/// A host function's arguments, with typed accessors that fail with a message naming the position.
+pub struct Args(pub Vec<Value>);
+
+impl Args {
+    pub fn get(&self, i: usize) -> &Value {
+        const NULL: Value = Value::Null;
+        self.0.get(i).unwrap_or(&NULL)
+    }
+
+    pub fn string(&self, i: usize) -> Result<String, HostError> {
+        self.get(i).as_str().map(str::to_owned).ok_or_else(|| self.wrong(i, "a string"))
+    }
+
+    pub fn opt_string(&self, i: usize) -> Result<Option<String>, HostError> {
+        match self.get(i) {
+            Value::Null => Ok(None),
+            v => v
+                .as_str()
+                .map(|s| Some(s.to_owned()))
+                .ok_or_else(|| self.wrong(i, "a string or null")),
+        }
+    }
+
+    pub fn u32(&self, i: usize) -> Result<u32, HostError> {
+        let v = self.get(i).as_i64().and_then(|n| u32::try_from(n).ok());
+        v.ok_or_else(|| self.wrong(i, "a whole number"))
+    }
+
+    pub fn i64(&self, i: usize) -> Result<i64, HostError> {
+        self.get(i).as_i64().ok_or_else(|| self.wrong(i, "a whole number"))
+    }
+
+    pub fn f64(&self, i: usize) -> Result<f64, HostError> {
+        self.get(i).as_f64().ok_or_else(|| self.wrong(i, "a number"))
+    }
+
+    pub fn bool(&self, i: usize) -> Result<bool, HostError> {
+        self.get(i).as_bool().ok_or_else(|| self.wrong(i, "true or false"))
+    }
+
+    pub fn strings(&self, i: usize) -> Result<Vec<String>, HostError> {
+        let Value::Array(items) = self.get(i) else {
+            return Err(self.wrong(i, "a list of strings"));
+        };
+        let strings = items.iter().map(|v| v.as_str().map(str::to_owned));
+        strings.collect::<Option<_>>().ok_or_else(|| self.wrong(i, "a list of strings"))
+    }
+
+    fn wrong(&self, i: usize, expected: &str) -> HostError {
+        HostError::invalid(format!(
+            "argument {}: expected {expected}, got {}",
+            i + 1,
+            self.get(i).kind()
+        ))
+    }
+}
+
+/// How a host call failed; the JS layer sees the kind as the error's `name`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// The JS layer passed something wrong: a bug in Lunebar's own JS.
+    Invalid,
+    /// An operation failed: I/O, a daemon, a parse.
+    Failed,
+    /// The call's owner went first.
+    Cancelled,
+    /// A `pick` program failed to compile or run.
+    Pick,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostError {
+    pub kind: ErrorKind,
+    pub message: String,
+}
+
+impl HostError {
+    pub fn invalid(message: impl Into<String>) -> Self {
+        Self { kind: ErrorKind::Invalid, message: message.into() }
+    }
+
+    pub fn failed(message: impl Into<String>) -> Self {
+        Self { kind: ErrorKind::Failed, message: message.into() }
+    }
+
+    pub fn cancelled() -> Self {
+        Self { kind: ErrorKind::Cancelled, message: "cancelled".into() }
+    }
+
+    pub fn pick(message: impl Into<String>) -> Self {
+        Self { kind: ErrorKind::Pick, message: message.into() }
+    }
+
+    /// The JS `name` of errors of this kind.
+    pub fn name(&self) -> &'static str {
+        match self.kind {
+            ErrorKind::Invalid => "TypeError",
+            ErrorKind::Failed => "Error",
+            ErrorKind::Cancelled => "AbortError",
+            ErrorKind::Pick => "PickError",
+        }
+    }
+
+    /// As the `err` payload of an async call: `{ name, message }`.
+    pub fn to_value(&self) -> Value {
+        Value::object([("name", self.name().into()), ("message", self.message.clone().into())])
+    }
+}
+
+impl fmt::Display for HostError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<gtk::glib::Error> for HostError {
+    fn from(e: gtk::glib::Error) -> Self {
+        if e.matches(gtk::gio::IOErrorEnum::Cancelled) {
+            return HostError::cancelled();
+        }
+        HostError::failed(e.message())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integral_floats_are_whole_numbers() {
+        assert_eq!(Value::Float(3.0).as_i64(), Some(3));
+        assert_eq!(Value::Float(3.5).as_i64(), None);
+    }
+
+    #[test]
+    fn wrong_arguments_name_their_position() {
+        let args = Args(vec![Value::Int(1)]);
+        assert_eq!(
+            args.string(0).unwrap_err().message,
+            "argument 1: expected a string, got a number"
+        );
+        assert_eq!(
+            args.u32(1).unwrap_err().message,
+            "argument 2: expected a whole number, got null"
+        );
+    }
+
+    #[test]
+    fn fields_of_objects() {
+        let v = Value::object([("a", Value::Int(1))]);
+        assert_eq!(v.get("a"), &Value::Int(1));
+        assert!(v.get("b").is_null());
+    }
+}

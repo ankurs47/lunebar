@@ -1,14 +1,10 @@
 // Where in the user's code a blueprint was made, so errors in its options point there
 // (config.md, "Validation and lunebar check").
+import { frames } from '../report.js';
 
-const LUNEBAR_JS = 'resource:///dev/lunebar/js/lunebar/';
+const LUNEBAR_JS = 'lunebar:/lunebar/';
 
-/**
- * @typedef {object} Site
- * @property {string} file a URI
- * @property {number} line
- * @property {number} column
- */
+/** @typedef {import('../report.js').Site} Site */
 
 /**
  * The innermost frame of the current stack outside Lunebar's own JS layer, or null when there is
@@ -17,13 +13,7 @@ const LUNEBAR_JS = 'resource:///dev/lunebar/js/lunebar/';
  * @returns {Site | null}
  */
 export function call_site() {
-    for (const frame of (new Error().stack ?? '').split('\n')) {
-        const m = /@(.+):(\d+):(\d+)$/.exec(frame);
-        if (m && !m[1].startsWith(LUNEBAR_JS)) {
-            return { file: m[1], line: Number(m[2]), column: Number(m[3]) };
-        }
-    }
-    return null;
+    return frames(new Error().stack).find((f) => !f.file.startsWith(LUNEBAR_JS)) ?? null;
 }
 
 /**
@@ -34,11 +24,11 @@ export function call_site() {
  * @param {string} message
  */
 export function error_at(site, message) {
-    if (!site) return new Error(message);
-    // SpiderMonkey's Error takes a file name and line after the message.
-    const ErrorAt = /** @type {any} */ (Error);
-    const error = /** @type {Error} */ (new ErrorAt(message, site.file, site.line));
+    const error = new Error(message);
+    if (!site) return error;
     // Its stack is Lunebar's own frames; the site says all there is.
-    Object.defineProperty(error, 'stack', { value: '' });
-    return error;
+    Object.defineProperty(error, 'stack', {
+        value: `    at ${site.file}:${site.line}:${site.column}`,
+    });
+    return Object.assign(error, { fileName: site.file, lineNumber: site.line });
 }

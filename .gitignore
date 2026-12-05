@@ -2,3 +2,5 @@ builddir/
 tools/bench/gtkmin/gtkmin
 tools/bench/sway.log
 build-asan/
+# Cargo build output.
+/target/

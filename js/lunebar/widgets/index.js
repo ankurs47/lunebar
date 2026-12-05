@@ -9,6 +9,7 @@ import { icon } from './icon.js';
 import { image } from './image.js';
 import { label } from './label.js';
 
+/** The widget primitives: `w.row`, `w.label`, `w.each`, ... (widgets.md). */
 export const w = Object.freeze({
     row,
     column,

@@ -1,18 +1,14 @@
-// `w.icon`: an icon, as a GtkImage (widgets.md). For now a theme icon name or a Gio.Icon; the
-// embedded set, `bar.icon` references, app icons and glyphs come with #92 (icons.md). Its size is
-// CSS (`-gtk-icon-size`).
-import Gio from 'gi://Gio';
-import Gtk from 'gi://Gtk?version=4.0';
+// `w.icon`: an icon, as a GtkImage (widgets.md). For now a theme icon name; the embedded set,
+// `bar.icon` references, app icons and glyphs come with #92 (icons.md). Its size is CSS
+// (`-gtk-icon-size`).
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common, COMMON_PROPS } from './common.js';
 import { value } from './props.js';
+import { Widget } from './widget.js';
 
 /** @type {import('./props.js').Check} */
-export const icon_check = (v) =>
-    v == null || typeof v === 'string' || v instanceof Gio.Icon
-        ? null
-        : 'an icon name or a Gio.Icon';
+export const icon_check = (v) => (v == null || typeof v === 'string' ? null : 'an icon name');
 
 /** `w.icon('printer-symbolic', options)`. */
 export const icon = define({
@@ -20,7 +16,7 @@ export const icon = define({
     content: ['icon'],
     props: { ...COMMON_PROPS, icon: value(icon_check) },
     build(bp, mount) {
-        const widget = new Gtk.Image();
+        const widget = new Widget('image');
         bind_prop(bp, 'icon', mount, (v) => show_icon(widget, v));
         apply_common(widget, bp, mount);
         return widget;
@@ -28,10 +24,9 @@ export const icon = define({
 });
 
 /**
- * @param {Gtk.Image} image
- * @param {string | Gio.Icon | null} v a theme icon name, a Gio.Icon, or null for none
+ * @param {Widget} image
+ * @param {string | null} v a theme icon name, or null for none
  */
 export function show_icon(image, v) {
-    if (v instanceof Gio.Icon) image.set_from_gicon(v);
-    else image.set_from_icon_name(v || null);
+    image.set('icon_name', v || null);
 }

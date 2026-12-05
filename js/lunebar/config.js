@@ -19,9 +19,9 @@ export class ConfigError extends Error {}
  * @property {boolean} [hide_on_fullscreen]
  * @property {boolean} [blur]
  * @property {boolean} [errors] `false` leaves `w.errors` off this bar
- * @property {unknown[]} [left]
- * @property {unknown[]} [center]
- * @property {unknown[]} [right]
+ * @property {import('./widgets/blueprint.js').Child[]} [left]
+ * @property {import('./widgets/blueprint.js').Child[]} [center]
+ * @property {import('./widgets/blueprint.js').Child[]} [right]
  * @property {string[]} [collapse] widget names to drop, first first, when the sides crowd the centre
  */
 
@@ -30,7 +30,7 @@ export class ConfigError extends Error {}
  *
  * @typedef {object} Config
  * @property {Record<string, BarConfig>} [bars] bars by name
- * @property {string | import('./signal.js').Signal<string> | (() => string)} [theme] a folder in themes/, else a built-in theme
+ * @property {string | import('./signal.js').Signal | (() => string)} [theme] a folder in themes/, else a built-in theme
  * @property {boolean} [base_style] `false` drops the shipped base stylesheet
  * @property {object} [icons] `{ style, names, apps }`
  * @property {string} [icon_theme]

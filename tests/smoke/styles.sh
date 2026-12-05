@@ -1,10 +1,10 @@
 #!/bin/bash
 # CSS loading and hot reload (#27) inside headless Sway:
-#   tools/bench/run.sh tests/smoke/styles.sh builddir
+#   tools/bench/run.sh tests/smoke/styles.sh target/debug
 # A bar with no fixed height takes its content's, so CSS `min-height` shows in its exclusive zone.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
-lunebar=$1/src/lunebar
+lunebar=$1/lunebar
 out=$(outputs | head -1)
 
 config=$(mktemp -d)

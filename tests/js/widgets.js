@@ -1,51 +1,61 @@
 // Building blueprints into GTK widgets (widgets.md, api.md "Widget syntax"). Needs a display, so
-// it skips (exit 77) without one; CI runs it in headless Sway (suite `gtk`).
-
-import Gtk from 'gi://Gtk?version=4.0';
-import { current_owner, Owner } from 'resource:///dev/lunebar/js/lunebar/owner.js';
-import { build, Mount } from 'resource:///dev/lunebar/js/lunebar/widgets/mount.js';
+// it skips (exit 77) without one; run it in headless Sway: `tools/bench/run.sh cargo test --test js`.
+import { host } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { on_cleanup, state, w } from 'lunebar';
-import System from 'system';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test } from './harness.js';
 
-if (!Gtk.init_check()) System.exit(77);
+needs_display();
+
+/**
+ * @typedef {{ type: string, classes: string[], visible: boolean, text: string | null,
+ *   children: Tree[] }} Tree
+ */
 
 /**
  * `child` built for a mount under an owner of the running test.
  *
  * @param {any} child
  * @param {object} [context]
+ * @returns {import('lunebar:/lunebar/widgets/widget.js').Widget}
  */
 function mount(child, context = {}) {
     return build(child, new Mount({ ...context, owner: new Owner(current_owner()) }));
 }
 
-/** @param {Gtk.Widget} widget */
-function children(widget) {
-    const out = [];
-    for (let c = widget.get_first_child(); c; c = c.get_next_sibling()) out.push(c);
-    return out;
+/**
+ * @param {import('lunebar:/lunebar/widgets/widget.js').Widget} widget
+ * @returns {Tree}
+ */
+function tree(widget) {
+    return host.inspect(widget.id);
 }
 
-/** The texts of a box's labels, in order. @param {Gtk.Widget} box */
+/**
+ * The texts of a box's labels, in order.
+ *
+ * @param {import('lunebar:/lunebar/widgets/widget.js').Widget | Tree} box
+ */
 function texts(box) {
-    return children(box).map((c) => /** @type {Gtk.Label} */ (c).get_text());
+    const t = 'id' in box ? tree(box) : box;
+    return t.children.map((c) => c.text);
 }
 
 test('a label follows its signal, once per flush', async () => {
     const s = state('a');
-    const label = /** @type {Gtk.Label} */ (mount(w.label(s.map((x) => x.toUpperCase()))));
-    assert_eq(label.get_text(), 'A');
+    const label = mount(w.label(s.map((x) => x.toUpperCase())));
+    assert_eq(label.get('label'), 'A');
     s.set('b');
-    assert_eq(label.get_text(), 'A', 'before the flush');
+    assert_eq(label.get('label'), 'A', 'before the flush');
     await settle();
-    assert_eq(label.get_text(), 'B');
+    assert_eq(label.get('label'), 'B');
 });
 
 test('children: strings, numbers and signals become labels', async () => {
     const n = state(1);
     const row = mount(w.row(['x', 2, n]));
-    assert_eq(row instanceof Gtk.Box && row.get_orientation(), Gtk.Orientation.HORIZONTAL);
+    assert_eq([tree(row).type, row.get('orientation')], ['GtkBox', 'horizontal']);
     assert_eq(texts(row), ['x', '2', '1']);
     n.set(5);
     await settle();
@@ -55,11 +65,11 @@ test('children: strings, numbers and signals become labels', async () => {
 test('class, name and id: reactive classes replace the ones they added', async () => {
     const c = state('warning');
     const label = mount(w.label('x', { name: 'cpu', id: 'main', class: c }));
-    assert_eq(label.get_css_classes().sort(), ['cpu', 'warning']);
-    assert_eq(label.get_name(), 'main');
+    assert_eq(tree(label).classes.sort(), ['cpu', 'warning']);
+    assert_eq(label.get('name'), 'main');
     c.set('critical blink');
     await settle();
-    assert_eq(label.get_css_classes().sort(), ['blink', 'cpu', 'critical']);
+    assert_eq(tree(label).classes.sort(), ['blink', 'cpu', 'critical']);
 });
 
 test('class as an object: each class follows its own condition', async () => {
@@ -67,15 +77,15 @@ test('class as an object: each class follows its own condition', async () => {
     const label = mount(
         w.label('x', { class: { critical: low, charging: false, on: () => !low.get() } }),
     );
-    assert_eq(label.get_css_classes().sort(), ['critical']);
+    assert_eq(tree(label).classes.sort(), ['critical']);
     low.set(false);
     await settle();
-    assert_eq(label.get_css_classes().sort(), ['on']);
+    assert_eq(tree(label).classes.sort(), ['on']);
 });
 
 test('markup: true reads the text as Pango markup', () => {
-    const label = /** @type {Gtk.Label} */ (mount(w.label('<b>x</b>', { markup: true })));
-    assert_eq([label.get_text(), label.get_use_markup()], ['x', true]);
+    const label = mount(w.label('<b>x</b>', { markup: true }));
+    assert_eq([tree(label).text, label.get('use_markup')], ['x', true]);
 });
 
 test('common props: visible, tooltip, sensitive, packing', () => {
@@ -88,41 +98,40 @@ test('common props: visible, tooltip, sensitive, packing', () => {
             halign: 'end',
         }),
     );
-    assert_eq(label.get_visible(), false);
-    assert_eq(label.get_tooltip_markup(), '<b>t</b>');
-    assert_eq(label.get_sensitive(), false);
-    assert_eq(label.get_hexpand(), true);
-    assert_eq(label.get_halign(), Gtk.Align.END);
+    assert_eq(
+        ['visible', 'tooltip_markup', 'sensitive', 'hexpand', 'halign'].map((p) => label.get(p)),
+        [false, '<b>t</b>', false, true, 'end'],
+    );
 });
 
 test('a reactive value of the wrong type is not applied; the last one stays', async () => {
     const s = state(4);
-    const row = /** @type {Gtk.Box} */ (mount(w.row([], { spacing: s })));
+    const row = mount(w.row([], { spacing: s }));
     s.set(/** @type {any} */ ('8px'));
     await settle();
-    assert_eq(row.get_spacing(), 4);
+    assert_eq(row.get('spacing'), 4);
 });
 
 test('a button: several children in a row, on_click from clicked, the clickable class', () => {
     let clicks = 0;
-    const button = /** @type {Gtk.Button} */ (
-        mount(w.button([w.icon('go-next-symbolic'), 'Go'], { on_click: () => clicks++ }))
+    const button = mount(
+        w.button([w.icon('go-next-symbolic'), 'Go'], { on_click: () => clicks++ }),
     );
     button.emit('clicked');
     assert_eq(clicks, 1);
-    assert_eq(button.has_css_class('clickable'), true);
-    const box = /** @type {Gtk.Widget} */ (button.get_child());
+    const t = tree(button);
+    assert_eq(t.classes.includes('clickable'), true);
     assert_eq(
-        children(box).map((c) => c.constructor.name),
-        ['Gtk_Image', 'Gtk_Label'],
+        t.children[0].children.map((c) => c.type),
+        ['GtkImage', 'GtkLabel'],
     );
 });
 
 test('a button with one child', () => {
-    const button = /** @type {Gtk.Button} */ (mount(w.button(w.icon('go-next-symbolic'))));
-    assert_eq(button.get_child() instanceof Gtk.Image, true);
-    const text = /** @type {Gtk.Button} */ (mount(w.button('Go')));
-    assert_eq(/** @type {Gtk.Label} */ (text.get_child()).get_text(), 'Go');
+    const button = mount(w.button(w.icon('go-next-symbolic')));
+    assert_eq(tree(button).children[0].type, 'GtkImage');
+    const text = mount(w.button('Go'));
+    assert_eq(tree(text).children[0].text, 'Go');
 });
 
 test('components are called once per mount with its context and owner', () => {
@@ -154,15 +163,13 @@ test('w.each keeps rows by key, moves them and drops the rest', async () => {
     };
     const box = mount(w.row(['<', w.each(items, row), '>']));
     assert_eq(texts(box), ['<', 'a', 'b', '>']);
-    const first = children(box)[1];
     items.set([
         { id: 3, t: 'c' },
         { id: 1, t: 'A' },
     ]);
     await settle();
     assert_eq(texts(box), ['<', 'c', 'A', '>']);
-    assert_eq(children(box)[2] === first, true, 'the row with id 1 is the same widget');
-    assert_eq([made, dropped], [3, 1]);
+    assert_eq([made, dropped], [3, 1], 'the row with id 1 is kept, not rebuilt');
 });
 
 test('w.each: strings are their own keys; a key function', async () => {
@@ -188,7 +195,7 @@ test('w.each: a row gets its fields as signals, then the item signal', async () 
     const box = mount(w.each(items, row));
     items.set([{ id: 1, title: 'b', n: 2 }]);
     await settle();
-    assert_eq(texts(/** @type {Gtk.Widget} */ (box.get_first_child())), ['b', '2']);
+    assert_eq(texts(tree(box).children[0]), ['b', '2']);
     assert_eq(whole.get().title, 'b');
 });
 
@@ -258,9 +265,18 @@ test('w.match picks a case by value, else the fallback', async () => {
 });
 
 test('an image takes a path relative to the config folder', () => {
-    const picture = /** @type {Gtk.Picture} */ (mount(w.image('harness.js', { fit: 'cover' })));
-    assert_eq(picture.get_file()?.get_basename(), 'harness.js');
-    assert_eq(picture.get_content_fit(), Gtk.ContentFit.COVER);
+    const picture = mount(w.image('harness.js', { fit: 'cover' }));
+    assert_eq(String(picture.get('file')).endsWith('/tests/js/harness.js'), true);
+    assert_eq(picture.get('content_fit'), 'cover');
+});
+
+test('widgets are freed with their owner and leave their parent', async () => {
+    const before = host.handle_counts().widgets ?? 0;
+    const owner = new Owner(current_owner());
+    const box = build(w.row(['a', w.label('b')]), new Mount({ owner }));
+    assert_eq(texts(box).length, 2);
+    owner.dispose();
+    assert_eq(host.handle_counts().widgets ?? 0, before, 'every handle freed');
 });
 
 await run();

@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   # Nightly on main: catches breakage from new runner images and packages with no commit, and runs
-  # the longer leak check.
+  # the longer leak checks.
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -18,17 +18,21 @@ concurrency:
 permissions:
   contents: read
 
-# Runners are ubuntu-26.04: 24.04 has no gtk4-layer-shell package. Package lists are in tools/ci/,
-# shared with tools/ci/local.sh, which runs these jobs in a matching container.
+env:
+  CARGO_TERM_COLOR: always
 
+# Runners are ubuntu-26.04: 24.04 has no gtk4-layer-shell package. Package lists are in tools/ci/,
+# shared with tools/ci/local.sh, which runs these jobs in a matching container. The Rust toolchain
+# is rust-toolchain.toml's.
+#
 # What runs when:
 #   PRs: everything.
 #   Pushes to main: everything but lint (already checked on the PR); catches PRs that pass alone
 #   but break together.
-#   Nightly and manual: like main, with the hotplug leak check run five times as long.
+#   Nightly and manual: like main, with the leak checks run five times as long, and valgrind.
 jobs:
   build:
-    name: Build and test (Meson, valac)
+    name: Build, clippy and tests (cargo)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -36,20 +40,13 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           lists: tools/ci/apt-build.txt
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.x"
-          cache: pip
-          cache-dependency-path: tools/ci/pip-build.txt
-      # clang-tidy, which meson finds for the `clang-tidy` test.
-      - run: pip install -r tools/ci/pip-build.txt
-      - run: meson setup builddir
-      # valac runs with --fatal-warnings (meson.build), so this is also the Vala lint.
-      - run: meson compile -C builddir
-      - run: meson test -C builddir --print-errorlogs
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+      # Unit tests and the JS tests that need no display; widget tests skip here and run in smoke.
+      - run: cargo test
 
   sanitizers:
-    name: Unit tests with ASan, UBSan and leak checks
+    name: Unit tests with AddressSanitizer
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -57,14 +54,17 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           lists: tools/ci/apt-build.txt
-      - run: meson setup build-asan -Db_sanitize=address,undefined -Db_lundef=false
-      - run: meson compile -C build-asan
-      - run: meson test -C build-asan --suite unit --print-errorlogs
+      - run: rustup toolchain install --profile minimal nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: asan
+      - run: cargo +nightly test --lib --target x86_64-unknown-linux-gnu
         env:
+          RUSTFLAGS: -Zsanitizer=address
           ASAN_OPTIONS: detect_leaks=1
 
   lint:
-    name: Vala, Meson, JS, shell and text (pre-commit)
+    name: Rust, JS types, JS, shell and text (pre-commit)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     steps:
@@ -91,25 +91,26 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           lists: tools/ci/apt-build.txt tools/ci/apt-smoke.txt
-      - run: meson setup builddir && meson compile -C builddir
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
       - name: Screencopy works
         run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
-      - name: JS tests that build GTK widgets
-        run: tools/bench/run.sh meson test -C builddir --suite gtk --print-errorlogs
-      - name: Bars per output and hotplug
-        run: tools/bench/run.sh tests/smoke/bars.sh builddir
+      - name: JS tests, widget tests included
+        run: tools/bench/run.sh cargo test --release --test js
+      - name: Bars per output, hotplug and reload
+        run: tools/bench/run.sh tests/smoke/bars.sh target/release
       - name: CSS loading and hot reload
-        run: tools/bench/run.sh tests/smoke/styles.sh builddir
-      - name: No leak under hotplug churn
-        run: tools/bench/run.sh tests/perf/churn.sh builddir "$CYCLES"
+        run: tools/bench/run.sh tests/smoke/styles.sh target/release
+      - name: No leak under hotplug and reload churn
+        run: tools/bench/run.sh tests/perf/churn.sh target/release "$CYCLES"
         env:
           CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
-        run: tools/bench/run.sh tests/perf/budget.sh builddir
+        run: tools/bench/run.sh tests/perf/budget.sh target/release
       # A few minutes, so nightly and on manual runs only.
       - name: No leaks under valgrind
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: tools/bench/run.sh tests/perf/valgrind.sh builddir
+        run: cargo build && tools/bench/run.sh tests/perf/valgrind.sh target/debug
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

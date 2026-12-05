@@ -1,7 +1,6 @@
 // Building blueprints (api.md, "Widget syntax"): each mount (a bar on an output, a dropdown open, a
 // `w.each` row) builds them into fresh GTK widgets with a `Mount`, which carries the context
 // components get and the owner everything built belongs to.
-import Gtk from 'gi://Gtk?version=4.0';
 import { Owner } from '../owner.js';
 import { report } from '../report.js';
 import { is_thenable } from '../signal.js';
@@ -9,10 +8,18 @@ import { call } from '../task.js';
 import { Blueprint, is_child } from './blueprint.js';
 import { label } from './label.js';
 import { Range } from './range.js';
+import { Widget } from './widget.js';
+
+/**
+ * What a component function is called with: the output and the bar it's built for.
+ *
+ * @typedef {{ output: import('../outputs.js').Output, bar: string }} Context
+ */
 
 export class Mount {
     /**
-     * @param {{ output?: object | null, bar?: string | null, owner: Owner }} opts
+     * @param {{ output?: import('../outputs.js').Output | null, bar?: string | null,
+     *   owner: Owner }} opts
      */
     constructor({ output = null, bar = null, owner }) {
         this.output = output;
@@ -20,9 +27,13 @@ export class Mount {
         this.owner = owner;
     }
 
-    /** What components are called with: `{ output, bar }`. */
+    /**
+     * What components are called with: `{ output, bar }`.
+     *
+     * @returns {Context}
+     */
     get context() {
-        return { output: this.output, bar: this.bar };
+        return /** @type {Context} */ ({ output: this.output, bar: this.bar });
     }
 
     /** @param {Owner} owner */
@@ -38,7 +49,7 @@ export class Mount {
  *
  * @param {import('./blueprint.js').Child} child
  * @param {Mount} mount
- * @returns {Gtk.Widget}
+ * @returns {Widget}
  */
 export function build(child, mount) {
     if (!(child instanceof Blueprint) && typeof child !== 'function') {
@@ -47,7 +58,7 @@ export function build(child, mount) {
     if (child instanceof Blueprint && !child.primitive.structure) {
         return mount.owner.run(() => child.primitive.build(child, mount));
     }
-    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    const column = mount.owner.run(() => new Widget('box', { orientation: 'vertical' }));
     fill(new Range(box_host(column)), [child], mount);
     return column;
 }
@@ -129,15 +140,12 @@ export function as_children(result, what) {
 /**
  * A box's children as a range's host.
  *
- * @param {Gtk.Box} box
+ * @param {Widget} box
  * @returns {import('./range.js').Host}
  */
 export function box_host(box) {
     return {
-        place: (widget, after) => {
-            if (widget.get_parent() !== box) box.insert_child_after(widget, after);
-            else if (widget.get_prev_sibling() !== after) box.reorder_child_after(widget, after);
-        },
+        place: (widget, after) => box.place(widget, after),
         remove: (widget) => box.remove(widget),
     };
 }

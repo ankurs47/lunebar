@@ -1,8 +1,9 @@
-// A small test harness for JS test modules, run by `lunebar --test <file>` (tests/meson.build).
-// A module registers tests with `test`, then ends with `await run()`, which throws (failing the
-// process) if any failed. Each test runs under an owner of its own, disposed after it.
-import GLib from 'gi://GLib';
-import { Owner, root } from 'resource:///dev/lunebar/js/lunebar/owner.js';
+// A small test harness for JS test modules, run by `lunebar --test <file>` (tests/js.rs). A module
+// registers tests with `test`, then ends with `await run()`, which throws (failing the process) if
+// any failed. Each test runs under an owner of its own, disposed after it.
+import { callback, forget, host } from 'lunebar:/lunebar/host.js';
+import { Owner, root } from 'lunebar:/lunebar/owner.js';
+import { info } from 'lunebar:/lunebar/paths.js';
 
 /** @type {{ name: string, fn: () => unknown }[]} */
 const tests = [];
@@ -21,10 +22,12 @@ export async function run() {
         const owner = new Owner(root);
         try {
             await owner.run(fn);
-            print(`ok - ${name}`);
+            host.print(`ok - ${name}`, false);
         } catch (e) {
             failed.push(name);
-            printerr(`not ok - ${name}: ${e}\n${e instanceof Error ? e.stack : ''}`);
+            const text =
+                e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ''}` : String(e);
+            host.print(`not ok - ${name}: ${text}`, true);
         } finally {
             owner.dispose();
         }
@@ -32,13 +35,20 @@ export async function run() {
     if (failed.length > 0) throw new Error(`${failed.length} of ${tests.length} failed`);
 }
 
+/** Skips the whole module (exit 77) unless there is a display: for tests that build widgets. */
+export function needs_display() {
+    if (!info.display) host.exit(77);
+    return info.display;
+}
+
 /** Resolves once the main loop is idle: pending flushes and timers already due have run. */
 export function settle() {
     return new Promise((resolve) => {
-        GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        const id = callback(() => {
+            forget(id);
             resolve(undefined);
-            return GLib.SOURCE_REMOVE;
         });
+        host.idle('low', id);
     });
 }
 

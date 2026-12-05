@@ -1,0 +1,54 @@
+// The JS test modules in tests/js/, each run by the real binary's hidden `--test` entry, so they
+// exercise the embedded JS layer as shipped. Widget tests skip (exit 77) without a display; run them
+// in headless Sway: `tools/bench/run.sh cargo test --test js`.
+use std::path::Path;
+use std::process::Command;
+
+const SKIPPED: i32 = 77;
+
+fn run(name: &str) {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js").join(format!("{name}.js"));
+    let output = Command::new(env!("CARGO_BIN_EXE_lunebar"))
+        .arg("--test")
+        .arg(&file)
+        .output()
+        .expect("the binary runs");
+    let code = output.status.code().unwrap_or(-1);
+    if code == SKIPPED {
+        eprintln!("{name}: skipped (no display)");
+        return;
+    }
+    assert_eq!(
+        code,
+        0,
+        "{name} failed:\n{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+macro_rules! js_tests {
+    ($($name:ident),* $(,)?) => {
+        $(
+            #[test]
+            fn $name() {
+                run(stringify!($name));
+            }
+        )*
+    };
+}
+
+js_tests!(
+    signals,
+    tasks,
+    sources,
+    abortable,
+    blueprints,
+    pick,
+    bars,
+    polls,
+    watch,
+    streams,
+    widgets,
+    bar_content
+);

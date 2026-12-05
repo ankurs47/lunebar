@@ -2,12 +2,16 @@
 // owner current when it was made, and disposing an owner disposes everything under it. The current
 // owner is a global, set while Lunebar runs code for an owner; after an `await` it is lost, which
 // is why code that waits more than once is a generator (task.js).
-import Gio from 'gi://Gio';
+import { host } from './host.js';
 import { report } from './report.js';
 
 /** @type {Owner | null} */
 let current = null;
 
+/**
+ * What everything made while it is current belongs to: computations, sources, tasks, widgets and
+ * child owners. Disposing it disposes them, newest first.
+ */
 export class Owner {
     /** @type {Owner | null} */
     #parent;
@@ -15,24 +19,31 @@ export class Owner {
     #children = new Set();
     /** @type {(() => void)[]} */
     #cleanups = [];
-    /** @type {Gio.Cancellable | null} */
-    #cancellable = null;
+    /** @type {number} the cancel token's handle; 0 until made */
+    #token = 0;
     disposed = false;
 
     /** @param {Owner | null} parent */
     constructor(parent = current) {
         this.#parent = parent;
-        parent?.#children.add(this);
+        if (parent) parent.#children.add(this);
     }
 
     /**
-     * The cancellable the Vala calls made for this owner take, cancelled when it is cleared or
-     * disposed. Made on first use; a cleared owner (an effect's next run) gets a fresh one.
+     * The cancel token the host calls made for this owner take, cancelled (freed) when it is
+     * cleared or disposed. Made on first use; a cleared owner (an effect's next run) gets a fresh
+     * one. A disposed owner has none: 0 would mean "no owner", so it makes one and cancels it.
+     *
+     * @returns {number}
      */
-    get cancellable() {
-        this.#cancellable ??= new Gio.Cancellable();
-        if (this.disposed) this.#cancellable.cancel();
-        return this.#cancellable;
+    get token() {
+        if (this.#token === 0) this.#token = host.token();
+        const token = this.#token;
+        if (this.disposed) {
+            host.free(token);
+            this.#token = 0;
+        }
+        return token;
     }
 
     /**
@@ -72,8 +83,8 @@ export class Owner {
 
     /** Disposes the children and runs the cleanups, newest first; the owner stays usable. */
     clear() {
-        this.#cancellable?.cancel();
-        this.#cancellable = null;
+        if (this.#token !== 0) host.free(this.#token);
+        this.#token = 0;
         for (const child of [...this.#children].reverse()) child.dispose();
         for (const fn of this.#cleanups.splice(0).reverse()) run_cleanup(fn);
     }
@@ -82,7 +93,7 @@ export class Owner {
         if (this.disposed) return;
         this.disposed = true;
         this.clear();
-        this.#parent?.#children.delete(this);
+        if (this.#parent) this.#parent.#children.delete(this);
     }
 }
 
@@ -90,6 +101,11 @@ export class Owner {
 export const root = new Owner(null);
 current = root;
 
+/**
+ * The owner things made now belong to: the root at a module's top level.
+ *
+ * @returns {Owner}
+ */
 export function current_owner() {
     return /** @type {Owner} */ (current);
 }

@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023"],
+    "types": [],
+    "skipLibCheck": true,
+    "paths": {
+      "lunebar": ["./js/lunebar/index.js"],
+      "lunebar:/*": ["./js/*"]
+    }
+  },
+  "include": ["js/**/*.js", "tests/js/**/*.js", "types/globals.d.ts"],
+  "exclude": ["js/lunebar/vendor"]
+}

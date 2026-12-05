@@ -73,12 +73,19 @@ export class Range {
         return this.last_before(this.parts.length);
     }
 
-    /** The last widget before this range in its container, or null when it's first. */
+    /**
+     * The last widget before this range in its container, or null when it's first.
+     *
+     * @returns {any}
+     */
     before() {
         return this.parent ? this.parent.last_before(this.parent.parts.indexOf(this)) : null;
     }
 
-    /** @param {number} index the last widget before `parts[index]` */
+    /**
+     * @param {number} index the last widget before `parts[index]`
+     * @returns {any}
+     */
     last_before(index) {
         for (let i = index - 1; i >= 0; i--) {
             const p = this.parts[i];
@@ -88,4 +95,16 @@ export class Range {
         }
         return this.before();
     }
+}
+
+/**
+ * The range a structure primitive (`w.each`, `w.show`) is built into, which the mount always
+ * passes.
+ *
+ * @param {Range | undefined} range
+ * @returns {Range}
+ */
+export function built_into(range) {
+    if (!range) throw new Error('a structure primitive is built into a range');
+    return range;
 }

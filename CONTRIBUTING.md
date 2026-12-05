@@ -10,8 +10,8 @@ summarised in [AGENTS.md](AGENTS.md); read both before starting on anything size
    refuses it.
 3. Push the branch and open a pull request with `gh pr create`. Fill in the template, and write
    `Closes #N` for the issue it finishes.
-4. CI builds and tests with Meson and valac (warnings fail the build), runs the pre-commit hooks,
-   and runs a headless Sway smoke test.
+4. CI builds and tests with cargo (clippy warnings fail the build), runs the pre-commit hooks
+   (rustfmt and tsc among them), and runs headless Sway smoke, leak and budget tests.
    `CI ok` must pass before merging.
 5. If the change alters a decision, update the files in `docs/design/` and AGENTS.md in the same pull request.
 

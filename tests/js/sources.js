@@ -1,6 +1,6 @@
 // Sources, families and history: work that runs only while read (api.md, "Reactivity").
 
-import { seconds } from 'resource:///dev/lunebar/js/lunebar/time.js';
+import { seconds } from 'lunebar:/lunebar/time.js';
 import { derive, effect, family, history, on_cleanup, source, state } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
 
@@ -51,6 +51,7 @@ test('a source keeps running while its only reader runs again', async () => {
     effect(() => read.signal.get() + tick.get());
     const through = counted();
     const joined = derive(() => through.signal.get() + tick.get());
+    /** @type {unknown[]} */
     const seen = [];
     effect(() => seen.push(joined.get()));
     tick.set(1);
@@ -95,8 +96,9 @@ test('ready() starts a stopped source for its first value', async () => {
 });
 
 test('a family shares one signal per key and forgets unread ones', async () => {
+    /** @type {[string, number][]} */
     const made = [];
-    const value = family((query, every = 30) => {
+    const value = family((/** @type {string} */ query, every = 30) => {
         made.push([query, every]);
         return state(`${query}@${every}`);
     });

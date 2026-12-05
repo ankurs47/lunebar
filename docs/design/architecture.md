@@ -163,9 +163,10 @@ and dropdowns read these capabilities rather than the compositor's name, so a ne
 needs a backend, never changes to widgets. A missing capability is logged once at startup, never
 as a repeated error. The set, per-backend table and fallbacks are in [capabilities.md](capabilities.md).
 
-**Memory baseline.** The spike's idle bar takes 35 MB PSS in headless Sway, against 55 MB for the
-Vala + GJS bar (`spikes/rust-quickjs/README.md`); QuickJS-ng itself is about 2 MB, so GTK is the
-floor (a one-clock gtk4-layer-shell bar is 25 MB in C). GTK's default Vulkan renderer is used;
+**Memory baseline.** The ported bar takes 23 MiB PSS idle in headless Sway (`tests/perf/budget.sh`,
+cairo renderer), against 51 MiB for the Vala + GJS bar; the spike measured 35 vs 55 MB with
+GTK's default renderer (`spikes/rust-quickjs/README.md`). QuickJS-ng itself is about 2 MB, so GTK
+is the floor (a one-clock gtk4-layer-shell bar is 25 MB in C). GTK's default Vulkan renderer is used;
 `GSK_RENDERER=cairo` cuts the GTK baseline to 16 MB. Everything sits well inside R9's 60–150 MB.
 Headless figures run low (the Quickshell config: 135 MB headless, 166 MB live on Niri), so
 re-measure the real bar live (#64).
@@ -186,13 +187,15 @@ build.rs                   Table of embedded JS and CSS; data/icons compiled int
 src/
   main.rs                  CLI dispatch: run the bar, check, init, secret, msg (ipc.md)
   lib.rs
-  app/                     Application, bars per output and output matching (#21), reload (#28),
-                           CSS providers and themes (#27), file watching, persist
-  log/                     Bound loggers, the filter and the GLib writer (diagnostics.md, "The log")
-  engine/                  JsEngine and its QuickJS-ng implementation; the only user of rquickjs
-  bridge/                  Handle tables, dispatch, the delivery queue, the host-call wrapper
-  host/                    Host functions behind bar.* and w.*: widgets, timers, pool, child, line
-                           stream, pick, watched file, HTTP, D-Bus (#29, #90, #94, #117)
+  app/                     The application: runtimes and reload (#28), bar windows per placement
+                           and outputs (#21), CSS providers and themes (#27), its host functions
+  log/                     The `log` crate's logger, the filter and the GLib writer (diagnostics.md)
+  engine/                  JsEngine, plain values, the module loader, and the QuickJS-ng
+                           implementation; the only user of rquickjs
+  bridge/                  One runtime: the handle table, `deliver`, and the host functions behind
+                           bar.* and w.* (timers, I/O, widgets; test-only ones for `--test`)
+  host/                    The Rust work behind them, testable without a runtime: the pool, pick
+                           (jaq), file watches and reads, line streams and processes (#29, #117)
   services/                Service and Feed; one module per service (#39–#47)
   compositor/              The compositor service and its items; the Backend trait and Caps;
                            hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97)
@@ -203,7 +206,7 @@ src/
   testing/                 Fakes for every seam and shared test helpers; compiled only for tests
 js/                        Embedded; built-ins import as lunebar:/<path>
   lunebar/                 The JS layer: `import { w, svc } from 'lunebar'`, reactivity, w.*,
-                           service wrappers, bar.service, the host wrappers
+                           service wrappers, bar.service; host.js is the JS half of the bridge
     vendor/                Third-party JS, unchanged: alien-signals
   widgets/                 Built-in widgets and their default dropdowns
   default/                 The default config (init.js)
@@ -213,13 +216,13 @@ data/
   icons/                   The curated MDI and Octicons SVGs (icons.md)
 protocols/                 Wayland protocol XML, vendored
 tests/
-  js.rs, gtk.rs            Integration tests: run tests/js/*.js through the runtime, without and
-                           with a display
+  js.rs                    Runs each tests/js/*.js through the binary; widget tests skip (77)
+                           without a display
   js/                      JS test modules and harness.js
-  smoke/                   Shell scripts run inside headless Sway (tools/bench/run.sh), their
-                           helpers (lib.sh) and bar-host, which runs bars from argument specs
+  smoke/                   Shell scripts run inside headless Sway (tools/bench/run.sh) against the
+                           real binary, one init.js per scenario, and their helpers (lib.sh)
   perf/                    Leak and budget scripts, also inside headless Sway
-types/                     Generated .d.ts, checked in (#95)
+types/                     Declarations for tsc: the layer's globals; generated .d.ts later (#95)
 ```
 
 JS sits at the top level, not under `src/`, so Biome and the `.d.ts` build see one tree and the
@@ -248,16 +251,20 @@ pub trait JsEngine {
 `Value` is Lunebar's plain value: `Null`, `Bool`, `Int`, `Float`, `String`, `Array`, `Object`.
 `JsError` carries the message, the stack, and the `file:line` of the top frame, taken from the
 exception at the boundary, so a report never reads "exception generated by QuickJS". The engine
-installs the globals the layer needs that QuickJS-ng doesn't provide: `console`, routed to the log
-([diagnostics.md](diagnostics.md#the-log)), and `setTimeout`/`clearTimeout` on GLib timers. It
-installs the host promise rejection tracker, which reports floating promises
-([diagnostics.md](diagnostics.md#the-error-widget)). Promise jobs are drained at the end of every
+installs only `__host` (the host functions, `set_dispatch` and `gc` for tests) and the host promise
+rejection tracker, which reports a promise still unhandled when an entry's jobs are done
+([diagnostics.md](diagnostics.md#the-error-widget)). The globals the layer needs that QuickJS-ng
+doesn't provide are plain JS on host functions: `setTimeout`, `setInterval` and their clears on
+GLib timers (`js/lunebar/host.js`), and `console`, routed to the log (`js/lunebar/console.js`,
+[diagnostics.md](diagnostics.md#the-log)). `host.js` deletes `__host` from the globals, so config
+code never sees it. Promise jobs are drained at the end of every
 entry into JS, synchronously, so microtasks finish before control returns to GTK and a frame never
 shows a half-applied update.
 
 **Modules.** The engine's loader serves two kinds of module. Built-ins are embedded and named
 `lunebar:/<path>` (`lunebar:/lunebar/index.js`); the bare specifier `lunebar` maps to the layer, so
-`import { w } from 'lunebar'` works from any file. Config files are `file://` paths; relative
+`import { w } from 'lunebar'` works from any file. Config files are absolute paths (a `file://`
+URL resolves to one); relative
 specifiers resolve against the importing module, so the config's own imports resolve against its
 folder. The loader records every file it loads, which is the list of files to watch for reload
 (#28): nothing is scanned or hooked. Three kinds of file never load and are tracked by the JS
@@ -287,27 +294,32 @@ construction; a leak can only be a handle nobody freed, which the live counts sh
   repeats until both are empty.
 - **Shutdown** frees every handle, the queued deliveries and the `dispatch` function, in that
   order, before the runtime is dropped; QuickJS asserts if anything is still alive.
-- **Owners.** The JS layer's owner tree ([api.md](api.md#reactivity)) disposes what it made by
-  calling the matching free (`destroy`, `disconnect`, `clear_timer`, `cancel`), so a closed
-  dropdown or an unplugged output frees its handles at once. Tests compare live counts on both
-  sides before and after.
+- **Owners.** Every handle lives in one table, and `free(id)` stops any kind: a timer is removed,
+  a cancel token cancelled, a task dropped, a stream closed, a widget taken out of its parent, a
+  handler disconnected. The JS layer's owner tree ([api.md](api.md#reactivity)) frees what it made
+  when it's disposed, so a closed dropdown or an unplugged output frees its handles at once. Tests
+  compare live counts (`handle_counts`) before and after.
 
 **Components are `gtk::Widget`s.** Each primitive is one GTK widget, and `gtk::Widget` already
 carries what components share: CSS classes, name, visibility, tooltip, sensitivity, packing and
-event controllers. The bridge exposes them as a small set of widget host functions (create a
-primitive, set a property, add a class, append a child, connect an event), each typed per
-primitive in Rust; JS holds handles. Placement isn't shared (a bar has a layer, anchors and an
+event controllers. Rather than a binding per primitive, the bridge has a few generic widget host
+functions: `widget(type)` makes a primitive's widget; `set` and `get` read and write a GObject
+property by name, converting the plain value by the property's type (enums by nick, `'center'`,
+`'scale_down'`; a file from a path; a widget from its handle) and failing with what was expected;
+`classes` adds and removes CSS classes; `place` and `remove` manage a box's children; `connect`
+delivers events (`clicked`, `click` with the button, `scroll` steps, `hover`, `notify::<prop>`).
+`js/lunebar/widgets/widget.js` wraps them as a `Widget` class, and the primitives are JS on it. Placement isn't shared (a bar has a layer, anchors and an
 exclusive zone; a widget has a parent). The two things that are shared live in JS:
 
 - **Common props** ([widgets.md](widgets.md): `name`, `class`, `id`, `visible`, `tooltip`, `on_*`,
   `dropdown`) are applied by one JS function that takes any widget handle and binds the reactive
   ones under the mount's owner. Every primitive uses it, and so do the bar's own options.
 - **Building per mount** ([api.md](api.md#widget-syntax)): a blueprint is built into widgets with a
-  `Mount` context (output, bar, owner). For each bar, Rust asks the runtime for content through
-  `dispatch` with the output; the layer makes the `Mount`, a `GtkCenterBox` of
-  `box.left`/`.center`/`.right` whose children get `.module`, and an owner disposed when the
-  content leaves its window. Removing a bar unparents and frees its content before destroying the
-  window.
+  `Mount` context (output, bar, owner). For each bar window, Rust asks the runtime for content
+  (`build`, with the output); the layer makes the `Mount`, a `GtkCenterBox` of
+  `box.left`/`.center`/`.right` whose children get `.module`, and an owner, and hands the box over
+  with `set_content`. Before a window goes, Rust sends `unbuild`, and the layer disposes that
+  owner, which frees the content's widgets and runs its cleanups.
 
 ### The JS runtime
 
@@ -316,10 +328,22 @@ fresh bridge and imports `lunebar:/lunebar/boot.js`; nothing in Rust waits on JS
 program: it imports `$config_dir/init.js`, awaits the default export (a Promise of one is fine; 10
 s limit) and validates it. At startup, a missing `init.js`, an error or an invalid config falls
 back to `js/default/init.js`, with errors logged at their file and line under the source `config`.
-Boot then calls the `place_bars` host function with one plain spec per bar (#122,
-`js/lunebar/bars.js`: options checked, `output` as an output match; a bad value is a config error
-with its path). `Application` reconciles windows against the specs ([Reload and
-errors](#reload-and-errors)). The check's exit status (#28) goes the same way, JS calling Rust.
+Boot turns the config's bars into plain specs (#122, `js/lunebar/bars.js`: options checked,
+`output` as a JS predicate over outputs, RegExps included; a bad value is a config error with its
+path), sets the styles (`set_styles`), and starts a `BarProvider`, which registers a callback
+(`place_bars`); then it reports `config_loaded`, or `config_failed`. From then on the app drives
+the bars through that callback:
+
+- `outputs`, with each connected output's `{ connector, make, model, description }`, at start,
+  on hotplug and when a monitor's connector name arrives; the provider answers with `set_bars`, one
+  placement per output and matching bar (`main@DP-1` and its window options).
+- The app plans the windows (`app/windows.rs`, a pure function from the windows there are and the
+  placements wanted): unchanged windows stay, changed ones are replaced, the rest go.
+- `build` for each window without content, and `unbuild` before a window goes.
+
+A reload runtime (`is_reload()` is true) may only report how loading went; the app ignores its
+other calls until it's accepted ([Reload and errors](#reload-and-errors)). The check's exit status
+(#28) goes the same way, JS calling Rust.
 
 ### Compositor backends
 
@@ -392,7 +416,7 @@ cancellation as it is.
 | Rust logic (output matching, feeds and linger, setters, IPC framing, the bridge's tables and queue) | `#[cfg(test)]` modules beside the code, with fakes from `src/testing/`; timing through a fake clock where linger and debouncing matter | `cargo test`, CI build job |
 | Compositor backends | Recorded IPC exchanges (Hyprland, Niri, Sway) replayed by a fake socket server | `cargo test` |
 | D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session` | `cargo test`, CI build job |
-| JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run through `JsEngine` by the hidden `lunebar --test <file>` entry, which boots the runtime without bars; `tests/js.rs` runs each | `cargo test`; widget tests (`tests/gtk.rs`) skip without a display and run in headless Sway in CI |
+| JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run through `JsEngine` by the hidden `lunebar --test <file>` entry, which boots the runtime without bars; `tests/js.rs` runs each | `cargo test`; widget tests skip without a display and run in headless Sway in CI (`tools/bench/run.sh cargo test --test js`) |
 | Whole bar | Shell scripts in `tests/smoke/`: start the bar, check the layer surface's exclusive zone through Sway IPC, hotplug outputs (`swaymsg create_output`, `output ... unplug`), reload, then `grim` screenshots (#61) | CI smoke job on headless Sway |
 | Memory safety and leaks | The test suite under AddressSanitizer and LeakSanitizer (nightly `-Zsanitizer=address`); tests check freeing with `glib::WeakRef`/`rc::Weak` and the bridge's live counts | CI sanitizers job |
 | Leaks in the running bar | `tests/perf/churn.sh`: plug and unplug an output 60 times, and reload the config 60 times, after a warm-up; fails if PSS grows more than 2 MiB | CI smoke job |

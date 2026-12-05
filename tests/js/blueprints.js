@@ -1,8 +1,9 @@
 // Blueprints, ranges and other widget logic that needs no display (widgets.md, api.md "Widget
 // syntax"). Building into GTK widgets is tested in widgets.js.
 
-import { scroll_steps } from 'resource:///dev/lunebar/js/lunebar/widgets/common.js';
-import { Range } from 'resource:///dev/lunebar/js/lunebar/widgets/range.js';
+import { location } from 'lunebar:/lunebar/report.js';
+import { scroll_steps } from 'lunebar:/lunebar/widgets/common.js';
+import { Range } from 'lunebar:/lunebar/widgets/range.js';
 import { state, w } from 'lunebar';
 import { assert_eq, run, test } from './harness.js';
 
@@ -58,7 +59,8 @@ test('children are flattened, and null, undefined and booleans dropped', () => {
 test('a misspelt option throws at the caller, with a suggestion', () => {
     const e = thrown(() => w.label('x', { max_char: 3 }));
     assert_eq(e.message, "w.label: 'max_char' is not an option (did you mean 'max_chars'?)");
-    assert_eq(e.fileName?.endsWith('/tests/js/blueprints.js'), true, `file ${e.fileName}`);
+    const { file } = location(e);
+    assert_eq(file?.endsWith('/tests/js/blueprints.js'), true, `file ${file}`);
 });
 
 test('a static value of the wrong type throws; a signal is checked when built', () => {

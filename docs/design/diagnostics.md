@@ -33,7 +33,9 @@ one).
 
 **Levels.** `debug`, `info`, `warn`, `error`, mapped to GLib's `DEBUG`, `INFO`, `WARNING` and
 `CRITICAL`. The default is `info`. Libraries' messages map the same way (GLib's `MESSAGE`
-counts as `info`).
+counts as `info`), but their `info` and `debug` show only for the domains `G_MESSAGES_DEBUG`
+names, as under GLib's own writer, so GTK's start-up chatter (its Vulkan loader messages) stays
+out of the log.
 
 | Level | Used for |
 | --- | --- |
@@ -53,9 +55,9 @@ counts as `info`).
 A level is one word (`'debug'`) or per source:
 `{ '*': 'info', network: 'debug', weather: 'debug' }`; the flag takes `info,network=debug`. A source
 is `core`, `config` (code outside any service), the backend (`hyprland`, `niri`, `sway`,
-`generic`), or a service's name, built-in or custom. `G_MESSAGES_DEBUG` still turns on debug for
-library domains (`G_MESSAGES_DEBUG=Gtk`), since it's what those libraries' docs say; it doesn't
-change Lunebar's own sources.
+`generic`), or a service's name, built-in or custom. `G_MESSAGES_DEBUG` still turns on info and
+debug for library domains (`G_MESSAGES_DEBUG=Gtk`), since it's what those libraries' docs say; it
+doesn't change Lunebar's own sources.
 
 **Repeats are collapsed.** A callback that throws on every frame would fill the journal. Each
 message site (`file:line` and the message) logs its first five occurrences in 10 s, then holds the
@@ -82,19 +84,20 @@ is for errors Lunebar catches, so a config doesn't fill it with things it alread
 as the domain (`Lunebar-network`, `Lunebar-core`; any other domain is a library). One module,
 `src/log/`, is what both Rust and the JS `console` call, so both reach the same writer and filter.
 
-- Rust logs through a logger bound to its source: each service or backend holds
-  `Log::source(name)`, and core code uses `Log::core()`. Its macros, one per level
-  (`warn!(log, "...", ...)`), format only when the level is shown and record the call site's
-  `file:line`; `log.enabled(level)` guards costly arguments. `failed!(log, err, "...")` logs a
-  caught error at `warn`, the level for operational failures: the message ends with the error's,
-  and its kind goes in `LUNEBAR_ERROR_KIND` (the once-per-streak rule above will key on it). At
-  another level, the error's message goes in the format instead. Lunebar's code doesn't use
-  `eprintln!` or GLib's `g_warning!`, whose call site would only be part of the text.
-- The JS `console` reaches the log through a host function with the level, source, widget,
-  `file:line` and message, since only JS knows the widget and the calling frame. It isn't
-  documented or typed for config code; `console` is the API.
-- Tests check what was logged through a log capture (`src/testing/`), which records Lunebar's
-  messages in place of the writer.
+- Rust logs with the `log` crate's macros. A service or backend passes its name as the target,
+  `log::warn!(target: "network", "gone")`; any other code logs as `core` (a target that is a
+  module path, `lunebar::...`, counts as `core`). The macros format only when the level is shown,
+  and `log` records the call site's `file:line`; `log::log_enabled!` guards costly arguments. An
+  operational failure is logged at `warn` with the error at the end of the message
+  (`"can't connect: {e}"`). Lunebar's code doesn't use `eprintln!` or GLib's `g_warning!`.
+- One `log::Log` implementation in `src/log/` sends the macros' records to GLib's structured log,
+  so they reach the writer that GTK's messages reach.
+- The JS `console` (`js/lunebar/console.js`) reaches the log through the `log` host function
+  with the level, source, widget, `file:line` and message, since only JS knows the widget and the
+  calling frame. The host function isn't documented or typed for config code; `console` is the
+  API.
+- Tests check what was logged through `log::capture()`, which records the thread's messages in
+  place of the writer while it lives.
 
 ## The error widget
 

@@ -4,10 +4,6 @@ A Wayland status bar: Rust + GTK4 (gtk4-rs) with embedded QuickJS-ng (`rquickjs`
 widgets, custom widgets, dropdowns and data sources are JavaScript run in-process; styling is GTK
 CSS. MIT. Bar only (no lock screen, launcher, notification daemon, ...).
 
-**Porting in progress (#134).** The design docs and the rules below describe the Rust target. Until
-the port lands, the Vala + GJS tree in `src/` still builds with meson as in "Workflow"; don't
-extend it beyond what the port needs.
-
 ## Read first
 
 - **Design docs are the source of truth:** `docs/design/`, one file per topic, indexed in
@@ -34,20 +30,26 @@ extend it beyond what the port needs.
   ES2023 plus the host object.
 - Bridge: re-entrant deliveries are queued and flushed by the host-call wrapper; promise jobs are
   drained at the end of every entry into JS; shutdown frees every handle, then `dispatch`, then
-  the runtime. Every handle a host function creates has a free the owner calls.
+  the runtime. Every handle a host function creates goes in the bridge's one table, and the owner
+  frees it with `free(id)`.
 - Threads: JS and JS-visible objects on the main thread only (they are `!Send`); blocking work goes
-  to `Pool::run()`. The main thread never waits on a worker, workers never wait on each other,
+  to `host::pool::run()`. The main thread never waits on a worker, workers never wait on each other,
   no synchronous D-Bus, no nested main loops, no second async executor, everything that waits has
   a timeout.
 - Code that waits more than once is a generator yielding Promises (`async` loses the owner after
   the first `await`).
 - Widgets check `bar.caps`, never compositor names.
-- Logging: Rust uses bound loggers from `src/log/` (`warn!(log, ...)`, `failed!(log, err, ...)`),
-  never `eprintln!` or GLib's `g_warning!`; JS uses `console`.
+- Logging: Rust uses the `log` crate's macros, with the service's name as the target
+  (`log::warn!(target: "network", ...)`; core code needs none), never `eprintln!` or GLib's
+  `g_warning!`; JS uses `console`.
 - The JS API is the host functions plus `js/lunebar/`; adding a host function is an API decision.
   Rust items are private or `pub(crate)` unless a test or `main.rs` needs them.
-- No `unsafe` outside `src/engine/` and FFI glue (`src/wayland/`), each block with a `SAFETY:`
-  comment; no `unwrap()`/`expect()` on values from outside the program (config, daemons, files).
+- No `unsafe` outside `src/engine/`, FFI glue (`src/wayland/`) and environment changes at the
+  start of `main`, each block with a `SAFETY:` comment (`unsafe_code` is denied crate-wide and
+  allowed per function with `#[expect]`); no `unwrap()`/`expect()` on values from outside the
+  program (config, daemons, files).
+- JS is type-checked from its JSDoc (`tsc`, strict): new JS comes with JSDoc types, and a cast
+  needs a reason; prefer a checked narrowing.
 - Licences: MIT code may be reused with attribution; LGPL libraries may be linked; GPL code
   (Ashell) is read only.
 
@@ -59,8 +61,8 @@ extend it beyond what the port needs.
 - Names say what: verbs for functions, nouns for types, booleans as facts. No `Manager`, `Helper`,
   `Utils`, `do_`/`handle_`, or non-domain abbreviations.
 - Testable: logic is given its globals (display, clock, singletons) or a trait for them; only
-  the outer layer (`Application`) wires real ones. Every seam's fake goes in `src/testing/`
-  (`tests/support/` for the Vala tree until the port lands).
+  the outer layer (`app`) wires real ones. Every seam's fake and shared test helper goes in
+  `src/testing/`; tests that touch GLib's main context run through `testing::on_main_context`.
 - Pure decisions; side effects at the edges behind a seam.
 - Every change comes with tests; a bug fix starts with a failing test.
 - No reference cycles: GTK closures and deferred callbacks hold a `Weak`/`glib::WeakRef`, never an
@@ -69,21 +71,21 @@ extend it beyond what the port needs.
 ## Workflow
 
 - Never push to `main`: branch, push, `gh pr create` (a pre-push hook enforces it).
-- Build: `meson setup builddir` once, then `meson compile -C builddir && meson test -C builddir`.
-  valac runs with `--fatal-warnings`. Missing `.vapi`s live in `vapi/`.
+- Build: `cargo build`; lint: `cargo clippy --all-targets -- -D warnings`. The toolchain is
+  `rust-toolchain.toml`'s.
 - Tests:
-  - Vala units: `tests/unit/`, `meson test -C builddir --suite unit`.
-  - JS: modules in `tests/js/` using `tests/js/harness.js`; one by hand:
-    `builddir/src/lunebar --test tests/js/signals.js`. GTK-building JS tests are also suite `gtk`
-    and skip without a display: `tools/bench/run.sh meson test -C builddir --suite gtk`.
-  - Smoke/perf on headless Sway: `tools/bench/run.sh tests/smoke/bars.sh builddir`,
-    `tests/perf/{churn,budget,valgrind}.sh`.
-- Local CI: run `tools/ci/local.sh [build unit sanitizers smoke perf valgrind]` before pushing
+  - Rust units: `#[cfg(test)]` modules beside the code, `cargo test --lib`.
+  - JS: modules in `tests/js/` using `tests/js/harness.js`, run by `cargo test --test js`; one by
+    hand: `target/debug/lunebar --test tests/js/signals.js`. Widget tests skip (77) without a
+    display: `tools/bench/run.sh cargo test --test js`.
+  - Smoke/perf on headless Sway: `tools/bench/run.sh tests/smoke/bars.sh target/debug`,
+    `tests/smoke/styles.sh`, `tests/perf/{churn,budget,valgrind}.sh` (churn and budget on
+    `target/release`).
+- Local CI: run `tools/ci/local.sh [build test sanitizers smoke perf valgrind]` before pushing
   anything touching the build, tests or CI (podman, Ubuntu 26.04 like the runner). Apt packages go
   in `tools/ci/apt-*.txt`, never inline in the workflow.
-- Hooks (`pre-commit install`): vala-lint, `meson format` (fix:
-  `meson format -c meson.format -i -r .`), Biome, clang-format, shellcheck, typos. No Vala
-  formatter. clang-tidy is meson test `clang-tidy` (suite `lint`).
+- Hooks (`pre-commit install`): rustfmt (fix: `cargo fmt`), tsc (JSDoc types), Biome, shellcheck,
+  typos.
 - Headless Sway is the only CI compositor; Hyprland and Niri are tested locally.
 
 ## Tools

@@ -1,24 +1,22 @@
-// The config's bars as BarSpecs (#122, config.md "Bars"): options, output matching and errors.
+// The config's bars as plain specs (#122, config.md "Bars"): options, output matching and errors.
 // Building their content needs a display: tests/js/bar_content.js.
-import LayerShell from 'gi://Gtk4LayerShell';
-import Lunebar from 'gi://Lunebar';
-import { bar_specs } from 'resource:///dev/lunebar/js/lunebar/bars.js';
-import { ConfigError } from 'resource:///dev/lunebar/js/lunebar/config.js';
+import { BarProvider, bar_specs } from 'lunebar:/lunebar/bars.js';
+import { ConfigError } from 'lunebar:/lunebar/config.js';
 import { assert_eq, run, test } from './harness.js';
 import 'lunebar';
 
-const laptop = new Lunebar.Output({
+const laptop = {
     connector: 'eDP-1',
     make: 'BOE',
     model: 'NE135',
     description: 'BOE NE135 (eDP-1)',
-});
-const desk = new Lunebar.Output({
+};
+const desk = {
     connector: 'DP-2',
     make: 'Dell Inc.',
     model: 'U2723QE',
     description: 'Dell U2723QE (DP-2)',
-});
+};
 
 /** @param {Record<string, object>} bars */
 function errors(bars) {
@@ -34,23 +32,23 @@ function errors(bars) {
 /** @param {unknown} output */
 function matched(output) {
     const [spec] = bar_specs({ main: { output } });
-    return [laptop, desk].filter((o) => spec.output.matches(o)).map((o) => o.connector);
+    return [laptop, desk].filter((o) => spec.output(o)).map((o) => o.connector);
 }
 
 test('defaults: a top bar on every output, sized by its content', () => {
     const [spec] = bar_specs({ main: {} });
     assert_eq(spec.name, 'main');
-    assert_eq(spec.position, Lunebar.BarPosition.TOP);
-    assert_eq(spec.layer, LayerShell.Layer.TOP);
+    assert_eq(spec.position, 'top');
+    assert_eq(spec.layer, 'top');
     assert_eq(spec.height, 0);
     assert_eq(spec.exclusive, true);
     assert_eq(spec.namespace, 'lunebar');
-    assert_eq(spec.margin_top + spec.margin_right + spec.margin_bottom + spec.margin_left, 0);
-    assert_eq(JSON.stringify(spec.css_classes()), '["bar","main"]');
-    assert_eq(JSON.stringify(matched(undefined)), '["eDP-1","DP-2"]');
+    assert_eq(spec.margin, { top: 0, right: 0, bottom: 0, left: 0 });
+    assert_eq(spec.classes, ['bar', 'main']);
+    assert_eq(matched(undefined), ['eDP-1', 'DP-2']);
 });
 
-test('options become properties, one spec per bar in order', () => {
+test('options become window options, one spec per bar in order', () => {
     const specs = bar_specs({
         top: { position: 'bottom', layer: 'overlay', height: 30, exclusive: false, namespace: 'x' },
         side: { margin: { top: 4, left: 8 }, class: 'a b' },
@@ -58,21 +56,27 @@ test('options become properties, one spec per bar in order', () => {
     });
     assert_eq(specs.map((s) => s.name).join(), 'top,side,all');
     const [top, side, all] = specs;
-    assert_eq(top.position, Lunebar.BarPosition.BOTTOM);
-    assert_eq(top.layer, LayerShell.Layer.OVERLAY);
-    assert_eq(top.height, 30);
-    assert_eq(top.exclusive, false);
-    assert_eq(top.namespace, 'x');
     assert_eq(
-        [side.margin_top, side.margin_right, side.margin_bottom, side.margin_left].join(),
-        '4,0,0,8',
+        [top.position, top.layer, top.height, top.exclusive, top.namespace],
+        ['bottom', 'overlay', 30, false, 'x'],
     );
-    assert_eq(JSON.stringify(side.css_classes()), '["bar","side","a","b"]');
+    assert_eq(side.margin, { top: 4, right: 0, bottom: 0, left: 8 });
+    assert_eq(side.classes, ['bar', 'side', 'a', 'b']);
+    assert_eq(all.margin, { top: 2, right: 2, bottom: 2, left: 2 });
+    assert_eq(all.classes, ['bar', 'all', 'c']);
+});
+
+test('placements: one per output and matching bar, keyed by name and connector', () => {
+    const provider = new BarProvider(
+        bar_specs({ main: {}, side: { output: 'DP-*', position: 'bottom' } }),
+    );
+    const placed = provider.placements([laptop, desk]);
     assert_eq(
-        [all.margin_top, all.margin_right, all.margin_bottom, all.margin_left].join(),
-        '2,2,2,2',
+        placed.map((p) => p.key),
+        ['main@eDP-1', 'main@DP-2', 'side@DP-2'],
     );
-    assert_eq(JSON.stringify(all.css_classes()), '["bar","all","c"]');
+    assert_eq(placed[2].output, 'DP-2');
+    assert_eq(placed[2].window.position, 'bottom');
 });
 
 test('output: globs, fields, RegExps, functions and lists', () => {
@@ -80,7 +84,8 @@ test('output: globs, fields, RegExps, functions and lists', () => {
     assert_eq(JSON.stringify(matched({ make: 'BOE' })), '["eDP-1"]');
     assert_eq(JSON.stringify(matched({ model: /^u27/i })), '["DP-2"]');
     assert_eq(JSON.stringify(matched({ make: 'BOE', model: 'other' })), '[]', 'every field');
-    assert_eq(JSON.stringify(matched((o) => o.connector.startsWith('e'))), '["eDP-1"]');
+    const laptop_only = (/** @type {{ connector: string }} */ o) => o.connector.startsWith('e');
+    assert_eq(JSON.stringify(matched(laptop_only)), '["eDP-1"]');
     assert_eq(JSON.stringify(matched(['eDP-1', { connector: 'DP-2' }])), '["eDP-1","DP-2"]');
 });
 
@@ -124,11 +129,6 @@ test('bad values are errors naming their path, all at once', () => {
     );
     assert_eq(
         errors({ m: { output: [1] } })[0].startsWith('bars.m.output[0]: expected a connector glob'),
-        true,
-    );
-    // Valid in JS, not in PCRE2, which GLib's regexes use.
-    assert_eq(
-        errors({ m: { output: { model: /[\d-z]/ } } })[0].startsWith('bars.m.output.model: '),
         true,
     );
     assert_eq(errors({ m: { margin: { up: 1 } } })[0], 'bars.m.margin.up: not a side');

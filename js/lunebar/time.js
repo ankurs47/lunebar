@@ -17,7 +17,7 @@ export function seconds(duration) {
             `'${duration}' isn't a duration: give seconds, or '500ms', '5s', '2m', '1h'`,
         );
     }
-    return Number(match[1]) * UNITS[/** @type {keyof UNITS} */ (match[2])];
+    return Number(match[1]) * UNITS[/** @type {keyof typeof UNITS} */ (match[2])];
 }
 
 /**

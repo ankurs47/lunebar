@@ -1,17 +1,15 @@
 // `bar.watch.file` (api.md, "Processes, sockets and files"): a signal of a file's contents, read
-// on the thread pool (Lunebar.WatchedFile) while something reads the signal, and again after each
-// save. A read that fails keeps the last value and is logged once per run of failures.
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import Lunebar from 'gi://Lunebar';
+// on the thread pool while something reads the signal, and again after each save. A read that
+// fails keeps the last value and is logged once per run of failures.
 import { abortable } from './abortable.js';
+import { call, callback, forget, host } from './host.js';
 import { current_owner, on_cleanup } from './owner.js';
+import { info, resolve as resolve_path } from './paths.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
 import { Source } from './source.js';
 
 const FORMATS = ['text', 'lines', 'json'];
-const config_dir = Gio.File.new_for_path(Lunebar.Runtime.get_default().config_dir);
 
 /**
  * `bar.watch.file(path, { format, pick })`: `null` while the file doesn't exist.
@@ -34,8 +32,7 @@ export function file(path, { format = 'text', pick } = {}) {
 
 /** @param {string} path */
 function resolve(path) {
-    if (path === '~' || path.startsWith('~/')) return GLib.get_home_dir() + path.slice(1);
-    return config_dir.resolve_relative_path(path).get_path() ?? path;
+    return resolve_path(info.config_dir, path);
 }
 
 /** Reads one watched file into its signal while the signal is read; one read at a time. */
@@ -63,11 +60,11 @@ class Reader {
 
     // Under the source's owner, as it starts.
     start() {
-        const watched = Lunebar.WatchedFile.new(this.path);
-        const id = watched.connect('changed', () => this.read());
+        const id = callback(() => this.read());
+        const watch = host.watch_file(this.path, id);
         on_cleanup(() => {
-            watched.disconnect(id);
-            watched.close();
+            host.free(watch);
+            forget(id);
         });
         this.read();
     }
@@ -78,7 +75,7 @@ class Reader {
             return;
         }
         this.reading = true;
-        abortable((c) => Lunebar.WatchedFile.read(this.path, this.pick, c), this.owner)
+        abortable((token) => call('read_file', this.path, this.pick, token), this.owner)
             .then((text) => this.loaded(text))
             .catch((e) => this.failed(pick_error(e, this.site)))
             .finally(() => {

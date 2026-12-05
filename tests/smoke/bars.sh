@@ -1,42 +1,51 @@
 #!/bin/bash
-# Bars per output (#21) inside headless Sway:
-#   tools/bench/run.sh tests/smoke/bars.sh builddir
-# bar-host (bar_host.vala) runs bars from specs given as arguments; the last scenario runs the
-# real lunebar binary. Checks read each bar's exclusive zone through Sway (lib.sh, `area`).
+# Bars per output (#21) and config reload (#28) inside headless Sway:
+#   tools/bench/run.sh tests/smoke/bars.sh target/debug
+# Each scenario writes an init.js and runs the real binary on it. Checks read each bar's exclusive
+# zone through Sway (lib.sh, `area`).
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
-build=$1
-host=$build/tests/bar-host
-lunebar=$build/src/lunebar
+lunebar=$1/lunebar
+
+config=$(mktemp -d)
+trap 'stop; rm -rf "$log" "$config"' EXIT
+dir=$config/lunebar
+mkdir -p "$dir"
+
+# Runs lunebar on a config whose bars are the JS object literal `$1`.
+bars() {
+    echo "export default { bars: $1 };" >"$dir/init.js"
+    XDG_CONFIG_HOME=$config start "$lunebar"
+}
 
 first=$(outputs | head -1)
 
 scenario="top bar, fixed height"
-start "$host" main,height=30
+bars "{ main: { height: 30 } }"
 expect "$first" 30 30
 ok
 
 scenario="bottom bar"
-start "$host" main,position=bottom,height=30
+bars "{ main: { position: 'bottom', height: 30 } }"
 expect "$first" 0 30
 ok
 
 scenario="both vertical margins add to the zone"
-start "$host" main,height=30,margin=4
+bars "{ main: { height: 30, margin: 4 } }"
 expect "$first" 38 38
-start "$host" main,height=30,margin_bottom=4
+bars "{ main: { height: 30, margin: { bottom: 4 } } }"
 expect "$first" 34 34
-start "$host" main,position=bottom,height=30,margin_top=4
+bars "{ main: { position: 'bottom', height: 30, margin: { top: 4 } } }"
 expect "$first" 0 34
 ok
 
 scenario="top and bottom bars on one output"
-start "$host" top,height=30 bottom,position=bottom,height=20
+bars "{ top: { height: 30 }, bottom: { position: 'bottom', height: 20 } }"
 expect "$first" 30 50
 ok
 
 scenario="non-exclusive bar reserves nothing"
-start "$host" top,height=30 overlay,height=20,exclusive=false
+bars "{ top: { height: 30 }, overlay: { height: 20, exclusive: false } }"
 expect "$first" 30 30
 ok
 
@@ -44,13 +53,13 @@ second=$(plug)
 [ -n "$second" ] || fail "create_output added no output"
 
 scenario="output glob picks one output"
-start "$host" main,height=30,output="$second"
+bars "{ main: { height: 30, output: '$second' } }"
 expect "$second" 30 30
 expect "$first" 0 0
 ok
 
 scenario="no bar matches: one warning naming the outputs"
-start "$host" main,height=30,output=DP-*
+bars "{ main: { height: 30, output: 'DP-*' } }"
 sleep 1
 alive
 grep -q "no bar matches any connected output: .*$first" "$log" || fail "no warning ($scenario)"
@@ -58,7 +67,7 @@ grep -q "no bar matches any connected output: .*$first" "$log" || fail "no warni
 echo "ok: $scenario"
 
 scenario="hotplug: one bar per output, kept through unplugging everything"
-start "$host" main,height=30
+bars "{ main: { height: 30 } }"
 expect "$first" 30 30
 expect "$second" 30 30
 unplug "$second"
@@ -74,23 +83,14 @@ expect "$fourth" 30 30
 expect "$third" 30 30
 ok
 
-scenario="lunebar runs the default config's bar"
-start "$lunebar"
-y=0
-for _ in $(seq 50); do
-    read -r y _ <<<"$(area "$third")"
-    [ "$y" -gt 0 ] && break
-    sleep 0.2
-done
-[ "$y" -gt 0 ] || fail "no bar on $third ($scenario)"
-expect "$fourth" "$y" "$y"
+scenario="lunebar runs the default config's bar without an init.js"
+rm "$dir/init.js"
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$third" 30 30
 ok
 
-scenario="lunebar places the config's bars, owned per output"
-config=$(mktemp -d)
-trap 'stop; rm -rf "$log" "$config"' EXIT
-mkdir "$config/lunebar"
-cat >"$config/lunebar/init.js" <<EOF
+scenario="the config's bars, owned per output"
+cat >"$dir/init.js" <<EOF
 import { on_cleanup } from 'lunebar';
 export default {
     bars: {
@@ -117,7 +117,52 @@ grep -q "cleanup $fourth" "$log" || fail "the unplugged output's bar kept its ow
 grep -q "cleanup $third" "$log" && fail "the other output's bar lost its owner ($scenario)"
 ok
 
+scenario="an edit reloads the config in the same process"
+running=$pid
+echo "export default { bars: { main: { height: 40 } } };" >"$dir/init.js"
+expect "$third" 40 40
+[ "$pid" = "$running" ] || fail "the bar restarted ($scenario)"
+grep -q "running $dir/init.js" "$log" || fail "no 'running' line ($scenario)"
+ok
+
+scenario="a broken edit keeps the running config"
+echo "export default { bars: { main: { height: 'tall' } } };" >"$dir/init.js"
+for _ in $(seq 25); do
+    grep -q "bars.main.height: expected a whole number" "$log" && break
+    sleep 0.2
+done
+grep -q "bars.main.height: expected a whole number" "$log" || fail "no error for the bad edit ($scenario)"
+sleep 0.5
+expect "$third" 40 40
+alive
+echo "ok: $scenario"
+
+scenario="fixing it applies it"
+echo "export default { bars: { main: { height: 24 } } };" >"$dir/init.js"
+expect "$third" 24 24
+[ "$pid" = "$running" ] || fail "the bar restarted ($scenario)"
+alive
+echo "ok: $scenario"
+
+scenario="an imported module's edit reloads too"
+echo "export const height = 26;" >"$dir/size.js"
+echo "import { height } from './size.js'; export default { bars: { main: { height } } };" >"$dir/init.js"
+expect "$third" 26 26
+echo "export const height = 28;" >"$dir/size.js"
+expect "$third" 28 28
+alive
+echo "ok: $scenario"
+
+scenario="SIGHUP reloads"
+kill -HUP "$pid"
+sleep 1
+expect "$third" 28 28
+alive
+echo "ok: $scenario"
+
 scenario="SIGTERM quits lunebar cleanly"
+bars "{ main: { height: 30 } }"
+expect "$third" 30 30
 kill -TERM "$pid"
 for _ in $(seq 25); do
     kill -0 "$pid" 2>/dev/null || break

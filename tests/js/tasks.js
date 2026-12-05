@@ -1,8 +1,8 @@
 // Effects that wait: generators keep their owner across every yield and are cancelled with
 // return(); async functions are accepted (api.md, "Reactivity").
 
-import { current_owner, root } from 'resource:///dev/lunebar/js/lunebar/owner.js';
-import { AbortError, run_task } from 'resource:///dev/lunebar/js/lunebar/task.js';
+import { current_owner, root } from 'lunebar:/lunebar/owner.js';
+import { AbortError, run_task } from 'lunebar:/lunebar/task.js';
 import { effect, on_cleanup, state } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
 
@@ -18,6 +18,7 @@ function deferred() {
 }
 
 test('a generator keeps its owner across yields', async () => {
+    /** @type {unknown[]} */
     const owners = [];
     effect(function* () {
         owners.push(current_owner());
@@ -42,6 +43,7 @@ test("other code doesn't see a task's owner", async () => {
 test('a dependency change cancels a waiting run: no more steps, finally runs', async () => {
     const city = state('pune');
     const gate = deferred();
+    /** @type {string[]} */
     const log = [];
     effect(function* () {
         const c = city.get();
@@ -81,6 +83,7 @@ test('only reads before the first yield are tracked', async () => {
 
 test('cleanups registered after a yield run with the run', async () => {
     const s = state(0);
+    /** @type {string[]} */
     const log = [];
     effect(function* () {
         const v = s.get();
@@ -127,6 +130,7 @@ test('a task resolves with its return value, and rejects with AbortError when it
     assert_eq(error instanceof AbortError, true, 'AbortError');
 });
 
+/** @returns {Generator<Promise<number>, number, number>} */
 function* yield_value() {
     const x = yield Promise.resolve(40);
     return x + 2;
@@ -134,6 +138,7 @@ function* yield_value() {
 
 test('async effects are accepted', async () => {
     const s = state(1);
+    /** @type {unknown[]} */
     const seen = [];
     effect(async () => {
         const v = s.get();
