@@ -154,4 +154,17 @@ mod tests {
         assert_eq!(choose(env(&all[..1])), "sway");
         assert_eq!(choose(env(&[("LUNEBAR_BACKEND", "")])), "generic");
     }
+
+    #[test]
+    fn lists_are_empty_without_their_capability() {
+        let compositor = Compositor::new("generic");
+        compositor.items.set_workspaces(vec![Workspace::default()]);
+        compositor.items.set_windows(vec![Window::default()]);
+        compositor.caps.set(Caps::of(&[Cap::Windows]));
+        assert!(compositor.workspaces().is_empty());
+        assert_eq!(compositor.windows().len(), 1);
+        compositor.caps.set(Caps::of(&[Cap::Workspaces]));
+        assert_eq!(compositor.workspaces().len(), 1);
+        assert!(compositor.windows().is_empty());
+    }
 }

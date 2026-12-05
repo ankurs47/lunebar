@@ -43,11 +43,12 @@ grep -q "caps: workspaces $has_workspaces, windows true, blur false" "$log" ||
 ok
 
 scenario="LUNEBAR_CAPS turns capabilities off, and their lists empty"
-LUNEBAR_CAPS=-windows XDG_CONFIG_HOME=$config start "$lunebar"
+# Sway 1.12 has a workspace to empty; on 1.11, windows still turns false.
+LUNEBAR_CAPS=-workspaces,-windows XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$first" 30 30
-grep -Eq "generic backend; missing: ([a-z_]+, )*windows[,;].* 0 windows" "$log" ||
-    fail "windows still on ($scenario)"
-grep -q "caps: workspaces $has_workspaces, windows false" "$log" || fail "bar.caps ($scenario)"
+grep -q "generic backend; missing: workspaces, windows, .*; 0 workspaces, 0 windows" "$log" ||
+    fail "still on ($scenario)"
+grep -q "caps: workspaces false, windows false" "$log" || fail "bar.caps ($scenario)"
 ok
 
 scenario="bottom bar"
