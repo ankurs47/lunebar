@@ -252,13 +252,12 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 
 | | |
 | --- | --- |
-| Shows | The battery icon for the charge, and the percent |
-| Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `charge => string`, given `{ percent, state, on_battery, time_to_empty, time_to_full, rate }`, in place of the percent (a shown peripheral's, its times and rate `NaN`). `peripherals`: `true`, below. `source`: a service in place of `svc.battery` |
-| Classes | `.charging`, `.full`, `.plugged` (on AC, any state), `.warning` (at or below `warning`, above `critical`) and `.critical` (at or below `critical`), on battery only, as the reference tints |
-| Actions | Click: the dropdown. The tooltip: "Battery 54% · 2 h 10 min left", "· full in 40 min", "· plugged in, not charging", "Battery full" |
+| Shows | An entry per battery, side by side: the laptop's (the battery icon for the charge, and the percent), then each peripheral's (its kind's icon: mouse, keyboard, headset; and its percent), in `svc.battery.devices` order. On a desktop, just the peripherals |
+| Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `charge => string`, given `{ percent, state, on_battery, time_to_empty, time_to_full, rate }`, in place of each entry's percent (a peripheral's times and rate are `NaN`). `peripherals`: `true` (every peripheral), `'low'` (only those at or below `warning` and not charging) or `false` (laptop only). `source`: a service in place of `svc.battery` |
+| Classes | On each entry (`.entry`, and `.laptop` or `.peripheral`): `.charging`, `.full`, `.plugged` (on AC, any state; a peripheral only while charging, since a wireless mouse reports "full" unplugged), `.warning` (at or below `warning`, above `critical`) and `.critical` (at or below `critical`), on battery only, as the reference tints |
+| Actions | Click: the dropdown. Each entry has its own tooltip: the laptop's "Battery 54% · 2 h 10 min left", "· full in 40 min", "· plugged in, not charging", "Battery full"; a peripheral's "Logitech G305 100%", "· charging" |
 | Dropdown | `battery` (`bar.dropdowns.battery({ source, power })`): the percent large, the state and time left or to full, the rate in watts; the power profile as segments (when `svc.power.profiles` isn't empty); "Devices": other UPower batteries (mouse, headset, keyboard) with their kind's icon and level |
-| Needs | A battery: the laptop's (`svc.battery` available), or with `peripherals`, any device in `svc.battery.devices` |
-| Desktops | Without a laptop battery (and `peripherals: true`, the default) it shows the peripheral with the lowest charge, by its kind's icon (mouse, keyboard, headset) and percent, with `.peripheral`; `.warning` and `.critical` apply to it unless it's charging. The tooltip lists every device's level ("Logitech G305 100% · MX Keys 35%"); the dropdown is the same. `peripherals: false` keeps it laptop-only |
+| Needs | An entry to show: the laptop's battery (`svc.battery` available), or a peripheral `peripherals` lets through. Hidden otherwise |
 | Icons | `bar.icon.battery(percent, { charging })`: `battery_10`…`battery_100` in tens, `battery_charging_10`…`battery_charging_100`, `battery_alert`, `battery_unknown`; device kinds as for Bluetooth |
 
 ### `w.power_profile`

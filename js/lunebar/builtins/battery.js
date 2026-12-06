@@ -1,6 +1,6 @@
 // `w.battery` (builtins.md): the laptop battery's icon and percent, its state as classes, and a
-// tooltip with the time left or to full. Without a laptop battery it shows the peripheral with
-// the lowest charge (a desktop's mouse), and hides only when there is no battery at all. Its dropdown
+// tooltip with the time left or to full; then each peripheral's (mouse, keyboard, headset) the
+// same way, every one or only the low ones. Hidden when there's no battery to show. Its dropdown
 // (`bar.dropdowns.battery`) shows the charge large, the state, time and rate, the power profile
 // picker, and the other devices' batteries (mouse, keyboard, headset).
 import { icon } from '../icons/icon.js';
@@ -34,6 +34,10 @@ import { escape_markup, service_with } from './windows.js';
  *   the profile picker
  */
 
+/** @type {import('../widgets/props.js').Check} */
+const peripherals_option = (v) =>
+    typeof v === 'boolean' || v === 'low' ? null : "true, false or 'low'";
+
 /** `w.battery({ warning, critical, percent, format, peripherals, source })`. */
 export const battery = builtin({
     type: 'battery',
@@ -42,47 +46,96 @@ export const battery = builtin({
         critical: fixed(number),
         percent: fixed(boolean),
         format: fixed(callback),
-        peripherals: fixed(boolean),
+        peripherals: fixed(peripherals_option),
         source: fixed(service_with('percent')),
     },
     render({ warning = 20, critical = 10, percent = true, format, peripherals = true, source }) {
         const b = /** @type {BatteryService} */ (source ?? svc.battery);
-        // Without a laptop battery, the peripheral with the lowest charge stands in for it.
-        const device = () => (b.available.get() || !peripherals ? null : lowest(others_of(b)));
-        const current = () => {
-            const d = device();
-            return d ? peripheral_charge(d) : charge(b);
-        };
-        const low = (/** @type {number} */ limit) => {
-            const c = current();
-            return c.on_battery && c.percent <= limit;
-        };
-        const classes = {
-            charging: () => current().state === 'charging',
-            full: () => current().state === 'full',
-            plugged: () => !current().on_battery,
-            warning: () => low(warning) && !low(critical),
-            critical: () => low(critical),
-            peripheral: () => device() !== null,
-        };
-        const shown = () => {
-            const d = device();
-            if (d) return device_icon(d);
-            return icon.battery(b.percent.get(), { charging: b.state.get() === 'charging' });
-        };
-        const text = () => (format ? String(format(current())) : format_percent(current().percent));
-        const parts = [icon_widget(shown)];
-        if (percent || format) parts.push(label(text, { class: 'percent', xalign: 0 }));
+        const look = { warning, critical, percent, format };
+        const laptop = entry(
+            {
+                charge: () => charge(b),
+                shown: () =>
+                    icon.battery(b.percent.get(), { charging: b.state.get() === 'charging' }),
+                tooltip: () => summary(charge(b)),
+                visible: () => b.available.get(),
+            },
+            look,
+        );
+        const shown_devices = () =>
+            peripherals === false
+                ? []
+                : others_of(b).filter(
+                      (d) => peripherals === true || low(peripheral_charge(d), warning),
+                  );
+        const device_entry = (/** @type {Battery} */ d) =>
+            entry(
+                {
+                    charge: () => peripheral_charge(d),
+                    shown: () => device_icon(d),
+                    tooltip: () => device_tooltip(d),
+                    peripheral: true,
+                },
+                look,
+            );
         return {
-            child: row(parts, { class: classes }),
+            child: row([laptop, each(shown_devices, device_entry)]),
             props: {
-                visible: () => b.available.get() || (peripherals && others_of(b).length > 0),
-                tooltip: () => (b.available.get() ? summary(charge(b)) : levels(others_of(b))),
+                visible: () => b.available.get() || shown_devices().length > 0,
                 dropdown: dropdown(() => battery_details({ source })),
             },
         };
     },
 });
+
+/**
+ * @typedef {object} EntrySpec one battery on the bar
+ * @property {() => Charge} charge
+ * @property {() => unknown} shown its icon
+ * @property {() => string} tooltip
+ * @property {boolean} [peripheral]
+ * @property {() => boolean} [visible]
+ *
+ * @typedef {object} Look the widget's options every entry follows
+ * @property {number} warning
+ * @property {number} critical
+ * @property {boolean} percent
+ * @property {((charge: Charge) => unknown) | undefined} format
+ */
+
+/**
+ * One battery's icon and percent, its states as classes and its own tooltip.
+ *
+ * @param {EntrySpec} spec
+ * @param {Look} look
+ */
+function entry({ charge: current, shown, tooltip, peripheral = false, visible }, look) {
+    const { warning, critical, percent, format } = look;
+    const classes = {
+        entry: true,
+        laptop: !peripheral,
+        peripheral,
+        charging: () => current().state === 'charging',
+        full: () => current().state === 'full',
+        plugged: () => !current().on_battery,
+        warning: () => low(current(), warning) && !low(current(), critical),
+        critical: () => low(current(), critical),
+    };
+    const text = () => (format ? String(format(current())) : format_percent(current().percent));
+    const parts = [icon_widget(shown)];
+    if (percent || format) parts.push(label(text, { class: 'percent', xalign: 0 }));
+    return row(parts, { class: classes, tooltip, ...(visible ? { visible } : {}) });
+}
+
+/**
+ * At or below `limit` and running on its battery.
+ *
+ * @param {Charge} c
+ * @param {number} limit
+ */
+function low(c, limit) {
+    return c.on_battery && c.percent <= limit;
+}
 
 /**
  * The batteries other than the laptop's: mouse, keyboard, headset, ...
@@ -92,18 +145,6 @@ export const battery = builtin({
  */
 function others_of(b) {
     return /** @type {Battery[]} */ (b.devices.get()).filter((d) => d.kind.get() !== 'battery');
-}
-
-/**
- * The device with the lowest known charge, or the first when none is known; null for none.
- *
- * @param {Battery[]} devices
- */
-export function lowest(devices) {
-    const known = devices.filter((d) => Number.isFinite(d.percent.get()));
-    const by_charge = (/** @type {Battery} */ a, /** @type {Battery} */ b) =>
-        a.percent.get() - b.percent.get();
-    return [...known].sort(by_charge)[0] ?? devices[0] ?? null;
 }
 
 /**
@@ -126,14 +167,13 @@ function peripheral_charge(d) {
 }
 
 /**
- * "Logitech G305 100% · MX Keys 35%", as tooltip markup: models are escaped ("B&O").
+ * "Logitech G305 100%", "· charging", as tooltip markup: models are escaped ("B&O").
  *
- * @param {Battery[]} devices
+ * @param {Battery} d
  */
-export function levels(devices) {
-    const level = (/** @type {Battery} */ d) =>
-        `${escape_markup(device_name(d))} ${format_percent(d.percent.get())}`;
-    return devices.map(level).join(' · ');
+export function device_tooltip(d) {
+    const charging = d.state.get() === 'charging' ? ' · charging' : '';
+    return `${escape_markup(device_name(d))} ${format_percent(d.percent.get())}${charging}`;
 }
 
 /**

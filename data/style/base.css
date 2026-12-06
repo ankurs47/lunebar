@@ -444,10 +444,15 @@ window.bar .volume.recording .mic {
   margin-top: 4px;
 }
 
-/* w.battery: only the icon is tinted, as the reference does: green on AC (charging or not),
-   yellow and red low on the battery. The state vocabulary's whole-widget colours are reset. */
+/* w.battery: an entry per battery, the laptop's first. Only an entry's icon is tinted, as the
+   reference does: green on AC (charging or not), yellow and red low on its battery. The state
+   vocabulary's whole-widget colours are reset. */
 
 window.bar .battery {
+  border-spacing: 10px;
+}
+
+window.bar .battery .entry {
   border-spacing: 4px;
 }
 
@@ -455,21 +460,21 @@ window.bar .battery .percent {
   min-width: 2.8em;
 }
 
-window.bar .battery.charging,
-window.bar .battery.warning,
-window.bar .battery.critical {
+window.bar .battery .entry.charging,
+window.bar .battery .entry.warning,
+window.bar .battery .entry.critical {
   color: inherit;
 }
 
-window.bar .battery.plugged image {
+window.bar .battery .entry.plugged image {
   color: var(--success);
 }
 
-window.bar .battery.warning image {
+window.bar .battery .entry.warning image {
   color: var(--warning);
 }
 
-window.bar .battery.critical image {
+window.bar .battery .entry.critical image {
   color: var(--danger);
 }
 
