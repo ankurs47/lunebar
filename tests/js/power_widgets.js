@@ -1,5 +1,5 @@
-// w.battery, its dropdown and w.power_profile (builtins.md) over fake daemons: the states as
-// classes, the text, hidden while their service can't fill them, and the dropdown's sections.
+// w.battery, w.peripherals and w.power_profile (builtins.md), and their dropdowns, over fake
+// daemons: the states as classes, the text, hidden while their service can't fill them.
 // Needs a display, so it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
 import { assert_eq, needs_display, run, settle, test } from './harness.js';
@@ -8,11 +8,15 @@ needs_display();
 
 const LAPTOP = { id: '/display', kind: 'battery', percent: 54, state: 'discharging', rate: 9.5 };
 const MOUSE = { id: '/mouse', kind: 'mouse', name: 'MX', percent: 80, state: 'discharging' };
+const KEYBOARD = { id: '/kbd', kind: 'keyboard', name: 'K', percent: 15, state: 'discharging' };
 const PROFILES = ['power-saver', 'balanced', 'performance'];
 
 /** @param {Record<string, unknown>} [display] @param {boolean} [on_battery] */
 const battery = (display = {}, on_battery = true) =>
     host.fake_battery({ on_battery, display: { ...LAPTOP, ...display }, devices: [MOUSE] });
+
+/** @param {Record<string, unknown>[]} devices */
+const desktop = (devices) => host.fake_battery({ on_battery: false, display: null, devices });
 
 /** @param {Record<string, unknown>} [changes] */
 const power = (changes = {}) =>
@@ -20,9 +24,8 @@ const power = (changes = {}) =>
 
 battery();
 power();
-const { w } = await import('lunebar');
+const { dropdowns, w } = await import('lunebar');
 const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
-const { battery_details } = await import('lunebar:/lunebar/builtins/battery.js');
 const { build, Mount } = await import('lunebar:/lunebar/widgets/mount.js');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 
@@ -37,6 +40,21 @@ function on_bar(widget) {
     return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
 }
 
+/**
+ * Builds a dropdown's content on its own, as its dropdown would; returns it as a tree, re-read on
+ * each call, and what disposes it.
+ *
+ * @param {() => import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} make
+ */
+function opened(make) {
+    const owner = new Owner(current_owner());
+    const widget = build(owner.run(make), new Mount({ output, bar: 'main', owner }));
+    return {
+        tree: () => /** @type {Tree} */ (host.inspect(widget.id)),
+        dispose: () => owner.dispose(),
+    };
+}
+
 /** @param {Tree} t @returns {string[]} */
 const texts = (t) => (t.visible ? [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)] : []);
 
@@ -49,109 +67,89 @@ const with_class = (t, c) => [
     ...t.children.flatMap((x) => with_class(x, c)),
 ];
 
-/** The laptop's entry. @param {Tree} t */
-const laptop = (t) => with_class(t, 'laptop')[0];
-
-test("the laptop's entry: its percent, and its states as classes", async () => {
+test('the battery: its percent, and its states as classes', async () => {
     battery();
     await settle();
-    const widget = on_bar(w.battery({ name: 'a', peripherals: false }));
-    assert_eq([widget().visible, texts(widget())], [true, ['54%']]);
-    assert_eq([has(laptop(widget()), 'warning'), has(laptop(widget()), 'plugged')], [false, false]);
+    const widget = on_bar(w.battery({ name: 'a' }));
+    assert_eq([widget().visible, texts(widget())], [true, ['54%']], 'the laptop only');
+    assert_eq([has(widget(), 'warning'), has(widget(), 'plugged')], [false, false]);
     battery({ percent: 15 });
     await settle();
-    assert_eq([has(laptop(widget()), 'warning'), has(laptop(widget()), 'critical')], [true, false]);
+    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [true, false]);
     battery({ percent: 8 });
     await settle();
-    assert_eq([has(laptop(widget()), 'warning'), has(laptop(widget()), 'critical')], [false, true]);
+    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [false, true]);
     battery({ percent: 8, state: 'charging' }, false);
     await settle();
-    const l = laptop(widget());
     assert_eq(
-        [has(l, 'critical'), has(l, 'charging'), has(l, 'plugged')],
+        [has(widget(), 'critical'), has(widget(), 'charging'), has(widget(), 'plugged')],
         [false, true, true],
         'low charge only matters on the battery',
     );
 });
 
-test('format replaces the percent; hidden with no battery at all', async () => {
+test('format replaces the percent; hidden without a laptop battery', async () => {
     battery();
     await settle();
     const formatted = on_bar(
-        w.battery({
-            name: 'b',
-            peripherals: false,
-            format: (/** @type {{ rate: number }} */ c) => `${c.rate} W`,
-        }),
+        w.battery({ name: 'b', format: (/** @type {{ rate: number }} */ c) => `${c.rate} W` }),
     );
     assert_eq(texts(formatted()), ['9.5 W']);
     const widget = on_bar(w.battery({ name: 'c' }));
-    host.fake_battery({ on_battery: false, display: null, devices: [] });
+    desktop([MOUSE]);
+    await settle();
+    assert_eq(widget().visible, false, 'a mouse is w.peripherals');
+});
+
+test('peripherals: one icon, tinted while any device is low; hidden without any', async () => {
+    desktop([MOUSE]);
+    await settle();
+    const widget = on_bar(w.peripherals());
+    assert_eq([widget().visible, texts(widget())], [true, []], 'an icon, no number');
+    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [false, false]);
+    desktop([MOUSE, KEYBOARD]);
+    await settle();
+    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [true, false]);
+    desktop([MOUSE, { ...KEYBOARD, percent: 5 }]);
+    await settle();
+    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [false, true]);
+    desktop([MOUSE, { ...KEYBOARD, percent: 5, state: 'charging' }]);
+    await settle();
+    assert_eq([has(widget(), 'critical'), has(widget(), 'charging')], [false, true]);
+    battery();
+    await settle();
+    assert_eq(widget().visible, true, 'beside a laptop battery too');
+    host.fake_battery({ on_battery: true, display: LAPTOP, devices: [] });
     await settle();
     assert_eq(widget().visible, false);
 });
 
-test('every peripheral after the laptop, each with its own states', async () => {
-    const keyboard = { id: '/kbd', kind: 'keyboard', name: 'K', percent: 15, state: 'discharging' };
-    host.fake_battery({ on_battery: true, display: LAPTOP, devices: [MOUSE, keyboard] });
+test("peripherals' dropdown lists every device, the low ones tinted", async () => {
+    desktop([MOUSE, KEYBOARD]);
     await settle();
-    const widget = on_bar(w.battery({ name: 'd' }));
-    assert_eq(texts(widget()), ['54%', '15%', '80%'], 'the laptop, then by kind');
-    const [kbd, mouse] = with_class(widget(), 'peripheral');
+    const list = opened(() => dropdowns.peripherals());
+    assert_eq(texts(list.tree()), ['Devices', 'K', '15%', 'MX', '80%']);
+    const rows = with_class(list.tree(), 'device');
     assert_eq(
-        [has(kbd, 'warning'), has(mouse, 'warning'), has(mouse, 'plugged')],
-        [true, false, false],
+        rows.map((r) => has(r, 'warning')),
+        [true, false],
     );
-    host.fake_battery({ on_battery: false, display: null, devices: [MOUSE, keyboard] });
-    await settle();
-    assert_eq([widget().visible, texts(widget())], [true, ['15%', '80%']], 'a desktop');
-    const only_low = on_bar(w.battery({ name: 'e', peripherals: 'low' }));
-    assert_eq(texts(only_low()), ['15%']);
-    const laptop_only = on_bar(w.battery({ name: 'f', peripherals: false }));
-    assert_eq(laptop_only().visible, false);
-    host.fake_battery({ on_battery: false, display: null, devices: [{ ...MOUSE, state: 'full' }] });
-    await settle();
-    assert_eq(has(with_class(widget(), 'peripheral')[0], 'plugged'), false, 'a full mouse');
-    assert_eq(only_low().visible, false);
+    list.dispose();
 });
 
-test('the dropdown: the charge, the profile picker and the other devices', async () => {
-    battery();
-    power();
-    await settle();
-    const owner = new Owner(current_owner());
-    const content = owner.run(() => battery_details());
-    const widget = build(content, new Mount({ output, bar: 'main', owner }));
-    const tree = () => /** @type {Tree} */ (host.inspect(widget.id));
-    const all = texts(tree());
-    assert_eq(all.slice(0, 3), ['54%', 'On battery', '9.5 W']);
-    const segments = with_class(tree(), 'segment');
-    assert_eq(segments.length, 3);
-    assert_eq(
-        segments.map((s) => has(s, 'active')),
-        [false, true, false],
-    );
-    assert_eq(all.slice(-3), ['Devices', 'MX', '80%']);
-    power({ profile: null, profiles: [] });
-    await settle();
-    assert_eq(with_class(tree(), 'profile')[0].visible, false);
-    owner.dispose();
-});
-
-test('bar.dropdowns.power_profiles is the picker on its own', async () => {
+test("the power profile's dropdown is the picker, bar.dropdowns.power_profiles", async () => {
     power({ profile: 'power-saver' });
     await settle();
-    const { dropdowns } = await import('lunebar');
-    const owner = new Owner(current_owner());
-    const content = owner.run(() => dropdowns.power_profiles());
-    const widget = build(content, new Mount({ output, bar: 'main', owner }));
-    const tree = /** @type {Tree} */ (host.inspect(widget.id));
-    assert_eq(texts(tree), ['Power saver', 'Balanced', 'Performance']);
+    const picker = opened(() => dropdowns.power_profiles());
+    assert_eq(texts(picker.tree()), ['Power saver', 'Balanced', 'Performance']);
     assert_eq(
-        with_class(tree, 'segment').map((s) => has(s, 'active')),
+        with_class(picker.tree(), 'segment').map((s) => has(s, 'active')),
         [true, false, false],
     );
-    owner.dispose();
+    power({ profile: null, profiles: [] });
+    await settle();
+    assert_eq(picker.tree().visible, false);
+    picker.dispose();
 });
 
 test('the power profile: its name and class; hidden without the daemon', async () => {

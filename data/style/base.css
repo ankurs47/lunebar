@@ -444,15 +444,11 @@ window.bar .volume.recording .mic {
   margin-top: 4px;
 }
 
-/* w.battery: an entry per battery, the laptop's first. Only an entry's icon is tinted, as the
-   reference does: green on AC (charging or not), yellow and red low on its battery. The state
-   vocabulary's whole-widget colours are reset. */
+/* w.battery and w.peripherals: only the icon is tinted, as the reference does: the laptop's green
+   on AC (charging or not), either yellow and red when low on battery. The state vocabulary's
+   whole-widget colours are reset. */
 
 window.bar .battery {
-  border-spacing: 10px;
-}
-
-window.bar .battery .entry {
   border-spacing: 4px;
 }
 
@@ -460,21 +456,28 @@ window.bar .battery .percent {
   min-width: 2.8em;
 }
 
-window.bar .battery .entry.charging,
-window.bar .battery .entry.warning,
-window.bar .battery .entry.critical {
+window.bar .battery.charging,
+window.bar .battery.warning,
+window.bar .battery.critical,
+window.bar .peripherals.charging,
+window.bar .peripherals.warning,
+window.bar .peripherals.critical {
   color: inherit;
 }
 
-window.bar .battery .entry.plugged image {
+/* Before the low tints, so a low device that charges still shows low. */
+window.bar .battery.plugged image,
+window.bar .peripherals.charging image {
   color: var(--success);
 }
 
-window.bar .battery .entry.warning image {
+window.bar .battery.warning image,
+window.bar .peripherals.warning image {
   color: var(--warning);
 }
 
-window.bar .battery .entry.critical image {
+window.bar .battery.critical image,
+window.bar .peripherals.critical image {
   color: var(--danger);
 }
 
@@ -505,36 +508,15 @@ window.bar .power_profile.degraded image {
   color: var(--warning);
 }
 
-/* The battery dropdown: the charge large beside its state, then a tile per part. */
+/* w.peripherals' dropdown: a caption over a row per device, the low ones tinted. */
 
-.battery_details {
-  min-width: 260px;
-  border-spacing: 8px;
+.peripherals_list {
+  min-width: 240px;
+  border-spacing: 6px;
   --level: var(--success);
 }
 
-.battery_details .summary {
-  border-spacing: 12px;
-  margin: 0 4px 4px;
-}
-
-.battery_details .charge {
-  font-size: 2em;
-  font-weight: 700;
-}
-
-.battery_details .rate {
-  color: var(--text-dim);
-}
-
-.battery_details .section {
-  border-spacing: 6px;
-  padding: 10px 8px 8px;
-  border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
-}
-
-.battery_details .caption {
+.peripherals_list .caption {
   color: alpha(var(--level), 0.85);
   font-size: 0.7em;
   font-weight: 800;
@@ -572,13 +554,32 @@ window.bar .power_profile.degraded image {
   color: var(--level, var(--success));
 }
 
-.battery_details .device {
+.peripherals_list .device {
   border-spacing: 10px;
   padding: 2px 4px;
 }
 
-.battery_details .device .percent {
+.peripherals_list .device .percent {
   color: var(--text-dim);
+}
+
+.peripherals_list .device.charging image {
+  color: var(--success);
+}
+
+.peripherals_list .device.warning image {
+  color: var(--warning);
+}
+
+.peripherals_list .device.critical image {
+  color: var(--danger);
+}
+
+/* The state vocabulary would tint the whole row; only the icon is. */
+.peripherals_list .device.charging,
+.peripherals_list .device.warning,
+.peripherals_list .device.critical {
+  color: inherit;
 }
 
 /* Dropdowns */

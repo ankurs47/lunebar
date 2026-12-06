@@ -10,7 +10,7 @@ export default {
             height: 30,
             left: [w.workspaces(), w.focused_window()],
             center: [w.clock()],
-            right: [w.power_profile(), w.volume(), w.battery()],
+            right: [w.power_profile(), w.volume(), w.peripherals(), w.battery()],
             collapse: ['focused_window'],
         },
     },

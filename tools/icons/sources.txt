@@ -43,6 +43,7 @@ chevron_up mdi:chevron-up
 close mdi:close
 copy mdi:content-copy
 cpu octicons:cpu
+devices mdi:devices
 disk mdi:harddisk
 ethernet mdi:ethernet
 fan mdi:fan

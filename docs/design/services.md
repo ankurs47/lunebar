@@ -321,7 +321,7 @@ Device: `id` (address), `name`, `icon` (BlueZ icon name), `paired`, `trusted` (*
 | `on_battery` | boolean | Running on battery (AC unplugged) |
 | `time_to_empty`, `time_to_full` | number | Seconds; `NaN` when UPower doesn't know |
 | `rate` | number | Watts; `NaN` when unknown |
-| `devices` | list of batteries | Every present UPower device with a battery but the AC adapter: laptop batteries first, then by kind and name. Listed whenever UPower runs, laptop battery or not, so a desktop shows its mouse |
+| `devices` | list of batteries | Every present UPower device with a battery but the AC adapter: laptop batteries first, then by kind and name. Listed whenever UPower runs, laptop battery or not, so a desktop's `w.peripherals` shows its mouse |
 
 Battery: `id` (D-Bus path), `name` (model, or `null`), `kind` (UPower's type in snake case:
 `"battery"`, `"mouse"`, `"keyboard"`, `"headset"`, `"phone"`, `"gaming_input"`, ...), `percent`,

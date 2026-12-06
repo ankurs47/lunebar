@@ -23,10 +23,9 @@ host.fake_battery({ on_battery: true, display: LAPTOP, devices: DEVICES });
 host.fake_power({ logind: true, profile: 'balanced', profiles: PROFILES });
 const { effect, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-const { device_tooltip, format_duration, summary } = await import(
-    'lunebar:/lunebar/builtins/battery.js'
-);
-const { next, stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
+const { format_duration, summary } = await import('lunebar:/lunebar/builtins/battery.js');
+const { device_tooltip } = await import('lunebar:/lunebar/builtins/peripherals.js');
+const { stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
 host.service_configure('battery', { linger: 0 });
 host.service_configure('power', { linger: 0 });
 
@@ -107,9 +106,10 @@ test('durations and the tooltip summary', () => {
         on_battery: true,
         time_to_empty: 7800,
         time_to_full: Number.NaN,
-        rate: 9,
+        rate: Number.NaN,
     };
     assert_eq(summary(charge), 'Battery 54% · 2 h 10 min left');
+    assert_eq(summary({ ...charge, rate: 9 }), 'Battery 54% · 2 h 10 min left · 9.0 W');
     assert_eq(
         summary({ ...charge, state: 'charging', time_to_full: 2400 }),
         'Battery 54% · full in 40 min',
@@ -134,11 +134,7 @@ test("a peripheral's tooltip escapes its model for markup", () => {
     assert_eq(device_tooltip(svc.battery.devices.peek()[0]), 'B&#38;O &#60;H9&#62; 40% · charging');
 });
 
-test('a click cycles round; scrolling stops at the ends', () => {
-    assert_eq(
-        [next(PROFILES, 'balanced'), next(PROFILES, 'performance')],
-        ['performance', 'power-saver'],
-    );
+test('scrolling steps through the profiles and stops at the ends', () => {
     assert_eq(
         [stepped(PROFILES, 'performance', 'up'), stepped(PROFILES, 'balanced', 'down')],
         ['performance', 'power-saver'],
@@ -147,7 +143,6 @@ test('a click cycles round; scrolling stops at the ends', () => {
         [stepped(PROFILES, 'power-saver', 'down'), stepped(PROFILES, null, 'up')],
         ['power-saver', null],
     );
-    assert_eq(next([], null), null);
 });
 
 await run();
