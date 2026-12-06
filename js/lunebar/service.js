@@ -4,8 +4,9 @@
 // methods are forwarded. A field the table marks writable is a writable signal. A field with a
 // feed reads it (feed.js), so the service works only while something reads what it fills. The
 // subscription lives as long as the runtime.
+import { abortable } from './abortable.js';
 import { Feed, FeedCell, WritableCell } from './feed.js';
-import { callback, host } from './host.js';
+import { call, callback, host } from './host.js';
 import { Cell, Derive, Signal } from './signal.js';
 
 /**
@@ -14,7 +15,8 @@ import { Cell, Derive, Signal } from './signal.js';
  * @typedef {{ list: string, name: string, method: string }} ItemMethodSpec
  * @typedef {{ list: string, name: string }} ItemWriteSpec
  * @typedef {{ fields: FieldSpec[], methods: string[], item_methods: ItemMethodSpec[],
- *   item_writes: ItemWriteSpec[] }} Table
+ *   item_writes: ItemWriteSpec[], async_methods: string[],
+ *   async_item_methods: ItemMethodSpec[] }} Table
  * @typedef {{ field: string, add: Record<string, unknown>[], update: Record<string, unknown>[],
  *   remove: unknown[], order: unknown[] | null }} ListChange
  */
@@ -91,6 +93,18 @@ class Wrapper {
      */
     call(method, args) {
         return host.service_call(this.name, method, args);
+    }
+
+    /**
+     * An async method: a Promise that settles when the operation does, and rejects with an
+     * AbortError as soon as the owner it was called in goes.
+     *
+     * @param {string} method
+     * @param {unknown[]} args
+     * @returns {Promise<unknown>}
+     */
+    call_async(method, args) {
+        return abortable((token) => call('service_call_async', this.name, method, args, token));
     }
 
     /**
@@ -187,6 +201,9 @@ function build(wrapper, values) {
     for (const method of table.methods) {
         service[method] = (/** @type {unknown[]} */ ...args) => wrapper.call(method, args);
     }
+    for (const method of table.async_methods) {
+        service[method] = (/** @type {unknown[]} */ ...args) => wrapper.call_async(method, args);
+    }
     return service;
 }
 
@@ -228,6 +245,12 @@ function make_item({ id, ...fields }, list, feed, wrapper) {
     }
     for (const { name, method } of wrapper.table.item_methods.filter((m) => m.list === list)) {
         item[name] = (/** @type {unknown[]} */ ...args) => wrapper.call(method, [id, ...args]);
+    }
+    for (const { name, method } of wrapper.table.async_item_methods.filter(
+        (m) => m.list === list,
+    )) {
+        item[name] = (/** @type {unknown[]} */ ...args) =>
+            wrapper.call_async(method, [id, ...args]);
     }
     return Object.freeze(item);
 }

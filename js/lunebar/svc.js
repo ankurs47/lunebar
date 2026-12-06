@@ -116,16 +116,63 @@ import { wrap } from './service.js';
  * @property {Signal} profiles the profiles offered, saver to performance
  * @property {Signal} degraded why performance is held back, or `null`
  *
+ * @typedef {object} NetworkLink a live item of `svc.network.links`: an active connection
+ * @property {string} id its D-Bus path
+ * @property {Signal} kind `'wifi'`, `'ethernet'`, `'vpn'` or `'other'`
+ * @property {Signal} name the profile's name (for Wi-Fi, usually the SSID)
+ * @property {Signal} device its interface, or `null`
+ * @property {Signal} strength Wi-Fi signal percent; `NaN` otherwise
+ * @property {Signal} addresses CIDRs, `string[]`
+ * @property {Signal} gateway or `null`
+ * @property {Signal} dns `string[]`
+ * @property {Signal} hw_address the device's MAC, or `null`
+ * @property {() => Promise<void>} deactivate
+ *
+ * @typedef {object} WifiNetwork a live item of `svc.network.networks`
+ * @property {string} id the SSID
+ * @property {Signal} ssid
+ * @property {Signal} strength percent
+ * @property {Signal} security `'open'`, `'wep'`, `'wpa2'`, `'wpa3'` or `'enterprise'`
+ * @property {Signal} band `'2.4'`, `'5'`, `'6'` or `null`
+ * @property {Signal} active
+ * @property {Signal} known a saved profile exists
+ * @property {(opts?: { password?: string }) => Promise<void>} join resolves once connected;
+ *   rejects with the reason ("needs a password", "couldn't connect")
+ *
+ * @typedef {object} NetworkProfile a live item of `svc.network.connections`
+ * @property {string} id its UUID
+ * @property {Signal} name
+ * @property {Signal} kind as a link's
+ * @property {Signal} active
+ * @property {() => Promise<void>} activate resolves once up
+ * @property {() => Promise<void>} deactivate
+ *
+ * @typedef {object} NetworkService
+ * @property {Signal} available NetworkManager runs
+ * @property {Signal} state `'connected'`, `'connecting'`, `'disconnected'` or `'asleep'`
+ * @property {Signal} connectivity `'full'`, `'limited'`, `'portal'`, `'none'` or `'unknown'`
+ * @property {Signal} primary the link carrying the default route, a `NetworkLink` or `null`
+ * @property {Signal} links of `NetworkLink[]`, the primary first
+ * @property {Signal} has_wifi
+ * @property {Writable} wifi_enabled the Wi-Fi radio
+ * @property {Signal} networks of `WifiNetwork[]`, scanned while read: active first, then by
+ *   strength
+ * @property {Signal} connections of `NetworkProfile[]`, the saved profiles, by name
+ * @property {Signal} rx_rate the primary link's bytes per second, counted while read; `NaN`
+ *   until known
+ * @property {Signal} tx_rate
+ * @property {() => Promise<void>} scan resolves when the results are in
+ *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
- *   power: PowerService }} Services
+ *   power: PowerService, network: NetworkService }} Services
  */
 
-const NAMES = ['compositor', 'audio', 'battery', 'power'];
+const NAMES = ['compositor', 'audio', 'battery', 'power', 'network'];
 
 /** @type {Map<string, Record<string, any>>} */
 const wrapped = new Map();
 
-/** The built-in services: `svc.compositor`, `svc.audio`, `svc.battery`, `svc.power`. */
+/** The built-in services: `svc.compositor`, `svc.audio`, `svc.network`, `svc.battery`, ... */
 export const svc = /** @type {Readonly<Services>} */ (
     /** @type {unknown} */ (
         new Proxy(

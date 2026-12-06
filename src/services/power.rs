@@ -22,6 +22,8 @@ static TABLE: Table = Table {
     methods: &[],
     item_methods: &[],
     item_writes: &[],
+    async_methods: &[],
+    async_item_methods: &[],
 };
 
 const KNOWN_PROFILES: [&str; 3] = ["power-saver", "balanced", "performance"];

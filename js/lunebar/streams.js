@@ -244,6 +244,19 @@ export function socket(path, { framing = 'lines', on_open, on_message, on_close 
 }
 
 /**
+ * `bar.spawn(cmd)`: starts a program detached from the bar, such as an app launched from a click.
+ * Never waited on and not stopped with its owner; its output is dropped.
+ *
+ * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
+ */
+export function spawn(cmd) {
+    if (!Array.isArray(cmd) || cmd.length === 0 || !cmd.every((a) => typeof a === 'string')) {
+        throw new TypeError("bar.spawn: the command as a list of strings, such as ['foot']");
+    }
+    host.spawn_detached(cmd);
+}
+
+/**
  * `bar.process(cmd, { env, framing, on_line, on_exit, restart })`: a long-running child whose
  * stdout arrives line by line; killed (SIGTERM) with its owner. `restart: true` starts it again
  * with backoff when it exits.

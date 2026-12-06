@@ -582,6 +582,184 @@ window.bar .power_profile.degraded image {
   color: inherit;
 }
 
+/* w.network: muted while offline or the radio's off; the icon yellow while the connection is
+   short of the internet; a small lock while a VPN is up. */
+
+window.bar .network {
+  border-spacing: 6px;
+}
+
+window.bar .network.disconnected,
+window.bar .network.off {
+  color: var(--text-muted);
+}
+
+window.bar .network.limited image {
+  color: var(--warning);
+}
+
+/* As specific as `.limited image`, and after it, so the lock stays green when limited. */
+window.bar .network image.vpn_lock {
+  -gtk-icon-size: 12px;
+  color: var(--success);
+}
+
+/* The network dropdown: the connection and the switch on top, then a tile per part, as the
+   mixer's. */
+
+.network_details {
+  min-width: 300px;
+  border-spacing: 8px;
+}
+
+.network_details .header {
+  border-spacing: 10px;
+  margin: 0 4px;
+}
+
+.network_details .header .title {
+  font-weight: 700;
+}
+
+/* The parts (bar.dropdowns.network_connection, .vpn_profiles, .wifi_networks) are styled by their
+   own classes, so they look the same in a config's own panel. */
+
+.network_section,
+.wifi_networks {
+  --level: var(--info);
+}
+
+.wifi_networks {
+  border-spacing: 8px;
+}
+
+.network_section {
+  border-spacing: 4px;
+  padding: 10px 8px 8px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.network_section .caption {
+  color: alpha(var(--level), 0.85);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0 2px;
+}
+
+/* A field's name in the caption's style, in a column wide enough for "Gateway". */
+.network_section .field {
+  border-spacing: 10px;
+}
+
+.network_section .field .caption {
+  min-width: 6.5em;
+  color: var(--text-muted);
+}
+
+.network_section .rates {
+  border-spacing: 16px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.network_section .rates .rx {
+  color: var(--info);
+}
+
+.network_section .rates .tx {
+  color: var(--success);
+}
+
+.network_section .vpn {
+  border-spacing: 10px;
+  padding: 2px 4px;
+}
+
+.network_section button,
+.network_details button.editor {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  transition: background-color 150ms;
+}
+
+.network_section button:hover,
+.network_details button.editor:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+/* A network row: saved ones in the text colour, others dimmer; the connected one tinted, with an
+   accent bar at its start and "Connected" under its name. */
+
+.network_section .network > box {
+  border-spacing: 10px;
+}
+
+.network_section .network {
+  color: var(--text-dim);
+  padding: 6px 8px;
+}
+
+.network_section .network.known {
+  color: var(--text);
+}
+
+.network_section .network.active {
+  background: alpha(var(--level), 0.16);
+  box-shadow: inset 3px 0 var(--level);
+}
+
+.network_section .network.active .ssid {
+  font-weight: 700;
+}
+
+.network_section .network.active image {
+  color: var(--level);
+}
+
+.network_section .network .status {
+  color: var(--level);
+  font-size: smaller;
+}
+
+.network_section .network .strength,
+.network_section .network .lock {
+  color: var(--text-muted);
+  font-size: smaller;
+}
+
+.network_section .network .strength {
+  min-width: 2.6em;
+}
+
+.wifi_networks .empty {
+  color: var(--text-muted);
+  margin: 6px 8px;
+}
+
+.network_section .error {
+  color: var(--danger);
+  font-size: smaller;
+  margin: 0 8px 4px;
+}
+
+.network_details button.editor {
+  color: var(--text-dim);
+}
+
+.network_details button.editor > box {
+  border-spacing: 6px;
+}
+
+.network_details button.editor:hover {
+  color: var(--text);
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

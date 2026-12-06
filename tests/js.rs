@@ -63,5 +63,7 @@ js_tests!(
     icon_widgets,
     window_builtins,
     power,
-    power_widgets
+    power_widgets,
+    network,
+    network_widgets
 );

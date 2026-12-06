@@ -25,6 +25,8 @@ static TABLE: Table = Table {
     methods: &[],
     item_methods: &[],
     item_writes: &[],
+    async_methods: &[],
+    async_item_methods: &[],
 };
 
 pub struct BatteryService {

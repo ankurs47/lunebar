@@ -226,13 +226,13 @@ format decides the tick, so `%s` and `%c` count as seconds. (#48 named `jiff`; f
 
 | | |
 | --- | --- |
-| Shows | Wi-Fi: the signal icon and the SSID. Ethernet: the cable icon and the profile name. Neither: "offline", or "Wi-Fi off" while the radio is off. A VPN adds a lock |
-| Options | `label`: `true` shows the name. `max_chars`: `20`. `format`: `link => string`. `editor`: `['nm-connection-editor']`, the command the dropdown's last button runs; `null` drops it |
+| Shows | An icon: the Wi-Fi signal, the cable on Ethernet, offline, or Wi-Fi off while the radio is off; a small lock while a VPN is up. The name (SSID or profile; "offline", "Wi-Fi off") with `label: true`, and always in the tooltip ("Wi-Fi · Home · signal 64% · VPN Work") |
+| Options | `label`: `false`; `true` shows the name. `max_chars`: `20`. `format`: `link => string`, given the link's current values. `editor`: `['nm-connection-editor']`, the command the dropdown's "Network settings" button runs through `bar.spawn` (closing the dropdown first); `null` drops it. `source`: a service in place of `svc.network` |
 | Classes | `.wifi`, `.ethernet`, `.vpn`, `.disconnected`, `.connecting`, `.limited` (connectivity isn't full), `.off` (Wi-Fi radio off and no wired link) |
 | Actions | Click: the dropdown |
-| Dropdown | `network`: a header with the connection and a Wi-Fi switch (when `has_wifi`); "Connection": addresses, gateway, DNS, hardware address, live down and up rates (feed `rates`); "VPN": a switch per VPN profile, when there are any; "Networks" (feed `networks`, scanning while open): strongest first, with signal, lock for secured, "saved" for known, a tick on the active one; a click joins a known or open network, and a new secured one shows "needs a password: use the editor" until #70; "Disconnect"; the editor button |
+| Dropdown | `network` (`bar.dropdowns.network({ source, editor, on_launch })`): a header with the connection and a Wi-Fi switch (when `has_wifi`), then its parts, each exported for a config's own panel with `{ source }`: `network_connection` ("Connection": addresses, gateway, DNS, hardware address, live down and up rates, feed `rates`; hidden offline), `vpn_profiles` ("VPN": a switch per VPN profile, its failure under it; hidden without any), `wifi_networks` (feed `networks`, scanning while shown and the radio is on): "Saved networks", the connected one first, tinted with an accent bar, its name bold over "Connected" and a tick; then "Other networks", dimmer, a lock on those needing a password; each with its signal and, unless connected, its strength. A click joins a saved or open network, "Connecting…" and a spinner while it does, the reason under the row when it fails; a new secured one shows "Needs a password: use the editor" until #70. Last, the "Network settings" button, with the `settings` (gear) icon. The shown link is the first that isn't a VPN (a VPN rides on it). No disconnect button: the editor or a VPN switch does that |
 | Needs | `svc.network` available |
-| Icons | `bar.icon.wifi(strength)`: `wifi_strength_0`…`wifi_strength_4`, `wifi_off`; `ethernet`, `network_offline`, `vpn`, `lock`, `check` |
+| Icons | `bar.icon.wifi(strength)`: `wifi_strength_0`…`wifi_strength_4`, `wifi_off`; `ethernet`, `network_offline`, `lock` (the VPN and secured networks), `check`, `settings` |
 
 The reference's in-row password field is the one text entry in its dropdowns; it waits for #70.
 

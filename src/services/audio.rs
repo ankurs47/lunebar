@@ -48,6 +48,8 @@ static TABLE: Table = Table {
         ItemField { list: "recordings", name: "volume" },
         ItemField { list: "recordings", name: "muted" },
     ],
+    async_methods: &[],
+    async_item_methods: &[],
 };
 
 const DEFAULT_MAX_VOLUME: f64 = 100.0;

@@ -18,6 +18,7 @@ use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
+use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
@@ -103,6 +104,31 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // power_requests(): the profiles asked for since the last call.
     host.add("power_requests", move |_| {
         Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
+    });
+    // fake_network(snapshot): NetworkManager as if it sent this (network::fake::snapshot_of); the
+    // first call puts the fake in place of D-Bus. network_requests(): the requests since the last
+    // call, as Rust debug text; network_following(): `{ state, networks, rates }`.
+    let network = Rc::new(NetworkFake::default());
+    let faked = network.clone();
+    let installed = std::cell::Cell::new(false);
+    add(host, weak, "fake_network", move |b, args| {
+        faked.set(network_snapshot(args.get(0)));
+        if !installed.replace(true) {
+            b.options.services.network().use_backend(faked.clone());
+        }
+        Ok(Value::Null)
+    });
+    let requests = network.clone();
+    host.add("network_requests", move |_| {
+        Ok(Value::Array(requests.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
+    });
+    host.add("network_following", move |_| {
+        let f = network.following();
+        Ok(Value::object([
+            ("state", f.state.into()),
+            ("networks", f.networks.into()),
+            ("rates", f.rates.into()),
+        ]))
     });
     // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
