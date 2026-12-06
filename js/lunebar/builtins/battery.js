@@ -14,7 +14,7 @@ import { boolean, callback, fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { format_percent } from './mixer.js';
 import { profile_segments } from './power_profile.js';
-import { service_with } from './windows.js';
+import { escape_markup, service_with } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').BatteryService} BatteryService
@@ -126,12 +126,14 @@ function peripheral_charge(d) {
 }
 
 /**
- * "Logitech G305 100% · MX Keys 35%".
+ * "Logitech G305 100% · MX Keys 35%", as tooltip markup: models are escaped ("B&O").
  *
  * @param {Battery[]} devices
  */
-function levels(devices) {
-    return devices.map((d) => `${device_name(d)} ${format_percent(d.percent.get())}`).join(' · ');
+export function levels(devices) {
+    const level = (/** @type {Battery} */ d) =>
+        `${escape_markup(device_name(d))} ${format_percent(d.percent.get())}`;
+    return devices.map(level).join(' · ');
 }
 
 /**
@@ -274,7 +276,9 @@ const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
  */
 function device_icon(d) {
     const name = KIND_ICONS[d.kind.get()];
-    return name ? icon[name] : icon.battery(d.percent.get());
+    return name
+        ? icon[name]
+        : icon.battery(d.percent.get(), { charging: d.state.get() === 'charging' });
 }
 
 /**

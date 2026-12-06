@@ -23,7 +23,7 @@ host.fake_battery({ on_battery: true, display: LAPTOP, devices: DEVICES });
 host.fake_power({ logind: true, profile: 'balanced', profiles: PROFILES });
 const { effect, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-const { format_duration, summary } = await import('lunebar:/lunebar/builtins/battery.js');
+const { format_duration, levels, summary } = await import('lunebar:/lunebar/builtins/battery.js');
 const { next, stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
 host.service_configure('battery', { linger: 0 });
 host.service_configure('power', { linger: 0 });
@@ -118,6 +118,15 @@ test('durations and the tooltip summary', () => {
         'Battery 54% · plugged in',
     );
     assert_eq(summary({ ...charge, time_to_empty: Number.NaN }), 'Battery 54% · on battery');
+});
+
+test('the peripherals tooltip escapes models for markup', () => {
+    host.fake_battery({
+        on_battery: false,
+        display: null,
+        devices: [{ id: '/hs', kind: 'headset', name: 'B&O <H9>', percent: 40 }, DEVICES[0]],
+    });
+    assert_eq(levels(svc.battery.devices.peek()), 'B&#38;O &#60;H9&#62; 40% · MX Master 80%');
 });
 
 test('a click cycles round; scrolling stops at the ends', () => {
