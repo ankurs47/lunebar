@@ -61,8 +61,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "inspect", |b, args| Ok(inspect(&b.widget(args.u32(0)?)?)));
 }
 
-/// `{ type, classes, visible, text, cell, children }` for `widget` and everything under it; `text`
-/// is a label's text, `cell` a grid child's `{ column, row, width }`, else null.
+/// `{ type, classes, visible, text, cell, hexpand, children }` for `widget` and everything under
+/// it; `text` is a label's text, `cell` a grid child's `{ column, row, width }`, else null;
+/// `hexpand` whether it takes spare width, its own or from a child, as GTK computes it.
 fn inspect(widget: &gtk::Widget) -> Value {
     let mut children = Vec::new();
     let mut child = widget.first_child();
@@ -78,6 +79,7 @@ fn inspect(widget: &gtk::Widget) -> Value {
         ("visible", widget.is_visible().into()),
         ("text", text.into()),
         ("cell", grid_cell(widget)),
+        ("hexpand", widget.compute_expand(gtk::Orientation::Horizontal).into()),
         ("children", Value::Array(children)),
     ])
 }

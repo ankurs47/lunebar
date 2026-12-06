@@ -115,6 +115,10 @@ export class Anchor {
             has_arrow: options.arrow,
             position: this.mount.position === 'bottom' ? 'top' : 'bottom',
             halign: this.#align(geometry),
+            // Set, so GTK doesn't compute them from the content: a box takes its children's
+            // expand, the popover's included, and the anchor would stretch along the bar.
+            hexpand: false,
+            vexpand: false,
             child: scroll,
         });
         popover.add_class('dropdown', ...(this.name ? [this.name] : []));
