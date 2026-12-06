@@ -197,12 +197,261 @@ window.bar .taskbar button.open {
   color: var(--danger);
 }
 
+/* w.volume: the output and mic halves, dimmed while muted; the mic tinted while an app records. */
+
+window.bar .volume {
+  border-spacing: 8px;
+}
+
+/* Each half dims on its own mute, not with the widget's `.muted`. */
+window.bar .volume.muted {
+  color: inherit;
+}
+
+window.bar .volume .output,
+window.bar .volume .mic {
+  border-spacing: 4px;
+}
+
+/* Room for "100%" in tabular figures, so the widget keeps its width. */
+window.bar .volume .percent {
+  min-width: 2.8em;
+}
+
+window.bar .volume.muted .output,
+window.bar .volume.mic_muted .mic {
+  color: var(--text-muted);
+}
+
+window.bar .volume.recording .mic {
+  color: var(--danger);
+}
+
+/* The mixer */
+
+/* One row for the output: a chip tinted in its colour (--level), the name over the slider, the
+   percent and the chevron; the details unfold below it, a caption over each part. */
+
+.mixer {
+  min-width: 280px;
+  --level: var(--accent);
+}
+
+.mixer .input {
+  --level: var(--info);
+}
+
+.mixer .streams {
+  --level: var(--warning);
+}
+
+/* Each part of the details is a tile of its own. */
+.mixer .details {
+  border-spacing: 8px;
+  margin-top: 12px;
+}
+
+.mixer .section {
+  border-spacing: 4px;
+  padding: 10px 6px 6px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.mixer .section .caption {
+  margin: 0 8px 2px;
+}
+
+.mixer .section .level {
+  margin: 0 4px;
+}
+
+/* Small, spaced capitals in the section's colour. */
+.mixer .caption {
+  color: alpha(var(--level), 0.85);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0 2px;
+}
+
+.mixer .level {
+  border-spacing: 10px;
+}
+
+.mixer .level .names {
+  border-spacing: 6px;
+  margin-top: 2px;
+}
+
+.mixer .level .names .subtitle {
+  color: var(--text-muted);
+}
+
+.mixer .level.muted .name {
+  color: var(--text-muted);
+}
+
+.mixer .level .percent {
+  min-width: 3em;
+  color: var(--text-dim);
+}
+
+.mixer .level.muted .percent {
+  color: var(--text-muted);
+}
+
+.mixer scale {
+  padding: 6px 0;
+}
+
+.mixer scale trough {
+  min-height: 4px;
+  border-radius: 999px;
+}
+
+.mixer scale trough highlight {
+  background: var(--level);
+  border-radius: 999px;
+}
+
+/* A small knob in the row's colour; the margin centres it on the 4px track. */
+.mixer scale slider {
+  min-width: 12px;
+  min-height: 12px;
+  margin: -4px;
+  border-radius: 999px;
+  border: none;
+  box-shadow: none;
+  background: var(--level);
+  transition: transform 150ms;
+}
+
+.mixer scale:hover slider {
+  transform: scale(1.25);
+}
+
+.mixer .level.muted scale slider {
+  background: var(--text-muted);
+}
+
+.mixer .level.muted scale trough highlight {
+  background: var(--text-muted);
+}
+
+.mixer button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  transition: background-color 150ms;
+}
+
+.mixer button:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+.mixer button.mute {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: var(--radius);
+  background: alpha(var(--level), 0.16);
+  color: var(--level);
+}
+
+.mixer button.mute:hover {
+  background: alpha(var(--level), 0.3);
+}
+
+.mixer .level.muted button.mute {
+  background: alpha(var(--text-muted), 0.16);
+  color: var(--text-muted);
+}
+
+.mixer button.mute image {
+  -gtk-icon-size: 18px;
+}
+
+.mixer .level.muted button.mute .app_icon {
+  opacity: 0.4;
+}
+
+/* Turns down as the details unfold. */
+.mixer button.chevron {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--text-dim);
+}
+
+.mixer button.chevron image {
+  transition: transform 200ms ease-out;
+}
+
+.mixer button.chevron:hover,
+.mixer button.chevron.unfolded {
+  color: var(--text);
+}
+
+.mixer button.chevron.unfolded image {
+  transform: rotate(90deg);
+}
+
+.mixer .device {
+  color: var(--text-dim);
+  padding: 5px 8px;
+  border-radius: var(--radius);
+}
+
+.mixer .device:hover {
+  color: var(--text);
+}
+
+.mixer .device > box {
+  border-spacing: 10px;
+}
+
+/* The check's room is kept on every row, so the names line up. */
+.mixer .device image {
+  min-width: 16px;
+  color: var(--level);
+}
+
+.mixer .device.current {
+  color: var(--text);
+}
+
+.mixer .ports {
+  border-spacing: 4px;
+  margin: 0 0 4px 34px;
+}
+
+.mixer .port {
+  padding: 2px 10px;
+  font-size: smaller;
+  color: var(--text-dim);
+}
+
+.mixer .port.active {
+  background: alpha(var(--level), 0.16);
+  color: var(--level);
+}
+
+.mixer .stream + .stream {
+  margin-top: 4px;
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {
   background: alpha(var(--surface), var(--dropdown-opacity));
   color: var(--text);
   border-radius: var(--radius-lg);
+  border: 1px solid alpha(var(--text), 0.1);
+  box-shadow: 0 6px 18px alpha(black, 0.35);
   padding: 12px;
   animation: dropdown_in 150ms ease-out;
 }

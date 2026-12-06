@@ -15,7 +15,7 @@ Built-in widgets are JavaScript, written against the same API as custom ones. Th
 them are Rust:
 
 - **Reach.** Some sources can't be reached from JS at all: the Wayland protocols of the generic
-  backend (ext-workspace, foreign-toplevel, idle-inhibit) and libpulse.
+  backend (ext-workspace, foreign-toplevel, idle-inhibit) and libpulse (#39).
 - **Types and a stable surface.** A Rust service is compiled and type-checked, and its field table
   is the contract the JS wrapper and the TypeScript definitions are built from.
 - **They outlive the runtime.** A config reload replaces the JS runtime but not the services, so
@@ -131,7 +131,7 @@ The bar restarts when the config changes, so services have no reload to survive.
 
 | Service | Feed | Fields | Work while running |
 | --- | --- | --- | --- |
-| `audio` | `devices` | `sink`, `source`, `volume`, `muted`, `mic_volume`, `mic_muted`, `sinks`, `sources` | libpulse subscription to sinks, sources, server |
+| `audio` | `devices` | `available`, `sink`, `source`, `volume`, `muted`, `mic_volume`, `mic_muted`, `sinks`, `sources` | libpulse connection, subscribed to sinks, sources, server |
 | | `streams` | `streams`, `recordings` | Subscription to sink inputs and source outputs |
 | `network` | `state` | `state`, `connectivity`, `primary`, `links`, `has_wifi`, `wifi_enabled`, `connections` | NetworkManager D-Bus signals |
 | | `networks` | `networks` | Wi-Fi scan about every 10 s |
@@ -153,7 +153,12 @@ The bar restarts when the config changes, so services have no reload to survive.
 | `svc.brightness.hold('live')` | DDC/CI read every 2 s instead of every 30 s |
 
 `available` belongs to no feed: it comes from watching the daemon's bus name (or udev), which costs
-nothing and starts with the service object.
+nothing and starts with the service object. The exception is `svc.audio`, whose server has no bus
+name: its `available` belongs to `devices`.
+
+A touch (a read outside any computation, a write, a method) runs its feed for the linger period
+and at least 5 s, so a write's confirmation arrives even with `linger: 0`, and readers coming and
+going meanwhile don't cut it short.
 
 **Events.** Most of what a bar shows is state, the latest value, and a change to it is a signal
 update: a device connecting is `connected` turning `true`, which an effect can watch. Events are
@@ -223,22 +228,31 @@ export default {
 Methods are listed with their kind: **w** writable property, **s** command (returns at once),
 **a** async (returns a Promise).
 
-### `svc.audio`: WirePlumber or libpulse (#39)
+### `svc.audio`: libpulse (#39)
+
+libpulse on GLib's main loop, so pipewire-pulse and PulseAudio both serve it. The `devices` feed
+keeps one connection open and follows the server, sinks and sources; `streams` adds the apps'
+streams to the subscription. A lost server empties the lists, turns `available` false, is logged
+once and is retried every 2 s.
 
 | Property | Type | Notes |
 | --- | --- | --- |
-| `available` | boolean | The audio server answers |
-| `sink`, `source` | device or null | Default output and input |
+| `available` | boolean | The audio server answers. Feed `devices`: Pulse has no bus name to watch, so knowing needs the connection |
+| `sink`, `source` | device or null | Default output and input if listed, else the first listed; null with none (a desktop with every mic jack empty) |
 | `volume`, `muted` | number, boolean | **w**. Shortcuts for the default sink |
 | `mic_volume`, `mic_muted` | number, boolean | **w**. Shortcuts for the default source |
-| `sinks`, `sources` | list of devices | Monitor sources left out; ordered by name |
+| `sinks`, `sources` | list of devices | Ordered by name. Monitor sources left out, and devices whose ports say nothing is plugged in; a port that can't tell (optical, a laptop's built-in mic) counts only on the server's default, which pipewire-pulse names even with every jack empty |
 | `streams` | list of streams | Apps playing, for a mixer |
-| `recordings` | list of streams | Apps recording, for a microphone-in-use indicator |
+| `recordings` | list of streams | Apps recording, for a microphone-in-use indicator. Recordings of monitor sources (level meters, visualisers) left out |
+| `max_volume` | number | `services.audio.max_volume`, the highest level a write sets, for sliders and scrolling. No feed |
 
-Device: `id` (Pulse name or node name), `name` (description), `icon`, `volume` (**w**), `muted`
-(**w**), `default`, `ports` (list of `{ id, name, available }`), `port` (active port id, **w**).
-Stream: `id`, `app` (application name), `app_id` (for `w.icon`), `title` (media name), `volume`
-(**w**), `muted` (**w**), `device` (sink or source id).
+Device: `id` (Pulse name), `name` (description), `short_name` (the server's nickname, PipeWire's
+`node.nick`: "LG HDR 4K" where `name` is the whole controller and profile; else `name`), `icon`, `volume` (**w**; the loudest channel, as
+pavucontrol shows it; a write scales every channel, keeping the balance), `muted` (**w**),
+`default`, `ports` (list of `{ id, name, available }`), `port` (active port id, **w**).
+Stream: `id` (Pulse index, a number), `app` (application name), `app_id` (for `w.icon`: the
+portal's app id, else `application.id`, the icon name or the binary), `title` (media name),
+`volume` (**w**, `NaN` for a stream without one), `muted` (**w**), `device` (sink or source id).
 
 | Method | Kind |
 | --- | --- |

@@ -110,7 +110,7 @@ Lunebar was first built in Vala with GJS (through #132). What that taught, and w
 ## Consequences
 
 - **Built-in services are Rust** (D-Bus, compositor IPC and files through `gio` on GLib's main
-  loop; audio through libpulse or WirePlumber). Some sources can't be reached from JS at all (the
+  loop; audio through libpulse, #39). Some sources can't be reached from JS at all (the
   Wayland protocols of the generic backend, libpulse), which is one reason services aren't JS
   ([services.md](services.md#why-built-in-services-are-rust)).
 - **Config code reaches the system only through Lunebar's API.** There is no `gi://`: GTK, GLib and

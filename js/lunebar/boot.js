@@ -3,7 +3,7 @@
 // startup, errors in the user's config are logged and the default runs; on a reload, the host keeps
 // the previous runtime when this one fails (architecture.md, "Reload and errors").
 import { BarProvider, bar_specs } from './bars.js';
-import { ConfigError, style_options, theme_name, validate } from './config.js';
+import { ConfigError, is_plain_object, style_options, theme_name, validate } from './config.js';
 import { host } from './host.js';
 import { configure_icons } from './icons/settings.js';
 import { root } from './owner.js';
@@ -34,7 +34,10 @@ async function configure(name) {
     const bars = config.bars ?? (await import(DEFAULT_CONFIG)).default.bars;
     try {
         configure_icons(config.icons);
-        return { ...style_options(config), specs: bar_specs(bars) };
+        const configured = { ...style_options(config), specs: bar_specs(bars) };
+        // Last: the services are the process's, so a config failing above leaves them alone.
+        configure_services(config.services);
+        return configured;
     } catch (e) {
         if (!(e instanceof ConfigError)) throw e;
         throw new ConfigError(
@@ -43,6 +46,22 @@ async function configure(name) {
                 .map((line) => `${shown}: ${line}`)
                 .join('\n'),
         );
+    }
+}
+
+/**
+ * Hands each service its options (services.md, "Options"); the service checks them.
+ *
+ * @param {Record<string, object> | undefined} services
+ */
+function configure_services(services = {}) {
+    if (!is_plain_object(services)) throw new ConfigError('services: an object of services');
+    for (const [name, options] of Object.entries(services)) {
+        try {
+            host.service_configure(name, options);
+        } catch (e) {
+            throw new ConfigError(e instanceof Error ? e.message : String(e));
+        }
     }
 }
 

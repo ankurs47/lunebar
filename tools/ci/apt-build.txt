@@ -5,3 +5,5 @@ gcc
 pkg-config
 libgtk-4-dev
 libgtk4-layer-shell-dev
+# svc.audio: libpulse and its GLib main loop (libpulse-mainloop-glib).
+libpulse-dev

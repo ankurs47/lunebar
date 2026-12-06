@@ -47,6 +47,8 @@ fn changed_fields(before: &Value, after: &Value) -> Option<Value> {
 pub fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Float(x), Value::Float(y)) => x == y || (x.is_nan() && y.is_nan()),
+        // JS sends whole numbers as integers: 50 from a slider is the level 50.0.
+        (Value::Int(i), Value::Float(f)) | (Value::Float(f), Value::Int(i)) => *i as f64 == *f,
         (Value::Array(x), Value::Array(y)) => {
             x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same(a, b))
         }
@@ -102,6 +104,8 @@ mod tests {
         assert!(same(&nested(f64::NAN), &nested(f64::NAN)));
         assert!(!same(&nested(f64::NAN), &nested(1.0)));
         assert!(!same(&Value::Array(vec![]), &Value::Array(vec![Value::Null])));
+        assert!(same(&Value::Int(50), &Value::Float(50.0)));
+        assert!(!same(&Value::Int(50), &Value::Float(50.5)));
     }
 
     #[test]

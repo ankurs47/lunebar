@@ -13,15 +13,15 @@ use crate::engine::{HostError, Value};
 
 static TABLE: Table = Table {
     fields: &[
-        Field { name: "available", kind: Kind::Constant },
-        Field { name: "name", kind: Kind::Constant },
-        Field { name: "workspaces", kind: Kind::List },
-        Field { name: "windows", kind: Kind::List },
-        Field { name: "focused_workspace", kind: Kind::Item("workspaces") },
-        Field { name: "focused_window", kind: Kind::Item("windows") },
-        Field { name: "keyboard_layout", kind: Kind::Value },
-        Field { name: "keyboard_layouts", kind: Kind::Value },
-        Field { name: "overview", kind: Kind::Value },
+        Field::new("available", Kind::Constant),
+        Field::new("name", Kind::Constant),
+        Field::new("workspaces", Kind::List),
+        Field::new("windows", Kind::List),
+        Field::new("focused_workspace", Kind::Item("workspaces")),
+        Field::new("focused_window", Kind::Item("windows")),
+        Field::new("keyboard_layout", Kind::Value),
+        Field::new("keyboard_layouts", Kind::Value),
+        Field::new("overview", Kind::Value),
     ],
     methods: &[
         "focus_workspace",
@@ -37,6 +37,7 @@ static TABLE: Table = Table {
         ItemMethod { list: "windows", name: "close", method: "close_window" },
         ItemMethod { list: "windows", name: "move_to", method: "move_window" },
     ],
+    item_writes: &[],
 };
 
 pub struct CompositorService {

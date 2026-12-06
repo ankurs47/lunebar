@@ -109,7 +109,7 @@ expect "$fourth" 30 30
 expect "$third" 30 30
 ok
 
-scenario="lunebar runs the default config's bar without an init.js: workspaces, focused window and clock (#31, #38)"
+scenario="lunebar runs the default config's bar without an init.js: workspaces, focused window, clock and volume (#31, #38, #39)"
 rm "$dir/init.js"
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$third" 30 30

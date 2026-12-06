@@ -10,6 +10,7 @@ use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, LayerShell};
 
 use super::{Bridge, Handle, add};
+use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
@@ -50,6 +51,28 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // compositor_commands(): the commands run since the last call, as Rust debug text.
     host.add("compositor_commands", move |_| {
         Ok(Value::Array(fake.take_commands().iter().map(|c| format!("{c:?}").into()).collect()))
+    });
+    // fake_audio(snapshot): the audio server as if it sent this (audio::fake::snapshot_of); the
+    // first call puts the fake in place of libpulse.
+    let audio = Rc::new(AudioFake::default());
+    let faked = audio.clone();
+    let installed = std::cell::Cell::new(false);
+    add(host, weak, "fake_audio", move |b, args| {
+        faked.set(snapshot_of(args.get(0)));
+        if !installed.replace(true) {
+            b.options.services.audio().use_backend(faked.clone());
+        }
+        Ok(Value::Null)
+    });
+    // audio_requests(): the requests sent since the last call, as Rust debug text; and what the
+    // backend follows, `{ devices, streams }`.
+    let requests = audio.clone();
+    host.add("audio_requests", move |_| {
+        Ok(Value::Array(requests.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
+    });
+    host.add("audio_following", move |_| {
+        let f = audio.following();
+        Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
     });
     // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.

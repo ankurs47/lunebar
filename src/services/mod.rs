@@ -1,38 +1,72 @@
 // Built-in services (services.md) on a shared core (architecture.md, "Service base"): each has a
 // field table, publishes its values, and pushes changes to the runtimes subscribed to it. One
-// instance per process, kept across reloads. Feeds, linger and holds come with the first service
-// that starts work on demand; the compositor is always on.
+// instance per process, made on first access and kept across reloads. A service that works on
+// demand has feeds, leased by the JS wrapper while their fields are read; the compositor is
+// always on.
+mod audio;
 mod compositor;
+pub mod feeds;
 mod list;
 mod published;
+mod setter;
 mod table;
 
+use std::cell::OnceCell;
 use std::rc::Rc;
+use std::time::Duration;
 
+pub use audio::AudioService;
 pub use compositor::CompositorService;
 pub use published::{Published, Subscription};
 
+use crate::audio::Pulse;
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
+use feeds::Feeds;
 
 pub trait Service {
     fn published(&self) -> &Rc<Published>;
 
     /// Runs the method `method` of the table (or an item method's target) with `args`.
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError>;
+
+    /// Its feeds; none for an always-on service.
+    fn feeds(&self) -> Option<&Rc<Feeds>> {
+        None
+    }
+
+    /// Writes `value` to the writable `field` of the service, or of the item `id` in `list`.
+    fn write(&self, _: Option<&str>, _: &Value, field: &str, _: &Value) -> Result<(), HostError> {
+        Err(HostError::invalid(format!("{field} isn't writable")))
+    }
+
+    /// The options it takes from `services.<name>`, besides `linger`.
+    fn option_names(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Sets one of `option_names`; the error says what the value should be.
+    fn set_option(&self, _: &str, _: &Value) -> Result<(), String> {
+        Err("not an option".into())
+    }
 }
 
 /// The process's services, by the name JS reaches them by (`svc.compositor`), and the installed
 /// apps, which outlive runtimes too.
 pub struct Services {
     compositor: Rc<CompositorService>,
+    audio: OnceCell<Rc<AudioService>>,
     apps: Rc<Apps>,
 }
 
 impl Services {
     pub fn new(compositor: Rc<Compositor>) -> Rc<Self> {
-        Rc::new(Self { compositor: CompositorService::new(compositor), apps: Apps::new() })
+        Rc::new(Self {
+            compositor: CompositorService::new(compositor),
+            audio: OnceCell::new(),
+            apps: Apps::new(),
+        })
     }
 
     pub fn apps(&self) -> &Rc<Apps> {
@@ -42,11 +76,74 @@ impl Services {
     pub fn get(&self, name: &str) -> Option<Rc<dyn Service>> {
         match name {
             "compositor" => Some(self.compositor.clone()),
+            "audio" => Some(self.audio().clone()),
             _ => None,
         }
     }
 
     pub fn compositor(&self) -> &Rc<Compositor> {
         self.compositor.compositor()
+    }
+
+    /// `svc.audio`, connected to the audio server while its feeds run.
+    pub fn audio(&self) -> &Rc<AudioService> {
+        self.audio.get_or_init(|| AudioService::new(Pulse::new()))
+    }
+
+    /// Applies `services.<name>` from the config; the error names the option at fault.
+    pub fn configure(&self, name: &str, options: &Value) -> Result<(), String> {
+        let service = self.get(name).ok_or_else(|| format!("services.{name}: no such service"))?;
+        let Value::Object(entries) = options else {
+            return Err(format!("services.{name}: an object of options"));
+        };
+        for (key, value) in entries {
+            let result = match (key.as_str(), service.feeds()) {
+                ("linger", Some(feeds)) => linger(value).map(|l| feeds.set_linger(l)),
+                (key, _) if service.option_names().contains(&key) => service.set_option(key, value),
+                _ => Err(unknown_option(service.as_ref())),
+            };
+            result.map_err(|e| format!("services.{name}.{key}: {e}"))?;
+        }
+        Ok(())
+    }
+}
+
+fn linger(value: &Value) -> Result<Duration, String> {
+    value
+        .as_f64()
+        .filter(|s| s.is_finite() && *s >= 0.0)
+        .map(Duration::from_secs_f64)
+        .ok_or_else(|| "seconds, such as 10".into())
+}
+
+fn unknown_option(service: &dyn Service) -> String {
+    let mut names: Vec<&str> = service.option_names().to_vec();
+    if service.feeds().is_some() {
+        names.insert(0, "linger");
+    }
+    if names.is_empty() {
+        "unknown option; it takes none".into()
+    } else {
+        format!("unknown option; options: {}", names.join(", "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_are_checked_by_name_and_value() {
+        let services = Services::new(Compositor::new("generic", |_| None));
+        let audio = |options: Value| services.configure("audio", &options);
+        assert_eq!(audio(Value::object([("max_volume", 150i64.into())])), Ok(()));
+        assert_eq!(audio(Value::object([("linger", 0i64.into())])), Ok(()));
+        let err = audio(Value::object([("max", 1i64.into())])).expect_err("unknown");
+        assert_eq!(err, "services.audio.max: unknown option; options: linger, max_volume");
+        assert!(audio(Value::object([("linger", (-1i64).into())])).is_err());
+        let compositor =
+            services.configure("compositor", &Value::object([("linger", 1i64.into())]));
+        assert!(compositor.expect_err("always on").contains("takes none"));
+        assert!(services.configure("nope", &Value::object::<&str>([])).is_err());
     }
 }

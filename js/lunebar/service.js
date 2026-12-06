@@ -1,15 +1,20 @@
 // A built-in service as config code sees it (api.md, "Services in JS"): opened once per runtime
-// and wrapped from its field table. Each field is a read-only signal fed by the service's pushed
-// changes; a list is a signal of an array of live items, one object per `id`, whose fields are
-// signals too; methods are forwarded. The subscription lives as long as the runtime.
+// and wrapped from its field table. Each field is a signal fed by the service's pushed changes; a
+// list is a signal of an array of live items, one object per `id`, whose fields are signals too;
+// methods are forwarded. A field the table marks writable is a writable signal. A field with a
+// feed reads it (feed.js), so the service works only while something reads what it fills. The
+// subscription lives as long as the runtime.
+import { Feed, FeedCell, WritableCell } from './feed.js';
 import { callback, host } from './host.js';
 import { Cell, Derive, Signal } from './signal.js';
 
 /**
- * @typedef {{ name: string, kind: 'constant' | 'value' | 'list' | 'item', list: string | null }}
- *   FieldSpec
+ * @typedef {{ name: string, kind: 'constant' | 'value' | 'list' | 'item', list: string | null,
+ *   feed: string | null, writable: boolean }} FieldSpec
  * @typedef {{ list: string, name: string, method: string }} ItemMethodSpec
- * @typedef {{ fields: FieldSpec[], methods: string[], item_methods: ItemMethodSpec[] }} Table
+ * @typedef {{ list: string, name: string }} ItemWriteSpec
+ * @typedef {{ fields: FieldSpec[], methods: string[], item_methods: ItemMethodSpec[],
+ *   item_writes: ItemWriteSpec[] }} Table
  * @typedef {{ field: string, add: Record<string, unknown>[], update: Record<string, unknown>[],
  *   remove: unknown[], order: unknown[] | null }} ListChange
  */
@@ -41,6 +46,64 @@ export function plain(item) {
     );
 }
 
+/**
+ * What building a service needs: its name and table, its feeds by name, and the cells that its
+ * pushed changes write.
+ */
+class Wrapper {
+    /** @type {Map<string, Cell>} plain fields, and item fields' ids */
+    cells = new Map();
+    /** @type {Map<string, List>} */
+    lists = new Map();
+    /** @type {Map<string, Feed>} */
+    feeds = new Map();
+
+    /**
+     * @param {string} name
+     * @param {Table} table
+     */
+    constructor(name, table) {
+        this.name = name;
+        this.table = table;
+    }
+
+    /**
+     * A field's signal: a plain cell without a feed, else one that reads it, writable if `write`.
+     *
+     * @param {unknown} init
+     * @param {string | null} feed
+     * @param {((value: unknown) => void) | null} write
+     * @returns {Cell}
+     */
+    signal(init, feed, write) {
+        if (feed === null && !write) return new Cell(init);
+        let f = feed === null ? null : this.feeds.get(feed);
+        if (feed !== null && !f) {
+            f = new Feed(this.name, feed);
+            this.feeds.set(feed, f);
+        }
+        return write ? new WritableCell(init, f ?? null, write) : new FeedCell(init, f ?? null);
+    }
+
+    /**
+     * @param {string} method
+     * @param {unknown[]} args
+     */
+    call(method, args) {
+        return host.service_call(this.name, method, args);
+    }
+
+    /**
+     * @param {string | null} list
+     * @param {unknown} id
+     * @param {string} field
+     * @returns {(value: unknown) => void}
+     */
+    writer(list, id, field) {
+        return (value) => host.service_write(this.name, list, id, field, value);
+    }
+}
+
 /** One list field: its signal of items, and the items by id. */
 class List {
     /** @type {Map<unknown, Item>} */
@@ -49,11 +112,12 @@ class List {
     /**
      * @param {Record<string, unknown>[]} values
      * @param {(values: Record<string, unknown>) => Item} make
+     * @param {(init: Item[]) => Cell} signal
      */
-    constructor(values, make) {
+    constructor(values, make, signal) {
         this.make = make;
         for (const v of values) this.items.set(v.id, make(v));
-        this.signal = new Cell([...this.items.values()]);
+        this.signal = signal([...this.items.values()]);
     }
 
     /** @param {ListChange} change */
@@ -78,85 +142,92 @@ class List {
  * @returns {Record<string, any>}
  */
 export function wrap(name) {
-    /** @type {Map<string, Cell>} plain fields, and item fields' ids */
-    const cells = new Map();
-    /** @type {Map<string, List>} */
-    const lists = new Map();
+    /** @type {Wrapper | null} */
+    let wrapper = null;
     const opened = host.service_open(
         name,
         // One update per snapshot, lists first: an item field may name an item it adds.
         callback((_, /** @type {{ lists: ListChange[], values: Record<string, unknown> }} */ u) => {
-            for (const change of u.lists) lists.get(change.field)?.apply(change);
-            for (const [k, v] of Object.entries(u.values)) cells.get(k)?.write(v);
+            if (!wrapper) return;
+            for (const change of u.lists) wrapper.lists.get(change.field)?.apply(change);
+            for (const [k, v] of Object.entries(u.values)) wrapper.cells.get(k)?.write(v);
         }),
     );
-    const table = /** @type {Table} */ (opened.table);
-    const call = (/** @type {string} */ method, /** @type {unknown[]} */ ...args) =>
-        host.service_call(name, method, args);
-    return Object.freeze(build(table, opened.values, call, cells, lists));
+    wrapper = new Wrapper(name, /** @type {Table} */ (opened.table));
+    return Object.freeze(build(wrapper, opened.values));
 }
 
 /**
  * The service object: each field by its kind, then the methods.
  *
- * @param {Table} table
+ * @param {Wrapper} wrapper
  * @param {Record<string, any>} values
- * @param {(method: string, ...args: unknown[]) => unknown} call
- * @param {Map<string, Cell>} cells
- * @param {Map<string, List>} lists
  */
-function build(table, values, call, cells, lists) {
+function build(wrapper, values) {
+    const { table, cells, lists } = wrapper;
     /** @type {Record<string, any>} */
     const service = {};
-    const list_fields = table.fields.filter((f) => f.kind === 'list');
-    for (const { name } of list_fields) {
-        const methods = table.item_methods.filter((m) => m.list === name);
-        const list = new List(values[name], (v) => make_item(v, methods, call));
+    for (const { name, feed } of table.fields.filter((f) => f.kind === 'list')) {
+        const make = (/** @type {Record<string, unknown>} */ v) =>
+            make_item(v, name, feed, wrapper);
+        const list = new List(values[name], make, (init) => wrapper.signal(init, feed, null));
         lists.set(name, list);
         service[name] = list.signal;
     }
-    for (const { name, kind, list } of table.fields) {
+    for (const { name, kind, list, feed, writable } of table.fields) {
         if (kind === 'constant') service[name] = values[name];
-        else if (kind === 'value') service[name] = cell(cells, name, values[name]);
-        else if (kind === 'item') {
-            const id = cell(cells, name, values[name]);
-            const of = /** @type {List} */ (lists.get(/** @type {string} */ (list)));
-            service[name] = new Derive(() => {
-                // Reads the list too, so an item added in the same change is found.
-                of.signal.get();
-                return of.items.get(id.get()) ?? null;
-            });
+        else if (kind === 'value') {
+            const write = writable ? wrapper.writer(null, null, name) : null;
+            service[name] = wrapper.signal(values[name], feed, write);
+            cells.set(name, service[name]);
+        } else if (kind === 'item') {
+            service[name] = item_field(wrapper, name, list, feed, values[name]);
         }
     }
     for (const method of table.methods) {
-        service[method] = (/** @type {unknown[]} */ ...args) => call(method, ...args);
+        service[method] = (/** @type {unknown[]} */ ...args) => wrapper.call(method, args);
     }
     return service;
 }
 
 /**
- * @param {Map<string, Cell>} cells
+ * A signal of the item of `list` whose id the field holds, or null.
+ *
+ * @param {Wrapper} wrapper
  * @param {string} name
+ * @param {string | null} list
+ * @param {string | null} feed
  * @param {unknown} init
  */
-function cell(cells, name, init) {
-    const c = new Cell(init);
-    cells.set(name, c);
-    return c;
+function item_field(wrapper, name, list, feed, init) {
+    const id = wrapper.signal(init, feed, null);
+    wrapper.cells.set(name, id);
+    const of = /** @type {List} */ (wrapper.lists.get(/** @type {string} */ (list)));
+    return new Derive(() => {
+        // Reads the list too, so an item added in the same change is found.
+        of.signal.get();
+        return of.items.get(id.get()) ?? null;
+    });
 }
 
 /**
- * A live item from its first values: fields as signals, methods calling the service with its id.
+ * A live item from its first values: fields as signals of its list's feed, writable where the
+ * table says, and methods calling the service with its id.
  *
  * @param {Record<string, unknown>} values
- * @param {ItemMethodSpec[]} methods
- * @param {(method: string, ...args: unknown[]) => unknown} call
+ * @param {string} list
+ * @param {string | null} feed
+ * @param {Wrapper} wrapper
  */
-function make_item({ id, ...fields }, methods, call) {
+function make_item({ id, ...fields }, list, feed, wrapper) {
     const item = /** @type {Item & Record<string, any>} */ (new Item(id));
-    for (const [k, v] of Object.entries(fields)) item[k] = new Cell(v);
-    for (const { name, method } of methods) {
-        item[name] = (/** @type {unknown[]} */ ...args) => call(method, id, ...args);
+    const writes = wrapper.table.item_writes.filter((w) => w.list === list).map((w) => w.name);
+    for (const [k, v] of Object.entries(fields)) {
+        const write = writes.includes(k) ? wrapper.writer(list, id, k) : null;
+        item[k] = wrapper.signal(v, feed, write);
+    }
+    for (const { name, method } of wrapper.table.item_methods.filter((m) => m.list === list)) {
+        item[name] = (/** @type {unknown[]} */ ...args) => wrapper.call(method, [id, ...args]);
     }
     return Object.freeze(item);
 }

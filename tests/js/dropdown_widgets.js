@@ -11,7 +11,7 @@ import { assert_eq, needs_display, run, settle, test, wait } from './harness.js'
 
 needs_display();
 
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, hexpand: boolean, children: Tree[] }} Tree */
 /** @typedef {import('lunebar:/lunebar/widgets/dropdown.js').Handle} Handle */
 
 const output = { connector: 'DP-1', make: '', model: '', description: '' };
@@ -196,6 +196,20 @@ test('button: right leaves the left click to on_click', async () => {
     );
     widget.emit('clicked');
     assert_eq([left, popover(tree())], [1, undefined]);
+});
+
+test('content that expands doesn’t stretch its anchor on the bar', async () => {
+    // GTK computes a box's expand from all its children, the popover included.
+    const { tree } = await mount(
+        w.row([w.label('x')], {
+            name: 'mixer',
+            dropdown: () => w.row([w.label('wide', { hexpand: true })]),
+        }),
+    );
+    dropdown.open('mixer');
+    assert_eq(popover(tree())?.visible, true);
+    assert_eq(tree().hexpand, false);
+    dropdown.close();
 });
 
 await run();
