@@ -543,7 +543,6 @@ window.bar .power_profile.degraded image {
 
 .segments {
   border-spacing: 4px;
-  --level: var(--success);
 }
 
 .segments .segment {
@@ -564,8 +563,8 @@ window.bar .power_profile.degraded image {
 }
 
 .segments .segment.active {
-  background: alpha(var(--level), 0.16);
-  color: var(--level);
+  background: alpha(var(--level, var(--success)), 0.16);
+  color: var(--level, var(--success));
 }
 
 .battery_details .device {
