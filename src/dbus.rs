@@ -67,5 +67,35 @@ pub fn on_signal(proxy: &gio::DBusProxy, f: impl Fn(&str, &glib::Variant) + 'sta
 
 /// A cached property as `T`; `None` when it isn't cached (no owner) or has another type.
 pub fn property<T: glib::variant::FromVariant>(proxy: &gio::DBusProxy, name: &str) -> Option<T> {
-    proxy.cached_property(name)?.get()
+    cached(proxy, name)?.get()
+}
+
+/// A cached property, unboxed: some daemons declare a property as a variant and send the value
+/// inside one more (tuned-ppd's `ActiveProfile` is `<<'balanced'>>`).
+pub fn cached(proxy: &gio::DBusProxy, name: &str) -> Option<glib::Variant> {
+    proxy.cached_property(name).map(unboxed)
+}
+
+/// `value` with any variants around it taken off.
+pub fn unboxed(mut value: glib::Variant) -> glib::Variant {
+    while value.type_() == glib::VariantTy::VARIANT {
+        match value.as_variant() {
+            Some(inner) => value = inner,
+            None => break,
+        }
+    }
+    value
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glib::variant::ToVariant;
+
+    #[test]
+    fn nested_variants_are_unboxed() {
+        let boxed = glib::Variant::from_variant(&glib::Variant::from_variant(&"x".to_variant()));
+        assert_eq!(unboxed(boxed).get::<String>().as_deref(), Some("x"));
+        assert_eq!(unboxed(5u32.to_variant()).get::<u32>(), Some(5));
+    }
 }

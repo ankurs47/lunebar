@@ -538,11 +538,15 @@ window.bar .power_profile.degraded image {
   margin: 0 2px;
 }
 
-.battery_details .segments {
+/* The power profile picker (bar.dropdowns.power_profiles), wherever it's placed: the current
+   profile lit in --level, green unless the panel around it sets another. */
+
+.segments {
   border-spacing: 4px;
+  --level: var(--success);
 }
 
-.battery_details .segment {
+.segments .segment {
   background: none;
   border: none;
   box-shadow: none;
@@ -551,15 +555,15 @@ window.bar .power_profile.degraded image {
   color: var(--text-dim);
 }
 
-.battery_details .segment > box {
+.segments .segment > box {
   border-spacing: 6px;
 }
 
-.battery_details .segment:hover {
+.segments .segment:hover {
   background: alpha(var(--text), 0.08);
 }
 
-.battery_details .segment.active {
+.segments .segment.active {
   background: alpha(var(--level), 0.16);
   color: var(--level);
 }

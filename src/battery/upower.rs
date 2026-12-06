@@ -209,7 +209,7 @@ impl UPower {
 }
 
 fn device_of(id: &str, proxy: &gio::DBusProxy) -> Option<super::Device> {
-    convert::device(id, |name| proxy.cached_property(name))
+    convert::device(id, |name| dbus::cached(proxy, name))
 }
 
 impl Backend for UPower {
