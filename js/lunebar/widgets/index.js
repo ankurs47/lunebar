@@ -4,6 +4,7 @@ import { clock } from '../builtins/clock.js';
 import { focused_window } from '../builtins/focused_window.js';
 import { taskbar } from '../builtins/taskbar.js';
 import { urgent } from '../builtins/urgent.js';
+import { volume } from '../builtins/volume.js';
 import { workspaces } from '../builtins/workspaces.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
@@ -35,6 +36,7 @@ export const w = Object.freeze({
     focused_window,
     taskbar,
     urgent,
+    volume,
     row,
     column,
     group,

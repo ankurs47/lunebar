@@ -5,6 +5,7 @@ use std::rc::Weak;
 use super::{Bridge, Handle, add};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::services::Service;
+use crate::services::feeds::Feeds;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // service_open(name, callback): { handle, table, values }; each snapshot's changes go to
@@ -34,9 +35,47 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         };
         service.call(&args.string(1)?, call_args)
     });
+    // service_acquire(name, feed): a handle holding the feed running until it's freed.
+    add(host, weak, "service_acquire", |b, args| {
+        let feed = args.string(1)?;
+        let lease = feeds(b, &args.string(0)?)?
+            .acquire(&feed)
+            .ok_or_else(|| HostError::invalid(format!("no feed '{feed}'")))?;
+        Ok(b.handles.insert(Handle::Lease(lease)).into())
+    });
+    // service_touch(name, feed): runs the feed for one linger period, for a read outside any
+    // computation.
+    add(host, weak, "service_touch", |b, args| {
+        feeds(b, &args.string(0)?)?.touch(&args.string(1)?);
+        Ok(Value::Null)
+    });
+    // service_write(name, list, id, field, value): `list` and `id` null for the service's own
+    // fields.
+    add(host, weak, "service_write", |b, args| {
+        let list = args.opt_string(1)?;
+        service(b, &args.string(0)?)?.write(
+            list.as_deref(),
+            args.get(2),
+            &args.string(3)?,
+            args.get(4),
+        )?;
+        Ok(Value::Null)
+    });
+    // service_configure(name, options): `services.<name>` from the config.
+    add(host, weak, "service_configure", |b, args| {
+        b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::invalid)?;
+        Ok(Value::Null)
+    });
     add(host, weak, "caps", |b, _| Ok(b.options.services.compositor().caps().to_value()));
 }
 
 fn service(b: &Bridge, name: &str) -> Result<std::rc::Rc<dyn Service>, HostError> {
     b.options.services.get(name).ok_or_else(|| HostError::invalid(format!("no service '{name}'")))
+}
+
+fn feeds(b: &Bridge, name: &str) -> Result<std::rc::Rc<Feeds>, HostError> {
+    service(b, name)?
+        .feeds()
+        .cloned()
+        .ok_or_else(|| HostError::invalid(format!("'{name}' is always on; it has no feeds")))
 }

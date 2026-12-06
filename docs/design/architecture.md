@@ -147,7 +147,7 @@ a `gtk4-layer-shell` built against it.
 | Reactivity (signals, derives, effects) | alien-signals 3.2.1 (MIT) | Vendored unchanged in `js/lunebar/vendor/alien-signals/` with its licence; Lunebar's layer on top ([api.md](api.md#reactivity), #127). A weekly workflow (`vendor.yml`) opens an issue when npm has a newer release |
 | D-Bus: NetworkManager, UPower, power profiles, MPRIS, logind, BlueZ | `gio::DBusProxy`, async, on the main loop | Cached properties and signals without a second executor; zbus was considered and would bring its own |
 | Tray (StatusNotifierItem + dbusmenu) | Own SNI host over `gio` D-Bus | Astal's Tray library (LGPL) as a reference |
-| Audio | libpulse with its GLib main loop (`libpulse-binding`, `libpulse-glib-binding`) or WirePlumber | Choose in the audio issue (#39) |
+| Audio | libpulse with its GLib main loop (`libpulse-binding`, `libpulse-glib-binding`, MIT/Apache; libpulse itself LGPL, linked) | Chosen in #39: served by pipewire-pulse and PulseAudio alike, event-driven on the main loop with no second executor; WirePlumber has no maintained Rust bindings. `src/audio/` behind a `Backend` trait, with a fake for tests |
 | Niri, Sway, Hyprland IPC | Own clients over `gio` sockets | JSON with `serde_json` |
 | Generic protocols (ext-workspace, foreign-toplevel) | `wayland-client` on GDK's connection (`gdk4-wayland`) | Not reachable from JS, one reason services are Rust |
 | HTTP, WebSocket | Decided in #94 | Must run on the main loop or the pool without a second executor; candidates: `async-tungstenite` on `gio`, an HTTP client over `gio` sockets and TLS, `ureq` on the pool |
@@ -196,7 +196,9 @@ src/
                            bar.* and w.* (timers, I/O, widgets; test-only ones for `--test`)
   host/                    The Rust work behind them, testable without a runtime: the pool, pick
                            (jaq), file watches and reads, line streams and processes (#29, #117)
-  services/                Service and Feed; one module per service (#39–#47)
+  services/                Service, Feeds, Setter; one module per service (#39–#47)
+  audio/                   The audio server behind svc.audio: the Backend trait, libpulse (pulse/)
+                           and the fake (#39)
   compositor/              The compositor service and its items; the Backend trait and Caps;
                            hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97); generic/ holds
                            the ext-workspace and foreign-toplevel clients; niri/ the event
@@ -403,16 +405,20 @@ shared `Service` core:
 - `hold(intent)` returns a `Hold` released on drop; intents are declared like feeds.
 - A `Setter` does coalesced writes (one in flight, newest value waiting, equal values dropped) for
   writable fields.
-- Options are a per-service struct deserialized from `services.<name>` (serde), with unknown keys
-  rejected and a suggestion, as config keys are.
+- Options come from `services.<name>`, handed over by boot.js (`service_configure`) when the config
+  loads: `linger` for any service with feeds, plus the names each service lists
+  (`option_names`, `set_option`). An unknown key fails the config with the options it takes.
 
-The always-on services acquire their own feed at construction. Custom JS services don't use the
+The always-on services have no feeds and run from construction. Custom JS services don't use the
 core; the JS layer gives Rust services and `bar.service` the same shape.
 
-**Built so far (#31):** the field table, published values, the snapshot diff and per-runtime
+**Built so far (#31, #39):** the field table, published values, the snapshot diff and per-runtime
 subscriptions (`src/services/`; a subscription is a bridge handle, freed with its runtime), and the
-JS wrapper (`js/lunebar/service.js`, `svc.js`), enough for the always-on `svc.compositor`. Feeds,
-linger, holds, `Setter` and options come with the first service that starts work on demand.
+JS wrapper (`js/lunebar/service.js`, `svc.js`), for the always-on `svc.compositor`. With `svc.audio`
+(#39): `Feeds` (leases, linger, touches; a lease is a bridge handle, so a runtime that shuts down
+releases its feeds), the `Setter`, writable fields (`Service::write`, writable signals in
+`js/lunebar/feed.js`) and options. The JS wrapper counts each feed's readers as `bar.source` counts
+its own. Holds and events come with the first service that declares one.
 
 ### Thread pool
 

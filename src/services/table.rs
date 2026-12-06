@@ -17,6 +17,25 @@ pub enum Kind {
 pub struct Field {
     pub name: &'static str,
     pub kind: Kind,
+    /// The feed that fills it (services.md, "Lifecycle"); none for an always-on service's fields.
+    /// A list's items' fields belong to the list's feed.
+    pub feed: Option<&'static str>,
+    /// A writable signal in JS: a write goes to `Service::write`.
+    pub writable: bool,
+}
+
+impl Field {
+    pub const fn new(name: &'static str, kind: Kind) -> Self {
+        Self { name, kind, feed: None, writable: false }
+    }
+
+    pub const fn feed(self, feed: &'static str) -> Self {
+        Self { feed: Some(feed), ..self }
+    }
+
+    pub const fn writable(self) -> Self {
+        Self { writable: true, ..self }
+    }
 }
 
 /// A method on a list's items, called as the service's `method` with the item's id first:
@@ -27,26 +46,24 @@ pub struct ItemMethod {
     pub method: &'static str,
 }
 
+/// A writable field of a list's items: `sink.volume.set(50)`.
+pub struct ItemField {
+    pub list: &'static str,
+    pub name: &'static str,
+}
+
 pub struct Table {
     pub fields: &'static [Field],
     /// The methods on the service object.
     pub methods: &'static [&'static str],
     pub item_methods: &'static [ItemMethod],
+    pub item_writes: &'static [ItemField],
 }
 
 impl Table {
-    /// The table as the JS wrapper reads it: `{ fields: [{ name, kind, list }], methods,
-    /// item_methods: [{ list, name, method }] }`.
+    /// The table as the JS wrapper reads it: `{ fields: [{ name, kind, list, feed, writable }],
+    /// methods, item_methods: [{ list, name, method }], item_writes: [{ list, name }] }`.
     pub fn to_value(&self) -> Value {
-        let field = |f: &Field| {
-            let (kind, list) = match f.kind {
-                Kind::Constant => ("constant", Value::Null),
-                Kind::Value => ("value", Value::Null),
-                Kind::List => ("list", Value::Null),
-                Kind::Item(list) => ("item", list.into()),
-            };
-            Value::object([("name", f.name.into()), ("kind", kind.into()), ("list", list)])
-        };
         let item_method = |m: &ItemMethod| {
             Value::object([
                 ("list", m.list.into()),
@@ -54,10 +71,77 @@ impl Table {
                 ("method", m.method.into()),
             ])
         };
+        let item_write =
+            |f: &ItemField| Value::object([("list", f.list.into()), ("name", f.name.into())]);
         Value::object([
-            ("fields", Value::Array(self.fields.iter().map(field).collect())),
+            ("fields", Value::Array(self.fields.iter().map(field_value).collect())),
             ("methods", Value::Array(self.methods.iter().map(|&m| m.into()).collect())),
             ("item_methods", Value::Array(self.item_methods.iter().map(item_method).collect())),
+            ("item_writes", Value::Array(self.item_writes.iter().map(item_write).collect())),
         ])
+    }
+
+    pub fn field(&self, name: &str) -> Option<&Field> {
+        self.fields.iter().find(|f| f.name == name)
+    }
+
+    /// The feeds the fields name, each once, in table order.
+    pub fn feeds(&self) -> Vec<&'static str> {
+        let mut feeds = Vec::new();
+        for feed in self.fields.iter().filter_map(|f| f.feed) {
+            if !feeds.contains(&feed) {
+                feeds.push(feed);
+            }
+        }
+        feeds
+    }
+}
+
+fn field_value(f: &Field) -> Value {
+    let (kind, list) = match f.kind {
+        Kind::Constant => ("constant", Value::Null),
+        Kind::Value => ("value", Value::Null),
+        Kind::List => ("list", Value::Null),
+        Kind::Item(list) => ("item", list.into()),
+    };
+    Value::object([
+        ("name", f.name.into()),
+        ("kind", kind.into()),
+        ("list", list),
+        ("feed", f.feed.map_or(Value::Null, Value::from)),
+        ("writable", f.writable.into()),
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    static TABLE: Table = Table {
+        fields: &[
+            Field::new("available", Kind::Value).feed("a"),
+            Field::new("level", Kind::Value).feed("b").writable(),
+            Field::new("items", Kind::List).feed("a"),
+            Field::new("name", Kind::Constant),
+        ],
+        methods: &[],
+        item_methods: &[],
+        item_writes: &[ItemField { list: "items", name: "level" }],
+    };
+
+    #[test]
+    fn feeds_are_listed_once_in_order() {
+        assert_eq!(TABLE.feeds(), ["a", "b"]);
+    }
+
+    #[test]
+    fn the_js_table_carries_feeds_and_writes() {
+        let value = TABLE.to_value();
+        let Value::Array(fields) = value.get("fields") else { panic!("fields") };
+        assert_eq!(*fields[1].get("feed"), Value::from("b"));
+        assert_eq!(*fields[1].get("writable"), Value::from(true));
+        assert_eq!(*fields[3].get("feed"), Value::Null);
+        let Value::Array(writes) = value.get("item_writes") else { panic!("item_writes") };
+        assert_eq!(*writes[0].get("list"), Value::from("items"));
     }
 }

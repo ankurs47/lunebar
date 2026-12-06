@@ -113,13 +113,14 @@ mod tests {
 
     static TABLE: Table = Table {
         fields: &[
-            Field { name: "name", kind: Kind::Constant },
-            Field { name: "level", kind: Kind::Value },
-            Field { name: "items", kind: Kind::List },
-            Field { name: "current", kind: Kind::Item("items") },
+            Field::new("name", Kind::Constant),
+            Field::new("level", Kind::Value),
+            Field::new("items", Kind::List),
+            Field::new("current", Kind::Item("items")),
         ],
         methods: &[],
         item_methods: &[],
+        item_writes: &[],
     };
 
     fn values(name: &str, level: i64, items: &[&str], current: Value) -> Vec<Value> {

@@ -197,6 +197,118 @@ window.bar .taskbar button.open {
   color: var(--danger);
 }
 
+/* w.volume: the output and mic halves, dimmed while muted; the mic tinted while an app records. */
+
+window.bar .volume {
+  border-spacing: 8px;
+}
+
+/* Each half dims on its own mute, not with the widget's `.muted`. */
+window.bar .volume.muted {
+  color: inherit;
+}
+
+window.bar .volume .output,
+window.bar .volume .mic {
+  border-spacing: 4px;
+}
+
+window.bar .volume.muted .output,
+window.bar .volume.mic_muted .mic {
+  color: var(--text-muted);
+}
+
+window.bar .volume.recording .mic {
+  color: var(--danger);
+}
+
+/* The mixer */
+
+.mixer {
+  border-spacing: 10px;
+  min-width: 300px;
+}
+
+.mixer .header {
+  border-spacing: 10px;
+}
+
+.mixer .header > image {
+  -gtk-icon-size: 24px;
+}
+
+.mixer .title {
+  font-weight: bold;
+}
+
+.mixer .subtitle,
+.mixer .caption {
+  color: var(--text-muted);
+}
+
+.mixer .caption {
+  font-size: smaller;
+}
+
+.mixer .pill {
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--accent);
+}
+
+.mixer .pill.muted {
+  color: var(--text-muted);
+}
+
+.mixer .section,
+.mixer .stream {
+  border-spacing: 4px;
+}
+
+.mixer .level {
+  border-spacing: 6px;
+}
+
+.mixer .level .percent {
+  min-width: 3em;
+}
+
+.mixer button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+}
+
+.mixer button:hover {
+  background: var(--surface-raised);
+}
+
+.mixer .mute.muted {
+  color: var(--text-muted);
+}
+
+.mixer .device.current,
+.mixer .port.active {
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.mixer .ports {
+  border-spacing: 4px;
+  margin-left: 12px;
+}
+
+.mixer .stream .app {
+  border-spacing: 8px;
+}
+
+.mixer .stream .app_icon {
+  -gtk-icon-size: 20px;
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

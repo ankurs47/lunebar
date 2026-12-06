@@ -10,6 +10,7 @@ use gtk::{gio, glib};
 use crate::host::files::FileWatch;
 use crate::host::streams::Stream;
 use crate::services::Subscription;
+use crate::services::feeds::Lease;
 
 pub enum Handle {
     Timer(glib::SourceId),
@@ -27,6 +28,8 @@ pub enum Handle {
     Test(Box<dyn std::any::Any>),
     /// A runtime's subscription to a service's changes; it unsubscribes when dropped.
     Subscription(Subscription),
+    /// A runtime's hold on a service's feed; it releases the feed when dropped.
+    Lease(Lease),
 }
 
 impl Handle {
@@ -41,6 +44,7 @@ impl Handle {
             Handle::Signal(..) | Handle::Controller(..) => "handlers",
             Handle::Test(_) => "test",
             Handle::Subscription(_) => "subscriptions",
+            Handle::Lease(_) => "leases",
         }
     }
 
@@ -56,7 +60,11 @@ impl Handle {
             },
             Handle::Signal(object, id) => object.disconnect(id),
             Handle::Controller(widget, controller) => widget.remove_controller(&controller),
-            Handle::Watch(_) | Handle::Stream(_) | Handle::Test(_) | Handle::Subscription(_) => {}
+            Handle::Watch(_)
+            | Handle::Stream(_)
+            | Handle::Test(_)
+            | Handle::Subscription(_)
+            | Handle::Lease(_) => {}
         }
     }
 }

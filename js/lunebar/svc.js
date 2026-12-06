@@ -1,6 +1,6 @@
 // `svc` (services.md): the built-in services, each wrapped on first access and kept for the
 // runtime. Reading a name that isn't a service throws, with a suggestion. Later issues add the
-// rest (audio, network, ...).
+// rest (network, Bluetooth, ...).
 import { closest } from './config.js';
 import { wrap } from './service.js';
 
@@ -49,15 +49,53 @@ import { wrap } from './service.js';
  * @property {() => void} power_off_monitors
  * @property {() => void} quit
  *
- * @typedef {{ compositor: CompositorService }} Services
+ * @typedef {import('./signal.js').State} Writable a writable signal: `set(v)` asks the service,
+ *   and the value moves when the daemon confirms
+ *
+ * @typedef {object} AudioDevice a live item of `svc.audio.sinks` or `.sources`
+ * @property {string} id the Pulse name
+ * @property {Signal} name its description
+ * @property {Signal} icon an icon name, or `null`
+ * @property {Writable} volume percent; `NaN` when unknown
+ * @property {Writable} muted
+ * @property {Signal} default
+ * @property {Signal} ports `{ id, name, available }[]`
+ * @property {Writable} port the active port's id, or `null`
+ * @property {() => void} make_default
+ *
+ * @typedef {object} AudioStream a live item of `svc.audio.streams` or `.recordings`
+ * @property {number} id
+ * @property {Signal} app the application's name, or `null`
+ * @property {Signal} app_id for `bar.icon.app`, or `null`
+ * @property {Signal} title the media's name, or `null`
+ * @property {Writable} volume
+ * @property {Writable} muted
+ * @property {Signal} device the sink's or source's id
+ * @property {(device_id: string) => void} move_to
+ *
+ * @typedef {object} AudioService
+ * @property {Signal} available the audio server answers
+ * @property {Signal} sink the default output, an `AudioDevice` or `null`
+ * @property {Signal} source the default input, an `AudioDevice` or `null`
+ * @property {Writable} volume the default output's level
+ * @property {Writable} muted
+ * @property {Writable} mic_volume the default input's level
+ * @property {Writable} mic_muted
+ * @property {Signal} sinks of `AudioDevice[]`, by name
+ * @property {Signal} sources of `AudioDevice[]`, monitors left out
+ * @property {Signal} streams of `AudioStream[]`: apps playing
+ * @property {Signal} recordings of `AudioStream[]`: apps recording
+ * @property {Signal} max_volume the highest level a write sets: `services.audio.max_volume`
+ *
+ * @typedef {{ compositor: CompositorService, audio: AudioService }} Services
  */
 
-const NAMES = ['compositor'];
+const NAMES = ['compositor', 'audio'];
 
 /** @type {Map<string, Record<string, any>>} */
 const wrapped = new Map();
 
-/** The built-in services: `svc.compositor`. */
+/** The built-in services: `svc.compositor`, `svc.audio`. */
 export const svc = /** @type {Readonly<Services>} */ (
     /** @type {unknown} */ (
         new Proxy(

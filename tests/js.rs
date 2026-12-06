@@ -53,6 +53,8 @@ js_tests!(
     bar_content,
     caps,
     compositor,
+    audio,
+    volume,
     builtins,
     dropdowns,
     dropdown_widgets,
