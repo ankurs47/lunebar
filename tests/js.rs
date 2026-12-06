@@ -61,5 +61,7 @@ js_tests!(
     primitives,
     icons,
     icon_widgets,
-    window_builtins
+    window_builtins,
+    power,
+    power_widgets
 );

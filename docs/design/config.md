@@ -61,7 +61,7 @@ export default {
             output: 'eDP-1',
             left,                          // the same blueprints, built again for this bar
             center: [w.clock({ format: '%H:%M' })],
-            right: [status, w.brightness(), w.battery({ dropdown: false })],
+            right: [status, w.brightness(), w.battery({ percent: false })],
         },
     },
     theme: 'nord',                         // themes/nord/theme.css; style.css loads above it

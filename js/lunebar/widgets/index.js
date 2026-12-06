@@ -1,7 +1,10 @@
 // The widget primitives and the built-in widgets as `w` (widgets.md, builtins.md).
 
+import { battery } from '../builtins/battery.js';
 import { clock } from '../builtins/clock.js';
 import { focused_window } from '../builtins/focused_window.js';
+import { peripherals } from '../builtins/peripherals.js';
+import { power_profile } from '../builtins/power_profile.js';
 import { taskbar } from '../builtins/taskbar.js';
 import { urgent } from '../builtins/urgent.js';
 import { volume } from '../builtins/volume.js';
@@ -37,6 +40,9 @@ export const w = Object.freeze({
     taskbar,
     urgent,
     volume,
+    battery,
+    peripherals,
+    power_profile,
     row,
     column,
     group,

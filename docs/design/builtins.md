@@ -58,8 +58,9 @@ binary; the services they read are in [services.md](services.md), the primitives
 | [`w.volume`](#wvolume) | Output (and microphone) level | `svc.audio` | `mixer` | `Volume.qml`, `VolumeDetails.qml` |
 | [`w.network`](#wnetwork) | Connection and signal | `svc.network` | `network` | `WifiButton.qml`, `WifiDetails.qml` |
 | [`w.bluetooth`](#wbluetooth) | Adapter and connected devices | `svc.bluetooth` | `bluetooth` | `BluetoothButton.qml`, `BluetoothDetails.qml` |
-| [`w.battery`](#wbattery) | Charge | `svc.battery` | `battery` | `BatteryButton.qml` |
-| [`w.power_profile`](#wpower_profile) | CPU power profile | `svc.power.profile` | none | `PowerMode.qml` |
+| [`w.battery`](#wbattery) | The laptop's charge | `svc.battery` | none | `BatteryButton.qml` |
+| [`w.peripherals`](#wperipherals) | The devices' batteries (mouse, keyboard, headset) | `svc.battery.devices` | `peripherals` | (new) |
+| [`w.power_profile`](#wpower_profile) | CPU power profile | `svc.power.profile` | none (`bar.dropdowns.power_profiles` for panels) | `PowerMode.qml` |
 | [`w.media`](#wmedia) | What's playing | `svc.media.player` | `media` | `MusicButton.qml`, `MusicMenu.qml` |
 | [`w.system`](#wsystem) | CPU, memory, temperature | `svc.system` | `system` | `SystemButton.qml`, `SystemMenu.qml` |
 | [`w.brightness`](#wbrightness) | Display brightness | `svc.brightness` | `brightness` | `BrightnessButton.qml`, `BrightnessDetails.qml` |
@@ -87,7 +88,8 @@ bars: { main: {
     left:   [w.workspaces(), w.focused_window()],
     center: [w.clock()],
     right:  [w.media(), w.tray(), w.notifications(),
-             w.group([w.volume(), w.network(), w.bluetooth(), w.brightness(), w.battery()]),
+             w.group([w.volume(), w.network(), w.bluetooth(), w.brightness(), w.peripherals(),
+                      w.battery()]),
              w.quick_settings()],
     collapse: ['media', 'focused_window'],
 } }
@@ -252,23 +254,35 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 
 | | |
 | --- | --- |
-| Shows | The battery icon for the charge, and the percent |
-| Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `battery => string` |
-| Classes | `.charging`, `.full`, `.plugged` (on AC, any state), `.warning` and `.critical` (at or below the threshold, on battery only, as the reference tints) |
-| Actions | Click: the dropdown. The tooltip: "Battery 54% · 2 h 10 min left" or "· full in 40 min" |
-| Dropdown | `battery`: the percent large, the state and time left or to full, the rate in watts; the power profile as segments (when `svc.power.profiles` isn't empty); "Devices": other UPower batteries (mouse, headset, keyboard) with their levels |
+| Shows | The laptop battery's icon for the charge, and the percent. Other devices' batteries are `w.peripherals` |
+| Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `charge => string`, given `{ percent, state, on_battery, time_to_empty, time_to_full, rate }`, in place of the percent. `source`: a service in place of `svc.battery` |
+| Classes | `.charging`, `.full`, `.plugged` (on AC, any state), `.warning` (at or below `warning`, above `critical`) and `.critical` (at or below `critical`), on battery only. Only the icon is tinted, as the reference does |
+| Actions | The tooltip: "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min", "· plugged in, not charging", "Battery full" |
+| Dropdown | None: the tooltip has the details. The devices are `w.peripherals`; the power profile is `w.power_profile` |
 | Needs | `svc.battery` available (a laptop battery) |
-| Icons | `bar.icon.battery(percent, { charging })`: `battery_10`…`battery_100` in tens, `battery_charging_10`…`battery_charging_100`, `battery_alert`, `battery_unknown`; device kinds as for Bluetooth |
+| Icons | `bar.icon.battery(percent, { charging })`: `battery_10`…`battery_100` in tens, `battery_charging_10`…`battery_charging_100`, `battery_alert`, `battery_unknown` |
+
+### `w.peripherals`
+
+| | |
+| --- | --- |
+| Shows | One fixed icon, `devices`, whatever is connected, so it reads as "your devices" rather than one of them. No number: several devices have no one level to show |
+| Options | `warning`: `20`. `critical`: `10`. `source`: a service in place of `svc.battery` |
+| Classes | `.warning` while any device is at or below `warning` (and none at `critical`), `.critical` while any is at or below `critical`, not counting charging ones (a wireless mouse reports "full" unplugged, so only charging counts as plugged); `.charging` while any charges. Only the icon is tinted |
+| Actions | Click: the dropdown. The tooltip: a line per device, "Logitech G305 100%", "MX Keys 15% · charging" |
+| Dropdown | `peripherals` (`bar.dropdowns.peripherals({ source, warning, critical })`): "Devices", then a row per device: its kind's icon (`mouse`, `keyboard`, `headset`, `headphones`, `phone`, `gamepad`, `speaker`, else a battery for its level), its model and its level, the icon tinted while low or charging |
+| Needs | A device in `svc.battery.devices` other than a laptop battery. Shown beside `w.battery` on a laptop, alone on a desktop |
+| Icons | `devices`; the kinds above |
 
 ### `w.power_profile`
 
 | | |
 | --- | --- |
-| Shows | The profile's icon and a short name (Saver, Bal, Perf), padded to one width so switching doesn't move the bar |
-| Options | `label`: `true`. `names`: `{ 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' }` |
+| Shows | The profile's icon and a short name (Saver, Bal, Perf), kept at one width by CSS (`min-width`) so switching doesn't move the bar |
+| Options | `label`: `true`. `names`: `{ 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' }`, merged over the defaults. `source`: a service in place of `svc.power` |
 | Classes | `.power-saver`, `.balanced`, `.performance`; `.degraded` while performance is held back (the reference's orange dot, drawn by CSS on the icon) |
 | Actions | Click: the next profile, round from performance to saver. Scroll: toward saver or performance, stopping at the ends. The tooltip names the profile and the degradation reason |
-| Dropdown | None (the battery and quick settings dropdowns have the segments) |
+| Dropdown | None. The picker, the profiles as segments with the current one lit (a click picks one), is `bar.dropdowns.power_profiles({ source })` for quick settings or a config's own panel |
 | Needs | `svc.power.profile` not `null` (power-profiles-daemon running) |
 | Icons | `power_saver`, `power_balanced`, `power_performance` |
 
@@ -416,7 +430,7 @@ Added to each bar unless the layout places it or the bar has `errors: false`. Sp
 
 ## Decided here
 
-- **Twenty built-ins**, above (`w.errors` added in #18); power and screenshot menus, column dots and the overview button
+- **Twenty-one built-ins**, above (`w.errors` added in #18); power and screenshot menus, column dots and the overview button
   are examples, and the author's home widgets are dogfood (#53).
 - **A built-in's default `name` is its type**, so IPC and `collapse` work with no `name`.
 - **Right-click dropdowns**: `w.dropdown(content, { button: 'right' })`, needed by the taskbar's app menu.

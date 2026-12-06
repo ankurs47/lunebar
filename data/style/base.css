@@ -444,6 +444,144 @@ window.bar .volume.recording .mic {
   margin-top: 4px;
 }
 
+/* w.battery and w.peripherals: only the icon is tinted, as the reference does: the laptop's green
+   on AC (charging or not), either yellow and red when low on battery. The state vocabulary's
+   whole-widget colours are reset. */
+
+window.bar .battery {
+  border-spacing: 4px;
+}
+
+window.bar .battery .percent {
+  min-width: 2.8em;
+}
+
+window.bar .battery.charging,
+window.bar .battery.warning,
+window.bar .battery.critical,
+window.bar .peripherals.charging,
+window.bar .peripherals.warning,
+window.bar .peripherals.critical {
+  color: inherit;
+}
+
+/* Before the low tints, so a low device that charges still shows low. */
+window.bar .battery.plugged image,
+window.bar .peripherals.charging image {
+  color: var(--success);
+}
+
+window.bar .battery.warning image,
+window.bar .peripherals.warning image {
+  color: var(--warning);
+}
+
+window.bar .battery.critical image,
+window.bar .peripherals.critical image {
+  color: var(--danger);
+}
+
+/* w.power_profile: the icon in the profile's colour, caution while held back. The name keeps the
+   width of the longest ("Saver"), so switching doesn't move the bar. */
+
+window.bar .power_profile {
+  border-spacing: 4px;
+}
+
+window.bar .power_profile .name {
+  min-width: 3.2em;
+}
+
+window.bar .power_profile.power-saver image {
+  color: var(--success);
+}
+
+window.bar .power_profile.balanced image {
+  color: var(--info);
+}
+
+window.bar .power_profile.performance image {
+  color: var(--danger);
+}
+
+window.bar .power_profile.degraded image {
+  color: var(--warning);
+}
+
+/* w.peripherals' dropdown: a caption over a row per device, the low ones tinted. */
+
+.peripherals_list {
+  min-width: 240px;
+  border-spacing: 6px;
+  --level: var(--success);
+}
+
+.peripherals_list .caption {
+  color: alpha(var(--level), 0.85);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0 2px;
+}
+
+/* The power profile picker (bar.dropdowns.power_profiles), wherever it's placed: the current
+   profile lit in --level, green unless the panel around it sets another. */
+
+.segments {
+  border-spacing: 4px;
+}
+
+.segments .segment {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  color: var(--text-dim);
+}
+
+.segments .segment > box {
+  border-spacing: 6px;
+}
+
+.segments .segment:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+.segments .segment.active {
+  background: alpha(var(--level, var(--success)), 0.16);
+  color: var(--level, var(--success));
+}
+
+.peripherals_list .device {
+  border-spacing: 10px;
+  padding: 2px 4px;
+}
+
+.peripherals_list .device .percent {
+  color: var(--text-dim);
+}
+
+.peripherals_list .device.charging image {
+  color: var(--success);
+}
+
+.peripherals_list .device.warning image {
+  color: var(--warning);
+}
+
+.peripherals_list .device.critical image {
+  color: var(--danger);
+}
+
+/* The state vocabulary would tint the whole row; only the icon is. */
+.peripherals_list .device.charging,
+.peripherals_list .device.warning,
+.peripherals_list .device.critical {
+  color: inherit;
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

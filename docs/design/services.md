@@ -137,8 +137,8 @@ The bar restarts when the config changes, so services have no reload to survive.
 | | `networks` | `networks` | Wi-Fi scan about every 10 s |
 | | `rates` | `rx_rate`, `tx_rate` | Interface counters read each second |
 | `bluetooth` | `devices` | `powered`, `devices`, `discovering` | BlueZ object manager signals |
-| `battery` | `battery` | every field | UPower D-Bus signals |
-| `power` | `power` | `profile`, `profiles`, `degraded`, `can` | power-profiles-daemon and logind signals |
+| `battery` | `battery` | every field | Proxies for UPower, its display device and each device |
+| `power` | `power` | `profile`, `profiles`, `degraded`, `can` | A power-profiles-daemon proxy; logind's `Can*` (#60) |
 | `media` | `players` (always on) | `players`, `player` and their fields | MPRIS name watching and `PropertiesChanged` |
 | | `position` | `position` | Position read each second while playing, plus on `Seeked` |
 | `system` | `totals` | `cpu`, `memory`, `swap`, `load`, `temperature`, `uptime` | `/proc` read every `interval` |
@@ -153,8 +153,13 @@ The bar restarts when the config changes, so services have no reload to survive.
 | `svc.brightness.hold('live')` | DDC/CI read every 2 s instead of every 30 s |
 
 `available` belongs to no feed: it comes from watching the daemon's bus name (or udev), which costs
-nothing and starts with the service object. The exception is `svc.audio`, whose server has no bus
-name: its `available` belongs to `devices`.
+nothing and starts with the service object. The exceptions: `svc.audio`, whose server has no bus
+name, so its `available` belongs to `devices`; and `svc.battery`, whose `available` is a property
+of UPower's display device, so it belongs to `battery`.
+
+**D-Bus services** use gio's proxies (`src/dbus.rs`) with `DO_NOT_AUTO_START`, so the bar never
+starts a daemon; a proxy follows its name's owner, and its owner coming or going refreshes the
+service like a property change. Calls time out after 5 s.
 
 A touch (a read outside any computation, a write, a method) runs its feed for the linger period
 and at least 5 s, so a write's confirmation arrives even with `linger: 0`, and readers coming and
@@ -316,20 +321,29 @@ Device: `id` (address), `name`, `icon` (BlueZ icon name), `paired`, `trusted` (*
 | `on_battery` | boolean | Running on battery (AC unplugged) |
 | `time_to_empty`, `time_to_full` | number | Seconds; `NaN` when UPower doesn't know |
 | `rate` | number | Watts; `NaN` when unknown |
-| `devices` | list of batteries | Every UPower device with a battery: laptop, mouse, keyboard, headset; ordered by kind |
+| `devices` | list of batteries | Every present UPower device with a battery but the AC adapter: laptop batteries first, then by kind and name. Listed whenever UPower runs, laptop battery or not, so a desktop's `w.peripherals` shows its mouse |
 
-Battery: `id` (D-Bus path), `name` (model), `kind` (`"battery"`, `"mouse"`, `"keyboard"`,
-`"headset"`, `"phone"`, ...), `percent`, `state`, `icon`.
+Battery: `id` (D-Bus path), `name` (model, or `null`), `kind` (UPower's type in snake case:
+`"battery"`, `"mouse"`, `"keyboard"`, `"headset"`, `"phone"`, `"gaming_input"`, ...), `percent`,
+`state`, `icon` (UPower's icon name).
 
-No methods. Warning thresholds are widget options, not service ones.
+No methods. Warning thresholds are widget options, not service ones. `available` needs the display
+device's properties, so unlike most services it belongs to the `battery` feed. UPower reports an
+unknown time or rate as 0; the service makes a zero time `NaN`, and a zero rate `NaN` while
+charging or discharging (a full battery's 0 W is real).
 
-### `svc.power`: logind, power-profiles-daemon, idle inhibit (#40, #46)
+### `svc.power`: logind, power-profiles-daemon, idle inhibit (#40, #46, #60)
+
+Built in #40: `available` (a watch on logind's name, from first access), and `profile`,
+`profiles`, `degraded` from power-profiles-daemon's `org.freedesktop.UPower.PowerProfiles` in the
+`power` feed. `stay_awake` comes with #46; `can` and the logind actions with the power menu (#60),
+along with async service methods.
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | logind on the system bus |
 | `profile` | string or null | **w**. `"power-saver"`, `"balanced"`, `"performance"`; `null` without power-profiles-daemon |
-| `profiles` | string array | Profiles the machine offers; empty without the daemon |
+| `profiles` | string array | Profiles the machine offers, saver to performance; empty without the daemon. A write must name one (any known profile before the first snapshot) |
 | `degraded` | string or null | Why performance is degraded (`"lap-detected"`, `"high-operating-temperature"`) |
 | `can` | struct | `{ suspend, hibernate, reboot, power_off }` booleans from logind's `Can*` |
 | `stay_awake` | boolean | **w**. An idle-inhibit surface; hypridle and swayidle honour it |
