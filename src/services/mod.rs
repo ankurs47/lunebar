@@ -4,9 +4,11 @@
 // demand has feeds, leased by the JS wrapper while their fields are read; the compositor is
 // always on.
 mod audio;
+mod battery;
 mod compositor;
 pub mod feeds;
 mod list;
+mod power;
 mod published;
 mod setter;
 mod table;
@@ -16,13 +18,17 @@ use std::rc::Rc;
 use std::time::Duration;
 
 pub use audio::AudioService;
+pub use battery::BatteryService;
 pub use compositor::CompositorService;
+pub use power::PowerService;
 pub use published::{Published, Subscription};
 
 use crate::audio::Pulse;
+use crate::battery::UPower;
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
+use crate::power::Daemons;
 use feeds::Feeds;
 
 pub trait Service {
@@ -57,6 +63,8 @@ pub trait Service {
 pub struct Services {
     compositor: Rc<CompositorService>,
     audio: OnceCell<Rc<AudioService>>,
+    battery: OnceCell<Rc<BatteryService>>,
+    power: OnceCell<Rc<PowerService>>,
     apps: Rc<Apps>,
 }
 
@@ -65,6 +73,8 @@ impl Services {
         Rc::new(Self {
             compositor: CompositorService::new(compositor),
             audio: OnceCell::new(),
+            battery: OnceCell::new(),
+            power: OnceCell::new(),
             apps: Apps::new(),
         })
     }
@@ -77,6 +87,8 @@ impl Services {
         match name {
             "compositor" => Some(self.compositor.clone()),
             "audio" => Some(self.audio().clone()),
+            "battery" => Some(self.battery().clone()),
+            "power" => Some(self.power().clone()),
             _ => None,
         }
     }
@@ -88,6 +100,16 @@ impl Services {
     /// `svc.audio`, connected to the audio server while its feeds run.
     pub fn audio(&self) -> &Rc<AudioService> {
         self.audio.get_or_init(|| AudioService::new(Pulse::new()))
+    }
+
+    /// `svc.battery`, following UPower while its feed runs.
+    pub fn battery(&self) -> &Rc<BatteryService> {
+        self.battery.get_or_init(|| BatteryService::new(UPower::new()))
+    }
+
+    /// `svc.power`: logind watched from the first access, power profiles while its feed runs.
+    pub fn power(&self) -> &Rc<PowerService> {
+        self.power.get_or_init(|| PowerService::new(Daemons::new()))
     }
 
     /// Applies `services.<name>` from the config; the error names the option at fault.

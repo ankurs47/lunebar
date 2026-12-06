@@ -199,6 +199,12 @@ src/
   services/                Service, Feeds, Setter; one module per service (#39–#47)
   audio/                   The audio server behind svc.audio: the Backend trait, libpulse (pulse/)
                            and the fake (#39)
+  dbus.rs                  gio proxies for the D-Bus services: never auto-starting, following the
+                           name's owner, a 5 s call timeout (#40)
+  battery/                 UPower behind svc.battery: the Backend trait, the proxies, property
+                           conversion and the fake (#40)
+  power/                   logind and power-profiles-daemon behind svc.power: the Backend trait,
+                           the D-Bus backend and the fake (#40)
   compositor/              The compositor service and its items; the Backend trait and Caps;
                            hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97); generic/ holds
                            the ext-workspace and foreign-toplevel clients; niri/ the event
@@ -418,7 +424,10 @@ JS wrapper (`js/lunebar/service.js`, `svc.js`), for the always-on `svc.composito
 (#39): `Feeds` (leases, linger, touches; a lease is a bridge handle, so a runtime that shuts down
 releases its feeds), the `Setter`, writable fields (`Service::write`, writable signals in
 `js/lunebar/feed.js`) and options. The JS wrapper counts each feed's readers as `bar.source` counts
-its own. Holds and events come with the first service that declares one.
+its own. Holds and events come with the first service that declares one. With `svc.battery` and
+`svc.power` (#40): the first D-Bus services, on gio proxies (`src/dbus.rs`), each behind a
+`Backend` trait with a fake for tests (`src/battery/`, `src/power/`). Async service methods come
+with the logind actions (#60).
 
 ### Thread pool
 

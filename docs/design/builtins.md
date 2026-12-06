@@ -253,10 +253,10 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 | | |
 | --- | --- |
 | Shows | The battery icon for the charge, and the percent |
-| Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `battery => string` |
-| Classes | `.charging`, `.full`, `.plugged` (on AC, any state), `.warning` and `.critical` (at or below the threshold, on battery only, as the reference tints) |
-| Actions | Click: the dropdown. The tooltip: "Battery 54% · 2 h 10 min left" or "· full in 40 min" |
-| Dropdown | `battery`: the percent large, the state and time left or to full, the rate in watts; the power profile as segments (when `svc.power.profiles` isn't empty); "Devices": other UPower batteries (mouse, headset, keyboard) with their levels |
+| Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `charge => string`, given `{ percent, state, on_battery, time_to_empty, time_to_full, rate }`, in place of the percent. `source`: a service in place of `svc.battery` |
+| Classes | `.charging`, `.full`, `.plugged` (on AC, any state), `.warning` (at or below `warning`, above `critical`) and `.critical` (at or below `critical`), on battery only, as the reference tints |
+| Actions | Click: the dropdown. The tooltip: "Battery 54% · 2 h 10 min left", "· full in 40 min", "· plugged in, not charging", "Battery full" |
+| Dropdown | `battery` (`bar.dropdowns.battery({ source, power })`): the percent large, the state and time left or to full, the rate in watts; the power profile as segments (when `svc.power.profiles` isn't empty); "Devices": other UPower batteries (mouse, headset, keyboard) with their kind's icon and level |
 | Needs | `svc.battery` available (a laptop battery) |
 | Icons | `bar.icon.battery(percent, { charging })`: `battery_10`…`battery_100` in tens, `battery_charging_10`…`battery_charging_100`, `battery_alert`, `battery_unknown`; device kinds as for Bluetooth |
 
@@ -264,11 +264,11 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 
 | | |
 | --- | --- |
-| Shows | The profile's icon and a short name (Saver, Bal, Perf), padded to one width so switching doesn't move the bar |
-| Options | `label`: `true`. `names`: `{ 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' }` |
+| Shows | The profile's icon and a short name (Saver, Bal, Perf), kept at one width by CSS (`min-width`) so switching doesn't move the bar |
+| Options | `label`: `true`. `names`: `{ 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' }`, merged over the defaults. `source`: a service in place of `svc.power` |
 | Classes | `.power-saver`, `.balanced`, `.performance`; `.degraded` while performance is held back (the reference's orange dot, drawn by CSS on the icon) |
 | Actions | Click: the next profile, round from performance to saver. Scroll: toward saver or performance, stopping at the ends. The tooltip names the profile and the degradation reason |
-| Dropdown | None (the battery and quick settings dropdowns have the segments) |
+| Dropdown | None. The segments the battery dropdown shows are `bar.dropdowns.power_profiles({ source })`, for quick settings or a config's own panel |
 | Needs | `svc.power.profile` not `null` (power-profiles-daemon running) |
 | Icons | `power_saver`, `power_balanced`, `power_performance` |
 

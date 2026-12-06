@@ -444,6 +444,135 @@ window.bar .volume.recording .mic {
   margin-top: 4px;
 }
 
+/* w.battery: only the icon is tinted, as the reference does: green on AC (charging or not),
+   yellow and red low on the battery. The state vocabulary's whole-widget colours are reset. */
+
+window.bar .battery {
+  border-spacing: 4px;
+}
+
+window.bar .battery .percent {
+  min-width: 2.8em;
+}
+
+window.bar .battery.charging,
+window.bar .battery.warning,
+window.bar .battery.critical {
+  color: inherit;
+}
+
+window.bar .battery.plugged image {
+  color: var(--success);
+}
+
+window.bar .battery.warning image {
+  color: var(--warning);
+}
+
+window.bar .battery.critical image {
+  color: var(--danger);
+}
+
+/* w.power_profile: the icon in the profile's colour, caution while held back. The name keeps the
+   width of the longest ("Saver"), so switching doesn't move the bar. */
+
+window.bar .power_profile {
+  border-spacing: 4px;
+}
+
+window.bar .power_profile .name {
+  min-width: 3.2em;
+}
+
+window.bar .power_profile.power-saver image {
+  color: var(--success);
+}
+
+window.bar .power_profile.balanced image {
+  color: var(--info);
+}
+
+window.bar .power_profile.performance image {
+  color: var(--danger);
+}
+
+window.bar .power_profile.degraded image {
+  color: var(--warning);
+}
+
+/* The battery dropdown: the charge large beside its state, then a tile per part. */
+
+.battery_details {
+  min-width: 260px;
+  border-spacing: 8px;
+  --level: var(--success);
+}
+
+.battery_details .summary {
+  border-spacing: 12px;
+  margin: 0 4px 4px;
+}
+
+.battery_details .charge {
+  font-size: 2em;
+  font-weight: 700;
+}
+
+.battery_details .rate {
+  color: var(--text-dim);
+}
+
+.battery_details .section {
+  border-spacing: 6px;
+  padding: 10px 8px 8px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.battery_details .caption {
+  color: alpha(var(--level), 0.85);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0 2px;
+}
+
+.battery_details .segments {
+  border-spacing: 4px;
+}
+
+.battery_details .segment {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  color: var(--text-dim);
+}
+
+.battery_details .segment > box {
+  border-spacing: 6px;
+}
+
+.battery_details .segment:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+.battery_details .segment.active {
+  background: alpha(var(--level), 0.16);
+  color: var(--level);
+}
+
+.battery_details .device {
+  border-spacing: 10px;
+  padding: 2px 4px;
+}
+
+.battery_details .device .percent {
+  color: var(--text-dim);
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

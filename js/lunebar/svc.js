@@ -89,15 +89,43 @@ import { wrap } from './service.js';
  * @property {Signal} recordings of `AudioStream[]`: apps recording
  * @property {Signal} max_volume the highest level a write sets: `services.audio.max_volume`
  *
- * @typedef {{ compositor: CompositorService, audio: AudioService }} Services
+ * @typedef {object} Battery a live item of `svc.battery.devices`
+ * @property {string} id UPower's D-Bus path
+ * @property {Signal} name its model, or `null`
+ * @property {Signal} kind `'battery'` (a laptop's), `'mouse'`, `'keyboard'`, `'headset'`, ...
+ * @property {Signal} percent
+ * @property {Signal} state `'charging'`, `'discharging'`, `'full'`, `'not_charging'`,
+ *   `'empty'` or `'unknown'`
+ * @property {Signal} icon UPower's icon name, or `null`
+ *
+ * @typedef {object} BatteryService
+ * @property {Signal} available UPower's display device is a present laptop battery
+ * @property {Signal} percent `NaN` without one
+ * @property {Signal} state as a `Battery`'s; `null` without one
+ * @property {Signal} on_battery running on the battery, AC unplugged
+ * @property {Signal} time_to_empty seconds; `NaN` when unknown
+ * @property {Signal} time_to_full seconds; `NaN` when unknown
+ * @property {Signal} rate watts; `NaN` when unknown
+ * @property {Signal} devices of `Battery[]`: laptop batteries first, then by kind; listed while
+ *   UPower runs, laptop battery or not
+ *
+ * @typedef {object} PowerService
+ * @property {Signal} available logind runs
+ * @property {Writable} profile `'power-saver'`, `'balanced'`, `'performance'`; `null` without
+ *   power-profiles-daemon
+ * @property {Signal} profiles the profiles offered, saver to performance
+ * @property {Signal} degraded why performance is held back, or `null`
+ *
+ * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
+ *   power: PowerService }} Services
  */
 
-const NAMES = ['compositor', 'audio'];
+const NAMES = ['compositor', 'audio', 'battery', 'power'];
 
 /** @type {Map<string, Record<string, any>>} */
 const wrapped = new Map();
 
-/** The built-in services: `svc.compositor`, `svc.audio`. */
+/** The built-in services: `svc.compositor`, `svc.audio`, `svc.battery`, `svc.power`. */
 export const svc = /** @type {Readonly<Services>} */ (
     /** @type {unknown} */ (
         new Proxy(

@@ -1,12 +1,15 @@
 // Lunebar: a Wayland status bar, GTK4 with embedded JavaScript (docs/design/architecture.md).
 pub mod app;
 pub mod audio;
+pub mod battery;
 pub mod bridge;
 pub mod compositor;
+pub mod dbus;
 pub mod engine;
 pub mod host;
 pub mod icons;
 pub mod log;
+pub mod power;
 pub mod services;
 #[cfg(test)]
 pub mod testing;

@@ -11,12 +11,14 @@ use gtk4_layer_shell::{Edge, LayerShell};
 
 use super::{Bridge, Handle, add};
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
+use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
 use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
+use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host.add("temp_dir", |_| {
@@ -73,6 +75,34 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host.add("audio_following", move |_| {
         let f = audio.following();
         Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
+    });
+    // fake_battery({ on_battery, display, devices }) and fake_power({ logind, profile, profiles,
+    // degraded }): UPower and the power daemons as if they sent these; the first call of each puts
+    // its fake in place of D-Bus.
+    let battery = Rc::new(BatteryFake::default());
+    let faked = battery.clone();
+    let installed = std::cell::Cell::new(false);
+    add(host, weak, "fake_battery", move |b, args| {
+        faked.set(battery_snapshot(args.get(0)));
+        if !installed.replace(true) {
+            b.options.services.battery().use_backend(faked.clone());
+        }
+        Ok(Value::Null)
+    });
+    host.add("battery_following", move |_| Ok(battery.following().into()));
+    let power = Rc::new(PowerFake::default());
+    let faked = power.clone();
+    let installed = std::cell::Cell::new(false);
+    add(host, weak, "fake_power", move |b, args| {
+        faked.set(power_snapshot(args.get(0)));
+        if !installed.replace(true) {
+            b.options.services.power().use_backend(faked.clone());
+        }
+        Ok(Value::Null)
+    });
+    // power_requests(): the profiles asked for since the last call.
+    host.add("power_requests", move |_| {
+        Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
     });
     // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
