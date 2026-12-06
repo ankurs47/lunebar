@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::{Backend, Device, Follow, Port, Request, Snapshot, Stream, Target};
+use super::{Backend, Device, Follow, Plugged, Port, Request, Snapshot, Stream, Target};
 use crate::engine::Value;
 
 #[derive(Default)]
@@ -82,14 +82,17 @@ fn device_of(v: &Value) -> Device {
         available: p.get("available").as_bool().unwrap_or(true),
     };
     let id = string(v, "id").unwrap_or_default();
+    let name = string(v, "name").unwrap_or_else(|| id.clone());
     Device {
-        name: string(v, "name").unwrap_or_else(|| id.clone()),
+        short_name: string(v, "short_name").unwrap_or_else(|| name.clone()),
+        name,
         id,
         icon: string(v, "icon"),
         volume: v.get("volume").as_f64().unwrap_or(f64::NAN),
         muted: v.get("muted").as_bool().unwrap_or(false),
         ports: list(v.get("ports")).iter().map(port).collect(),
         port: string(v, "port"),
+        plugged: Plugged::Yes,
     }
 }
 

@@ -238,15 +238,16 @@ once and is retried every 2 s.
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | The audio server answers. Feed `devices`: Pulse has no bus name to watch, so knowing needs the connection |
-| `sink`, `source` | device or null | Default output and input |
+| `sink`, `source` | device or null | Default output and input if listed, else the first listed; null with none (a desktop with every mic jack empty) |
 | `volume`, `muted` | number, boolean | **w**. Shortcuts for the default sink |
 | `mic_volume`, `mic_muted` | number, boolean | **w**. Shortcuts for the default source |
-| `sinks`, `sources` | list of devices | Monitor sources left out; ordered by name |
+| `sinks`, `sources` | list of devices | Ordered by name. Monitor sources left out, and devices whose ports say nothing is plugged in; a port that can't tell (optical, a laptop's built-in mic) counts only on the server's default, which pipewire-pulse names even with every jack empty |
 | `streams` | list of streams | Apps playing, for a mixer |
 | `recordings` | list of streams | Apps recording, for a microphone-in-use indicator. Recordings of monitor sources (level meters, visualisers) left out |
 | `max_volume` | number | `services.audio.max_volume`, the highest level a write sets, for sliders and scrolling. No feed |
 
-Device: `id` (Pulse name), `name` (description), `icon`, `volume` (**w**; the loudest channel, as
+Device: `id` (Pulse name), `name` (description), `short_name` (the server's nickname, PipeWire's
+`node.nick`: "LG HDR 4K" where `name` is the whole controller and profile; else `name`), `icon`, `volume` (**w**; the loudest channel, as
 pavucontrol shows it; a write scales every channel, keeping the balance), `muted` (**w**),
 `default`, `ports` (list of `{ id, name, available }`), `port` (active port id, **w**).
 Stream: `id` (Pulse index, a number), `app` (application name), `app_id` (for `w.icon`: the

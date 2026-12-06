@@ -17,16 +17,29 @@ pub struct Port {
     pub available: bool,
 }
 
+/// Whether something is plugged into a device, as far as its ports tell. A device without ports
+/// (network, virtual) is `Yes`; an optical output or a laptop's built-in mic can't tell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Plugged {
+    #[default]
+    Yes,
+    Unknown,
+    No,
+}
+
 /// A sink or source; `id` is its Pulse name.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Device {
     pub id: String,
     pub name: String,
+    /// The server's nickname for it (PipeWire's `node.nick`), else `name`.
+    pub short_name: String,
     pub icon: Option<String>,
     pub volume: f64,
     pub muted: bool,
     pub ports: Vec<Port>,
     pub port: Option<String>,
+    pub plugged: Plugged,
 }
 
 /// An app's playback or recording stream; `id` is its Pulse index.
@@ -47,9 +60,10 @@ pub struct Stream {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     pub available: bool,
+    /// The default if it's listed, else the first listed.
     pub default_sink: Option<String>,
     pub default_source: Option<String>,
-    /// By name, then id; monitor sources left out.
+    /// By name, then id; monitor sources and unplugged devices left out.
     pub sinks: Vec<Device>,
     pub sources: Vec<Device>,
     /// In the order they appeared.

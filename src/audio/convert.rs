@@ -7,7 +7,7 @@ use libpulse_binding::def::PortAvailable;
 use libpulse_binding::proplist::{Proplist, properties};
 use libpulse_binding::volume::{ChannelVolumes, Volume};
 
-use super::{Device, Port, Stream};
+use super::{Device, Plugged, Port, Stream};
 
 /// A device or stream, with its channel volumes for setting its level later.
 pub struct Converted<T> {
@@ -17,16 +17,29 @@ pub struct Converted<T> {
 
 pub fn sink(info: &SinkInfo) -> Converted<Device> {
     let ports = info.ports.iter().map(sink_port).collect();
+    let plugged = plugged(info.ports.iter().map(|p| p.available));
     let port = info.active_port.as_ref().and_then(|p| text(&p.name));
     let device = device(&info.name, &info.description, &info.proplist, info.volume, info.mute);
-    Converted { item: Device { ports, port, ..device }, volumes: info.volume }
+    Converted { item: Device { ports, port, plugged, ..device }, volumes: info.volume }
 }
 
 pub fn source(info: &SourceInfo) -> Converted<Device> {
     let ports = info.ports.iter().map(source_port).collect();
+    let plugged = plugged(info.ports.iter().map(|p| p.available));
     let port = info.active_port.as_ref().and_then(|p| text(&p.name));
     let device = device(&info.name, &info.description, &info.proplist, info.volume, info.mute);
-    Converted { item: Device { ports, port, ..device }, volumes: info.volume }
+    Converted { item: Device { ports, port, plugged, ..device }, volumes: info.volume }
+}
+
+/// Plugged if a port says so (or there are none), unknown if one can't tell.
+fn plugged(ports: impl Iterator<Item = PortAvailable>) -> Plugged {
+    ports
+        .fold(None, |seen, available| match (seen, available) {
+            (Some(Plugged::Yes), _) | (_, PortAvailable::Yes) => Some(Plugged::Yes),
+            (Some(Plugged::Unknown), _) | (_, PortAvailable::Unknown) => Some(Plugged::Unknown),
+            _ => Some(Plugged::No),
+        })
+        .unwrap_or(Plugged::Yes)
 }
 
 pub fn sink_input(info: &SinkInputInfo) -> Converted<Stream> {
@@ -66,14 +79,20 @@ fn device(
     muted: bool,
 ) -> Device {
     let id = text(name).unwrap_or_default();
+    let name = text(description).unwrap_or_else(|| id.clone());
     Device {
-        name: text(description).unwrap_or_else(|| id.clone()),
+        short_name: props
+            .get_str("node.nick")
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| name.clone()),
+        name,
         id,
         icon: props.get_str(properties::DEVICE_ICON_NAME),
         volume: percent(&volumes),
         muted,
         ports: Vec::new(),
         port: None,
+        plugged: Plugged::Yes,
     }
 }
 
@@ -138,6 +157,15 @@ mod tests {
         v.get_mut()[0] = Volume(left);
         v.get_mut()[1] = Volume(right);
         v
+    }
+
+    #[test]
+    fn a_device_is_plugged_by_its_best_port() {
+        use PortAvailable::{No, Unknown, Yes};
+        assert_eq!(plugged([].into_iter()), Plugged::Yes, "no ports: network or virtual");
+        assert_eq!(plugged([No, Yes, Unknown].into_iter()), Plugged::Yes);
+        assert_eq!(plugged([No, Unknown].into_iter()), Plugged::Unknown);
+        assert_eq!(plugged([No, No, No].into_iter()), Plugged::No);
     }
 
     #[test]

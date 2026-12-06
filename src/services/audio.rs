@@ -342,6 +342,7 @@ fn device(d: &Device, default: bool) -> Value {
     Value::object([
         ("id", d.id.as_str().into()),
         ("name", d.name.as_str().into()),
+        ("short_name", d.short_name.as_str().into()),
         ("icon", optional(d.icon.as_deref())),
         ("volume", d.volume.into()),
         ("muted", d.muted.into()),

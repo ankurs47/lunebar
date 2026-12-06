@@ -55,6 +55,8 @@ import { wrap } from './service.js';
  * @typedef {object} AudioDevice a live item of `svc.audio.sinks` or `.sources`
  * @property {string} id the Pulse name
  * @property {Signal} name its description
+ * @property {Signal} [short_name] the server's nickname for it, else `name`; a custom `source`
+ *   may leave it out
  * @property {Signal} icon an icon name, or `null`
  * @property {Writable} volume percent; `NaN` when unknown
  * @property {Writable} muted

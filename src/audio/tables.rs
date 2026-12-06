@@ -3,7 +3,7 @@
 // sources (level meters, visualisers) are left out.
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Device, Snapshot, Stream};
+use super::{Device, Plugged, Snapshot, Stream};
 
 /// A stream and the index of the sink or source it's on.
 pub type Placed = (Stream, u32);
@@ -26,12 +26,14 @@ impl Tables {
             device: devices.get(at).map(|d| d.id.clone()),
             ..stream.clone()
         };
+        let sinks = listed(&self.sinks, &self.default_sink);
+        let sources = listed(&self.sources, &self.default_source);
         Snapshot {
             available,
-            default_sink: self.default_sink.clone(),
-            default_source: self.default_source.clone(),
-            sinks: by_name(&self.sinks),
-            sources: by_name(&self.sources),
+            default_sink: standing_in(&sinks, &self.default_sink),
+            default_source: standing_in(&sources, &self.default_source),
+            sinks,
+            sources,
             streams: self.streams.values().map(|s| placed(&self.sinks, s)).collect(),
             recordings: self
                 .recordings
@@ -41,6 +43,23 @@ impl Tables {
                 .collect(),
         }
     }
+}
+
+// Devices something is plugged into, and the default where it can't tell (a laptop's built-in mic).
+// The server's default alone doesn't count: pipewire-pulse names one with every jack empty.
+fn listed(devices: &BTreeMap<u32, Device>, default: &Option<String>) -> Vec<Device> {
+    let counts = |d: &Device| match d.plugged {
+        Plugged::Yes => true,
+        Plugged::Unknown => default.as_ref() == Some(&d.id),
+        Plugged::No => false,
+    };
+    by_name(devices).into_iter().filter(counts).collect()
+}
+
+/// The default if it's listed, else the first listed.
+fn standing_in(listed: &[Device], default: &Option<String>) -> Option<String> {
+    let is_listed = |id: &&String| listed.iter().any(|d| &d.id == *id);
+    default.as_ref().filter(is_listed).or(listed.first().map(|d| &d.id)).cloned()
 }
 
 fn by_name(devices: &BTreeMap<u32, Device>) -> Vec<Device> {
@@ -80,6 +99,46 @@ mod tests {
         assert_eq!(snapshot.streams[1].device, None, "a sink not heard of yet");
         assert_eq!(snapshot.recordings.len(), 1);
         assert_eq!(snapshot.recordings[0].device.as_deref(), Some("mic"));
+    }
+
+    fn plugged(id: &str, plugged: Plugged) -> Device {
+        Device { plugged, ..device(id) }
+    }
+
+    fn ids(devices: &[Device]) -> Vec<&str> {
+        devices.iter().map(|d| d.id.as_str()).collect()
+    }
+
+    #[test]
+    fn unplugged_devices_are_left_out_and_the_default_falls_back() {
+        let mut tables = Tables::default();
+        tables.sinks.insert(1, plugged("hdmi", Plugged::Yes));
+        tables.sinks.insert(2, plugged("optical", Plugged::Unknown));
+        tables.sinks.insert(3, device("network"));
+        tables.sources.insert(4, plugged("jacks", Plugged::No));
+        tables.default_sink = Some("hdmi".into());
+        // pipewire-pulse names a default source even when nothing is plugged into it.
+        tables.default_source = Some("jacks".into());
+        let snapshot = tables.snapshot(true);
+        assert_eq!(ids(&snapshot.sinks), ["hdmi", "network"]);
+        assert_eq!(snapshot.default_sink.as_deref(), Some("hdmi"));
+        assert!(snapshot.sources.is_empty());
+        assert_eq!(snapshot.default_source, None);
+    }
+
+    #[test]
+    fn a_default_that_cant_tell_counts_and_one_unplugged_gives_way() {
+        let mut tables = Tables::default();
+        tables.sources.insert(1, plugged("laptop_mic", Plugged::Unknown));
+        tables.sinks.insert(2, plugged("speakers", Plugged::No));
+        tables.sinks.insert(3, plugged("headset", Plugged::Yes));
+        tables.default_source = Some("laptop_mic".into());
+        tables.default_sink = Some("speakers".into());
+        let snapshot = tables.snapshot(true);
+        assert_eq!(ids(&snapshot.sources), ["laptop_mic"]);
+        assert_eq!(snapshot.default_source.as_deref(), Some("laptop_mic"));
+        assert_eq!(ids(&snapshot.sinks), ["headset"]);
+        assert_eq!(snapshot.default_sink.as_deref(), Some("headset"));
     }
 
     #[test]
