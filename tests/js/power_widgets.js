@@ -70,7 +70,7 @@ test('the battery: its percent, and its states as classes', async () => {
     );
 });
 
-test('format replaces the percent; hidden without a laptop battery', async () => {
+test('format replaces the percent; hidden with no battery at all', async () => {
     battery();
     await settle();
     const formatted = on_bar(
@@ -81,6 +81,26 @@ test('format replaces the percent; hidden without a laptop battery', async () =>
     host.fake_battery({ on_battery: false, display: null, devices: [] });
     await settle();
     assert_eq(widget().visible, false);
+});
+
+test('without a laptop battery: the lowest peripheral, unless peripherals: false', async () => {
+    const keyboard = { id: '/kbd', kind: 'keyboard', name: 'K', percent: 15, state: 'discharging' };
+    host.fake_battery({ on_battery: false, display: null, devices: [MOUSE, keyboard] });
+    await settle();
+    const widget = on_bar(w.battery({ name: 'd' }));
+    assert_eq([widget().visible, texts(widget())], [true, ['15%']]);
+    assert_eq(
+        [has(widget(), 'peripheral'), has(widget(), 'warning'), has(widget(), 'plugged')],
+        [true, true, false],
+    );
+    const laptop_only = on_bar(w.battery({ name: 'e', peripherals: false }));
+    assert_eq(laptop_only().visible, false);
+    host.fake_battery({ on_battery: false, display: null, devices: [{ ...MOUSE, state: 'full' }] });
+    await settle();
+    assert_eq([texts(widget()), has(widget(), 'plugged')], [['80%'], false]);
+    battery();
+    await settle();
+    assert_eq([texts(widget()), has(widget(), 'peripheral')], [['54%'], false], 'the laptop wins');
 });
 
 test('the dropdown: the charge, the profile picker and the other devices', async () => {

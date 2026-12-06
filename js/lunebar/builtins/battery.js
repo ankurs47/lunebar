@@ -1,5 +1,6 @@
 // `w.battery` (builtins.md): the laptop battery's icon and percent, its state as classes, and a
-// tooltip with the time left or to full. Hidden without a laptop battery. Its dropdown
+// tooltip with the time left or to full. Without a laptop battery it shows the peripheral with
+// the lowest charge (a desktop's mouse), and hides only when there is no battery at all. Its dropdown
 // (`bar.dropdowns.battery`) shows the charge large, the state, time and rate, the power profile
 // picker, and the other devices' batteries (mouse, keyboard, headset).
 import { icon } from '../icons/icon.js';
@@ -33,7 +34,7 @@ import { service_with } from './windows.js';
  *   the profile picker
  */
 
-/** `w.battery({ warning, critical, percent, format, source })`. */
+/** `w.battery({ warning, critical, percent, format, peripherals, source })`. */
 export const battery = builtin({
     type: 'battery',
     options: {
@@ -41,33 +42,97 @@ export const battery = builtin({
         critical: fixed(number),
         percent: fixed(boolean),
         format: fixed(callback),
+        peripherals: fixed(boolean),
         source: fixed(service_with('percent')),
     },
-    render({ warning = 20, critical = 10, percent = true, format, source }) {
+    render({ warning = 20, critical = 10, percent = true, format, peripherals = true, source }) {
         const b = /** @type {BatteryService} */ (source ?? svc.battery);
-        const level = () => /** @type {number} */ (b.percent.get());
-        const low = (/** @type {number} */ limit) => b.on_battery.get() && level() <= limit;
+        // Without a laptop battery, the peripheral with the lowest charge stands in for it.
+        const device = () => (b.available.get() || !peripherals ? null : lowest(others_of(b)));
+        const current = () => {
+            const d = device();
+            return d ? peripheral_charge(d) : charge(b);
+        };
+        const low = (/** @type {number} */ limit) => {
+            const c = current();
+            return c.on_battery && c.percent <= limit;
+        };
         const classes = {
-            charging: () => b.state.get() === 'charging',
-            full: () => b.state.get() === 'full',
-            plugged: () => !b.on_battery.get(),
+            charging: () => current().state === 'charging',
+            full: () => current().state === 'full',
+            plugged: () => !current().on_battery,
             warning: () => low(warning) && !low(critical),
             critical: () => low(critical),
+            peripheral: () => device() !== null,
         };
-        const shown = () => icon.battery(level(), { charging: b.state.get() === 'charging' });
-        const text = format ? () => String(format(charge(b))) : () => format_percent(level());
+        const shown = () => {
+            const d = device();
+            if (d) return device_icon(d);
+            return icon.battery(b.percent.get(), { charging: b.state.get() === 'charging' });
+        };
+        const text = () => (format ? String(format(current())) : format_percent(current().percent));
         const parts = [icon_widget(shown)];
         if (percent || format) parts.push(label(text, { class: 'percent', xalign: 0 }));
         return {
             child: row(parts, { class: classes }),
             props: {
-                visible: b.available,
-                tooltip: () => summary(charge(b)),
+                visible: () => b.available.get() || (peripherals && others_of(b).length > 0),
+                tooltip: () => (b.available.get() ? summary(charge(b)) : levels(others_of(b))),
                 dropdown: dropdown(() => battery_details({ source })),
             },
         };
     },
 });
+
+/**
+ * The batteries other than the laptop's: mouse, keyboard, headset, ...
+ *
+ * @param {BatteryService} b
+ * @returns {Battery[]}
+ */
+function others_of(b) {
+    return /** @type {Battery[]} */ (b.devices.get()).filter((d) => d.kind.get() !== 'battery');
+}
+
+/**
+ * The device with the lowest known charge, or the first when none is known; null for none.
+ *
+ * @param {Battery[]} devices
+ */
+export function lowest(devices) {
+    const known = devices.filter((d) => Number.isFinite(d.percent.get()));
+    const by_charge = (/** @type {Battery} */ a, /** @type {Battery} */ b) =>
+        a.percent.get() - b.percent.get();
+    return [...known].sort(by_charge)[0] ?? devices[0] ?? null;
+}
+
+/**
+ * A peripheral's values as a `Charge`: it runs on its battery unless charging (a wireless mouse
+ * reports "full" at 100% without being plugged in).
+ *
+ * @param {Battery} d
+ * @returns {Charge}
+ */
+function peripheral_charge(d) {
+    const state = d.state.get();
+    return {
+        percent: d.percent.get(),
+        state,
+        on_battery: state !== 'charging',
+        time_to_empty: Number.NaN,
+        time_to_full: Number.NaN,
+        rate: Number.NaN,
+    };
+}
+
+/**
+ * "Logitech G305 100% · MX Keys 35%".
+ *
+ * @param {Battery[]} devices
+ */
+function levels(devices) {
+    return devices.map((d) => `${device_name(d)} ${format_percent(d.percent.get())}`).join(' · ');
+}
 
 /**
  * The battery's current values; reading them subscribes the computation running now.
@@ -149,8 +214,7 @@ export function battery_details({ source, power } = {}) {
         const text = state_text(charge(b));
         return text.charAt(0).toUpperCase() + text.slice(1);
     };
-    const others = () =>
-        /** @type {Battery[]} */ (b.devices.get()).filter((d) => d.kind.get() !== 'battery');
+    const others = () => others_of(b);
     return column(
         [
             row(
@@ -204,20 +268,34 @@ const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
 });
 
 /**
+ * A device's kind's icon, or a battery for its charge where no kind fits.
+ *
+ * @param {Battery} d
+ */
+function device_icon(d) {
+    const name = KIND_ICONS[d.kind.get()];
+    return name ? icon[name] : icon.battery(d.percent.get());
+}
+
+/**
+ * Its model, or its kind in words.
+ *
+ * @param {Battery} d
+ */
+function device_name(d) {
+    return d.name.get() ?? String(d.kind.get()).replaceAll('_', ' ');
+}
+
+/**
  * A device's icon, its name and its percent.
  *
  * @param {Battery} d
  */
 function device_row(d) {
-    const kind_icon = () => {
-        const name = KIND_ICONS[d.kind.get()];
-        return name ? icon[name] : icon.battery(d.percent.get());
-    };
-    const name = () => d.name.get() ?? String(d.kind.get()).replaceAll('_', ' ');
     return row(
         [
-            icon_widget(kind_icon),
-            label(name, { class: 'name', xalign: 0, hexpand: true, max_chars: 30 }),
+            icon_widget(() => device_icon(d)),
+            label(() => device_name(d), { class: 'name', xalign: 0, hexpand: true, max_chars: 30 }),
             label(() => format_percent(d.percent.get()), { class: 'percent', xalign: 1 }),
         ],
         { class: { device: true, charging: () => d.state.get() === 'charging' } },
