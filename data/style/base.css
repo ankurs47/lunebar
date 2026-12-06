@@ -629,10 +629,6 @@ window.bar .network image.vpn_lock {
   --level: var(--info);
 }
 
-.wifi_networks {
-  border-spacing: 8px;
-}
-
 .network_section {
   border-spacing: 4px;
   padding: 10px 8px 8px;
@@ -728,6 +724,7 @@ window.bar .network image.vpn_lock {
 }
 
 .network_section .network .strength,
+.network_section .network .saved,
 .network_section .network .lock {
   color: var(--text-muted);
   font-size: smaller;

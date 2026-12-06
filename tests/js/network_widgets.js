@@ -126,7 +126,7 @@ test('an icon only by default; label: true adds the name, a format its own text'
     assert_eq(texts(on_bar(formatted)()), ['64%']);
 });
 
-test('the dropdown: header, connection, VPN, saved and other networks, settings', async () => {
+test('the dropdown: header, connection, VPN, networks (saved first), settings', async () => {
     send();
     await settle();
     const owner = new Owner(current_owner());
@@ -151,16 +151,23 @@ test('the dropdown: header, connection, VPN, saved and other networks, settings'
         '↑ 200 B/s',
     ]);
     assert_eq(section('vpns'), ['VPN', 'Work']);
-    // Saved first, the connected one on top; the others after, with a lock while secured.
-    assert_eq(section('saved'), ['Saved networks', 'Home', 'Connected', 'Office', '50%']);
-    assert_eq(section('others'), ['Other networks', 'Cafe', '80%']);
+    // One list: connected first, then saved (Office, though weaker than Cafe), then the rest.
+    assert_eq(section('wifi_networks'), [
+        'Networks',
+        'Home',
+        'Connected',
+        'Office',
+        '50%',
+        'Cafe',
+        '80%',
+    ]);
     const rows = with_class(tree(), 'network');
     assert_eq(
-        rows.map((r) => [has(r, 'active'), has(r, 'known')]),
+        rows.map((r) => [has(r, 'active'), has(r, 'known'), with_class(r, 'saved')[0].visible]),
         [
-            [true, true],
-            [false, true],
-            [false, false],
+            [true, true, true],
+            [false, true, true],
+            [false, false, false],
         ],
     );
     assert_eq(texts(with_class(tree(), 'editor')[0]), ['Network settings']);
@@ -181,10 +188,7 @@ test('the parts work on their own', async () => {
     const mount = new Mount({ output, bar: 'main', owner });
     const built = (/** @type {() => any} */ make) =>
         /** @type {Tree} */ (host.inspect(build(owner.run(make), mount).id));
-    assert_eq(texts(built(() => dropdowns.wifi_networks())).slice(0, 2), [
-        'Saved networks',
-        'Home',
-    ]);
+    assert_eq(texts(built(() => dropdowns.wifi_networks())).slice(0, 2), ['Networks', 'Home']);
     assert_eq(texts(built(() => dropdowns.vpn_profiles())), ['VPN', 'Work']);
     assert_eq(texts(built(() => dropdowns.network_connection()))[0], 'Connection');
     owner.dispose();

@@ -2,7 +2,7 @@
 // exported for a config's own panel: a header with the connection and the Wi-Fi switch;
 // `network_connection`, the addresses and the live rates (the rates feed runs while it shows);
 // `vpn_profiles`, a switch per VPN profile; `wifi_networks` (the networks feed scans while it
-// shows): "Saved networks", the connected one first, then "Other networks". A click joins a saved
+// shows): the networks in range, connected first, then saved (marked), then the rest. A click joins a saved
 // or open network, "Connecting…" while it does and the reason under the row when it fails; a new
 // secured network says to use the editor until text entries land (#70). Then the editor button.
 // Built per open.
@@ -180,8 +180,8 @@ export function vpn_profiles({ source } = {}) {
 }
 
 /**
- * The networks around while the radio is on: "Saved networks", the connected one first, then
- * "Other networks", each by strength. `bar.dropdowns.wifi_networks`.
+ * "Networks": those in range while the radio is on, the connected one first, then the saved
+ * ones, then the rest, each group by strength. `bar.dropdowns.wifi_networks`.
  *
  * @param {PartOptions} [options]
  */
@@ -190,26 +190,29 @@ export function wifi_networks({ source } = {}) {
     const joining = { busy: new State(null), errors: new State({}) };
     const radio = () => n.has_wifi.get() && n.wifi_enabled.get();
     // Read only while the radio is on, so the networks feed (and its scans) runs only then.
-    const networks = () => (radio() ? /** @type {WifiNetwork[]} */ (n.networks.get()) : []);
-    const saved = () => networks().filter((w) => w.known.get() || w.active.get());
-    const others = () => networks().filter((w) => !w.known.get() && !w.active.get());
+    const networks = () =>
+        radio() ? ordered(/** @type {WifiNetwork[]} */ (n.networks.get())) : [];
     const row_of = (/** @type {WifiNetwork} */ w) => network_row(w, joining);
-    return column(
-        [
-            label('Scanning…', {
-                class: 'empty',
-                visible: () => radio() && networks().length === 0,
-            }),
-            section('Saved networks', 'saved', () => saved().length > 0, [each(saved, row_of)]),
-            section('Other networks', 'others', () => others().length > 0, [each(others, row_of)]),
-        ],
-        { class: 'wifi_networks', visible: radio },
-    );
+    return section('Networks', 'wifi_networks', radio, [
+        label('Scanning…', { class: 'empty', visible: () => networks().length === 0 }),
+        each(networks, row_of),
+    ]);
 }
 
 /**
- * A network: its signal, its SSID over "Connected" or "Connecting…", a lock when it would need a
- * password, a tick when connected, else its strength; a click joins it.
+ * Connected first, then saved, then the rest; by strength within each.
+ *
+ * @param {WifiNetwork[]} networks
+ */
+export function ordered(networks) {
+    const rank = (/** @type {WifiNetwork} */ w) => (w.active.get() ? 0 : w.known.get() ? 1 : 2);
+    const strength = (/** @type {WifiNetwork} */ w) => w.strength.get() || 0;
+    return [...networks].sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a));
+}
+
+/**
+ * A network: its signal, its SSID over "Connected" or "Connecting…", a bookmark when saved, a lock
+ * when it would need a password, a tick when connected, else its strength; a click joins it.
  *
  * @param {WifiNetwork} w
  * @param {Joining} joining
@@ -230,6 +233,11 @@ function network_row(w, joining) {
             row([
                 icon_widget(() => icon.wifi(w.strength.get()), { class: 'signal' }),
                 names,
+                icon_widget(icon.saved, {
+                    class: 'saved',
+                    tooltip: 'Saved',
+                    visible: () => w.known.get(),
+                }),
                 icon_widget(icon.lock, {
                     class: 'lock',
                     tooltip: 'Needs a password',

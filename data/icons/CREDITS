@@ -70,6 +70,7 @@ power_performance mdi:rocket-launch
 power_saver mdi:leaf
 repeat mdi:repeat
 repeat_once mdi:repeat-once
+saved mdi:bookmark
 settings mdi:cog
 shuffle mdi:shuffle-variant
 skip_next mdi:skip-next
