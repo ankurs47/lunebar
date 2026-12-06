@@ -114,13 +114,13 @@ test('offline, Wi-Fi off, and hidden without NetworkManager', async () => {
     assert_eq(widget().visible, false);
 });
 
-test('an icon only by default; label: true adds the name, format replaces it', async () => {
+test('an icon only by default; label: true adds the name, a format its own text', async () => {
     send();
     await settle();
     assert_eq(texts(on_bar(w.network({ name: 'c' }))()), []);
+    // A format shows without `label: true`.
     const formatted = w.network({
         name: 'd',
-        label: true,
         format: (/** @type {{ strength: number }} */ l) => `${l.strength}%`,
     });
     assert_eq(texts(on_bar(formatted)()), ['64%']);

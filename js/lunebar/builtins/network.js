@@ -1,6 +1,6 @@
 // `w.network` (builtins.md): the connection on the bar as an icon: the Wi-Fi signal, the cable,
 // offline or Wi-Fi off, with a lock while a VPN is up; the name (SSID or profile) with `label:
-// true`, and in the tooltip. A click opens the details and the networks around
+// true` or a `format`, and in the tooltip. A click opens the details and the networks around
 // (network_details.js). Hidden while NetworkManager isn't running.
 import { icon } from '../icons/icon.js';
 import { plain } from '../service.js';
@@ -55,7 +55,8 @@ export const network = builtin({
             off,
         };
         const parts = [icon_widget(() => link_icon(link(), off()))];
-        if (labelled) parts.push(label(name, { class: 'name', max_chars }));
+        // A `format` asks for text, as `w.battery`'s does.
+        if (labelled || format) parts.push(label(name, { class: 'name', max_chars }));
         parts.push(icon_widget(icon.lock, { class: 'vpn_lock', visible: () => has_vpn(n) }));
         return {
             child: row(parts, { class: classes }),
