@@ -31,7 +31,7 @@ const BASE = {
 const send = (changes = {}) => host.fake_audio({ ...BASE, ...changes });
 
 send();
-const { w } = await import('lunebar');
+const { state, w } = await import('lunebar');
 const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
 const { mixer } = await import('lunebar:/lunebar/builtins/mixer.js');
 const { build, Mount } = await import('lunebar:/lunebar/widgets/mount.js');
@@ -52,10 +52,15 @@ function on_bar(widget) {
     return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
 }
 
-/** The mixer, built on its own as its dropdown builds it. */
-function opened() {
+/**
+ * The mixer, built on its own as its dropdown builds it.
+ *
+ * @param {import('lunebar:/lunebar/builtins/mixer.js').MixerOptions} [options]
+ */
+function opened(options) {
     const owner = new Owner(current_owner());
-    const widget = build(owner.run(mixer), new Mount({ output, bar: 'main', owner }));
+    const content = owner.run(() => mixer(options));
+    const widget = build(content, new Mount({ output, bar: 'main', owner }));
     return () => /** @type {Tree} */ (host.inspect(widget.id));
 }
 
@@ -121,21 +126,12 @@ test('hidden while the audio server does not answer', async () => {
     assert_eq(widget().visible, true);
 });
 
-test('the mixer: header, output with its ports, input, and the apps', async () => {
+test('the mixer: the output, and in its details the ports, input, and the apps', async () => {
     send();
     await settle();
     const view = opened();
     const shown = texts(view());
-    for (const t of [
-        'Sound',
-        'SPEAKERS',
-        'Output',
-        'Speaker',
-        'Headphones',
-        'Input',
-        'Firefox',
-        'Song',
-    ]) {
+    for (const t of ['SPEAKERS', 'Play on', 'Speaker', 'Headphones', 'Input', 'Firefox', 'Song']) {
         assert_eq(shown.includes(t), true, `'${t}' in ${JSON.stringify(shown)}`);
     }
     const ports = with_class(view(), 'port');
@@ -144,6 +140,43 @@ test('the mixer: header, output with its ports, input, and the apps', async () =
     send({ streams: [] });
     await settle();
     assert_eq(texts(view()).includes('Applications'), false);
+});
+
+test('the output row shows the short name, the details the full one', async () => {
+    send({ sinks: [dev('speakers', 40, { short_name: 'Desk', ports: PORTS })] });
+    await settle();
+    const view = opened();
+    const [output] = with_class(view(), 'output');
+    assert_eq(texts(output).includes('Desk'), true);
+    assert_eq(texts(output).includes('SPEAKERS'), false);
+    const [device] = with_class(view(), 'device');
+    assert_eq(texts(device), ['SPEAKERS']);
+});
+
+test('a custom source without short names shows the device name', () => {
+    const sink = {
+        id: 'out',
+        name: state('Custom out'),
+        volume: state(30),
+        muted: state(false),
+        default: state(true),
+        ports: state([]),
+        port: state(null),
+        make_default() {},
+    };
+    const source = {
+        sinks: state([sink]),
+        sources: state([]),
+        sink: state(sink),
+        source: state(null),
+        volume: state(30),
+        muted: state(false),
+        mic_volume: state(Number.NaN),
+        mic_muted: state(false),
+        streams: state([]),
+    };
+    const [row] = with_class(opened({ source })(), 'output');
+    assert_eq(texts(row).includes('Custom out'), true);
 });
 
 await run();

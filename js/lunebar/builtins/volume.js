@@ -108,7 +108,10 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
         `${what} ${muted.get() ? 'muted' : text()} · scroll to change · middle-click to ` +
         (muted.get() ? 'unmute' : 'mute');
     const highest = () => (max instanceof Signal ? max.peek() : max);
-    return row([icon_widget(shown), ...(percent ? [label(text, { class: 'percent' })] : [])], {
+    // Left-aligned in the width CSS keeps for "100%", so the widget and its open dropdown don't
+    // move as the number changes length.
+    const number = label(text, { class: 'percent', xalign: 0 });
+    return row([icon_widget(shown), ...(percent ? [number] : [])], {
         class: kind,
         tooltip,
         ...(visible ? { visible } : {}),
