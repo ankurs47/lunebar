@@ -91,11 +91,12 @@ test('the connection on the bar, its kind and states as classes', async () => {
         [has(widget(), 'wifi'), has(widget(), 'vpn'), has(widget(), 'limited')],
         [true, false, false],
     );
-    assert_eq(with_class(widget(), 'vpn_lock')[0].visible, false);
+    assert_eq(widget().children.length, 2, 'the icon and the name');
     send({ links: [WIFI, VPN], connectivity: 'portal' });
     await settle();
     assert_eq([has(widget(), 'vpn'), has(widget(), 'limited')], [true, true]);
-    assert_eq(with_class(widget(), 'vpn_lock')[0].visible, true);
+    // A VPN swaps the icon for one with the lock drawn in: nothing is added beside it.
+    assert_eq(widget().children.length, 2);
     send({ links: [{ ...WIFI, kind: 'ethernet', name: 'Wired' }] });
     await settle();
     assert_eq([texts(widget()), has(widget(), 'ethernet')], [['Wired'], true]);

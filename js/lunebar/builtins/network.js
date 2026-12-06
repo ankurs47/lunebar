@@ -54,10 +54,11 @@ export const network = builtin({
             limited: () => link() !== null && limited(n.connectivity.get()),
             off,
         };
-        const parts = [icon_widget(() => link_icon(link(), off()))];
+        // A VPN swaps in an icon with the lock drawn in, so the widget, and a dropdown open under
+        // it, keep their width as a VPN comes and goes.
+        const parts = [icon_widget(() => link_icon(link(), off(), has_vpn(n)))];
         // A `format` asks for text, as `w.battery`'s does.
         if (labelled || format) parts.push(label(name, { class: 'name', max_chars }));
-        parts.push(icon_widget(icon.lock, { class: 'vpn_lock', visible: () => has_vpn(n) }));
         return {
             child: row(parts, { class: classes }),
             props: {
@@ -97,14 +98,16 @@ function limited(connectivity) {
 }
 
 /**
- * The link's icon: the Wi-Fi signal, the cable, or offline / Wi-Fi off.
+ * The link's icon: the Wi-Fi signal, the cable, or offline / Wi-Fi off. With a VPN up, the signal
+ * with a lock drawn in, or on a cable (no such icon) the VPN's own.
  *
  * @param {NetworkLink | null} link
  * @param {boolean} off
+ * @param {boolean} [vpn]
  */
-export function link_icon(link, off) {
-    if (link?.kind.get() === 'wifi') return icon.wifi(link.strength.get());
-    if (link) return icon.ethernet;
+export function link_icon(link, off, vpn = false) {
+    if (link?.kind.get() === 'wifi') return icon.wifi(link.strength.get(), { lock: vpn });
+    if (link) return vpn ? icon.vpn : icon.ethernet;
     return off ? icon.wifi_off : icon.network_offline;
 }
 

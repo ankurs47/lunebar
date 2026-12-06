@@ -7,7 +7,7 @@
 // secured network says to use the editor until text entries land (#70). Then the editor button.
 // Built per open.
 import { icon } from '../icons/icon.js';
-import { State } from '../signal.js';
+import { Signal, State } from '../signal.js';
 import { spawn } from '../streams.js';
 import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
@@ -149,27 +149,56 @@ export function network_connection({ source } = {}) {
 }
 
 /**
- * "VPN": a switch per VPN profile, its failure under it; hidden without any.
- * `bar.dropdowns.vpn_profiles`.
+ * "VPN": a switch per VPN profile, its failure under it; hidden without any. One at a time by
+ * default: a VPN that comes up turns the others off, after it's up, so a failure keeps the one
+ * there was. `exclusive: false` lets several run. `bar.dropdowns.vpn_profiles`.
  *
- * @param {PartOptions} [options]
+ * @param {PartOptions & { exclusive?: boolean }} [options]
  */
-export function vpn_profiles({ source } = {}) {
+export function vpn_profiles({ source, exclusive = true } = {}) {
     const n = source ?? svc.network;
     const vpns = () =>
         /** @type {NetworkProfile[]} */ (n.connections.get()).filter((p) => p.kind.get() === 'vpn');
+    // What each VPN is on its way to, by id, while a switch's work runs: its switch shows that at
+    // once, with "Connecting…" or "Disconnecting…" under the name, instead of GTK's half-on look.
+    const going = new State(/** @type {Record<string, boolean>} */ ({}));
+    /** @type {Mark} */
+    const mark = (id, on) => {
+        const next = { ...going.peek() };
+        if (on === null) delete next[String(id)];
+        else next[String(id)] = on;
+        going.set(next);
+    };
     const vpn_row = (/** @type {NetworkProfile} */ p) => {
         const error = new State('');
-        /** @param {boolean} on */
-        const toggle = (on) => {
+        const to = () => /** @type {Record<string, boolean>} */ (going.get())[String(id_of(p))];
+        const status = () => (to() === undefined ? '' : to() ? 'Connecting…' : 'Disconnecting…');
+        // A generator, so each step resumes under the switch's owner (the switch runs it as a task
+        // and waits for it, going back if it failed); the reason shows below.
+        const toggle = function* (/** @type {boolean} */ on) {
             error.set('');
-            (on ? p.activate() : p.deactivate()).catch(unless_aborted((e) => error.set(reason(e))));
+            try {
+                yield* switch_vpn(n, p, on, exclusive, mark);
+            } catch (e) {
+                unless_aborted((x) => error.set(capitalised(reason(x))))(e);
+            }
         };
+        const names = column(
+            [
+                label(() => p.name.get(), { xalign: 0, max_chars: 30 }),
+                label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
+            ],
+            { hexpand: true, valign: 'center' },
+        );
         return column([
             row(
                 [
-                    label(() => p.name.get(), { xalign: 0, hexpand: true, max_chars: 30 }),
-                    toggle_switch(p.active, { valign: 'center', on_toggle: toggle }),
+                    names,
+                    spinner(() => status() !== '', { visible: () => status() !== '' }),
+                    toggle_switch(() => to() ?? p.active.get(), {
+                        valign: 'center',
+                        on_toggle: toggle,
+                    }),
                 ],
                 { class: 'vpn' },
             ),
@@ -177,6 +206,54 @@ export function vpn_profiles({ source } = {}) {
         ]);
     };
     return section('VPN', 'vpns', () => vpns().length > 0, [each(vpns, vpn_row)]);
+}
+
+/**
+ * Marks the VPN with `id` as on its way on or off, or (`null`) settled.
+ *
+ * @typedef {(id: unknown, on: boolean | null) => void} Mark
+ */
+
+/**
+ * An item's id; a custom source's plain item reaches a row with its id as a signal.
+ *
+ * @param {{ id: unknown }} x
+ */
+function id_of(x) {
+    return x.id instanceof Signal ? x.id.peek() : x.id;
+}
+
+/**
+ * Turns the VPN `p` on or off. With `exclusive`, a VPN that comes up turns the other active VPNs
+ * off once it's up, so a failure leaves the one there was. A generator: it waits more than once,
+ * so it runs as a task that keeps its owner (an `async` function would lose it).
+ *
+ * `mark` hears what each VPN is on its way to, and when it's settled (always, failure too).
+ *
+ * @param {NetworkService} n
+ * @param {NetworkProfile} p
+ * @param {boolean} on
+ * @param {boolean} exclusive
+ * @param {Mark} [mark]
+ * @returns {Generator<Promise<unknown>, void, unknown>}
+ */
+export function* switch_vpn(n, p, on, exclusive, mark = () => {}) {
+    try {
+        mark(id_of(p), on);
+        yield on ? p.activate() : p.deactivate();
+    } finally {
+        mark(id_of(p), null);
+    }
+    if (!on || !exclusive) return;
+    const others = /** @type {NetworkProfile[]} */ (n.connections.peek()).filter(
+        (o) => o.kind.peek() === 'vpn' && id_of(o) !== id_of(p) && o.active.peek(),
+    );
+    try {
+        for (const o of others) mark(id_of(o), false);
+        yield Promise.all(others.map((o) => o.deactivate()));
+    } finally {
+        for (const o of others) mark(id_of(o), null);
+    }
 }
 
 /**

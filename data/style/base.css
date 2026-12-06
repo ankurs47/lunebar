@@ -583,7 +583,7 @@ window.bar .power_profile.degraded image {
 }
 
 /* w.network: muted while offline or the radio's off; the icon yellow while the connection is
-   short of the internet; a small lock while a VPN is up. */
+   short of the internet. A VPN shows as the signal icon with a lock drawn in (`.vpn`). */
 
 window.bar .network {
   border-spacing: 6px;
@@ -598,18 +598,14 @@ window.bar .network.limited image {
   color: var(--warning);
 }
 
-/* As specific as `.limited image`, and after it, so the lock stays green when limited. */
-window.bar .network image.vpn_lock {
-  -gtk-icon-size: 12px;
-  color: var(--success);
-}
-
 /* The network dropdown: the connection and the switch on top, then a tile per part, as the
    mixer's. */
 
 .network_details {
   min-width: 300px;
   border-spacing: 8px;
+  /* The header's Wi-Fi switch takes the same colour as the parts below it. */
+  --level: var(--info);
 }
 
 .network_details .header {
@@ -624,8 +620,7 @@ window.bar .network image.vpn_lock {
 /* The parts (bar.dropdowns.network_connection, .vpn_profiles, .wifi_networks) are styled by their
    own classes, so they look the same in a config's own panel. */
 
-.network_section,
-.wifi_networks {
+.network_section {
   --level: var(--info);
 }
 
@@ -718,7 +713,8 @@ window.bar .network image.vpn_lock {
   color: var(--level);
 }
 
-.network_section .network .status {
+.network_section .network .status,
+.network_section .vpn .status {
   color: var(--level);
   font-size: smaller;
 }
@@ -827,16 +823,54 @@ graph > .reference {
   color: var(--text-muted);
 }
 
+/* `w.switch`: a pill with an inset knob, one shape in both states. Off, a muted track that shows on
+   any surface; on, the panel's colour (--level, else the accent) with a knob in the colour drawn on
+   it. GTK's on/off glyphs are hidden. */
 switch {
-  background: var(--surface-sunken);
+  min-width: 40px;
+  min-height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  box-shadow: none;
+  outline: none;
+  background: alpha(var(--text-muted), 0.35);
+  transition: background-color 150ms;
+}
+
+switch:hover {
+  background: alpha(var(--text-muted), 0.5);
 }
 
 switch:checked {
-  background: var(--accent);
+  background: var(--level, var(--accent));
+}
+
+switch:checked:hover {
+  background: alpha(var(--level, var(--accent)), 0.85);
+}
+
+switch:disabled {
+  opacity: 0.45;
+}
+
+switch image {
+  opacity: 0;
 }
 
 switch slider {
-  background: var(--text);
+  min-width: 16px;
+  min-height: 16px;
+  margin: 3px;
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 1px 2px alpha(black, 0.25);
+  background: var(--text-dim);
+  transition: background-color 150ms;
+}
+
+switch:checked slider {
+  background: var(--on-accent);
 }
 
 checkbutton check:checked,

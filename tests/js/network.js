@@ -32,12 +32,16 @@ const SNAPSHOT = {
 };
 
 host.fake_network(SNAPSHOT);
-const { effect, svc } = await import('lunebar');
+const { effect, icon, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 const { format_rate, reason } = await import('lunebar:/lunebar/builtins/network_details.js');
-const { summary } = await import('lunebar:/lunebar/builtins/network.js');
+const { link_icon, summary } = await import('lunebar:/lunebar/builtins/network.js');
+const { switch_vpn } = await import('lunebar:/lunebar/builtins/network_details.js');
+const { run_task } = await import('lunebar:/lunebar/task.js');
 host.service_configure('network', { linger: 0 });
 const n = svc.network;
+// Generators run as tasks of an owner, as a switch runs its on_toggle.
+const tasks = new Owner(current_owner());
 
 /** @param {() => unknown} fn */
 function reading(fn) {
@@ -142,6 +146,75 @@ test('the tooltip escapes names for markup', async () => {
     assert_eq(
         summary(n),
         'Wi-Fi · AT&#38;T &#60;5G&#62; · signal 64% · VPN R&#38;D · sign-in needed',
+    );
+});
+
+test('one VPN at a time: the others go off once the new one is up, not before', async () => {
+    const vpn = (/** @type {string} */ id, active = false) => ({
+        id,
+        name: id,
+        kind: 'vpn',
+        active,
+    });
+    host.fake_network({ ...SNAPSHOT, connections: [vpn('u-a', true), vpn('u-b'), vpn('u-c')] });
+    await settle();
+    host.network_requests();
+    const [a, b] = n.connections.peek();
+    /** @type {string[]} */
+    const marks = [];
+    const mark = (/** @type {unknown} */ id, /** @type {boolean | null} */ on) =>
+        marks.push(`${id}:${on === null ? 'done' : on ? 'on' : 'off'}`);
+    await run_task(switch_vpn(n, b, true, true, mark), tasks);
+    assert_eq(host.network_requests(), ['Activate("u-b")', 'DeactivateProfile("u-a")']);
+    // b shows as coming on, then a as going off once b is up; each settles after.
+    assert_eq(marks, ['u-b:on', 'u-b:done', 'u-a:off', 'u-a:done']);
+    assert_eq([a.active.peek(), b.active.peek()], [false, true]);
+    // Not exclusive: both stay.
+    await run_task(switch_vpn(n, a, true, false), tasks);
+    assert_eq(host.network_requests(), ['Activate("u-a")']);
+    assert_eq([a.active.peek(), b.active.peek()], [true, true]);
+});
+
+test('a VPN that fails to come up leaves the active one', async () => {
+    const vpn = (/** @type {string} */ id, active = false) => ({
+        id,
+        name: id,
+        kind: 'vpn',
+        active,
+    });
+    // The fake has no "u-gone" profile, so activating it fails as NetworkManager would.
+    host.fake_network({ ...SNAPSHOT, connections: [vpn('u-a', true)] });
+    await settle();
+    host.network_requests();
+    const [a] = n.connections.peek();
+    const gone = {
+        ...a,
+        id: 'u-gone',
+        activate: () => Promise.reject(new Error("network: activate: couldn't connect")),
+    };
+    /** @type {string[]} */
+    const marks = [];
+    const mark = (/** @type {unknown} */ id, /** @type {boolean | null} */ on) =>
+        marks.push(`${id}:${on === null ? 'done' : on ? 'on' : 'off'}`);
+    assert_eq(
+        await rejection(run_task(switch_vpn(n, gone, true, true, mark), tasks)),
+        "Error: network: activate: couldn't connect",
+    );
+    assert_eq([host.network_requests(), a.active.peek()], [[], true]);
+    assert_eq(marks, ['u-gone:on', 'u-gone:done'], 'settled after the failure; a untouched');
+});
+
+test('a VPN swaps in the icon with the lock drawn in', () => {
+    host.fake_network(SNAPSHOT);
+    const wifi = n.primary.peek();
+    assert_eq(link_icon(wifi, false, false), icon.wifi_strength_3);
+    assert_eq(link_icon(wifi, false, true), icon.wifi_strength_3_lock);
+    assert_eq(icon.wifi(5, { lock: true }), icon.wifi_strength_0_lock);
+    const cable = { kind: { get: () => 'ethernet' } };
+    assert_eq(
+        link_icon(/** @type {any} */ (cable), false, true),
+        icon.vpn,
+        'no cable-with-lock icon',
     );
 });
 

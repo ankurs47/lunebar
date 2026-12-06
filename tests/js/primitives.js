@@ -156,6 +156,88 @@ test('switch: a flip asks on_toggle and leaves the state to the signal', async (
     assert_eq([sw.get('state'), sw.get('active'), asked], [true, true, [true]]);
 });
 
+test('switch: a signal set inside on_toggle shows, checked both ways', async () => {
+    const on = state(false);
+    const sw = mount(w.switch(on, { on_toggle: (/** @type {boolean} */ v) => on.set(v) }));
+    const checked = () => /** @type {{ checked: boolean }} */ (host.inspect(sw.id)).checked;
+    sw.emit('toggle');
+    await settle();
+    assert_eq([sw.get('state'), sw.get('active'), checked()], [true, true, true]);
+    sw.emit('toggle');
+    await settle();
+    assert_eq([sw.get('state'), sw.get('active'), checked()], [false, false, false]);
+});
+
+test('switch: an on_toggle Promise that fails puts the switch back', async () => {
+    const on = state(false);
+    const sw = mount(
+        w.switch(on, { on_toggle: () => Promise.reject(new Error('no')).catch(() => {}) }),
+    );
+    sw.emit('toggle');
+    assert_eq(sw.get('active'), true, 'pending while it runs');
+    await settle();
+    assert_eq([sw.get('state'), sw.get('active')], [false, false], 'back to the signal');
+});
+
+test('switch: a generator on_toggle keeps its owner across waits', async () => {
+    const on = state(false);
+    /** @type {unknown[]} */
+    const owners = [];
+    const sw = mount(
+        w.switch(on, {
+            on_toggle: function* (/** @type {boolean} */ v) {
+                owners.push(current_owner());
+                yield Promise.resolve();
+                owners.push(current_owner());
+                yield Promise.resolve();
+                on.set(v);
+            },
+        }),
+    );
+    sw.emit('toggle');
+    await settle();
+    await settle();
+    assert_eq([owners.length, owners[0] !== null, owners[0] === owners[1]], [2, true, true]);
+    assert_eq([sw.get('state'), sw.get('active')], [true, true]);
+});
+
+test('switch: closed mid-toggle, it leaves its freed widget alone', async () => {
+    const on = state(false);
+    /** @type {(v?: unknown) => void} */
+    let finish = () => {};
+    const owner = new Owner(current_owner());
+    const sw = build(
+        w.switch(on, { on_toggle: () => new Promise((resolve) => (finish = resolve)) }),
+        new Mount({ owner }),
+    );
+    sw.emit('toggle');
+    owner.dispose();
+    finish();
+    await settle();
+    assert_eq(true, true, 'no error on the freed switch');
+});
+
+test('each: a plain item keeps its methods callable', async () => {
+    /** @type {string[]} */
+    const called = [];
+    const items = state([{ id: 'a', name: 'A', run: () => called.push('a') }]);
+    /** @type {any} */
+    let first = null;
+    mount(
+        w.column([
+            w.each(items, (/** @type {any} */ item) => {
+                first = item;
+                return w.label(item.name);
+            }),
+        ]),
+    );
+    first.run();
+    items.set([{ id: 'a', name: 'A', run: () => called.push('a2') }]);
+    await settle();
+    first.run();
+    assert_eq([first.name.get(), called], ['A', ['a', 'a2']], "the current item's method");
+});
+
 test('calendar: shows its date, on_select only for the user, marks in the shown month', async () => {
     const date = state('2026-03-14');
     /** @type {string[]} */

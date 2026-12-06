@@ -44,7 +44,8 @@ was taken.
   use only these names, which makes the vocabulary their exact set of icons; [builtins.md](builtins.md) lists the names each widget adds, and grows it with
   each widget.
 - **Levels** have helpers that pick the step: `bar.icon.battery(percent, { charging })`,
-  `bar.icon.volume(level, muted)`, `bar.icon.wifi(strength)`, `bar.icon.brightness(level)`. Each
+  `bar.icon.volume(level, muted)`, `bar.icon.wifi(strength, { lock })` (`lock`: the same bars with
+  a lock drawn in, for a VPN), `bar.icon.brightness(level)`. Each
   returns a reference, so `w.icon(() => bar.icon.volume(svc.audio.volume.get(), svc.audio.muted.get()))`
   works. Mapping a level to an icon is presentation, so it's here, not in the services.
 - **An unknown name is an error** with a suggestion (`bar.icon.cpuu: unknown icon (did you mean

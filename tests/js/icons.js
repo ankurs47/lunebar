@@ -131,6 +131,8 @@ test('level helpers pick the step', () => {
     assert_eq(name_of(icon.wifi(Number.NaN)), 'wifi_off');
     assert_eq(name_of(icon.wifi(0)), 'wifi_strength_0');
     assert_eq(name_of(icon.wifi(100)), 'wifi_strength_4');
+    assert_eq(name_of(icon.wifi(100, { lock: true })), 'wifi_strength_4_lock');
+    assert_eq(name_of(icon.wifi(Number.NaN, { lock: true })), 'wifi_off', 'no signal, no lock');
     assert_eq(name_of(icon.brightness(50)), 'brightness_medium');
     assert_eq(name_of(icon.brightness(Number.NaN)), 'brightness_medium');
     // Every name a helper hands out is embedded.

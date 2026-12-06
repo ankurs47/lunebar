@@ -454,7 +454,9 @@ looks like a custom service:
 
 `w.each` gives `row` what keeps it current: a live item as it is (its fields are already signals:
 `w.each(sinks, sink => w.label(sink.name))`), and a plain object as its fields, each a signal,
-then the item's signal (`w.each(notifs, n => w.label(n.title))`). `key` defaults to `'id'`.
+then the item's signal (`w.each(notifs, n => w.label(n.title))`). A field holding a function (a
+custom source's item method, `n.dismiss()`) stays a function, calling the current item's. `key`
+defaults to `'id'`.
 
 **Custom services** are made with `bar.service(name, setup)`:
 

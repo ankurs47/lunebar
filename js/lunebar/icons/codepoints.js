@@ -86,8 +86,13 @@ export const CODEPOINTS = Object.freeze({
     vpn: 0xf0582,
     wifi_off: 0xf05aa,
     wifi_strength_0: 0xf092f,
+    wifi_strength_0_lock: 0xf092c,
     wifi_strength_1: 0xf091f,
+    wifi_strength_1_lock: 0xf0921,
     wifi_strength_2: 0xf0922,
+    wifi_strength_2_lock: 0xf0924,
     wifi_strength_3: 0xf0925,
+    wifi_strength_3_lock: 0xf0927,
     wifi_strength_4: 0xf0928,
+    wifi_strength_4_lock: 0xf092a,
 });

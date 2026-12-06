@@ -61,7 +61,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "inspect", |b, args| Ok(inspect(&b.widget(args.u32(0)?)?)));
 }
 
-/// `{ type, classes, visible, text, cell, hexpand, children }` for `widget` and everything under
+/// `{ type, classes, visible, text, cell, hexpand, checked, children }` for `widget` and everything under
 /// it; `text` is a label's text, `cell` a grid child's `{ column, row, width }`, else null;
 /// `hexpand` whether it takes spare width, its own or from a child, as GTK computes it.
 fn inspect(widget: &gtk::Widget) -> Value {
@@ -80,6 +80,8 @@ fn inspect(widget: &gtk::Widget) -> Value {
         ("text", text.into()),
         ("cell", grid_cell(widget)),
         ("hexpand", widget.compute_expand(gtk::Orientation::Horizontal).into()),
+        // A switch's or toggle's :checked state, which CSS draws.
+        ("checked", widget.state_flags().contains(gtk::StateFlags::CHECKED).into()),
         ("children", Value::Array(children)),
     ])
 }
