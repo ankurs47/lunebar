@@ -1,13 +1,13 @@
-// `w.power_profile` (builtins.md): the CPU power profile as an icon and a short name. A click opens
-// the picker (`profile_segments`, also `bar.dropdowns.power_profiles`); scrolling steps toward
-// saver or performance and stops at the ends. Hidden without power-profiles-daemon.
+// `w.power_profile` (builtins.md): the CPU power profile as an icon and a short name. A click goes
+// to the next profile, round from performance to saver; scrolling steps toward saver or
+// performance and stops at the ends. No dropdown. Hidden without power-profiles-daemon. The
+// picker, `profile_segments`, is `bar.dropdowns.power_profiles` for a config's own panel.
 
 import { is_plain_object } from '../config.js';
 import { icon } from '../icons/icon.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
-import { dropdown } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
@@ -73,7 +73,7 @@ export const power_profile = builtin({
             props: {
                 visible: () => profile() !== null,
                 tooltip: () => tooltip(profile(), power.degraded.get()),
-                dropdown: dropdown(() => profile_segments({ source })),
+                on_click: () => choose(power, next(power.profiles.peek(), power.profile.peek())),
                 on_scroll: (/** @type {string} */ dir) =>
                     choose(power, stepped(power.profiles.peek(), power.profile.peek(), dir)),
             },
@@ -87,7 +87,7 @@ export const power_profile = builtin({
  */
 function tooltip(profile, degraded) {
     const held = degraded ? `, ${held_back(degraded).toLowerCase()}` : '';
-    return `Power profile: ${profile_title(profile ?? '')}${held} · scroll to step`;
+    return `Power profile: ${profile_title(profile ?? '')}${held} · click to cycle · scroll to step`;
 }
 
 /**
@@ -105,6 +105,17 @@ function held_back(degraded) {
  */
 function choose(power, profile) {
     if (profile !== null && profile !== power.profile.peek()) power.profile.set(profile);
+}
+
+/**
+ * The profile after `current`, round from the last to the first.
+ *
+ * @param {string[]} profiles saver to performance
+ * @param {string | null} current
+ */
+export function next(profiles, current) {
+    if (profiles.length === 0) return null;
+    return profiles[(profiles.indexOf(current ?? '') + 1) % profiles.length];
 }
 
 /**

@@ -137,7 +137,7 @@ test("peripherals' dropdown lists every device, the low ones tinted", async () =
     list.dispose();
 });
 
-test("the power profile's dropdown is the picker, bar.dropdowns.power_profiles", async () => {
+test('bar.dropdowns.power_profiles is the picker, for a panel', async () => {
     power({ profile: 'power-saver' });
     await settle();
     const picker = opened(() => dropdowns.power_profiles());

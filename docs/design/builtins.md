@@ -60,7 +60,7 @@ binary; the services they read are in [services.md](services.md), the primitives
 | [`w.bluetooth`](#wbluetooth) | Adapter and connected devices | `svc.bluetooth` | `bluetooth` | `BluetoothButton.qml`, `BluetoothDetails.qml` |
 | [`w.battery`](#wbattery) | The laptop's charge | `svc.battery` | none | `BatteryButton.qml` |
 | [`w.peripherals`](#wperipherals) | The devices' batteries (mouse, keyboard, headset) | `svc.battery.devices` | `peripherals` | (new) |
-| [`w.power_profile`](#wpower_profile) | CPU power profile | `svc.power.profile` | `power_profiles` | `PowerMode.qml` |
+| [`w.power_profile`](#wpower_profile) | CPU power profile | `svc.power.profile` | none (`bar.dropdowns.power_profiles` for panels) | `PowerMode.qml` |
 | [`w.media`](#wmedia) | What's playing | `svc.media.player` | `media` | `MusicButton.qml`, `MusicMenu.qml` |
 | [`w.system`](#wsystem) | CPU, memory, temperature | `svc.system` | `system` | `SystemButton.qml`, `SystemMenu.qml` |
 | [`w.brightness`](#wbrightness) | Display brightness | `svc.brightness` | `brightness` | `BrightnessButton.qml`, `BrightnessDetails.qml` |
@@ -258,7 +258,7 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 | Options | `warning`: `20`. `critical`: `10` (the reference's thresholds). `percent`: `true`. `format`: `charge => string`, given `{ percent, state, on_battery, time_to_empty, time_to_full, rate }`, in place of the percent. `source`: a service in place of `svc.battery` |
 | Classes | `.charging`, `.full`, `.plugged` (on AC, any state), `.warning` (at or below `warning`, above `critical`) and `.critical` (at or below `critical`), on battery only. Only the icon is tinted, as the reference does |
 | Actions | The tooltip: "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min", "· plugged in, not charging", "Battery full" |
-| Dropdown | None: the tooltip has the details; the devices are `w.peripherals`', the power profile `w.power_profile`'s |
+| Dropdown | None: the tooltip has the details. The devices are `w.peripherals`; the power profile is `w.power_profile` |
 | Needs | `svc.battery` available (a laptop battery) |
 | Icons | `bar.icon.battery(percent, { charging })`: `battery_10`…`battery_100` in tens, `battery_charging_10`…`battery_charging_100`, `battery_alert`, `battery_unknown` |
 
@@ -281,8 +281,8 @@ The reference's in-row password field is the one text entry in its dropdowns; it
 | Shows | The profile's icon and a short name (Saver, Bal, Perf), kept at one width by CSS (`min-width`) so switching doesn't move the bar |
 | Options | `label`: `true`. `names`: `{ 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' }`, merged over the defaults. `source`: a service in place of `svc.power` |
 | Classes | `.power-saver`, `.balanced`, `.performance`; `.degraded` while performance is held back (the reference's orange dot, drawn by CSS on the icon) |
-| Actions | Click: the dropdown. Scroll: toward saver or performance, stopping at the ends. The tooltip names the profile and the degradation reason |
-| Dropdown | `power_profiles` (`bar.dropdowns.power_profiles({ source })`): the profiles as segments, the current one lit, its tooltip the degradation reason; a click picks one. The same picker goes into quick settings or a config's own panel |
+| Actions | Click: the next profile, round from performance to saver. Scroll: toward saver or performance, stopping at the ends. The tooltip names the profile and the degradation reason |
+| Dropdown | None. The picker, the profiles as segments with the current one lit (a click picks one), is `bar.dropdowns.power_profiles({ source })` for quick settings or a config's own panel |
 | Needs | `svc.power.profile` not `null` (power-profiles-daemon running) |
 | Icons | `power_saver`, `power_balanced`, `power_performance` |
 

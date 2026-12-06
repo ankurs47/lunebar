@@ -25,7 +25,7 @@ const { effect, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 const { format_duration, summary } = await import('lunebar:/lunebar/builtins/battery.js');
 const { device_tooltip } = await import('lunebar:/lunebar/builtins/peripherals.js');
-const { stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
+const { next, stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
 host.service_configure('battery', { linger: 0 });
 host.service_configure('power', { linger: 0 });
 
@@ -134,7 +134,12 @@ test("a peripheral's tooltip escapes its model for markup", () => {
     assert_eq(device_tooltip(svc.battery.devices.peek()[0]), 'B&#38;O &#60;H9&#62; 40% · charging');
 });
 
-test('scrolling steps through the profiles and stops at the ends', () => {
+test('a click cycles round; scrolling stops at the ends', () => {
+    assert_eq(
+        [next(PROFILES, 'balanced'), next(PROFILES, 'performance')],
+        ['performance', 'power-saver'],
+    );
+    assert_eq(next([], null), null);
     assert_eq(
         [stepped(PROFILES, 'performance', 'up'), stepped(PROFILES, 'balanced', 'down')],
         ['performance', 'power-saver'],
