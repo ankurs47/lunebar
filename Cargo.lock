@@ -736,6 +736,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a9dfcf92104a9752d8dbac1879032a51873d7cebcf7e4cb2bdd0513e069440f"
 
 [[package]]
+name = "html-escape"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
+
+[[package]]
 name = "indexmap"
 version = "2.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -960,6 +966,7 @@ dependencies = [
  "glib-unix",
  "gtk4",
  "gtk4-layer-shell",
+ "html-escape",
  "jaq-core",
  "jaq-json",
  "jaq-std",

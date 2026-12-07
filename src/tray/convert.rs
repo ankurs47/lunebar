@@ -100,7 +100,7 @@ pub fn tooltip(v: &glib::Variant) -> Option<String> {
     }
 }
 
-/// `text` with its tags taken out (`<br>` as a line break) and the common entities decoded.
+/// `text` with its tags taken out (`<br>` as a line break) and its entities decoded.
 fn plain_text(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -117,12 +117,7 @@ fn plain_text(text: &str) -> String {
         rest = &rest[start + end + 1..];
     }
     out.push_str(rest);
-    out.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&#39;", "'")
-        .replace("&amp;", "&")
+    html_escape::decode_html_entities(&out).into_owned()
 }
 
 #[cfg(test)]
@@ -209,5 +204,11 @@ mod tests {
         assert_eq!(tip("<b>Tom&apos;s</b>", "").as_deref(), Some("Tom's"));
         let huge = vec![(i32::MAX, i32::MAX, vec![0u8; 4])];
         assert!(pixmaps(&huge.to_variant()).is_empty(), "no overflow");
+    }
+
+    #[test]
+    fn named_and_numeric_entities_are_decoded() {
+        assert_eq!(plain_text("a&nbsp;&mdash;&#8212;&#x2014;b"), "a\u{a0}———b");
+        assert_eq!(plain_text("&lt;br&gt; &amp;amp;"), "<br> &amp;", "decoded once, after tags");
     }
 }
