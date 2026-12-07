@@ -4,8 +4,10 @@ A dropdown is a popover anchored to a bar widget.
 
 ## Decisions
 
-- **`dropdown` is a prop on any widget, taking a function** that builds the content on each open,
-  under an owner disposed on close. Passing a widget is an error.
+- **`dropdown` is a prop on any widget, taking a blueprint or a function** that builds the content
+  on each open, under an owner disposed on close. A blueprint is built per open like any other;
+  the function is for state per open or `dd` (#175).
+- **A command handler closes the dropdown it's in** (`on_click: ['systemctl', 'suspend']`).
 - **One dropdown per widget, one open at a time** across all outputs.
 - **GtkPopover (xdg_popup with a grab) on every compositor,** Niri included (spike #5). No
   layer-shell overlays.

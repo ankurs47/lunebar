@@ -20,6 +20,10 @@ system. This page writes `bar.x` for the export `x`.
 - **Fine-grained signals** (alien-signals underneath): nothing is rebuilt or diffed.
 - **Code that waits more than once is a generator** (#90).
 - Durations are seconds: a number or a string with a unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
+- **A command is a plain array** wherever work is expected: `on_*` handlers spawn it, `bar.poll`
+  and `bar.follow` run it, an action's `run` spawns it (#175).
+- **Common shapes get a call:** behaviour widgets ([widgets.md](widgets.md#behaviour-widgets)),
+  `s.choose`/`s.toggle`, `bar.fields`, `bar.levels`, `bar.format`, named parsers (#175).
 
 ## Overview
 
@@ -87,6 +91,11 @@ const counter = ({ output }) => {
 | `await s.ready()` | A fresh value: at once if running, else starts the feed (5 s timeout) |
 | `bar.family(make, { linger })` | One shared signal per key, dropped when unread |
 | `bar.history(signal, n)` | Signal of the last `n` values |
+| `s.choose(a, b)` | `a` while a boolean signal is true, else `b` |
+| `s.toggle()` | Sets a writable boolean signal to its opposite |
+| `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row |
+| `bar.levels(s, { warning: 70, critical: 90 })` | Exclusive threshold classes for `class:`; the highest level reached wins |
+| `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one |
 
 Rules:
 
@@ -150,6 +159,7 @@ component.
 | API | What it does |
 | --- | --- |
 | `bar.poll(every, fn, { init, align })` | Signal of `fn()`'s latest result. `align: true` ticks on wall-clock multiples. `.refresh()`, `.error` |
+| `bar.poll(every, cmd, { init, parse, pick })` | The same over a command's stdout |
 | `await bar.sleep(s)` | Aborted with its owner |
 | `bar.after(s, fn)`, `bar.every(s, fn)` | Timers that stop with their owner; return a cancel function |
 
@@ -176,8 +186,12 @@ reconnects with backoff, pings, and closes with its owner. Members: `send(msg)` 
 | `await bar.exec(cmd, { stdin, env, cwd, timeout, check, pick })` | Runs to completion: `{ stdout, stderr, status }`. `cmd` is an array (no shell). Non-zero rejects unless `check: false`; timeout 10 s |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
+| `bar.follow(cmd, { framing, init, parse })` | Signal of a long-running child's latest message; runs only while read, restarts with backoff |
 | `bar.socket(path, { framing, on_open, on_message, on_close })` | Unix socket client, `'lines'` or `'json'`; `{ send, connected, close }`; reconnects |
 | `bar.watch.file(path, { format, pick })` | Signal of a file's contents (`'text'`, `'lines'`, `'json'`), re-read on save; `null` while missing |
+
+`parse` is `'json'`, `'lines'`, `'number'` or a function of the text; `bar.follow` is for state
+(the latest message wins), `bar.process` for events.
 
 Streams are callbacks, not signals, so no message is dropped in a flush. Rust reads and splits
 lines and hands JS each read's lines as one batch. Backoff doubles from 0.5 s to 30 s and resets

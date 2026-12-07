@@ -6,6 +6,8 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 ## Decisions
 
 - One form: `w.x(content, options)` ([api.md](api.md#widget-syntax)).
+- **Behaviour widgets** (`w.counter`, `w.meter`, `w.toggle`, `w.cycle`, `w.menu`, `w.actions`)
+  package the shapes most widgets share (#175).
 - Every prop except `name`, `id`, `dropdown` and `on_*` may be a signal or function.
 - State is expressed as classes; looks are CSS.
 - Inputs are controlled: sliders and switches show their signal, not their own state.
@@ -24,7 +26,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | `sensitive` | `false` greys out and ignores input |
 | `hexpand`, `vexpand`, `halign`, `valign` | GTK packing; sizes and spacing are CSS |
 | `span` | Columns taken in a `w.grid` |
-| `on_click`, `on_right_click`, `on_middle_click` | On any widget |
+| `on_click`, `on_right_click`, `on_middle_click` | On any widget; a command array is spawned (and closes the dropdown it's in) |
 | `on_scroll(dir)` | `up`, `down`, `left`, `right`; touchpad accumulated into steps |
 | `on_hover(inside)` | Pointer enters or leaves |
 | `dropdown` | A content function, `w.dropdown(fn, options)`, or `false` ([dropdowns.md](dropdowns.md)) |
@@ -59,6 +61,24 @@ Handlers may wait (generators or `async`).
 | `w.match` | none | `(value, { [v]: child }, fallback)` |
 
 Later: `w.entry` (#70), `w.canvas`, `w.select`, widget tooltips, virtualized lists.
+
+Children also take `bar.icon` references, which become `w.icon` the way strings become labels.
+
+## Behaviour widgets
+
+The shapes most bar widgets share, built from primitives in JS like the built-ins and taking the
+common props. Built-ins use them too (battery is a meter, power profile a cycle, urgent a counter).
+
+| Widget | Call | Behaviour |
+| --- | --- | --- |
+| `w.counter` | `(icon, count, { hide_zero })` | Icon and count; the count hides at 0, `.unread` while above; `hide_zero` hides the whole widget |
+| `w.meter` | `(icon, value, { label, levels, max, format, graph, progress })` | Icon and value (`format` default `'percent'`); `levels` (`{ warning: 70, critical: 90 }`) become exclusive classes; `graph: n` adds a history graph, `progress: true` a level bar; default tooltip |
+| `w.toggle` | `(active, { icons, label, on_toggle })` | `icons: [off, on]`, `.active`. A click calls `on_toggle(!active)`, default setting a writable `active`; a returned Promise is awaited, then it shows the signal again |
+| `w.cycle` | `(value, choices, { names, icons, on_change })` | Icon and name of `value`; a click picks the next choice (round), scrolling steps and stops at the ends. `on_change` defaults to setting a writable `value` |
+| `w.actions` | `(items)` | A column of `{ label, icon, detail, tooltip, run }` buttons; `items` may be a signal. A click runs `run` (a command or function) and closes the dropdown |
+| `w.menu` | `(icon, items, options)` | A button whose dropdown is `w.actions(items)` |
+
+`w.toggle` is a bar button; `w.switch` stays GTK's switch for dropdown rows.
 
 ## Notes
 
