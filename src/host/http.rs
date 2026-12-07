@@ -70,6 +70,14 @@ impl Http {
         &self.session
     }
 
+    /// Waits for the cache's background writes, so a test's next request sees the entry.
+    #[cfg(test)]
+    fn flush_cache(&self) {
+        if let Some(cache) = &self.cache {
+            cache.flush();
+        }
+    }
+
     /// Sends `request`, failing after its timeout; any status is a response.
     pub async fn send(self: Rc<Self>, request: Request) -> Result<Response, HostError> {
         let message = message(&request)?;
