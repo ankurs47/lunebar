@@ -82,7 +82,8 @@ newer QuickJS fork) touches one module:
 
 ## Spikes behind the decision
 
-The spikes were removed once the port landed (#137); git history keeps their code under `spikes/`.
+The spikes were removed once the port landed (#137); their code is at
+[`a95952e:spikes/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes).
 
 - **Rust + QuickJS-ng** (#133): a layer-shell bar with a clock, the load
   average and a click counter on every output, on a handle bridge and a small owner tree. Results:
@@ -100,7 +101,7 @@ Lunebar was first built in Vala with GJS (through #132). What that taught, and w
 - **GJS can't reload in process.** A fresh `GjsContext` can't import GTK a second time (GJS's GTK
   overrides register a GObject type, and types can't be unregistered), and re-importing the config
   in one context leaves anything the old generation created outside tracked APIs running. So a
-  config change restarted the process (`spikes/gjs/`, removed in #137).
+  config change restarted the process ([`spikes/gjs/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes/gjs), removed in #137).
 - **Weight.** GJS with mozjs is about 22 MB, often absent on minimal Hyprland and Niri systems.
 - **A GJS bug at the boundary** (details in `docs/research/notes.md`): a JS-implemented interface
   function returning `double` reached C as garbage. The handle bridge has no JS-implemented
