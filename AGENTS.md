@@ -17,7 +17,8 @@ CSS. MIT. Bar only (no lock screen, launcher, notification daemon, ...).
   logging → `diagnostics.md`; CLI and socket → `ipc.md`; icons → `icons.md`; why Rust/QuickJS-ng,
   the swappable engine → `language.md`.
 - Research: `docs/research/` (bar comparison, measurements, per-compositor protocols).
-- Reference implementation: `~/.config/quickshell` (the author's Quickshell bar). Read-only.
+- Reference implementation: `~/.config/quickshell` (the author's Quickshell bar). Read-only, and
+  only on the author's machine; elsewhere the design docs stand alone.
 
 ## Rules that cut across the code
 

@@ -1,5 +1,6 @@
 #!/bin/bash
 S=$(dirname "$0")
+: "${XDG_RUNTIME_DIR:?must be set: Sway puts its sockets there}"
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
 # The host session's compositor variables would pick its backend (#30); inside, only Sway's count.
 unset DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE

@@ -1,4 +1,7 @@
 #!/bin/bash
+# usage: protoscan.sh <dir>
+# Which Wayland protocols each bar binds, by searching its source with rg. <dir> holds a checkout
+# of each project below, named as listed (a `+` joins several checkouts into one column).
 cd "$1" || exit 1
 declare -A P=(
  [layer-shell]='zwlr_layer_shell|wlr-layer-shell|gtk_layer_|GtkLayerShell|Gtk4LayerShell|LayerShell\.|layershell|WlrLayershell'
