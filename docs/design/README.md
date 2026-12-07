@@ -1,91 +1,77 @@
-# Lunebar: design for a CSS-themed, scriptable Wayland bar
+# Lunebar design
 
-This folder is the source of truth for decisions; follow-ups live in GitHub issues.
+The source of truth for decisions; follow-ups live in GitHub issues. Each file opens with a
+**Decisions** list; read further only for the topic at hand (`rg -n '^##' <file>` lists sections).
 
 | File | Covers |
 | --- | --- |
-| [README.md](README.md) | Context, goals and non-goals, companion programs, requirements, the choice of stack |
-| [language.md](language.md) | The stack decision: Rust core, JavaScript (QuickJS-ng) config, a swappable engine; the alternatives |
-| [architecture.md](architecture.md) | Process and threading model, the script runtime, reload and errors, dependencies, capabilities, memory baseline, source layout, backend and service base classes, thread pool, tests per layer |
-| [config.md](config.md) | `init.js` and the config schema: bars and output matching, sections, groups and collapse, built-in widget options, splitting files, per-host overrides and `bar.merge`, validation and `lunebar check`, editor support |
-| [api.md](api.md) | The JS API: naming, widget syntax (blueprints, components), reactivity, polling, network, processes, D-Bus, secrets, and services in JS |
-| [services.md](services.md) | Services: conventions, sync and async methods, lazy start, missing services, each service's properties and methods, and custom services in JS |
-| [capabilities.md](capabilities.md) | Compositor capabilities (R11): the set and each backend's support, static probing, fallbacks per widget, blur, testing the degraded paths |
-| [widgets.md](widgets.md) | Widget primitives: common props, the catalogue, v1 or later |
-| [builtins.md](builtins.md) | The built-in widgets (R6): what each shows, options, state classes, actions, dropdown, needs, icons |
-| [dropdowns.md](dropdowns.md) | Dropdowns: declaring them, behaviour, sizing, sub-views, keyboard, IPC; popovers on every compositor |
-| [icons.md](icons.md) | Embedded icons and `bar.icon`, Nerd Font glyphs as an opt-in style, app icons, overrides and lookup order |
-| [ipc.md](ipc.md) | The CLI (`lunebar`, `check`, `init`, `msg`), the socket and its protocol, `bar.ipc.on`, single instance, restarts and signals, bar visibility |
-| [diagnostics.md](diagnostics.md) | Errors, logging and diagnostics: the log and its levels, `console` from JS, the `w.errors` widget, slow callbacks and the watchdog, `lunebar msg errors`/`stats`/`log`/`heap` |
-| [theming.md](theming.md) | GTK CSS: the theme and provider layers, the palette as custom properties, light and dark, classes and the node tree, the base stylesheet, GTK CSS's limits, and what belongs in the config versus CSS |
-| [plan.md](plan.md) | Effort, phases and milestones, CI, risks |
+| [architecture.md](architecture.md) | Process and threads, the JS engine and bridge, reload, dependencies, source layout, service base, tests |
+| [config.md](config.md) | `init.js`, bars and outputs, sections and collapse, per-host overrides, validation, editor support |
+| [api.md](api.md) | The JS API: widget syntax, reactivity, polling, network, processes, D-Bus, secrets, services in JS |
+| [services.md](services.md) | Service conventions, lifecycle and feeds, each built-in service, custom services |
+| [capabilities.md](capabilities.md) | Compositor capabilities: the set per backend, fallbacks, blur |
+| [widgets.md](widgets.md) | Widget primitives and common props |
+| [builtins.md](builtins.md) | The built-in widgets: options, classes, actions, dropdowns |
+| [dropdowns.md](dropdowns.md) | Declaring dropdowns, behaviour, sizing, keyboard, IPC, popovers |
+| [icons.md](icons.md) | The embedded icon set, `bar.icon`, Nerd Font glyphs, app icons |
+| [ipc.md](ipc.md) | The CLI, the socket protocol, `bar.ipc.on`, single instance, signals |
+| [diagnostics.md](diagnostics.md) | The log, `console`, the error widget, the watchdog, inspection commands |
+| [theming.md](theming.md) | GTK CSS layers, themes, palette tokens, light and dark, classes |
 
-## Context and goals
+## Goals
 
-Build a Wayland bar that combines a ready-made bar's standard widgets with a framework's freedom: CSS theming, rich dropdowns, and custom widgets whose code runs inside the bar. No existing project offers all of these. Ashell and Wayle have rich dropdowns but only subprocess-based custom modules and no CSS. Ironbar has CSS and popups but weak Niri support and script-driven data. Quickshell has everything except CSS and built-in standard widgets.
+A bar people install and configure, not a framework they program: standard widgets that work out
+of the box, custom widgets and data sources written in the config and run in-process, real CSS with
+hot reload. Hyprland first, then Niri, then Sway.
 
-**Goals**
+**Non-goals:** lock screen, idle, notification daemon, polkit agent, launcher, clipboard history and
+OSD (separate programs: hyprlock, hypridle, swaync, hyprpolkitagent, fuzzel, cliphist, swayosd); X11;
+window thumbnails (`caps.window_capture` keeps room for them); a settings app.
 
-- A bar people install and configure, not a framework they program from scratch
-- Standard widgets that work out of the box on Hyprland first, then Niri
-- Custom widgets and data sources written in the config, running in-process
-- Real CSS for styling, with hot reload
-
-**Non-goals**
-
-- Lock screen, idle management, notification daemon, polkit agent, launcher: separate programs
-- X11 support
-- Window thumbnails in v1. Deferred: they need capture protocols GTK doesn't bind, full-size buffers (about 14 MB per 2560×1440 window), and Niri has no window capture. The `window_capture` capability stays in R11 so they can be added later without an API change.
-- A visual settings app: configuration is files only (`init.js` and CSS)
-
-**Companion programs.** What the Quickshell config does today that Lunebar leaves to separate programs. Each works on Hyprland, Niri and Sway; matugen templates keep their colours in step with the bar.
-
-| Feature | Program | Notes |
-| --- | --- | --- |
-| Lock screen | hyprlock (or swaylock, gtklock) | ext-session-lock |
-| Idle dim, lock, screen-off | hypridle (or swayidle) | ext-idle-notify |
-| Polkit prompt | hyprpolkitagent (or polkit-gnome) |  |
-| Notifications: toasts and history | swaync (or mako) | Lunebar ships a bell widget for it (below) |
-| Clipboard history with filter | cliphist + fuzzel | data-control |
-| Launcher | fuzzel (or walker) |  |
-| Volume and brightness OSD | swayosd | Bound to the media keys in the compositor config; the bar never invokes it |
-
-Stays in Lunebar:
-
-- **Notification bell:** a shipped JS widget that reads swaync's state stream (`swaync-client --subscribe-waybar`: unread count, do-not-disturb) and opens swaync's panel on click.
-- **Screenshot and power menus:** example JS widgets that run `grim`/`slurp`, `niri msg` or `hyprctl` through `bar.process`.
-- **Volume and brightness from the bar:** levels are set directly (libpulse, logind, ddcutil) with no OSD, since the widget already shows the level. Keyboard changes made through swayosd show up through service events: libpulse events for volume; udev change events for the backlight with a 1–2 s poll as fallback; DDC/CI polled only while the brightness dropdown is open, otherwise about every 30 s (each read takes about 0.3 s).
+Stays in Lunebar: a notification bell over swaync's state stream, example power and screenshot
+menus, and setting volume and brightness directly (no OSD).
 
 ## Requirements
 
-The hardest requirement is in-process custom widgets: the config must contain real code, so the bar needs an embedded scripting language.
+| # | Requirement | Priority |
+| --- | --- | --- |
+| R1 | CSS theming: selectors, state classes, transitions, palette variables, hot reload | Must |
+| R2 | Dropdowns: anchored panels with sliders, toggles, live lists; close on outside click (text input later, #70) | Must |
+| R3 | Graphs, images, progress bars, animation | Must |
+| R4 | Custom widgets from the same primitives as built-ins | Must |
+| R5 | Timers, file watches, sockets, HTTP and D-Bus from config code, no subprocess per tick | Must |
+| R6 | Built-in standard widgets ([builtins.md](builtins.md)) | Must |
+| R7 | Hyprland (Must); Niri and Sway (Should); a generic backend over `ext-workspace` and `foreign-toplevel` | Must/Should |
+| R8 | One bar per output, per-output layouts, hotplug | Must |
+| R9 | Idle CPU under 1%; RAM within 60–150 MB | Should |
+| R10 | Fedora COPR, then distro packages | Should |
+| R11 | Per-compositor degradation through capabilities ([capabilities.md](capabilities.md)) | Must |
 
-| # | Requirement | What it means in practice | Priority |
-| --- | --- | --- | --- |
-| R1 | Rich CSS theming | Selectors, classes, states (`:hover`, `.alert`), transitions, palette variables, hot reload | Must |
-| R2 | Rich dropdowns and popovers | Anchored panels with sliders, toggles, live lists; close on outside click. Text input and keyboard navigation come later (#70) | Must |
-| R3 | Dynamic and graphic content | Sparklines, graphs, images (album art), progress bars, animations | Must |
-| R4 | Custom widgets | Defined in the config: bar view and dropdown, composed from the same primitives as built-ins | Must |
-| R5 | In-process polling and services | Timers, file watches, sockets, HTTP and D-Bus from config code, with no shell subprocess per tick | Must |
-| R6 | Built-in standard widgets | Workspaces, focused window, taskbar, tray, clock and calendar, audio, network, Bluetooth, battery, power profile, media, system stats, brightness (laptop backlight via logind, external monitors via DDC/CI), stay awake (idle inhibit), quick settings panel | Must |
-| R7 | Compositors | Hyprland at launch: it offers every protocol the design uses (blur included) and the richest IPC. Niri second, with the same popover dropdowns (verified in spike #5; see [dropdowns.md](dropdowns.md)). Sway third (popover dropdowns), through i3 IPC (modes, keyboard layout, window tree); generic fallback through `ext-workspace` and `foreign-toplevel` | Must (Hyprland); Should (Niri); Should (Sway) |
-| R8 | Multi-monitor | One bar per output, per-output layout overrides | Must |
-| R9 | Footprint | Idle CPU under 1%; RAM in the range of other GPU-rendered bars (roughly 60–150 MB) | Should |
-| R10 | Packaging | Fedora COPR first, then distro packages | Should |
-| R11 | Graceful degradation per compositor | Each backend (Hyprland, Niri, Sway, generic) reports what its compositor supports: workspaces, window list, window capture, blur, keyboard layout, modes. Widgets check these capabilities and fall back or hide a feature instead of failing: plain transparency without blur. Unknown compositors get the generic backend (ext-workspace, foreign-toplevel). Capabilities are visible to config code as `bar.caps`, so custom widgets can degrade the same way. The set is in [capabilities.md](capabilities.md). | Must |
+## Stack
 
-## Options considered
+**Decisions**
 
-**Decision: Rust + GTK4 (gtk4-rs), with configs and custom code in JavaScript run by QuickJS-ng, as a standalone product. Lunebar is not built on Quickshell**. The reasons and the measurements are in [language.md](language.md). Licence: MIT. MIT code may be reused with attribution, GPL code (Ashell) only read; LGPL libraries such as Astal can be linked. GTK4 is the only toolkit that meets R1 (real CSS) and R2 (native popovers) together.
+- Rust + GTK4 (gtk4-rs, gtk4-layer-shell); configs, custom widgets and custom services in
+  JavaScript run by QuickJS-ng through `rquickjs`. Built-in services are Rust; built-in widgets are
+  JS on the public API. Standalone: not built on Quickshell. MIT licence.
+- GTK4 is the only toolkit with both real CSS (R1) and native popovers (R2).
+- The engine sits behind one trait in `src/engine/` ([architecture.md](architecture.md#the-js-engine)).
 
-| Option | CSS (R1) | Popovers (R2) | In-process user code (R5) | Effort | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| Rust + GTK4 + QuickJS-ng | Yes, GTK CSS | Native `GtkPopover` | JavaScript via QuickJS-ng, bindings over a handle bridge | 6–9 months to parity | **Chosen** (see [language.md](language.md)) |
-| Build on Quickshell (QML) | No; theme tokens instead | First-class `PopupWindow` | QML/JS | Weeks; the author's config already has about 30 widgets | **Rejected: Lunebar is a standalone product, and Quickshell has no CSS** |
-| C++ / Qt from scratch | No | Yes | QML/JS | Highest | Rebuilds Quickshell without CSS |
-| Iced (like Ashell) | No | No native popovers | Would need an embedded scripting language anyway | High | Fails R1, R2 |
-| Web tech (Tauri/WebKitGTK) | Full web CSS | Yes | JavaScript | Medium | 150 MB+ RAM; awkward layer-shell and multi-monitor |
-| Python + GTK4 (like Ignis) | Yes | Yes | Python | Medium | Fine personally; weaker as a long-running product |
+**Why QuickJS-ng.** The author writes JS daily; the engine is about 2 MB and an idle bar 23 MiB PSS;
+a fresh runtime costs about 1 ms, so config edits rebuild it in process; one binary with GTK as the
+only runtime dependency; Rust's `Send` rules enforce "only the main thread touches what JS sees".
+A signal update reaching a label takes 3.7 µs and a host call about 110 ns
+(`docs/research/js-engine-benchmarks.md`).
 
-GTK CSS isn't web CSS: there's no flexbox or grid. Layout lives in the config; looks live in CSS
-(see [theming.md](theming.md)).
+**Costs accepted:** hand-written bindings (kept short by the bridge), the generator rule for code
+that waits ([api.md](api.md#generators)), re-entry queueing in the bridge, slow cold Rust builds.
+
+| Rejected | Why |
+| --- | --- |
+| Quickshell (QML) | No CSS; Lunebar is a standalone product |
+| V8 | 48 MB binary, prebuilt static library distros forbid |
+| JavaScriptCore | Most memory (37 MB engine); LGPL WebKitGTK |
+| Boa | Slower than QuickJS-ng everywhere, 13 MB binary |
+| Iced, Qt | No CSS (Iced: no native popovers either) |
+| Tauri / WebKitGTK | 150 MB+ RAM; awkward layer-shell |
+| TOML or other declarative configs | Cap flexibility; need a second language for logic |

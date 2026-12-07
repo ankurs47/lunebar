@@ -1,4 +1,4 @@
-// Plain values: all that crosses between Rust and JS (language.md, "Swappable engine").
+// Plain values: all that crosses between Rust and JS (architecture.md, "The JS engine").
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Default)]

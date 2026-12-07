@@ -1,4 +1,4 @@
-// QuickJS-ng through rquickjs: the only module that knows the engine (language.md, "Swappable
+// QuickJS-ng through rquickjs: the only module that knows the engine (architecture.md, "The JS
 // engine"). Host functions are installed as `__host.<name>`; the JS layer saves one `dispatch`
 // function, the only engine value Rust keeps.
 use std::cell::{Cell, RefCell};
