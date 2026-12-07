@@ -197,6 +197,8 @@ export function vpn_profiles({ source, exclusive = true } = {}) {
                     spinner(() => status() !== '', { visible: () => status() !== '' }),
                     toggle_switch(() => to() ?? p.active.get(), {
                         valign: 'center',
+                        // Not again until this one's change settles.
+                        sensitive: () => status() === '',
                         on_toggle: toggle,
                     }),
                 ],
