@@ -1,0 +1,89 @@
+// `bar.exec` (api.md, "Processes, sockets and files"): runs a command to completion and resolves
+// with its output. Built on the stream `bar.process` uses: stdout arrives as lines (a trailing
+// `\r` dropped, no final newline), stderr goes to the bar's log as a child's always has. Ends with
+// its owner, which kills the child.
+import { abortable } from './abortable.js';
+import { current_owner } from './owner.js';
+import { reduce } from './pick.js';
+import { HostStream } from './streams.js';
+import { seconds } from './time.js';
+import { is_command } from './widgets/props.js';
+
+const DEFAULT_TIMEOUT_S = 10;
+
+/**
+ * @typedef {object} ExecResult
+ * @property {string} stdout
+ * @property {number} status the exit status, or 128 + the signal that ended it
+ * @property {unknown} [picked] the `pick` program's result
+ */
+
+/** A command that exited with a status other than 0, under `check`. */
+export class ExecError extends Error {
+    /**
+     * @param {string[]} cmd
+     * @param {ExecResult} result
+     */
+    constructor(cmd, result) {
+        super(`exec ${cmd[0]}: exited with status ${result.status}`);
+        this.name = 'ExecError';
+        this.result = result;
+    }
+}
+
+/**
+ * `bar.exec(cmd, { env, timeout, check, pick })`: `{ stdout, status }`. A status other than 0
+ * rejects with an `ExecError` unless `check: false`; `pick` is a jq program run on stdout as JSON,
+ * its result in `picked`.
+ *
+ * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
+ * @param {{ env?: Record<string, string>, timeout?: number | string, check?: boolean,
+ *   pick?: string }} [opts]
+ * @returns {Promise<ExecResult>}
+ */
+export function exec(cmd, { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true, pick } = {}) {
+    if (!is_command(cmd)) throw new Error("bar.exec: the command as a list of strings, ['ls']");
+    const owner = current_owner();
+    const limit = seconds(timeout);
+    return abortable(() => run(cmd, env, limit, owner), owner).then(async (result) => {
+        if (check && result.status !== 0) throw new ExecError(cmd, result);
+        if (pick !== undefined) result.picked = await reduce(pick, result.stdout);
+        return result;
+    });
+}
+
+/**
+ * Runs `cmd` until it exits, killing it after `limit` seconds or when `owner` goes.
+ *
+ * @param {string[]} cmd
+ * @param {Record<string, string>} env
+ * @param {number} limit
+ * @param {import('./owner.js').Owner} owner
+ * @returns {Promise<ExecResult>}
+ */
+function run(cmd, env, limit, owner) {
+    return new Promise((resolve, reject) => {
+        const stream = HostStream.spawn(cmd, env);
+        /** @type {string[]} */
+        const batches = [];
+        const end = () => {
+            clearTimeout(timer);
+            stop_killing();
+        };
+        const timer = setTimeout(() => {
+            end();
+            stream.close();
+            reject(new Error(`exec ${cmd[0]}: timed out after ${limit} s`));
+        }, limit * 1000);
+        const stop_killing = owner.on_cleanup(() => {
+            clearTimeout(timer);
+            stream.close();
+        });
+        stream.on_lines = (text) => batches.push(text);
+        stream.on_ended = (error) => {
+            end();
+            if (error) reject(new Error(`exec ${cmd[0]}: ${error}`));
+            else resolve({ stdout: batches.join('\n'), status: stream.status });
+        };
+    });
+}

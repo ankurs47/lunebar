@@ -184,15 +184,16 @@ reconnects with backoff, pings, and closes with its owner. Members: `send(msg)` 
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { stdin, env, cwd, timeout, check, pick })` | Runs to completion: `{ stdout, stderr, status }`. `cmd` is an array (no shell). Non-zero rejects unless `check: false`; timeout 10 s |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects with `ExecError` unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
-| `bar.follow(cmd, { framing, init, parse })` | Signal of a long-running child's latest message; runs only while read, restarts with backoff |
+| `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |
 | `bar.socket(path, { framing, on_open, on_message, on_close })` | Unix socket client, `'lines'` or `'json'`; `{ send, connected, close }`; reconnects |
 | `bar.watch.file(path, { format, pick })` | Signal of a file's contents (`'text'`, `'lines'`, `'json'`), re-read on save; `null` while missing |
 
-`parse` is `'json'`, `'lines'`, `'number'` or a function of the text; `bar.follow` is for state
-(the latest message wins), `bar.process` for events.
+`parse` is `'text'` (the default), `'json'`, `'lines'` (non-empty ones), `'number'` or a function
+of the text; a poll takes `parse` or `pick`, not both. A line `bar.follow` can't parse is logged
+and skipped. `bar.follow` is for state (the latest message wins), `bar.process` for events.
 
 Streams are callbacks, not signals, so no message is dropped in a flush. Rust reads and splits
 lines and hands JS each read's lines as one batch. Backoff doubles from 0.5 s to 30 s and resets
