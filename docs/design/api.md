@@ -190,7 +190,7 @@ it, the code no longer knows which run it belongs to, so calls it makes aren't a
 and a cancelled run keeps going to its end (its result is dropped, but its side effects happen).
 JavaScript has no async context: the engine resumes an `async` function itself, with no Lunebar code
 in between to set the owner. QuickJS-ng's promise hooks don't help: in 0.18 they don't fire around
-`await` continuations or `.then` callbacks (the Rust spike, #133). In GJS 1.90, under the first
+`await` continuations or `.then` callbacks. In GJS 1.90, under the first
 stack, restoring the owner from Lunebar's own Promises failed
 both ways it was tried: a Promise subclass that sets the owner in `then()` loses it (the awaiting
 code resumes in a later job, after `then()` has returned), and a thenable that sets it and leaves it

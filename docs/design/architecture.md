@@ -164,9 +164,8 @@ and dropdowns read these capabilities rather than the compositor's name, so a ne
 needs a backend, never changes to widgets. A missing capability is logged once at startup, never
 as a repeated error. The set, per-backend table and fallbacks are in [capabilities.md](capabilities.md).
 
-**Memory baseline.** The ported bar takes 23 MiB PSS idle in headless Sway (`tests/perf/budget.sh`,
-cairo renderer), against 51 MiB for the Vala + GJS bar; the spike measured 35 vs 55 MB with
-GTK's default renderer (#133). QuickJS-ng itself is about 2 MB, so GTK
+**Memory baseline.** The bar takes 23 MiB PSS idle in headless Sway (`tests/perf/budget.sh`,
+cairo renderer). QuickJS-ng itself is about 2 MB, so GTK
 is the floor (a one-clock gtk4-layer-shell bar is 25 MB in C). GTK's default Vulkan renderer is used;
 `GSK_RENDERER=cairo` cuts the GTK baseline to 16 MB. Everything sits well inside R9's 60–150 MB.
 Headless figures run low (the Quickshell config: 135 MB headless, 166 MB live on Niri), so

@@ -11,7 +11,7 @@ ones. This replaces the first stack, Vala + GJS ([below](#the-first-stack-vala--
   how quickly they can build and fix it and how pleasant the config is to write. The author writes
   JavaScript daily, and the config stays JavaScript whatever the core is written in.
 - **Memory.** An idle bar takes 35 MB PSS against 55 MB for the Vala + GJS bar, measured like for
-  like in headless Sway (the Rust spike, #133). QuickJS-ng itself is about 2 MB; GTK is
+  like in headless Sway. QuickJS-ng itself is about 2 MB; GTK is
   now the floor.
 - **In-process reload.** A fresh runtime costs about 1.1 ms to build, load and tear down, and
   memory levels off over hundreds of rebuilds. So a config change rebuilds the runtime instead of
@@ -82,7 +82,7 @@ newer QuickJS fork) touches one module:
 
 ## Spikes behind the decision
 
-- **Rust + QuickJS-ng** (#133): a layer-shell bar with a clock, the load
+- **Rust + QuickJS-ng**: a layer-shell bar with a clock, the load
   average and a click counter on every output, on a handle bridge and a small owner tree. Results:
   35 vs 55 MB PSS; a signal reaching a label through an effect; re-entry handled by the queue;
   disposing an owner frees every handle on both sides; blocking work on a pool resolving a Promise;
