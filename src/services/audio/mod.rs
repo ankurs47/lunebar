@@ -2,6 +2,9 @@
 // writable fields through a coalescing setter, and default devices and stream moves as methods.
 // The `devices` feed keeps the backend connected; `streams` adds the apps' streams. Pulse has no
 // bus name to watch, so `available` belongs to `devices` too.
+mod values;
+mod writes;
+
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -10,8 +13,10 @@ use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::Setter;
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
-use crate::audio::{Backend, Device, Follow, Request, Snapshot, Stream, Target};
+use crate::audio::{Backend, Follow, Request, Snapshot, Target};
 use crate::engine::{HostError, Value};
+use values::values;
+use writes::{Part, checked, current, expected, stream_target, write_target};
 
 static TABLE: Table = Table {
     fields: &[
@@ -53,14 +58,6 @@ static TABLE: Table = Table {
 };
 
 const DEFAULT_MAX_VOLUME: f64 = 100.0;
-
-/// What a write changes on its target.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Part {
-    Volume,
-    Muted,
-    Port,
-}
 
 type Key = (Target, Part);
 
@@ -217,163 +214,11 @@ fn log_failure(ok: bool) {
     }
 }
 
-// What a write to `field` of the item `id` in `list` (or of the service itself) changes.
-fn write_target(
-    s: &Snapshot,
-    list: Option<&str>,
-    id: &Value,
-    field: &str,
-) -> Result<(Target, Part), HostError> {
-    let unknown = || HostError::invalid(format!("audio: {field} isn't writable"));
-    let default = |device: &Option<String>, what: &str| {
-        device.clone().ok_or_else(|| HostError::invalid(format!("audio: no default {what}")))
-    };
-    let device_id = || id.as_str().map(str::to_owned).ok_or_else(unknown);
-    let target = match list {
-        None if field.starts_with("mic_") => Target::Source(default(&s.default_source, "source")?),
-        None => Target::Sink(default(&s.default_sink, "sink")?),
-        Some("sinks") => Target::Sink(device_id()?),
-        Some("sources") => Target::Source(device_id()?),
-        Some(list @ ("streams" | "recordings")) => {
-            stream_target(list == "streams", Some(id), field)?
-        }
-        Some(_) => return Err(unknown()),
-    };
-    let part = match field.trim_start_matches("mic_") {
-        "volume" => Part::Volume,
-        "muted" => Part::Muted,
-        "port" if list.is_some() && matches!(target, Target::Sink(_) | Target::Source(_)) => {
-            Part::Port
-        }
-        _ => return Err(unknown()),
-    };
-    Ok((target, part))
-}
-
-fn stream_target(playback: bool, id: Option<&Value>, what: &str) -> Result<Target, HostError> {
-    let index = id.and_then(Value::as_i64).and_then(|i| u32::try_from(i).ok());
-    let index = index.ok_or_else(|| HostError::invalid(format!("audio: {what}: a stream id")))?;
-    Ok(if playback { Target::Stream(index) } else { Target::Recording(index) })
-}
-
-// The value to send, or None when it's the wrong type. Levels are clamped and always floats, so
-// they compare equal to the published ones.
-fn checked(part: Part, value: &Value, max_volume: f64) -> Option<Value> {
-    match part {
-        Part::Volume => {
-            value.as_f64().filter(|v| !v.is_nan()).map(|v| v.clamp(0.0, max_volume).into())
-        }
-        Part::Muted => value.as_bool().map(Value::from),
-        Part::Port => value.as_str().map(Value::from),
-    }
-}
-
-fn expected(part: Part) -> &'static str {
-    match part {
-        Part::Volume => "a level from 0 to 100",
-        Part::Muted => "true or false",
-        Part::Port => "a port id",
-    }
-}
-
-fn current(s: &Snapshot, target: &Target, part: Part) -> Value {
-    let device = |list: &[Device], id: &str| list.iter().find(|d| d.id == id).cloned();
-    let stream = |list: &[Stream], id: u32| list.iter().find(|st| st.id == id).cloned();
-    let (volume, muted, port) = match target {
-        Target::Sink(id) => from_device(device(&s.sinks, id)),
-        Target::Source(id) => from_device(device(&s.sources, id)),
-        Target::Stream(id) => from_stream(stream(&s.streams, *id)),
-        Target::Recording(id) => from_stream(stream(&s.recordings, *id)),
-    };
-    match part {
-        Part::Volume => volume,
-        Part::Muted => muted,
-        Part::Port => port,
-    }
-}
-
-fn from_device(d: Option<Device>) -> (Value, Value, Value) {
-    d.map_or((Value::Null, Value::Null, Value::Null), |d| {
-        (d.volume.into(), d.muted.into(), optional(d.port.as_deref()))
-    })
-}
-
-fn from_stream(st: Option<Stream>) -> (Value, Value, Value) {
-    st.map_or((Value::Null, Value::Null, Value::Null), |st| {
-        (st.volume.into(), st.muted.into(), Value::Null)
-    })
-}
-
-// The fields' values in the table's order.
-fn values(s: &Snapshot, max_volume: f64) -> Vec<Value> {
-    let find = |list: &[Device], id: &Option<String>| {
-        id.as_ref().and_then(|id| list.iter().find(|d| &d.id == id)).cloned()
-    };
-    let (sink, source) = (find(&s.sinks, &s.default_sink), find(&s.sources, &s.default_source));
-    let level = |d: &Option<Device>| d.as_ref().map_or(f64::NAN, |d| d.volume);
-    let muted = |d: &Option<Device>| d.as_ref().is_some_and(|d| d.muted);
-    let id = |d: &Option<Device>| optional(d.as_ref().map(|d| d.id.as_str()));
-    let devices = |list: &[Device], default: &Option<Device>| {
-        let is_default = |d: &Device| default.as_ref().is_some_and(|x| x.id == d.id);
-        Value::Array(list.iter().map(|d| device(d, is_default(d))).collect())
-    };
-    vec![
-        s.available.into(),
-        devices(&s.sinks, &sink),
-        devices(&s.sources, &source),
-        id(&sink),
-        id(&source),
-        level(&sink).into(),
-        muted(&sink).into(),
-        level(&source).into(),
-        muted(&source).into(),
-        Value::Array(s.streams.iter().map(stream).collect()),
-        Value::Array(s.recordings.iter().map(stream).collect()),
-        max_volume.into(),
-    ]
-}
-
-fn device(d: &Device, default: bool) -> Value {
-    let port = |p: &crate::audio::Port| {
-        Value::object([
-            ("id", p.id.as_str().into()),
-            ("name", p.name.as_str().into()),
-            ("available", p.available.into()),
-        ])
-    };
-    Value::object([
-        ("id", d.id.as_str().into()),
-        ("name", d.name.as_str().into()),
-        ("short_name", d.short_name.as_str().into()),
-        ("icon", optional(d.icon.as_deref())),
-        ("volume", d.volume.into()),
-        ("muted", d.muted.into()),
-        ("default", default.into()),
-        ("ports", Value::Array(d.ports.iter().map(port).collect())),
-        ("port", optional(d.port.as_deref())),
-    ])
-}
-
-fn stream(st: &Stream) -> Value {
-    Value::object([
-        ("id", st.id.into()),
-        ("app", optional(st.app.as_deref())),
-        ("app_id", optional(st.app_id.as_deref())),
-        ("title", optional(st.title.as_deref())),
-        ("volume", st.volume.into()),
-        ("muted", st.muted.into()),
-        ("device", optional(st.device.as_deref())),
-    ])
-}
-
-fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::audio::fake::Fake;
+    use crate::audio::{Device, Stream};
     use crate::testing::on_main_context;
 
     fn dev(id: &str, volume: f64) -> Device {
