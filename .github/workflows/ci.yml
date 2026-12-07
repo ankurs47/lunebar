@@ -77,10 +77,11 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: pip install pre-commit
-      # The push guard only applies locally.
+      # The push guard only applies locally; gitleaks sees only staged changes, so the secrets job
+      # scans instead.
       - run: pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP: no-push-to-main
+          SKIP: no-push-to-main,gitleaks
 
   # The pre-commit hook only sees staged changes, so a leak committed with --no-verify is caught here.
   secrets:
@@ -133,7 +134,7 @@ jobs:
   ok:
     name: CI ok
     if: always()
-    needs: [build, sanitizers, lint, smoke]
+    needs: [build, sanitizers, lint, secrets, smoke]
     runs-on: ubuntu-26.04
     steps:
       - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" = false ]'

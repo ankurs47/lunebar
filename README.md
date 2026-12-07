@@ -77,7 +77,7 @@ are tested against fakes and a private session bus.
 
 Build and test with `cargo build && cargo test`; `cargo clippy --all-targets -- -D warnings` is the
 lint CI runs. The hooks run rustfmt, tsc over the JS layer's JSDoc types, Biome (JS and JSON),
-shellcheck and typos, and refuse pushes to `main`. Work on a branch and open a pull request;
+shellcheck, typos and gitleaks (secrets), and refuse pushes to `main`. Work on a branch and open a pull request;
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow, labels and milestones.
 
 ## Repository layout
