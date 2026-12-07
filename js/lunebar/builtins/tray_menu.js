@@ -102,14 +102,24 @@ export function tray_menu(item, dd) {
             `${parent}/${e.id}/${e.separator}/${e.toggle ?? ''}/${e.submenu}`;
         return (page?.entries ?? []).map((e) => ({ ...e, key: key(e) }));
     });
-    const entry = (/** @type {unknown} */ _, /** @type {Signal} */ e) => entry_row(e, pages);
+    // Without a mark or an icon on any entry, the labels needn't leave room for one.
+    const plain = new Derive(() =>
+        /** @type {Entry[]} */ (rows.get()).every((e) => e.toggle === null && e.icon === null),
+    );
+    const entry = (/** @type {unknown} */ _, /** @type {Signal} */ e) =>
+        entry_row(e, pages, () => !plain.get());
     const status = () => status_of(/** @type {Page | null} */ (pages.top.get()));
     return column(
         [
             header(item, pages.top),
-            show(() => pages.stack.get().length > 1, back_row(pages)),
-            label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
-            column([each(rows, entry, { key: 'key' })], { class: 'entries' }),
+            column(
+                [
+                    show(() => pages.stack.get().length > 1, back_row(pages)),
+                    label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
+                    column([each(rows, entry, { key: 'key' })], { class: 'entries' }),
+                ],
+                { class: 'tray_section' },
+            ),
         ],
         { class: 'tray_menu' },
     );
@@ -127,21 +137,28 @@ function status_of(page) {
 }
 
 /**
- * The app's icon and title, and the open submenu's name.
+ * The app's icon and title, and the open submenu's name under them.
  *
  * @param {TrayItem} item
  * @param {Signal} top
  */
 function header(item, top) {
     const title = () => item.title.get() ?? item.id;
-    const subtitle = () => /** @type {Page | null} */ (top.get())?.entry?.label ?? 'Tray';
+    const submenu = () => /** @type {Page | null} */ (top.get())?.entry?.label ?? '';
     return row(
         [
             icon_widget(() => item.icon.get() ?? icon.app_generic, { class: 'app_icon' }),
-            column([
-                label(title, { class: 'title', xalign: 0, max_chars: 40 }),
-                label(subtitle, { class: 'subtitle', xalign: 0 }),
-            ]),
+            column(
+                [
+                    label(title, { class: 'title', xalign: 0, max_chars: 40 }),
+                    label(submenu, {
+                        class: 'subtitle',
+                        xalign: 0,
+                        visible: () => submenu() !== '',
+                    }),
+                ],
+                { valign: 'center' },
+            ),
         ],
         { class: 'header' },
     );
@@ -149,41 +166,59 @@ function header(item, top) {
 
 /** @param {Pages} pages */
 function back_row(pages) {
-    return button([icon_widget(icon.chevron_left), label('Back', { xalign: 0 })], {
-        class: 'entry back',
-        on_click: () => pages.back(),
-    });
+    return button(
+        [icon_widget(icon.chevron_left, { class: 'lead' }), label('Back', { xalign: 0 })],
+        {
+            class: 'entry back',
+            on_click: () => pages.back(),
+        },
+    );
 }
 
 /**
- * One entry: a separator, or a button with its mark, icon, label and, for a submenu, a chevron.
+ * One entry: a separator, or a button with its lead (a toggle's mark, else its icon), label and,
+ * for a submenu, a chevron.
  *
  * @param {Signal} signal the entry, as `w.each` gives it
  * @param {Pages} pages
+ * @param {() => boolean} leads whether the page's rows have a lead column
  */
-function entry_row(signal, pages) {
+function entry_row(signal, pages, leads) {
     const entry = /** @type {Entry} */ (signal.peek());
     if (entry.separator) return separator({ class: 'entry_separator' });
     const now = () => /** @type {Entry} */ (signal.get());
-    // Always there for a toggle, so checked and unchecked labels line up; CSS hides it unchecked.
-    const mark = icon_widget(icon.check, {
-        class: { mark: true, radio: entry.toggle === 'radio', checked: () => now().checked },
-    });
-    const entry_icon = icon_widget(() => now().icon, {
-        class: 'entry_icon',
-        visible: () => now().icon !== null,
-    });
     return button(
         [
-            ...(entry.toggle ? [mark] : []),
-            entry_icon,
+            lead(entry, now, leads),
             label(() => now().label, { xalign: 0, hexpand: true }),
             ...(entry.submenu ? [icon_widget(icon.chevron_right, { class: 'chevron' })] : []),
         ],
         {
-            class: { entry: true, toggle: entry.toggle !== null, submenu: entry.submenu },
+            class: {
+                entry: true,
+                toggle: entry.toggle !== null,
+                checked: () => now().checked,
+                submenu: entry.submenu,
+            },
             sensitive: () => now().enabled,
             on_click: () => pages.choose(/** @type {Entry} */ (signal.peek())),
         },
     );
+}
+
+/**
+ * The column before an entry's label, the same width on every row so labels line up: a check
+ * (shown when checked), a radio's dot, or the entry's icon.
+ *
+ * @param {Entry} entry
+ * @param {() => Entry} now
+ * @param {() => boolean} visible
+ */
+function lead(entry, now, visible) {
+    if (entry.toggle === 'radio') {
+        const mark = () => (now().checked ? icon.radio_on : icon.radio_off);
+        return icon_widget(mark, { class: 'lead mark radio', visible });
+    }
+    if (entry.toggle === 'check') return icon_widget(icon.check, { class: 'lead mark', visible });
+    return icon_widget(() => now().icon, { class: 'lead entry_icon', visible });
 }

@@ -222,63 +222,106 @@ window.bar .tray button.attention {
   background: alpha(var(--accent), 0.2);
 }
 
-/* A tray item's menu */
+/* A tray item's menu, in the network dropdown's language: the app on top, then its entries in a
+   tile; each row with a lead column (a mark or the entry's icon) so labels line up, a soft hover,
+   and the checked marks in the accent. */
 
 .tray_menu {
-  border-spacing: 6px;
-  min-width: 220px;
+  min-width: 240px;
+  border-spacing: 8px;
 }
 
 .tray_menu .header {
   border-spacing: 10px;
+  margin: 0 4px;
 }
 
 .tray_menu .header .app_icon {
-  -gtk-icon-size: 24px;
+  -gtk-icon-size: 22px;
 }
 
 .tray_menu .header .title {
-  font-weight: bold;
+  font-weight: 700;
 }
 
-.tray_menu .subtitle,
-.tray_menu .status {
+.tray_menu .header .subtitle {
+  color: var(--accent);
+  font-size: smaller;
+}
+
+.tray_section {
+  padding: 4px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.tray_section .status {
   color: var(--text-muted);
+  margin: 6px 8px;
 }
 
-.tray_menu button {
+/* Under window.bar, to outrank the bar's button reset. */
+window.bar .tray_section button.entry {
   background: none;
   border: none;
   box-shadow: none;
-}
-
-.tray_menu .entry {
-  padding: 4px 8px;
   border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  transition: background-color 150ms;
 }
 
-.tray_menu .entry > box {
-  border-spacing: 8px;
+.tray_section button.entry > box {
+  border-spacing: 10px;
 }
 
-.tray_menu .entry:hover {
-  background: var(--surface-raised);
+window.bar .tray_section button.entry:hover {
+  background: alpha(var(--text), 0.08);
 }
 
-.tray_menu .entry:disabled {
+window.bar .tray_section button.entry:disabled {
   color: var(--text-muted);
 }
 
-.tray_menu .mark {
+.tray_section .lead {
+  min-width: 16px;
+  -gtk-icon-size: 16px;
+  color: var(--text-dim);
+}
+
+.tray_section .mark {
   color: var(--accent);
 }
 
-.tray_menu .mark:not(.checked) {
+.tray_section .entry.toggle:not(.checked) .mark:not(.radio) {
   opacity: 0;
 }
 
-.tray_menu .entry_separator {
-  margin: 2px 8px;
+.tray_section .entry.toggle:not(.checked) .mark.radio {
+  color: var(--text-muted);
+}
+
+.tray_section .entry.checked label {
+  font-weight: 600;
+}
+
+.tray_section .chevron {
+  -gtk-icon-size: 14px;
+  color: var(--text-muted);
+}
+
+window.bar .tray_section button.back {
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+
+window.bar .tray_section button.back:hover {
+  color: var(--text);
+}
+
+.tray_section .entry_separator {
+  margin: 4px 8px;
+  min-height: 1px;
+  background: alpha(var(--text), 0.08);
 }
 
 /* w.volume: the output and mic halves, dimmed while muted; the mic tinted while an app records. */

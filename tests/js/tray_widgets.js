@@ -77,15 +77,16 @@ test('the menu: header, check and radio marks, separator, submenu chevron', asyn
     const tree = () => /** @type {Tree} */ (host.inspect(menu.id));
     assert_eq(texts(tree()).includes('Loading…'), true);
     await settle();
-    assert_eq(texts(tree()), ['Chat', 'Tray', 'Mute', 'Away', 'More']);
-    const marks = with_class(tree(), 'mark');
+    assert_eq(texts(tree()), ['Chat', 'Mute', 'Away', 'More'], 'no subtitle outside a submenu');
+    const toggles = with_class(tree(), 'toggle');
     assert_eq(
-        marks.map((m) => [m.classes.includes('checked'), m.classes.includes('radio')]),
+        toggles.map((t) => [t.classes.includes('checked'), with_class(t, 'radio').length]),
         [
-            [true, false],
-            [false, true],
+            [true, 0],
+            [false, 1],
         ],
     );
+    assert_eq(with_class(tree(), 'lead').length, 3, 'a lead column on every entry');
     assert_eq(with_class(tree(), 'entry_separator').length, 1);
     assert_eq(with_class(tree(), 'chevron').length, 1);
     owner.dispose();

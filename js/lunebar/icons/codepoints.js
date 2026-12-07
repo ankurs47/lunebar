@@ -68,6 +68,8 @@ export const CODEPOINTS = Object.freeze({
     power_balanced: 0xf05d1,
     power_performance: 0xf14de,
     power_saver: 0xf032a,
+    radio_off: 0xf043d,
+    radio_on: 0xf043e,
     repeat: 0xf0456,
     repeat_once: 0xf0458,
     saved: 0xf00c0,
