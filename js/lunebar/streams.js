@@ -30,6 +30,8 @@ export function backoff(n) {
 export class HostStream {
     /** @type {((text: string) => void) | null} complete lines, joined by `\n` */
     on_lines = null;
+    /** @type {((text: string) => void) | null} one WebSocket message, whole */
+    on_message = null;
     /** @type {((error: string | null) => void) | null} */
     on_ended = null;
     /** The exit status of a child, or 128 + the signal; -1 while running or for a socket. */
@@ -55,6 +57,7 @@ export class HostStream {
             forget(this.callback);
             this.#failed?.(host_error(payload));
         } else if (kind === 'lines') this.on_lines?.(payload);
+        else if (kind === 'message') this.on_message?.(payload);
         else if (kind === 'ended') {
             forget(this.callback);
             this.status = payload.status ?? -1;
@@ -70,6 +73,31 @@ export class HostStream {
      * @returns {Promise<HostStream>}
      */
     static connect(path, token) {
+        return HostStream.#opening((stream) => host.socket(path, token, stream.callback));
+    }
+
+    /**
+     * A WebSocket connection to `url`; its messages arrive whole on `on_message`.
+     *
+     * @param {string} url
+     * @param {Record<string, string>} headers
+     * @param {string[]} protocols
+     * @param {number} token
+     * @returns {Promise<HostStream>}
+     */
+    static websocket(url, headers, protocols, token) {
+        return HostStream.#opening((stream) =>
+            host.websocket(url, headers, protocols, token, stream.callback),
+        );
+    }
+
+    /**
+     * A stream that `start` asks the host to open; resolves once it's open.
+     *
+     * @param {(stream: HostStream) => void} start
+     * @returns {Promise<HostStream>}
+     */
+    static #opening(start) {
         const stream = new HostStream();
         return new Promise((resolve, reject) => {
             stream.#opened = (id) => {
@@ -77,7 +105,7 @@ export class HostStream {
                 resolve(stream);
             };
             stream.#failed = reject;
-            host.socket(path, token, stream.callback);
+            start(stream);
         });
     }
 
@@ -115,7 +143,7 @@ export class HostStream {
  * @property {(token: number) => Promise<HostStream>} open
  * @property {(stream: HostStream, owner: Owner) => void} up a stream opened; `owner` lasts while
  *   it does
- * @property {(line: string, owner: Owner) => void} line
+ * @property {(line: string, owner: Owner) => void} line a line, or a whole WebSocket message
  * @property {(stream: HostStream, error: string | null) => void} down it ended
  * @property {() => boolean} again whether to open another after it ends or fails to open
  * @property {string} what for the log
@@ -128,7 +156,7 @@ export class HostStream {
  * @param {Owner} owner
  * @param {Session} session
  */
-function keep_open(owner, session) {
+export function keep_open(owner, session) {
     run_task(sessions(owner, session), owner).catch((e) => report(e, session.what));
 }
 
@@ -169,6 +197,7 @@ function until_ended(stream, owner, session) {
         stream.on_lines = (text) => {
             for (const line of text.split('\n')) session.line(line, live);
         };
+        stream.on_message = (text) => session.line(text, live);
         stream.on_ended = (error) => {
             stop_closing();
             live.dispose();

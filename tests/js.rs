@@ -51,6 +51,7 @@ js_tests!(
     watch,
     streams,
     http,
+    ws,
     commands,
     widgets,
     bar_content,

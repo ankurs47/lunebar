@@ -1,4 +1,4 @@
-// A local HTTP server for tests of `bar.http`: canned responses by path, answering
+// A local HTTP server for tests of `bar.http` and `bar.ws`: canned responses by path, answering
 // `If-None-Match` with `304` when a route has an `ETag`, and a record of each request.
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -30,7 +30,13 @@ pub struct FakeServer {
     server: soup::Server,
     routes: Rc<RefCell<HashMap<String, Route>>>,
     hits: Rc<RefCell<Vec<Hit>>>,
+    sockets: Rc<RefCell<Vec<soup::WebsocketConnection>>>,
 }
+
+/// Where the server accepts WebSocket connections; each echoes what it's sent, except messages
+/// that contain `SILENT`.
+pub const WEBSOCKET_PATH: &str = "/ws";
+pub const SILENT: &str = "silent";
 
 impl FakeServer {
     /// Listening on a free port of the loopback address.
@@ -43,8 +49,41 @@ impl FakeServer {
             record.borrow_mut().push(hit(message, path));
             answer(message, table.borrow().get(path));
         });
+        let sockets: Rc<RefCell<Vec<soup::WebsocketConnection>>> = Rc::default();
+        let (record, open) = (hits.clone(), sockets.clone());
+        server.add_websocket_handler(
+            Some(WEBSOCKET_PATH),
+            None,
+            &[],
+            move |_, message, path, c| {
+                record.borrow_mut().push(hit(message, path));
+                c.connect_message(|c, _, bytes| {
+                    let text = String::from_utf8_lossy(bytes);
+                    if c.state() == soup::WebsocketState::Open && !text.contains(SILENT) {
+                        c.send_text(&text);
+                    }
+                });
+                open.borrow_mut().push(c.clone());
+            },
+        );
         server.listen_local(0, soup::ServerListenOptions::IPV4_ONLY)?;
-        Ok(Self { server, routes, hits })
+        Ok(Self { server, routes, hits, sockets })
+    }
+
+    /// Sends `text` on each open WebSocket connection.
+    pub fn push(&self, text: &str) {
+        self.open_sockets().iter().for_each(|c| c.send_text(text));
+    }
+
+    /// Closes each open WebSocket connection with `code`.
+    pub fn close_sockets(&self, code: u16) {
+        self.open_sockets().iter().for_each(|c| c.close(code, None));
+    }
+
+    fn open_sockets(&self) -> Vec<soup::WebsocketConnection> {
+        let mut sockets = self.sockets.borrow_mut();
+        sockets.retain(|c| c.state() == soup::WebsocketState::Open);
+        sockets.clone()
     }
 
     /// `http://127.0.0.1:<port>`, without a trailing slash.

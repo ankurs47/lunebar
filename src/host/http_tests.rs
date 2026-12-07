@@ -61,8 +61,7 @@ fn revalidates_a_cached_response_with_its_etag() {
         let http = Http::new(Some(dir.path()));
         let first = send(&http, get(format!("{}/n", server.url()))).unwrap();
         // libsoup writes the entry in the background.
-        let written = || std::fs::read_dir(dir.path()).is_ok_and(|mut d| d.next().is_some());
-        assert!(crate::testing::run_until(written));
+        http.flush_cache();
         let second = send(&http, get(format!("{}/n", server.url()))).unwrap();
         assert_eq!((second.status, second.text.as_str()), (200, first.text.as_str()));
         let hits = server.hits();

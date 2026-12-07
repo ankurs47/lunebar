@@ -218,7 +218,8 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 
 // http_server(): the URL of a local server, started on first use; http_route(path, { status,
 // headers, body }) sets what a path answers (404 until then); http_hits(): each request so far,
-// `{ method, path, query, headers, body }`.
+// `{ method, path, query, headers, body }`. Its WebSocket path `/ws` echoes each message;
+// ws_push(text) sends one to every connection, ws_close(code) closes them.
 fn register_http_server(host: &Host) {
     let server: Rc<RefCell<Option<Rc<FakeServer>>>> = Rc::default();
     let started = move || -> Result<Rc<FakeServer>, HostError> {
@@ -229,6 +230,7 @@ fn register_http_server(host: &Host) {
         slot.clone().ok_or_else(|| HostError::failed("no server"))
     };
     let (for_routes, for_hits) = (started.clone(), started.clone());
+    let (for_push, for_close) = (started.clone(), started.clone());
     host.add("http_server", move |_| Ok(started()?.url().into()));
     host.add("http_route", move |args| {
         let route = args.get(1);
@@ -243,6 +245,15 @@ fn register_http_server(host: &Host) {
         Ok(Value::Null)
     });
     host.add("http_hits", move |_| Ok(Value::Array(for_hits()?.hits().iter().map(hit).collect())));
+    host.add("ws_push", move |args| {
+        for_push()?.push(&args.string(0)?);
+        Ok(Value::Null)
+    });
+    host.add("ws_close", move |args| {
+        let code = u16::try_from(args.u32(0)?).map_err(|_| HostError::invalid("a close code"))?;
+        for_close()?.close_sockets(code);
+        Ok(Value::Null)
+    });
 }
 
 fn header_pair((name, value): &(String, Value)) -> Option<(String, String)> {

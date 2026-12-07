@@ -184,9 +184,18 @@ at most an hour) holds back requests to that host, which reject at once until it
 poll's run, `X-Poll-Interval` stretches that poll's interval.
 
 **WebSocket:** `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`
-reconnects with backoff, pings, and closes with its owner. Members: `send(msg)` (objects as JSON),
-`await request(msg)` (matched by `request_id`), `subscribe(msg, fn)` → `{ ready, close() }`,
-`connected` (signal), `close()`.
+reconnects with backoff (as `bar.socket`), pings every 30 s (a pong late by 10 s drops the
+connection), and closes with its owner. Members: `send(msg)` (objects as JSON),
+`await request(msg, { timeout })`, `subscribe(msg, fn)` → `{ ready, close() }`, `connected`
+(signal), `close()`. Messages arrive parsed when they're JSON, else as text; binary frames are
+dropped.
+
+`request` and `subscribe` set `msg[request_id]` (`'id'` by default) to a number of their own, and
+a message carrying it is theirs rather than `on_message`'s. `request` resolves with the first such
+message; it rejects while disconnected, after `timeout` (10 s) or when the connection closes,
+and ends with its owner. `subscribe` passes `fn` every such message and `ready` resolves with the
+first (an `AbortError` if closed before it); it ends with the caller's owner. Subscriptions go out once `on_open` has finished (it may authenticate
+first) and again, with new ids, after each reconnect.
 
 ## Processes, sockets and files
 
