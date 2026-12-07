@@ -69,8 +69,13 @@ export function app_menu(app, entry, menu, dd) {
     return column(
         [
             header(app, entry),
-            label('Windows', { class: 'caption', xalign: 0 }),
-            column([each(windows, window_row)], { class: 'windows' }),
+            column(
+                [
+                    label('Windows', { class: 'caption', xalign: 0 }),
+                    column([each(windows, window_row)], { class: 'windows' }),
+                ],
+                { class: 'app_section' },
+            ),
             column(
                 [
                     show(entry, (/** @type {unknown} */ _, /** @type {State} */ s) =>
@@ -78,7 +83,7 @@ export function app_menu(app, entry, menu, dd) {
                     ),
                     close_all(windows, dd),
                 ],
-                { class: 'actions' },
+                { class: 'app_section actions' },
             ),
         ],
         { class: 'app_menu' },

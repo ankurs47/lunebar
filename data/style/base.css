@@ -123,78 +123,133 @@ window.bar .taskbar button.open {
   background: var(--surface-raised);
 }
 
-/* The taskbar's app menu */
+/* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
+   windows (the focused one tinted, with an accent bar at its start) and a tile of actions. A
+   window's buttons stay quiet until hovered; closing turns red then. Buttons are under window.bar
+   to outrank the bar's button reset. */
 
 .app_menu {
+  min-width: 280px;
   border-spacing: 8px;
-  min-width: 260px;
 }
 
 .app_menu .header {
   border-spacing: 10px;
+  margin: 0 4px;
 }
 
 .app_menu .header .app_icon {
-  -gtk-icon-size: 24px;
+  -gtk-icon-size: 22px;
 }
 
 .app_menu .header .title {
-  font-weight: bold;
+  font-weight: 700;
 }
 
-.app_menu .subtitle,
-.app_menu .caption {
+.app_menu .header .subtitle {
   color: var(--text-muted);
-}
-
-.app_menu .caption {
   font-size: smaller;
 }
 
-.app_menu .window {
-  border-spacing: 6px;
-  padding: 2px 4px;
+.app_section {
+  border-spacing: 2px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.app_section .caption {
+  color: alpha(var(--accent), 0.85);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 6px 8px 2px;
+}
+
+.app_section .window {
+  border-spacing: 4px;
+  padding: 2px 4px 2px 8px;
   border-radius: var(--radius-sm);
+  transition: background-color 150ms;
 }
 
-.app_menu .window:hover,
-.app_menu .action:hover {
-  background: var(--surface-raised);
+.app_section .window:hover {
+  background: alpha(var(--text), 0.08);
 }
 
-.app_menu .window.focused .title {
-  font-weight: bold;
+.app_section .window.focused {
+  background: alpha(var(--accent), 0.16);
+  box-shadow: inset 3px 0 var(--accent);
 }
 
-.app_menu .workspace {
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  color: var(--text-muted);
+.app_section .window.focused .title {
+  font-weight: 700;
 }
 
-.app_menu .workspace.here {
-  color: var(--accent);
-}
-
-.app_menu button {
+window.bar .app_section button {
   background: none;
   border: none;
   box-shadow: none;
-}
-
-.app_menu .action {
-  padding: 4px 8px;
   border-radius: var(--radius-sm);
+  transition: background-color 150ms, color 150ms;
 }
 
-.app_menu .action > box {
-  border-spacing: 8px;
+window.bar .app_section .window button.title {
+  padding: 4px 0;
 }
 
-.app_menu .close,
-.app_menu .close_all {
+.app_section .workspace {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: alpha(var(--text), 0.08);
+  color: var(--text-muted);
+  font-size: smaller;
+}
+
+.app_section .workspace.here {
+  color: var(--accent);
+}
+
+window.bar .app_section .window button.bring_here,
+window.bar .app_section .window button.close {
+  padding: 4px;
+  color: var(--text-muted);
+}
+
+window.bar .app_section .window button.bring_here:hover {
+  background: alpha(var(--text), 0.08);
+  color: var(--text);
+}
+
+window.bar .app_section .window button.close:hover {
+  background: alpha(var(--danger), 0.16);
   color: var(--danger);
+}
+
+window.bar .app_section button.action {
+  padding: 6px 8px;
+}
+
+window.bar .app_section button.action:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+.app_section .action > box {
+  border-spacing: 10px;
+}
+
+.app_section .action image {
+  color: var(--text-dim);
+}
+
+window.bar .app_section button.close_all,
+.app_section .close_all image {
+  color: var(--danger);
+}
+
+window.bar .app_section button.close_all:hover {
+  background: alpha(var(--danger), 0.12);
 }
 
 /* w.tray: an app's icon per item, dimmed while passive, tinted while it needs attention. */
