@@ -2,7 +2,8 @@
 
 The standard widgets of R6, specified in #16: what each shows, its options, the classes it sets,
 what clicks and scrolling do, its dropdown, and what it needs. Parity reference: the author's
-Quickshell bar (`~/.config/quickshell`, `bar/` and `popups/`); each table names the file it follows.
+Quickshell bar (`~/.config/quickshell`, `bar/` and `popups/`, not published); each table names the
+file it follows.
 Built-ins are JavaScript written against the public API ([api.md](api.md)) and embedded in the
 binary; the services they read are in [services.md](services.md), the primitives in
 [widgets.md](widgets.md).

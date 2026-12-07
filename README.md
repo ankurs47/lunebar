@@ -60,13 +60,20 @@ volume/brightness OSD (swayosd).
 
 ## Development
 
-One-time setup on Fedora:
+One-time setup on Fedora (GTK 4.20 and gtk4-layer-shell 1.3 or later):
 
 ```sh
-sudo dnf install rustup gcc gtk4-devel gtk4-layer-shell-devel pre-commit
+sudo dnf install rustup gcc gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel dbus-daemon \
+    pre-commit
 rustup-init -y              # the toolchain in rust-toolchain.toml installs on first build
 pre-commit install          # pre-commit and pre-push hooks
 ```
+
+On Ubuntu, the packages are in `tools/ci/apt-build.txt`. The headless Sway smoke and perf tests
+also need `sway grim jq bc valgrind` (`tools/ci/apt-smoke.txt`), and the AddressSanitizer run a
+nightly toolchain (`rustup toolchain install nightly`). Node is not needed: pre-commit installs
+tsc, Biome and the other hooks' tools itself. No test needs a running desktop session: services
+are tested against fakes and a private session bus.
 
 Build and test with `cargo build && cargo test`; `cargo clippy --all-targets -- -D warnings` is the
 lint CI runs. The hooks run rustfmt, tsc over the JS layer's JSDoc types, Biome (JS and JSON),
