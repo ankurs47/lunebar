@@ -197,6 +197,90 @@ window.bar .taskbar button.open {
   color: var(--danger);
 }
 
+/* w.tray: an app's icon per item, dimmed while passive, tinted while it needs attention. */
+
+window.bar .tray button {
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms;
+}
+
+window.bar .tray button:hover,
+window.bar .tray button.open {
+  background: var(--surface-raised);
+}
+
+window.bar .tray .item_icon {
+  -gtk-icon-size: 16px;
+}
+
+window.bar .tray button.passive {
+  opacity: 0.6;
+}
+
+window.bar .tray button.attention {
+  background: alpha(var(--accent), 0.2);
+}
+
+/* A tray item's menu */
+
+.tray_menu {
+  border-spacing: 6px;
+  min-width: 220px;
+}
+
+.tray_menu .header {
+  border-spacing: 10px;
+}
+
+.tray_menu .header .app_icon {
+  -gtk-icon-size: 24px;
+}
+
+.tray_menu .header .title {
+  font-weight: bold;
+}
+
+.tray_menu .subtitle,
+.tray_menu .status {
+  color: var(--text-muted);
+}
+
+.tray_menu button {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.tray_menu .entry {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.tray_menu .entry > box {
+  border-spacing: 8px;
+}
+
+.tray_menu .entry:hover {
+  background: var(--surface-raised);
+}
+
+.tray_menu .entry:disabled {
+  color: var(--text-muted);
+}
+
+.tray_menu .mark {
+  color: var(--accent);
+}
+
+.tray_menu .mark:not(.checked) {
+  opacity: 0;
+}
+
+.tray_menu .entry_separator {
+  margin: 2px 8px;
+}
+
 /* w.volume: the output and mic halves, dimmed while muted; the mic tinted while an app records. */
 
 window.bar .volume {

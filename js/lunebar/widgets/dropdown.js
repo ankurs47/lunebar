@@ -49,12 +49,27 @@ export class DropdownSpec {
     /**
      * @param {Content} content
      * @param {Options} options
+     * @param {((anchor: Opener) => void) | null} [attach] given the anchor each time it's mounted:
+     *   for built-ins that open their dropdown from another click (`with_opener`)
      */
-    constructor(content, options) {
+    constructor(content, options, attach = null) {
         this.content = content;
         this.options = Object.freeze(options);
+        this.attach = attach;
         Object.freeze(this);
     }
+}
+
+/** @typedef {{ open: () => void, close: () => void }} Opener */
+
+/**
+ * `spec` with `attach` called with its anchor on each mount. Not part of `w.dropdown`'s API.
+ *
+ * @param {DropdownSpec} spec
+ * @param {(anchor: Opener) => void} attach
+ */
+export function with_opener(spec, attach) {
+    return new DropdownSpec(spec.content, { ...spec.options }, attach);
 }
 
 /**

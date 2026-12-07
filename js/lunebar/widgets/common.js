@@ -103,6 +103,7 @@ function connect_handlers(widget, bp, mount) {
     const spec = as_spec(props.dropdown);
     if (spec) {
         const anchor = new Anchor(widget, bp, spec, mount);
+        spec.attach?.(anchor);
         clicks = [
             ...clicks.filter(([b]) => b !== anchor.button),
             [anchor.button, () => anchor.toggle()],

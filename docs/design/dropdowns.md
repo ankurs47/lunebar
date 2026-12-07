@@ -63,7 +63,8 @@ A string registry would be a second namespace beside the language's own modules,
 string names.
 
 **One dropdown per widget.** A widget that needs two (left and right click) puts the second on a
-child. The tray's right-click menus are its own: dbusmenu rendered as a `GtkPopoverMenu`.
+child. The tray's right-click menus are ordinary dropdowns on each item's icon, drawn from its
+dbusmenu ([builtins.md](builtins.md#wtray)).
 
 ## Behaviour
 
