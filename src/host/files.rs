@@ -1,10 +1,10 @@
 // Watching and reading files: config reload (#28), stylesheets and `bar.watch.file`.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
@@ -26,6 +26,8 @@ struct Inner {
     monitors: RefCell<HashMap<PathBuf, gio::FileMonitor>>,
     pending: RefCell<BTreeSet<PathBuf>>,
     timer: RefCell<Option<glib::SourceId>>,
+    // Events before this are the tail of a save already handled (cancel_pending).
+    quiet_until: Cell<Option<Instant>>,
     on_change: Box<dyn Fn(Vec<PathBuf>)>,
 }
 
@@ -35,6 +37,7 @@ impl FileWatch {
             monitors: RefCell::default(),
             pending: RefCell::default(),
             timer: RefCell::default(),
+            quiet_until: Cell::default(),
             on_change: Box::new(on_change),
         });
         Self { inner }
@@ -55,6 +58,16 @@ impl FileWatch {
                 self.add(path);
             }
         }
+    }
+
+    /// Forgets changes not yet reported, and the events that trail them for one settle period:
+    /// whoever reloads now has seen them. GIO sends a save's last event a little after the write.
+    pub fn cancel_pending(&self) {
+        if let Some(timer) = self.inner.timer.borrow_mut().take() {
+            timer.remove();
+        }
+        self.inner.pending.borrow_mut().clear();
+        self.inner.quiet_until.set(Some(Instant::now() + SETTLE));
     }
 
     pub fn watched(&self) -> Vec<PathBuf> {
@@ -84,6 +97,9 @@ impl FileWatch {
 impl Inner {
     // An event for `path`: (re)start the settle timer.
     fn saw(&self, path: PathBuf, weak: &Weak<Inner>) {
+        if self.quiet_until.get().is_some_and(|until| Instant::now() < until) {
+            return;
+        }
         self.pending.borrow_mut().insert(path);
         if let Some(timer) = self.timer.borrow_mut().take() {
             timer.remove();
@@ -151,6 +167,24 @@ mod tests {
             std::fs::write(&file, "ab").unwrap();
             assert!(run_until(|| !changes.borrow().is_empty()));
             assert_eq!(*changes.borrow(), [vec![file]]);
+        });
+    }
+
+    #[test]
+    fn cancelled_changes_are_not_reported() {
+        on_main_context(|| {
+            let dir = TempDir::new();
+            let file = dir.path().join("init.js");
+            let changes = Rc::new(RefCell::new(Vec::new()));
+            let sink = changes.clone();
+            let watch = FileWatch::new(move |paths| sink.borrow_mut().push(paths));
+            watch.watch([&file]);
+            std::fs::write(&file, "a").unwrap();
+            assert!(run_until(|| watch.inner.timer.borrow().is_some()), "the save was seen");
+            watch.cancel_pending();
+            let until = Instant::now() + SETTLE * 3;
+            run_until(|| Instant::now() > until || !changes.borrow().is_empty());
+            assert!(changes.borrow().is_empty(), "nothing reported");
         });
     }
 

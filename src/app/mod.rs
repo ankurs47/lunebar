@@ -321,6 +321,10 @@ impl App {
 
     /// Loads the config again in a new runtime; the running one stays until it loads.
     fn reload(self: &Rc<Self>) {
+        // An edit the watch hasn't reported yet is in this load; reporting it would load it twice.
+        if let Some(watch) = &*self.config_watch.borrow() {
+            watch.cancel_pending();
+        }
         if let Some(stale) = self.pending.borrow_mut().take() {
             stale.bridge.shutdown();
         }
