@@ -1,0 +1,7 @@
+# Search noise for rg/fd (and agents using them); git still tracks these.
+spikes/
+docs/research/
+Cargo.lock
+data/icons/*.svg
+js/lunebar/vendor/
+.claude/worktrees/

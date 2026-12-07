@@ -8,3 +8,5 @@ build-asan/
 node_modules/
 # Cargo build output.
 /target/
+# Agent worktrees.
+/.claude/worktrees/
