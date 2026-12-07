@@ -98,8 +98,8 @@ function limited(connectivity) {
 }
 
 /**
- * The link's icon: the Wi-Fi signal, the cable, or offline / Wi-Fi off. With a VPN up, the signal
- * with a lock drawn in, or on a cable (no such icon) the VPN's own.
+ * The link's icon: the Wi-Fi signal, the port, or offline / Wi-Fi off. With a VPN up, the same
+ * with a lock drawn in.
  *
  * @param {NetworkLink | null} link
  * @param {boolean} off
@@ -107,7 +107,7 @@ function limited(connectivity) {
  */
 export function link_icon(link, off, vpn = false) {
     if (link?.kind.get() === 'wifi') return icon.wifi(link.strength.get(), { lock: vpn });
-    if (link) return vpn ? icon.vpn : icon.ethernet;
+    if (link) return vpn ? icon.ethernet_lock : icon.ethernet;
     return off ? icon.wifi_off : icon.network_offline;
 }
 

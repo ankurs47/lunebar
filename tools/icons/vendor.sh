@@ -30,6 +30,7 @@ credits="$icons/CREDITS"
 codepoints="$root/js/lunebar/icons/codepoints.js"
 {
     echo "Embedded icons, by bar.icon name: the set and the icon each comes from."
+    echo "lunebar: drawn for Lunebar (MIT); ethernet_lock's lock is mdi:wifi-strength-3-lock's"
     echo "mdi: Pictogrammers Material Design Icons $MDI (Apache-2.0, LICENSE-mdi)"
     echo "octicons: Primer Octicons $OCTICONS (MIT, LICENSE-octicons)"
     echo
@@ -40,7 +41,7 @@ codepoints="$root/js/lunebar/icons/codepoints.js"
     echo "export const CODEPOINTS = Object.freeze({"
 } >"$codepoints"
 
-while read -r name source; do
+while read -r name source glyph; do
     [[ -z $name || $name == \#* ]] && continue
     set_name=${source%%:*}
     icon=${source#*:}
@@ -52,6 +53,11 @@ while read -r name source; do
     octicons)
         svg=octicons/package/build/svg/$icon-24.svg
         code=$(jq -r --arg n "oct-${icon//-/_}" '.[$n].code // empty' glyphnames.json)
+        ;;
+    lunebar)
+        svg=$root/tools/icons/lunebar/$icon.svg
+        # Its glyph is the stand-in MDI icon's.
+        code=$(jq -r --arg n "${glyph#mdi:}" '.[] | select(.name == $n) | .codepoint' mdi/package/meta.json)
         ;;
     *)
         echo "sources.txt: $name: unknown set '$set_name'" >&2

@@ -211,11 +211,7 @@ test('a VPN swaps in the icon with the lock drawn in', () => {
     assert_eq(link_icon(wifi, false, true), icon.wifi_strength_3_lock);
     assert_eq(icon.wifi(5, { lock: true }), icon.wifi_strength_0_lock);
     const cable = { kind: { get: () => 'ethernet' } };
-    assert_eq(
-        link_icon(/** @type {any} */ (cable), false, true),
-        icon.vpn,
-        'no cable-with-lock icon',
-    );
+    assert_eq(link_icon(/** @type {any} */ (cable), false, true), icon.ethernet_lock);
 });
 
 test('rates and reasons read well', () => {

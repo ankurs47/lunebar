@@ -10,7 +10,10 @@ system, since only the system knows the installed apps.
 
 - **Source:** [Pictogrammers Material Design Icons](https://pictogrammers.com/library/mdi/)
   (Apache-2.0), plus a few [Octicons](https://github.com/primer/octicons) (MIT) where GitHub's own
-  artwork is wanted (`github`, `cpu`). MDI is the same artwork as Nerd Fonts' `nf-md-` glyphs, so
+  artwork is wanted (`github`, `cpu`), and a few drawn for Lunebar (`tools/icons/lunebar/`, MIT)
+  where neither set has the icon: `ethernet` and `ethernet_lock`, a port outline after the
+  wired icons of Papirus and Tela, the lock the same as the Wi-Fi ones (`wifi_strength_N_lock`).
+  Their glyph is a stand-in MDI icon's, named in `sources.txt`. MDI is the same artwork as Nerd Fonts' `nf-md-` glyphs, so
   the SVG and glyph styles look alike, and it covers what a bar needs: battery and Wi-Fi levels,
   volume, Bluetooth, media, power, brightness, weather.
 - **Only what's named is embedded:** the vocabulary in `tools/icons/sources.txt` (each name and the

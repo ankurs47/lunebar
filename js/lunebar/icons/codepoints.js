@@ -46,6 +46,7 @@ export const CODEPOINTS = Object.freeze({
     devices: 0xf0fb0,
     disk: 0xf02ca,
     ethernet: 0xf0200,
+    ethernet_lock: 0xf0582,
     fan: 0xf0210,
     gamepad: 0xf0297,
     github: 0xf408,

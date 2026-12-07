@@ -1,4 +1,5 @@
 Embedded icons, by bar.icon name: the set and the icon each comes from.
+lunebar: drawn for Lunebar (MIT); ethernet_lock's lock is mdi:wifi-strength-3-lock's
 mdi: Pictogrammers Material Design Icons @mdi/svg@7.4.47 (Apache-2.0, LICENSE-mdi)
 octicons: Primer Octicons @primer/octicons@19.43.0 (MIT, LICENSE-octicons)
 
@@ -46,7 +47,8 @@ copy mdi:content-copy
 cpu octicons:cpu
 devices mdi:devices
 disk mdi:harddisk
-ethernet mdi:ethernet
+ethernet lunebar:ethernet
+ethernet_lock lunebar:ethernet_lock
 fan mdi:fan
 gamepad mdi:gamepad-variant
 github octicons:mark-github
