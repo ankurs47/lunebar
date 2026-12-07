@@ -108,18 +108,20 @@ window.bar .urgent > box {
   border-spacing: 6px;
 }
 
-window.bar .taskbar button {
+/* The app icons only (`>`): a dropdown's popover sits under its anchor button, and the app menu's
+   buttons must not take these. */
+window.bar .taskbar > button {
   padding: 0 6px;
   border-radius: var(--radius-sm);
   transition: background-color 150ms;
 }
 
-window.bar .taskbar button.focused {
+window.bar .taskbar > button.focused {
   background: alpha(var(--accent), 0.2);
 }
 
-window.bar .taskbar button:hover,
-window.bar .taskbar button.open {
+window.bar .taskbar > button:hover,
+window.bar .taskbar > button.open {
   background: var(--surface-raised);
 }
 
@@ -252,28 +254,38 @@ window.bar .app_section button.close_all:hover {
   background: alpha(var(--danger), 0.12);
 }
 
-/* w.tray: an app's icon per item, dimmed while passive, tinted while it needs attention. */
+/* w.tray: the apps' icons together on a soft pill, inset from the bar's edges, so they read as one
+   group wherever the tray sits; each icon dimmed while passive, tinted while it needs attention.
+   The icons only (`>`), as the taskbar's, so the menu's buttons don't take these. */
 
-window.bar .tray button {
-  padding: 0 4px;
+window.bar .tray {
+  margin: 5px 0;
+  padding: 0 3px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.8);
+}
+
+window.bar .tray > button {
+  padding: 0 5px;
   border-radius: var(--radius-sm);
   transition: background-color 150ms;
 }
 
-window.bar .tray button:hover,
-window.bar .tray button.open {
-  background: var(--surface-raised);
+/* A step lighter than the pill, rather than the pill's own colour. */
+window.bar .tray > button:hover,
+window.bar .tray > button.open {
+  background: alpha(var(--text), 0.12);
 }
 
-window.bar .tray .item_icon {
+window.bar .tray > button > .item_icon {
   -gtk-icon-size: 16px;
 }
 
-window.bar .tray button.passive {
+window.bar .tray > button.passive {
   opacity: 0.6;
 }
 
-window.bar .tray button.attention {
+window.bar .tray > button.attention {
   background: alpha(var(--accent), 0.2);
 }
 

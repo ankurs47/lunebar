@@ -54,6 +54,12 @@ test('an icon per shown item, its status a class; hidden while none shows', asyn
     apps([CHAT, SYNC]);
     await settle();
     assert_eq([tray().visible, buttons(tray()).length], [true, 2]);
+    // base.css styles the icons as `.tray > button`, so it never reaches a menu's buttons.
+    assert_eq(
+        tray().children.map((c) => c.type),
+        ['GtkButton', 'GtkButton'],
+        'buttons straight in the tray',
+    );
     assert_eq(with_class(tray(), 'passive').length, 1);
     apps([{ ...CHAT, status: 'attention' }, SYNC]);
     await settle();

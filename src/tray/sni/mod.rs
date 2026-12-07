@@ -38,16 +38,17 @@ pub struct Sni {
 }
 
 impl Sni {
-    /// Hosts the tray on the session bus, once it's reached; icons go to `icon::folder()`.
+    /// Hosts the tray on the session bus, once it's reached; icons go to a folder of this
+    /// process's under `icon::root()`, where what bars no longer running left is cleared first.
     pub fn new() -> Rc<Self> {
-        let sni = Self::unstarted(icon::folder());
+        let root = icon::root();
+        let sni = Self::unstarted(icon::folder_of(&root, std::process::id()));
         let weak = sni.weak.clone();
-        let folder = sni.folder.clone();
         glib::spawn_future_local(async move {
             if weak.upgrade().is_none() {
                 return;
             }
-            let _ = crate::host::pool::run(move || icon::clear(&folder)).await;
+            let _ = crate::host::pool::run(move || icon::clear_stale(&root, icon::running)).await;
             match gio::bus_get_future(gio::BusType::Session).await {
                 Ok(connection) => {
                     if let Some(sni) = weak.upgrade() {

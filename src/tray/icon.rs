@@ -31,9 +31,15 @@ const WANTED: u32 = 48;
 /// How deep an app's icon folder is searched (`hicolor/48x48/apps/name.png`).
 const SEARCH_DEPTH: usize = 4;
 
-/// The folder the PNG files go to.
-pub fn folder() -> PathBuf {
+/// Where every bar's PNG files go, each bar in a folder of its own.
+pub fn root() -> PathBuf {
     glib::user_runtime_dir().join("lunebar").join("tray")
+}
+
+/// This bar's folder under `root`: two bars of one user (on two seats, or a nested session) must
+/// not clear each other's icons.
+pub fn folder_of(root: &Path, pid: u32) -> PathBuf {
+    root.join(pid.to_string())
 }
 
 /// The icon `source` resolves to. `in_theme` says whether the theme has its name, asked on the
@@ -130,14 +136,29 @@ fn content_hash(data: &[u8], width: u32) -> u64 {
     hasher.finish()
 }
 
-/// Removes the PNG files (and any half-written ones) an earlier run left.
-pub fn clear(folder: &Path) {
-    let Ok(entries) = std::fs::read_dir(folder) else { return };
+/// Removes what bars no longer running left under `root`: their folders (named after their
+/// process id), and the files an older version wrote there directly. Another running bar's
+/// folder stays, since its items show those files.
+pub fn clear_stale(root: &Path, running: impl Fn(u32) -> bool) {
+    let Ok(entries) = std::fs::read_dir(root) else { return };
     for path in entries.filter_map(|e| e.ok().map(|e| e.path())) {
-        if path.extension().is_some_and(|e| e == "png" || e == "tmp") {
-            let _ = std::fs::remove_file(path);
+        let pid = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.parse::<u32>().ok());
+        let result = match pid {
+            Some(pid) if path.is_dir() && !running(pid) => std::fs::remove_dir_all(&path),
+            None if path.extension().is_some_and(|e| e == "png" || e == "tmp") => {
+                std::fs::remove_file(&path)
+            }
+            _ => Ok(()),
+        };
+        if let Err(e) = result {
+            log::debug!(target: "tray", "can't remove {}: {e}", path.display());
         }
     }
+}
+
+/// Whether the process `pid` runs.
+pub fn running(pid: u32) -> bool {
+    Path::new("/proc").join(pid.to_string()).exists()
 }
 
 #[cfg(test)]
@@ -196,7 +217,24 @@ mod tests {
             names.iter().all(|e| e.path().extension().is_some_and(|x| x == "png")),
             "no temp files"
         );
-        clear(dir.path());
-        assert_eq!(std::fs::read_dir(dir.path()).expect("the folder").count(), 0);
+    }
+
+    #[test]
+    fn only_the_folders_of_bars_no_longer_running_are_cleared() {
+        let root = TempDir::new();
+        let folder = |pid: &str| {
+            let dir = root.path().join(pid);
+            std::fs::create_dir_all(&dir).expect("a folder");
+            std::fs::write(dir.join("a.png"), b"png").expect("a file");
+            dir
+        };
+        let (running, gone, other) = (folder("100"), folder("200"), folder("not-a-pid"));
+        std::fs::write(root.path().join("old.png"), b"png").expect("an older version's file");
+        clear_stale(root.path(), |pid| pid == 100);
+        assert!(running.join("a.png").is_file(), "another running bar keeps its icons");
+        assert!(!gone.exists(), "a bar that's gone leaves nothing");
+        assert!(other.exists(), "folders that aren't a bar's are left alone");
+        assert!(!root.path().join("old.png").exists());
+        assert!(folder_of(root.path(), 7).ends_with("7"));
     }
 }

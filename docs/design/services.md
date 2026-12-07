@@ -496,7 +496,9 @@ own (`IconThemePath`, searched a few levels deep), an absolute path, or only pix
 big-endian, of several sizes). The service resolves that to a theme name or a file: a name the
 theme lacks, beside pixels, is replaced by the pixels; pixels (the smallest at least 48 px, else
 the biggest) and a menu entry's `icon-data` are written as PNG files named after their content under
-`$XDG_RUNTIME_DIR/lunebar/tray/`, cleared at start. A plain value, so `w.icon` shows it like any
+`$XDG_RUNTIME_DIR/lunebar/tray/<pid>/`, a folder per bar so two bars of one user don't remove
+each other's; at start a bar removes the folders of bars no longer running. A plain value, so
+`w.icon` shows it like any
 other; the attention icon replaces the icon while an item needs attention.
 
 **Quirks handled.**

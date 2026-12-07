@@ -124,8 +124,11 @@ test('focused window: format, no icon, and output: own', async () => {
 test('taskbar: an icon per app in order of first appearance, focus and urgency as classes', async () => {
     send([...FOCUSED, win('d', 'foot', '1', 'DP-1')]);
     await settle();
-    const icons = all(on_bar(w.taskbar())(), 'GtkButton');
+    const taskbar = on_bar(w.taskbar());
+    const icons = all(taskbar(), 'GtkButton');
     assert_eq(icons.length, 2);
+    // base.css styles the icons as `.taskbar > button`, so it never reaches the app menu's.
+    assert_eq(taskbar().children, icons, 'buttons straight in the taskbar');
     assert_eq([has(icons[0], 'focused'), has(icons[0], 'urgent')], [true, false]);
     assert_eq([has(icons[1], 'focused'), has(icons[1], 'urgent')], [false, true]);
     assert_eq(all(on_bar(w.taskbar({ group: false }))(), 'GtkButton').length, 4);
