@@ -10,7 +10,10 @@ system, since only the system knows the installed apps.
 
 - **Source:** [Pictogrammers Material Design Icons](https://pictogrammers.com/library/mdi/)
   (Apache-2.0), plus a few [Octicons](https://github.com/primer/octicons) (MIT) where GitHub's own
-  artwork is wanted (`github`, `cpu`). MDI is the same artwork as Nerd Fonts' `nf-md-` glyphs, so
+  artwork is wanted (`github`, `cpu`), and a few drawn for Lunebar (`tools/icons/lunebar/`, MIT)
+  where neither set has the icon: `ethernet` and `ethernet_lock`, a port outline after the
+  wired icons of Papirus and Tela, the lock the same as the Wi-Fi ones (`wifi_strength_N_lock`).
+  Their glyph is a stand-in MDI icon's, named in `sources.txt`. MDI is the same artwork as Nerd Fonts' `nf-md-` glyphs, so
   the SVG and glyph styles look alike, and it covers what a bar needs: battery and Wi-Fi levels,
   volume, Bluetooth, media, power, brightness, weather.
 - **Only what's named is embedded:** the vocabulary in `tools/icons/sources.txt` (each name and the
@@ -44,7 +47,8 @@ was taken.
   use only these names, which makes the vocabulary their exact set of icons; [builtins.md](builtins.md) lists the names each widget adds, and grows it with
   each widget.
 - **Levels** have helpers that pick the step: `bar.icon.battery(percent, { charging })`,
-  `bar.icon.volume(level, muted)`, `bar.icon.wifi(strength)`, `bar.icon.brightness(level)`. Each
+  `bar.icon.volume(level, muted)`, `bar.icon.wifi(strength, { lock })` (`lock`: the same bars with
+  a lock drawn in, for a VPN), `bar.icon.brightness(level)`. Each
   returns a reference, so `w.icon(() => bar.icon.volume(svc.audio.volume.get(), svc.audio.muted.get()))`
   works. Mapping a level to an icon is presentation, so it's here, not in the services.
 - **An unknown name is an error** with a suggestion (`bar.icon.cpuu: unknown icon (did you mean

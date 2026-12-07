@@ -48,6 +48,19 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     add(host, weak, "socket", connect_socket);
     add(host, weak, "spawn", spawn_process);
+    // spawn_detached(argv): starts a program detached from the bar (bar.spawn); never waited on
+    // by JS and not stopped with any owner. Its exit is reaped, its output dropped.
+    host.add("spawn_detached", |args| {
+        let argv = args.strings(0)?;
+        if argv.is_empty() {
+            return Err(HostError::invalid("spawn_detached: an empty command"));
+        }
+        let argv: Vec<&std::ffi::OsStr> = argv.iter().map(std::ffi::OsStr::new).collect();
+        let flags = gio::SubprocessFlags::STDOUT_SILENCE | gio::SubprocessFlags::STDERR_SILENCE;
+        let child = gio::Subprocess::newv(&argv, flags)?;
+        child.wait_async(gio::Cancellable::NONE, |_| {});
+        Ok(Value::Null)
+    });
     // write(stream, text): queued after earlier writes.
     add(host, weak, "write", |b, args| {
         let text = args.string(1)?;

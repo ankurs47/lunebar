@@ -205,6 +205,8 @@ src/
                            conversion and the fake (#40)
   power/                   logind and power-profiles-daemon behind svc.power: the Backend trait,
                            the D-Bus backend and the fake (#40)
+  network/                 NetworkManager behind svc.network: the Backend trait, the model and its
+                           conversion, the rates, nm/ (proxies, requests, waits) and the fake (#41)
   compositor/              The compositor service and its items; the Backend trait and Caps;
                            hyprland/, niri/, sway/, generic/ (#30, #34, #96, #97); generic/ holds
                            the ext-workspace and foreign-toplevel clients; niri/ the event
@@ -426,8 +428,11 @@ releases its feeds), the `Setter`, writable fields (`Service::write`, writable s
 `js/lunebar/feed.js`) and options. The JS wrapper counts each feed's readers as `bar.source` counts
 its own. Holds and events come with the first service that declares one. With `svc.battery` and
 `svc.power` (#40): the first D-Bus services, on gio proxies (`src/dbus.rs`), each behind a
-`Backend` trait with a fake for tests (`src/battery/`, `src/power/`). Async service methods come
-with the logind actions (#60).
+`Backend` trait with a fake for tests (`src/battery/`, `src/power/`). With `svc.network` (#41):
+async service methods (`Table::async_methods`, `Service::call_async`, `service_call_async` through
+`abortable`; errors are `HostError::action_failed`), and `src/network/`, whose NetworkManager
+backend reconciles proxies per object kind (`nm/objects.rs`) from a model of their cached
+properties (`convert.rs`, pure and unit tested).
 
 ### Thread pool
 

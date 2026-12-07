@@ -231,6 +231,12 @@ impl HostError {
         Self { kind: ErrorKind::Pick, message: message.into() }
     }
 
+    /// A service operation that failed (architecture.md, "Calls that end with their owner"):
+    /// `"<service>: <action>: <reason>"`.
+    pub fn action_failed(service: &str, action: &str, reason: impl std::fmt::Display) -> Self {
+        Self::failed(format!("{service}: {action}: {reason}"))
+    }
+
     /// The JS `name` of errors of this kind.
     pub fn name(&self) -> &'static str {
         match self.kind {

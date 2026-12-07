@@ -16,16 +16,31 @@ export const toggle_switch = define({
     props: { ...COMMON_PROPS, active: value(boolean), on_toggle: fixed(callback) },
     build(bp, mount) {
         const widget = new Widget('switch');
+        /** The signal's last value, as shown. */
+        let shown = false;
         // `state` first: the switch then asks for the state it has, which isn't a toggle.
-        bind_prop(bp, 'active', mount, (v) => {
+        const show = (/** @type {boolean} */ v) => {
+            shown = v;
             widget.set('state', v);
             widget.set('active', v);
-        });
+        };
+        bind_prop(bp, 'active', mount, show);
         const on_toggle = bp.props.on_toggle;
         if (typeof on_toggle === 'function') {
-            widget.on('toggle', (active) =>
-                call(mount.owner, 'w.switch on_toggle', on_toggle, active),
-            );
+            // An `on_toggle` that returns a Promise (a VPN connecting) is waited on, then the switch
+            // shows its signal again: a flip that failed goes back.
+            // Not after the switch is gone (a dropdown closed mid-toggle): its widget is freed.
+            let alive = true;
+            mount.owner.on_cleanup(() => {
+                alive = false;
+            });
+            const show_signal = () => {
+                if (alive) show(shown);
+            };
+            widget.on('toggle', (active) => {
+                const result = call(mount.owner, 'w.switch on_toggle', on_toggle, active);
+                if (result instanceof Promise) result.then(show_signal, show_signal);
+            });
         }
         apply_common(widget, bp, mount);
         return widget;

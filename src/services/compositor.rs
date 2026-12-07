@@ -38,6 +38,8 @@ static TABLE: Table = Table {
         ItemMethod { list: "windows", name: "move_to", method: "move_window" },
     ],
     item_writes: &[],
+    async_methods: &[],
+    async_item_methods: &[],
 };
 
 pub struct CompositorService {

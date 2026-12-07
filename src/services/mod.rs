@@ -8,6 +8,7 @@ mod battery;
 mod compositor;
 pub mod feeds;
 mod list;
+mod network;
 mod power;
 mod published;
 mod setter;
@@ -20,6 +21,7 @@ use std::time::Duration;
 pub use audio::AudioService;
 pub use battery::BatteryService;
 pub use compositor::CompositorService;
+pub use network::NetworkService;
 pub use power::PowerService;
 pub use published::{Published, Subscription};
 
@@ -28,14 +30,25 @@ use crate::battery::UPower;
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
+use crate::network::NetworkManager;
 use crate::power::Daemons;
 use feeds::Feeds;
+
+/// What an async service method resolves with.
+pub type AsyncResult = futures_util::future::LocalBoxFuture<'static, Result<Value, HostError>>;
 
 pub trait Service {
     fn published(&self) -> &Rc<Published>;
 
     /// Runs the method `method` of the table (or an item method's target) with `args`.
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError>;
+
+    /// Runs one of the table's async methods (or async item methods' targets): its result once
+    /// the operation finishes. Errors are `HostError::action_failed`.
+    fn call_async(&self, method: &str, _: &[Value]) -> AsyncResult {
+        let error = HostError::invalid(format!("no async method '{method}'"));
+        Box::pin(std::future::ready(Err(error)))
+    }
 
     /// Its feeds; none for an always-on service.
     fn feeds(&self) -> Option<&Rc<Feeds>> {
@@ -65,6 +78,7 @@ pub struct Services {
     audio: OnceCell<Rc<AudioService>>,
     battery: OnceCell<Rc<BatteryService>>,
     power: OnceCell<Rc<PowerService>>,
+    network: OnceCell<Rc<NetworkService>>,
     apps: Rc<Apps>,
 }
 
@@ -75,6 +89,7 @@ impl Services {
             audio: OnceCell::new(),
             battery: OnceCell::new(),
             power: OnceCell::new(),
+            network: OnceCell::new(),
             apps: Apps::new(),
         })
     }
@@ -89,6 +104,7 @@ impl Services {
             "audio" => Some(self.audio().clone()),
             "battery" => Some(self.battery().clone()),
             "power" => Some(self.power().clone()),
+            "network" => Some(self.network().clone()),
             _ => None,
         }
     }
@@ -110,6 +126,12 @@ impl Services {
     /// `svc.power`: logind watched from the first access, power profiles while its feed runs.
     pub fn power(&self) -> &Rc<PowerService> {
         self.power.get_or_init(|| PowerService::new(Daemons::new()))
+    }
+
+    /// `svc.network`: NetworkManager's name watched from the first access, the rest while its
+    /// feeds run.
+    pub fn network(&self) -> &Rc<NetworkService> {
+        self.network.get_or_init(|| NetworkService::new(NetworkManager::new()))
     }
 
     /// Applies `services.<name>` from the config; the error names the option at fault.

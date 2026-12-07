@@ -167,13 +167,19 @@ const helpers = Object.freeze({
         if (muted || !(level > 0)) return ref('volume_muted');
         return ref(step(level, ['volume_low', 'volume_medium', 'volume_high']));
     },
-    /** @param {number} strength percent; `NaN` when there's no Wi-Fi */
-    wifi(strength) {
+    /**
+     * The Wi-Fi signal for `strength`; with `lock`, the same bars with a lock drawn in (a VPN up).
+     *
+     * @param {number} strength percent; `NaN` when there's no Wi-Fi
+     * @param {{ lock?: boolean }} [options]
+     */
+    wifi(strength, { lock = false } = {}) {
         if (!Number.isFinite(strength)) return ref('wifi_off');
+        const suffix = lock ? '_lock' : '';
         return ref(
             step(
                 strength,
-                [0, 1, 2, 3, 4].map((n) => `wifi_strength_${n}`),
+                [0, 1, 2, 3, 4].map((n) => `wifi_strength_${n}${suffix}`),
             ),
         );
     },

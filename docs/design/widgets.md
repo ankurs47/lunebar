@@ -95,7 +95,9 @@ Notes:
   holds the slider, incoming values are ignored so it doesn't jump; letting go shows the signal
   again (what changed meanwhile, or the drag undone if the service refused it). `on_change` is
   throttled to once per 50 ms, the latest value last. A flipped switch that the signal hasn't
-  confirmed yet is drawn by GTK as pending (`active` and `state` differ).
+  confirmed yet is drawn by GTK as pending (`active` and `state` differ). An `on_toggle` that
+  returns a Promise (a VPN connecting) is waited on, then the switch shows its signal again, so a
+  flip that failed goes back instead of staying half on.
 - **Images.** One `src` prop dispatches on the scheme: MPRIS art URLs are either `file://` or
   `https://`. Raw pixel data from D-Bus (notification `image-data`, tray pixmaps) is turned into an
   opaque texture by the service, and `src` accepts that too. Icons are `w.icon`, never `w.image`.

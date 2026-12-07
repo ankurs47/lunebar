@@ -74,7 +74,11 @@ JS can still replace any built-in service with its own ([below](#custom-services
 | Operations whose outcome matters | `connect_device()`, `pair()`, `forget()`, `scan()`, `suspend()` | A Promise (an async host function), resolved when the operation finishes | The Promise rejects with an `Error`: `"<service>: <action>: <reason>"` (`HostError::action_failed`, [architecture.md](architecture.md#calls-that-end-with-their-owner)); with an `AbortError` when its owner goes first |
 
 Async host functions return Promises through the bridge, so config code just writes
-`await device.connect_device()`. Calling a method whose compositor
+`await device.connect_device()`. A service lists them in its field table (`async_methods`,
+`async_item_methods`) and runs them in `Service::call_async`; the wrapper calls
+`service_call_async` through `abortable`, so the Promise belongs to the owner it was called in. A
+call holds its feed for as long as it runs, then the feed lingers as after any reader. Calling a
+method whose compositor
 capability is missing throws an error naming the capability (`compositor: toggle_overview needs
 caps.overview`); widgets check `bar.caps` first.
 
@@ -281,19 +285,29 @@ Volume is clamped to `max_volume`.
 | `connections` | list of profiles | Saved profiles, for VPN toggles |
 | `rx_rate`, `tx_rate` | number | Feed `rates`: counted while read. The primary link's bytes per second |
 
-Link: `id` (active connection path), `kind` (`"wifi"`, `"ethernet"`, `"vpn"`, `"other"`), `name`
-(profile name or SSID), `device` (interface), `strength` (Wi-Fi only, else `NaN`), `addresses`
-(string array of CIDRs), `gateway` (string or null), `dns` (string array), `hw_address` (the
-device's MAC, or null).
-Network: `id` (SSID), `ssid`, `strength`, `security` (`"open"`, `"wpa2"`, `"wpa3"`, `"enterprise"`),
-`band` (`"2.4"`, `"5"`, `"6"`), `active`, `known` (a saved profile exists).
+Link: `id` (active connection path), `kind` (`"wifi"`, `"ethernet"`, `"vpn"` (VPN and WireGuard),
+`"other"`), `name` (profile name or SSID), `device` (interface), `strength` (Wi-Fi only, from the
+device's active access point, else `NaN`), `addresses` (string array of IPv4 CIDRs), `gateway`
+(string or null), `dns` (string array), `hw_address` (the device's MAC, or null). Loopback and
+Wi-Fi P2P aren't links.
+Network: `id` (SSID), `ssid`, `strength`, `security` (`"open"` (Enhanced Open too), `"wep"`,
+`"wpa2"`, `"wpa3"` (WPA2/WPA3 transition too), `"enterprise"`), `band` (`"2.4"`, `"5"`, `"6"`, or
+null), `active`, `known` (a saved profile has its SSID). One per SSID: its strongest access point.
 Profile: `id` (UUID), `name`, `kind`, `active`.
 
 | Method | Kind |
 | --- | --- |
-| `svc.network.scan()` | a, resolves when results are in |
-| `network.join(opts)` | a. Known and open networks need no `opts`; otherwise `{ password }` (typed passwords wait for #70, but `bar.secret` works) |
-| `link.deactivate()`, `profile.activate()`, `profile.deactivate()` | a |
+| `svc.network.scan()` | a, resolves when a Wi-Fi device's results are in (15 s at most); at once when NetworkManager refuses because it scanned moments ago |
+| `network.join(opts)` | a, resolves once the connection is up (60 s at most). A saved profile is activated; otherwise a new profile is made from the network's security: open needs no `opts`, WPA2 and WPA3 take `{ password }` (typed passwords wait for #70, but `bar.secret` works), WEP and enterprise reject with "needs the connection editor". Rejects with the reason: "needs a password", "couldn't connect", "timed out". The password goes to NetworkManager over D-Bus, never on a command line |
+| `link.deactivate()`, `profile.deactivate()` | a |
+| `profile.activate()` | a, resolves once up |
+
+Implementation (#41): gio proxies for NetworkManager and its settings; every change rebuilds a model
+of the objects' cached properties, which says which devices, active connections, IPv4 configs,
+access points (every one while `networks` runs, else only the active ones) and profiles to follow.
+`networks` also asks for a scan every 10 s; `rates` reads the primary link's
+`/sys/class/net/<device>/statistics` each second on the thread pool, starting over when it stops.
+Requests made while connecting wait for the first round of objects and profiles (5 s).
 
 ### `svc.bluetooth`: BlueZ over D-Bus (#42)
 

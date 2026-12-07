@@ -9,6 +9,7 @@ pub mod engine;
 pub mod host;
 pub mod icons;
 pub mod log;
+pub mod network;
 pub mod power;
 pub mod services;
 #[cfg(test)]

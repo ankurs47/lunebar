@@ -121,6 +121,8 @@ mod tests {
         methods: &[],
         item_methods: &[],
         item_writes: &[],
+        async_methods: &[],
+        async_item_methods: &[],
     };
 
     fn values(name: &str, level: i64, items: &[&str], current: Value) -> Vec<Value> {

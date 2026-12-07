@@ -3,6 +3,7 @@
 import { battery } from '../builtins/battery.js';
 import { clock } from '../builtins/clock.js';
 import { focused_window } from '../builtins/focused_window.js';
+import { network } from '../builtins/network.js';
 import { peripherals } from '../builtins/peripherals.js';
 import { power_profile } from '../builtins/power_profile.js';
 import { taskbar } from '../builtins/taskbar.js';
@@ -40,6 +41,7 @@ export const w = Object.freeze({
     taskbar,
     urgent,
     volume,
+    network,
     battery,
     peripherals,
     power_profile,

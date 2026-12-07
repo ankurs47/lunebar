@@ -1,4 +1,5 @@
 Embedded icons, by bar.icon name: the set and the icon each comes from.
+lunebar: drawn for Lunebar (MIT); ethernet_lock's lock is mdi:wifi-strength-3-lock's
 mdi: Pictogrammers Material Design Icons @mdi/svg@7.4.47 (Apache-2.0, LICENSE-mdi)
 octicons: Primer Octicons @primer/octicons@19.43.0 (MIT, LICENSE-octicons)
 
@@ -46,7 +47,8 @@ copy mdi:content-copy
 cpu octicons:cpu
 devices mdi:devices
 disk mdi:harddisk
-ethernet mdi:ethernet
+ethernet lunebar:ethernet
+ethernet_lock lunebar:ethernet_lock
 fan mdi:fan
 gamepad mdi:gamepad-variant
 github octicons:mark-github
@@ -70,6 +72,7 @@ power_performance mdi:rocket-launch
 power_saver mdi:leaf
 repeat mdi:repeat
 repeat_once mdi:repeat-once
+saved mdi:bookmark
 settings mdi:cog
 shuffle mdi:shuffle-variant
 skip_next mdi:skip-next
@@ -86,7 +89,12 @@ volume_muted mdi:volume-off
 vpn mdi:vpn
 wifi_off mdi:wifi-off
 wifi_strength_0 mdi:wifi-strength-outline
+wifi_strength_0_lock mdi:wifi-strength-lock-outline
 wifi_strength_1 mdi:wifi-strength-1
+wifi_strength_1_lock mdi:wifi-strength-1-lock
 wifi_strength_2 mdi:wifi-strength-2
+wifi_strength_2_lock mdi:wifi-strength-2-lock
 wifi_strength_3 mdi:wifi-strength-3
+wifi_strength_3_lock mdi:wifi-strength-3-lock
 wifi_strength_4 mdi:wifi-strength-4
+wifi_strength_4_lock mdi:wifi-strength-4-lock

@@ -35,6 +35,18 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         };
         service.call(&args.string(1)?, call_args)
     });
+    // service_call_async(name, method, args, token, callback): an async method; its result
+    // reaches `callback` as `ok` or `err` once the operation finishes, or never when `token` is
+    // cancelled first.
+    add(host, weak, "service_call_async", |b, args| {
+        let service = service(b, &args.string(0)?)?;
+        let Value::Array(call_args) = args.get(2) else {
+            return Err(HostError::invalid("service_call_async: the arguments as a list"));
+        };
+        let call = service.call_async(&args.string(1)?, call_args);
+        b.spawn_call(args.u32(4)?, args.u32(3)?, call);
+        Ok(Value::Null)
+    });
     // service_acquire(name, feed): a handle holding the feed running until it's freed.
     add(host, weak, "service_acquire", |b, args| {
         let feed = args.string(1)?;

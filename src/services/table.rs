@@ -58,26 +58,37 @@ pub struct Table {
     pub methods: &'static [&'static str],
     pub item_methods: &'static [ItemMethod],
     pub item_writes: &'static [ItemField],
+    /// Methods whose outcome matters: they return a Promise (services.md, "Methods: sync or
+    /// async"), through `Service::call_async`.
+    pub async_methods: &'static [&'static str],
+    pub async_item_methods: &'static [ItemMethod],
 }
 
 impl Table {
     /// The table as the JS wrapper reads it: `{ fields: [{ name, kind, list, feed, writable }],
-    /// methods, item_methods: [{ list, name, method }], item_writes: [{ list, name }] }`.
+    /// methods, item_methods: [{ list, name, method }], item_writes: [{ list, name }],
+    /// async_methods, async_item_methods }`.
     pub fn to_value(&self) -> Value {
-        let item_method = |m: &ItemMethod| {
-            Value::object([
-                ("list", m.list.into()),
-                ("name", m.name.into()),
-                ("method", m.method.into()),
-            ])
+        let names = |list: &[&str]| Value::Array(list.iter().map(|&m| m.into()).collect());
+        let item_methods = |list: &[ItemMethod]| {
+            let one = |m: &ItemMethod| {
+                Value::object([
+                    ("list", m.list.into()),
+                    ("name", m.name.into()),
+                    ("method", m.method.into()),
+                ])
+            };
+            Value::Array(list.iter().map(one).collect())
         };
         let item_write =
             |f: &ItemField| Value::object([("list", f.list.into()), ("name", f.name.into())]);
         Value::object([
             ("fields", Value::Array(self.fields.iter().map(field_value).collect())),
-            ("methods", Value::Array(self.methods.iter().map(|&m| m.into()).collect())),
-            ("item_methods", Value::Array(self.item_methods.iter().map(item_method).collect())),
+            ("methods", names(self.methods)),
+            ("item_methods", item_methods(self.item_methods)),
             ("item_writes", Value::Array(self.item_writes.iter().map(item_write).collect())),
+            ("async_methods", names(self.async_methods)),
+            ("async_item_methods", item_methods(self.async_item_methods)),
         ])
     }
 
@@ -127,6 +138,8 @@ mod tests {
         methods: &[],
         item_methods: &[],
         item_writes: &[ItemField { list: "items", name: "level" }],
+        async_methods: &["scan"],
+        async_item_methods: &[ItemMethod { list: "items", name: "join", method: "join_item" }],
     };
 
     #[test]
@@ -143,5 +156,8 @@ mod tests {
         assert_eq!(*fields[3].get("feed"), Value::Null);
         let Value::Array(writes) = value.get("item_writes") else { panic!("item_writes") };
         assert_eq!(*writes[0].get("list"), Value::from("items"));
+        assert_eq!(*value.get("async_methods"), Value::Array(vec!["scan".into()]));
+        let Value::Array(waits) = value.get("async_item_methods") else { panic!("async items") };
+        assert_eq!(*waits[0].get("method"), Value::from("join_item"));
     }
 }
