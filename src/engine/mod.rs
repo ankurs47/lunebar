@@ -1,4 +1,4 @@
-// The JS engine behind one trait (language.md, "Swappable engine"). Only `quickjs.rs` knows the
+// The JS engine behind one trait (architecture.md, "The JS engine"). Only `quickjs.rs` knows the
 // engine; everything else sees `JsEngine`, plain `Value`s and `Host`, which carries the host
 // functions, the re-entry queue and the module loader every engine implementation shares.
 mod modules;

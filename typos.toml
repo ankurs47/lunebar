@@ -1,11 +1,5 @@
 [default.extend-words]
-# AGS (Aylur's GTK Shell) and Relm4 are project names in the research notes.
-ags = "ags"
-AGS = "AGS"
-Relm = "Relm"
 # MPRIS's signal is named Seeked.
 Seeked = "Seeked"
-# Deliberate misspellings in config.md's example error messages.
+# A deliberate misspelling in config.md's example error message.
 positon = "positon"
-lable = "lable"
-modle = "modle"

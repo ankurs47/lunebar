@@ -5,8 +5,9 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 
 ## Read first
 
-- `docs/design/` is the source of truth; `docs/design/README.md` indexes it. Design docs are long:
-  list headings with `rg -n '^##' docs/design/<file>.md` and read only the section you need.
+- `docs/design/` is the source of truth; `docs/design/README.md` indexes it. Each doc opens with a
+  Decisions list; for more, list headings with `rg -n '^#' docs/design/<file>.md` and read only
+  that section.
 - When a decision changes, update the design doc (and this file, if a rule changes) in the same
   PR. Follow-ups live in GitHub issues.
 

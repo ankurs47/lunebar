@@ -11,11 +11,11 @@ CSS, and write custom widgets and services in JavaScript that run inside the bar
 - **A bar you configure, not a framework you program.** Standard widgets work out of the box:
   workspaces, focused window, taskbar, tray, clock and calendar, audio, network, Bluetooth, battery,
   power profile, media, system stats, brightness (including DDC/CI), stay awake and quick settings.
-- **Rich dropdowns:** anchored panels with sliders, toggles, live lists and text input.
+- **Rich dropdowns:** anchored panels with sliders, toggles and live lists.
 - **Custom widgets and services in JavaScript, run in-process:** timers, file watches, sockets,
   HTTP, WebSockets and D-Bus through a friendly API, with no shell subprocess on every tick.
   Built-in widgets use the same API.
-- **Real CSS theming:** GTK CSS with `@define-color` palettes (matugen-friendly).
+- **Real CSS theming:** GTK CSS with custom-property palettes (matugen-friendly).
 
 ## Compositors
 
@@ -31,8 +31,8 @@ missing.
 
 ## Configuration sketch
 
-`~/.config/lunebar/init.js` is the entry point and may `import` other files. The bar restarts when
-any loaded file changes; stylesheets reload in place.
+`~/.config/lunebar/init.js` is the entry point and may `import` other files. The config reloads in
+process when any loaded file changes; stylesheets reload in place.
 
 ```js
 import { w } from 'lunebar';
@@ -46,7 +46,7 @@ export default {
             right:  [w.tray(), w.volume(), w.network(), w.battery()],
         },
     },
-    style: ['style.css'],   // style.css can @import matugen's colors
+    theme: 'nord',   // themes/nord/theme.css; style.css, if present, loads above it
 };
 ```
 
@@ -84,10 +84,10 @@ shellcheck, typos and gitleaks (secrets), and refuse pushes to `main`. Work on a
 
 - `src/`: the bar (Rust); `js/`: its JavaScript layer, built-in widgets and default config
 - `docs/design/`: the design, one file per topic
-- `docs/research/`: a comparison of Wayland bars, measurements, per-compositor protocol lists, and
-  `protoscan.sh`, which finds the Wayland protocols a bar's source code binds
+- `docs/research/`: JS engine benchmarks, per-compositor protocol lists, and `protoscan.sh`, which
+  finds the Wayland protocols a bar's source code binds
 - `tools/bench/`: runs a bar in headless Sway and measures its memory and CPU
-- `AGENTS.md`: decisions so far and notes for coding agents
+- `AGENTS.md`: rules for coding agents
 
 ## License
 

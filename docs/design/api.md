@@ -1,478 +1,237 @@
 # Config API
 
-The API config code is written against: JavaScript, run by QuickJS-ng ([language.md](language.md)).
-It lives in a thin JS layer embedded in the binary (`import { w, svc } from 'lunebar'`), on top of
-Rust host functions and services reached through the bridge
-([architecture.md](architecture.md#the-bridge)); it is config code's only way to the system, and
-users never need sockets, D-Bus wire types or JSON parsers ([services.md](services.md)). The names here were settled in #13;
-the config schema they're used in is [config.md](config.md).
+The JS API config code is written against: a thin layer embedded in the binary
+(`import { w, svc } from 'lunebar'`) over Rust host functions. It is config code's only way to the
+system. This page writes `bar.x` for the export `x`.
 
-Everything in the API is reactive, with fine-grained signals: the widget tree is built once, and a
-changed value updates only the properties that read it. Nothing is rebuilt or diffed, so focus,
-scroll position and typed text survive updates. Built-in widgets are written against the same API,
-so custom widgets can do anything a built-in can.
+## Decisions
 
-**Principle: as little boilerplate as possible.** Writing JS for Lunebar should be easy and free of
-friction; every API added later (`poll`, `http`, `ws`, `exec`, `dbus`, `service`, ...) is judged
-by how short and plain the common case reads. In practice:
+- **Least boilerplate wins.** Write the example first; if it needs a comment to explain
+  boilerplate, the API is wrong.
+- **One call shape: `name(content, options)`.** Content is what has no sensible default, in order;
+  every other parameter goes in an options object last. No content inside options, no builders,
+  setup objects or registration.
+- **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
+  handles or wire types.
+- **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.
+- **`snake_case` everywhere**, matching the Rust underneath; D-Bus names keep their own spelling.
+- **Named exports, no default export.** `import * as bar from 'lunebar'` gives the whole API.
+- **`w.*` returns blueprints**, built per mount. JSX and tagged templates were rejected.
+- **Fine-grained signals** (alien-signals underneath): nothing is rebuilt or diffed.
+- **Code that waits more than once is a generator** (#90).
+- Durations are seconds: a number or a string with a unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
 
-- The common case is one call with defaults: `poll('2m', fn)`, `http.get(url)`; options only for
-  what differs.
-- **One argument shape for every call: `name(content, options)`.** The content is only what has
-  no sensible default, in order (`bar.poll(every, fn)`, `bar.ws(url)`, `w.label(text)`); every
-  other parameter has a default and goes in an optional options object last
-  (`bar.poll('2m', fn, { init: [] })`). Trailing content with a sensible default may be left out
-  (`w.row()`, `w.show(when, child)`). No call takes its content inside an options object. No setup objects, builders, registration or lifecycle code to write.
-- Plain values in and out: strings, numbers, plain objects, arrays, Promises and signals. Never a
-  handle, a wire type (D-Bus variants, bytes) or a callback-with-`finish` pair; the JS layer
-  converts.
-- Cleanup is automatic through the owner: nothing the user starts needs a matching stop.
-- Named exports, imported where used; no ceremony lines (`const { ... } = bar`) in config files.
-- When a design choice trades API surface against user code, prefer the shorter user code, and
-  write the example first: if it needs a comment to explain the boilerplate, the API is wrong.
+## Overview
 
-**Names are `snake_case` throughout** (`on_click`, `max_chars`, `bar.on_cleanup`), matching the
-Rust underneath: service fields and methods keep their Rust names in JS, and a camelCase layer
-would either rename every one or leave config code mixing both styles in one expression
-(`svc.audio.sink.get().make_default()` beside `onClick`). D-Bus member names keep their
-own spelling (`p.call('GetAll')`).
-
-**Decision: named exports, no default export** (revised in #89). A config file imports what it
-uses, `import { w, svc, state, poll } from 'lunebar'`, so there is no `const { ... } = bar` line
-to write, and editors add imports as names are used; `import * as bar from 'lunebar'` gives the
-whole API as one object. The widget and service namespaces are exported as `w` and `svc`, the
-names every example uses. This page writes `bar.x` for the export `x`.
-
-| Area | API | Notes |
-| --- | --- | --- |
-| Reactive state | `bar.state(init)`, `s.get/peek/set/update/map`, `bar.derive(fn)`, `bar.effect(fn)`, `bar.on_cleanup(fn)`, `bar.source(start, { init, linger })`, `bar.history(signal, n)`, `bar.persist(key, init)` | [Reactivity](#reactivity), [Saved state](#saved-state) |
-| Styles | `bar.css(text)`, `bar.css(() => text)` | CSS generated by config code, re-applied when the signals it reads change. [Generated CSS](#generated-css) |
-| Time | `bar.poll(every, fn, { init, align })`, `bar.sleep(s)`, `bar.after(s, fn)`, `bar.every(s, fn)` | [Time and polling](#time-and-polling) |
-| Concurrency | `await bar.all(f, g, ...)`, `await bar.race(f, g, ...)` | Run generator or async functions together in the current owner. `all` resolves with every result (the first error cancels the rest and rejects); `race` resolves with the first and cancels the others, for timeouts and fallbacks |
-| Network | `bar.http.request(url, opts)`, `bar.http.get/post/put/patch/delete(url, opts)`, `bar.ws(url, opts)` | [Network](#network) |
-| Processes and files | `await bar.exec(cmd, opts)`, `bar.spawn(cmd)`, `bar.process(cmd, opts)`, `bar.socket(path, opts)`, `bar.watch.file(path, opts)` | [Processes, sockets and files](#processes-sockets-and-files) |
-| D-Bus | `await bar.dbus.system/session.proxy(name, { path, iface })`, `p.prop(name)`, `await p.call(method, ...args)`, `p.on(signal, fn)`, `bus.watch_name(name)`, `bus.objects(name, path, { pick })` | [D-Bus](#d-bus) |
-| Secrets | `await bar.secret(name)` | Keyring, then a file; never logged |
-| Services | `svc.audio`, `svc.network`, `svc.bluetooth`, `svc.battery`, `svc.power`, `svc.media`, `svc.compositor`, `svc.system`, `svc.brightness`, `svc.tray`; `bar.service(name, setup)` | [Services in JS](#services-in-js) and [services.md](services.md) |
-| Widgets | `w.row`, `w.label`, `w.button`, `w.each`, `w.show`, ... and the built-ins (`w.clock`, `w.volume`, ...) | [Widget syntax](#widget-syntax); primitives in [widgets.md](widgets.md) |
-| Dropdowns | `dropdown: dd => ...` on any widget, or `w.dropdown(content, { align, ... })`; `bar.dropdown.open/close/toggle(name, { output })`, `bar.dropdown.current`; `bar.dropdowns.*` (built-in contents) | [dropdowns.md](dropdowns.md) |
-| Icons | `bar.icon.<name>` (`bar.icon.cpu`, `bar.icon.github`), `bar.icon.battery/volume/wifi/brightness(level, ...)` | Named icons embedded in the binary, with Nerd Font glyphs as an opt-in style. [icons.md](icons.md) |
-| IPC | `bar.ipc.on(name, fn)` | `lunebar msg call <name> [args...]` runs `fn(...args)` with string args and prints what it returns. One handler per name; register at a module's top level. [ipc.md](ipc.md#custom-commands-baripcon) |
-| Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import(path)`, `bar.merge(...configs)`, `bar.default_config`, `bar.defaults` | `bar.caps` is a frozen object of booleans, fixed at startup ([capabilities.md](capabilities.md)); `bar.defaults` holds built-ins' default lists (`quick_settings_tiles`, [builtins.md](builtins.md)); the rest are in [config.md](config.md) |
-| Apps | `bar.apps.lookup(app_id)` | The app's desktop entry, through the same lookup as app icons ([icons.md](icons.md#resolving)): a Promise of `{ id, name, icon, actions: [{ id, name }], launch(), launch_action(id) }`, or `null`; it ends with its owner. A Promise because the first lookup waits for the apps to be read on the pool. Used by the taskbar's app menu |
-| Logging | `console.log/debug/info/warn/error` | Lunebar's console formatting (`%s`, `%o`, objects printed), plus `file:line`, the source (a custom service's name, or `config`) and the widget; to the journal or stderr, filtered by `log_level` ([diagnostics.md](diagnostics.md#the-log)) |
-| Errors | `bar.errors`, `bar.errors.clear()` | A signal of the errors Lunebar caught, as `w.errors` shows them ([diagnostics.md](diagnostics.md#the-error-widget)) |
-
-Durations are seconds, as everywhere in Lunebar, given as a number (`every: 5`) or a string with a
-unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
+| Area | API |
+| --- | --- |
+| Reactive state | `bar.state`, `.get/peek/set/update/map/ready`, `bar.derive`, `bar.effect`, `bar.on_cleanup`, `bar.source`, `bar.family`, `bar.history`, `bar.persist` |
+| Styles | `bar.css(text \| () => text)` |
+| Time | `bar.poll`, `bar.sleep`, `bar.after`, `bar.every` |
+| Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others cancelled) |
+| Network | `bar.http.request/get/post/put/patch/delete`, `bar.ws` |
+| Processes and files | `bar.exec`, `bar.spawn`, `bar.process`, `bar.socket`, `bar.watch.file` |
+| D-Bus | `bar.dbus.system/session.proxy`, `p.prop`, `p.call`, `p.on`, `bus.watch_name`, `bus.objects` |
+| Secrets | `bar.secret(name)` |
+| Services | `svc.<name>`, `bar.service(name, setup)` |
+| Widgets | `w.*` ([widgets.md](widgets.md), [builtins.md](builtins.md)) |
+| Dropdowns | `dropdown:` prop, `w.dropdown`, `bar.dropdown.open/close/toggle/current`, `bar.dropdowns.*` ([dropdowns.md](dropdowns.md)) |
+| Icons | `bar.icon.<name>`, level helpers ([icons.md](icons.md)) |
+| IPC | `bar.ipc.on(name, fn)` ([ipc.md](ipc.md#custom-commands)) |
+| Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import`, `bar.merge`, `bar.default_config`, `bar.defaults` |
+| Apps | `bar.apps.lookup(app_id)`: Promise of `{ id, name, icon, actions, launch(), launch_action(id) }` or `null` |
+| Logging, errors | `console.*`, `bar.errors`, `bar.errors.clear()` ([diagnostics.md](diagnostics.md)) |
 
 ## Widget syntax
-
-Plain JS objects and functions, with no build step, so error line numbers point at the user's file:
 
 ```js
 w.row([
     w.icon(bar.icon.cpu),
-    cpu.map(c => `${Math.round(c)}%`),   // a signal as a child: a label
+    cpu.map(c => `${Math.round(c)}%`),          // a signal child becomes a label
     w.graph(bar.history(cpu, 30), { kind: 'area' }),
 ], { spacing: 4, class: 'cpu' })
 ```
 
-- **`w.<primitive>(content, options)`, one form for every primitive.** The content comes first:
-  a label's text, an icon, a container's or button's children (`w.row([a, b])`), and for
-  structure primitives their parts in order (`w.each(items, row)`, `w.show(when, child,
-  fallback)`, `w.match(value, cases, fallback)`). Options, when there are any, are an object last:
-  `w.label('text', { class: 'muted' })`. Content can't be repeated in the options, and there are
-  no alternative forms, so every call reads the same way.
-- **Any prop may be a value, a signal or a function** that re-runs when the signals it reads change
-  (`class: () => ...`). Signals' `.map(fn)` covers most cases without a wrapper function. The
-  exceptions are listed in [widgets.md](widgets.md) (`name`, `id`, `dropdown`, the `on_*`
-  handlers).
-- **Children** are an array of: widgets; strings, numbers and signals, which become labels; `null`,
-  `false` and `undefined`, which are skipped; nested arrays, which are flattened; and functions,
-  which are components (below).
+- Every primitive is `w.x(content, options)`, one form, no alternatives.
+- Any prop may be a value, a signal, or a function re-run when what it reads changes (except
+  `name`, `id`, `dropdown`, `on_*`).
+- Children: widgets; strings, numbers and signals (labels); `null`/`false`/`undefined` (skipped);
+  nested arrays (flattened); functions (components).
 
-**Decision: `w.*` returns a blueprint, not a GTK widget.** A blueprint is a frozen description
-(primitive, props, children, and where in the user's code it was created). It is built into GTK
-widgets each time it's mounted: once per bar it's placed on, on each dropdown open, once per
-`w.each` row. That's what lets one config serve every output: `left` in the example in
-[config.md](config.md) is placed on two bars and built twice, and hotplugging a monitor builds it
-again. It also lets `lunebar check` validate widgets without a display. A blueprint can be placed
-any number of times; building it never changes it.
+**Blueprints.** `w.*` returns a frozen description that is built into GTK widgets on each mount:
+per bar, per dropdown open, per `w.each` row. One config thus serves every output and hotplug, and
+`lunebar check` validates without a display.
 
-**Shared and per-mount state.** Signals created at the top level of a module are shared by every
-mount: one poll feeds every output's GitHub widget. State that each mount needs of its own goes in
-a **component**, a function in a child position, called once per mount, under that mount's owner,
-with the mount's context:
+**Components.** Top-level signals are shared by every mount. Per-mount state goes in a function
+in a child position, called once per mount under its owner with `{ output, bar }`:
 
 ```js
-const counter = ({ output }) => {          // called per bar: each output counts on its own
+const counter = ({ output }) => {
     const n = bar.state(0);
     return w.button(n, { on_click: () => n.update(x => x + 1) });
 };
-
-right: [counter, w.tray()],
 ```
-
-The context is `{ output, bar }`: the output's `{ connector, make, model, description }` and the
-bar's name. Built-in widgets use it the same way (the workspaces widget shows its own output's
-workspaces). A plain function that returns a blueprint (`const github = opts => w.button(...)`) is
-just a helper; it runs once, where it's called.
-
-**Rejected:**
-
-- **JSX.** QuickJS-ng has no JSX transform, so it needs a build step, which breaks line numbers and adds a
-  toolchain to a config folder. The function form is about as short.
-- **Widgets built at once** (`w.row(...)` returning a `Gtk.Box`). One GTK widget can't sit on two
-  bars, so every multi-output config would have to wrap its layout in functions.
-- **Tagged templates** (`` html`<row>...` ``). Strings lose completion and type checking.
 
 ## Reactivity
 
-Signals hold values; computations read them and re-run when they change. A computation is a widget
-property given as a function or signal, a `bar.derive`, or a `bar.effect`. Reading a signal with
-`.get()` inside a computation subscribes it; nothing else does.
-
 | API | What it does |
 | --- | --- |
-| `bar.state(init)` | A writable signal |
-| `s.get()` | Current value; subscribes the running computation |
-| `s.peek()` | Current value without subscribing |
-| `s.set(v)` | Sets the value now; dependents update in the next flush |
-| `s.update(fn)` | `s.set(fn(s.peek()))` |
-| `s.map(fn)` | Shorthand for `bar.derive(() => fn(s.get()))` |
-| `bar.derive(fn)` | A read-only signal computed from others, cached while subscribed; notifies only when its result changes. Lazy: computed when read, and subscribed to what it reads only while something subscribes to it, so an unread derive keeps no source or feed running |
-| `bar.effect(fn)` | Runs `fn` now and again whenever what it read changes. For side effects: a notification when the battery is low, a fetch when a selected city changes. Can't set signals before its first `yield` ([below](#reactivity)). May wait: a generator or `async` function (below). Returns a function that stops it |
-| `bar.on_cleanup(fn)` | Runs `fn` when the current owner (below) is disposed or the effect re-runs |
-| `bar.source(start, { init, linger })` | A read-only signal whose `start(set)` runs under its own owner while anything subscribes, and is disposed `linger` seconds (default 0) after nothing does |
-| `await s.ready()` | Resolves with a fresh value: at once for plain signals and running feeds with a snapshot; otherwise starts the feed and waits for its first result (5 s timeout) |
-| `bar.family(make, { linger })` | A function of a key that returns one shared signal per key, made under the owner `bar.family` was called in and dropped when unread. Also given to services as `family` ([Services in JS](#services-in-js)) |
-| `bar.history(signal, n)` | A signal of the last `n` values of `signal`, for `w.graph` |
+| `bar.state(init)` | Writable signal |
+| `s.get()` / `s.peek()` | Value, subscribing / not subscribing the running computation |
+| `s.set(v)`, `s.update(fn)` | Set now; dependents update in the next flush |
+| `s.map(fn)` | `bar.derive(() => fn(s.get()))` |
+| `bar.derive(fn)` | Read-only, cached while subscribed, lazy: an unread derive keeps nothing running |
+| `bar.effect(fn)` | Runs now and on change; may wait; returns a stop function |
+| `bar.on_cleanup(fn)` | Runs when the current owner is disposed or the effect re-runs |
+| `bar.source(start, { init, linger })` | `start(set)` runs under its own owner while subscribed, stopped `linger` s (default 0) after |
+| `await s.ready()` | A fresh value: at once if running, else starts the feed (5 s timeout) |
+| `bar.family(make, { linger })` | One shared signal per key, dropped when unread |
+| `bar.history(signal, n)` | Signal of the last `n` values |
 
-Service properties, D-Bus properties, `bar.poll` and the stream APIs all return signals of the same
-kind; only writable ones accept `set`.
+Rules:
 
-**Sync and async.** Properties, `bar.derive` and `.map` run synchronously: returning a Promise from
-one is an error that points to `bar.effect` or `bar.poll`. A `bar.effect` may wait, written as a
-generator (below) or an `async` function. Only reads before its first `yield` or `await` are
-tracked (as in Solid). If a dependency changes while a run is waiting, that run is cancelled: the
-`bar.*` calls it started are aborted, its cleanups run, and a fresh run starts, so a slow response
-never overwrites a newer one.
+- **Only effects wait.** Props and derives are synchronous; returning a Promise is an error. Only
+  reads before an effect's first `yield`/`await` are tracked. A dependency change cancels a waiting
+  run (its calls aborted, cleanups run) and starts a fresh one.
+- **Sets come from outside the graph:** handlers, sources, polls, feeds, timers, effects after a
+  `yield`. A set inside a derive, prop or the tracked part of an effect is an error, so data flows
+  one way and a flush can't loop.
+- **Batching:** a set schedules one flush just above GTK's redraw priority; derives update before
+  the props and effects reading them. No `bar.batch`.
+- **Equality is `Object.is`**, no option and no deep compare. Replace objects, don't mutate them;
+  `w.each` keys rows, so a replaced list builds only new keys.
+- **Errors:** a throwing computation is logged with `file:line` (and shown in `w.errors` for a
+  programming error); a prop keeps its last value.
 
-**Decision (#90): code that waits more than once is a generator.** Every callback Lunebar runs that
-may wait (effects, `bar.poll`'s `fn`, `bar.service` setup and its members, event and IPC handlers,
-`ws` callbacks, `bar.all`/`bar.race`) may be a generator function, which `yield`s where an `async`
-function would `await`:
+### Ownership
+
+Every computation belongs to the owner current when it was created: the config root, a bar on an
+output, a component, a `w.show`/`w.match` branch, a `w.each` row, a dropdown's content, a running
+effect. Disposing an owner drops subscriptions, runs cleanups, aborts pending calls, stops polls,
+timers and holds, and releases feed reads. Disposal follows owners, not GTK widget lifetimes.
+
+### Generators
+
+Every callback that may wait (effects, polls, service setup and members, event, IPC and `ws`
+handlers, `bar.all`/`bar.race`) may be a generator that `yield`s where `async` would `await`:
 
 ```js
 bar.effect(function* () {
-    const r = yield bar.http.get(forecast_url(city.get()));   // city is tracked: read before a yield
-    const a = yield bar.http.get(r.json.alerts);               // still owned by this run
-    alerts.set(a.json);
+    const r = yield bar.http.get(forecast_url(city.get()));   // tracked: read before a yield
+    alerts.set((yield bar.http.get(r.json.alerts)).json);     // still owned by this run
 });
-const notifs = bar.poll('2m', function* () {
-    const token = yield bar.secret('gh_token');
-    return (yield bar.http.get(GITHUB, { headers: { Authorization: `Bearer ${token}` } })).json;
-}, { init: [] });
 ```
 
-Lunebar runs the generator: it resumes it with each yielded Promise's value (or throws its error
-into it, so `try`/`catch` works), with the owner set, so every `bar.*` call in it belongs to the
-run, however many waits come before. A cancelled run is ended with `return()` instead of being
-resumed: nothing after the pending `yield` runs, its `finally` blocks do, and the pending call is
-aborted. Any value can be yielded, a Promise from outside Lunebar too. Helpers that wait are
-generators as well, called with `yield*`. A generator function given as a service member is wrapped,
-so callers get a Promise: `await svc.home_assistant.toggle(id)`.
+Lunebar resumes the generator with the owner set, so every call belongs to the run however many
+waits come first; a cancelled run is ended with `return()` (its `finally` blocks run). Helpers that
+wait are generators called with `yield*`; generator service members return Promises to callers.
 
-`async` functions are still accepted, and are the short form for one wait
-(`bar.poll('5m', async () => (await bar.http.get(url)).json)`): the owner holds until the first `await`. After
-it, the code no longer knows which run it belongs to, so calls it makes aren't aborted with the run,
-and a cancelled run keeps going to its end (its result is dropped, but its side effects happen).
-JavaScript has no async context: the engine resumes an `async` function itself, with no Lunebar code
-in between to set the owner. QuickJS-ng's promise hooks don't help: in 0.18 they don't fire around
-`await` continuations or `.then` callbacks. Restoring the owner from Lunebar's own Promises
-doesn't work either: a Promise subclass that sets the owner in `then()` loses it (the awaiting code
-resumes in a later job, after `then()` has returned), and a thenable that sets it and leaves it set
-gives other code the wrong owner (a plain `await` elsewhere in the same batch of jobs sees it, and a
-run sees the owner of another run's `then()`). Passing the run explicitly
-(`bar.effect(async run => ...)`, `{ run }` on each call) would work; generators need nothing passed
-and make cancellation stop the code too, the way Python's asyncio runs coroutines.
-
-**Batching and timing.** `set` changes the value at once (a following `get` sees it) and schedules
-one flush on the GLib main loop at a priority just above GTK's redraw. Everything set in one
-callback, or notified together by services, lands in one flush and one frame. No explicit
-`bar.batch` is needed. Within a flush, derived signals update before the properties and effects
-that read them, so nothing sees a mix of old and new values.
-
-**Sets come from outside the graph.** Derives, reactive props and effects can't set signals while
-they're tracked (an effect up to its first `yield`); a set there is an error. Signals change from
-event and IPC handlers, sources, polls, feeds and timers, and from an effect after a `yield` (the
-fetch above). So data flows one way, from signals through derives to effects and widgets, and no
-flush can loop. A value kept in step with another is a derive of it, not an effect that sets it.
-Two effects that each set what the other reads after a `yield` still loop, one step per main-loop
-turn: the bar stays responsive to input and `lunebar msg`, but keeps flushing.
-
-**The engine.** The dependency graph is alien-signals' (MIT, vendored unchanged in
-`js/lunebar/vendor/alien-signals/`, #127): its `signal`, `computed`, `effect` and batching, with
-Lunebar's layer on top for `Object.is` equality, owners, the flush timing above, errors, and sources. A derive
-is an alien computed only while something subscribes; read with nothing subscribing it runs
-untracked, running its function on each such read, so an unread derive keeps nothing running or
-alive.
-alien-signals has no hook for a signal's first and last subscriber, so a source counts its readers
-with a child effect per read, which alien-signals disposes when that reader runs again or stops; a
-source whose count reaches zero stops at the end of the callback going on (then lingers, if asked).
-
-**Equality.** A `set` whose value equals the old one does nothing, and a derive whose result
-equals its last one stops the update. The check is `Object.is`, with no option to replace it:
-values for strings, numbers and booleans (`NaN` equals `NaN`, which suits the services'
-"unknown is `NaN`" rule), identity for objects and arrays. No deep comparison: it costs time on
-every set and needs cycle handling. A new object with the same contents (a poll returning the same
-JSON) still notifies, but derived values and `.map` results usually come out equal and stop the
-update there.
-
-**Objects are replaced, not mutated.** Changing an object or array in place and setting it again
-does nothing, because it's the same object. Lists are replaced whole
-(`s.update(l => [...l, item])`); `w.each` matches rows by key, so a replaced list only builds rows
-whose key is new, and kept rows get their changed item through their item signal. No list-update
-helpers in v1.
-
-**Ownership and disposal.** Every computation belongs to the owner that was current when it was
-created: the config root, a bar on an output, a component, a `w.show`/`w.match` branch, a `w.each`
-row, a dropdown's content, or a running effect. Disposing an owner disposes everything under it:
-subscriptions are dropped, `bar.on_cleanup` handlers run, pending `bar.*` calls are aborted, and
-polls, timers and service holds created there stop, and its reads of service fields count no
-more toward their feeds. Owners are disposed when a branch switches
-away, a row's key disappears, a dropdown closes, or an output is unplugged. Signals and polls at
-the top level of a module belong to the root and live as long as the runtime (a config change
-replaces the runtime). Disposal follows owners, not GTK widget lifetimes: a widget can be removed
-from its parent for a moment (a stack page) without losing its bindings.
-
-**Errors.** A computation that throws is logged with `file:line` and, for a programming error,
-shown in `w.errors` ([diagnostics.md](diagnostics.md#the-error-widget)). A
-property keeps its last value, a derive its last result; other computations carry on. Writing to a
-signal from inside a property or derive is an error; that's what effects are for.
+`async` functions are accepted for one wait: after the first `await` the code no longer knows its
+owner, so later calls aren't aborted with the run. JavaScript has no async context, and
+QuickJS-ng's promise hooks don't fire around `await` continuations, so owners can't be restored.
 
 ### Saved state
 
-**Decision: `bar.persist(key, init)` is in v1.** Every config edit replaces the JS runtime, so a
-choice made at runtime (a theme pick, a selected city, a collapsed section) held in `bar.state` is
-lost each time, as it is when the bar exits; the reference keeps such picks in a state file.
-
-`bar.persist(key, init)` returns a writable signal like `bar.state(init)`, whose value is kept in
-`$XDG_STATE_HOME/lunebar/state.json` under `key`. Rust holds the values: it reads the file once at
-startup, so the signal starts with the saved value and no read waits, and a reload hands the
-current values to the new runtime directly. Writes are coalesced and saved 500 ms after the last
-set (a slider drag is one write), and pending ones are flushed before exit; the file is replaced atomically. Values are JSON: plain objects, arrays, strings,
-numbers, booleans and `null`; anything else throws at `set`. The saved value wins over `init`
-until the key is cleared; `init` is used when the key is missing or its saved value doesn't parse.
-Keys are global to the config: two calls with one key return the same signal. Saved keys the config
-no longer asks for are kept. `lunebar msg persist` lists the keys and values, and
-`lunebar msg persist clear [key]` resets one or all of them.
-
-```js
-const theme = bar.persist('theme', { palette: 'mocha', shape: 'leaf' });
-const transparency = bar.persist('transparency', 0.4);
-```
+`bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
+holds the values: read once at startup, handed to each new runtime, written 500 ms after the last
+set and on exit, replaced atomically. Values are JSON (anything else throws at `set`). The saved
+value wins over `init`; keys are global. `lunebar msg persist [clear [key]]` lists or resets them.
 
 ### Generated CSS
 
-Classes choose between presets written in CSS; a value that varies continuously (a transparency
-slider, a colour taken from album art) can't be a class, and GTK has no inline style per widget.
-`bar.css` loads CSS that config code builds:
-
-```js
-bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`);
-```
-
-- A string loads once; a function is a computation that re-runs when the signals it reads change,
-  and its result replaces the previous CSS in place (one reparse per flush, so a slider drag is at
-  most one per frame).
-- Each call is its own style provider at `USER + 5`, above the theme and `style.css`
-  ([theming.md](theming.md#what-sits-under-lunebars-css)), applied to the whole display.
-- It belongs to the current owner and is removed when that owner is disposed. Called at the top
-  level of a module, it lives as long as the process; called inside a dropdown, it goes when the
-  dropdown closes. Since it styles every bar anyway, calling it in a component that mounts once per
-  bar is a mistake that adds one provider per bar.
-- A result that doesn't parse keeps the previous CSS and is reported like any computation error,
-  with the `bar.css` call's `file:line` and GTK's message.
-- Meant for setting custom properties that `style.css` uses, not for whole stylesheets, and not for
-  animation: transitions and `@keyframes` belong in CSS.
+`bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
+code, for continuously varying values (not whole stylesheets or animation). Each call is its own
+provider at `USER + 5`, display-wide, re-parsed at most once per flush, removed with its owner. A
+result that doesn't parse keeps the previous CSS and is reported. Don't call it in a per-bar
+component.
 
 ## Time and polling
 
 | API | What it does |
 | --- | --- |
-| `bar.poll(every, fn, { init, align })` | A read-only signal of `fn()`'s latest result, which may be async. `init` is the value before the first result (default `null`). `align: true` ticks on wall-clock multiples of `every` (a clock showing minutes updates at :00). Has `.refresh()` (run now; while nobody reads it, as soon as something does) and `.error`, a signal of the last failure or `null` |
-| `await bar.sleep(s)` | Resolves after `s`; aborted with its owner |
-| `bar.after(s, fn)`, `bar.every(s, fn)` | One-shot and repeating timers that stop with their owner; each returns a function that cancels it |
+| `bar.poll(every, fn, { init, align })` | Signal of `fn()`'s latest result. `align: true` ticks on wall-clock multiples. `.refresh()`, `.error` |
+| `await bar.sleep(s)` | Aborted with its owner |
+| `bar.after(s, fn)`, `bar.every(s, fn)` | Timers that stop with their owner; return a cancel function |
 
-**A poll runs only while something reads it**, like `bar.source`: a poll whose only reader is a
-dropdown stops when the dropdown closes, wherever the poll was declared. While nobody reads it, it
-keeps its last value; when a reader comes back and the value is older than `every`, it runs at once.
-A failing `fn` is logged once per run of failures, keeps the last value, and sets `.error`. Runs
-never overlap: a slow `fn` delays the next tick rather than starting a second run, and a run still
-waiting when the last reader goes is cancelled. Polls of a second or more that aren't aligned tick
-on whole seconds through `GLib.timeout_add_seconds`, which wakes the process once for all of them
-(up to a second late); aligned and shorter polls keep millisecond timers. When `fn` makes HTTP requests, a server's
-`X-Poll-Interval` stretches `every` (GitHub's notifications API sends one; comes with `bar.http`,
-#94).
+A poll runs only while read; unread it keeps its last value and runs at once when read again if
+stale. Failures are logged once per streak and set `.error`. Runs never overlap. Unaligned polls of
+a second or more share `timeout_add_seconds` wakeups. HTTP `X-Poll-Interval` stretches `every`.
 
 ## Network
 
-**HTTP.** `bar.http.request(url, { method, query, headers, body, json, timeout, check, pick })`,
-and `bar.http.get(url, opts)` and the other verbs as shorthands. `json` sends a JSON body with its
-content type; `query` is an object of query parameters; `timeout` defaults to 10 s; `pick` reduces
-the body on the thread pool ([Reducing large results](#reducing-large-results)).
+**HTTP:** `bar.http.request(url, { method, query, headers, body, json, timeout, check, pick })`
+and verb shorthands. Response `{ status, ok, headers, text, json }` (`json` parses lazily). A
+non-2xx status rejects with `HttpError` unless `check: false`. Timeout 10 s. Conditional requests
+and `429`/`Retry-After` backoff are automatic.
 
-- The response is `{ status, ok, headers, text, json }`. `json` parses on first access and throws
-  a clear error if the body isn't JSON. With `pick`, `json` is the picked result and `text` is
-  absent.
-- **A non-2xx status rejects** with an `HttpError` carrying `status` and `response`, so a poll keeps
-  its last value on a 500 or a 401 instead of showing an error page's JSON. `check: false` resolves
-  with any status, as `fetch` does.
-- Conditional requests per URL are automatic (`If-None-Match`/`If-Modified-Since`; a `304` returns
-  the cached body), and rate-limit responses (`429`, `Retry-After`) back off.
-
-**WebSocket.** `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`
-returns a connection that reconnects with backoff, sends keepalive pings and closes with its owner.
-
-| Member | What it does |
-| --- | --- |
-| `ws.send(msg)` | Sends an object as JSON, or a string as it is |
-| `await ws.request(msg)` | Sets `msg[request_id]` to a fresh number and resolves with the reply carrying the same id |
-| `ws.subscribe(msg, fn)` | Like `request`, then sends every later message with that id to `fn` instead of `on_message`. Returns `{ ready, close() }`: `ready` resolves with the reply. For protocols like Home Assistant's and JSON-RPC's |
-| `ws.connected` | A signal |
-| `ws.close()` | Closes for good |
-
-Messages that parse as JSON arrive as objects, others as strings. `on_message(msg, ws)` and the
-other callbacks may wait, as generators or `async` functions ([Reactivity](#reactivity)).
+**WebSocket:** `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`
+reconnects with backoff, pings, and closes with its owner. Members: `send(msg)` (objects as JSON),
+`await request(msg)` (matched by `request_id`), `subscribe(msg, fn)` → `{ ready, close() }`,
+`connected` (signal), `close()`.
 
 ## Processes, sockets and files
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { stdin, env, cwd, timeout, check, pick })` | Runs a command to completion and resolves with `{ stdout, stderr, status }`; with `pick`, `stdout` is parsed as JSON and reduced on the thread pool, and `json` holds the result. `cmd` is an array (no shell; `['sh', '-c', '...']` when one is wanted). A non-zero status rejects unless `check: false`; `timeout` defaults to 10 s |
-| `bar.spawn(cmd)` | Starts a program detached from the bar (an app launched from a click); never waited on, not stopped with its owner |
-| `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | A long-running child whose stdout arrives line by line (`framing` as for `bar.socket`); stderr goes to the bar's. `env` is an object added to the bar's environment (which gets the user's `GTK_THEME` back). Returns `{ running, write(text), kill() }`, `running` a signal; killed (SIGTERM) with its owner. `on_exit(status, p)` gets the exit status, or 128 + the signal. `restart: true` restarts it with backoff when it exits (`swaync-client --subscribe-waybar`) |
-| `bar.socket(path, { framing, on_open, on_message, on_close })` | A Unix socket client; `framing` is `'lines'` (default) or `'json'` (one JSON value per line). Returns `{ send, connected, close() }`; `send(msg)` writes an object as JSON or a string as it is, adding a newline, and throws while disconnected. Reconnects with backoff (a compositor's event socket) |
-| `bar.watch.file(path, { format, pick })` | A signal of a file's contents, read on the thread pool while read and again after each save: `format` is `'text'` (default), `'lines'` or `'json'`; `null` while the file doesn't exist. `path` is absolute, `~/...`, or relative to the config folder. `pick` (with `'json'`) reduces each read on the pool. A failed read or parse keeps the last value |
+| `await bar.exec(cmd, { stdin, env, cwd, timeout, check, pick })` | Runs to completion: `{ stdout, stderr, status }`. `cmd` is an array (no shell). Non-zero rejects unless `check: false`; timeout 10 s |
+| `bar.spawn(cmd)` | Detached; never waited on or stopped |
+| `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
+| `bar.socket(path, { framing, on_open, on_message, on_close })` | Unix socket client, `'lines'` or `'json'`; `{ send, connected, close }`; reconnects |
+| `bar.watch.file(path, { format, pick })` | Signal of a file's contents (`'text'`, `'lines'`, `'json'`), re-read on save; `null` while missing |
 
-Streams are callbacks rather than signals of the last message: a signal would drop all but the last
-of several messages arriving in one flush, which is wrong for events. State built from them goes
-into a `bar.state`. The callbacks get the stream last (`on_message(msg, sock)`) and may be
-generators; `on_line` and `on_message` run under an owner that lasts as long as the connection or
-child. A failure to connect or start is logged once per run of failures.
-
-**Streams are read in Rust.** The line stream host (and the child host for processes) reads the
-input on the main loop, splits it into lines and hands JS each read's complete lines as one batch,
-so a burst of events is one crossing into JS, not one per line. Keeping the reading in Rust also
-leaves room to filter lines there (a pattern, or a jq program per message) before JS sees them; not
-in v1. Backoff, shared by reconnecting and restarting, doubles from 0.5 s up to 30 s, and starts
-over once a connection or child stayed up for 10 s.
+Streams are callbacks, not signals, so no message is dropped in a flush. Rust reads and splits
+lines and hands JS each read's lines as one batch. Backoff doubles from 0.5 s to 30 s and resets
+after 10 s up.
 
 ### Reducing large results
 
-JS runs on the main thread only, so a large payload costs main-thread time to bring in even when JS
-shows a few fields of it: a 4.8 MB JSON response takes 25 ms to `JSON.parse`, more than a frame
-(unpacked field by field from a GVariant, the same data takes 6 s). `pick` moves that work to the
-thread pool. It's a [jq](https://jqlang.org) program, run through libjq on a worker: the worker
-parses the payload, runs the program and serializes its output, and the main thread parses only
-the small result.
+`pick` is a jq program (`jaq`) run on the pool on the parsed payload, so only the small result
+reaches JS (a 4.8 MB response takes 25 ms to `JSON.parse` on the main thread). Taken by `bar.http`,
+`bar.exec`, `bar.watch.file` with `'json'`, and `bus.objects`; not by streams. It must produce
+exactly one output. Use it only when it shrinks the data.
 
 ```js
-const notifs = bar.poll('2m', function* () {
-    const r = yield bar.http.get(GITHUB, {
-        headers: { Authorization: `Bearer ${yield bar.secret('gh_token')}` },
-        pick: '[.[] | { id, title: .subject.title, repo: .repository.name }]',
-    });
-    return r.json;   // a few KB, whatever the response's size
-});
-const disks = (await bar.exec(['lsblk', '-J'], { pick: '[.blockdevices[] | { name, size }]' })).json;
+const r = yield bar.http.get(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' });
 ```
-
-- Taken by `bar.http` (every verb), `bar.exec`, `bar.watch.file` with `format: 'json'`, and
-  `bus.objects`. Not by streams (`bar.ws`, `bar.process`, `bar.socket`): each message is small and
-  handled as it arrives.
-- The program must produce exactly one output, which becomes the result; none or several rejects
-  with an error suggesting wrapping the program in `[ ]` to collect a stream. The I/O call runs
-  the program in the same pool job as its I/O (`Lunebar.Pick.apply`), so the full payload never
-  reaches JS; `Lunebar.Pick.reduce` is the same as a job of its own.
-- A program that doesn't compile is an error at the call's `file:line` with jq's message; one that
-  fails on a payload rejects the call, like a parse error, so a poll keeps its last value.
-- Use it for large payloads only. When JS needs most of the data, one `JSON.parse` on the main
-  thread is the fastest path; parsing on a worker and serializing again only pays off when it
-  shrinks the data.
-- Sources stay code: `pick` is one step inside a JS source, not a way to declare sources
-  ([services.md](services.md#custom-services-in-javascript), "Sources are code; reductions may be
-  declarative").
 
 ## D-Bus
 
-`await bar.dbus.system.proxy(name, { path, iface })` (or `bar.dbus.session`) introspects the
-object once, so calls convert JS values to the right D-Bus types without signatures in config code.
-`path` defaults to the name as a path and `iface` to the name, the usual layout
-(`proxy('org.freedesktop.UPower')` is `/org/freedesktop/UPower`, interface
-`org.freedesktop.UPower`); services laid out otherwise pass them.
+`await bar.dbus.system.proxy(name, { path, iface })` (or `.session`) introspects once, so calls
+need no signatures. `path` and `iface` default from `name`.
 
 | API | What it does |
 | --- | --- |
-| `p.prop(name)` | The property as a signal, kept current from `PropertiesChanged`; writable properties take `.set(v)` |
-| `await p.call(method, ...args)` | Calls a method; resolves with its result (a single value, or an array for several) |
-| `p.on(signal, fn)` | `fn(...args)` for each emission, until the owner is disposed |
-| `bus.watch_name(name)` | A signal: `true` while the name has an owner |
-| `bus.objects(name, path, { pick })` | A signal of an ObjectManager tree: `{ [path]: { [iface]: { prop: value } } }`; `pick` reduces it on the thread pool ([Reducing large results](#reducing-large-results)) |
+| `p.prop(name)` | Signal, kept current; writable ones take `.set(v)` |
+| `await p.call(method, ...args)` | Result (array for several values) |
+| `p.on(signal, fn)` | Until the owner is disposed |
+| `bus.watch_name(name)` | Signal: the name has an owner |
+| `bus.objects(name, path, { pick })` | Signal of an ObjectManager tree |
 
 ## Secrets
 
-`await bar.secret(name)` looks the secret up in the keyring (libsecret, attributes
-`{ application: 'lunebar', name }`), then in `~/.config/lunebar/secrets/<name>`, which must not be
-readable by others. It rejects naming both places when neither has it. Secrets are never logged,
-and `lunebar secret set <name>` stores one in the keyring, reading it from stdin
-([ipc.md](ipc.md#commands)).
+`await bar.secret(name)` reads the keyring (`{ application: 'lunebar', name }`), then
+`~/.config/lunebar/secrets/<name>` (must not be readable by others). Never logged.
+`lunebar secret set <name>` stores one from stdin.
 
 ## Services in JS
 
-**Rust services** reach config code as `svc.<name>`, each wrapped once per runtime, on first
-access, from the service's field table ([architecture.md](architecture.md#service-base)), so it
-looks like a custom service:
+**Rust services** are wrapped per runtime from their field table:
 
-- **Each field is a signal** of the same name, fed by the service's pushed changes:
-  `svc.audio.volume`, `svc.audio.muted`. Writable fields are writable signals
-  (`svc.audio.volume.set(50)` sends the request; the signal moves when the daemon confirms).
-- **A list is a signal of an array** of live items, updated by `add`, `update` and `remove`
-  changes. Items are wrapped the same way (their fields are signals), and each `id` keeps one item
-  object, so an item's identity is stable across updates and `w.each` keeps its row.
-- **Fields that never change are plain values** (`item.id`).
-- **Records are frozen plain objects** inside their signal (`svc.system.memory.get().percent`).
-- **Methods are forwarded**; operations whose outcome matters return Promises. There is no raw
-  object underneath to reach for: what the wrapper doesn't cover isn't in the API.
-- **Events**: `svc.media.on('seeked', ({ player, position }) => ...)`. The
-  handler belongs to the current owner and keeps the event's feed running while registered; `on`
-  returns a function that removes it ([services.md](services.md#lifecycle)). Unknown event names
-  throw with a suggestion.
+- Each field is a signal; writable fields are writable signals that move when the daemon confirms.
+- A list is a signal of an array of live items; one object per `id`, so `w.each` keeps rows.
+- Constant fields (`item.id`) are plain values; records are frozen objects.
+- Methods are forwarded; operations whose outcome matters return Promises.
+- `svc.media.on('seeked', fn)` subscribes to events under the current owner.
 
-`w.each` gives `row` what keeps it current: a live item as it is (its fields are already signals:
-`w.each(sinks, sink => w.label(sink.name))`), and a plain object as its fields, each a signal,
-then the item's signal (`w.each(notifs, n => w.label(n.title))`). A field holding a function (a
-custom source's item method, `n.dismiss()`) stays a function, calling the current item's. `key`
-defaults to `'id'`.
+`w.each` passes a live item as it is, and a plain object as a set of field signals.
 
-**Custom services** are made with `bar.service(name, setup)`:
-
-Custom services follow the built-in services' lifecycle ([services.md](services.md#lifecycle), #102):
-work runs while what it produces is read, and stops a linger period after the last reader goes.
-Readers never name the work; they read signals.
+**Custom services:** `bar.service(name, setup)` follows the same lifecycle as built-ins.
 
 ```js
 export default bar.service('weather', ({ available, feed, family }) => {
-    // A poll is already a feed: it runs only while a widget reads `current`.
-    const current = bar.poll('10m', async () =>
-        (await bar.http.get('https://weather.example/now', { query: { city: 'Pune' } })).json);
-
-    // Live alerts are a stream: the socket is open while anything reads `alerts` or listens for
-    // `issued` (svc.weather.on('issued', a => ...)).
+    const current = bar.poll('10m', async () => (await bar.http.get(NOW_URL)).json);
     const live = feed('alerts', ({ ready }) => {
-        bar.ws('wss://weather.example/alerts', { on_message: msg => {
+        bar.ws(ALERTS_URL, { on_message: msg => {
             for (const a of msg.new) issued.emit(a);   // happened: an event
             alerts.set(msg.active);                    // is: state
             ready();
@@ -480,76 +239,21 @@ export default bar.service('weather', ({ available, feed, family }) => {
     });
     const alerts = live.state([]);
     const issued = live.event('issued');
-
-    // A signal per city, made when first asked for, shared by every reader, dropped when unread.
     const forecast = family(city => bar.poll('1h', async () =>
-        (await bar.http.get('https://weather.example/forecast', { query: { city } })).json));
-
+        (await bar.http.get(FORECAST_URL, { query: { city } })).json));
     return { current, alerts, forecast, refresh: () => current.refresh() };
 });
 ```
 
-- `setup` runs once, on first access to any member of the service, under the service's own owner,
-  which lives for the process. It only declares: polls, sources and feeds start when read. `name`
-  is `snake_case`, unique, and used in logs and errors (`weather: refresh: ...`).
-- `available` is a writable signal, starting `true`; a feed that has to connect first sets it to
-  `false` when it starts.
-- **`feed(name, start, { linger })`** declares work that produces several signals (a socket, a
-  subscription). `f.state(init)` makes a writable signal belonging to the feed: while any of them
-  (or anything derived from them) has a subscriber, `start({ ready })` runs under the feed's own
-  owner, which is disposed `linger` seconds (default 10) after the last subscriber goes. Stopped,
-  the signals keep their last values. `start` calls `ready()` once its first snapshot is in, which
-  resolves the signals' `ready()`. `await f.use()` starts the feed for one linger period when
-  nothing reads it and resolves when it's ready, for methods that need the connection (`toggle`
-  above). A signal that needs no shared work is a `bar.poll` or `bar.source`, which are feeds of
-  one signal already.
-- **`f.event(name)`** declares an event on the feed and returns an emitter, `emit(payload)`, for
-  the feed's code to call. The service object gets `on(name, fn)`: a handler belongs to the current
-  owner and counts as a subscriber, so it keeps the feed running. Events are for what happened, not
-  what is (a Home Assistant `doorbell_pressed`, a webhook); anything with a current value is a
-  signal.
-- **`family(make, { linger })`** returns a function of a key (one or more JSON-serializable
-  arguments). The first call with a key runs `make(...key)` under the service's owner, not the
-  caller's, so the signal outlives the dropdown that asked for it; later calls with an equal key
-  return the same signal. The signal is dropped (its poll stopped and forgotten) a linger period
-  after its last subscriber goes. This is the shape for parameterised data: a Prometheus query, a
-  Home Assistant entity, a stock symbol.
-- **`when_held(key, fn)`** remains for intents, work a user asks for that no signal read implies
-  (start a discovery, refresh faster): `fn` runs under its own owner while at least one hold on
-  `key` exists. Data is never held; it's read.
-- The returned object's members (signals, functions, async functions, families) are the service,
-  plus `available` (read-only) and `hold(key)` for declared intents, which returns
-  `{ release() }`; a hold taken inside an owner (a dropdown) is released with it. Holding an
-  undeclared key is an error.
+- `setup` runs once, on first access, under an owner that lives for the process. It only declares;
+  work starts when read. `name` is unique `snake_case`.
+- `available` is a writable signal, `true` by default.
+- `feed(name, start, { linger })`: work producing several signals. `f.state(init)` makes its
+  signals; `start({ ready })` runs while any has a subscriber, stopped `linger` s (default 10)
+  after. `await f.use()` runs it for one linger period, for methods.
+- `f.event(name)` returns an emitter; handlers via `svc.<name>.on` keep the feed running.
+- `family(make, { linger })`: one signal per key, made under the service's owner, dropped when unread.
+- `when_held(key, fn)` runs `fn` while a `hold(key)` exists, for intents no read implies.
 
-A generic Prometheus client shows the split between a service and what's read from it: the service
-knows the server; widgets name the queries, and identical queries share one poll.
-
-```js
-export default bar.service('prometheus', ({ available, family }) => {
-    const get = async (path, query) => {
-        try {
-            const r = await bar.http.get(`http://prometheus:9090/api/v1/${path}`, { query });
-            available.set(true);
-            return r.json.data.result;
-        } catch (e) { available.set(false); throw e; }   // the poll keeps its last value
-    };
-    return {
-        value: family((query, every = '30s') => bar.poll(every, async () =>
-            Number((await get('query', { query }))[0]?.value[1] ?? NaN), { init: NaN })),
-        range: family((query, minutes = 30, step = 60) => bar.poll(step, async () => {
-            const end = Date.now() / 1000;
-            const r = await get('query_range', { query, start: end - minutes * 60, end, step });
-            return r[0]?.values.map(([, v]) => Number(v)) ?? [];
-        }, { init: [] })),
-    };
-});
-
-// init.js: the bar's w.system reads svc.system; its dropdown also reads these, only while open.
-import prom from './services/prometheus.js';
-w.system({ history: { temperature: prom.range('node_hwmon_temp_celsius{sensor="temp1"}'),
-                      load: prom.range('node_load1') } })
-```
-
-Built-in widgets read services only through these shapes, so `w.battery({ source: my_battery })`
-works with any object that has the signals the widget reads.
+Built-in widgets read services only through these shapes, so `w.battery({ source })` takes any
+object with the same signals.
