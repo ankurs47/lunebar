@@ -83,7 +83,7 @@ export class Anchor {
      */
     #content(owner) {
         const close = () => this.close();
-        const mount = this.mount.with_owner(owner, close);
+        const mount = this.mount.with_owner(owner, { close, anchor_owner: this.mount.owner });
         const dd = { ...mount.context, close };
         const what = this.name ? `the '${this.name}' dropdown` : 'a dropdown';
         const children = as_children(call(owner, what, this.spec.content, dd), what);

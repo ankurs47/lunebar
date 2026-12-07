@@ -65,6 +65,8 @@ js_tests!(
     window_builtins,
     power,
     power_widgets,
+    behaviours,
+    behaviour_widgets,
     network,
     network_widgets,
     tray,

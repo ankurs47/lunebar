@@ -11,10 +11,13 @@ import { tray } from '../builtins/tray.js';
 import { urgent } from '../builtins/urgent.js';
 import { volume } from '../builtins/volume.js';
 import { workspaces } from '../builtins/workspaces.js';
+import { actions, menu } from './actions.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
 import { button } from './button.js';
 import { calendar } from './calendar.js';
+import { counter } from './counter.js';
+import { cycle } from './cycle.js';
 import { dropdown } from './dropdown.js';
 import { each } from './each.js';
 import { flow } from './flow.js';
@@ -24,6 +27,7 @@ import { group } from './group.js';
 import { icon } from './icon.js';
 import { image } from './image.js';
 import { label } from './label.js';
+import { meter } from './meter.js';
 import { overlay } from './overlay.js';
 import { progress } from './progress.js';
 import { revealer } from './revealer.js';
@@ -33,6 +37,7 @@ import { slider } from './slider.js';
 import { spinner } from './spinner.js';
 import { stack } from './stack.js';
 import { toggle_switch } from './switch.js';
+import { toggle } from './toggle.js';
 
 /** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
 export const w = Object.freeze({
@@ -71,4 +76,10 @@ export const w = Object.freeze({
     show,
     match,
     dropdown,
+    counter,
+    meter,
+    toggle,
+    cycle,
+    actions,
+    menu,
 });

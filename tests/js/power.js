@@ -25,7 +25,7 @@ const { effect, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 const { summary } = await import('lunebar:/lunebar/builtins/battery.js');
 const { device_tooltip } = await import('lunebar:/lunebar/builtins/peripherals.js');
-const { next, stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
+const { next, stepped } = await import('lunebar:/lunebar/widgets/cycle.js');
 host.service_configure('battery', { linger: 0 });
 host.service_configure('power', { linger: 0 });
 

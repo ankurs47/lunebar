@@ -94,7 +94,8 @@ test('a click handler is a function or a command', () => {
 test('a command handler spawns it, then closes the dropdown it is in', () => {
     let closed = 0;
     const owner = new Owner(current_owner());
-    const mount = new Mount({ owner, close_dropdown: () => closed++ });
+    const dropdown = { close: () => closed++, anchor_owner: owner };
+    const mount = new Mount({ owner, dropdown });
     run_command(['true'], mount);
     run_command(['true'], mount.with_owner(new Owner(owner)));
     run_command(['true'], new Mount({ owner }));

@@ -1,0 +1,95 @@
+// `w.meter` (widgets.md, "Behaviour widgets"): an icon and a value, such as CPU use. `levels`
+// compare the value's percent of `max` and become exclusive classes; `graph: n` adds a graph of
+// the last n values, `progress: true` a level bar. The tooltip says the label and the value.
+import { builtin } from '../builtins/builtin.js';
+import { is_plain_object } from '../config.js';
+import * as formats from '../format.js';
+import { levels as level_classes } from '../levels.js';
+import { as_signal, Derive } from '../signal.js';
+import { history } from '../source.js';
+import { row } from './box.js';
+import { graph as graph_widget } from './graph.js';
+import { icon_check, icon as icon_widget } from './icon.js';
+import { label as label_widget } from './label.js';
+import { progress as progress_widget } from './progress.js';
+import { any, boolean, fixed, number, one_of, text, value } from './props.js';
+
+/** @typedef {(v: number) => string} Format */
+
+/** @type {import('./props.js').Check} */
+const format_check = (v) =>
+    typeof v === 'function' ? null : one_of('percent', 'bytes', 'duration', 'celsius')(v);
+
+/** @type {import('./props.js').Check} */
+const levels_check = (v) =>
+    is_plain_object(v) &&
+    Object.values(/** @type {object} */ (v)).every((n) => typeof n === 'number')
+        ? null
+        : 'an object of thresholds by class name, such as { warning: 70, critical: 90 }';
+
+/** @type {import('./props.js').Check} */
+const graph_check = (v) =>
+    Number.isInteger(v) && /** @type {number} */ (v) > 1 ? null : 'a number of values above 1';
+
+/** `w.meter(icon, value, { label, levels, below, max, format, graph, progress })`. */
+export const meter = builtin({
+    type: 'meter',
+    content: ['icon', 'value'],
+    options: {
+        icon: value(icon_check),
+        value: value(any),
+        label: fixed(text),
+        levels: fixed(levels_check),
+        below: fixed(boolean),
+        max: fixed(number),
+        format: fixed(format_check),
+        graph: fixed(graph_check),
+        progress: fixed(boolean),
+    },
+    render(options) {
+        const { icon, label, max = 100, graph, progress } = options;
+        const v = as_signal(options.value);
+        // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
+        const percent = new Derive(() => {
+            const n = v.get();
+            return typeof n === 'number' ? (100 * n) / max : null;
+        });
+        const shown = formatted(v, percent, options.format ?? 'percent');
+        const parts = [
+            icon != null && icon_widget(icon),
+            label != null && label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
+            progress && progress_widget(v, { max, marks: marks(options), hexpand: true }),
+            graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
+            label_widget(shown, { class: 'value', xalign: 1 }),
+        ];
+        const classes = options.levels ? level_classes(percent, options.levels, options) : {};
+        return {
+            child: row(parts, { class: classes }),
+            props: { tooltip: () => [label, shown.get()].filter((s) => s != null).join(' ') },
+        };
+    },
+});
+
+/**
+ * The level bar's marks: `levels` in the value's units. A bar's bands lie above each mark, so
+ * `below` levels have none.
+ *
+ * @param {{ levels?: Record<string, number>, below?: boolean, max?: number }} options
+ */
+function marks({ levels, below = false, max = 100 }) {
+    if (!levels || below) return undefined;
+    return Object.fromEntries(Object.entries(levels).map(([k, t]) => [k, (t * max) / 100]));
+}
+
+/**
+ * The value's text: a named format of the value (`percent` of `max`), or the user's function.
+ *
+ * @param {import('../signal.js').Signal} v
+ * @param {Derive} percent
+ * @param {string | Format} format
+ */
+function formatted(v, percent, format) {
+    if (typeof format === 'function') return v.map(format);
+    if (format === 'percent') return percent.map(formats.percent);
+    return v.map(/** @type {Record<string, Format>} */ (formats)[format]);
+}

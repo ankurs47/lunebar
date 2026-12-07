@@ -179,3 +179,16 @@ export function untracked(fn) {
 export function is_thenable(value) {
     return typeof (/** @type {any} */ (value)?.then) === 'function';
 }
+
+/**
+ * A prop's value as a signal: a signal as it is, a function as a derive, a plain value as a
+ * signal that never changes.
+ *
+ * @param {unknown} v
+ * @returns {Signal}
+ */
+export function as_signal(v) {
+    if (v instanceof Signal) return v;
+    if (typeof v === 'function') return new Derive(/** @type {() => unknown} */ (v));
+    return new Derive(() => v);
+}

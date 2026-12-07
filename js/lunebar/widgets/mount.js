@@ -16,21 +16,26 @@ import { Widget } from './widget.js';
  * What a component function is called with: the output and the bar it's built for.
  *
  * @typedef {{ output: import('../outputs.js').Output, bar: string }} Context
+ *
+ * The dropdown a mount is built in: what closes it, and the owner of the widget it hangs from,
+ * for work started in it that should outlive it (a menu item that waits).
+ *
+ * @typedef {{ close: () => void, anchor_owner: Owner }} InDropdown
  */
 
 export class Mount {
     /**
      * @param {{ output?: import('../outputs.js').Output | null, bar?: string | null,
      *   position?: 'top' | 'bottom' | null, owner: Owner,
-     *   close_dropdown?: (() => void) | null }} opts `position` is the bar's edge, which
-     *   dropdowns open away from; `close_dropdown` closes the dropdown this is built in
+     *   dropdown?: InDropdown | null }} opts `position` is the bar's edge, which dropdowns
+     *   open away from
      */
-    constructor({ output = null, bar = null, position = null, owner, close_dropdown = null }) {
+    constructor({ output = null, bar = null, position = null, owner, dropdown = null }) {
         this.output = output;
         this.bar = bar;
         this.position = position;
         this.owner = owner;
-        this.close_dropdown = close_dropdown;
+        this.dropdown = dropdown;
     }
 
     /**
@@ -43,14 +48,14 @@ export class Mount {
     }
 
     /**
-     * The same place under `owner`, in the dropdown `close_dropdown` closes if given.
+     * The same place under `owner`, in `dropdown` if given.
      *
      * @param {Owner} owner
-     * @param {(() => void) | null} [close_dropdown]
+     * @param {InDropdown | null} [dropdown]
      */
-    with_owner(owner, close_dropdown = this.close_dropdown) {
+    with_owner(owner, dropdown = this.dropdown) {
         const { output, bar, position } = this;
-        return new Mount({ output, bar, position, owner, close_dropdown });
+        return new Mount({ output, bar, position, owner, dropdown });
     }
 }
 
