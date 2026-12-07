@@ -140,7 +140,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** the output level as icon and percent; the mic beside it per `mic`.
 - **Options:** `scroll_step` (5), `mic` (`'recording'`: only while an app records; `true`;
   `false`), `percent` (`true`), `streams`, `inputs`, `source`.
-- **Classes:** `.muted`, `.mic_muted`, `.recording`; parts `.output` and `.mic`.
+- **Classes:** `.muted`, `.mic_muted`, `.recording`; parts `.output` and `.mic`, each a `w.meter`
+  (its percent is `.value`).
 - **Actions:** click opens the mixer; middle click mutes the part clicked; scroll changes it.
 - **`mixer`:** an output row (mute chip, name over slider, percent, chevron unfolding "Play on"
   with sinks and ports); the input row and its sources; "Applications", a row per stream.
@@ -185,7 +186,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** the laptop battery's icon and percent; no dropdown (the tooltip has details).
 - **Options:** `warning` (20), `critical` (10), `percent` (`true`), `format`, `source`.
 - **Classes:** `.charging`, `.full`, `.plugged`; on battery `.warning`, `.critical`. Only the icon
-  is tinted.
+  is tinted. A `w.meter` (`.meter`, percent `.value`) given these classes, not `levels`, since
+  the low ones apply only on battery.
 - **Tooltip:** "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min", "Battery full".
 - **Icons:** `bar.icon.battery(percent, { charging })`, `battery_alert`, `battery_unknown`.
 
@@ -193,7 +195,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** one fixed `devices` icon while any non-laptop battery is listed.
 - **Options:** `warning`, `critical`, `source`.
-- **Classes:** `.warning`, `.critical` (not counting charging devices), `.charging`.
+- **Classes:** `.warning`, `.critical` (not counting charging devices), `.charging`. A `below`
+  `w.meter` of the lowest level, with `format: false`.
 - **Tooltip:** a line per device. **`peripherals`:** a row per device: kind icon, model, level.
 
 ### `w.power_profile`

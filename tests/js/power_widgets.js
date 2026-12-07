@@ -88,6 +88,16 @@ test('the battery: its percent, and its states as classes', async () => {
     );
 });
 
+test("a class given joins the battery's state classes", async () => {
+    battery({ percent: 8 });
+    await settle();
+    const widget = on_bar(w.battery({ name: 'd', class: 'mine' }));
+    assert_eq(
+        ['mine', 'critical', 'meter', 'battery'].map((c) => has(widget(), c)),
+        [true, true, true, true],
+    );
+});
+
 test('format replaces the percent; hidden without a laptop battery', async () => {
     battery();
     await settle();

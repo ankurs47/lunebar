@@ -4,7 +4,7 @@
 // scrolling, `tooltip: null` removes its tooltip). The widget carries its type class, and its
 // type is its default `name`. A structure primitive, so one that's unavailable builds nothing at
 // all. One rendered as another (`w.power_profile` as a `w.cycle`) is one widget with both
-// classes, its props given to the other's as a user's would be.
+// classes, its props given to the other's as a user's would be, but for `class`, which adds.
 import { Blueprint, define } from '../widgets/blueprint.js';
 import { apply_common } from '../widgets/common.js';
 import { COMMON_PROPS } from '../widgets/common_props.js';
@@ -71,12 +71,18 @@ function make({ type, options, available = () => true, render }, bp, mount) {
     const own = pick(bp.props, Object.keys(options));
     if (!available(own)) return null;
     const { child, props = {} } = render(own, mount.context, mount);
+    /** @type {Record<string, unknown>} */
     const common = { name: type, ...props, ...pick(bp.props, COMMON_KEYS) };
     const maker = child instanceof Blueprint ? widget_makers.get(child.primitive) : undefined;
     let widget;
     if (maker && child instanceof Blueprint) {
-        const given = { ...child.props, ...common };
+        const { class: added, ...rest } = common;
+        const given = { ...child.props, ...rest };
         widget = maker(new Blueprint(child.primitive, given, child.children, child.site), mount);
+        // The user's classes join the built-in's state classes (`.charging`), not replace them.
+        if (widget && 'class' in common) {
+            apply_common(widget, new Blueprint(bp.primitive, { class: added }, [], bp.site), mount);
+        }
     } else {
         widget = build(child, mount);
         apply_common(widget, new Blueprint(bp.primitive, common, [], bp.site), mount);

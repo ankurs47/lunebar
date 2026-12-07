@@ -63,6 +63,13 @@ test('a meter of an unknown value shows a dash and reaches no level', () => {
     );
 });
 
+test('format: false leaves a meter its icon and levels, without the text', () => {
+    const tree = mount(
+        w.meter('cpu-symbolic', state(95), { levels: { critical: 90 }, format: false }),
+    );
+    assert_eq([texts(tree()), has(tree(), 'critical')], [[], true]);
+});
+
 test('a meter formats bytes, and adds a label, a level bar and a graph', () => {
     const used = state(3 * 2 ** 30);
     const tree = mount(

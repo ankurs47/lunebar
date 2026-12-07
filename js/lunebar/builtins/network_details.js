@@ -3,7 +3,6 @@
 // config's own panel (`network_connection`, `vpn_profiles`, `wifi_networks`), then the editor
 // button. Built per open.
 import { icon } from '../icons/icon.js';
-import { spawn } from '../streams.js';
 import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
@@ -21,7 +20,6 @@ import { wifi_networks } from './wifi_networks.js';
  * @typedef {object} DetailsOptions
  * @property {NetworkService} [source] a service in place of `svc.network`
  * @property {string[] | null} [editor] the editor button's command; `null` drops the button
- * @property {() => void} [on_launch] called before the editor starts: the dropdown closing
  */
 
 const EDITOR = ['nm-connection-editor'];
@@ -31,7 +29,7 @@ const EDITOR = ['nm-connection-editor'];
  *
  * @param {DetailsOptions} [options]
  */
-export function network_details({ source, editor = EDITOR, on_launch = () => {} } = {}) {
+export function network_details({ source, editor = EDITOR } = {}) {
     const n = source ?? svc.network;
     const parts = [
         header(n),
@@ -39,7 +37,7 @@ export function network_details({ source, editor = EDITOR, on_launch = () => {} 
         vpn_profiles({ source }),
         wifi_networks({ source }),
     ];
-    if (editor) parts.push(settings_button(editor, on_launch));
+    if (editor) parts.push(settings_button(editor));
     return column(parts, { class: 'network_details' });
 }
 
@@ -68,19 +66,14 @@ function header(n) {
 }
 
 /**
- * The button that opens the connection editor, after `on_launch` (the dropdown closing).
+ * The button that opens the connection editor; a command click closes the dropdown.
  *
  * @param {string[]} editor
- * @param {() => void} on_launch
  */
-function settings_button(editor, on_launch) {
-    const open = () => {
-        on_launch();
-        spawn(editor);
-    };
+function settings_button(editor) {
     return button(row([icon_widget(icon.settings), label('Network settings')]), {
         class: 'editor',
         halign: 'end',
-        on_click: open,
+        on_click: editor,
     });
 }

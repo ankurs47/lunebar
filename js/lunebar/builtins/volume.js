@@ -8,8 +8,7 @@ import { Signal } from '../signal.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { dropdown } from '../widgets/dropdown.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
+import { meter } from '../widgets/meter.js';
 import { boolean, fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { max_of, mixer } from './mixer.js';
@@ -104,15 +103,13 @@ function microphone(audio, when) {
  */
 function level_part({ kind, shown, level, muted, visible }, max, step, percent) {
     const what = kind === 'output' ? 'Volume' : 'Microphone';
-    const text = () => format_percent(level.get());
     const tooltip = () =>
-        `${what} ${muted.get() ? 'muted' : text()} · scroll to change · middle-click to ` +
-        (muted.get() ? 'unmute' : 'mute');
+        `${what} ${muted.get() ? 'muted' : format_percent(level.get())} · scroll to change · ` +
+        `middle-click to ${muted.get() ? 'unmute' : 'mute'}`;
     const highest = () => (max instanceof Signal ? max.peek() : max);
-    // Left-aligned in the width CSS keeps for "100%", so the widget and its open dropdown don't
-    // move as the number changes length.
-    const number = label(text, { class: 'percent', xalign: 0 });
-    return row([icon_widget(shown), ...(percent ? [number] : [])], {
+    // The level is a percent of 100 even where the slider goes past it.
+    return meter(shown, level, {
+        format: percent && 'percent',
         class: kind,
         tooltip,
         ...(visible ? { visible } : {}),

@@ -1,12 +1,13 @@
-// `w.battery` (builtins.md): the laptop battery's icon and percent, its state as classes, and a
+// `w.battery` (builtins.md): the laptop battery's icon and percent as a `w.meter`, its state as
+// classes (low ones only on battery, so not the meter's `levels`), and a
 // tooltip with the time left or to full. No dropdown. Hidden without a laptop battery; the other
 // devices' batteries are `w.peripherals`, the power profile `w.power_profile`.
 import { duration as format_duration, percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
+import { levels } from '../levels.js';
+import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
-import { row } from '../widgets/box.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
+import { meter } from '../widgets/meter.js';
 import { boolean, callback, fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { service_with } from './windows.js';
@@ -35,35 +36,23 @@ export const battery = builtin({
     },
     render({ warning = 20, critical = 10, percent = true, format, source }) {
         const b = /** @type {BatteryService} */ (source ?? svc.battery);
-        const current = () => charge(b);
+        const charging = () => b.state.get() === 'charging';
+        // Low only matters on the battery, so the levels see no value while plugged in.
+        const draining = new Derive(() => (b.on_battery.get() ? b.percent.get() : null));
         const classes = {
-            charging: () => b.state.get() === 'charging',
+            charging,
             full: () => b.state.get() === 'full',
             plugged: () => !b.on_battery.get(),
-            warning: () => low(current(), warning) && !low(current(), critical),
-            critical: () => low(current(), critical),
+            ...levels(draining, { warning, critical }, { below: true }),
         };
-        const shown = () =>
-            icon.battery(b.percent.get(), { charging: b.state.get() === 'charging' });
-        const text = () => (format ? String(format(current())) : format_percent(b.percent.get()));
-        const parts = [icon_widget(shown)];
-        if (percent || format) parts.push(label(text, { class: 'percent', xalign: 0 }));
+        const shown = () => icon.battery(b.percent.get(), { charging: charging() });
+        const text = format ? () => String(format(charge(b))) : percent && 'percent';
         return {
-            child: row(parts, { class: classes }),
-            props: { visible: b.available, tooltip: () => summary(current()) },
+            child: meter(shown, b.percent, { format: text, class: classes }),
+            props: { visible: b.available, tooltip: () => summary(charge(b)) },
         };
     },
 });
-
-/**
- * At or below `limit` and running on its battery.
- *
- * @param {Charge} c
- * @param {number} limit
- */
-function low(c, limit) {
-    return c.on_battery && c.percent <= limit;
-}
 
 /**
  * The battery's current values; reading them subscribes the computation running now.

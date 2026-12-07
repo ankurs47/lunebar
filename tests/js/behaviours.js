@@ -76,7 +76,7 @@ test('an action that waits outlives the dropdown it was clicked in', async () =>
 test('options are checked where the widget is made', () => {
     assert_eq(
         thrown(() => w.meter(null, 1, { format: /** @type {any} */ ('kb') })),
-        "w.meter: 'format': expected one of 'percent', 'bytes', 'duration', 'celsius', got the string \"kb\"",
+        "w.meter: 'format': expected one of 'percent', 'bytes', 'duration', 'celsius', a function or false, got the string \"kb\"",
     );
     assert_eq(
         thrown(() => w.toggle(state(true), { icons: /** @type {any} */ (['a']) })),

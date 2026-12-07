@@ -1,6 +1,7 @@
 // `w.meter` (widgets.md, "Behaviour widgets"): an icon and a value, such as CPU use. `levels`
 // compare the value's percent of `max` and become exclusive classes; `graph: n` adds a graph of
-// the last n values, `progress: true` a level bar. The tooltip says the label and the value.
+// the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
+// The tooltip says the label and the value.
 import { builtin } from '../builtins/builtin.js';
 import { is_plain_object } from '../config.js';
 import * as formats from '../format.js';
@@ -17,8 +18,11 @@ import { any, boolean, fixed, number, one_of, text, value } from './props.js';
 /** @typedef {(v: number) => string} Format */
 
 /** @type {import('./props.js').Check} */
-const format_check = (v) =>
-    typeof v === 'function' ? null : one_of('percent', 'bytes', 'duration', 'celsius')(v);
+const format_check = (v) => {
+    if (typeof v === 'function' || v === false) return null;
+    const named = one_of('percent', 'bytes', 'duration', 'celsius')(v);
+    return named && `${named}, a function or false`;
+};
 
 /** @type {import('./props.js').Check} */
 const levels_check = (v) =>
@@ -54,18 +58,20 @@ export const meter = builtin({
             const n = v.get();
             return typeof n === 'number' ? (100 * n) / max : null;
         });
-        const shown = formatted(v, percent, options.format ?? 'percent');
+        const format = options.format ?? 'percent';
+        const shown = format === false ? null : formatted(v, percent, format);
+        // Left-aligned in the width CSS gives it, so the widget keeps its place as it changes.
         const parts = [
             icon != null && icon_widget(icon),
             label != null && label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
             progress && progress_widget(v, { max, marks: marks(options), hexpand: true }),
             graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
-            label_widget(shown, { class: 'value', xalign: 1 }),
+            shown && label_widget(shown, { class: 'value', xalign: 0 }),
         ];
         const classes = options.levels ? level_classes(percent, options.levels, options) : {};
         return {
             child: row(parts, { class: classes }),
-            props: { tooltip: () => [label, shown.get()].filter((s) => s != null).join(' ') },
+            props: { tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' ') },
         };
     },
 });
