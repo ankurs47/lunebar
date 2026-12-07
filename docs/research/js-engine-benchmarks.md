@@ -1,9 +1,8 @@
 # Embedded JavaScript Engines & Reactivity Evaluation
 
 Evaluation of fine-grained reactivity libraries, five JavaScript runtimes (**GJS / SpiderMonkey**,
-**V8**, **JavaScriptCore**, **QuickJS-ng**, and **Boa**), licensing, static linking, threading, and
-the **Vala + GJS** vs **Rust + QuickJS-ng** architecture tradeoff for a scriptable Wayland status
-bar.
+**V8**, **JavaScriptCore**, **QuickJS-ng**, and **Boa**), licensing, static linking, threading and
+async ownership, for a scriptable Wayland status bar.
 
 ## Reactivity Pattern & Libraries
 
@@ -140,16 +139,12 @@ on complex dropdown mounts or busy feeds.
   dependency as well, at the cost of GTK's CSS engine, popovers, Pango text shaping, and icon
   themes.
 
-## History: Why Lunebar Left Rust + `mlua` (and What Changes with `rquickjs`)
+## Rust + `mlua` vs Rust + `rquickjs`
 
-Lunebar originally prototyped **Rust + `mlua` (Lua 5.4)** (`49bb9fb`, `a128435`) and switched to
-**Vala + GJS** in `f3a6718` (PR #82). `mlua` was not dropped for speed (33 ns host calls, 47 µs per
-HA300 event); the switch was driven by author familiarity with JS, free GObject Introspection
-bindings, and removing the heavy `mlua` runtime machinery.
+**Rust + `mlua` (Lua 5.4)** is fast (33 ns host calls, 47 µs per HA300 event); its costs are the
+language (not JavaScript) and the runtime machinery around it. Against **Rust + `rquickjs`**:
 
-Comparing those original `mlua` pain points against **Rust + `rquickjs`**:
-
-- **Gone in `rquickjs` (were `mlua`/Lua-specific):**
+- **Lua-specific costs `rquickjs` avoids:**
   - No per-thread `Lua::set_hook`, `coroutine.wrap` pending-marker bugs, or coroutine-misuse guards
     (JS uses native `Promise`s and `async`/`await`).
   - No blocking Lua stdlib (`io.open`, `os.execute`) to replace/sandbox (QuickJS-ng exposes no I/O
@@ -157,7 +152,7 @@ Comparing those original `mlua` pain points against **Rust + `rquickjs`**:
   - No manual incremental GC scheduling on GLib idle (QuickJS-ng uses deterministic refcounting).
   - Keeps JavaScript (daily language), native `JSON`/`RegExp`/arrow closures, `.d.ts` completion,
     and `alien-signals`.
-- **Still present in Rust + `rquickjs` (inherent to Rust + embedded VM + GTK4):**
+- **Costs both share (inherent to Rust + embedded VM + GTK4):**
   - No automatic GObject Introspection — the closed `w.*` widget primitives, `bar.*` services, and
     `.d.ts` definitions must be bound and kept in sync manually.
   - Bridging Tokio (if using Tokio crates like `reqwest`/`zbus`) to `GLib.MainContext` via channels
@@ -166,12 +161,12 @@ Comparing those original `mlua` pain points against **Rust + `rquickjs`**:
 
 ## Threading Comparison
 
-Both architectures end up with a very similar threading shape:
+Vala + GJS and Rust + QuickJS-ng end up with a very similar threading shape:
 
 - **Main thread:** GTK4 + JS runtime + `alien-signals` (zero locking between reactive updates and
   widget mutations).
-- **Worker threads:** Blocking/CPU work runs off the main thread — `Lunebar.Pool.run()` (GLib
-  thread pool) in Vala, or `tokio::spawn_blocking` / background Tokio runtime + channels in Rust.
+- **Worker threads:** Blocking/CPU work runs off the main thread — a GLib thread pool in
+  Vala, or `tokio::spawn_blocking` / background Tokio runtime + channels in Rust.
 - **Key difference:** In Vala, keeping GObjects and JS-visible state off worker threads is enforced
   by convention and tests; in Rust, `Send`/`Sync` enforces it at compile time.
 
@@ -199,14 +194,12 @@ Assuming **no CPU-intensive workloads in JS** and **no hard requirement for in-p
   in the JS ecosystem beats it for non-CPU workloads (1.9 MB PSS, 1.5 MB binary, 2.3 ms startup,
   102 ns host calls, pure MIT, offline C build). The only non-JS peer is `mlua` (Luau / LuaJIT) if
   stackful coroutines or Lua syntax were preferred over JS.
-- **Rust (`gtk4-rs`) + QuickJS-ng + `alien-signals`:** Best choice **greenfield** (or if moving the
-  core to Rust) — saves ~20 MB PSS (35 MB vs 55 MB for the
-  Vala + GJS bar, idle, headless Sway), drops `gjs`/`mozjs`/`libsoup` runtime dependencies, gives
+- **Rust (`gtk4-rs`) + QuickJS-ng + `alien-signals`:** Best choice — about 20 MB PSS less than
+  Vala + GJS (35 MB vs 55 MB for an idle bar in headless Sway), drops `gjs`/`mozjs`/`libsoup` runtime dependencies, gives
   compile-time thread safety, and enables clean ~2 ms disposable VM reload. Note that without a
   small `quickjs.c` patch, async ownership still uses the same generator pattern as GJS (and the
   `gtk4-rs` ↔ `rquickjs` bridge should use integer widget/callback handles rather than `Persistent`
   in GTK closures to avoid cross-runtime reference cycles).
-- **Vala + GJS + `alien-signals`:** Best choice **to keep shipping on the existing Lunebar
-  codebase** — already fits well inside the 60–150 MB PSS target, avoids hand-binding every service
-  via GIR, and stays in daily-driver languages (JS + C#/Java-like Vala). Rewrite only if the ~20 MB
-  RAM savings or dropping `gjs`/`mozjs` outweighs rebuilding the Vala core and bindings.
+- **Vala + GJS + `alien-signals`:** fits inside the 60–150 MB PSS target and gets bindings for
+  every service from GIR instead of by hand, but costs ~20 MB more, needs `gjs`/`mozjs` at runtime,
+  and can't reload in process.

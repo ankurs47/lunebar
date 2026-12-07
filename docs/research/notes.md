@@ -46,9 +46,8 @@ A second output adds under 1 MB with either Vulkan or Cairo (25 → 25 MB and 16
 real per-monitor cost under Vulkan is mostly in VRAM.
 
 These are headless figures, which run low: the full Quickshell config measured 135 MB headless and
-166 MB live on Niri. Re-measure the final candidate live. Ironbar (the closest existing GTK4 bar
-with in-process scripting) wasn't measured: building it needs dbus, PulseAudio, libinput and
-systemd dev packages, and Lunebar's own phase 1 bar will give the real number.
+166 MB live on Niri. Ironbar (the closest existing GTK4 bar with in-process scripting) isn't
+measured: building it needs dbus, PulseAudio, libinput and systemd dev packages.
 
 `measure.sh` was fixed alongside: it now walks grandchildren, counts CPU of children that exited
 during the sample (the root's `cutime`/`cstime`), and checks the right PID for "exited early". The
