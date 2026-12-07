@@ -23,10 +23,16 @@ use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
 use crate::tray::fake::Fake as TrayFake;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    host.add("temp_dir", |_| {
-        let dir = std::env::temp_dir().join(format!("lunebar-test-{}", glib::uuid_string_random()));
-        std::fs::create_dir_all(&dir).map_err(|e| HostError::failed(e.to_string()))?;
-        Ok(dir.to_string_lossy().into_owned().into())
+    // The folders live as long as the runtime: removed when its host functions are dropped.
+    let folders = RefCell::new(Vec::new());
+    host.add("temp_dir", move |_| {
+        let dir = tempfile::Builder::new()
+            .prefix("lunebar-test-")
+            .tempdir()
+            .map_err(|e| HostError::failed(e.to_string()))?;
+        let path = dir.path().to_string_lossy().into_owned();
+        folders.borrow_mut().push(dir);
+        Ok(path.into())
     });
     host.add("write_file", |args| {
         std::fs::write(args.string(0)?, args.string(1)?)
