@@ -30,24 +30,33 @@ impl Request {
 /// What the bar answers: a result, or an error message.
 pub type Reply = Result<Json, String>;
 
+/// A `Reply` as it goes over the socket.
+#[derive(Serialize, Deserialize)]
+struct WireReply {
+    ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    result: Option<Json>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
 pub fn reply_line(reply: &Reply) -> String {
-    let object = match reply {
-        Ok(result) => serde_json::json!({ "ok": true, "result": result }),
-        Err(error) => serde_json::json!({ "ok": false, "error": error }),
+    let wire = match reply {
+        Ok(result) => WireReply { ok: true, result: Some(result.clone()), error: None },
+        Err(error) => WireReply { ok: false, result: None, error: Some(error.clone()) },
     };
-    format!("{object}\n")
+    let mut line = serde_json::to_string(&wire).unwrap_or_default();
+    line.push('\n');
+    line
 }
 
 pub fn parse_reply(line: &str) -> Result<Reply, String> {
-    let bad = || format!("the bar sent a malformed reply: {}", line.trim());
-    let object: Map<String, Json> = serde_json::from_str(line).map_err(|_| bad())?;
-    match object.get("ok").and_then(Json::as_bool) {
-        Some(true) => Ok(Ok(object.get("result").cloned().unwrap_or(Json::Null))),
-        Some(false) => {
-            Ok(Err(object.get("error").and_then(Json::as_str).unwrap_or("failed").to_owned()))
-        }
-        None => Err(bad()),
-    }
+    let wire: WireReply = serde_json::from_str(line)
+        .map_err(|_| format!("the bar sent a malformed reply: {}", line.trim()))?;
+    Ok(match wire {
+        WireReply { ok: true, result, .. } => Ok(result.unwrap_or(Json::Null)),
+        WireReply { ok: false, error, .. } => Err(error.unwrap_or_else(|| "failed".to_owned())),
+    })
 }
 
 pub fn to_json(value: &Value) -> Json {

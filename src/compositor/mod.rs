@@ -10,11 +10,9 @@ pub mod items;
 mod niri;
 
 use std::cell::{Cell, RefCell};
-use std::pin::pin;
 use std::rc::Rc;
 use std::time::Duration;
 
-use futures_util::future::{Either, select};
 use gtk::glib;
 
 use crate::wayland;
@@ -199,10 +197,9 @@ async fn within<T>(
     timeout: Duration,
     future: impl Future<Output = Result<T, String>>,
 ) -> Result<T, String> {
-    match select(pin!(future), pin!(glib::timeout_future(timeout))).await {
-        Either::Left((result, _)) => result,
-        Either::Right(_) => Err(format!("no answer within {} s", timeout.as_secs())),
-    }
+    glib::future_with_timeout(timeout, future)
+        .await
+        .unwrap_or_else(|_| Err(format!("no answer within {} s", timeout.as_secs())))
 }
 
 #[cfg(test)]

@@ -4,6 +4,8 @@
 use std::cell::RefCell;
 use std::fs;
 
+use gtk::glib;
+
 /// The prefix of embedded modules' names.
 pub const BUILT_IN: &str = "lunebar:/";
 /// What `import ... from 'lunebar'` loads.
@@ -27,8 +29,8 @@ impl ModuleLoader {
         if let Some(path) = name.strip_prefix(BUILT_IN) {
             return Ok(format!("{BUILT_IN}{}", normalize(path)));
         }
-        if let Some(path) = name.strip_prefix("file://") {
-            return Ok(normalize(&percent_decode(path)));
+        if name.starts_with("file://") {
+            return file_uri_path(name).map(|path| normalize(&path));
         }
         if name.starts_with('/') {
             return Ok(normalize(name));
@@ -98,24 +100,11 @@ pub fn normalize(path: &str) -> String {
     if path.starts_with('/') { format!("/{joined}") } else { joined }
 }
 
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
-        match (bytes[i], hex.and_then(|h| u8::from_str_radix(h, 16).ok())) {
-            (b'%', Some(byte)) => {
-                out.push(byte);
-                i += 3;
-            }
-            (b, _) => {
-                out.push(b);
-                i += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
+// Malformed `%` escapes are errors, as `decodeURIComponent` makes them in `paths.js`.
+fn file_uri_path(uri: &str) -> Result<String, String> {
+    let (path, _) =
+        glib::filename_from_uri(uri).map_err(|e| format!("can't import '{uri}': {e}"))?;
+    path.into_os_string().into_string().map_err(|_| format!("can't import '{uri}': not UTF-8"))
 }
 
 #[cfg(test)]
@@ -159,6 +148,8 @@ mod tests {
             l.resolve("", "file:///home/u/my%20cfg/init.js").unwrap(),
             "/home/u/my cfg/init.js"
         );
+        assert!(l.resolve("", "file:///home/u/100%/init.js").unwrap_err().contains("can't import"));
+        assert!(l.resolve("", "file:///home/u/%ff.js").unwrap_err().contains("not UTF-8"));
         assert_eq!(l.resolve("", "/home/u/./x/../init.js").unwrap(), "/home/u/init.js");
     }
 

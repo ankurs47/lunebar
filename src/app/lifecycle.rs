@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
+use libc::{SIGHUP, SIGINT, SIGTERM};
 
 use super::runtime::Role;
 use super::styles::Styles;
@@ -12,10 +13,6 @@ use super::{App, Settings};
 use crate::host::files::FileWatch;
 use crate::ipc::instance;
 use crate::ipc::server::{Answer, Replied, Server};
-
-const SIGHUP: i32 = 1;
-const SIGINT: i32 = 2;
-const SIGTERM: i32 = 15;
 
 /// Runs the bar until it quits; exits with 1 at once when another bar holds the display.
 pub fn run(settings: Settings) -> ExitCode {

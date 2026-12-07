@@ -946,6 +946,7 @@ dependencies = [
  "jaq-core",
  "jaq-json",
  "jaq-std",
+ "libc",
  "libpulse-binding",
  "libpulse-glib-binding",
  "log",
