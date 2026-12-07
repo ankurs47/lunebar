@@ -72,13 +72,15 @@ common props. Built-ins use them too (battery is a meter, power profile a cycle,
 | Widget | Call | Behaviour |
 | --- | --- | --- |
 | `w.counter` | `(icon, count, { hide_zero })` | Icon and count; the count hides at 0, `.unread` while above; `hide_zero` hides the whole widget |
-| `w.meter` | `(icon, value, { label, levels, max, format, graph, progress })` | Icon and value (`format` default `'percent'`); `levels` (`{ warning: 70, critical: 90 }`) become exclusive classes; `graph: n` adds a history graph, `progress: true` a level bar; default tooltip |
-| `w.toggle` | `(active, { icons, label, on_toggle })` | `icons: [off, on]`, `.active`. A click calls `on_toggle(!active)`, default setting a writable `active`; a returned Promise is awaited, then it shows the signal again |
-| `w.cycle` | `(value, choices, { names, icons, on_change })` | Icon and name of `value`; a click picks the next choice (round), scrolling steps and stops at the ends. `on_change` defaults to setting a writable `value` |
+| `w.meter` | `(icon, value, { label, levels, below, max, format, graph, progress })` | Icon and value (`format` `'percent'` of `max` by default, or `'bytes'`, `'duration'`, `'celsius'`, a function); `levels` (`{ warning: 70, critical: 90 }`, percent of `max`) become exclusive classes, `below: true` when low is bad; `graph: n` adds a history graph, `progress: true` a level bar; default tooltip |
+| `w.toggle` | `(active, { icons, label, on_toggle })` | `icons: [off, on]`, `.active`. A click calls `on_toggle(!active)`, default setting a writable `active`; once its Promise settles, a poll's `refresh()` runs |
+| `w.cycle` | `(value, choices, { names, icons, label, on_change })` | Icon and name of `value`, which is also a class; a click picks the next choice (round), scrolling steps and stops at the ends; hidden while `null`. `icons` is an object or a function; `on_change` defaults to setting a writable `value`. `w.power_profile` is one |
 | `w.actions` | `(items)` | A column of `{ label, icon, detail, tooltip, run }` buttons; `items` may be a signal. A click runs `run` (a command or function) and closes the dropdown |
 | `w.menu` | `(icon, items, options)` | A button whose dropdown is `w.actions(items)` |
 
-`w.toggle` is a bar button; `w.switch` stays GTK's switch for dropdown rows.
+`w.toggle` is a bar button; `w.switch` stays GTK's switch for dropdown rows. A built-in rendered
+as a behaviour widget is one widget with both classes (`.cycle.power_profile`); the props a user
+gives still replace the built-in's own.
 
 ## Notes
 

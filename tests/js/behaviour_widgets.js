@@ -1,0 +1,110 @@
+// Behaviour widgets on a bar (widgets.md, "Behaviour widgets"; #176): what each shows and the
+// classes it sets. Needs a display, so it skips (exit 77) without one; run it in headless Sway.
+import { host } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { state, w } from 'lunebar';
+import { assert_eq, needs_display, run, settle, test } from './harness.js';
+
+needs_display();
+
+/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+
+/**
+ * `child` built under an owner freed with the test's; returns its tree, re-read on each call.
+ * Behaviour widgets insert their widget into their parent, so it's built in a column.
+ *
+ * @param {any} child
+ */
+function mount(child) {
+    const owner = new Owner(current_owner());
+    const column = build(child, new Mount({ owner }));
+    return () => /** @type {Tree} */ (host.inspect(column.id)).children[0];
+}
+
+/** @param {Tree} t @returns {string[]} */
+const texts = (t) => (t.visible ? [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)] : []);
+
+/** @param {Tree} t @returns {string[]} */
+const types = (t) => t.children.map((c) => c.type);
+
+/** @param {Tree} t @param {string} c */
+const has = (t, c) => t.classes.includes(c);
+
+test('a counter hides its count at 0 and is unread above', async () => {
+    const n = state(0);
+    const tree = mount(w.counter('bell-symbolic', n));
+    assert_eq([texts(tree()), has(tree(), 'unread'), has(tree(), 'counter')], [[], false, true]);
+    n.set(3);
+    await settle();
+    assert_eq([texts(tree()), has(tree(), 'unread')], [['3'], true]);
+    const hiding = mount(w.counter('bell-symbolic', state(0), { hide_zero: true }));
+    assert_eq(hiding().visible, false);
+});
+
+test('a meter shows a percent of max, with exclusive level classes', async () => {
+    const cpu = state(50);
+    const tree = mount(w.meter('cpu-symbolic', cpu, { levels: { warning: 70, critical: 90 } }));
+    assert_eq([texts(tree()), has(tree(), 'warning')], [['50%'], false]);
+    cpu.set(95);
+    await settle();
+    assert_eq(
+        [texts(tree()), has(tree(), 'warning'), has(tree(), 'critical')],
+        [['95%'], false, true],
+    );
+});
+
+test('a meter formats bytes, and adds a label, a level bar and a graph', () => {
+    const used = state(3 * 2 ** 30);
+    const tree = mount(
+        w.meter(null, used, {
+            label: 'Memory',
+            max: 8 * 2 ** 30,
+            format: 'bytes',
+            progress: true,
+            graph: 10,
+        }),
+    );
+    assert_eq(texts(tree()), ['Memory', '3.0 GiB']);
+    assert_eq(types(tree()).includes('GtkLevelBar'), true);
+});
+
+test('a toggle shows its state as an icon and .active', async () => {
+    const on = state(false);
+    const tree = mount(w.toggle(on, { icons: ['off-symbolic', 'on-symbolic'], label: 'VPN' }));
+    assert_eq([texts(tree()), has(tree(), 'active')], [['VPN'], false]);
+    on.set(true);
+    await settle();
+    assert_eq(has(tree(), 'active'), true);
+});
+
+test('a cycle shows the name of its value, as a class too; hidden while null', async () => {
+    const mode = state(/** @type {string | null} */ ('a'));
+    const tree = mount(w.cycle(mode, ['a', 'b'], { names: { a: 'Alpha' } }));
+    assert_eq([texts(tree()), has(tree(), 'a')], [['Alpha'], true]);
+    mode.set('b');
+    await settle();
+    assert_eq([texts(tree()), has(tree(), 'b'), has(tree(), 'a')], [['b'], true, false]);
+    mode.set(null);
+    await settle();
+    assert_eq(tree().visible, false);
+});
+
+test('actions list their labels and details; a signal of items updates them', async () => {
+    const items = state([{ label: 'Lock', run: ['true'] }]);
+    const tree = mount(w.actions(items));
+    assert_eq(texts(tree()), ['Lock']);
+    items.set([...items.peek(), { label: 'top', detail: '12%', run: () => {} }]);
+    await settle();
+    assert_eq(texts(tree()), ['Lock', 'top', '12%']);
+});
+
+test('a menu is its icon, with its actions as the dropdown', () => {
+    const tree = mount(w.menu('system-shutdown-symbolic', [{ label: 'Off', run: ['true'] }]));
+    assert_eq(
+        [tree().type, has(tree(), 'menu'), has(tree(), 'clickable')],
+        ['GtkImage', true, true],
+    );
+});
+
+await run();

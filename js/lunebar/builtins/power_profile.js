@@ -8,6 +8,7 @@ import { icon } from '../icons/icon.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
+import { cycle } from '../widgets/cycle.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
@@ -55,28 +56,15 @@ export const power_profile = builtin({
     },
     render({ label: labelled = true, names = {}, source }) {
         const power = /** @type {PowerService} */ (source ?? svc.power);
-        /** @type {Record<string, string>} */
-        const shown = { ...NAMES, ...names };
-        const profile = () => /** @type {string | null} */ (power.profile.get());
         // CSS gives the name the width of the longest, so switching doesn't move the bar.
-        const name = () => shown[profile() ?? ''] ?? profile() ?? '';
-        const classes = {
-            'power-saver': () => profile() === 'power-saver',
-            balanced: () => profile() === 'balanced',
-            performance: () => profile() === 'performance',
-            degraded: () => power.degraded.get() !== null,
-        };
-        const parts = [icon_widget(() => profile_icon(profile()))];
-        if (labelled) parts.push(label(name, { class: 'name', xalign: 0 }));
         return {
-            child: row(parts, { class: classes }),
-            props: {
-                visible: () => profile() !== null,
-                tooltip: () => tooltip(profile(), power.degraded.get()),
-                on_click: () => choose(power, next(power.profiles.peek(), power.profile.peek())),
-                on_scroll: (/** @type {string} */ dir) =>
-                    choose(power, stepped(power.profiles.peek(), power.profile.peek(), dir)),
-            },
+            child: cycle(power.profile, power.profiles, {
+                names: { ...NAMES, ...names },
+                icons: profile_icon,
+                label: labelled,
+                class: { degraded: () => power.degraded.get() !== null },
+            }),
+            props: { tooltip: () => tooltip(power.profile.get(), power.degraded.get()) },
         };
     },
 });
@@ -105,32 +93,6 @@ function held_back(degraded) {
  */
 function choose(power, profile) {
     if (profile !== null && profile !== power.profile.peek()) power.profile.set(profile);
-}
-
-/**
- * The profile after `current`, round from the last to the first.
- *
- * @param {string[]} profiles saver to performance
- * @param {string | null} current
- */
-export function next(profiles, current) {
-    if (profiles.length === 0) return null;
-    return profiles[(profiles.indexOf(current ?? '') + 1) % profiles.length];
-}
-
-/**
- * The profile one scroll step from `current`: up and right toward performance, stopping at the
- * ends.
- *
- * @param {string[]} profiles
- * @param {string | null} current
- * @param {string} dir
- */
-export function stepped(profiles, current, dir) {
-    const at = profiles.indexOf(current ?? '');
-    if (at < 0) return null;
-    const step = dir === 'up' || dir === 'right' ? 1 : -1;
-    return profiles[Math.min(Math.max(at + step, 0), profiles.length - 1)];
 }
 
 /**
