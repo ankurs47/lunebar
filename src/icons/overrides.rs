@@ -39,11 +39,11 @@ impl Overrides {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::temp_dir;
 
     #[test]
     fn a_file_named_after_the_icon_replaces_it() {
-        let temp = TempDir::new();
+        let temp = temp_dir();
         let dir = temp.path().to_owned();
         std::fs::write(dir.join("lunebar-cpu-symbolic.svg"), "<svg/>").unwrap();
         std::fs::write(dir.join("firefox.png"), "").unwrap();
@@ -59,7 +59,7 @@ mod tests {
 
     #[test]
     fn each_name_is_looked_up_once() {
-        let temp = TempDir::new();
+        let temp = temp_dir();
         let dir = temp.path().to_owned();
         let overrides = Overrides::new(dir.clone());
         assert_eq!(overrides.file("cpu"), None);

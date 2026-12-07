@@ -165,9 +165,8 @@ mod tests {
 
     #[test]
     fn loading_records_config_files_once() {
-        let dir = std::env::temp_dir().join(format!("lunebar-modules-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("init.js");
+        let dir = crate::testing::temp_dir();
+        let file = dir.path().join("init.js");
         fs::write(&file, "export default {}").unwrap();
         let l = loader();
         let name = file.to_str().unwrap();
@@ -176,6 +175,5 @@ mod tests {
         assert_eq!(l.loaded(), vec![name.to_owned()]);
         assert!(l.load(LAYER).is_ok());
         assert_eq!(l.loaded().len(), 1, "built-ins aren't the config's");
-        fs::remove_dir_all(dir).unwrap();
     }
 }

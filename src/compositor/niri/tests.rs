@@ -9,7 +9,7 @@ use std::time::Duration;
 use gtk::glib::spawn_future_local;
 
 use super::*;
-use crate::testing::{TempDir, on_main_context, run_until};
+use crate::testing::{TempDir, on_main_context, run_until, temp_dir};
 
 // The snapshot in the writes it's sent in: keyboard layouts and overview come late, so the lists
 // alone mustn't count as the snapshot.
@@ -62,7 +62,7 @@ fn finish<T: 'static>(future: impl Future<Output = T> + 'static) -> T {
 #[test]
 fn connecting_waits_for_the_whole_snapshot() {
     on_main_context(|| {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let (path, _, server) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n", 0);
         let (niri, items) = (Rc::new(Niri::new(Some(path))), Rc::new(Items::default()));
         let (n, i) = (niri.clone(), items.clone());
@@ -79,7 +79,7 @@ fn connecting_waits_for_the_whole_snapshot() {
 #[test]
 fn each_command_goes_on_a_connection_of_its_own() {
     on_main_context(|| {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let (path, requests, server) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n", 2);
         let niri = Rc::new(Niri::new(Some(path.clone())));
         let n = niri.clone();
@@ -102,7 +102,7 @@ fn each_command_goes_on_a_connection_of_its_own() {
 #[test]
 fn a_refused_command_is_an_error() {
     on_main_context(|| {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let (path, _, server) = fake_niri(&dir, "{\"Err\":\"no such window\"}\n", 1);
         let p = path.clone();
         let _events =

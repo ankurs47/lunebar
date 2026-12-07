@@ -190,11 +190,11 @@ impl Drop for Styles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::temp_dir;
 
     #[test]
     fn user_themes_come_before_built_in_ones() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         assert_eq!(
             theme_source(dir.path(), "default"),
             Some(Source::BuiltIn("data/themes/default/theme.css"))

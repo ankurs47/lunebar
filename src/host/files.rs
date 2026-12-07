@@ -152,12 +152,12 @@ fn read_now(path: &Path, pick_program: Option<&str>) -> Result<Option<String>, H
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{TempDir, on_main_context, run_until};
+    use crate::testing::{on_main_context, run_until, temp_dir};
 
     #[test]
     fn a_save_is_reported_once_after_it_settles() {
         on_main_context(|| {
-            let dir = TempDir::new();
+            let dir = temp_dir();
             let file = dir.path().join("style.css");
             let changes = Rc::new(RefCell::new(Vec::new()));
             let sink = changes.clone();
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn cancelled_changes_are_not_reported() {
         on_main_context(|| {
-            let dir = TempDir::new();
+            let dir = temp_dir();
             let file = dir.path().join("init.js");
             let changes = Rc::new(RefCell::new(Vec::new()));
             let sink = changes.clone();
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn unlisted_paths_stop() {
         on_main_context(|| {
-            let dir = TempDir::new();
+            let dir = temp_dir();
             let watch = FileWatch::new(|_| {});
             watch.watch([dir.path().join("a")]);
             assert_eq!(watch.watched().len(), 1);
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn reads_missing_plain_and_picked() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let file = dir.path().join("data.json");
         let ctx = glib::MainContext::new();
         assert_eq!(ctx.block_on(read(file.clone(), None)), Ok(None));

@@ -45,7 +45,7 @@ pub fn claim(paths: &Paths, replace: bool, wait: Duration) -> Result<InstanceLoc
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::{TempDir, temp_dir};
 
     fn paths(dir: &TempDir) -> Paths {
         let socket = dir.path().join("run/bar.sock");
@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn a_second_bar_is_refused_with_the_first_ones_pid() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let _first = claim(&paths(&dir), false, Duration::ZERO).unwrap();
         let err = claim(&paths(&dir), false, Duration::ZERO).unwrap_err();
         assert!(err.contains(&format!("pid {}", std::process::id())), "{err}");
@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn replace_waits_for_the_lock() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let first = claim(&paths(&dir), false, Duration::ZERO).unwrap();
         assert!(
             claim(&paths(&dir), true, Duration::from_millis(100))
