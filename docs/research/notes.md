@@ -30,15 +30,12 @@ sampling. Reproduce them with `tools/bench/`.
 | Waybar, default config | 32 MB | 75 MB | 0.40% |
 | Quickshell, one-clock bar | 64 MB | 153 MB | 0.10% |
 | Quickshell, the full ~/.config/quickshell config | 135 MB (166 MB live on Niri) | 243 MB | 0.27% |
-| GTK4 one-clock bar (`gtkmin`), default renderer (Vulkan) | 25 MB | 83 MB | 0.07% |
-| `gtkmin`, `GSK_RENDERER=ngl` | 49 MB | 123 MB | 0.03% |
-| `gtkmin`, `GSK_RENDERER=cairo` | 16 MB | 47 MB | 0.03% |
+| GTK4 one-clock bar, default renderer (Vulkan) | 25 MB | 83 MB | 0.07% |
+| GTK4 one-clock bar, `GSK_RENDERER=ngl` | 49 MB | 123 MB | 0.03% |
+| GTK4 one-clock bar, `GSK_RENDERER=cairo` | 16 MB | 47 MB | 0.03% |
 
-**GTK4 baseline (#6, 2 Dec 2026).** `gtkmin` is the GTK4 counterpart of `qsmin`, the Quickshell
-one-clock bar. #137 removed both; the sources are
-[`gtkmin.vala`](https://github.com/ankurs47/lunebar/blob/a95952e/tools/bench/gtkmin/gtkmin.vala) and
-[`shell.qml`](https://github.com/ankurs47/lunebar/blob/a95952e/tools/bench/qsmin/shell.qml). `gtkmin` is a
-32 px gtk4-layer-shell bar per output with a clock label, release build, GTK 4.24.2. It starts at
+**GTK4 baseline (#6, 2 Dec 2026).** The GTK4 one-clock bar is the counterpart of the Quickshell
+one: a 32 px gtk4-layer-shell bar per output with a clock label, release build, GTK 4.24.2. It starts at
 25 MB PSS, well under the Quickshell one-clock bar (64 MB), which leaves most of R9's 60–150 MB for
 widgets, services and the script runtime. The default run matches the Vulkan one (same PSS, RSS and thread
 count), so Vulkan is GTK's pick here and the sensible default. Cairo is the
@@ -68,11 +65,9 @@ Target for Lunebar (R9): 60–150 MB PSS, idle CPU under 1%.
 
 Measured on the author's desktop (Fedora 45, GTK 4.24, GJS 1.90.2, Python 3.15, Vala 0.56). GTK
 figures come from headless Sway via `tools/bench`, and run 20–25% low on memory compared with a
-live session. Sources, removed in #137:
-[`spikes/language-choice/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes/language-choice)
-and [`spikes/gjs/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes/gjs).
+live session.
 
-**One-clock bar** (a 32 px layer-shell bar with a clock, the `gtkmin` setup in each language):
+**One-clock bar** (a 32 px layer-shell bar with a clock, the GTK4 baseline's setup in each language):
 
 | Bar | PSS | RSS | Idle CPU |
 | --- | --- | --- | --- |
@@ -132,14 +127,11 @@ can't be unregistered). One long-lived context re-importing the config as a new 
 implemented in JS returning 1.5 reaches C as 5e-324 (the bits of the integer 1); the same for Vala
 interface methods and property getters. `set_ffi_arg()` in `gi/function.cpp` stores floating-point
 results through an integer `ffi_arg`; the code is unchanged from 1.66 to `master`. Out-parameters
-and property reads by name are unaffected. Reproduction and a drafted issue were in
-[`spikes/gjs/double-return-bug/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes/gjs/double-return-bug), removed in #137.
+and property reads by name are unaffected.
 
 **Zig 0.16's C importer** (Aro, not Clang) can't translate GLib headers: a macro expanding to two
 `_Pragma` operators in a row (GLib's `G_GNUC_BEGIN_IGNORE_DEPRECATIONS`) fails with "unknown type
-name 'pragma'". Minimal headers were in
-[`spikes/language-choice/zig-cimport/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes/language-choice/zig-cimport),
-removed in #137.
+name 'pragma'".
 
 ## Compositor protocol support
 

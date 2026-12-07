@@ -619,8 +619,8 @@ export default bar.service('home_assistant', ({ available, feed, family }) => {
 });
 ```
 
-The same service written directly against libsoup in GJS, under the first stack, is in
-[`spikes/gjs/ha-js/`](https://github.com/ankurs47/lunebar/tree/a95952e/spikes/gjs/ha-js), removed in #137 (about 200 lines, tested against a mock Home Assistant server: auth,
+The same service written directly against libsoup in GJS, under the first stack, took about 200
+lines (tested against a mock Home Assistant server: auth,
 `subscribe_trigger`, `get_states`, `call_service`, a dropped connection). The host functions and
 the JS layer are what keep users from writing it that way.
 

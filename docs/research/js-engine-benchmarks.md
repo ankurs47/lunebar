@@ -38,15 +38,13 @@ GJS or QuickJS-ng.
 
 ## Methodology
 
-Every engine ran the same embedded scripts (removed with the spikes in #137; linked at the last
-commit that had them):
+Every engine ran the same embedded scripts:
 
-- **`fib`, `tables`, `strings`, `closures`:** [`bench.js`](https://github.com/ankurs47/lunebar/blob/a95952e/spikes/language-choice/gjs-pygobject/bench.js)
-  (`fib(30)`, copying a 300-key object 5,000×, building/joining 200k uppercased strings, calling an
-  arrow closure over 1,000 items 2,000×). One warmup run, then best of 5 runs.
-- **`ha300`:** `on_event` with [`event.json`](https://github.com/ankurs47/lunebar/blob/a95952e/spikes/language-choice/gjs-pygobject/event.json) (1.2 KB Home
-  Assistant payload parsed via `JSON.parse` + cloning/updating a 300-entity map). 500 warmup
-  events, then average over 5,000 events.
+- **`fib`, `tables`, `strings`, `closures`:** `fib(30)`, copying a 300-key object 5,000×,
+  building/joining 200k uppercased strings, calling an arrow closure over 1,000 items 2,000×. One
+  warmup run, then best of 5 runs.
+- **`ha300`:** `on_event` with a 1.2 KB Home Assistant payload (parsed via `JSON.parse` +
+  cloning/updating a 300-entity map). 500 warmup events, then average over 5,000 events.
 - **`alien-signals`:** Real `alien-signals` (`system.mjs` + `index.mjs`) running a diamond graph
   (`s → c1, c2 → sum → effect`). 5,000 warmup updates, then average over 100,000 updates.
 - **`host_call`:** 500,000 JS-to-native calls after 10,000 warmup calls (a Rust `f64 → f64` host
