@@ -83,7 +83,9 @@ export default {
     bars: { main: { height: 30, left: [w.button('C', { name: 'clock', dropdown: () => w.label('hi') })] } },
 };
 EOF
-expect_status 0 reload
+# The file watch reloads it; a `msg reload` on top would race that reload, which closes dropdowns.
+for _ in $(seq 50); do msg call current && break; sleep 0.2; done
+expect_status 0 call current
 first=$(outputs | head -1)
 expect_status 0 toggle clock --output "$first"
 # A popup grab refused for lack of an input serial would dismiss it at once.
