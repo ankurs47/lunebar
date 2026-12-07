@@ -186,6 +186,8 @@ function keyed(make, key, linger, forget) {
  * @param {number} n
  */
 export function history(signal, n) {
+    // Typed here: `start` reads `values`, a cycle older tsc can't infer through.
+    /** @type {Source} */
     const values = new Source({
         init: [],
         start: (set) => effect(() => copy([...values.peek(), signal.get()].slice(-n), set)),
