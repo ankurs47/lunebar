@@ -1,12 +1,11 @@
 # Lunebar: design for a CSS-themed, scriptable Wayland bar
 
-Status: design phase, no code yet. This folder is the source of truth for decisions; spike results
-and follow-ups live in GitHub issues.
+This folder is the source of truth for decisions; follow-ups live in GitHub issues.
 
 | File | Covers |
 | --- | --- |
 | [README.md](README.md) | Context, goals and non-goals, companion programs, requirements, the choice of stack |
-| [language.md](language.md) | The stack decision: Rust core, JavaScript (QuickJS-ng) config, a swappable engine; what was compared, the spikes behind it, and the first Vala + GJS stack |
+| [language.md](language.md) | The stack decision: Rust core, JavaScript (QuickJS-ng) config, a swappable engine; the alternatives, and why not GJS |
 | [architecture.md](architecture.md) | Process and threading model, the script runtime, reload and errors, dependencies, capabilities, memory baseline, source layout, backend and service base classes, thread pool, tests per layer |
 | [config.md](config.md) | `init.js` and the config schema: bars and output matching, sections, groups and collapse, built-in widget options, splitting files, per-host overrides and `bar.merge`, validation and `lunebar check`, editor support |
 | [api.md](api.md) | The JS API: naming, widget syntax (blueprints, components), reactivity, polling, network, processes, D-Bus, secrets, and services in JS |
@@ -77,12 +76,12 @@ The hardest requirement is in-process custom widgets: the config must contain re
 
 ## Options considered
 
-**Decision: Rust + GTK4 (gtk4-rs), with configs and custom code in JavaScript run by QuickJS-ng, as a standalone product. Lunebar is not built on Quickshell**. It was first built in Vala + GJS and ported in #134. The reasons, the measurements and the spikes are in [language.md](language.md). Licence: MIT. MIT code may be reused with attribution, GPL code (Ashell) only read; LGPL libraries such as Astal can be linked. GTK4 is the only toolkit that meets R1 (real CSS) and R2 (native popovers) together.
+**Decision: Rust + GTK4 (gtk4-rs), with configs and custom code in JavaScript run by QuickJS-ng, as a standalone product. Lunebar is not built on Quickshell**. The reasons and the measurements are in [language.md](language.md). Licence: MIT. MIT code may be reused with attribution, GPL code (Ashell) only read; LGPL libraries such as Astal can be linked. GTK4 is the only toolkit that meets R1 (real CSS) and R2 (native popovers) together.
 
 | Option | CSS (R1) | Popovers (R2) | In-process user code (R5) | Effort | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | Rust + GTK4 + QuickJS-ng | Yes, GTK CSS | Native `GtkPopover` | JavaScript via QuickJS-ng, bindings over a handle bridge | 6–9 months to parity | **Chosen** (see [language.md](language.md)) |
-| Vala + GTK4 + GJS | Yes, GTK CSS | Native `GtkPopover` | JavaScript via GJS, bindings from introspection | 6–9 months to parity | First stack; replaced for memory and in-process reload |
+| Vala + GTK4 + GJS | Yes, GTK CSS | Native `GtkPopover` | JavaScript via GJS, bindings from introspection | 6–9 months to parity | Rejected: more memory, no in-process reload |
 | Build on Quickshell (QML) | No; theme tokens instead | First-class `PopupWindow` | QML/JS | Weeks; the author's config already has about 30 widgets | **Rejected: Lunebar is a standalone product, and Quickshell has no CSS** |
 | C++ / Qt from scratch | No | Yes | QML/JS | Highest | Rebuilds Quickshell without CSS |
 | Iced (like Ashell) | No | No native popovers | Would need an embedded scripting language anyway | High | Fails R1, R2 |

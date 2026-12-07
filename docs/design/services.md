@@ -636,8 +636,7 @@ the entities, topics or events the service shows, never the whole stream.
 **Sources are code; reductions may be declarative.** A whole source as a spec Rust runs on its own
 (a URL, `jq` to pick fields) is rejected: it's less flexible than code, QuickJS-ng is fast enough
 for small payloads, and protocols like Home Assistant's need imperative code anyway. Large payloads
-are different: a 4.8 MB JSON response took 25 ms of main thread to `JSON.parse` in GJS, and
-QuickJS-ng parses several times slower (more than a frame either way),
+are different: QuickJS-ng takes several frames of main thread to `JSON.parse` a 4.8 MB response,
 and JS usually shows a few fields of it. So I/O calls take an optional `pick`, a jq program run on
 the thread pool that reduces the result before it reaches JS, inside an otherwise ordinary JS
 source ([api.md](api.md#reducing-large-results), #117).

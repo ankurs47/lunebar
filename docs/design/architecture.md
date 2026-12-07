@@ -111,8 +111,8 @@ since editors save by writing a temp file and renaming it. Then:
    handlers disconnected, timers removed, feeds released, calls cancelled), then its `dispatch`
    function, then the runtime itself.
 
-Everything a runtime starts goes through a handle, so shutting it down leaves nothing running, which
-is what GJS couldn't promise ([language.md](language.md#the-first-stack-vala--gjs)). Services are
+Everything a runtime starts goes through a handle, so shutting it down leaves nothing running
+(GJS can't promise this: [language.md](language.md#why-not-gjs)). Services are
 Rust and outlive runtimes: the old runtime's feeds linger ([services.md](services.md#lifecycle)),
 the new one acquires them again, and nothing reconnects. Two runtimes are alive only for the
 swap, a few MB. Rebuilding takes about a millisecond plus the config's own work.
@@ -173,7 +173,7 @@ re-measure the real bar live (#64).
 
 ## Source layout and internals
 
-Settled in #87 for the first stack and revised for the port (#134).
+Settled in #87 and #134.
 
 **One crate, a library and a binary.** `src/lib.rs` is the library: everything but the CLI.
 `src/main.rs` parses the command line and calls it. Integration tests link the library. Rust

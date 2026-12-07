@@ -3,7 +3,7 @@
 Styling is plain GTK CSS, reloaded in place on save. Colours and other tokens are CSS custom
 properties (`--accent`, `var(--accent)`), so a palette is a short file that matugen or pywal can
 generate, and a palette can be scoped to one bar or swapped by toggling a class. Settled in #15;
-the GTK behaviour below was checked on GTK 4.24 with GJS scripts, in headless Sway.
+the GTK behaviour below was checked on GTK 4.24 in headless Sway.
 
 **Minimum GTK: 4.20.** Custom properties need 4.16; `@media (prefers-color-scheme)` and the CSS
 provider's colour-scheme property need 4.20 (Fedora 43, Ubuntu 26.04).

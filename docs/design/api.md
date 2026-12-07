@@ -190,14 +190,13 @@ it, the code no longer knows which run it belongs to, so calls it makes aren't a
 and a cancelled run keeps going to its end (its result is dropped, but its side effects happen).
 JavaScript has no async context: the engine resumes an `async` function itself, with no Lunebar code
 in between to set the owner. QuickJS-ng's promise hooks don't help: in 0.18 they don't fire around
-`await` continuations or `.then` callbacks. In GJS 1.90, under the first
-stack, restoring the owner from Lunebar's own Promises failed
-both ways it was tried: a Promise subclass that sets the owner in `then()` loses it (the awaiting
-code resumes in a later job, after `then()` has returned), and a thenable that sets it and leaves it
-set gives other code the wrong owner (a plain `await` elsewhere in the same batch of jobs saw it,
-and a run saw the owner of another run's `then()`). Passing the run explicitly
-(`bar.effect(async run => ...)`, `{ run }` on each call) was the documented fallback; generators need
-nothing passed and make cancellation stop the code too, the way Python's asyncio runs coroutines.
+`await` continuations or `.then` callbacks. Restoring the owner from Lunebar's own Promises
+doesn't work either: a Promise subclass that sets the owner in `then()` loses it (the awaiting code
+resumes in a later job, after `then()` has returned), and a thenable that sets it and leaves it set
+gives other code the wrong owner (a plain `await` elsewhere in the same batch of jobs sees it, and a
+run sees the owner of another run's `then()`). Passing the run explicitly
+(`bar.effect(async run => ...)`, `{ run }` on each call) would work; generators need nothing passed
+and make cancellation stop the code too, the way Python's asyncio runs coroutines.
 
 **Batching and timing.** `set` changes the value at once (a following `get` sees it) and schedules
 one flush on the GLib main loop at a priority just above GTK's redraw. Everything set in one
