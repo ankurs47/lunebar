@@ -23,6 +23,7 @@ use gtk::{gio, glib};
 
 use crate::compositor::{self, Compositor};
 use crate::host::files::FileWatch;
+use crate::host::http::Http;
 use crate::ipc::Paths;
 use crate::ipc::lock::InstanceLock;
 use crate::ipc::server::Server;
@@ -51,6 +52,7 @@ pub struct App {
     styles: RefCell<Option<Styles>>,
     compositor: Rc<Compositor>,
     services: Rc<Services>,
+    http: Rc<Http>,
     // Starts the compositor, then the first runtime; cancelled by shutdown.
     compositor_start: RefCell<Option<glib::JoinHandle<()>>>,
     config_watch: RefCell<Option<FileWatch>>,
@@ -82,6 +84,7 @@ impl App {
             pending: RefCell::default(),
             styles: RefCell::default(),
             services: Services::new(compositor.clone()),
+            http: Http::new(Some(&glib::user_cache_dir().join("lunebar/http"))),
             compositor,
             compositor_start: RefCell::default(),
             config_watch: RefCell::default(),

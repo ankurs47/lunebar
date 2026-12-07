@@ -171,9 +171,17 @@ a second or more share `timeout_add_seconds` wakeups. HTTP `X-Poll-Interval` str
 ## Network
 
 **HTTP:** `bar.http.request(url, { method, query, headers, body, json, timeout, check, pick })`
-and verb shorthands. Response `{ status, ok, headers, text, json }` (`json` parses lazily). A
-non-2xx status rejects with `HttpError` unless `check: false`. Timeout 10 s. Conditional requests
-and `429`/`Retry-After` backoff are automatic.
+and verb shorthands (`get`, `post`, `put`, `patch`, `delete`). Response `{ status, reason, ok,
+headers, text, json, picked }`: header names in lower case, `json` parses `text` lazily, `picked`
+is `pick`'s result on a 2xx body (which then leaves `text` empty). `query` values are encoded;
+arrays repeat the key, `null` is left out. `json` is sent with `Content-Type: application/json`.
+A non-2xx status rejects with `HttpError` (`e.status`, `e.response`; the message leaves out the
+query) unless `check: false`. Timeout 10 s; ends with its owner.
+
+One libsoup session serves the process; its cache (`$XDG_CACHE_HOME/lunebar/http`, 4 MB) makes
+conditional requests automatic. A `429` or `503` with `Retry-After` (a `429` without one: 60 s,
+at most an hour) holds back requests to that host, which reject at once until it passes. In a
+poll's run, `X-Poll-Interval` stretches that poll's interval.
 
 **WebSocket:** `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`
 reconnects with backoff, pings, and closes with its owner. Members: `send(msg)` (objects as JSON),
@@ -207,7 +215,7 @@ reaches JS (a 4.8 MB response takes 25 ms to `JSON.parse` on the main thread). T
 exactly one output. Use it only when it shrinks the data.
 
 ```js
-const r = yield bar.http.get(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' });
+const rows = (yield bar.http.get(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' })).picked;
 ```
 
 ## D-Bus

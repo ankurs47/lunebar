@@ -30,6 +30,8 @@ export class Poll extends Source {
     busy = false;
     /** Whether `refresh()` came during a run, which asks for another. */
     again = false;
+    /** The longest interval a server asked for in the last run (`X-Poll-Interval`), in seconds. */
+    asked = 0;
 
     /**
      * @param {number | string} every
@@ -74,9 +76,10 @@ export class Poll extends Source {
     /** Seconds until the next run: an interval after the last, or the next wall-clock multiple. */
     due_in() {
         const t = now(this.align);
-        if (!this.align) return Math.max(0, this.last_run + this.every - t);
-        const boundary = Math.floor(t / this.every) * this.every;
-        return this.last_run < boundary ? 0 : boundary + this.every - t;
+        const every = Math.max(this.every, this.asked);
+        if (!this.align) return Math.max(0, this.last_run + every - t);
+        const boundary = Math.floor(t / every) * every;
+        return this.last_run < boundary ? 0 : boundary + every - t;
     }
 
     tick() {
@@ -85,7 +88,9 @@ export class Poll extends Source {
         if (!owner || this.busy) return;
         this.busy = true;
         this.last_run = now(this.align);
+        this.asked = 0;
         const run = new Owner(owner);
+        runs.set(run, this);
         start_run(run, this.fn)
             .then(
                 (value) => this.running === owner && this.succeed(value),
@@ -111,6 +116,22 @@ export class Poll extends Source {
         if (this.error.peek() === null) report(e, 'a poll');
         this.error.set(e);
     }
+}
+
+// Each run's owner, to the poll it runs for.
+/** @type {WeakMap<Owner, Poll>} */
+const runs = new WeakMap();
+
+/**
+ * Asks the poll whose run `owner` is to wait at least `interval` seconds between runs: an HTTP
+ * server's `X-Poll-Interval`. Nothing for an owner that isn't a poll's run.
+ *
+ * @param {Owner} owner
+ * @param {number} interval
+ */
+export function stretch_poll(owner, interval) {
+    const poll = runs.get(owner);
+    if (poll) poll.asked = Math.max(poll.asked, interval);
 }
 
 /**

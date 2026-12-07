@@ -96,7 +96,13 @@ read. The gtk-rs crates and `gtk4-layer-shell` move in lockstep: pin one gtk-rs 
 | Audio | libpulse on its GLib main loop (`libpulse-binding`, `libpulse-glib-binding`); serves PipeWire and PulseAudio |
 | Compositor IPC | Own clients over `gio` sockets, `serde_json` |
 | Generic protocols | `wayland-client` on GDK's connection (`gdk4-wayland`) |
-| HTTP, WebSocket, secrets | Decided in #94 |
+| HTTP, WebSocket | libsoup 3 (`soup3`) on the main context, with its cache (#94) |
+| Secrets | libsecret (`libsecret`), over the same GLib D-Bus (#94) |
+
+**Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
+cancelled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
+tokio-tungstenite and a cache layer, plus channels back to the main context. oo7 for secrets was
+passed over for the same reason, and because it brings a second D-Bus stack (zbus).
 | `pick` | `jaq` on the pool |
 | CLI | `clap` (derive) |
 | Desktop entries, icons | `gio_unix::DesktopAppInfo`, GTK's `IconTheme`, `glib-build-tools` for the GResource |

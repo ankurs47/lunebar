@@ -14,6 +14,7 @@ export { effect } from './effect.js';
 export { exec } from './exec.js';
 export { follow } from './follow.js';
 export * as format from './format.js';
+export * as http from './http.js';
 export { icon } from './icons/icon.js';
 export * as ipc from './ipc.js';
 export { levels } from './levels.js';

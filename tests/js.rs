@@ -50,6 +50,7 @@ js_tests!(
     polls,
     watch,
     streams,
+    http,
     commands,
     widgets,
     bar_content,
