@@ -256,36 +256,37 @@ window.bar .app_section button.close_all:hover {
 
 /* w.tray: the apps' icons together on a soft pill, inset from the bar's edges, so they read as one
    group wherever the tray sits; each icon dimmed while passive, tinted while it needs attention.
-   The icons only (`>`), as the taskbar's, so the menu's buttons don't take these. */
+   `box.tray`, since an item's menu is a `popover.dropdown.tray`; and its icons only (`>`), as the
+   taskbar's, so the menu's buttons don't take these. */
 
-window.bar .tray {
+window.bar box.tray {
   margin: 5px 0;
   padding: 0 3px;
   border-radius: var(--radius);
   background: alpha(var(--surface-raised), 0.8);
 }
 
-window.bar .tray > button {
+window.bar box.tray > button {
   padding: 0 5px;
   border-radius: var(--radius-sm);
   transition: background-color 150ms;
 }
 
 /* A step lighter than the pill, rather than the pill's own colour. */
-window.bar .tray > button:hover,
-window.bar .tray > button.open {
+window.bar box.tray > button:hover,
+window.bar box.tray > button.open {
   background: alpha(var(--text), 0.12);
 }
 
-window.bar .tray > button > .item_icon {
+window.bar box.tray > button > .item_icon {
   -gtk-icon-size: 16px;
 }
 
-window.bar .tray > button.passive {
+window.bar box.tray > button.passive {
   opacity: 0.6;
 }
 
-window.bar .tray > button.attention {
+window.bar box.tray > button.attention {
   background: alpha(var(--accent), 0.2);
 }
 
