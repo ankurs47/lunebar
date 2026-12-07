@@ -54,6 +54,20 @@ test('levels are exclusive; the most severe reached wins', () => {
     assert_eq(seen, [[], ['warning'], ['warning'], ['critical'], ['critical']]);
 });
 
+test('an unknown value reaches no level, above or below', () => {
+    const v = state(/** @type {number | null} */ (null));
+    const above = levels(v, { warning: 70, critical: 90 });
+    const below = levels(v, { warning: 20, critical: 10 }, { below: true });
+    const seen = [null, Number.NaN].map((x) => {
+        v.set(x);
+        return [lit(above), lit(below)];
+    });
+    assert_eq(seen, [
+        [[], []],
+        [[], []],
+    ]);
+});
+
 test('levels below: a low value is the severe one', () => {
     const battery = state(50);
     const classes = levels(battery, { warning: 20, critical: 10 }, { below: true });
