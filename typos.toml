@@ -1,5 +1,6 @@
 [default.extend-words]
 # MPRIS's signal is named Seeked.
 Seeked = "Seeked"
-# A deliberate misspelling in config.md's example error message.
+# Deliberate misspellings: config.md's example error and tests/js/bars.js.
 positon = "positon"
+modle = "modle"
