@@ -25,6 +25,8 @@ glib = { version = "0.22", features = ["v2_68"] }
 glib-unix = "0.22"
 gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
 gtk4-layer-shell = { version = "0.9", features = ["v1_3"] }
+# Entities in tray tooltips.
+html-escape = "0.3"
 jaq-core = "3"
 jaq-json = "2"
 jaq-std = "3"
