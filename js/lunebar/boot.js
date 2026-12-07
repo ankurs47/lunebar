@@ -3,6 +3,7 @@
 // startup, errors in the user's config are logged and the default runs; on a reload, the host keeps
 // the previous runtime when this one fails (architecture.md, "Reload and errors").
 import { BarProvider } from './bars.js';
+import { serve_commands } from './commands.js';
 import { theme_name } from './config.js';
 import { host } from './host.js';
 import { configure, DEFAULT_CONFIG, load_error_text, load_errors } from './load.js';
@@ -38,6 +39,7 @@ boot().then(
         // A signal's later names reach the host too; a bad one is logged and the theme stays.
         bind(root, theme, (t) => host.set_styles({ theme: theme_name(t), base_style }), 'theme');
         new BarProvider(specs).start();
+        serve_commands(root);
         host.config_loaded(name);
     },
     (e) => {

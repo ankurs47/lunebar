@@ -20,29 +20,20 @@ const NO_BAR: u8 = 3;
 
 fn main() -> ExitCode {
     take_gtk_theme();
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let command = match cli::parse(&args) {
-        Ok(command) => command,
-        Err(e) => {
-            eprintln!("lunebar: {e}");
-            return ExitCode::from(USAGE);
-        }
-    };
+    // A usage error exits 2; --help and --version print and exit 0.
+    let command = cli::parse(std::env::args()).unwrap_or_else(|e| e.exit());
     match command {
-        Command::Version => println!("lunebar {}", env!("CARGO_PKG_VERSION")),
-        Command::Help => println!("{}", cli::help()),
-        Command::Msg { request, json } => return send(&request, json),
-        Command::Run { config, replace, log_level } => return run(config, replace, log_level),
+        Command::Msg { request, json } => send(&request, json),
+        Command::Run { config, replace, log_level } => run(config, replace, log_level),
         Command::Check { dir } => {
             install_default_log();
-            return exit_code(run_check(&dir.unwrap_or_else(default_config_dir)));
+            exit_code(run_check(&dir.unwrap_or_else(default_config_dir)))
         }
         Command::Test { file } => {
             install_default_log();
-            return exit_code(run_test(&file));
+            exit_code(run_test(&file))
         }
     }
-    ExitCode::SUCCESS
 }
 
 fn default_config_dir() -> PathBuf {

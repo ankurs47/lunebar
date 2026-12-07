@@ -75,6 +75,38 @@ expect_status 0 services
 grep -q "^compositor" "$out" || fail "$(cat "$out") ($scenario)"
 ok
 
+scenario="open, close and toggle a dropdown by name; it stays open without input"
+cat >"$dir/init.js" <<'EOF'
+import { dropdown, ipc, w } from 'lunebar';
+ipc.on('current', () => dropdown.current.peek() ?? 'none');
+export default {
+    bars: { main: { height: 30, left: [w.button('C', { name: 'clock', dropdown: () => w.label('hi') })] } },
+};
+EOF
+# The file watch reloads it; a `msg reload` on top would race that reload, which closes dropdowns.
+for _ in $(seq 50); do msg call current && break; sleep 0.2; done
+expect_status 0 call current
+first=$(outputs | head -1)
+expect_status 0 toggle clock --output "$first"
+# A popup grab refused for lack of an input serial would dismiss it at once.
+sleep 1
+expect_status 0 call current
+[ "$(cat "$out")" = clock ] || fail "open is '$(cat "$out")' ($scenario)"
+expect_status 0 close
+expect_status 0 call current
+[ "$(cat "$out")" = none ] || fail "after close, open is '$(cat "$out")' ($scenario)"
+expect_status 0 open clock
+expect_status 0 toggle clock
+expect_status 0 call current
+[ "$(cat "$out")" = none ] || fail "after toggle, open is '$(cat "$out")' ($scenario)"
+expect_status 1 toggle clok
+grep -q "no dropdown named 'clok' (did you mean 'clock'?); dropdowns: clock" "$out" ||
+    fail "$(cat "$out") ($scenario)"
+expect_status 1 open clock --output nowhere
+expect_status 2 open
+expect_status 2 open clock --output
+ok
+
 scenario="a second bar on the display is refused"
 status=0
 "$lunebar" 2>"$out" || status=$?

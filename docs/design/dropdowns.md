@@ -163,10 +163,18 @@ output's (the output of `svc.compositor.focused_workspace`, where `caps.workspac
 to the first bar. Two widgets with the same name on one bar are reported as a config error, and
 only the first opens by name.
 
-Opened from a keybinding, the bar has had no recent input, and a compositor may refuse the popup
-grab without an input serial. #75 checks this first; the fallback is a popover without a grab,
-closed by the next toggle or a click on its anchor. Quickshell's "peek" (open without taking the
-keyboard) has no equivalent because Lunebar's dropdowns never take the keyboard.
+Opened from a keybinding, the bar has had no recent input, so the popup grab carries no fresh
+input serial. **Checked in #75 (6 Dec 2026): no compositor refuses it.** A dropdown opened with
+`lunebar msg toggle` in a bar that never got pointer or keyboard input stays open, closes on the
+next toggle and on an outside click, in nested Sway 1.12, Niri 26.04 and Hyprland 0.57.2, and in
+headless Sway (`tests/smoke/ipc.sh`). So the dropdown is the same grabbing popover however it
+opens, and the fallback (a popover without a grab) isn't needed. Quickshell's "peek" (open without
+taking the keyboard) has no equivalent because Lunebar's dropdowns never take the keyboard.
+
+The `msg` commands reach JS through a table of built-in command handlers beside `bar.ipc.on`'s,
+out of `msg call`'s reach; boot.js registers them on the runtime's root owner, and they call
+`bar.dropdown`. A request that arrives during a reload waits for it and goes to the runtime that
+then runs.
 
 ## Popovers on every compositor
 

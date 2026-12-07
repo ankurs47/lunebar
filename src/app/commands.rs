@@ -1,5 +1,5 @@
-// The bar's answers to `lunebar msg` (ipc.md, "Commands"). Each request is checked against the
-// command table first; the answer is plain JSON, which the client prints as text or as is.
+// The bar's answers to `lunebar msg` (ipc.md, "Commands"): plain JSON, which the client prints as
+// text or as is. The client checked the command line; a raw socket request is taken as it comes.
 use std::rc::Rc;
 
 use futures_channel::oneshot;
@@ -8,15 +8,14 @@ use serde_json::{Value as Json, json};
 
 use super::{App, outputs};
 use crate::compositor::caps::Cap;
+use crate::engine::Value;
 use crate::ipc::protocol::{from_json, to_json};
-use crate::ipc::{Reply, Request, commands};
+use crate::ipc::{Reply, Request};
 
 impl App {
     pub(super) fn answer(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
-        if let Err(e) = commands::check(&request) {
-            return ready(Err(e)).boxed_local();
-        }
         match request.command.as_str() {
+            "open" | "close" | "toggle" => self.dropdown(request),
             "call" => self.call(&request),
             "reload" => self.reload_and_wait(),
             "quit" => {
@@ -26,7 +25,7 @@ impl App {
             "info" => ready(Ok(self.info())).boxed_local(),
             "outputs" => ready(Ok(self.outputs())).boxed_local(),
             "services" => ready(Ok(to_json(&self.services.describe()))).boxed_local(),
-            other => ready(Err(format!("'{other}' isn't answered yet"))).boxed_local(),
+            other => ready(Err(format!("unknown command '{other}'"))).boxed_local(),
         }
     }
 
@@ -46,19 +45,44 @@ impl App {
         async move { call.await.map(|value| to_json(&value)) }.boxed_local()
     }
 
+    // `open|close|toggle <name> [--output <o>]`: the config's runtime answers with `bar.dropdown`,
+    // as `fn(name, { output })`. During a reload, once the new runtime runs (or the old one stays).
+    fn dropdown(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
+        let reloading = self.pending.borrow().is_some().then(|| self.reload_done());
+        let weak = Rc::downgrade(self);
+        async move {
+            if let Some(done) = reloading {
+                let _ = done.await;
+            }
+            let app = weak.upgrade().ok_or("the bar is quitting")?;
+            let runtime = app.active.borrow().clone().ok_or("no config is running")?;
+            let name = request.args.first().map_or(Value::Null, from_json);
+            let options = from_json(&Json::Object(request.options));
+            runtime.bridge.ipc_command(&request.command, vec![name, options]).await?;
+            Ok(Json::Null)
+        }
+        .boxed_local()
+    }
+
     // `reload`: answered once the new runtime loaded or failed.
     fn reload_and_wait(self: &Rc<Self>) -> LocalBoxFuture<'static, Reply> {
-        let (sender, receiver) = oneshot::channel();
-        self.reload_waiters.borrow_mut().push(sender);
-        self.reload();
+        let done = self.reload_done();
+        self.reload_requested();
         async move {
-            match receiver.await {
+            match done.await {
                 Ok(Ok(())) => Ok(Json::Null),
                 Ok(Err(e)) => Err(e),
                 Err(_) => Err("the bar quit before the config loaded".to_owned()),
             }
         }
         .boxed_local()
+    }
+
+    // Resolves with how the next reload went.
+    fn reload_done(&self) -> oneshot::Receiver<Result<(), String>> {
+        let (sender, receiver) = oneshot::channel();
+        self.reload_waiters.borrow_mut().push(sender);
+        receiver
     }
 
     /// Tells everyone waiting on a reload how it went.
