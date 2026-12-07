@@ -1,0 +1,97 @@
+// The helpers that cut custom widget code (api.md, "Reactivity"; #179): `s.choose`, `s.toggle`,
+// `bar.fields`, `bar.levels` and `bar.format`.
+
+import { host } from 'lunebar:/lunebar/host.js';
+import { effect, fields, format, levels, state } from 'lunebar';
+import { assert_eq, run, settle, test } from './harness.js';
+
+/** @param {Record<string, () => boolean>} classes */
+const lit = (classes) =>
+    Object.entries(classes)
+        .filter(([, on]) => on())
+        .map(([name]) => name);
+
+test('choose follows a boolean signal', async () => {
+    const dnd = state(false);
+    const icon = dnd.choose('off', 'on');
+    /** @type {unknown[]} */
+    const seen = [];
+    effect(() => seen.push(icon.get()));
+    dnd.set(true);
+    await settle();
+    assert_eq(seen, ['on', 'off']);
+});
+
+test('toggle flips a writable boolean', () => {
+    const s = state(false);
+    s.toggle();
+    assert_eq(s.peek(), true);
+    s.toggle();
+    assert_eq(s.peek(), false);
+});
+
+test('fields splits a signal of an object into field signals', async () => {
+    const s = state({ count: 1, dnd: false });
+    const { count, dnd } = fields(s);
+    /** @type {unknown[]} */
+    const seen = [];
+    effect(() => seen.push([count.get(), dnd.get()]));
+    s.set({ count: 2, dnd: true });
+    await settle();
+    assert_eq(seen, [
+        [1, false],
+        [2, true],
+    ]);
+});
+
+test('levels are exclusive; the most severe reached wins', () => {
+    const cpu = state(50);
+    const classes = levels(cpu, { warning: 70, critical: 90 });
+    const seen = [50, 70, 89, 90, 100].map((v) => {
+        cpu.set(v);
+        return lit(classes);
+    });
+    assert_eq(seen, [[], ['warning'], ['warning'], ['critical'], ['critical']]);
+});
+
+test('levels below: a low value is the severe one', () => {
+    const battery = state(50);
+    const classes = levels(battery, { warning: 20, critical: 10 }, { below: true });
+    const seen = [50, 20, 11, 10, 0].map((v) => {
+        battery.set(v);
+        return lit(classes);
+    });
+    assert_eq(seen, [[], ['warning'], ['warning'], ['critical'], ['critical']]);
+});
+
+test('a choose nothing reads is freed', async () => {
+    const s = state(true);
+    /** @type {WeakRef<object>[]} */
+    const refs = [];
+    (() => {
+        const c = s.choose(1, 2);
+        effect(() => c.get())();
+        refs.push(new WeakRef(c));
+    })();
+    await settle();
+    host.gc();
+    assert_eq(
+        refs.map((r) => r.deref() === undefined),
+        [true],
+    );
+});
+
+test('format: percent, duration, bytes, celsius; unknown is a dash', () => {
+    assert_eq([format.percent(39.6), format.percent(Number.NaN)], ['40%', '—']);
+    assert_eq(
+        [format.duration(7800), format.duration(2400), format.duration(3600), format.duration(5)],
+        ['2 h 10 min', '40 min', '1 h', '1 min'],
+    );
+    assert_eq(
+        [format.bytes(512), format.bytes(1536), format.bytes(12 * 2 ** 30), format.bytes(null)],
+        ['512 B', '1.5 KiB', '12 GiB', '—'],
+    );
+    assert_eq([format.celsius(45.4), format.celsius(Number.NaN)], ['45°C', '—']);
+});
+
+await run();

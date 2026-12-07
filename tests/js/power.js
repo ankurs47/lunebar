@@ -23,7 +23,7 @@ host.fake_battery({ on_battery: true, display: LAPTOP, devices: DEVICES });
 host.fake_power({ logind: true, profile: 'balanced', profiles: PROFILES });
 const { effect, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-const { format_duration, summary } = await import('lunebar:/lunebar/builtins/battery.js');
+const { summary } = await import('lunebar:/lunebar/builtins/battery.js');
 const { device_tooltip } = await import('lunebar:/lunebar/builtins/peripherals.js');
 const { next, stepped } = await import('lunebar:/lunebar/builtins/power_profile.js');
 host.service_configure('battery', { linger: 0 });
@@ -95,11 +95,7 @@ test('the profile is written and moves when the daemon confirms', async () => {
     assert_eq(message.includes('one of [power-saver, balanced, performance]'), true, message);
 });
 
-test('durations and the tooltip summary', () => {
-    assert_eq(
-        [format_duration(7800), format_duration(2400), format_duration(3600)],
-        ['2 h 10 min', '40 min', '1 h'],
-    );
+test('the tooltip summary', () => {
     const charge = {
         percent: 54,
         state: 'discharging',

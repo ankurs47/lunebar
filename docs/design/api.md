@@ -94,7 +94,7 @@ const counter = ({ output }) => {
 | `s.choose(a, b)` | `a` while a boolean signal is true, else `b` |
 | `s.toggle()` | Sets a writable boolean signal to its opposite |
 | `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row |
-| `bar.levels(s, { warning: 70, critical: 90 })` | Exclusive threshold classes for `class:`; the highest level reached wins |
+| `bar.levels(s, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
 | `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one |
 
 Rules:

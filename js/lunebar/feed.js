@@ -98,4 +98,9 @@ export class WritableCell extends FeedCell {
     update(fn) {
         this.set(fn(this.peek()));
     }
+
+    /** Asks the service to set a boolean field to its opposite. */
+    toggle() {
+        this.set(!this.peek());
+    }
 }

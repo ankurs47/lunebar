@@ -2,6 +2,7 @@
 // keyboard, headset) behind one fixed icon, so it reads as "your devices", not as one of them.
 // The icon turns yellow or red while any device is low; the tooltip lists every level, and the
 // dropdown (`bar.dropdowns.peripherals`) lists the devices with their icons. Hidden without any.
+import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
@@ -11,7 +12,6 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { format_percent } from './mixer.js';
 import { escape_markup, service_with } from './windows.js';
 
 /**
