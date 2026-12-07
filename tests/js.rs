@@ -67,5 +67,6 @@ js_tests!(
     network,
     network_widgets,
     tray,
-    tray_widgets
+    tray_widgets,
+    ipc
 );

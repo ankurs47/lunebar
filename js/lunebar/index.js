@@ -12,6 +12,7 @@ export { caps } from './caps.js';
 export { dropdown } from './dropdowns.js';
 export { effect } from './effect.js';
 export { icon } from './icons/icon.js';
+export * as ipc from './ipc.js';
 export { on_cleanup } from './owner.js';
 export { poll } from './poll.js';
 export { family, history, source } from './source.js';

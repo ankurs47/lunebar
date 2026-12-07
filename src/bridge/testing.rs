@@ -37,6 +37,20 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         std::fs::remove_file(args.string(0)?).map_err(|e| HostError::failed(e.to_string()))?;
         Ok(Value::Null)
     });
+    // ipc_call(name, args, callback): what `lunebar msg call name ...args` would get, as `ok` with
+    // the handler's answer or `err` with the message.
+    add(host, weak, "ipc_call", |b, args| {
+        let Value::Array(call_args) = args.get(1).clone() else {
+            return Err(HostError::invalid("ipc_call: the arguments as a list"));
+        };
+        let call = b.ipc_call(&args.string(0)?, call_args);
+        b.spawn_call(args.u32(2)?, 0, async move { call.await.map_err(HostError::failed) });
+        Ok(Value::Null)
+    });
+    // ipc_names(): the registered handlers' names.
+    add(host, weak, "ipc_names", |b, _| {
+        Ok(Value::Array(b.ipc_names().into_iter().map(Value::from).collect()))
+    });
     // fake_compositor({ caps, workspaces, windows }): the compositor as if a backend sent these;
     // `caps` is a list of names. Call before importing 'lunebar', which reads `bar.caps` once.
     let fake = Rc::new(Fake::default());

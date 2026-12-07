@@ -1,0 +1,79 @@
+// Becoming the display's one bar (ipc.md, "Single instance and restarts"): take the lock, or with
+// `--replace` ask the running bar to quit and wait for its lock.
+use std::time::{Duration, Instant};
+
+use super::lock::InstanceLock;
+use super::{Paths, Request, client};
+
+/// How long `--replace` waits for the running bar to let go.
+pub const REPLACE_WAIT: Duration = Duration::from_secs(5);
+
+/// The instance lock, or why this process can't be the bar; blocks up to `wait` with `replace`.
+pub fn claim(paths: &Paths, replace: bool, wait: Duration) -> Result<InstanceLock, String> {
+    paths.create_dir().map_err(|e| format!("can't make the socket's folder: {e}"))?;
+    let take = || {
+        InstanceLock::try_take(&paths.lock).map_err(|e| format!("{}: {e}", paths.lock.display()))
+    };
+    if let Some(lock) = take()? {
+        return Ok(lock);
+    }
+    if !replace {
+        let pid =
+            InstanceLock::holder(&paths.lock).map_or_else(String::new, |p| format!(" (pid {p})"));
+        return Err(format!(
+            "a bar is already running on this display{pid}; use --replace to replace it"
+        ));
+    }
+    let quit = Request { command: "quit".into(), args: Vec::new(), options: Default::default() };
+    let deadline = Instant::now() + wait;
+    let mut asked = false;
+    loop {
+        // A bar that took the lock but isn't listening yet is asked again; the lock decides.
+        if !asked {
+            asked = !matches!(client::send(&paths.socket, &quit), Err(client::Failure::NoBar(_)));
+        }
+        if let Some(lock) = take()? {
+            return Ok(lock);
+        }
+        if Instant::now() > deadline {
+            return Err(format!("the running bar didn't quit within {} s", wait.as_secs()));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::TempDir;
+
+    fn paths(dir: &TempDir) -> Paths {
+        let socket = dir.path().join("run/bar.sock");
+        Paths { lock: socket.with_extension("lock"), socket }
+    }
+
+    #[test]
+    fn a_second_bar_is_refused_with_the_first_ones_pid() {
+        let dir = TempDir::new();
+        let _first = claim(&paths(&dir), false, Duration::ZERO).unwrap();
+        let err = claim(&paths(&dir), false, Duration::ZERO).unwrap_err();
+        assert!(err.contains(&format!("pid {}", std::process::id())), "{err}");
+    }
+
+    #[test]
+    fn replace_waits_for_the_lock() {
+        let dir = TempDir::new();
+        let first = claim(&paths(&dir), false, Duration::ZERO).unwrap();
+        assert!(
+            claim(&paths(&dir), true, Duration::from_millis(100))
+                .unwrap_err()
+                .contains("didn't quit")
+        );
+        let releaser = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            drop(first);
+        });
+        assert!(claim(&paths(&dir), true, Duration::from_secs(5)).is_ok());
+        releaser.join().unwrap();
+    }
+}

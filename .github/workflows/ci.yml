@@ -101,6 +101,8 @@ jobs:
         run: tools/bench/run.sh tests/smoke/bars.sh target/release
       - name: CSS loading and hot reload
         run: tools/bench/run.sh tests/smoke/styles.sh target/release
+      - name: Socket, lunebar msg and single instance
+        run: tools/bench/run.sh tests/smoke/ipc.sh target/release
       - name: No leak under hotplug and reload churn
         run: tools/bench/run.sh tests/perf/churn.sh target/release "$CYCLES"
         env:

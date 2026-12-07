@@ -30,6 +30,8 @@ pub enum Handle {
     Subscription(Subscription),
     /// A runtime's hold on a service's feed; it releases the feed when dropped.
     Lease(Lease),
+    /// A `bar.ipc.on` handler's name; it frees the name when dropped.
+    Ipc(super::ipc::Registration),
 }
 
 impl Handle {
@@ -45,6 +47,7 @@ impl Handle {
             Handle::Test(_) => "test",
             Handle::Subscription(_) => "subscriptions",
             Handle::Lease(_) => "leases",
+            Handle::Ipc(_) => "ipc",
         }
     }
 
@@ -64,7 +67,8 @@ impl Handle {
             | Handle::Stream(_)
             | Handle::Test(_)
             | Handle::Subscription(_)
-            | Handle::Lease(_) => {}
+            | Handle::Lease(_)
+            | Handle::Ipc(_) => {}
         }
     }
 }

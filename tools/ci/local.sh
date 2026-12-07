@@ -53,7 +53,8 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
                 step smoke
                 tools/bench/run.sh cargo test -q --release --test js || { sway_log; exit 1; }
                 tools/bench/run.sh tests/smoke/bars.sh target/release || { sway_log; exit 1; }
-                tools/bench/run.sh tests/smoke/styles.sh target/release || { sway_log; exit 1; } ;;
+                tools/bench/run.sh tests/smoke/styles.sh target/release || { sway_log; exit 1; }
+                tools/bench/run.sh tests/smoke/ipc.sh target/release || { sway_log; exit 1; } ;;
             perf)
                 step perf
                 tools/bench/run.sh tests/perf/churn.sh target/release "$CYCLES" || { sway_log; exit 1; }

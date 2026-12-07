@@ -66,6 +66,18 @@ impl Feeds {
         self.linger.set(linger);
     }
 
+    /// Each feed's name, state (`running`, `lingering` with no lease left, `stopped`) and leases,
+    /// for `lunebar msg services`.
+    pub fn describe(&self) -> Vec<(&'static str, &'static str, usize)> {
+        let feeds = self.feeds.borrow();
+        let state = |f: &Feed| match (f.running, f.leases) {
+            (false, _) => "stopped",
+            (true, 0) => "lingering",
+            (true, _) => "running",
+        };
+        self.names.iter().zip(feeds.iter()).map(|(n, f)| (*n, state(f), f.leases)).collect()
+    }
+
     pub fn running(&self, name: &str) -> bool {
         self.index(name).is_some_and(|i| self.feeds.borrow()[i].running)
     }
@@ -198,6 +210,17 @@ mod tests {
         assert!(!feeds.running("a"));
         assert_eq!(*log.borrow(), [("a", true), ("a", false)]);
         assert!(feeds.acquire("nope").is_none());
+    }
+
+    #[test]
+    fn described_as_running_lingering_or_stopped() {
+        on_main_context(|| {
+            let (feeds, _) = recorded(Duration::from_secs(60));
+            let lease = feeds.acquire("a");
+            assert_eq!(feeds.describe(), [("a", "running", 1), ("b", "stopped", 0)]);
+            drop(lease);
+            assert_eq!(feeds.describe(), [("a", "lingering", 0), ("b", "stopped", 0)]);
+        });
     }
 
     #[test]

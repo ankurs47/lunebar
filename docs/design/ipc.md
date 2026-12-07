@@ -4,6 +4,12 @@ One executable is both the bar and its client. `lunebar` runs the bar; `lunebar 
 the running bar over a Unix socket, for compositor keybindings and scripts; `lunebar check` and
 `lunebar init` work on config folders without a running bar. Settled in #17; the skeleton is #32.
 
+**Built so far (#32):** running the bar with `--config`, `--replace` and `--log-level`; `check`;
+the socket, the lock and signals; `msg call|reload|outputs|services|info|quit`; `bar.ipc.on`. The
+rest comes with its feature: `init` (#59), `secret` (#94), `open|close|toggle` (#75), `bar` (#52),
+`errors|stats|log|heap` (#91), and `services --verbose`, which needs the owners' names from the
+JS side.
+
 ## Commands
 
 | Command | Does |
@@ -36,6 +42,8 @@ embedded resources without showing bars and runs one test module
 | `heap` | The JS engine's memory by kind (objects, strings, functions, shapes, atoms) for each live runtime | A table |
 | `quit` | Exits cleanly: `bar.persist` writes flush, children are killed | Nothing |
 
+Words starting with `--` are options up to a lone `--`, after which every word is an argument
+(`lunebar msg call my_cmd -- --flag`).
 Every `msg` command takes `--json`, which prints the bar's reply as JSON instead of text, for
 scripts. Exit status: 0 on success, 1 when the bar reports an error (an unknown name, a handler
 that threw, a config that failed to load), 2 for a usage error, 3 when no bar is running. Errors

@@ -156,6 +156,40 @@ impl Services {
         }
     }
 
+    /// The services made so far, by name; the compositor always.
+    fn started(&self) -> Vec<(&'static str, Rc<dyn Service>)> {
+        let mut started: Vec<(&'static str, Rc<dyn Service>)> =
+            vec![("compositor", self.compositor.clone())];
+        let mut add =
+            |name, service: Option<Rc<dyn Service>>| started.extend(service.map(|s| (name, s)));
+        add("audio", self.audio.get().map(|s| s.clone() as Rc<dyn Service>));
+        add("battery", self.battery.get().map(|s| s.clone() as Rc<dyn Service>));
+        add("power", self.power.get().map(|s| s.clone() as Rc<dyn Service>));
+        add("network", self.network.get().map(|s| s.clone() as Rc<dyn Service>));
+        add("tray", self.tray.get().map(|s| s.clone() as Rc<dyn Service>));
+        started
+    }
+
+    /// Each started service with its subscribers and its feeds' states, for `lunebar msg services`.
+    pub fn describe(&self) -> Value {
+        let feed = |(name, state, readers): (&str, &str, usize)| {
+            Value::object([
+                ("name", name.into()),
+                ("state", state.into()),
+                ("readers", (readers as i64).into()),
+            ])
+        };
+        let service = |(name, service): (&str, Rc<dyn Service>)| {
+            let feeds = service.feeds().map(|f| f.describe()).unwrap_or_default();
+            Value::object([
+                ("name", name.into()),
+                ("subscribers", (service.published().subscriber_count() as i64).into()),
+                ("feeds", Value::Array(feeds.into_iter().map(feed).collect())),
+            ])
+        };
+        Value::Array(self.started().into_iter().map(service).collect())
+    }
+
     /// Applies `services.<name>` from the config; the error names the option at fault.
     pub fn configure(&self, name: &str, options: &Value) -> Result<(), String> {
         let service = self.get(name).ok_or_else(|| format!("services.{name}: no such service"))?;
@@ -211,5 +245,22 @@ mod tests {
             services.configure("compositor", &Value::object([("linger", 1i64.into())]));
         assert!(compositor.expect_err("always on").contains("takes none"));
         assert!(services.configure("nope", &Value::object::<&str>([])).is_err());
+    }
+
+    #[test]
+    fn only_started_services_are_described() {
+        let services = Services::new(Compositor::new("generic", |_| None));
+        let names = |v: Value| match v {
+            Value::Array(items) => {
+                items.iter().map(|s| s.get("name").as_str().unwrap_or("").to_owned()).collect()
+            }
+            _ => Vec::new(),
+        };
+        assert_eq!(names(services.describe()), ["compositor"]);
+        services.audio();
+        assert_eq!(names(services.describe()), ["compositor", "audio"]);
+        let audio = &services.describe();
+        let Value::Array(items) = audio else { panic!("a list") };
+        assert!(matches!(items[1].get("feeds"), Value::Array(f) if !f.is_empty()));
     }
 }
