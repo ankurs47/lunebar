@@ -20,6 +20,7 @@ use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
+use crate::tray::fake::Fake as TrayFake;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host.add("temp_dir", |_| {
@@ -129,6 +130,22 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
             ("networks", f.networks.into()),
             ("rates", f.rates.into()),
         ]))
+    });
+    // fake_tray({ available, items, menus }): the apps as if they sent these (tray::fake); the
+    // first call puts the fake in place of D-Bus. tray_requests(): the requests since the last
+    // call, as Rust debug text.
+    let tray = Rc::new(TrayFake::default());
+    let faked = tray.clone();
+    let installed = std::cell::Cell::new(false);
+    add(host, weak, "fake_tray", move |b, args| {
+        faked.set(args.get(0));
+        if !installed.replace(true) {
+            b.options.services.use_tray(faked.clone());
+        }
+        Ok(Value::Null)
+    });
+    host.add("tray_requests", move |_| {
+        Ok(Value::Array(tray.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
     });
     // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.

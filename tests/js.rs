@@ -65,5 +65,7 @@ js_tests!(
     power,
     power_widgets,
     network,
-    network_widgets
+    network_widgets,
+    tray,
+    tray_widgets
 );

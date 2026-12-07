@@ -43,7 +43,7 @@ built on each mount, and children may be strings, signals and component function
 | `w.separator` | `GtkSeparator`. Leaf: a thin line between items | `w.separator({ orientation })`: horizontal by default, as GTK's; `'vertical'` between the items of a row | | v1 |
 | `w.label` | `GtkLabel`. Leaf: text | `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads the text as Pango markup, `max_chars` ellipsizes | | v1 |
 | `w.icon` | `GtkImage` (a glyph draws in it as a symbolic paintable). Leaf: an icon | `w.icon(icon)`: a `bar.icon` reference (including `bar.icon.app(app_id)` and `bar.icon.glyph(codepoint, fallback)`), or a theme icon name (symbolic aware). Resolution in [icons.md](icons.md) | | v1 |
-| `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `w.image(src, { fit })`: a path, `file://`, `https://` (fetched async, cached) or a texture; `fit` is `contain` or `cover`. Clips the picture to its CSS `border-radius`, since GTK CSS has no `overflow` | | v1 |
+| `w.image` | `GtkPicture`. Leaf: a picture scaled to fit, e.g. album art | `w.image(src, { fit })`: a path, `file://`, `https://` (fetched async, cached); `fit` is `contain` or `cover`. Clips the picture to its CSS `border-radius`, since GTK CSS has no `overflow` | | v1 |
 | `w.progress` | `GtkLevelBar`. Leaf: a bar filled to a level | `w.progress(value, { min, max, marks, orientation })`, 0 to 100 by default; `marks: { warning: 70, critical: 90 }` name the bands above each threshold, which become `block.filled.warning` etc. in CSS (`.normal` below the lowest) | | v1 |
 | `w.spinner` | `GtkSpinner`. Leaf: a busy indicator | `w.spinner(spinning)`, spinning unless `false` | | v1 |
 | `w.graph` | Own widget, drawn with `GskPath`. Leaf: a sparkline, area or bar chart | `w.graph(values, { kind, min, max, reference, smooth })`; `kind` is `line`, `area` or `bars` | | v1 |
@@ -99,8 +99,9 @@ Notes:
   returns a Promise (a VPN connecting) is waited on, then the switch shows its signal again, so a
   flip that failed goes back instead of staying half on.
 - **Images.** One `src` prop dispatches on the scheme: MPRIS art URLs are either `file://` or
-  `https://`. Raw pixel data from D-Bus (notification `image-data`, tray pixmaps) is turned into an
-  opaque texture by the service, and `src` accepts that too. Icons are `w.icon`, never `w.image`.
+  `https://`. Raw pixel data from D-Bus is written out as a PNG file by the service, so it stays a
+  plain value: tray pixmaps are (services.md, `svc.tray`), and notification `image-data` would be
+  too. Icons are `w.icon`, never `w.image`.
 - **`w.graph`.** It draws the array it's given; keeping history is the config's job, with a helper
   `bar.history(signal, n)` that returns a signal of the last `n` samples. `min`/`max` default to the
   data's range (bars stand on zero unless `min` is set); set them so overlaid graphs (in

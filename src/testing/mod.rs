@@ -62,6 +62,47 @@ pub fn on_main_context<R: Send + 'static>(test: impl FnOnce() -> R + Send + 'sta
     }
 }
 
+/// A private session bus from `dbus-daemon`, stopped when dropped. Nothing in the process's
+/// environment points at it: connections are made to its address.
+pub struct PrivateBus {
+    daemon: std::process::Child,
+    address: String,
+}
+
+impl PrivateBus {
+    /// `None` when `dbus-daemon` can't be run.
+    pub fn start() -> Option<Self> {
+        use std::io::BufRead;
+        let mut daemon = std::process::Command::new("dbus-daemon")
+            .args(["--session", "--nofork", "--print-address=1"])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()?;
+        let mut address = String::new();
+        let read =
+            daemon.stdout.take().map(|out| std::io::BufReader::new(out).read_line(&mut address));
+        // Made first, so a daemon that never printed its address is stopped and reaped.
+        let bus = Self { daemon, address: address.trim().to_owned() };
+        (matches!(read, Some(Ok(_))) && !bus.address.is_empty()).then_some(bus)
+    }
+
+    /// A new connection to the bus, as a client.
+    pub fn connect(&self) -> gtk::gio::DBusConnection {
+        use gtk::gio;
+        let flags = gio::DBusConnectionFlags::AUTHENTICATION_CLIENT
+            | gio::DBusConnectionFlags::MESSAGE_BUS_CONNECTION;
+        gio::DBusConnection::for_address_sync(&self.address, flags, None, gio::Cancellable::NONE)
+            .expect("a connection to the private bus")
+    }
+}
+
+impl Drop for PrivateBus {
+    fn drop(&mut self) {
+        let _ = self.daemon.kill();
+        let _ = self.daemon.wait();
+    }
+}
+
 /// Runs the default main context until `done()` holds, for at most 5 s; whether it did.
 pub fn run_until(mut done: impl FnMut() -> bool) -> bool {
     let ctx = glib::MainContext::default();

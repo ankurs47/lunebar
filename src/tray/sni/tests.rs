@@ -1,0 +1,218 @@
+// The real backend against a fake app on a private bus: the bar runs the watcher, the app
+// registers by object path only (as Electron and libappindicator do), changes its title with
+// `NewTitle` alone, fills its menu on `AboutToShow`, and goes away.
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use futures_util::FutureExt;
+use gtk::gio::prelude::*;
+use gtk::{gio, glib};
+
+use super::Sni;
+use crate::testing::{PrivateBus, TempDir, on_main_context, run_until};
+use crate::tray::{Backend, Request};
+
+const ITEM_PATH: &str = "/org/ayatana/NotificationItem/test";
+const MENU_PATH: &str = "/MenuBar";
+
+const XML: &str = r#"<node>
+  <interface name="org.kde.StatusNotifierItem">
+    <method name="Activate"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
+    <property name="Id" type="s" access="read"/>
+    <property name="Title" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="IconName" type="s" access="read"/>
+    <property name="IconPixmap" type="a(iiay)" access="read"/>
+    <property name="Menu" type="o" access="read"/>
+    <signal name="NewTitle"/>
+  </interface>
+  <interface name="com.canonical.dbusmenu">
+    <method name="GetLayout">
+      <arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="as" direction="in"/>
+      <arg type="u" direction="out"/><arg type="(ia{sv}av)" direction="out"/>
+    </method>
+    <method name="AboutToShow"><arg type="i" direction="in"/><arg type="b" direction="out"/></method>
+    <method name="Event">
+      <arg type="i" direction="in"/><arg type="s" direction="in"/>
+      <arg type="v" direction="in"/><arg type="u" direction="in"/>
+    </method>
+  </interface>
+</node>"#;
+
+#[derive(Default)]
+struct AppState {
+    title: String,
+    /// Its menu is filled on the first `AboutToShow`.
+    filled: bool,
+    calls: Vec<String>,
+}
+
+type Shared = Rc<RefCell<AppState>>;
+
+fn export_app(connection: &gio::DBusConnection, state: &Shared) -> Vec<gio::RegistrationId> {
+    let info = gio::DBusNodeInfo::for_xml(XML).expect("the XML");
+    let item = info.lookup_interface("org.kde.StatusNotifierItem").expect("the item");
+    let menu = info.lookup_interface("com.canonical.dbusmenu").expect("the menu");
+    let (reads, calls, menu_calls) = (state.clone(), state.clone(), state.clone());
+    let item = connection
+        .register_object(ITEM_PATH, &item)
+        .property(move |_, _, _, _, name| property(&reads.borrow(), name))
+        .method_call(move |_, _, _, _, method, _, call| {
+            calls.borrow_mut().calls.push(method.to_owned());
+            call.return_value(None);
+        })
+        .build()
+        .expect("the item exported");
+    let menu = connection
+        .register_object(MENU_PATH, &menu)
+        .method_call(move |_, _, _, _, method, args, call| {
+            let reply = menu_call(&mut menu_calls.borrow_mut(), method, &args);
+            call.return_value(reply.as_ref());
+        })
+        .build()
+        .expect("the menu exported");
+    vec![item, menu]
+}
+
+fn property(state: &AppState, name: &str) -> glib::Variant {
+    match name {
+        "Id" => "test-app".to_variant(),
+        "Title" => state.title.to_variant(),
+        "Status" => "Active".to_variant(),
+        "IconName" => "".to_variant(),
+        "IconPixmap" => vec![(1i32, 1i32, vec![255u8, 255, 0, 0])].to_variant(),
+        _ => glib::variant::ObjectPath::try_from(MENU_PATH).expect("a path").to_variant(),
+    }
+}
+
+fn menu_call(state: &mut AppState, method: &str, args: &glib::Variant) -> Option<glib::Variant> {
+    match method {
+        "AboutToShow" => {
+            let first = !state.filled;
+            state.filled = true;
+            Some((first,).to_variant())
+        }
+        "GetLayout" => Some((1u32, layout(state.filled)).to_variant()),
+        _ => {
+            let (id, event, _, _) = args.get::<(i32, String, glib::Variant, u32)>()?;
+            state.calls.push(format!("{event} {id}"));
+            None
+        }
+    }
+}
+
+fn layout(filled: bool) -> (i32, HashMap<String, glib::Variant>, Vec<glib::Variant>) {
+    let entry = |id: i32, label: &str| {
+        let props = HashMap::from([("label".to_owned(), label.to_variant())]);
+        glib::Variant::from_variant(&(id, props, Vec::<glib::Variant>::new()).to_variant())
+    };
+    let children = if filled { vec![entry(1, "_Open"), entry(2, "_Quit")] } else { vec![] };
+    (0, HashMap::new(), children)
+}
+
+fn register(app: &gio::DBusConnection) {
+    let call = app.call_future(
+        Some("org.kde.StatusNotifierWatcher"),
+        "/StatusNotifierWatcher",
+        "org.kde.StatusNotifierWatcher",
+        "RegisterStatusNotifierItem",
+        Some(&(ITEM_PATH,).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        5000,
+    );
+    glib::spawn_future_local(async move {
+        call.await.expect("registered");
+    });
+}
+
+fn settle<T>(future: impl std::future::Future<Output = T>) -> T {
+    let mut future = Box::pin(future);
+    let mut out = None;
+    assert!(run_until(|| {
+        out = (&mut future).now_or_never();
+        out.is_some()
+    }));
+    out.expect("settled")
+}
+
+#[test]
+fn an_app_on_the_bus_is_hosted_followed_and_driven() {
+    on_main_context(|| {
+        // gio's futures are spawned on the context, which this thread must own.
+        let context = glib::MainContext::default();
+        let _owned = context.acquire().expect("the main context");
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let folder = TempDir::new();
+        let sni = Sni::on(&bus.connect(), folder.path().to_owned());
+        assert!(run_until(|| sni.snapshot().available), "registered as a host");
+
+        let app = bus.connect();
+        let state: Shared =
+            Rc::new(RefCell::new(AppState { title: "One".into(), ..AppState::default() }));
+        let _objects = export_app(&app, &state);
+        register(&app);
+        assert!(run_until(|| sni.snapshot().items.len() == 1), "the item listed");
+        let item = sni.snapshot().items.remove(0);
+        let unique = app.unique_name().expect("a unique name");
+        assert_eq!(item.id, format!("{unique}{ITEM_PATH}"));
+        assert_eq!(item.title.as_deref(), Some("One"));
+        assert!(item.has_menu);
+        let icon = item.icon.expect("the pixmap written out");
+        assert!(icon.ends_with(".png") && std::path::Path::new(&icon).is_file(), "{icon}");
+
+        state.borrow_mut().title = "Two".into();
+        app.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewTitle", None)
+            .expect("a signal");
+        assert!(run_until(|| sni.snapshot().items[0].title.as_deref() == Some("Two")));
+
+        let entries = settle(sni.menu(&item.id, 0)).expect("a menu");
+        let labels: Vec<&str> = entries.iter().map(|e| e.label.as_str()).collect();
+        assert_eq!(labels, ["Open", "Quit"], "filled on AboutToShow");
+        settle(sni.send(Request::ClickMenu { item: item.id.clone(), entry: 2 })).expect("a click");
+        settle(sni.send(Request::Activate(item.id.clone()))).expect("activated");
+        let error = settle(sni.send(Request::SecondaryActivate(item.id.clone())));
+        assert!(error.is_err(), "it has neither secondary method");
+        let calls = state.borrow().calls.clone();
+        assert!(calls.contains(&"opened 0".to_owned()), "{calls:?}");
+        assert!(calls.contains(&"clicked 2".to_owned()), "{calls:?}");
+        assert!(calls.contains(&"Activate".to_owned()), "{calls:?}");
+
+        app.close_sync(gio::Cancellable::NONE).expect("closed");
+        assert!(run_until(|| sni.snapshot().items.is_empty()), "the item went with its app");
+    });
+}
+
+#[test]
+fn a_running_watcher_is_used_and_taken_over_when_it_goes() {
+    on_main_context(|| {
+        let context = glib::MainContext::default();
+        let _owned = context.acquire().expect("the main context");
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (first_folder, second_folder) = (TempDir::new(), TempDir::new());
+        let first = Sni::on(&bus.connect(), first_folder.path().to_owned());
+        assert!(run_until(|| first.snapshot().available));
+        let second = Sni::on(&bus.connect(), second_folder.path().to_owned());
+        assert!(run_until(|| second.snapshot().available), "a host of the first's watcher");
+
+        let app = bus.connect();
+        let state: Shared = Rc::new(RefCell::new(AppState::default()));
+        let _objects = export_app(&app, &state);
+        register(&app);
+        assert!(run_until(|| second.snapshot().items.len() == 1));
+
+        drop(first);
+        assert!(run_until(|| second.snapshot().items.is_empty()), "the old watcher's list went");
+        // Apps register again with whoever owns the name next.
+        assert!(run_until(|| second.snapshot().available), "the second runs the watcher now");
+        register(&app);
+        assert!(run_until(|| second.snapshot().items.len() == 1), "listed by the new watcher");
+    });
+}

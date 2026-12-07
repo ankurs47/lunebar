@@ -471,16 +471,62 @@ these.
 | Property | Type | Notes |
 | --- | --- | --- |
 | `available` | boolean | The bar registered as a StatusNotifierHost (it runs the watcher if none exists) |
-| `items` | list of items | In order of registration |
+| `items` | list of items | In order of registration; an app registered twice (by unique and by well-known name) once |
 
-Item: `id` (bus name and path), `title`, `icon` (themed name or texture, for `w.icon`/`w.image`),
-`status` (`"active"`, `"passive"`, `"attention"`), `tooltip`, `has_menu`, `menu_only` (SNI `ItemIsMenu`: a click opens the menu).
+Item: `id` (bus name and path, as the watcher lists it), `sni_id` (SNI's `Id`, the app's own name
+for the item: `steam`, `nm-applet`), `title` (its `Title`, else its `sni_id`),
+`icon` (a theme icon name or a file path, for `w.icon`), `status` (`"active"`, `"passive"`,
+`"attention"`), `tooltip` (plain text: the tooltip's title, then its description without markup),
+`has_menu`, `menu_only` (SNI `ItemIsMenu`: a click opens the menu).
 
 | Method | Kind |
 | --- | --- |
-| `item.activate()`, `secondary_activate()`, `scroll(dir)` | s |
-| `item.menu()` | a. The dbusmenu as a tree of `{ id, label, icon, enabled, toggle, children }`, for a dropdown |
+| `item.activate()` | a. Rejects when the app has no primary action (libappindicator's never do, and never say so); `w.tray` then opens the menu |
+| `item.secondary_activate()`, `scroll(dir)` (`'up'`, `'down'`, `'left'`, `'right'`, one step each) | s |
+| `item.menu(parent?)` | a. The entries of the dbusmenu, or under the entry `parent`, as plain objects `{ id, label, icon, enabled, separator, toggle ('check', 'radio' or null), checked, submenu, children }`; read after `AboutToShow`, for a dropdown |
 | `item.click_menu(entry_id)` | s |
+
+**Always on, from the first access only.** Apps that see a host registered hide their window into
+the tray on close (Steam, Discord, Liferea), so the bar must not register unless it shows one:
+nothing touches `svc.tray` before a widget (in practice `w.tray`) reads it. From then on the host
+stays for the process, so a reload keeps every item.
+
+**Icons are names or files.** An item gives a theme name, a name to look up in a folder of its
+own (`IconThemePath`, searched a few levels deep), an absolute path, or only pixels (ARGB32,
+big-endian, of several sizes). The service resolves that to a theme name or a file: a name the
+theme lacks, beside pixels, is replaced by the pixels; pixels (the smallest at least 48 px, else
+the biggest) and a menu entry's `icon-data` are written as PNG files named after their content under
+`$XDG_RUNTIME_DIR/lunebar/tray/<pid>/`, a folder per bar so two bars of one user don't remove
+each other's; at start a bar removes the folders of bars no longer running. A plain value, so
+`w.icon` shows it like any
+other; the attention icon replaces the icon while an item needs attention.
+
+**Quirks handled.**
+
+- Registration: a bus name (path `/StatusNotifierItem`), a bare object path (Electron,
+  libappindicator: the sender's name), or name and path run together. Registering again re-reads
+  the item.
+- Items implement `org.kde.StatusNotifierItem` or `org.freedesktop.StatusNotifierItem`; when
+  `GetAll` fails as a whole (one bad property), properties are read one at a time.
+- Changes come as `NewIcon`, `NewTitle`, `NewStatus`, ... rather than `PropertiesChanged`, so any
+  signal from the item's object re-reads all of it, at most every 100 ms (some apps animate their
+  icon).
+- An item goes when its bus name has had no owner for 500 ms (some flicker), whether or not the
+  watcher says so, and when its object stops answering (Electron hides it and keeps the name); a
+  timeout doesn't count.
+- The watcher waits in line for its name while another runs, uses that one meanwhile (registering
+  the host again with each new owner), and takes over when it goes; apps then register again.
+- `Activate` is sent with no coordinates (none on Wayland); `SecondaryActivate` falls back to
+  Ayatana's `XAyatanaSecondaryActivate`.
+- dbusmenu: menu paths `/` and `/NO_DBUSMENU` are none; `opened` and `AboutToShow` go before every
+  read, and when the app says the layout will change, the read waits up to 300 ms for its
+  `LayoutUpdated`; a submenu whose entries come only when opened is read then; every property is
+  optional with the spec's defaults, invisible entries are left out, and mnemonic underscores are
+  taken out of labels (`__` is an underscore).
+
+Not handled yet: items that registered with an earlier watcher and never register again (the bar
+can't find them without scanning the bus), a menu that changes while it's open (it is read again
+when reopened), `ContextMenu` for items without a dbusmenu, and overlay icons.
 
 ## Not services
 

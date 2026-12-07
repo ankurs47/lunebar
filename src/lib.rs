@@ -14,6 +14,7 @@ pub mod power;
 pub mod services;
 #[cfg(test)]
 pub mod testing;
+pub mod tray;
 pub mod wayland;
 pub mod widgets;
 

@@ -7,6 +7,7 @@ import { network } from '../builtins/network.js';
 import { peripherals } from '../builtins/peripherals.js';
 import { power_profile } from '../builtins/power_profile.js';
 import { taskbar } from '../builtins/taskbar.js';
+import { tray } from '../builtins/tray.js';
 import { urgent } from '../builtins/urgent.js';
 import { volume } from '../builtins/volume.js';
 import { workspaces } from '../builtins/workspaces.js';
@@ -39,6 +40,7 @@ export const w = Object.freeze({
     workspaces,
     focused_window,
     taskbar,
+    tray,
     urgent,
     volume,
     network,

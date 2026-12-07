@@ -163,11 +163,43 @@ import { wrap } from './service.js';
  * @property {Signal} tx_rate
  * @property {() => Promise<void>} scan resolves when the results are in
  *
+ * @typedef {object} TrayMenuEntry one entry of a tray item's menu, a plain object
+ * @property {number} id
+ * @property {string} label mnemonic underscores taken out
+ * @property {string | null} icon a theme icon name or a file
+ * @property {boolean} enabled
+ * @property {boolean} separator
+ * @property {'check' | 'radio' | null} toggle
+ * @property {boolean} checked
+ * @property {boolean} submenu it opens a submenu; its `children` may come only from
+ *   `item.menu(entry.id)`
+ * @property {TrayMenuEntry[]} children
+ *
+ * @typedef {object} TrayItem a live item of `svc.tray.items`: an app's StatusNotifierItem
+ * @property {string} id its bus name and object path
+ * @property {Signal} sni_id the app's own name for it (SNI's `Id`: `'steam'`), or `null`
+ * @property {Signal} title its title, else its `sni_id`; or `null`
+ * @property {Signal} icon a theme icon name or a file (pixels are written out as PNG files), or `null`
+ * @property {Signal} status `'active'`, `'passive'` or `'attention'`
+ * @property {Signal} tooltip plain text, or `null`
+ * @property {Signal} has_menu
+ * @property {Signal} menu_only a click should open the menu rather than activate it
+ * @property {() => Promise<void>} activate its primary action; rejects when it has none
+ * @property {() => void} secondary_activate
+ * @property {(dir: 'up' | 'down' | 'left' | 'right') => void} scroll
+ * @property {(parent?: number) => Promise<TrayMenuEntry[]>} menu the entries of its menu, or
+ *   under the entry `parent`, after letting the app fill them
+ * @property {(entry_id: number) => void} click_menu
+ *
+ * @typedef {object} TrayService
+ * @property {Signal} available the bar is registered as a StatusNotifierHost
+ * @property {Signal} items of `TrayItem[]`, in order of registration
+ *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
- *   power: PowerService, network: NetworkService }} Services
+ *   power: PowerService, network: NetworkService, tray: TrayService }} Services
  */
 
-const NAMES = ['compositor', 'audio', 'battery', 'power', 'network'];
+const NAMES = ['compositor', 'audio', 'battery', 'power', 'network', 'tray'];
 
 /** @type {Map<string, Record<string, any>>} */
 const wrapped = new Map();

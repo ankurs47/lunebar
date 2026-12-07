@@ -13,6 +13,7 @@ mod power;
 mod published;
 mod setter;
 mod table;
+mod tray;
 
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -24,6 +25,7 @@ pub use compositor::CompositorService;
 pub use network::NetworkService;
 pub use power::PowerService;
 pub use published::{Published, Subscription};
+pub use tray::TrayService;
 
 use crate::audio::Pulse;
 use crate::battery::UPower;
@@ -32,6 +34,7 @@ use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
 use crate::network::NetworkManager;
 use crate::power::Daemons;
+use crate::tray::Sni;
 use feeds::Feeds;
 
 /// What an async service method resolves with.
@@ -79,6 +82,7 @@ pub struct Services {
     battery: OnceCell<Rc<BatteryService>>,
     power: OnceCell<Rc<PowerService>>,
     network: OnceCell<Rc<NetworkService>>,
+    tray: OnceCell<Rc<TrayService>>,
     apps: Rc<Apps>,
 }
 
@@ -90,6 +94,7 @@ impl Services {
             battery: OnceCell::new(),
             power: OnceCell::new(),
             network: OnceCell::new(),
+            tray: OnceCell::new(),
             apps: Apps::new(),
         })
     }
@@ -105,6 +110,7 @@ impl Services {
             "battery" => Some(self.battery().clone()),
             "power" => Some(self.power().clone()),
             "network" => Some(self.network().clone()),
+            "tray" => Some(self.tray().clone()),
             _ => None,
         }
     }
@@ -132,6 +138,22 @@ impl Services {
     /// feeds run.
     pub fn network(&self) -> &Rc<NetworkService> {
         self.network.get_or_init(|| NetworkService::new(NetworkManager::new()))
+    }
+
+    /// `svc.tray`: the bar becomes a StatusNotifierHost on the first access.
+    pub fn tray(&self) -> &Rc<TrayService> {
+        self.tray.get_or_init(|| TrayService::new(Sni::new()))
+    }
+
+    /// Puts `backend` behind `svc.tray`; when that's its first access, the bar never becomes a
+    /// host. Tests fake the apps with it.
+    pub fn use_tray(&self, backend: Rc<dyn crate::tray::Backend>) {
+        match self.tray.get() {
+            Some(tray) => tray.use_backend(backend),
+            None => {
+                let _ = self.tray.set(TrayService::new(backend));
+            }
+        }
     }
 
     /// Applies `services.<name>` from the config; the error names the option at fault.

@@ -7,3 +7,5 @@ libgtk-4-dev
 libgtk4-layer-shell-dev
 # svc.audio: libpulse and its GLib main loop (libpulse-mainloop-glib).
 libpulse-dev
+# The tray's tests run a private session bus.
+dbus-daemon

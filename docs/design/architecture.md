@@ -460,7 +460,7 @@ cancellation as it is.
 | --- | --- | --- |
 | Rust logic (output matching, feeds and linger, setters, IPC framing, the bridge's tables and queue) | `#[cfg(test)]` modules beside the code, with fakes from `src/testing/`; timing through a fake clock where linger and debouncing matter | `cargo test`, CI build job |
 | Compositor backends | Recorded IPC exchanges (Hyprland, Niri, Sway) replayed by a fake socket server | `cargo test` |
-| D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session` | `cargo test`, CI build job |
+| D-Bus services | `python-dbusmock` templates (NetworkManager, UPower, BlueZ, logind, power-profiles) on a private bus from `dbus-run-session`. The tray runs its real host and watcher against a fake app exported in the test, on a private `dbus-daemon` (`testing::PrivateBus`) | `cargo test`, CI build job |
 | JS layer (reactivity, owners, wrappers, config validation) | JS test modules in `tests/js/`, run through `JsEngine` by the hidden `lunebar --test <file>` entry, which boots the runtime without bars; `tests/js.rs` runs each | `cargo test`; widget tests skip without a display and run in headless Sway in CI (`tools/bench/run.sh cargo test --test js`) |
 | Whole bar | Shell scripts in `tests/smoke/`: start the bar, check the layer surface's exclusive zone through Sway IPC, hotplug outputs (`swaymsg create_output`, `output ... unplug`), reload, then `grim` screenshots (#61) | CI smoke job on headless Sway |
 | Memory safety and leaks | The test suite under AddressSanitizer and LeakSanitizer (nightly `-Zsanitizer=address`); tests check freeing with `glib::WeakRef`/`rc::Weak` and the bridge's live counts | CI sanitizers job |

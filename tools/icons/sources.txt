@@ -70,6 +70,8 @@ play mdi:play
 power_balanced mdi:scale-balance
 power_performance mdi:rocket-launch
 power_saver mdi:leaf
+radio_off mdi:radiobox-blank
+radio_on mdi:radiobox-marked
 repeat mdi:repeat
 repeat_once mdi:repeat-once
 saved mdi:bookmark

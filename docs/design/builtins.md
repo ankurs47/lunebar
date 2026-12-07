@@ -183,10 +183,10 @@ IPC is not useful; `bar.dropdown.open('taskbar')` is not supported.
 | | |
 | --- | --- |
 | Shows | An icon per StatusNotifierItem, in order of registration |
-| Options | `hidden`: item ids, titles or RegExps to leave out (the reference's `tray.hidden`). `passive`: `true` (default) shows items whose status is passive |
+| Options | `hidden`: items' ids, SNI ids (`sni_id`, which the reference's `tray.hidden` matches) or titles, or RegExps, to leave out. `passive`: `true` (default) shows items whose status is passive. `source`: a service with `items` in place of `svc.tray` |
 | Classes | On each item: `.attention`, `.passive`, `.open` while its menu is open |
-| Actions | Click: `activate()`, or the menu for a menu-only item (`menu_only`). Right click: the menu. Middle click: `secondary_activate()`. Scroll: `scroll(dir)`. The tooltip is the item's |
-| Dropdown | The item's dbusmenu in a `GtkPopoverMenu` styled as `popover.dropdown.tray`: icons, check and radio items, separators, submenus. Not a `bar.dropdowns` entry, and not openable over IPC |
+| Actions | Click: `activate()`, or the menu for a menu-only item (`menu_only`) or one whose `activate()` rejects (no primary action). Right click: the menu. Middle click: `secondary_activate()`. Scroll: `scroll(dir)`. The tooltip is the item's |
+| Dropdown | The item's dbusmenu drawn in the bar's style (`tray_menu.js`, as the reference's `TrayMenu.qml`), in a dropdown classed `tray`: the app's icon and title, then its entries with icons, check and radio marks, separators; a submenu opens in place with a Back row. Read when it opens, a submenu again when opened; a click on an entry runs it and closes the menu. Not a `bar.dropdowns` entry, and not openable over IPC. Rejected: a `GtkPopoverMenu` from a `GMenuModel`, which shows no icon beside a label, needs a GAction per entry, and would sit outside the dropdown rules (one open at a time, `.open`) |
 | Needs | `svc.tray` available. Hidden while there are no items |
 | Icons | Items' own (themed name or pixmap) |
 
