@@ -38,7 +38,8 @@ GJS or QuickJS-ng.
 
 ## Methodology
 
-Every engine ran the same embedded scripts:
+Every engine ran the same embedded scripts (the spikes holding them were removed in #137; git
+history keeps them):
 
 - **`fib`, `tables`, `strings`, `closures`:** `spikes/language-choice/gjs-pygobject/bench.js`
   (`fib(30)`, copying a 300-key object 5,000×, building/joining 200k uppercased strings, calling an
@@ -186,7 +187,7 @@ the microtask queue with no owner set, orphaning anything created after the firs
   vendored `quickjs.c` — `JS_PROMISE_HOOK_BEFORE` and `JS_PROMISE_HOOK_AFTER` fire only in
   `js_promise_resolve_thenable_job`, not in `promise_reaction_job` (which runs `.then` callbacks and
   `await` continuations, and for `await` does not even allocate a reaction promise). Confirmed at
-  runtime by the probe in `spikes/rust-quickjs` (`--test`): across an `await` and a `.then`, the
+  runtime by the probe in the Rust spike (#133, `--test`): across an `await` and a `.then`, the
   hook saw `init` and `resolve` calls but zero `before`/`after`, and the owner was lost.
 - **Consequence:** Stock QuickJS-ng requires the same engine-agnostic generator rule (`function*` +
   `yield`) as GJS — or a small (~20-line) patch to `quickjs.c` to attach/restore context in
@@ -201,7 +202,7 @@ Assuming **no CPU-intensive workloads in JS** and **no hard requirement for in-p
   102 ns host calls, pure MIT, offline C build). The only non-JS peer is `mlua` (Luau / LuaJIT) if
   stackful coroutines or Lua syntax were preferred over JS.
 - **Rust (`gtk4-rs`) + QuickJS-ng + `alien-signals`:** Best choice **greenfield** (or if moving the
-  core to Rust) — saves ~20 MB PSS (measured in `spikes/rust-quickjs`: 35 MB vs 55 MB for the
+  core to Rust) — saves ~20 MB PSS (measured in the Rust spike, #133: 35 MB vs 55 MB for the
   Vala + GJS bar, idle, headless Sway), drops `gjs`/`mozjs`/`libsoup` runtime dependencies, gives
   compile-time thread safety, and enables clean ~2 ms disposable VM reload. Note that without a
   small `quickjs.c` patch, async ownership still uses the same generator pattern as GJS (and the

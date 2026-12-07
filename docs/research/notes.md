@@ -34,7 +34,8 @@ sampling. Reproduce them with `tools/bench/`.
 | `gtkmin`, `GSK_RENDERER=ngl` | 49 MB | 123 MB | 0.03% |
 | `gtkmin`, `GSK_RENDERER=cairo` | 16 MB | 47 MB | 0.03% |
 
-**GTK4 baseline (#6, 2 Dec 2026).** `tools/bench/gtkmin` is the GTK4 counterpart of `qsmin`: a
+**GTK4 baseline (#6, 2 Dec 2026).** `gtkmin` (Vala) is the GTK4 counterpart of `qsmin`, the
+Quickshell one-clock bar; both lived in `tools/bench/` until #137 removed them. `gtkmin` is a
 32 px gtk4-layer-shell bar per output with a clock label, release build, GTK 4.24.2. It starts at
 25 MB PSS, well under the Quickshell one-clock bar (64 MB), which leaves most of R9's 60–150 MB for
 widgets, services and the script runtime. The default run matches the Vulkan one (same PSS, RSS and thread
@@ -65,7 +66,7 @@ Target for Lunebar (R9): 60–150 MB PSS, idle CPU under 1%.
 
 Measured on the author's desktop (Fedora 45, GTK 4.24, GJS 1.90.2, Python 3.15, Vala 0.56). GTK
 figures come from headless Sway via `tools/bench`, and run 20–25% low on memory compared with a
-live session. Sources: `spikes/language-choice/` and `spikes/gjs/`.
+live session. Sources: `spikes/language-choice/` and `spikes/gjs/`, removed in #137.
 
 **One-clock bar** (a 32 px layer-shell bar with a clock, the `gtkmin` setup in each language):
 
@@ -127,12 +128,12 @@ can't be unregistered). One long-lived context re-importing the config as a new 
 implemented in JS returning 1.5 reaches C as 5e-324 (the bits of the integer 1); the same for Vala
 interface methods and property getters. `set_ffi_arg()` in `gi/function.cpp` stores floating-point
 results through an integer `ffi_arg`; the code is unchanged from 1.66 to `master`. Out-parameters
-and property reads by name are unaffected. Reproduction and a drafted issue:
-`spikes/gjs/double-return-bug/`.
+and property reads by name are unaffected. Reproduction and a drafted issue were in
+`spikes/gjs/double-return-bug/`, removed in #137.
 
 **Zig 0.16's C importer** (Aro, not Clang) can't translate GLib headers: a macro expanding to two
 `_Pragma` operators in a row (GLib's `G_GNUC_BEGIN_IGNORE_DEPRECATIONS`) fails with "unknown type
-name 'pragma'". Minimal headers in `spikes/language-choice/zig-cimport/`.
+name 'pragma'". Minimal headers were in `spikes/language-choice/zig-cimport/`, removed in #137.
 
 ## Compositor protocol support
 

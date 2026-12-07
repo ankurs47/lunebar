@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<gresources>
-  <gresource prefix="/dev/lunebar">
-    <file>Lunebar-1.0.typelib</file>
-    <file>js/main.js</file>
-    <file>js/widgets/clock.js</file>
-  </gresource>
-</gresources>

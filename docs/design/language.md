@@ -11,7 +11,7 @@ ones. This replaces the first stack, Vala + GJS ([below](#the-first-stack-vala--
   how quickly they can build and fix it and how pleasant the config is to write. The author writes
   JavaScript daily, and the config stays JavaScript whatever the core is written in.
 - **Memory.** An idle bar takes 35 MB PSS against 55 MB for the Vala + GJS bar, measured like for
-  like in headless Sway (`spikes/rust-quickjs/README.md`). QuickJS-ng itself is about 2 MB; GTK is
+  like in headless Sway (the Rust spike, #133). QuickJS-ng itself is about 2 MB; GTK is
   now the floor.
 - **In-process reload.** A fresh runtime costs about 1.1 ms to build, load and tear down, and
   memory levels off over hundreds of rebuilds. So a config change rebuilds the runtime instead of
@@ -82,7 +82,9 @@ newer QuickJS fork) touches one module:
 
 ## Spikes behind the decision
 
-- **Rust + QuickJS-ng** (`spikes/rust-quickjs/`, #133): a layer-shell bar with a clock, the load
+The spikes were removed once the port landed (#137); git history keeps their code under `spikes/`.
+
+- **Rust + QuickJS-ng** (#133): a layer-shell bar with a clock, the load
   average and a click counter on every output, on a handle bridge and a small owner tree. Results:
   35 vs 55 MB PSS; a signal reaching a label through an effect; re-entry handled by the queue;
   disposing an owner frees every handle on both sides; blocking work on a pool resolving a Promise;
@@ -98,9 +100,9 @@ Lunebar was first built in Vala with GJS (through #132). What that taught, and w
 - **GJS can't reload in process.** A fresh `GjsContext` can't import GTK a second time (GJS's GTK
   overrides register a GObject type, and types can't be unregistered), and re-importing the config
   in one context leaves anything the old generation created outside tracked APIs running. So a
-  config change restarted the process (`spikes/gjs/`).
+  config change restarted the process (`spikes/gjs/`, removed in #137).
 - **Weight.** GJS with mozjs is about 22 MB, often absent on minimal Hyprland and Niri systems.
-- **A GJS bug at the boundary** (`spikes/gjs/double-return-bug/`): a JS-implemented interface
+- **A GJS bug at the boundary** (details in `docs/research/notes.md`): a JS-implemented interface
   function returning `double` reached C as garbage. The handle bridge has no JS-implemented
   interfaces, so the rule that came from it is gone.
 - **Introspection was the main gain**: free bindings for every Vala class and ts-for-gir

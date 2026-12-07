@@ -51,7 +51,6 @@ repos:
         language: system
         entry: cargo fmt --check
         files: \.rs$
-        exclude: ^spikes/
         pass_filenames: false
       # The JS layer's and the JS tests' JSDoc types, settings in tsconfig.json (#95): strict, no
       # emit (QuickJS-ng runs the .js files as they are), no DOM (the bar has no document or
