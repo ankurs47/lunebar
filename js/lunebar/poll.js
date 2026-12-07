@@ -2,13 +2,16 @@
 // interval while something reads it. Stopped, it keeps its last value; read again when that value
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
+import { exec } from './exec.js';
 import { forget, host, once } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
+import { parser } from './parse.js';
 import { report } from './report.js';
 import { State } from './signal.js';
 import { Source } from './source.js';
 import { is_generator, run_task } from './task.js';
 import { seconds } from './time.js';
+import { is_command } from './widgets/props.js';
 
 /** Now, in seconds: wall-clock for aligned polls, which tick on its multiples; else monotonic. */
 function now(/** @type {boolean} */ align) {
@@ -153,12 +156,36 @@ function start_run(run, fn) {
 }
 
 /**
- * `bar.poll(every, fn, { init, align })`.
+ * `bar.poll(every, fn, { init, align })`, or `bar.poll(every, cmd, { init, align, parse, pick })`:
+ * a command's stdout, parsed (`parse`) or reduced by jq (`pick`).
  *
  * @param {number | string} every
- * @param {() => unknown} fn
- * @param {{ init?: any, align?: boolean }} [opts]
+ * @param {(() => unknown) | string[]} fn
+ * @param {{ init?: any, align?: boolean, parse?: import('./parse.js').Parse,
+ *   pick?: string }} [opts]
  */
 export function poll(every, fn, opts = {}) {
+    if (is_command(fn)) return new Poll(every, command_run(fn, opts), opts);
+    if (typeof fn !== 'function') {
+        throw new Error("poll: a function, or a command like ['nproc'], to run every interval");
+    }
     return new Poll(every, fn, opts);
+}
+
+/**
+ * A poll's function for a command: its output, picked or parsed.
+ *
+ * @param {string[]} cmd
+ * @param {{ parse?: import('./parse.js').Parse, pick?: string }} opts
+ */
+function command_run(cmd, { parse, pick }) {
+    if (parse !== undefined && pick !== undefined) {
+        throw new Error('poll: give parse or pick, not both');
+    }
+    const read = parser(parse, 'poll');
+    // One wait, so `async` keeps the run's owner for the call that matters.
+    return async () => {
+        const result = await exec(cmd, { pick });
+        return pick !== undefined ? result.picked : read(result.stdout);
+    };
 }

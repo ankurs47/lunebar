@@ -11,6 +11,8 @@ export { dropdowns } from './builtins/dropdowns.js';
 export { caps } from './caps.js';
 export { dropdown } from './dropdowns.js';
 export { effect } from './effect.js';
+export { exec } from './exec.js';
+export { follow } from './follow.js';
 export * as format from './format.js';
 export { icon } from './icons/icon.js';
 export * as ipc from './ipc.js';
