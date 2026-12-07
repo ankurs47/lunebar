@@ -132,7 +132,7 @@ function connect_handlers(widget, bp, mount) {
  */
 export function run_command(cmd, mount) {
     spawn(cmd);
-    mount.close_dropdown?.();
+    mount.dropdown?.close();
 }
 
 /**

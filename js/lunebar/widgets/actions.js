@@ -25,7 +25,10 @@ import { is_command, value } from './props.js';
 
 /** @type {import('./props.js').Check} */
 const items_check = (v) =>
-    Array.isArray(v) && v.every((i) => typeof i?.label === 'string')
+    Array.isArray(v) &&
+    v.every(
+        (i) => typeof i?.label === 'string' && (is_command(i.run) || typeof i.run === 'function'),
+    )
         ? null
         : 'a list of { label, run } items';
 
@@ -47,15 +50,18 @@ export const actions = builtin({
 });
 
 /**
- * What a click on an item does: runs it, then closes the dropdown the list is in.
+ * What a click on an item does: runs it, then closes the dropdown the list is in. A function runs
+ * under the owner of the widget the dropdown hangs from, so one that waits isn't cancelled by the
+ * close.
  *
  * @param {import('./mount.js').Mount} mount
  */
 export function activator(mount) {
+    const owner = mount.dropdown?.anchor_owner ?? mount.owner;
     return (/** @type {Action} */ item) => {
         if (is_command(item.run)) spawn(item.run);
-        else call(mount.owner, `w.actions '${item.label}'`, item.run);
-        mount.close_dropdown?.();
+        else call(owner, `w.actions '${item.label}'`, item.run);
+        mount.dropdown?.close();
     };
 }
 

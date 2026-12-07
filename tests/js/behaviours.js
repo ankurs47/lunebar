@@ -5,8 +5,8 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { activator } from 'lunebar:/lunebar/widgets/actions.js';
 import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { flip } from 'lunebar:/lunebar/widgets/toggle.js';
-import { state, w } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
+import { sleep, state, w } from 'lunebar';
+import { assert_eq, run, test, wait } from './harness.js';
 
 /** @param {() => unknown} fn */
 function thrown(fn) {
@@ -44,11 +44,33 @@ test('an action runs a function or a command, then closes its dropdown', () => {
     let closed = 0;
     let ran = 0;
     const owner = new Owner(current_owner());
-    const activate = activator(new Mount({ owner, close_dropdown: () => closed++ }));
+    const dropdown = { close: () => closed++, anchor_owner: owner };
+    const activate = activator(new Mount({ owner: new Owner(owner), dropdown }));
     activate({ label: 'Lock', run: () => ran++ });
     activate({ label: 'Nothing', run: ['true'] });
     assert_eq([ran, closed], [1, 2]);
     owner.dispose();
+});
+
+test('an action that waits outlives the dropdown it was clicked in', async () => {
+    const anchor = new Owner(current_owner());
+    const open = new Owner(anchor);
+    const activate = activator(
+        new Mount({ owner: open, dropdown: { close: () => open.dispose(), anchor_owner: anchor } }),
+    );
+    /** @type {string[]} */
+    const steps = [];
+    activate({
+        label: 'Wait',
+        run: function* () {
+            steps.push('start');
+            yield sleep(0.01);
+            steps.push('done');
+        },
+    });
+    await wait(50);
+    assert_eq(steps, ['start', 'done']);
+    anchor.dispose();
 });
 
 test('options are checked where the widget is made', () => {
@@ -63,6 +85,10 @@ test('options are checked where the widget is made', () => {
     assert_eq(
         thrown(() => w.actions(/** @type {any} */ ([{ run: ['x'] }]))),
         "w.actions: 'items': expected a list of { label, run } items, got an array",
+    );
+    assert_eq(
+        thrown(() => w.menu('x', /** @type {any} */ ([{ label: 'No run' }]))),
+        "w.menu: 'items': expected a list of { label, run } items, got an array",
     );
     assert_eq(
         thrown(() => w.counter('bell', 0, { hide_zeros: true })),

@@ -49,7 +49,11 @@ export const meter = builtin({
     render(options) {
         const { icon, label, max = 100, graph, progress } = options;
         const v = as_signal(options.value);
-        const percent = new Derive(() => (100 * v.get()) / max);
+        // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
+        const percent = new Derive(() => {
+            const n = v.get();
+            return typeof n === 'number' ? (100 * n) / max : null;
+        });
         const shown = formatted(v, percent, options.format ?? 'percent');
         const parts = [
             icon != null && icon_widget(icon),
