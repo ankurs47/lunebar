@@ -32,6 +32,16 @@ test('a named icon shows the embedded SVG, which the icon theme has', () => {
     assert_eq(host.icon_theme_has('lunebar-cpu-symbolic'), true);
 });
 
+test('an icon reference as a child is an icon', () => {
+    const tree = /** @type {{ children: { type: string }[] }} */ (
+        host.inspect(mount(w.row([icon.cpu, 'x'])).id)
+    );
+    assert_eq(
+        tree.children.map((c) => c.type),
+        ['GtkImage', 'GtkLabel'],
+    );
+});
+
 test('a theme name, a path and nothing', () => {
     assert_eq(shown('go-next-symbolic'), { kind: 'icon_name', value: 'go-next-symbolic' });
     assert_eq(shown('/tmp/x.svg'), { kind: 'file', value: '/tmp/x.svg' });

@@ -2,6 +2,7 @@
 // is built into GTK widgets on each mount. Making one checks its options, so a misspelt option is
 // an error at the user's line rather than doing nothing.
 import { a, closest, is_plain_object } from '../config.js';
+import { IconRef } from '../icons/icon.js';
 import { Signal } from '../signal.js';
 import { is_dynamic } from './props.js';
 import { call_site, error_at } from './site.js';
@@ -22,10 +23,10 @@ import { call_site, error_at } from './site.js';
  */
 
 /**
- * A child as given in a children array: a blueprint, text or a signal of it (a label), or a
- * component function.
+ * A child as given in a children array: a blueprint, text or a signal of it (a label), a
+ * `bar.icon` reference (an icon), or a component function.
  *
- * @typedef {Blueprint | string | number | Signal
+ * @typedef {Blueprint | string | number | Signal | IconRef
  *   | ((ctx: import('./mount.js').Context) => unknown)} Child
  */
 
@@ -147,6 +148,7 @@ export function is_child(c) {
     return (
         c instanceof Blueprint ||
         c instanceof Signal ||
+        c instanceof IconRef ||
         typeof c === 'string' ||
         typeof c === 'number' ||
         typeof c === 'function'

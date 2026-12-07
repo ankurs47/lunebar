@@ -1,10 +1,12 @@
 // Blueprints, ranges and other widget logic that needs no display (widgets.md, api.md "Widget
 // syntax"). Building into GTK widgets is tested in widgets.js.
 
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { location } from 'lunebar:/lunebar/report.js';
-import { scroll_steps } from 'lunebar:/lunebar/widgets/common.js';
+import { run_command, scroll_steps } from 'lunebar:/lunebar/widgets/common.js';
+import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { Range } from 'lunebar:/lunebar/widgets/range.js';
-import { state, w } from 'lunebar';
+import { icon, state, w } from 'lunebar';
 import { assert_eq, run, test } from './harness.js';
 
 /**
@@ -79,6 +81,29 @@ test('a bad child throws', () => {
         thrown(() => w.row([1, [new Map()]])).message,
         'w.row: children[1]: expected a widget, text, a signal or a function, got an object',
     );
+});
+
+test('a click handler is a function or a command', () => {
+    w.button('x', { on_click: ['foot'], on_right_click: () => {} });
+    assert_eq(
+        thrown(() => w.button('x', { on_click: /** @type {any} */ ([]) })).message,
+        "w.button: 'on_click': expected a function, or a command like ['foot'], got an array",
+    );
+});
+
+test('a command handler spawns it, then closes the dropdown it is in', () => {
+    let closed = 0;
+    const owner = new Owner(current_owner());
+    const mount = new Mount({ owner, close_dropdown: () => closed++ });
+    run_command(['true'], mount);
+    run_command(['true'], mount.with_owner(new Owner(owner)));
+    run_command(['true'], new Mount({ owner }));
+    assert_eq(closed, 2);
+    owner.dispose();
+});
+
+test('an icon reference is a child', () => {
+    assert_eq(w.row([icon.cpu]).children[0], icon.cpu);
 });
 
 test('handlers and names are not reactive: a function is the value', () => {

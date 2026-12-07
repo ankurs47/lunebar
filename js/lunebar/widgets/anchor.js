@@ -82,8 +82,9 @@ export class Anchor {
      * @returns {Widget | null}
      */
     #content(owner) {
-        const mount = this.mount.with_owner(owner);
-        const dd = { ...mount.context, close: () => this.close() };
+        const close = () => this.close();
+        const mount = this.mount.with_owner(owner, close);
+        const dd = { ...mount.context, close };
         const what = this.name ? `the '${this.name}' dropdown` : 'a dropdown';
         const children = as_children(call(owner, what, this.spec.content, dd), what);
         if (children.length === 0) return null;

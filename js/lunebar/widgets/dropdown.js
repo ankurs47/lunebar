@@ -75,14 +75,13 @@ export function with_opener(spec, attach) {
 /**
  * `w.dropdown(content, options)`: a value for the `dropdown` prop, not a widget.
  *
- * @param {Content} content
+ * @param {Content | Blueprint} content a widget, or a function building it per open
  * @param {Partial<Options>} [options]
  */
 export function dropdown(content, options = {}) {
     const site = call_site();
-    if (typeof content !== 'function') {
-        const expected = expected_content(content);
-        throw error_at(site, `w.dropdown: expected ${expected}, got ${a(content)}`);
+    if (typeof content !== 'function' && !(content instanceof Blueprint)) {
+        throw error_at(site, `w.dropdown: expected ${EXPECTED}, got ${a(content)}`);
     }
     if (!is_plain_object(options)) {
         throw error_at(site, `w.dropdown: expected an object of options last, got ${a(options)}`);
@@ -97,11 +96,23 @@ export function dropdown(content, options = {}) {
         if (expected) throw error_at(site, `w.dropdown: '${key}': expected ${expected}`);
     }
     const given = Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined));
-    return new DropdownSpec(content, { ...DEFAULTS, ...given });
+    return new DropdownSpec(as_content(content), { ...DEFAULTS, ...given });
+}
+
+const EXPECTED = 'a widget or a function that builds the content';
+
+/**
+ * Content as a function: a blueprint is built per open like any other, so it needs no wrapping.
+ *
+ * @param {Content | Blueprint} content
+ * @returns {Content}
+ */
+function as_content(content) {
+    return content instanceof Blueprint ? () => content : content;
 }
 
 /**
- * A `dropdown` prop's value as a spec: a bare function has the default options; `false` and no
+ * A `dropdown` prop's value as a spec: content alone has the default options; `false` and no
  * value are none.
  *
  * @param {unknown} v checked by `check_dropdown`
@@ -109,32 +120,22 @@ export function dropdown(content, options = {}) {
  */
 export function as_spec(v) {
     if (v instanceof DropdownSpec) return v;
-    if (typeof v === 'function') return new DropdownSpec(/** @type {Content} */ (v), DEFAULTS);
+    if (typeof v === 'function' || v instanceof Blueprint) {
+        return new DropdownSpec(as_content(/** @type {Content | Blueprint} */ (v)), DEFAULTS);
+    }
     return null;
 }
 
 /**
- * The `dropdown` prop's check: a content function, `w.dropdown(...)` or `false`.
+ * The `dropdown` prop's check: content, `w.dropdown(...)` or `false`.
  *
  * @param {unknown} v
  * @returns {string | null}
  */
 export function check_dropdown(v) {
-    if (v === false || typeof v === 'function' || v instanceof DropdownSpec) return null;
-    return expected_content(v, ', w.dropdown(...) or false');
-}
-
-/**
- * What a content argument should have been, for "expected ..., got ...".
- *
- * @param {unknown} v
- * @param {string} [others] what else is accepted
- */
-function expected_content(v, others = '') {
-    if (v instanceof Blueprint) {
-        return 'a function that builds the content, not a widget: wrap it, `dd => w.column(...)`';
-    }
-    return `a function that builds the content${others}`;
+    if (v === false || typeof v === 'function' || v instanceof Blueprint) return null;
+    if (v instanceof DropdownSpec) return null;
+    return `${EXPECTED}, w.dropdown(...) or false`;
 }
 
 /**

@@ -1,11 +1,13 @@
 // Building blueprints (api.md, "Widget syntax"): each mount (a bar on an output, a dropdown open, a
 // `w.each` row) builds them into fresh GTK widgets with a `Mount`, which carries the context
 // components get and the owner everything built belongs to.
+import { IconRef } from '../icons/icon.js';
 import { Owner } from '../owner.js';
 import { report } from '../report.js';
 import { is_thenable } from '../signal.js';
 import { call } from '../task.js';
 import { Blueprint, is_child } from './blueprint.js';
+import { icon } from './icon.js';
 import { label } from './label.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
@@ -19,14 +21,16 @@ import { Widget } from './widget.js';
 export class Mount {
     /**
      * @param {{ output?: import('../outputs.js').Output | null, bar?: string | null,
-     *   position?: 'top' | 'bottom' | null, owner: Owner }} opts `position` is the bar's edge,
-     *   which dropdowns open away from
+     *   position?: 'top' | 'bottom' | null, owner: Owner,
+     *   close_dropdown?: (() => void) | null }} opts `position` is the bar's edge, which
+     *   dropdowns open away from; `close_dropdown` closes the dropdown this is built in
      */
-    constructor({ output = null, bar = null, position = null, owner }) {
+    constructor({ output = null, bar = null, position = null, owner, close_dropdown = null }) {
         this.output = output;
         this.bar = bar;
         this.position = position;
         this.owner = owner;
+        this.close_dropdown = close_dropdown;
     }
 
     /**
@@ -38,9 +42,15 @@ export class Mount {
         return /** @type {Context} */ ({ output: this.output, bar: this.bar });
     }
 
-    /** @param {Owner} owner */
-    with_owner(owner) {
-        return new Mount({ output: this.output, bar: this.bar, position: this.position, owner });
+    /**
+     * The same place under `owner`, in the dropdown `close_dropdown` closes if given.
+     *
+     * @param {Owner} owner
+     * @param {(() => void) | null} [close_dropdown]
+     */
+    with_owner(owner, close_dropdown = this.close_dropdown) {
+        const { output, bar, position } = this;
+        return new Mount({ output, bar, position, owner, close_dropdown });
     }
 }
 
@@ -54,6 +64,7 @@ export class Mount {
  * @returns {Widget}
  */
 export function build(child, mount) {
+    if (child instanceof IconRef) return build(icon(child), mount);
     if (!(child instanceof Blueprint) && typeof child !== 'function') {
         return build(label(child), mount);
     }
