@@ -4,6 +4,7 @@
 // at the user's line, and `reduce` serves payloads that are already in hand.
 import { abortable } from './abortable.js';
 import { call } from './host.js';
+import { current_owner } from './owner.js';
 import { LAYER, user_frame } from './report.js';
 
 /**
@@ -11,11 +12,12 @@ import { LAYER, user_frame } from './report.js';
  *
  * @param {string} program a jq program
  * @param {string} json
+ * @param {{ owner?: import('./owner.js').Owner, site?: Error }} [opts] for a caller that waited
+ *   before reducing: the owner the call belongs to, and an Error made where it started
  * @returns {Promise<unknown>}
  */
-export function reduce(program, json) {
-    const site = new Error();
-    return abortable((token) => call('pick', program, json, token)).then(
+export function reduce(program, json, { owner = current_owner(), site = new Error() } = {}) {
+    return abortable((token) => call('pick', program, json, token), owner).then(
         (text) => JSON.parse(text),
         (e) => {
             throw pick_error(e, site);

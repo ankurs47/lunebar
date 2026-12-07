@@ -38,6 +38,13 @@ test('a program that does not compile points at the calling line', async () => {
     assert_eq(e.lineNumber, line, 'line');
 });
 
+test('a reduction ends with the owner it is given, not the current one', async () => {
+    const owner = new Owner();
+    owner.dispose();
+    const e = await rejection(reduce('.', '{}', { owner, site: new Error() }));
+    assert_eq(e.name, 'AbortError');
+});
+
 test('run errors and output counts reject with jq’s message', async () => {
     assert_eq((await rejection(reduce('error("bad")', '{}'))).message, 'pick: bad');
     assert_eq((await rejection(reduce('.[]', '[1,2]'))).message.includes('wrap it in [ ]'), true);

@@ -43,11 +43,13 @@ export class ExecError extends Error {
  */
 export function exec(cmd, { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true, pick } = {}) {
     if (!is_command(cmd)) throw new Error("bar.exec: the command as a list of strings, ['ls']");
+    // Taken now: after the first wait, neither the owner nor the caller's line is known.
     const owner = current_owner();
+    const site = new Error();
     const limit = seconds(timeout);
     return abortable(() => run(cmd, env, limit, owner), owner).then(async (result) => {
         if (check && result.status !== 0) throw new ExecError(cmd, result);
-        if (pick !== undefined) result.picked = await reduce(pick, result.stdout);
+        if (pick !== undefined) result.picked = await reduce(pick, result.stdout, { owner, site });
         return result;
     });
 }

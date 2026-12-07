@@ -184,7 +184,7 @@ reconnects with backoff, pings, and closes with its owner. Members: `send(msg)` 
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects with `ExecError` unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects (`e.name` `'ExecError'`, `e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
 | `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |

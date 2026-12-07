@@ -3,6 +3,7 @@
 import { host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { parser } from 'lunebar:/lunebar/parse.js';
+import { frames } from 'lunebar:/lunebar/report.js';
 import { effect, exec, follow, poll } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
 
@@ -54,6 +55,16 @@ test('exec times out, and ends with its owner', async () => {
 test('exec picks from JSON output', async () => {
     const r = await exec(['echo', '{"items": [1, 2, 3]}'], { pick: '.items | length' });
     assert_eq(r.picked, 3);
+});
+
+test("exec's pick error points at the calling line", async () => {
+    const call = exec(['echo', '[]'], { pick: '[.[] | ' });
+    const line = frames(new Error().stack)[0].line - 1;
+    const e = /** @type {Error & { fileName: string, lineNumber: number }} */ (
+        await rejection(call)
+    );
+    assert_eq(e.name, 'PickError');
+    assert_eq([e.fileName.endsWith('tests/js/commands.js'), e.lineNumber], [true, line]);
 });
 
 test('the named parsers', () => {
