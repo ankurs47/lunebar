@@ -1,0 +1,98 @@
+// On every change: the model the cached properties make, the objects it names followed, and the
+// snapshot it makes published.
+use std::collections::BTreeSet;
+
+use gtk::gio::prelude::*;
+use gtk::glib;
+
+use super::NetworkManager;
+use super::objects;
+use crate::network::convert::{self, Model};
+
+impl NetworkManager {
+    /// Whether the first round has loaded: both roots, every object asked for, and every
+    /// profile's settings, so a request sees the devices and profiles there are.
+    pub(super) fn loaded(&self) -> bool {
+        let roots = self.root.borrow().is_some() && self.settings_root.borrow().is_some();
+        let profiles = self.kinds.profiles.paths();
+        let settings = self.settings.borrow();
+        roots
+            && self.kinds.all().iter().all(|k| k.settled())
+            && profiles.iter().all(|p| settings.contains_key(p))
+    }
+
+    /// The model the cached properties make.
+    pub(super) fn model(&self) -> Model {
+        let root = self.root.borrow().as_ref().map(objects::props).unwrap_or_default();
+        let profiles = self.kinds.profiles.paths();
+        let settings = self.settings.borrow();
+        Model {
+            available: self.root.borrow().as_ref().is_some_and(|r| r.name_owner().is_some()),
+            root,
+            devices: self.kinds.devices.props(),
+            wireless: self.kinds.wireless.props(),
+            active: self.kinds.active.props(),
+            ip4: self.kinds.ip4.props(),
+            access_points: self.kinds.access_points.props(),
+            profiles: settings
+                .iter()
+                .filter(|(p, _)| profiles.contains(*p))
+                .filter_map(|(p, s)| Some((p.clone(), s.clone()?)))
+                .collect(),
+        }
+    }
+
+    // Follows what the model names, then publishes what it makes. New proxies call back here.
+    pub(super) fn refresh(&self) {
+        if self.root.borrow().is_none() {
+            return;
+        }
+        let model = self.model();
+        self.sync(&model);
+        self.scan_if_due();
+        self.publish(&model);
+        if !self.settled.get() && self.loaded() {
+            self.settled.set(true);
+            self.waits.connected();
+        }
+        self.waits.check(&model);
+        self.changed();
+    }
+
+    // The model's snapshot, keeping the rates and, while the networks feed is stopped (which
+    // follows only the active network), the networks.
+    fn publish(&self, model: &Model) {
+        let mut next = convert::snapshot(model);
+        if model.available {
+            let last = self.snapshot.borrow();
+            (next.rx_rate, next.tx_rate) = (last.rx_rate, last.tx_rate);
+            if !self.follow.get().networks {
+                next.networks = last.networks.clone();
+            }
+        }
+        self.snapshot.replace(next);
+    }
+
+    fn sync(&self, model: &Model) {
+        let wanted = convert::wanted(model, self.follow.get().networks);
+        let k = &self.kinds;
+        k.devices.sync(&wanted.devices);
+        k.wireless.sync(&wanted.wireless);
+        k.active.sync(&wanted.active);
+        k.ip4.sync(&wanted.ip4);
+        k.access_points.sync(&wanted.access_points);
+        let profiles = self.profile_paths();
+        k.profiles.sync(&profiles);
+        self.settings.borrow_mut().retain(|path, _| profiles.contains(path));
+    }
+
+    /// The profiles NetworkManager's settings list.
+    fn profile_paths(&self) -> BTreeSet<String> {
+        let Some(settings) = &*self.settings_root.borrow() else { return BTreeSet::new() };
+        convert::get::<Vec<glib::variant::ObjectPath>>(&objects::props(settings), "Connections")
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| p.as_str().to_owned())
+            .collect()
+    }
+}
