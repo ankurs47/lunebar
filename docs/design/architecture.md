@@ -111,8 +111,8 @@ since editors save by writing a temp file and renaming it. Then:
    handlers disconnected, timers removed, feeds released, calls cancelled), then its `dispatch`
    function, then the runtime itself.
 
-Everything a runtime starts goes through a handle, so shutting it down leaves nothing running
-(GJS can't promise this: [language.md](language.md#why-not-gjs)). Services are
+Everything a runtime starts goes through a handle, so shutting it down leaves nothing running.
+Services are
 Rust and outlive runtimes: the old runtime's feeds linger ([services.md](services.md#lifecycle)),
 the new one acquires them again, and nothing reconnects. Two runtimes are alive only for the
 swap, a few MB. Rebuilding takes about a millisecond plus the config's own work.

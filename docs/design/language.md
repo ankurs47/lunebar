@@ -16,8 +16,7 @@ ones.
 - **In-process reload.** A fresh runtime costs about 1.1 ms to build, load and tear down, and
   memory levels off over hundreds of rebuilds. So a config change rebuilds the runtime instead of
   restarting the process, and Rust-side services stay connected across it
-  ([architecture.md](architecture.md#reload-and-errors)). GJS can't do this
-  ([below](#why-not-gjs)).
+  ([architecture.md](architecture.md#reload-and-errors)).
 - **One binary, few runtime dependencies.** QuickJS-ng is compiled in from C source by `rquickjs`
   (MIT). GTK4, GLib and gtk4-layer-shell stay dynamically linked, as they must.
 - **The compiler checks the threading rules.** JS-visible state is `!Send` (`Rc`, GTK objects), and
@@ -25,16 +24,15 @@ ones.
   can see" ([architecture.md](architecture.md#threads-and-avoiding-deadlock)) is a type error to
   break, not a convention.
 - **Fast enough for a bar.** QuickJS-ng has no JIT and loses on tight loops, but a bar's work is
-  small: a signal update through an effect to `Label.set_text` takes 3.7 µs (GJS: 1.4 µs), a JS to
+  small: a signal update through an effect to `Label.set_text` takes 3.7 µs, a JS to
   Rust call 102–125 ns, a Home Assistant event 65 µs (`docs/research/js-engine-benchmarks.md`).
 
 **Costs**, accepted:
 
-- **Hand-written bindings.** No GObject introspection: every `w.*` primitive and `bar.*` utility is
-  a Rust host function plus its JS wrapper. The bridge keeps each binding short
-  ([architecture.md](architecture.md#the-bridge)).
-- **No ts-for-gir.** TypeScript definitions come from the JS layer's JSDoc (`tsc`) and from the
-  services' declared fields, not from a GIR (#95).
+- **Hand-written bindings.** Every `w.*` primitive and `bar.*` utility is a Rust host function plus
+  its JS wrapper. The bridge keeps each binding short
+  ([architecture.md](architecture.md#the-bridge)). TypeScript definitions come from the JS layer's
+  JSDoc (`tsc`) and from the services' declared fields (#95).
 - **The generator rule.** QuickJS-ng's promise hooks don't fire around `await` continuations, so
   code that waits more than once is a generator ([api.md](api.md#reactivity)).
 - **Re-entry.** A GTK signal emitted synchronously during a host call can't enter JS while the
@@ -44,19 +42,16 @@ ones.
 
 ## Alternatives
 
-`docs/research/js-engine-benchmarks.md` has the engines (GJS, V8, JavaScriptCore, QuickJS-ng,
-Boa), measured headless on one machine; `docs/research/notes.md` ("Runtime measurements") has the
-host-language comparison.
+`docs/research/js-engine-benchmarks.md` has the engines (V8, JavaScriptCore, QuickJS-ng, Boa),
+measured headless on one machine.
 
 | Option | PSS | Engine | Verdict |
 | --- | --- | --- | --- |
 | **Rust + QuickJS-ng** | 35 MB idle bar; engine 1.9 MB | Interpreter: `fib(30)` 130 ms, host call 102 ns, 2.3 ms cold start | **Chosen** |
-| Vala + GJS | 55 MB idle bar; engine 23.6 MB | JIT: `fib(30)` 10 ms, GTK call 1.4 µs | No in-process reload; heavier ([below](#why-not-gjs)) |
 | Rust + V8 | engine 24.3 MB | JIT, fastest host calls (33 ns) | 48 MB binary, prebuilt static library that distro packaging forbids |
 | Rust + JavaScriptCore | engine 36.9 MB | JIT | Most memory of all; LGPL, so linked dynamically against WebKitGTK |
 | Rust + Boa | engine 13.6 MB | Pure Rust | Slower than QuickJS-ng on every measure (31 µs a signal update), 13 MB binary |
-| Vala/C + PyGObject | 41 MB one-clock bar | Python | Slower calls and a GIL to manage |
-| Zig, C, C++ with an embedded engine | 25–33 MB one-clock bar | Bindings by hand | Bindings by hand without Rust's checks; Zig's C importer fails on GLib headers |
+| Zig, C, C++ with an embedded engine | 25–33 MB one-clock bar | Bindings by hand | Bindings by hand without Rust's checks |
 
 Also rejected: declarative-only configs such as TOML (they cap flexibility at what the core
 anticipated), and a Java host (JVM weight). Iced and other non-GTK toolkits fail R1 and R2
@@ -78,16 +73,6 @@ newer QuickJS fork) touches one module:
   extensions.
 - The JS test suite runs through the trait, so a second engine is checked by running the same
   tests.
-
-## Why not GJS
-
-- **GJS can't reload in process.** A fresh `GjsContext` can't import GTK a second time (GJS's GTK
-  overrides register a GObject type, and types can't be unregistered), and re-importing the config
-  in one context leaves anything the old generation created outside tracked APIs running. So a
-  config change would restart the process.
-- **Weight.** GJS with mozjs is about 22 MB, often absent on minimal Hyprland and Niri systems.
-- **What it would give**: free bindings from introspection and ts-for-gir definitions. Lunebar gives
-  that up for the reasons above.
 
 ## Consequences
 

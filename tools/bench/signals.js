@@ -104,8 +104,8 @@ results.fan_1000_ms = owned(() => {
 });
 
 await tick();
-// 200 deep, not 1000 as under GJS: each level is about six interpreter frames, and 1000 levels
-// overflow QuickJS-ng's stack limit (4 MB, src/engine/quickjs.rs).
+// 200 deep: each level is about six interpreter frames, and 1000 levels overflow QuickJS-ng's
+// stack limit (4 MB, src/engine/quickjs.rs).
 results.chain_200_ms = owned(() => {
     const s = state(0);
     let last = s;
