@@ -74,7 +74,7 @@ pub fn without_mnemonics(label: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::temp_dir;
     use glib::variant::ToVariant;
 
     fn node(
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn entries_have_defaults_and_hidden_ones_are_left_out() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let root = node(
             0,
             &[("children-display", "submenu".to_variant())],
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn icon_data_is_written_as_a_file() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let root =
             node(0, &[], vec![node(1, &[("icon-data", vec![1u8, 2, 3].to_variant())], vec![])]);
         let icon = children(&root, dir.path()).remove(0).icon.expect("an icon file");

@@ -60,7 +60,7 @@ fn add_with_imports(path: &Path, files: &mut Vec<PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::temp_dir;
 
     #[test]
     fn import_forms_and_comments() {
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn the_closure_follows_local_imports_once() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let p = |n: &str| dir.path().join(n);
         std::fs::create_dir(p("sub")).unwrap();
         std::fs::write(

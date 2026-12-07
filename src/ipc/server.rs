@@ -112,7 +112,7 @@ async fn read_request(connection: &gio::SocketConnection) -> Result<Request, Str
 mod tests {
     use super::*;
     use crate::ipc::client;
-    use crate::testing::{TempDir, on_main_context, run_until};
+    use crate::testing::{on_main_context, run_until, temp_dir};
     use std::sync::{Arc, Mutex};
 
     // Sends `request` from another thread, as `lunebar msg` would, and runs the main loop until
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn answers_each_request_and_removes_its_socket_when_dropped() {
         on_main_context(|| {
-            let dir = TempDir::new();
+            let dir = temp_dir();
             let path = dir.path().join("bar.sock");
             let answer: Answer = Rc::new(|request: Request| {
                 Box::pin(async move {
@@ -178,7 +178,7 @@ mod tests {
     fn the_socket_is_the_users_and_bad_requests_get_errors() {
         use std::os::unix::fs::PermissionsExt;
         on_main_context(|| {
-            let dir = TempDir::new();
+            let dir = temp_dir();
             let path = dir.path().join("bar.sock");
             let answer: Answer = Rc::new(|_| Box::pin(async { Ok(serde_json::Value::Null) }));
             let _server = Server::bind(&path, answer, Rc::new(|| {})).unwrap();
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn no_bar_listening_is_its_own_failure() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let request = Request::parse(r#"{"command":"info"}"#).unwrap();
         let result = client::send(&dir.path().join("none.sock"), &request);
         assert!(matches!(result, Err(client::Failure::NoBar(_))));

@@ -10,7 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::Sni;
-use crate::testing::{PrivateBus, TempDir, on_main_context, run_until};
+use crate::testing::{PrivateBus, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
 
 const ITEM_PATH: &str = "/org/ayatana/NotificationItem/test";
@@ -147,7 +147,7 @@ fn an_app_on_the_bus_is_hosted_followed_and_driven() {
             println!("skipped: no dbus-daemon");
             return;
         };
-        let folder = TempDir::new();
+        let folder = temp_dir();
         let sni = Sni::on(&bus.connect(), folder.path().to_owned());
         assert!(run_until(|| sni.snapshot().available), "registered as a host");
 
@@ -196,7 +196,7 @@ fn a_running_watcher_is_used_and_taken_over_when_it_goes() {
             println!("skipped: no dbus-daemon");
             return;
         };
-        let (first_folder, second_folder) = (TempDir::new(), TempDir::new());
+        let (first_folder, second_folder) = (temp_dir(), temp_dir());
         let first = Sni::on(&bus.connect(), first_folder.path().to_owned());
         assert!(run_until(|| first.snapshot().available));
         let second = Sni::on(&bus.connect(), second_folder.path().to_owned());

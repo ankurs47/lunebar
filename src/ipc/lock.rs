@@ -41,11 +41,11 @@ impl InstanceLock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::temp_dir;
 
     #[test]
     fn only_one_holder_at_a_time_and_dropping_releases() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let path = dir.path().join("wayland-1.lock");
         let lock = InstanceLock::try_take(&path).unwrap();
         assert!(lock.is_some());

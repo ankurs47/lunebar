@@ -1,40 +1,16 @@
 // Fakes and helpers for tests (architecture.md, "Fakes live in src/testing/").
 use std::panic::{self, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use gtk::glib;
 
+pub use tempfile::TempDir;
+
 /// A fresh folder, removed with everything in it when dropped.
-pub struct TempDir(PathBuf);
-
-impl TempDir {
-    pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("lunebar-test-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&path).expect("a temp folder");
-        Self(path)
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Default for TempDir {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
+pub fn temp_dir() -> TempDir {
+    tempfile::Builder::new().prefix("lunebar-test-").tempdir().expect("a temp folder")
 }
 
 type Job = Box<dyn FnOnce() + Send>;

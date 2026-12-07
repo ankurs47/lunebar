@@ -3,8 +3,8 @@
 // some give a theme name the theme doesn't have, with pixels beside it. Pixels are written out as
 // PNG files named after their content, so an unchanged icon keeps its path.
 use std::hash::{Hash, Hasher};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use gtk::gdk::prelude::*;
 use gtk::{gdk, glib};
@@ -112,18 +112,14 @@ pub fn write_png_data(data: &[u8], folder: &Path) -> Option<String> {
 // Written beside it under a name of its own, then renamed into place: two pool jobs may write the
 // same icon at once, and a half-written file must never pass for a cached one.
 fn write_file(file: &Path, data: &[u8]) -> Option<PathBuf> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    let temp = file.with_extension(format!("{}-{n}.tmp", std::process::id()));
-    let written = file
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&temp, data))
-        .and_then(|()| std::fs::rename(&temp, file));
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let written = std::fs::create_dir_all(dir)
+        .and_then(|()| tempfile::NamedTempFile::new_in(dir))
+        .and_then(|mut temp| temp.write_all(data).map(|()| temp))
+        .and_then(|temp| temp.persist(file).map_err(|e| e.error));
     match written {
-        Ok(()) => Some(file.to_owned()),
+        Ok(_) => Some(file.to_owned()),
         Err(e) => {
-            let _ = std::fs::remove_file(&temp);
             log::warn!(target: "tray", "can't write the icon {}: {e}", file.display());
             None
         }
@@ -164,7 +160,7 @@ pub fn running(pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::TempDir;
+    use crate::testing::temp_dir;
 
     fn pixmap(size: u32) -> Pixmap {
         Pixmap { width: size, height: size, argb: vec![0xff; (size * size * 4) as usize] }
@@ -180,7 +176,7 @@ mod tests {
 
     #[test]
     fn names_resolve_through_the_apps_folder_then_the_theme_then_pixels() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let own = dir.path().join("hicolor/48x48/apps");
         std::fs::create_dir_all(&own).expect("a folder");
         std::fs::write(own.join("discord.png"), b"png").expect("a file");
@@ -205,7 +201,7 @@ mod tests {
 
     #[test]
     fn pixels_are_written_once_named_after_their_content() {
-        let dir = TempDir::new();
+        let dir = temp_dir();
         let source = Source { pixmaps: vec![pixmap(2)], ..Source::default() };
         let first = resolve(&source, false, dir.path()).expect("written");
         assert!(first.ends_with(".png") && Path::new(&first).is_file());
@@ -221,7 +217,7 @@ mod tests {
 
     #[test]
     fn only_the_folders_of_bars_no_longer_running_are_cleared() {
-        let root = TempDir::new();
+        let root = temp_dir();
         let folder = |pid: &str| {
             let dir = root.path().join(pid);
             std::fs::create_dir_all(&dir).expect("a folder");
