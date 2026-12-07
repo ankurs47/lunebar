@@ -9,6 +9,7 @@ mod geometry;
 mod handles;
 mod icons;
 mod io;
+mod ipc;
 mod methods;
 mod properties;
 mod services;
@@ -56,6 +57,7 @@ pub struct Bridge {
     options: Options,
     tracked: RefCell<Vec<String>>,
     icons: icons::Icons,
+    ipc: Rc<ipc::IpcHandlers>,
 }
 
 impl Bridge {
@@ -71,6 +73,7 @@ impl Bridge {
             widgets::register(&host, weak);
             geometry::register(&host, weak);
             icons::register(&host, weak);
+            ipc::register(&host, weak);
             if options.test_file.is_some() {
                 testing::register(&host, weak);
             }
@@ -84,6 +87,7 @@ impl Bridge {
                 icons: icons::Icons::new(options.config_dir.join("icons")),
                 options,
                 tracked: RefCell::default(),
+                ipc: Rc::default(),
             }
         });
         let engine = Engine::new(bridge.host.clone())?;
@@ -111,6 +115,7 @@ impl Bridge {
     /// Frees every handle, then the dispatch function, then the runtime (architecture.md).
     pub fn shutdown(&self) {
         self.handles.free_all();
+        self.ipc.abandon();
         if let Some(engine) = self.engine.borrow_mut().take() {
             engine.shutdown();
         }

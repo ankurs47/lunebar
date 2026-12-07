@@ -2,6 +2,7 @@
 // windows, and the JS runtimes that fill them. A config change loads the config in a new runtime;
 // if it loads, the bars swap to it and the old runtime is shut down, else the old one keeps
 // running. Windows and services outlive runtimes.
+mod commands;
 mod host;
 mod outputs;
 pub mod styles;
@@ -9,10 +10,12 @@ pub mod windows;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::rc::{Rc, Weak};
+use std::time::Instant;
 
+use futures_channel::oneshot;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
@@ -20,6 +23,10 @@ use crate::bridge::{Bridge, Options};
 use crate::compositor::{self, Compositor};
 use crate::engine::{Delivery, Value};
 use crate::host::files::FileWatch;
+use crate::ipc::Paths;
+use crate::ipc::instance;
+use crate::ipc::lock::InstanceLock;
+use crate::ipc::server::{Answer, Replied, Server};
 use crate::services::Services;
 use styles::Styles;
 use windows::{BarWindow, Placement};
@@ -28,11 +35,28 @@ const SIGHUP: i32 = 1;
 const SIGINT: i32 = 2;
 const SIGTERM: i32 = 15;
 
-/// Runs the bar with the config in `config_dir` until it quits.
-pub fn run(config_dir: &Path) -> ExitCode {
+/// How the bar was started.
+pub struct Settings {
+    pub config_dir: PathBuf,
+    pub paths: Paths,
+    /// `--replace`: quit the bar running on this display first.
+    pub replace: bool,
+    /// The `--log-level` spec in force, for `lunebar msg info`.
+    pub log_level: String,
+}
+
+/// Runs the bar until it quits; exits with 1 at once when another bar holds the display.
+pub fn run(settings: Settings) -> ExitCode {
+    let lock = match instance::claim(&settings.paths, settings.replace, instance::REPLACE_WAIT) {
+        Ok(lock) => lock,
+        Err(e) => {
+            log::error!("{e}");
+            return ExitCode::from(1);
+        }
+    };
     let gtk_app =
         gtk::Application::new(Some("dev.lunebar.Lunebar"), gio::ApplicationFlags::NON_UNIQUE);
-    let app = App::new(gtk_app.clone(), config_dir);
+    let app = App::new(gtk_app.clone(), settings, lock);
     let weak = Rc::downgrade(&app);
     gtk_app.connect_startup(move |_| {
         if let Some(app) = weak.upgrade() {
@@ -84,15 +108,24 @@ pub struct App {
     sources: RefCell<Vec<glib::SourceId>>,
     monitors_handler: RefCell<Option<(gio::ListModel, glib::SignalHandlerId)>>,
     warned_no_match: Cell<bool>,
+    // The socket `lunebar msg` reaches, and the lock that makes this the display's one bar.
+    socket: PathBuf,
+    server: RefCell<Option<Server>>,
+    _lock: InstanceLock,
+    reload_waiters: RefCell<Vec<oneshot::Sender<Result<(), String>>>>,
+    // `msg quit` arrived: quit once its reply is written.
+    quitting: Cell<bool>,
+    started: Instant,
+    log_level: String,
 }
 
 impl App {
-    fn new(gtk_app: gtk::Application, config_dir: &Path) -> Rc<Self> {
+    fn new(gtk_app: gtk::Application, settings: Settings, lock: InstanceLock) -> Rc<Self> {
         let var = |v: &str| std::env::var(v).ok();
         let compositor = Compositor::new(&compositor::choose(var), var);
         Rc::new(Self {
             gtk_app,
-            config_dir: config_dir.to_owned(),
+            config_dir: settings.config_dir,
             windows: RefCell::default(),
             active: RefCell::default(),
             pending: RefCell::default(),
@@ -105,7 +138,33 @@ impl App {
             sources: RefCell::default(),
             monitors_handler: RefCell::default(),
             warned_no_match: Cell::new(false),
+            socket: settings.paths.socket,
+            server: RefCell::default(),
+            _lock: lock,
+            reload_waiters: RefCell::default(),
+            quitting: Cell::new(false),
+            started: Instant::now(),
+            log_level: settings.log_level,
         })
+    }
+
+    // Answers `lunebar msg` on the main loop; without the socket the bar runs on, unreachable.
+    fn listen(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let answer: Answer = Rc::new(move |request| match weak.upgrade() {
+            Some(app) => app.answer(request),
+            None => Box::pin(std::future::ready(Err("the bar is quitting".to_owned()))),
+        });
+        let weak = Rc::downgrade(self);
+        let replied: Replied = Rc::new(move || {
+            if let Some(app) = weak.upgrade().filter(|app| app.quitting.get()) {
+                app.gtk_app.quit();
+            }
+        });
+        match Server::bind(&self.socket, answer, replied) {
+            Ok(server) => *self.server.borrow_mut() = Some(server),
+            Err(e) => log::error!("can't listen on {}: {e}", self.socket.display()),
+        }
     }
 
     fn startup(self: &Rc<Self>) {
@@ -116,6 +175,7 @@ impl App {
         *self.hold.borrow_mut() = Some(self.gtk_app.hold());
         pin_gtk_theme();
         self.handle_signals();
+        self.listen();
         let display = gtk::gdk::Display::default().expect("GTK has started");
         *self.styles.borrow_mut() = Some(Styles::new(&display, &self.config_dir));
         crate::icons::register(&display);
@@ -196,6 +256,9 @@ impl App {
     }
 
     fn shutdown(&self) {
+        self.server.borrow_mut().take();
+        // A `msg reload` still waiting hears the bar quit.
+        self.reload_waiters.borrow_mut().clear();
         for id in self.sources.borrow_mut().drain(..) {
             id.remove();
         }
@@ -234,7 +297,10 @@ impl App {
         };
         let bridge = match Bridge::start(options) {
             Ok(bridge) => bridge,
-            Err(e) => return log::error!("can't start the JS runtime: {e}"),
+            Err(e) => {
+                log::error!("can't start the JS runtime: {e}");
+                return self.reloaded(&Err(format!("can't start the JS runtime: {e}")));
+            }
         };
         let runtime = Rc::new(Runtime {
             bridge: bridge.clone(),
@@ -248,7 +314,7 @@ impl App {
         if let Err(e) = bridge.import("lunebar:/lunebar/boot.js") {
             log::error!("boot.js failed: {e}");
             if role == Role::Pending {
-                self.reject();
+                self.reject(format!("boot.js failed: {e}"));
             }
         }
     }
@@ -284,13 +350,15 @@ impl App {
         self.apply_styles(&new);
         self.watch_config(&new);
         self.send_outputs();
+        self.reloaded(&Ok(()));
     }
 
     // Called from the failed runtime's own JS, so it's shut down once that returns.
-    fn reject(&self) {
+    fn reject(&self, error: String) {
         if let Some(failed) = self.pending.borrow_mut().take() {
             glib::idle_add_local_once(move || failed.bridge.shutdown());
         }
+        self.reloaded(&Err(error));
     }
 
     fn apply_styles(&self, runtime: &Runtime) {

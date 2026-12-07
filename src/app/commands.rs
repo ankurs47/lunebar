@@ -1,0 +1,108 @@
+// The bar's answers to `lunebar msg` (ipc.md, "Commands"). Each request is checked against the
+// command table first; the answer is plain JSON, which the client prints as text or as is.
+use std::rc::Rc;
+
+use futures_channel::oneshot;
+use futures_util::future::{FutureExt, LocalBoxFuture, ready};
+use serde_json::{Value as Json, json};
+
+use super::{App, outputs};
+use crate::compositor::caps::Cap;
+use crate::ipc::protocol::{from_json, to_json};
+use crate::ipc::{Reply, Request, commands};
+
+impl App {
+    pub(super) fn answer(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
+        if let Err(e) = commands::check(&request) {
+            return ready(Err(e)).boxed_local();
+        }
+        match request.command.as_str() {
+            "call" => self.call(&request),
+            "reload" => self.reload_and_wait(),
+            "quit" => {
+                self.quitting.set(true);
+                ready(Ok(Json::Null)).boxed_local()
+            }
+            "info" => ready(Ok(self.info())).boxed_local(),
+            "outputs" => ready(Ok(self.outputs())).boxed_local(),
+            "services" => ready(Ok(to_json(&self.services.describe()))).boxed_local(),
+            other => ready(Err(format!("'{other}' isn't answered yet"))).boxed_local(),
+        }
+    }
+
+    // `call`: the handlers' names, or a handler's answer.
+    fn call(&self, request: &Request) -> LocalBoxFuture<'static, Reply> {
+        let Some(runtime) = self.active.borrow().clone() else {
+            return ready(Err("no config is running".to_owned())).boxed_local();
+        };
+        let Some((name, args)) = request.args.split_first() else {
+            let names = runtime.bridge.ipc_names().into_iter().map(Json::from).collect();
+            return ready(Ok(Json::Array(names))).boxed_local();
+        };
+        let Some(name) = name.as_str() else {
+            return ready(Err("call: the handler's name is a string".to_owned())).boxed_local();
+        };
+        let call = runtime.bridge.ipc_call(name, args.iter().map(from_json).collect());
+        async move { call.await.map(|value| to_json(&value)) }.boxed_local()
+    }
+
+    // `reload`: answered once the new runtime loaded or failed.
+    fn reload_and_wait(self: &Rc<Self>) -> LocalBoxFuture<'static, Reply> {
+        let (sender, receiver) = oneshot::channel();
+        self.reload_waiters.borrow_mut().push(sender);
+        self.reload();
+        async move {
+            match receiver.await {
+                Ok(Ok(())) => Ok(Json::Null),
+                Ok(Err(e)) => Err(e),
+                Err(_) => Err("the bar quit before the config loaded".to_owned()),
+            }
+        }
+        .boxed_local()
+    }
+
+    /// Tells everyone waiting on a reload how it went.
+    pub(super) fn reloaded(&self, outcome: &Result<(), String>) {
+        for waiter in self.reload_waiters.borrow_mut().drain(..) {
+            let _ = waiter.send(outcome.clone());
+        }
+    }
+
+    fn info(&self) -> Json {
+        let caps = self.compositor.caps();
+        let caps: Vec<&str> = Cap::ALL.iter().filter(|&&c| caps.has(c)).map(|c| c.name()).collect();
+        json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "pid": std::process::id(),
+            "uptime_s": self.started.elapsed().as_secs(),
+            "config_dir": self.config_dir.to_string_lossy(),
+            "socket": self.socket.to_string_lossy(),
+            "backend": self.compositor.name(),
+            "caps": caps,
+            "log_level": self.log_level,
+        })
+    }
+
+    // Each connected output's fields and the bars on it.
+    fn outputs(&self) -> Json {
+        let windows = self.windows.borrow();
+        let connected = outputs::describe_all();
+        let described = connected.iter().map(|output| {
+            let connector = output.get("connector").as_str().unwrap_or_default();
+            let mut bars: Vec<&str> = windows
+                .values()
+                .filter(|w| w.output == connector)
+                .map(|w| w.options.name.as_str())
+                .collect();
+            bars.sort_unstable();
+            let bars: Vec<Json> =
+                bars.iter().map(|b| json!({ "name": b, "visible": true })).collect();
+            let mut fields = to_json(output);
+            if let Json::Object(map) = &mut fields {
+                map.insert("bars".into(), Json::Array(bars));
+            }
+            fields
+        });
+        Json::Array(described.collect())
+    }
+}

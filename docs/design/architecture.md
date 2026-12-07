@@ -186,6 +186,7 @@ Cargo.toml
 build.rs                   Table of embedded JS and CSS; data/icons compiled into a GResource
 src/
   main.rs                  CLI dispatch: run the bar, check, init, secret, msg (ipc.md)
+  cli.rs                   The command line parsed into a `Command`
   lib.rs
   app/                     The application: runtimes and reload (#28), bar windows per placement
                            and outputs (#21), CSS providers and themes (#27), its host functions
@@ -216,7 +217,9 @@ src/
   widgets/                 GTK widgets of Lunebar's own: the graph (`w.graph`) and its geometry
   icons/                   The embedded set's registration, the config's icons/ overrides, the
                            glyph paintable and Nerd Font choice, the installed-apps index (#92)
-  ipc/                     Socket server, flock, `lunebar msg` client (#32)
+  ipc/                     Socket paths, the protocol and command table, the server (on the main
+                           loop), the flock and --replace, the `lunebar msg` client and its text
+                           output (#32); `bar.ipc.on`'s handlers are the bridge's (bridge/ipc.rs)
   watchdog.rs              The stall-logging thread and the interrupt deadline
   testing/                 Fakes for every seam and shared test helpers; compiled only for tests
 js/                        Embedded; built-ins import as lunebar:/<path>

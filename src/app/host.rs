@@ -49,9 +49,9 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
         }
         Ok(Value::Null)
     });
-    on(host, bridge, app, "config_failed", |app, (role, runtime), _| {
+    on(host, bridge, app, "config_failed", |app, (role, runtime), args| {
         match role {
-            Role::Pending => app.reject(),
+            Role::Pending => app.reject(args.string(0)?),
             // Even the default didn't load: watch init.js, so fixing it brings the bars.
             Role::Active => app.watch_config(&runtime),
         }
