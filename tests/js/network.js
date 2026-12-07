@@ -34,9 +34,11 @@ const SNAPSHOT = {
 host.fake_network(SNAPSHOT);
 const { effect, icon, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-const { format_rate, reason } = await import('lunebar:/lunebar/builtins/network_details.js');
+const { format_rate } = await import('lunebar:/lunebar/builtins/network_connection.js');
+const { reason } = await import('lunebar:/lunebar/builtins/network_parts.js');
+const { switch_vpn } = await import('lunebar:/lunebar/builtins/vpn_profiles.js');
+const { ordered } = await import('lunebar:/lunebar/builtins/wifi_networks.js');
 const { link_icon, summary } = await import('lunebar:/lunebar/builtins/network.js');
-const { switch_vpn } = await import('lunebar:/lunebar/builtins/network_details.js');
 const { run_task } = await import('lunebar:/lunebar/task.js');
 host.service_configure('network', { linger: 0 });
 const n = svc.network;
@@ -221,6 +223,31 @@ test('rates and reasons read well', () => {
     );
     assert_eq(format_rate(Number.NaN), '—');
     assert_eq(reason(new Error('network: join: needs a password')), 'needs a password');
+});
+
+test('networks list connected, then saved, then the rest, each by strength', () => {
+    /**
+     * @param {string} id
+     * @param {number} strength
+     * @param {boolean} [active]
+     * @param {boolean} [known]
+     */
+    const wifi = (id, strength, active = false, known = false) => ({
+        id,
+        active: { get: () => active },
+        known: { get: () => known },
+        strength: { get: () => strength },
+    });
+    const networks = [
+        wifi('open-weak', 20),
+        wifi('saved-weak', 30, false, true),
+        wifi('open-strong', 90),
+        wifi('connected', 10, true, true),
+        wifi('saved-strong', 70, false, true),
+    ];
+    // Plain stand-ins: `ordered` reads only these three fields.
+    const ids = ordered(/** @type {any} */ (networks)).map((w) => w.id);
+    assert_eq(ids, ['connected', 'saved-strong', 'saved-weak', 'open-strong', 'open-weak']);
 });
 
 await run();
