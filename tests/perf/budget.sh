@@ -9,7 +9,7 @@ source "$(dirname "$0")/../smoke/lib.sh"
 build=$1
 
 startup_ms=1500  # launch to the exclusive zone in place
-# The port to QuickJS-ng (#134) took the idle bar from 51 MiB (GJS) to 23 MiB in headless Sway.
+# The idle bar takes 23 MiB in headless Sway.
 pss_kib=$((40 * 1024))
 cpu_pct=1        # idle, over the sample
 

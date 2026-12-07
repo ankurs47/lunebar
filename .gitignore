@@ -1,7 +1,4 @@
-builddir/
-tools/bench/gtkmin/gtkmin
 tools/bench/sway.log
-build-asan/
 # A local mermaid-cli for previewing the design docs' diagrams; the repository has no npm project.
 /package.json
 /package-lock.json

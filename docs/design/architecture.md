@@ -111,8 +111,8 @@ since editors save by writing a temp file and renaming it. Then:
    handlers disconnected, timers removed, feeds released, calls cancelled), then its `dispatch`
    function, then the runtime itself.
 
-Everything a runtime starts goes through a handle, so shutting it down leaves nothing running, which
-is what GJS couldn't promise ([language.md](language.md#the-first-stack-vala--gjs)). Services are
+Everything a runtime starts goes through a handle, so shutting it down leaves nothing running.
+Services are
 Rust and outlive runtimes: the old runtime's feeds linger ([services.md](services.md#lifecycle)),
 the new one acquires them again, and nothing reconnects. Two runtimes are alive only for the
 swap, a few MB. Rebuilding takes about a millisecond plus the config's own work.
@@ -164,9 +164,8 @@ and dropdowns read these capabilities rather than the compositor's name, so a ne
 needs a backend, never changes to widgets. A missing capability is logged once at startup, never
 as a repeated error. The set, per-backend table and fallbacks are in [capabilities.md](capabilities.md).
 
-**Memory baseline.** The ported bar takes 23 MiB PSS idle in headless Sway (`tests/perf/budget.sh`,
-cairo renderer), against 51 MiB for the Vala + GJS bar; the spike measured 35 vs 55 MB with
-GTK's default renderer (`spikes/rust-quickjs/README.md`). QuickJS-ng itself is about 2 MB, so GTK
+**Memory baseline.** The bar takes 23 MiB PSS idle in headless Sway (`tests/perf/budget.sh`,
+cairo renderer). QuickJS-ng itself is about 2 MB, so GTK
 is the floor (a one-clock gtk4-layer-shell bar is 25 MB in C). GTK's default Vulkan renderer is used;
 `GSK_RENDERER=cairo` cuts the GTK baseline to 16 MB. Everything sits well inside R9's 60–150 MB.
 Headless figures run low (the Quickshell config: 135 MB headless, 166 MB live on Niri), so
@@ -174,7 +173,7 @@ re-measure the real bar live (#64).
 
 ## Source layout and internals
 
-Settled in #87 for the first stack and revised for the port (#134).
+Settled in #87 and #134.
 
 **One crate, a library and a binary.** `src/lib.rs` is the library: everything but the CLI.
 `src/main.rs` parses the command line and calls it. Integration tests link the library. Rust

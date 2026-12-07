@@ -8,7 +8,7 @@ For one experienced developer: about 8 weeks to a daily-drivable bar, and 6 to 9
 | --- | --- | --- |
 | Core: bars per output, module registry, config and CSS hot reload | 2–3 |  |
 | Dropdown system: anchoring, dismissal, keyboard focus | 2–3 | Popovers on every compositor (spike #5); no overlay path |
-| JS embedding and the JS widget API | 4–6 | The hardest part to get right. First built on GJS; ported to QuickJS-ng with hand-written bindings over a handle bridge (#134) |
+| JS embedding and the JS widget API | 4–6 | The hardest part to get right. QuickJS-ng with hand-written bindings over a handle bridge |
 | Compositor backends: Hyprland first, then Niri, then Sway | 3–4 | Generic in phase 1 (for CI), Hyprland in phase 2, Niri in phase 3, Sway in phase 4 |
 | Services: PipeWire, NetworkManager, BlueZ, UPower, MPRIS | 4–6 | Rust over `gio` D-Bus (see Dependencies in [architecture.md](architecture.md)) |
 | Tray: StatusNotifierItem + dbusmenu | 1–2 | Everyone underestimates it; Astal's Tray library is a reference |
@@ -91,7 +91,7 @@ Six phases, each a GitHub milestone with its issues ([milestones](https://github
 | Phase | Goal | Exit criterion | Issues |
 | --- | --- | --- | --- |
 | 0: Foundations | Dev environment, CI, PR-only `main`, validation spikes, design brainstorms | CI green on an empty project; `main` protected by a local pre-push hook (a server-side ruleset once the repo is public); every brainstorm decided and recorded in `docs/design/` | 19 |
-| 1: Core runtime | Bars per output, JS embedding and the bridge (ported from Vala + GJS to Rust + QuickJS-ng, #134), reactivity, first primitives, CSS, reload on config change, generic backend, CLI/IPC | A JS-configured clock + workspaces bar runs on headless Sway in CI | 14 |
+| 1: Core runtime | Bars per output, JS embedding and the bridge (Rust + QuickJS-ng), reactivity, first primitives, CSS, reload on config change, generic backend, CLI/IPC | A JS-configured clock + workspaces bar runs on headless Sway in CI | 14 |
 | 2: Hyprland daily driver | Hyprland backend, dropdowns, all standard widgets and services, tray, TypeScript definitions | The author replaces the Quickshell bar on Hyprland, custom widgets ported | 20 |
 | 3: Niri | Niri backend; dropdowns are popovers, as on Hyprland | Daily-drivable on Niri | 3 |
 | 4: Sway | Sway backend through i3 IPC | Modes and keyboard layout work on Sway | 1 |

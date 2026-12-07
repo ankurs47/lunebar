@@ -84,10 +84,9 @@ shellcheck, typos and gitleaks (secrets), and refuse pushes to `main`. Work on a
 
 - `src/`: the bar (Rust); `js/`: its JavaScript layer, built-in widgets and default config
 - `docs/design/`: the design, one file per topic
-- `docs/research/`: a comparison of Wayland bars, measurements, and per-compositor protocol lists
-- `spikes/`: experiments behind the design decisions
+- `docs/research/`: a comparison of Wayland bars, measurements, per-compositor protocol lists, and
+  `protoscan.sh`, which finds the Wayland protocols a bar's source code binds
 - `tools/bench/`: runs a bar in headless Sway and measures its memory and CPU
-- `tools/protoscan.sh`: finds which Wayland protocols a bar's source code binds
 - `AGENTS.md`: decisions so far and notes for coding agents
 
 ## License
