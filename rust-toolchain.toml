@@ -1,4 +1,4 @@
 # The toolchain CI, tools/ci/local.sh and developers build with.
 [toolchain]
 channel = "1.100"
-components = ["rustfmt", "clippy"]
+components = ["rustfmt", "clippy", "rust-analyzer"]
