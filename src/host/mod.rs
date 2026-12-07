@@ -6,3 +6,4 @@ pub mod lines;
 pub mod pick;
 pub mod pool;
 pub mod streams;
+pub mod websocket;

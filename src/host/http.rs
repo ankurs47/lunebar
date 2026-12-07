@@ -65,6 +65,11 @@ impl Http {
         Rc::new(Self { session, cache, held: RefCell::default() })
     }
 
+    /// The session, for WebSocket connections.
+    pub fn session(&self) -> &soup::Session {
+        &self.session
+    }
+
     /// Sends `request`, failing after its timeout; any status is a response.
     pub async fn send(self: Rc<Self>, request: Request) -> Result<Response, HostError> {
         let message = message(&request)?;

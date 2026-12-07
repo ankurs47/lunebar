@@ -1,4 +1,5 @@
-// Host functions for I/O: cancel tokens, `pick`, file reads and watches, sockets and processes.
+// Host functions for I/O: cancel tokens, `pick`, file reads and watches, HTTP, sockets, WebSockets
+// and processes.
 // Calls that wait take a callback id and a token (0 for none) and answer with `ok` or `err`.
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
@@ -11,6 +12,7 @@ use super::{Bridge, Handle, add};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::streams::{Ended, Stream};
+use crate::host::websocket::{self, WebSocket};
 use crate::host::{http, pick, pool};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
@@ -49,6 +51,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     add(host, weak, "http", send_http);
     add(host, weak, "socket", connect_socket);
+    add(host, weak, "websocket", connect_websocket);
     add(host, weak, "spawn", spawn_process);
     // spawn_detached(argv): starts a program detached from the bar (bar.spawn); never waited on
     // by JS and not stopped with any owner. Its exit is reaped, its output dropped.
@@ -63,14 +66,67 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         child.wait_async(gio::Cancellable::NONE, |_| {});
         Ok(Value::Null)
     });
-    // write(stream, text): queued after earlier writes.
+    // write(stream, text): queued after earlier writes; on a WebSocket, one text message.
     add(host, weak, "write", |b, args| {
-        let text = args.string(1)?;
+        let (id, text) = (args.u32(0)?, args.string(1)?);
+        if b.handles.with_stream(id, |stream| stream.write(&text)).is_some() {
+            return Ok(Value::Null);
+        }
         b.handles
-            .with_stream(args.u32(0)?, |stream| stream.write(&text))
-            .ok_or_else(|| HostError::failed("the stream is closed"))?;
+            .with_websocket(id, |socket| socket.send(&text))
+            .ok_or_else(|| HostError::failed("the stream is closed"))??;
         Ok(Value::Null)
     });
+}
+
+// websocket(url, headers, protocols, token, callback): `open` with the connection's id, or `err`;
+// then `message` with each message's text and `ended` on the same callback.
+fn connect_websocket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+    let Value::Object(headers) = args.get(1) else {
+        return Err(HostError::invalid("websocket: headers is an object"));
+    };
+    let headers =
+        headers.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let to = websocket::Connect { url: args.string(0)?, headers, protocols: args.strings(2)? };
+    let (token, callback) = (args.u32(3)?, args.u32(4)?);
+    let (cancel, session) = (b.handles.cancellable(token), b.options.http.session().clone());
+    let weak = Rc::downgrade(b);
+    let id = b.handles.reserve();
+    // The token drops the handshake as soon as the owner goes.
+    b.spawn_call(callback, token, async move {
+        let (on_message, on_end) = websocket_events(&weak, callback, id);
+        let socket = WebSocket::connect(&session, to, on_message, on_end).await?;
+        // Its owner may have gone as the connection came up; dropping it closes it.
+        let bridge =
+            weak.upgrade().filter(|_| !cancel.is_cancelled()).ok_or_else(HostError::cancelled)?;
+        bridge.handles.put(id, Handle::WebSocket(socket));
+        Ok(Value::object([("open", Value::from(id))]))
+    });
+    Ok(Value::Null)
+}
+
+// A connection's messages and end as deliveries; the end also forgets its handle.
+fn websocket_events(
+    weak: &Weak<Bridge>,
+    callback: u32,
+    id: u32,
+) -> (impl Fn(String) + 'static, impl FnOnce(Option<String>) + 'static) {
+    let (messages_to, end_to) = (weak.clone(), weak.clone());
+    let on_message = move |text: String| {
+        if let Some(bridge) = messages_to.upgrade() {
+            bridge.deliver(Delivery::new(callback, "message", text));
+        }
+    };
+    let on_end = move |error: Option<String>| {
+        if let Some(bridge) = end_to.upgrade() {
+            // Dropped later: the connection is still emitting the signal that called this.
+            let handle = bridge.handles.forget(id);
+            gtk::glib::idle_add_local_once(move || drop(handle));
+            let payload = Value::object([("error", error.into())]);
+            bridge.deliver(Delivery::new(callback, "ended", payload));
+        }
+    };
+    (on_message, on_end)
 }
 
 // http({ method, url, headers, body, timeout, pick }, token, callback): `{ status, reason, headers,

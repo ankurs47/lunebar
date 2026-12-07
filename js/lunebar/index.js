@@ -27,6 +27,7 @@ export { after, every, sleep } from './time.js';
 export * as watch from './watch.js';
 export { fields } from './widgets/fields.js';
 export { w } from './widgets/index.js';
+export { ws } from './ws.js';
 
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */

@@ -46,8 +46,9 @@ libpulse-glib-binding = "2.29.0"
 clap = { version = "4.6.10", features = ["derive"] }
 # Tray icons are written to a temp file, then renamed into place.
 tempfile = "3.27.0"
-# libsoup: bar.http and bar.ws on the main context, with its HTTP cache.
-soup = { package = "soup3", version = "0.9" }
+# libsoup: bar.http and bar.ws on the main context, with its HTTP cache. 3.6 for the WebSocket
+# pong timeout.
+soup = { package = "soup3", version = "0.9", features = ["v3_6"] }
 
 [build-dependencies]
 glib-build-tools = "0.22"

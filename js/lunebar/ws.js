@@ -1,0 +1,260 @@
+// `bar.ws` (api.md, "Network"): a WebSocket client that reconnects with backoff, as `bar.socket`
+// does, and closes with its owner; libsoup pings it. Messages that parse as JSON arrive parsed.
+// `request` and `subscribe` tag what they send with an id under `request_id` and take the replies
+// that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
+import { abortable } from './abortable.js';
+import { current_owner, Owner } from './owner.js';
+import { report } from './report.js';
+import { State } from './signal.js';
+import { HostStream, keep_open } from './streams.js';
+import { call } from './task.js';
+import { seconds } from './time.js';
+
+const REQUEST_TIMEOUT_S = 10;
+
+/**
+ * What `bar.ws` returns, and its callbacks get last.
+ *
+ * @typedef {object} WebSocket
+ * @property {State} connected
+ * @property {(msg: unknown) => void} send an object is sent as JSON
+ * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
+ *   Promise<any>} request the first reply with its id
+ * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {() => void} close
+ */
+
+/**
+ * @typedef {object} Subscription
+ * @property {Promise<any>} ready the first reply
+ * @property {() => void} close
+ */
+
+/**
+ * @typedef {object} Pending a request waiting for its reply
+ * @property {(reply: any) => void} resolve
+ * @property {(e: Error) => void} reject
+ */
+
+/**
+ * @typedef {object} Subscriber
+ * @property {Record<string, unknown>} msg as given, without an id
+ * @property {(reply: any) => unknown} fn
+ * @property {Owner} owner the caller's, which it ends with
+ * @property {(reply: any) => void} first resolves `ready`
+ */
+
+/**
+ * `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`.
+ *
+ * @param {string} url `ws://` or `wss://`
+ * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
+ *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
+ *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators
+ * @returns {WebSocket}
+ */
+export function ws(url, opts = {}) {
+    const { headers = {}, protocols = [], request_id = 'id', on_open, on_message, on_close } = opts;
+    return new Connection(url, request_id).start({
+        headers,
+        protocols,
+        on_open,
+        on_message,
+        on_close,
+    });
+}
+
+class Connection {
+    owner = new Owner(current_owner());
+    connected = new State(false);
+    /** @type {HostStream | null} */
+    stream = null;
+    /** Whether `on_open` has finished on this connection, so subscriptions may go out. */
+    opened = false;
+    next_id = 1;
+    /** @type {Map<unknown, Pending>} */
+    pending = new Map();
+    /** @type {Map<unknown, Subscriber>} by the id it was last sent with */
+    subscribers = new Map();
+
+    /**
+     * @param {string} url
+     * @param {string} request_id
+     */
+    constructor(url, request_id) {
+        this.url = url;
+        this.request_id = request_id;
+        /** @type {WebSocket} */
+        this.handle = {
+            connected: this.connected,
+            send: (msg) => this.send(msg),
+            request: (msg, { timeout } = {}) => this.request(msg, timeout),
+            subscribe: (msg, fn) => this.subscribe(msg, fn),
+            close: () => this.owner.dispose(),
+        };
+    }
+
+    /**
+     * Starts connecting; the handle.
+     *
+     * @param {{ headers: Record<string, string>, protocols: string[],
+     *   on_open?: Function, on_message?: Function, on_close?: Function }} opts
+     */
+    start({ headers, protocols, on_open, on_message, on_close }) {
+        keep_open(this.owner, {
+            what: `ws ${this.url}`,
+            open: (token) => HostStream.websocket(this.url, headers, protocols, token),
+            up: (stream, live) => this.up(stream, live, on_open),
+            line: (text, live) => this.message(text, live, on_message),
+            down: () => this.down(on_close),
+            again: () => true,
+        });
+        this.owner.on_cleanup(() => this.connected.set(false));
+        return this.handle;
+    }
+
+    /**
+     * @param {HostStream} stream
+     * @param {Owner} live
+     * @param {Function | undefined} on_open
+     */
+    up(stream, live, on_open) {
+        this.stream = stream;
+        this.connected.set(true);
+        const opened = on_open ? call(live, 'on_open', on_open, this.handle) : undefined;
+        // After on_open, which may have to authenticate first.
+        Promise.resolve(opened)
+            .catch(() => {})
+            .then(() => {
+                if (this.stream !== stream) return;
+                this.opened = true;
+                this.resubscribe();
+            });
+    }
+
+    /** @param {Function | undefined} on_close */
+    down(on_close) {
+        this.stream = null;
+        this.opened = false;
+        this.connected.set(false);
+        for (const { reject } of this.pending.values()) {
+            reject(new Error(`ws ${this.url}: the connection closed`));
+        }
+        this.pending.clear();
+        if (on_close) call(this.owner, 'on_close', on_close, this.handle);
+    }
+
+    /**
+     * One message: a reply goes to its request or subscriber, anything else to `on_message`.
+     *
+     * @param {string} text
+     * @param {Owner} live
+     * @param {Function | undefined} on_message
+     */
+    message(text, live, on_message) {
+        const msg = parse(text);
+        const id = msg !== null && typeof msg === 'object' ? msg[this.request_id] : undefined;
+        const waiting = id === undefined ? undefined : this.pending.get(id);
+        const subscriber = id === undefined ? undefined : this.subscribers.get(id);
+        if (waiting) {
+            this.pending.delete(id);
+            waiting.resolve(msg);
+        } else if (subscriber) {
+            subscriber.first(msg);
+            call(subscriber.owner, 'a subscription', subscriber.fn, msg);
+        } else if (on_message) {
+            call(live, 'on_message', on_message, msg, this.handle);
+        }
+    }
+
+    /** @param {unknown} msg */
+    send(msg) {
+        if (!this.stream) throw new Error(`ws ${this.url}: not connected`);
+        this.stream.write(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    }
+
+    /**
+     * @param {Record<string, unknown>} msg
+     * @param {number | string | undefined} timeout
+     * @returns {Promise<any>}
+     */
+    request(msg, timeout) {
+        const limit = seconds(timeout ?? REQUEST_TIMEOUT_S);
+        const id = this.next_id++;
+        this.send({ ...msg, [this.request_id]: id });
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let timer;
+        const reply = new Promise((resolve, reject) => {
+            this.pending.set(id, { resolve, reject });
+            timer = setTimeout(() => {
+                if (this.pending.delete(id))
+                    reject(new Error(`ws ${this.url}: no reply in ${limit} s`));
+            }, limit * 1000);
+        });
+        return abortable(() => reply).finally(() => {
+            clearTimeout(timer);
+            this.pending.delete(id);
+        });
+    }
+
+    /**
+     * @param {Record<string, unknown>} msg
+     * @param {(reply: any) => unknown} fn
+     * @returns {Subscription}
+     */
+    subscribe(msg, fn) {
+        const owner = current_owner();
+        /** @type {(reply: any) => void} */
+        let first = () => {};
+        const ready = new Promise((resolve) => {
+            first = (reply) => {
+                first = () => {};
+                resolve(reply);
+            };
+        });
+        /** @type {Subscriber} */
+        const subscriber = { msg, fn, owner, first: (reply) => first(reply) };
+        const close = () => this.unsubscribe(subscriber);
+        owner.on_cleanup(close);
+        if (this.opened) this.send_subscription(subscriber);
+        else this.subscribers.set(Symbol(), subscriber);
+        return { ready, close };
+    }
+
+    /** @param {Subscriber} subscriber */
+    unsubscribe(subscriber) {
+        for (const [id, s] of this.subscribers) if (s === subscriber) this.subscribers.delete(id);
+    }
+
+    /** Sends each subscription again with a new id, as a new connection knows none of them. */
+    resubscribe() {
+        const subscribers = [...this.subscribers.values()];
+        this.subscribers.clear();
+        for (const subscriber of subscribers) this.send_subscription(subscriber);
+    }
+
+    /** @param {Subscriber} subscriber */
+    send_subscription(subscriber) {
+        const id = this.next_id++;
+        this.subscribers.set(id, subscriber);
+        try {
+            this.send({ ...subscriber.msg, [this.request_id]: id });
+        } catch (e) {
+            report(e, 'a subscription');
+        }
+    }
+}
+
+/**
+ * A message as JSON when it parses, else its text.
+ *
+ * @param {string} text
+ * @returns {any}
+ */
+function parse(text) {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return text;
+    }
+}

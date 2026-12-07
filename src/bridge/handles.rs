@@ -9,6 +9,7 @@ use gtk::{gio, glib};
 
 use crate::host::files::FileWatch;
 use crate::host::streams::Stream;
+use crate::host::websocket::WebSocket;
 use crate::services::Subscription;
 use crate::services::feeds::Lease;
 
@@ -20,6 +21,7 @@ pub enum Handle {
     Task(glib::JoinHandle<()>),
     Watch(FileWatch),
     Stream(Stream),
+    WebSocket(WebSocket),
     /// A widget JS built; freeing it takes it out of its parent, so it leaves with its owner.
     Widget(gtk::Widget),
     Signal(glib::Object, glib::SignalHandlerId),
@@ -42,6 +44,7 @@ impl Handle {
             Handle::Task(_) => "tasks",
             Handle::Watch(_) => "watches",
             Handle::Stream(_) => "streams",
+            Handle::WebSocket(_) => "websockets",
             Handle::Widget(_) => "widgets",
             Handle::Signal(..) | Handle::Controller(..) => "handlers",
             Handle::Test(_) => "test",
@@ -65,6 +68,7 @@ impl Handle {
             Handle::Controller(widget, controller) => widget.remove_controller(&controller),
             Handle::Watch(_)
             | Handle::Stream(_)
+            | Handle::WebSocket(_)
             | Handle::Test(_)
             | Handle::Subscription(_)
             | Handle::Lease(_)
@@ -131,6 +135,14 @@ impl Handles {
     pub fn with_stream<R>(&self, id: u32, f: impl FnOnce(&Stream) -> R) -> Option<R> {
         self.with(id, |h| match h {
             Some(Handle::Stream(stream)) => Some(f(stream)),
+            _ => None,
+        })
+    }
+
+    /// `f` on WebSocket `id`, if it's open.
+    pub fn with_websocket<R>(&self, id: u32, f: impl FnOnce(&WebSocket) -> R) -> Option<R> {
+        self.with(id, |h| match h {
+            Some(Handle::WebSocket(socket)) => Some(f(socket)),
             _ => None,
         })
     }
