@@ -40,6 +40,7 @@ macro_rules! js_tests {
 
 js_tests!(
     signals,
+    helpers,
     tasks,
     sources,
     abortable,

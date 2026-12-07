@@ -2,6 +2,7 @@
 // offline or Wi-Fi off, with a lock while a VPN is up; the name (SSID or profile) with `label:
 // true` or a `format`, and in the tooltip. A click opens the details and the networks around
 // (network_details.js). Hidden while NetworkManager isn't running.
+import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { plain } from '../service.js';
 import { svc } from '../svc.js';
@@ -11,7 +12,6 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { boolean, callback, fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { format_percent } from './mixer.js';
 import { network_details } from './network_details.js';
 import { escape_markup, service_with } from './windows.js';
 

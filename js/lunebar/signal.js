@@ -43,6 +43,16 @@ export class Signal {
         return new Derive(() => fn(this.get()));
     }
 
+    /**
+     * A signal of `a` while this one is truthy, else `b`.
+     *
+     * @param {unknown} a
+     * @param {unknown} b
+     */
+    choose(a, b) {
+        return new Derive(() => (this.get() ? a : b));
+    }
+
     /** Resolves with a fresh value; plain signals always have one. */
     ready() {
         return Promise.resolve(this.peek());
@@ -95,6 +105,11 @@ export class State extends Cell {
     /** @param {(value: any) => any} fn */
     update(fn) {
         this.set(fn(this.peek()));
+    }
+
+    /** Sets a boolean to its opposite. */
+    toggle() {
+        this.set(!this.peek());
     }
 }
 

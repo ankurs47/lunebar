@@ -1,6 +1,7 @@
 // `w.battery` (builtins.md): the laptop battery's icon and percent, its state as classes, and a
 // tooltip with the time left or to full. No dropdown. Hidden without a laptop battery; the other
 // devices' batteries are `w.peripherals`, the power profile `w.power_profile`.
+import { duration as format_duration, percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
@@ -8,7 +9,6 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { boolean, callback, fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { format_percent } from './mixer.js';
 import { service_with } from './windows.js';
 
 /**
@@ -116,16 +116,4 @@ function state_text(c) {
         default:
             return c.on_battery ? 'on battery' : 'plugged in';
     }
-}
-
-/**
- * `seconds` as "2 h 10 min", "40 min" or "1 h".
- *
- * @param {number} seconds
- */
-export function format_duration(seconds) {
-    const minutes = Math.max(1, Math.round(seconds / 60));
-    const [h, m] = [Math.floor(minutes / 60), minutes % 60];
-    if (h === 0) return `${m} min`;
-    return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }

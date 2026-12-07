@@ -3,6 +3,7 @@
 // percent, and a chevron that unfolds the details in place: "Play on" with the sinks when there
 // are several (and the ports of a device that has several), the input's level and its sources,
 // and a level per app playing. Built per open, so the streams feed runs only while it shows.
+import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { State } from '../signal.js';
 import { svc } from '../svc.js';
@@ -175,15 +176,6 @@ function choices(devices) {
  */
 export function max_of(audio) {
     return audio.max_volume ?? 100;
-}
-
-/**
- * `level` as `'40%'`, or `'—'` while it's unknown.
- *
- * @param {number} level
- */
-export function format_percent(level) {
-    return Number.isFinite(level) ? `${Math.round(level)}%` : '—';
 }
 
 /**

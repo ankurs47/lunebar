@@ -2,6 +2,7 @@
 // (the networks feed scans while it shows), connected first, then saved (marked), then the rest. A
 // click joins a saved or open network, "Connecting…" while it does and the reason under the row
 // when it fails; a new secured network says to use the editor until text entries land (#70).
+import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { State } from '../signal.js';
 import { svc } from '../svc.js';
@@ -11,7 +12,6 @@ import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
-import { format_percent } from './mixer.js';
 import { capitalised, error_label, reason, section, unless_aborted } from './network_parts.js';
 import { escape_markup } from './windows.js';
 
