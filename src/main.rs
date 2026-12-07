@@ -10,6 +10,7 @@ use lunebar::app::Settings;
 use lunebar::bridge::{Bridge, Options};
 use lunebar::cli::{self, Command};
 use lunebar::compositor::Compositor;
+use lunebar::host::http::Http;
 use lunebar::host::streams::USER_GTK_THEME;
 use lunebar::ipc::{Paths, Request, client};
 use lunebar::log::Filter;
@@ -180,6 +181,8 @@ fn run_module(config_dir: PathBuf, test_file: Option<PathBuf>, entry: &str) -> i
         // No compositor is started, so no capability holds until a test fakes one
         // (bridge/testing.rs).
         services: Services::new(Compositor::new("generic", |_| None)),
+        // No cache: a test's requests stay its own.
+        http: Http::new(None),
     };
     let bridge = match Bridge::start(options) {
         Ok(bridge) => bridge,

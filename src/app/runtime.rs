@@ -56,6 +56,7 @@ impl App {
             on_exit: Box::new(move |_| quit.quit()),
             register: Some(Box::new(move |host, bridge| host::register(host, bridge, &weak))),
             services: self.services.clone(),
+            http: self.http.clone(),
         };
         match Bridge::start(options) {
             Ok(bridge) => Some(bridge),

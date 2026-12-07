@@ -16,6 +16,7 @@ use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Delivery, Host, HostError, Value};
+use crate::host::fake_server::{FakeServer, Hit, Route};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
@@ -43,6 +44,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         std::fs::remove_file(args.string(0)?).map_err(|e| HostError::failed(e.to_string()))?;
         Ok(Value::Null)
     });
+    register_http_server(host);
     // ipc_call(name, args, callback): what `lunebar msg call name ...args` would get, as `ok` with
     // the handler's answer or `err` with the message.
     add(host, weak, "ipc_call", |b, args| {
@@ -212,6 +214,50 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         with_server(b, args.u32(0)?, |s| s.send(&text))
     });
     add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
+}
+
+// http_server(): the URL of a local server, started on first use; http_route(path, { status,
+// headers, body }) sets what a path answers (404 until then); http_hits(): each request so far,
+// `{ method, path, query, headers, body }`.
+fn register_http_server(host: &Host) {
+    let server: Rc<RefCell<Option<Rc<FakeServer>>>> = Rc::default();
+    let started = move || -> Result<Rc<FakeServer>, HostError> {
+        let mut slot = server.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(Rc::new(FakeServer::start()?));
+        }
+        slot.clone().ok_or_else(|| HostError::failed("no server"))
+    };
+    let (for_routes, for_hits) = (started.clone(), started.clone());
+    host.add("http_server", move |_| Ok(started()?.url().into()));
+    host.add("http_route", move |args| {
+        let route = args.get(1);
+        let headers = match route.get("headers") {
+            Value::Object(fields) => fields.iter().filter_map(header_pair).collect(),
+            _ => Vec::new(),
+        };
+        let status = route.get("status").as_i64().and_then(|s| u32::try_from(s).ok());
+        let body = string(route, "body").unwrap_or_default();
+        for_routes()?
+            .route(&args.string(0)?, Route { status: status.unwrap_or(200), headers, body });
+        Ok(Value::Null)
+    });
+    host.add("http_hits", move |_| Ok(Value::Array(for_hits()?.hits().iter().map(hit).collect())));
+}
+
+fn header_pair((name, value): &(String, Value)) -> Option<(String, String)> {
+    Some((name.clone(), value.as_str()?.to_owned()))
+}
+
+fn hit(hit: &Hit) -> Value {
+    let headers = hit.headers.iter().map(|(n, v)| (n.clone(), Value::from(v.as_str())));
+    Value::object([
+        ("method", hit.method.as_str().into()),
+        ("path", hit.path.as_str().into()),
+        ("query", hit.query.as_str().into()),
+        ("headers", Value::object(headers)),
+        ("body", hit.body.as_str().into()),
+    ])
 }
 
 fn list(v: &Value) -> &[Value] {

@@ -29,6 +29,7 @@ use crate::engine::{
     Args, Delivery, Engine, Host, HostError, JsEngine, JsError, MemoryUsage, ModuleLoader,
     Uncaught, Value,
 };
+use crate::host::http::Http;
 use crate::services::Services;
 pub use containers::unparent;
 pub use handles::{Handle, Handles};
@@ -48,6 +49,8 @@ pub struct Options {
     pub register: Option<Register>,
     /// The process's built-in services, which outlive runtimes.
     pub services: Rc<Services>,
+    /// The process's HTTP session, whose cache and holds outlive runtimes.
+    pub http: Rc<Http>,
 }
 
 pub struct Bridge {

@@ -1,0 +1,114 @@
+// bar.http (api.md, "Network") against the local test server.
+import { callback_count, host } from 'lunebar:/lunebar/host.js';
+import { Owner } from 'lunebar:/lunebar/owner.js';
+import { effect, http, poll } from 'lunebar';
+import { assert_eq, run, settle, test, wait } from './harness.js';
+
+const base = host.http_server();
+
+/** @param {Promise<unknown>} promise */
+async function rejection(promise) {
+    try {
+        await promise;
+    } catch (e) {
+        return /** @type {any} */ (e);
+    }
+    throw new Error('expected a rejection');
+}
+
+/**
+ * @returns {{ method: string, path: string, query: string, headers: Record<string, string>,
+ *   body: string }}
+ */
+function last_hit() {
+    return host.http_hits().at(-1);
+}
+
+test('get reads status, headers and a lazily parsed body', async () => {
+    host.http_route('/user', { headers: { 'X-Rate': '5' }, body: '{"login":"a"}' });
+    const r = await http.get(`${base}/user`);
+    assert_eq(r.status, 200);
+    assert_eq(r.ok, true);
+    assert_eq(r.headers['x-rate'], '5');
+    assert_eq(/** @type {{ login: string }} */ (r.json).login, 'a');
+    assert_eq(last_hit().method, 'GET');
+});
+
+test('the query is encoded and repeats arrays', async () => {
+    host.http_route('/q', { body: '' });
+    await http.get(`${base}/q?a=1`, { query: { q: 'a b', tag: ['x', 'y'], none: null } });
+    assert_eq(last_hit().query, 'a=1&q=a%20b&tag=x&tag=y');
+});
+
+test('json is sent as JSON with its content type', async () => {
+    host.http_route('/items', { status: 201, body: '{}' });
+    const r = await http.post(`${base}/items`, { json: { name: 'x' }, headers: { 'X-Key': 'k' } });
+    assert_eq(r.status, 201);
+    const hit = last_hit();
+    assert_eq(hit.method, 'POST');
+    assert_eq(hit.body, '{"name":"x"}');
+    assert_eq(hit.headers['content-type'], 'application/json');
+    assert_eq(hit.headers['x-key'], 'k');
+});
+
+test('a status outside 2xx rejects with HttpError, unless check is false', async () => {
+    host.http_route('/secret', { status: 403, body: 'no' });
+    const e = await rejection(http.get(`${base}/secret?key=hidden`));
+    assert_eq(e.name, 'HttpError');
+    assert_eq(e.status, 403);
+    assert_eq(e.response.text, 'no');
+    assert_eq(e.message.includes('hidden'), false, 'the query stays out of the message');
+    const r = await http.get(`${base}/secret`, { check: false });
+    assert_eq(r.ok, false);
+});
+
+test('pick reduces a 2xx body into picked', async () => {
+    host.http_route('/rows', { body: '[{"id":1},{"id":2}]' });
+    const r = await http.get(`${base}/rows`, { pick: 'map(.id)' });
+    assert_eq(JSON.stringify(r.picked), '[1,2]');
+    assert_eq(r.text, '');
+});
+
+test('body and json together are refused', async () => {
+    let message = '';
+    try {
+        http.post(`${base}/x`, { body: 'a', json: {} });
+    } catch (e) {
+        message = /** @type {Error} */ (e).message;
+    }
+    assert_eq(message, 'http: give body or json');
+});
+
+test('a request rejects with AbortError when its owner goes, leaving nothing behind', async () => {
+    host.http_route('/slow', { body: '' });
+    const before = { tasks: host.handle_counts().tasks ?? 0, callbacks: callback_count() };
+    const owner = new Owner();
+    const pending = owner.run(() => http.get(`${base}/slow`));
+    owner.dispose();
+    assert_eq((await rejection(pending)).name, 'AbortError');
+    await settle();
+    assert_eq(host.handle_counts().tasks ?? 0, before.tasks, 'the request task is freed');
+    assert_eq(callback_count(), before.callbacks, 'its callback is forgotten');
+});
+
+test('X-Poll-Interval stretches the poll that made the request', async () => {
+    host.http_route('/events', { headers: { 'X-Poll-Interval': '60' }, body: '1' });
+    host.http_route('/eager', { headers: { 'X-Poll-Interval': '0.01' }, body: '1' });
+    const before = host.http_hits().length;
+    // The larger interval holds, whatever order the run's responses come in.
+    const p = poll(
+        '20ms',
+        /** @returns {Generator<Promise<unknown>, unknown, unknown>} */
+        function* () {
+            yield http.get(`${base}/events`);
+            return yield http.get(`${base}/eager`);
+        },
+    );
+    const stop = effect(() => p.get());
+    await settle();
+    await wait(100);
+    stop();
+    assert_eq(host.http_hits().length - before, 2, 'one run in 100 ms');
+});
+
+await run();

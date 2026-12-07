@@ -9,3 +9,5 @@ libgtk4-layer-shell-dev
 libpulse-dev
 # The tray's tests run a private session bus.
 dbus-daemon
+# bar.http and bar.ws: libsoup 3.
+libsoup-3.0-dev

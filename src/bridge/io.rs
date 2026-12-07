@@ -2,6 +2,7 @@
 // Calls that wait take a callback id and a token (0 for none) and answer with `ok` or `err`.
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
+use std::time::Duration;
 
 use gtk::gio;
 use gtk::gio::prelude::*;
@@ -10,7 +11,7 @@ use super::{Bridge, Handle, add};
 use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::streams::{Ended, Stream};
-use crate::host::{pick, pool};
+use crate::host::{http, pick, pool};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.
@@ -46,6 +47,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         watch.watch([path]);
         Ok(b.handles.insert(Handle::Watch(watch)).into())
     });
+    add(host, weak, "http", send_http);
     add(host, weak, "socket", connect_socket);
     add(host, weak, "spawn", spawn_process);
     // spawn_detached(argv): starts a program detached from the bar (bar.spawn); never waited on
@@ -69,6 +71,59 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
             .ok_or_else(|| HostError::failed("the stream is closed"))?;
         Ok(Value::Null)
     });
+}
+
+// http({ method, url, headers, body, timeout, pick }, token, callback): `{ status, reason, headers,
+// text, picked }`, for any status; `headers` maps lower-case names to values, repeats joined by
+// `, `. `picked` (the JSON text) replaces `text` when a 2xx body was picked.
+fn send_http(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+    let request = http_request(args.get(0))?;
+    let session = b.options.http.clone();
+    b.spawn_call(args.u32(2)?, args.u32(1)?, async move {
+        let response = session.send(request).await?;
+        Ok(Value::object([
+            ("status", response.status.into()),
+            ("reason", response.reason.into()),
+            ("headers", header_object(response.headers)),
+            ("text", response.text.into()),
+            ("picked", response.picked.into()),
+        ]))
+    });
+    Ok(Value::Null)
+}
+
+fn http_request(fields: &Value) -> Result<http::Request, HostError> {
+    let text = |key| fields.get(key).as_str().map(String::from);
+    let Value::Object(headers) = fields.get("headers") else {
+        return Err(HostError::invalid("http: headers is an object"));
+    };
+    let headers =
+        headers.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let timeout = fields.get("timeout").as_f64().filter(|s| s.is_finite() && *s > 0.0);
+    Ok(http::Request {
+        method: text("method").ok_or_else(|| HostError::invalid("http: no method"))?,
+        url: text("url").ok_or_else(|| HostError::invalid("http: no url"))?,
+        headers,
+        body: text("body"),
+        timeout: Duration::from_secs_f64(
+            timeout.ok_or_else(|| HostError::invalid("http: timeout"))?,
+        ),
+        pick: text("pick"),
+    })
+}
+
+fn header_object(headers: Vec<(String, String)>) -> Value {
+    let mut joined: Vec<(String, String)> = Vec::new();
+    for (name, value) in headers {
+        match joined.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, all)) => {
+                all.push_str(", ");
+                all.push_str(&value);
+            }
+            None => joined.push((name, value)),
+        }
+    }
+    Value::object(joined.into_iter().map(|(n, v)| (n, Value::from(v))))
 }
 
 // socket(path, token, callback): `open` with the stream's id, or `err`; then `lines` and `ended`
