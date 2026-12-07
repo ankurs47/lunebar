@@ -1,10 +1,10 @@
-// The command line (ipc.md, "Commands"), parsed into what to do; main.rs does it.
+// The command line (ipc.md, "Commands"), parsed by clap into what to do; main.rs does it.
 use std::path::PathBuf;
 
+use clap::{Args, Parser, Subcommand};
 use serde_json::{Map, Value as Json};
 
 use crate::ipc::Request;
-use crate::ipc::commands::{self, COMMANDS};
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
@@ -24,161 +24,207 @@ pub enum Command {
     Test {
         file: PathBuf,
     },
-    Version,
-    Help,
 }
 
-/// The command for `args`, the program's name left out; the error is a usage message.
-pub fn parse(args: &[String]) -> Result<Command, String> {
-    let words: Vec<&str> = args.iter().map(String::as_str).collect();
-    match words.as_slice() {
-        ["--version" | "-V"] => Ok(Command::Version),
-        ["--help" | "-h"] | ["help"] => Ok(Command::Help),
-        ["--test", file] => Ok(Command::Test { file: PathBuf::from(file) }),
-        ["check"] => Ok(Command::Check { dir: None }),
-        ["check", dir] if !dir.starts_with('-') => Ok(Command::Check { dir: Some(dir.into()) }),
-        ["check", ..] => Err("usage: lunebar check [<dir>]".into()),
-        ["msg", rest @ ..] => parse_msg(rest),
-        _ => parse_run(&words),
-    }
+/// The command for `args`, the program's name first. The error prints the usage, or the help or
+/// version when asked for, and exits with clap's status (2 for a usage error).
+pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, clap::Error> {
+    let cli = Cli::try_parse_from(args)?;
+    Ok(match (cli.command, cli.test) {
+        (Some(Sub::Check { dir }), _) => Command::Check { dir },
+        (Some(Sub::Msg { json, command }), _) => Command::Msg { request: command.request(), json },
+        (None, Some(file)) => Command::Test { file },
+        (None, None) => {
+            Command::Run { config: cli.config, replace: cli.replace, log_level: cli.log_level }
+        }
+    })
 }
 
-fn parse_run(words: &[&str]) -> Result<Command, String> {
-    let (mut config, mut replace, mut log_level) = (None, false, None);
-    let mut words = words.iter();
-    while let Some(word) = words.next() {
-        let (flag, inline) = match word.split_once('=') {
-            Some((flag, value)) => (flag, Some(value)),
-            None => (*word, None::<&str>),
+/// A Wayland status bar.
+#[derive(Parser)]
+#[command(name = "lunebar", version, args_conflicts_with_subcommands = true)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Sub>,
+    /// The config folder [default: $XDG_CONFIG_HOME/lunebar]
+    #[arg(long, value_name = "DIR")]
+    config: Option<PathBuf>,
+    /// Quits a bar running on this display first
+    #[arg(long)]
+    replace: bool,
+    /// A level, or sources' levels: debug, info,network=debug
+    #[arg(long, value_name = "SPEC")]
+    log_level: Option<String>,
+    #[arg(long, value_name = "FILE", hide = true, exclusive = true)]
+    test: Option<PathBuf>,
+}
+
+#[derive(Subcommand)]
+enum Sub {
+    /// Loads a config without showing bars and prints its errors
+    Check { dir: Option<PathBuf> },
+    /// Talks to the running bar
+    Msg {
+        /// Prints the bar's reply as JSON
+        #[arg(long, global = true)]
+        json: bool,
+        #[command(subcommand)]
+        command: Msg,
+    },
+}
+
+/// The `msg` commands; each becomes a request named after it (ipc.md, "Socket and protocol").
+#[derive(Subcommand)]
+enum Msg {
+    /// Opens a dropdown, on the focused output by default
+    Open(Dropdown),
+    /// Closes a dropdown; no name closes the open one
+    Close(MaybeDropdown),
+    /// Opens a dropdown, or closes it when it's open
+    Toggle(Dropdown),
+    /// Runs a bar.ipc.on handler; no name lists them. Words after `--` are arguments
+    Call { name: Option<String>, args: Vec<String> },
+    /// Reloads the config; prints its errors if it fails
+    Reload,
+    /// Connected outputs and the bars on them
+    Outputs,
+    /// Started services and their feeds
+    Services,
+    /// Version, pid, config folder, socket, backend, capabilities
+    Info,
+    /// Quits the bar
+    Quit,
+}
+
+#[derive(Args)]
+struct Dropdown {
+    /// The widget's name
+    name: String,
+    /// The output's connector [default: the focused one]
+    #[arg(long, value_name = "OUTPUT")]
+    output: Option<String>,
+}
+
+#[derive(Args)]
+struct MaybeDropdown {
+    /// The widget's name [default: the open one]
+    name: Option<String>,
+    /// The output's connector [default: the focused one]
+    #[arg(long, value_name = "OUTPUT")]
+    output: Option<String>,
+}
+
+impl Msg {
+    fn request(self) -> Request {
+        let (command, args, output) = match self {
+            Msg::Open(d) => ("open", vec![d.name], d.output),
+            Msg::Close(d) => ("close", d.name.into_iter().collect(), d.output),
+            Msg::Toggle(d) => ("toggle", vec![d.name], d.output),
+            Msg::Call { name, args } => ("call", name.into_iter().chain(args).collect(), None),
+            Msg::Reload => ("reload", vec![], None),
+            Msg::Outputs => ("outputs", vec![], None),
+            Msg::Services => ("services", vec![], None),
+            Msg::Info => ("info", vec![], None),
+            Msg::Quit => ("quit", vec![], None),
         };
-        let mut value = || {
-            inline.or_else(|| words.next().copied()).ok_or_else(|| format!("{flag} needs a value"))
-        };
-        match flag {
-            "--config" => config = Some(PathBuf::from(value()?)),
-            "--log-level" => log_level = Some(value()?.to_owned()),
-            "--replace" if inline.is_none() => replace = true,
-            _ => return Err(format!("unknown argument '{word}'; see lunebar --help")),
+        let options: Map<String, Json> =
+            output.map(|o| ("output".into(), o.into())).into_iter().collect();
+        Request {
+            command: command.into(),
+            args: args.into_iter().map(Json::from).collect(),
+            options,
         }
     }
-    Ok(Command::Run { config, replace, log_level })
-}
-
-// `msg <command> [<arg>...]`: `--json` is the client's; any other `--name[=value]` is an option,
-// until a `--` after which every word is an argument (`call my_cmd -- --flag`).
-fn parse_msg(words: &[&str]) -> Result<Command, String> {
-    let Some((name, rest)) = words.split_first() else {
-        return Err(msg_usage());
-    };
-    let (mut args, mut options, mut json) = (Vec::new(), Map::new(), false);
-    let mut words = rest.iter();
-    for word in words.by_ref() {
-        match word.strip_prefix("--") {
-            Some("") => break,
-            Some("json") => json = true,
-            Some(option) => {
-                let (key, value) = match option.split_once('=') {
-                    Some((key, value)) => (key, Json::from(value)),
-                    None => (option, Json::Bool(true)),
-                };
-                options.insert(key.to_owned(), value);
-            }
-            None => args.push(Json::from(*word)),
-        }
-    }
-    args.extend(words.map(|w| Json::from(*w)));
-    let request = Request { command: (*name).to_owned(), args, options };
-    commands::check(&request).map_err(|e| format!("{e}\n{}", msg_usage()))?;
-    Ok(Command::Msg { request, json })
-}
-
-fn msg_usage() -> String {
-    let lines: Vec<String> = COMMANDS
-        .iter()
-        .map(|c| format!("  {:<28} {}", format!("{} {}", c.name, c.args).trim_end(), c.does))
-        .collect();
-    format!("usage: lunebar msg <command> [--json]\n{}", lines.join("\n"))
-}
-
-pub fn help() -> String {
-    format!(
-        "lunebar {}: a Wayland status bar\n\n\
-         usage:\n  \
-         lunebar [--config <dir>] [--replace] [--log-level <spec>]\n      \
-         Runs the bar. --config defaults to $XDG_CONFIG_HOME/lunebar; --replace quits a running\n      \
-         bar first; --log-level is a level or sources' levels: debug, info,network=debug\n  \
-         lunebar check [<dir>]\n      Loads a config without showing bars and prints its errors\n  \
-         lunebar msg <command> ...\n      Talks to the running bar\n  \
-         lunebar --version | --help\n\n{}",
-        env!("CARGO_PKG_VERSION"),
-        msg_usage()
-    )
 }
 
 #[cfg(test)]
 mod tests {
+    use clap::error::ErrorKind;
+
     use super::*;
 
-    fn parse(line: &str) -> Result<Command, String> {
-        let args: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
-        super::parse(&args)
+    fn parse(line: &str) -> Result<Command, clap::Error> {
+        super::parse(std::iter::once("lunebar").chain(line.split_whitespace()).map(str::to_owned))
+    }
+
+    fn msg(line: &str) -> (Request, bool) {
+        match parse(line) {
+            Ok(Command::Msg { request, json }) => (request, json),
+            other => panic!("{line}: not a msg: {other:?}"),
+        }
+    }
+
+    fn error(line: &str) -> ErrorKind {
+        parse(line).map(|c| panic!("{line}: parsed as {c:?}")).unwrap_err().kind()
     }
 
     #[test]
     fn running_the_bar() {
-        assert_eq!(parse(""), Ok(Command::Run { config: None, replace: false, log_level: None }));
         assert_eq!(
-            parse("--config /c --replace --log-level=info,network=debug"),
-            Ok(Command::Run {
+            parse("").unwrap(),
+            Command::Run { config: None, replace: false, log_level: None }
+        );
+        assert_eq!(
+            parse("--config /c --replace --log-level=info,network=debug").unwrap(),
+            Command::Run {
                 config: Some("/c".into()),
                 replace: true,
                 log_level: Some("info,network=debug".into()),
-            })
+            }
         );
-        assert_eq!(
-            parse("--config=/c"),
-            Ok(Command::Run { config: Some("/c".into()), replace: false, log_level: None })
-        );
-        assert!(parse("--config").unwrap_err().contains("needs a value"));
-        assert!(parse("--loud").unwrap_err().contains("unknown argument"));
+        assert_eq!(error("--config"), ErrorKind::InvalidValue);
+        assert_eq!(error("--loud"), ErrorKind::UnknownArgument);
     }
 
     #[test]
-    fn checking_and_the_rest() {
-        assert_eq!(parse("check"), Ok(Command::Check { dir: None }));
-        assert_eq!(parse("check ~/c"), Ok(Command::Check { dir: Some("~/c".into()) }));
-        assert!(parse("check a b").is_err());
-        assert_eq!(parse("--version"), Ok(Command::Version));
-        assert_eq!(parse("--test t.js"), Ok(Command::Test { file: "t.js".into() }));
+    fn checking_testing_help_and_version() {
+        assert_eq!(parse("check").unwrap(), Command::Check { dir: None });
+        assert_eq!(parse("check ~/c").unwrap(), Command::Check { dir: Some("~/c".into()) });
+        assert_eq!(error("check a b"), ErrorKind::UnknownArgument);
+        assert_eq!(parse("--test t.js").unwrap(), Command::Test { file: "t.js".into() });
+        assert_eq!(error("--test t.js --replace"), ErrorKind::ArgumentConflict);
+        assert_eq!(error("--version"), ErrorKind::DisplayVersion);
+        assert_eq!(error("--help"), ErrorKind::DisplayHelp);
     }
 
     #[test]
     fn messages_become_requests() {
-        let Ok(Command::Msg { request, json }) = parse("msg call theme palette nord --json") else {
-            panic!("a msg");
-        };
+        let (request, json) = msg("msg call theme palette nord --json");
         assert!(json);
         assert_eq!(
             request.to_line(),
             "{\"command\":\"call\",\"args\":[\"theme\",\"palette\",\"nord\"],\"options\":{}}\n"
         );
+        assert_eq!(msg("msg --json info"), (msg("msg info --json").0, true));
     }
 
     #[test]
     fn words_after_a_double_dash_are_arguments() {
-        let Ok(Command::Msg { request, json }) = parse("msg call my_cmd -- --flag --json") else {
-            panic!("a msg");
-        };
+        let (request, json) = msg("msg call my_cmd -- --flag --json");
         assert!(!json);
         assert_eq!(request.args, ["my_cmd", "--flag", "--json"]);
-        assert!(request.options.is_empty());
+    }
+
+    #[test]
+    fn dropdown_commands_take_a_name_and_an_output() {
+        for line in ["msg toggle clock --output DP-1", "msg toggle --output=DP-1 clock"] {
+            let (request, _) = msg(line);
+            assert_eq!(
+                (request.command.as_str(), &request.args[..]),
+                ("toggle", &["clock".into()][..])
+            );
+            assert_eq!(request.options["output"], "DP-1");
+        }
+        assert!(msg("msg close").0.args.is_empty());
+        assert_eq!(error("msg open"), ErrorKind::MissingRequiredArgument);
+        assert_eq!(error("msg toggle clock --output"), ErrorKind::InvalidValue);
     }
 
     #[test]
     fn unknown_commands_options_and_arguments_are_usage_errors() {
-        assert!(parse("msg").unwrap_err().starts_with("usage"));
-        assert!(parse("msg frobnicate").unwrap_err().contains("unknown command"));
-        assert!(parse("msg info --loud").unwrap_err().contains("unknown option --loud"));
-        assert!(parse("msg quit now").unwrap_err().contains("too many arguments"));
+        assert_eq!(error("msg"), ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand);
+        assert_eq!(error("msg frobnicate"), ErrorKind::InvalidSubcommand);
+        assert_eq!(error("msg info --loud"), ErrorKind::UnknownArgument);
+        assert_eq!(error("msg quit now"), ErrorKind::UnknownArgument);
     }
 }

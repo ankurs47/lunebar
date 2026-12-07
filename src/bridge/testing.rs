@@ -47,6 +47,15 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         b.spawn_call(args.u32(2)?, 0, async move { call.await.map_err(HostError::failed) });
         Ok(Value::Null)
     });
+    // ipc_run(command, args, callback): as ipc_call, for `lunebar msg <command> ...args`.
+    add(host, weak, "ipc_run", |b, args| {
+        let Value::Array(command_args) = args.get(1).clone() else {
+            return Err(HostError::invalid("ipc_run: the arguments as a list"));
+        };
+        let run = b.ipc_command(&args.string(0)?, command_args);
+        b.spawn_call(args.u32(2)?, 0, async move { run.await.map_err(HostError::failed) });
+        Ok(Value::Null)
+    });
     // ipc_names(): the registered handlers' names.
     add(host, weak, "ipc_names", |b, _| {
         Ok(Value::Array(b.ipc_names().into_iter().map(Value::from).collect()))

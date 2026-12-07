@@ -5,8 +5,9 @@ the running bar over a Unix socket, for compositor keybindings and scripts; `lun
 `lunebar init` work on config folders without a running bar. Settled in #17; the skeleton is #32.
 
 **Built so far (#32):** running the bar with `--config`, `--replace` and `--log-level`; `check`;
-the socket, the lock and signals; `msg call|reload|outputs|services|info|quit`; `bar.ipc.on`. The
-rest comes with its feature: `init` (#59), `secret` (#94), `open|close|toggle` (#75), `bar` (#52),
+the socket, the lock and signals; `msg call|reload|outputs|services|info|quit`; `bar.ipc.on`;
+`msg open|close|toggle` (#75; the error for a hidden bar comes with `bar` in #52). The
+rest comes with its feature: `init` (#59), `secret` (#94), `bar` (#52),
 `errors|stats|log|heap` (#91), and `services --verbose`, which needs the owners' names from the
 JS side.
 
@@ -43,7 +44,8 @@ embedded resources without showing bars and runs one test module
 | `quit` | Exits cleanly: `bar.persist` writes flush, children are killed | Nothing |
 
 Words starting with `--` are options up to a lone `--`, after which every word is an argument
-(`lunebar msg call my_cmd -- --flag`).
+(`lunebar msg call my_cmd -- --flag`). A value follows its option after `=` or a space
+(`--output=DP-1`, `--output DP-1`). `close` with no name closes whichever dropdown is open.
 Every `msg` command takes `--json`, which prints the bar's reply as JSON instead of text, for
 scripts. Exit status: 0 on success, 1 when the bar reports an error (an unknown name, a handler
 that threw, a config that failed to load), 2 for a usage error, 3 when no bar is running. Errors
@@ -134,9 +136,9 @@ Hyprland's, Niri's and Sway's own sockets. The bar uses GApplication without uni
   ```
 
   `command` is the `msg` subcommand (`bar show` is `"bar.show"`), `args` the positional
-  arguments, `options` the flags without their dashes. `result` is what `--json` prints. Unknown
-  commands and options are errors, so an older bar running after an upgrade says so rather than
-  ignoring a newer client's request.
+  arguments, `options` the flags without their dashes. `result` is what `--json` prints. The
+  client checks the command line (clap, a usage error exits 2); the bar answers an unknown
+  command with an error and takes a raw request's arguments as they come.
 - **Timeouts:** the client waits 5 s to connect and 15 s for a reply (a `call` handler has 10);
   the bar drops a connection that sends nothing complete within 1 s. Requests are handled on the
   main loop with GIO's async socket APIs, never blocking it.

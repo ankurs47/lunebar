@@ -152,6 +152,7 @@ a `gtk4-layer-shell` built against it.
 | Generic protocols (ext-workspace, foreign-toplevel) | `wayland-client` on GDK's connection (`gdk4-wayland`) | Not reachable from JS, one reason services are Rust |
 | HTTP, WebSocket | Decided in #94 | Must run on the main loop or the pool without a second executor; candidates: `async-tungstenite` on `gio`, an HTTP client over `gio` sockets and TLS, `ureq` on the pool |
 | JSON | `serde_json` | Payloads cross to JS as text and are parsed there with `JSON.parse` |
+| Command line | `clap` (derive, MIT/Apache) | `src/cli.rs`; its help and usage errors are clap's ([ipc.md](ipc.md#commands)) |
 | `pick` (reducing large results) | `jaq` (MIT, pure Rust) | jq programs run on the pool on `serde_json` values ([api.md](api.md#reducing-large-results), #117) |
 | `.desktop` parsing, icons | `gio_unix::DesktopAppInfo` (the `gio-unix` crate since gtk-rs 0.22), GTK's IconTheme; `glib-build-tools` compiles the GResource | Own icons: a curated set of Pictogrammers MDI (Apache-2.0) and Octicons (MIT) SVGs, embedded ([icons.md](icons.md)) |
 | Secrets (`bar.secret`) | Secret Service over D-Bus (`oo7`, MIT, or `gio` directly) | Decided in #94 |
@@ -217,7 +218,7 @@ src/
   widgets/                 GTK widgets of Lunebar's own: the graph (`w.graph`) and its geometry
   icons/                   The embedded set's registration, the config's icons/ overrides, the
                            glyph paintable and Nerd Font choice, the installed-apps index (#92)
-  ipc/                     Socket paths, the protocol and command table, the server (on the main
+  ipc/                     Socket paths, the protocol, the server (on the main
                            loop), the flock and --replace, the `lunebar msg` client and its text
                            output (#32); `bar.ipc.on`'s handlers are the bridge's (bridge/ipc.rs)
   watchdog.rs              The stall-logging thread and the interrupt deadline
