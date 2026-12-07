@@ -75,6 +75,20 @@ export const boolean = (v) => (typeof v === 'boolean' ? null : 'true or false');
 /** @type {Check} */
 export const callback = (v) => (typeof v === 'function' ? null : 'a function');
 
+/**
+ * A command: a non-empty list of strings, run without a shell.
+ *
+ * @param {unknown} v
+ * @returns {v is string[]}
+ */
+export function is_command(v) {
+    return Array.isArray(v) && v.length > 0 && v.every((a) => typeof a === 'string');
+}
+
+/** @type {Check} */
+export const handler = (v) =>
+    typeof v === 'function' || is_command(v) ? null : "a function, or a command like ['foot']";
+
 /** @type {Check} */
 export const name = (v) =>
     typeof v === 'string' && /^[A-Za-z_][\w-]*$/.test(v)

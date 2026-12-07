@@ -161,21 +161,19 @@ test('w.dropdown: options with defaults, checked at the call', () => {
     assert_eq(w.dropdown(content, { max_height: null }).options.max_height, null);
 });
 
-test('the dropdown prop takes a function, w.dropdown or false; a widget says to wrap it', () => {
+test('the dropdown prop takes a widget, a function, w.dropdown or false', () => {
     w.button('x', { dropdown: () => 'y' });
+    w.button('x', { dropdown: w.label('y') });
     w.label('x', { dropdown: w.dropdown(() => 'y') });
+    w.label('x', { dropdown: w.dropdown(w.label('y')) });
     w.label('x', { dropdown: false });
     assert_eq(
-        thrown(() => w.button('x', { dropdown: /** @type {any} */ (w.label('y')) })),
-        "w.button: 'dropdown': expected a function that builds the content, not a widget: wrap it, `dd => w.column(...)`, got an object",
-    );
-    assert_eq(
         thrown(() => w.dropdown(/** @type {any} */ ('calendar'))),
-        'w.dropdown: expected a function that builds the content, got a string',
+        'w.dropdown: expected a widget or a function that builds the content, got a string',
     );
     assert_eq(
         thrown(() => w.label('x', { dropdown: /** @type {any} */ ('calendar') })),
-        'w.label: \'dropdown\': expected a function that builds the content, w.dropdown(...) or false, got the string "calendar"',
+        'w.label: \'dropdown\': expected a widget or a function that builds the content, w.dropdown(...) or false, got the string "calendar"',
     );
 });
 

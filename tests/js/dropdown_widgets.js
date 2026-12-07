@@ -198,6 +198,16 @@ test('button: right leaves the left click to on_click', async () => {
     assert_eq([left, popover(tree())], [1, undefined]);
 });
 
+test('a widget as the dropdown is built afresh on each open', async () => {
+    const { tree } = await mount(w.button('x', { name: 'menu', dropdown: w.label('in menu') }));
+    for (const _ of [1, 2]) {
+        dropdown.open('menu');
+        assert_eq(texts(tree()), ['x', 'in menu']);
+        dropdown.close();
+        assert_eq(popover(tree()), undefined);
+    }
+});
+
 test('content that expands doesn’t stretch its anchor on the bar', async () => {
     // GTK computes a box's expand from all its children, the popover included.
     const { tree } = await mount(

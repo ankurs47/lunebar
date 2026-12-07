@@ -1,11 +1,12 @@
 // The common props every widget primitive takes (widgets.md), applied by one function to any
 // widget; their descriptors are in common_props.js.
 import { is_plain_object } from '../config.js';
+import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { Anchor } from './anchor.js';
 import { bind, bind_prop } from './bind.js';
 import { as_spec } from './dropdown.js';
-import { class_list } from './props.js';
+import { class_list, is_command } from './props.js';
 import { set_span } from './span.js';
 
 const CLICKS = /** @type {const} */ ([
@@ -94,7 +95,9 @@ function replace_classes(widget, bp, mount) {
 function connect_handlers(widget, bp, mount) {
     const { props } = bp;
     const handler = (/** @type {string} */ key) => {
-        const fn = /** @type {Function} */ (props[key]);
+        const given = props[key];
+        if (is_command(given)) return () => run_command(given, mount);
+        const fn = /** @type {Function} */ (given);
         const what = `w.${bp.primitive.type} ${key}`;
         return (/** @type {any[]} */ ...args) => call(mount.owner, what, fn, ...args);
     };
@@ -118,6 +121,18 @@ function connect_handlers(widget, bp, mount) {
     }
     if ('on_hover' in props) widget.on('hover', handler('on_hover'));
     if (clicks.length > 0 || 'on_scroll' in props) widget.add_class('clickable');
+}
+
+/**
+ * A command handler: spawns `cmd`, then closes the dropdown the widget is in, as a click on a
+ * menu item does.
+ *
+ * @param {string[]} cmd
+ * @param {import('./mount.js').Mount} mount
+ */
+export function run_command(cmd, mount) {
+    spawn(cmd);
+    mount.close_dropdown?.();
 }
 
 /**

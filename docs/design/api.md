@@ -59,7 +59,8 @@ w.row([
 - Every primitive is `w.x(content, options)`, one form, no alternatives.
 - Any prop may be a value, a signal, or a function re-run when what it reads changes (except
   `name`, `id`, `dropdown`, `on_*`).
-- Children: widgets; strings, numbers and signals (labels); `null`/`false`/`undefined` (skipped);
+- Children: widgets; strings, numbers and signals (labels); `bar.icon` references (icons);
+  `null`/`false`/`undefined` (skipped);
   nested arrays (flattened); functions (components).
 
 **Blueprints.** `w.*` returns a frozen description that is built into GTK widgets on each mount:
