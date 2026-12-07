@@ -8,6 +8,7 @@ import { caption, section } from './network_parts.js';
 
 /**
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('./network_parts.js').PartOptions} PartOptions
  */
 
@@ -20,41 +21,8 @@ import { caption, section } from './network_parts.js';
 export function network_connection({ source } = {}) {
     const n = source ?? svc.network;
     const link = () => carrier(n);
-    /**
-     * A field's text from the link: a list joined, a missing value empty.
-     *
-     * @param {(l: NetworkLink) => unknown} read
-     * @returns {() => string}
-     */
-    const text = (read) => () => {
-        const l = link();
-        const v = l ? read(l) : null;
-        if (Array.isArray(v)) return v.join(', ');
-        return typeof v === 'string' ? v : '';
-    };
-    /**
-     * @param {string} name
-     * @param {() => string} value
-     */
-    const field = (name, value) =>
-        row([caption(name), label(value, { class: 'value', xalign: 0, wrap: true })], {
-            class: 'field',
-            visible: () => value() !== '',
-        });
-    const rates = row(
-        [
-            // Read only while connected, so a dropdown opened offline doesn't run the rates feed.
-            label(() => (link() ? `↓ ${format_rate(n.rx_rate.get())}` : ''), {
-                class: 'rx',
-                xalign: 0,
-            }),
-            label(() => (link() ? `↑ ${format_rate(n.tx_rate.get())}` : ''), {
-                class: 'tx',
-                xalign: 0,
-            }),
-        ],
-        { class: 'rates' },
-    );
+    /** @param {(l: NetworkLink) => unknown} read */
+    const text = (read) => () => link_text(link(), read);
     return section('Connection', 'connection', () => link() !== null, [
         field(
             'IP',
@@ -72,8 +40,55 @@ export function network_connection({ source } = {}) {
             'MAC',
             text((l) => l.hw_address.get()),
         ),
-        rates,
+        rates(n, link),
     ]);
+}
+
+/**
+ * A field's text from the link: a list joined, a missing value (or link) empty.
+ *
+ * @param {NetworkLink | null} l
+ * @param {(l: NetworkLink) => unknown} read
+ */
+function link_text(l, read) {
+    const v = l ? read(l) : null;
+    if (Array.isArray(v)) return v.join(', ');
+    return typeof v === 'string' ? v : '';
+}
+
+/**
+ * A field's caption and value; hidden while the value is empty.
+ *
+ * @param {string} name
+ * @param {() => string} value
+ */
+function field(name, value) {
+    return row([caption(name), label(value, { class: 'value', xalign: 0, wrap: true })], {
+        class: 'field',
+        visible: () => value() !== '',
+    });
+}
+
+/**
+ * The rates now, down and up.
+ *
+ * @param {NetworkService} n
+ * @param {() => NetworkLink | null} link
+ */
+function rates(n, link) {
+    // Read only while connected, so a dropdown opened offline doesn't run the rates feed.
+    /**
+     * @param {string} arrow
+     * @param {NetworkService['rx_rate']} rate
+     */
+    const shown = (arrow, rate) => () => (link() ? `${arrow} ${format_rate(rate.get())}` : '');
+    return row(
+        [
+            label(shown('↓', n.rx_rate), { class: 'rx', xalign: 0 }),
+            label(shown('↑', n.tx_rate), { class: 'tx', xalign: 0 }),
+        ],
+        { class: 'rates' },
+    );
 }
 
 /**

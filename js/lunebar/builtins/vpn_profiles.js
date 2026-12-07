@@ -53,27 +53,12 @@ function profile_row(n, p, exclusive, going, mark) {
     const error = new State('');
     const to = () => /** @type {Record<string, boolean>} */ (going.get())[String(id_of(p))];
     const status = () => (to() === undefined ? '' : to() ? 'Connecting…' : 'Disconnecting…');
-    // A generator, so each step resumes under the switch's owner (the switch runs it as a task
-    // and waits for it, going back if it failed); the reason shows below.
-    const toggle = function* (/** @type {boolean} */ on) {
-        error.set('');
-        try {
-            yield* switch_vpn(n, p, on, exclusive, mark);
-        } catch (e) {
-            unless_aborted((x) => error.set(capitalised(reason(x))))(e);
-        }
-    };
-    const names = column(
-        [
-            label(() => p.name.get(), { xalign: 0, max_chars: 30 }),
-            label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
-        ],
-        { hexpand: true, valign: 'center' },
-    );
+    /** @param {boolean} on */
+    const toggle = (on) => switching(n, p, on, exclusive, mark, error);
     return column([
         row(
             [
-                names,
+                names(p, status),
                 spinner(() => status() !== '', { visible: () => status() !== '' }),
                 toggle_switch(() => to() ?? p.active.get(), {
                     valign: 'center',
@@ -86,6 +71,44 @@ function profile_row(n, p, exclusive, going, mark) {
         ),
         error_label(() => error.get()),
     ]);
+}
+
+/**
+ * A VPN's name over its status, shown while it changes.
+ *
+ * @param {NetworkProfile} p
+ * @param {() => string} status
+ */
+function names(p, status) {
+    return column(
+        [
+            label(() => p.name.get(), { xalign: 0, max_chars: 30 }),
+            label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
+        ],
+        { hexpand: true, valign: 'center' },
+    );
+}
+
+/**
+ * A switch's work: `switch_vpn`, its failure's reason into `error`. A generator, so each step
+ * resumes under the switch's owner (the switch runs it as a task and waits for it, going back if
+ * it failed).
+ *
+ * @param {NetworkService} n
+ * @param {NetworkProfile} p
+ * @param {boolean} on
+ * @param {boolean} exclusive
+ * @param {Mark} mark
+ * @param {State} error
+ * @returns {Generator<Promise<unknown>, void, unknown>}
+ */
+function* switching(n, p, on, exclusive, mark, error) {
+    error.set('');
+    try {
+        yield* switch_vpn(n, p, on, exclusive, mark);
+    } catch (e) {
+        unless_aborted((x) => error.set(capitalised(reason(x))))(e);
+    }
 }
 
 /**

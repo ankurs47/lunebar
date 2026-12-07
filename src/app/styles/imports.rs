@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 /// The targets of `css`'s `@import` rules as written: `@import "a.css";`, `url(a.css)`,
 /// `url('a.css')`. Rules inside comments don't count.
-pub fn import_targets(css: &str) -> Vec<String> {
+fn import_targets(css: &str) -> Vec<String> {
     let text = strip_comments(css);
     let mut found = Vec::new();
     let mut rest = text.as_str();
@@ -36,7 +36,7 @@ fn strip_comments(css: &str) -> String {
 
 /// `path` and every local file it imports, directly or through others, each once; files that can't
 /// be read are included (creating one should reload), not followed.
-pub fn import_closure(path: &Path) -> Vec<PathBuf> {
+pub(super) fn import_closure(path: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     add_with_imports(path, &mut files);
     files

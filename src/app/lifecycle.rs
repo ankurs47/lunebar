@@ -55,7 +55,7 @@ impl App {
         }
         *self.hold.borrow_mut() = Some(self.gtk_app.hold());
         pin_gtk_theme();
-        self.handle_signals();
+        self.follow_signals();
         self.listen();
         let display = gtk::gdk::Display::default().expect("GTK has started");
         *self.styles.borrow_mut() = Some(Styles::new(&display, &self.config_dir));
@@ -111,7 +111,7 @@ impl App {
     }
 
     // A clean exit on systemd's stop or Ctrl-C, so everything is freed; SIGHUP reloads.
-    fn handle_signals(self: &Rc<Self>) {
+    fn follow_signals(self: &Rc<Self>) {
         let mut sources = self.sources.borrow_mut();
         for signal in [SIGTERM, SIGINT] {
             let app = self.gtk_app.clone();
