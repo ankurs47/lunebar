@@ -223,7 +223,7 @@ impl App {
         let weak = Rc::downgrade(self);
         sources.push(glib_unix::unix_signal_add_local(SIGHUP, move || {
             if let Some(app) = weak.upgrade() {
-                app.reload();
+                app.reload_requested();
             }
             glib::ControlFlow::Continue
         }));
@@ -321,14 +321,20 @@ impl App {
 
     /// Loads the config again in a new runtime; the running one stays until it loads.
     fn reload(self: &Rc<Self>) {
-        // An edit the watch hasn't reported yet is in this load; reporting it would load it twice.
-        if let Some(watch) = &*self.config_watch.borrow() {
-            watch.cancel_pending();
-        }
         if let Some(stale) = self.pending.borrow_mut().take() {
             stale.bridge.shutdown();
         }
         self.start_runtime(Role::Pending);
+    }
+
+    /// A reload asked for from outside (`msg reload`, SIGHUP). An edit the watch hasn't reported yet
+    /// is in this load, so reporting it would load the config twice. The watch's own reloads don't
+    /// cancel: a second file's edit right after the first must still reload.
+    fn reload_requested(self: &Rc<Self>) {
+        if let Some(watch) = &*self.config_watch.borrow() {
+            watch.cancel_pending();
+        }
+        self.reload();
     }
 
     fn role_of(&self, bridge: &Rc<Bridge>) -> Option<(Role, Rc<Runtime>)> {

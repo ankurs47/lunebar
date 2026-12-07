@@ -67,7 +67,7 @@ impl App {
     // `reload`: answered once the new runtime loaded or failed.
     fn reload_and_wait(self: &Rc<Self>) -> LocalBoxFuture<'static, Reply> {
         let done = self.reload_done();
-        self.reload();
+        self.reload_requested();
         async move {
             match done.await {
                 Ok(Ok(())) => Ok(Json::Null),
