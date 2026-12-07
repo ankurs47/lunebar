@@ -25,11 +25,6 @@ impl Request {
         line.push('\n');
         line
     }
-
-    /// The positional argument `i` as a string, if it's one.
-    pub fn arg(&self, i: usize) -> Option<&str> {
-        self.args.get(i).and_then(Json::as_str)
-    }
 }
 
 /// What the bar answers: a result, or an error message.
@@ -94,8 +89,7 @@ mod tests {
         let request = Request::parse(r#"{"command":"info"}"#).unwrap();
         assert_eq!(request, Request { command: "info".into(), args: vec![], options: Map::new() });
         let request = Request::parse(r#"{"command":"call","args":["vpn",1]}"#).unwrap();
-        assert_eq!(request.arg(0), Some("vpn"));
-        assert_eq!(request.arg(1), None);
+        assert_eq!(request.args, [json!("vpn"), json!(1)]);
     }
 
     #[test]
