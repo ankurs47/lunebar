@@ -1,15 +1,19 @@
 // `w.peripherals` (builtins.md): the batteries of the devices around the computer (mouse,
 // keyboard, headset) behind one fixed icon, so it reads as "your devices", not as one of them.
-// The icon turns yellow or red while any device is low; the tooltip lists every level, and the
+// The icon, a `w.meter` of the lowest level without its text, turns yellow or red while any device
+// is low; the tooltip lists every level, and the
 // dropdown (`bar.dropdowns.peripherals`) lists the devices with their icons. Hidden without any.
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
+import { levels } from '../levels.js';
+import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
+import { meter } from '../widgets/meter.js';
 import { fixed, number } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { escape_markup, service_with } from './windows.js';
@@ -29,14 +33,21 @@ export const peripherals = builtin({
     },
     render({ warning = 20, critical = 10, source }) {
         const b = /** @type {BatteryService} */ (source ?? svc.battery);
-        const any_at = (/** @type {number} */ limit) => devices_of(b).some((d) => low(d, limit));
-        const classes = {
-            warning: () => any_at(warning) && !any_at(critical),
-            critical: () => any_at(critical),
-            charging: () => devices_of(b).some((d) => d.state.get() === 'charging'),
+        // The lowest device not charging sets the tint; with none, nothing is low.
+        const lowest = () => {
+            const shown = devices_of(b)
+                .map(draining)
+                .filter((p) => p !== null);
+            return shown.length > 0 ? Math.min(...shown) : null;
         };
+        const any_charging = () => devices_of(b).some(charging);
         return {
-            child: row([icon_widget(icon.devices)], { class: classes }),
+            child: meter(icon.devices, lowest, {
+                levels: { warning, critical },
+                below: true,
+                format: false,
+                class: { charging: any_charging },
+            }),
             props: {
                 visible: () => devices_of(b).length > 0,
                 tooltip: () => devices_of(b).map(device_tooltip).join('\n'),
@@ -56,15 +67,18 @@ function devices_of(b) {
     return /** @type {Battery[]} */ (b.devices.get()).filter((d) => d.kind.get() !== 'battery');
 }
 
+/** @param {Battery} d */
+const charging = (d) => d.state.get() === 'charging';
+
 /**
- * At or below `limit` and not charging (a wireless mouse reports "full" without being plugged in,
- * so only charging counts as plugged).
+ * Its level, which can be low, or null while charging (a wireless mouse reports "full" without
+ * being plugged in, so only charging counts as plugged).
  *
  * @param {Battery} d
- * @param {number} limit
+ * @returns {number | null}
  */
-function low(d, limit) {
-    return d.state.get() !== 'charging' && d.percent.get() <= limit;
+function draining(d) {
+    return charging(d) ? null : d.percent.get();
 }
 
 /**
@@ -73,8 +87,8 @@ function low(d, limit) {
  * @param {Battery} d
  */
 export function device_tooltip(d) {
-    const charging = d.state.get() === 'charging' ? ' · charging' : '';
-    return `${escape_markup(device_name(d))} ${format_percent(d.percent.get())}${charging}`;
+    const state = charging(d) ? ' · charging' : '';
+    return `${escape_markup(device_name(d))} ${format_percent(d.percent.get())}${state}`;
 }
 
 /**
@@ -115,9 +129,7 @@ const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
  */
 function device_icon(d) {
     const name = KIND_ICONS[d.kind.get()];
-    return name
-        ? icon[name]
-        : icon.battery(d.percent.get(), { charging: d.state.get() === 'charging' });
+    return name ? icon[name] : icon.battery(d.percent.get(), { charging: charging(d) });
 }
 
 /**
@@ -146,9 +158,8 @@ function device_row(d, warning, critical) {
         {
             class: {
                 device: true,
-                charging: () => d.state.get() === 'charging',
-                warning: () => low(d, warning) && !low(d, critical),
-                critical: () => low(d, critical),
+                charging: () => charging(d),
+                ...levels(new Derive(() => draining(d)), { warning, critical }, { below: true }),
             },
         },
     );

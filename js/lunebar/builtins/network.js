@@ -64,9 +64,7 @@ export const network = builtin({
             props: {
                 visible: n.available,
                 tooltip: () => summary(n),
-                dropdown: dropdown((dd) =>
-                    network_details({ source, editor, on_launch: () => dd.close() }),
-                ),
+                dropdown: dropdown(() => network_details({ source, editor })),
             },
         };
     },

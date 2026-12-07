@@ -409,7 +409,7 @@ window.bar .volume .mic {
 }
 
 /* Room for "100%" in tabular figures, so the widget keeps its width. */
-window.bar .volume .percent {
+window.bar .volume .value {
   min-width: 2.8em;
 }
 
@@ -647,7 +647,7 @@ window.bar .battery {
   border-spacing: 4px;
 }
 
-window.bar .battery .percent {
+window.bar .battery .value {
   min-width: 2.8em;
 }
 
