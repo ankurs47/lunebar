@@ -192,9 +192,9 @@ dropped.
 
 `request` and `subscribe` set `msg[request_id]` (`'id'` by default) to a number of their own, and
 a message carrying it is theirs rather than `on_message`'s. `request` resolves with the first such
-message; it rejects after `timeout` (10 s) or when the connection closes, and ends with its
-owner. `subscribe` passes `fn` every such message and `ready` resolves with the first; it ends
-with the caller's owner. Subscriptions go out once `on_open` has finished (it may authenticate
+message; it rejects while disconnected, after `timeout` (10 s) or when the connection closes,
+and ends with its owner. `subscribe` passes `fn` every such message and `ready` resolves with the
+first (an `AbortError` if closed before it); it ends with the caller's owner. Subscriptions go out once `on_open` has finished (it may authenticate
 first) and again, with new ids, after each reconnect.
 
 ## Processes, sockets and files

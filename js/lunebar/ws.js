@@ -7,7 +7,7 @@ import { current_owner, Owner } from './owner.js';
 import { report } from './report.js';
 import { State } from './signal.js';
 import { HostStream, keep_open } from './streams.js';
-import { call } from './task.js';
+import { AbortError, call } from './task.js';
 import { seconds } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
@@ -26,7 +26,7 @@ const REQUEST_TIMEOUT_S = 10;
 
 /**
  * @typedef {object} Subscription
- * @property {Promise<any>} ready the first reply
+ * @property {Promise<any>} ready the first reply; rejects with AbortError if closed first
  * @property {() => void} close
  */
 
@@ -179,9 +179,14 @@ class Connection {
      * @returns {Promise<any>}
      */
     request(msg, timeout) {
-        const limit = seconds(timeout ?? REQUEST_TIMEOUT_S);
         const id = this.next_id++;
-        this.send({ ...msg, [this.request_id]: id });
+        let limit = 0;
+        try {
+            limit = seconds(timeout ?? REQUEST_TIMEOUT_S);
+            this.send({ ...msg, [this.request_id]: id });
+        } catch (e) {
+            return Promise.reject(e);
+        }
         /** @type {ReturnType<typeof setTimeout> | undefined} */
         let timer;
         const reply = new Promise((resolve, reject) => {
@@ -204,17 +209,25 @@ class Connection {
      */
     subscribe(msg, fn) {
         const owner = current_owner();
-        /** @type {(reply: any) => void} */
-        let first = () => {};
-        const ready = new Promise((resolve) => {
-            first = (reply) => {
-                first = () => {};
-                resolve(reply);
-            };
+        /** @type {{ resolve: (reply: any) => void, reject: (e: Error) => void } | null} */
+        let settle = null;
+        /** @type {Promise<any>} */
+        const ready = new Promise((resolve, reject) => {
+            settle = { resolve, reject };
         });
+        // Rejected when closed first; only a caller that awaits it should hear of that.
+        ready.catch(() => {});
+        /** @param {(s: NonNullable<typeof settle>) => void} fn */
+        const once = (fn) => {
+            if (settle) fn(settle);
+            settle = null;
+        };
         /** @type {Subscriber} */
-        const subscriber = { msg, fn, owner, first: (reply) => first(reply) };
-        const close = () => this.unsubscribe(subscriber);
+        const subscriber = { msg, fn, owner, first: (reply) => once((s) => s.resolve(reply)) };
+        const close = () => {
+            once((s) => s.reject(new AbortError()));
+            this.unsubscribe(subscriber);
+        };
         owner.on_cleanup(close);
         if (this.opened) this.send_subscription(subscriber);
         else this.subscribers.set(Symbol(), subscriber);

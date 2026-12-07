@@ -105,6 +105,25 @@ test('a pending request rejects when the connection closes', async () => {
     owner.dispose();
 });
 
+test('a request while disconnected is a rejection, not a throw', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws('ws://127.0.0.1:1/'));
+    const e = await rejection(owner.run(() => socket.request({ type: 'x' })));
+    assert_eq(e.message, 'ws ws://127.0.0.1:1/: not connected');
+    owner.dispose();
+});
+
+test('ready rejects with AbortError when closed before the first reply', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url));
+    const sub = owner.run(() => socket.subscribe({ type: 'silent' }, () => {}));
+    sub.close();
+    assert_eq((await rejection(sub.ready)).name, 'AbortError');
+    const by_owner = owner.run(() => socket.subscribe({ type: 'silent' }, () => {}));
+    owner.dispose();
+    assert_eq((await rejection(by_owner.ready)).name, 'AbortError');
+});
+
 test('a request with no reply times out', async () => {
     const owner = new Owner();
     const socket = owner.run(() => ws(url));
