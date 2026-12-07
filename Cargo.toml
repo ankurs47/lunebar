@@ -28,6 +28,8 @@ gtk4-layer-shell = { version = "0.9", features = ["v1_3"] }
 jaq-core = "3"
 jaq-json = "2"
 jaq-std = "3"
+# Signal numbers; already in the tree through glib.
+libc = "0.2"
 log = "0.4"
 rquickjs = { version = "0.15", features = ["loader"] }
 serde = { version = "1", features = ["derive"] }

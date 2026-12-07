@@ -13,8 +13,6 @@ use gtk::{gio, glib};
 
 use super::lines::pump;
 
-const SIGTERM: i32 = 15;
-
 /// `GTK_THEME` as the bar was started with: the bar drops it for itself (theming.md) and gives it
 /// back to the processes it starts.
 pub static USER_GTK_THEME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -124,7 +122,7 @@ impl Drop for Stream {
         self.writer.take();
         self.cancel.cancel();
         if let Some(process) = &self.process {
-            process.send_signal(SIGTERM);
+            process.send_signal(libc::SIGTERM);
         }
     }
 }

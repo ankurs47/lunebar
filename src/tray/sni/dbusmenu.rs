@@ -7,7 +7,6 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use futures_util::future::{self, Either};
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
@@ -75,11 +74,8 @@ impl Menu {
             bus::call(&self.connection, self.at(), "AboutToShow", Some((parent,).to_variant()))
                 .await;
         let needs_update = reply.ok().and_then(|r| r.get::<(bool,)>()).is_some_and(|(b,)| b);
-        if needs_update {
-            let timeout = glib::timeout_future(FILL_WAIT);
-            if let Either::Right(_) = future::select(wait, Box::pin(timeout)).await {
-                log::debug!(target: "tray", "{} didn't update its menu in time", self.name);
-            }
+        if needs_update && glib::future_with_timeout(FILL_WAIT, wait).await.is_err() {
+            log::debug!(target: "tray", "{} didn't update its menu in time", self.name);
         }
     }
 }
