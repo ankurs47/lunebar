@@ -2,7 +2,9 @@
 // `bar.fields`, `bar.levels` and `bar.format`.
 
 import { host } from 'lunebar:/lunebar/host.js';
-import { effect, fields, format, levels, state } from 'lunebar';
+import { changing, setter } from 'lunebar:/lunebar/signal.js';
+import { scroll_sign } from 'lunebar:/lunebar/widgets/common.js';
+import { derive, effect, fields, format, levels, state } from 'lunebar';
 import { assert_eq, run, settle, test } from './harness.js';
 
 /** @param {Record<string, () => boolean>} classes */
@@ -106,6 +108,51 @@ test('format: percent, duration, bytes, celsius; unknown is a dash', () => {
         ['512 B', '1.5 KiB', '12 GiB', '—'],
     );
     assert_eq([format.celsius(45.4), format.celsius(Number.NaN)], ['45°C', '—']);
+});
+
+test('setter: the handler given, else a writable signal’s set, else a throw', () => {
+    const s = state(1);
+    setter(s, undefined, 'w.cycle', 'on_change')(2);
+    assert_eq(s.peek(), 2);
+    /** @type {unknown[]} */
+    const asked = [];
+    setter(s, (v) => asked.push(v), 'w.cycle', 'on_change')(3);
+    assert_eq([s.peek(), asked], [2, [3]]);
+    let message = '';
+    try {
+        setter(
+            derive(() => 1),
+            undefined,
+            'w.cycle',
+            'on_change',
+        );
+    } catch (e) {
+        message = /** @type {Error} */ (e).message;
+    }
+    assert_eq(message, 'w.cycle: give on_change, or a writable signal to set');
+});
+
+test('changing skips null and the value the signal has', () => {
+    const s = state('a');
+    /** @type {unknown[]} */
+    const asked = [];
+    const choose = changing(s, (v) => asked.push(v));
+    choose('a');
+    choose(null);
+    choose('b');
+    assert_eq(asked, ['b']);
+});
+
+test('a scroll step up or right is +1; down is +1 along a list', () => {
+    const dirs = ['up', 'down', 'left', 'right'];
+    assert_eq(
+        dirs.map((d) => scroll_sign(d)),
+        [1, -1, -1, 1],
+    );
+    assert_eq(
+        dirs.map((d) => scroll_sign(d, true)),
+        [-1, 1, -1, 1],
+    );
 });
 
 await run();

@@ -100,13 +100,7 @@ function replace_classes(widget, bp, mount) {
  */
 function connect_handlers(widget, bp, mount) {
     const { props } = bp;
-    const handler = (/** @type {string} */ key) => {
-        const given = props[key];
-        if (is_command(given)) return () => run_command(given, mount);
-        const fn = /** @type {Function} */ (given);
-        const what = `w.${bp.primitive.type} ${key}`;
-        return (/** @type {any[]} */ ...args) => call(mount.owner, what, fn, ...args);
-    };
+    const handler = (/** @type {string} */ key) => handler_of(bp, key, mount);
     /** @type {[number, () => void][]} */
     let clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [b, handler(key)]);
     const spec = as_spec(props.dropdown);
@@ -127,6 +121,23 @@ function connect_handlers(widget, bp, mount) {
     }
     if ('on_hover' in props) widget.on('hover', handler('on_hover'));
     if (clicks.length > 0 || 'on_scroll' in props) widget.add_class('clickable');
+}
+
+/**
+ * The handler prop `key` of `bp` as a function to call: a command runs as `run_command` does, a
+ * function under the mount's owner, its throw reported and a generator run as a task.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {string} key a prop the blueprint has
+ * @param {import('./mount.js').Mount} mount
+ * @returns {(...args: any[]) => unknown}
+ */
+export function handler_of(bp, key, mount) {
+    const given = bp.props[key];
+    if (is_command(given)) return () => run_command(given, mount);
+    const fn = /** @type {Function} checked by the prop */ (given);
+    const what = `w.${bp.primitive.type} ${key}`;
+    return (...args) => call(mount.owner, what, fn, ...args);
 }
 
 /**
@@ -169,4 +180,16 @@ export function scroll_steps(dx, dy) {
     const steps = (/** @type {number} */ d, /** @type {string} */ neg, /** @type {string} */ pos) =>
         Array(Math.round(Math.abs(d))).fill(d < 0 ? neg : pos);
     return [...steps(dy, 'up', 'down'), ...steps(dx, 'left', 'right')];
+}
+
+/**
+ * A scroll step as a move of one: up or right is +1 (more, as volume), down or left -1. With
+ * `down_is_next`, down is +1 and up -1 (the next in a list, as workspaces).
+ *
+ * @param {string} dir from `scroll_steps`
+ * @param {boolean} [down_is_next]
+ */
+export function scroll_sign(dir, down_is_next = false) {
+    if (dir === 'right' || dir === (down_is_next ? 'down' : 'up')) return 1;
+    return -1;
 }

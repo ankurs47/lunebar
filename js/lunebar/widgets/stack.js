@@ -4,14 +4,13 @@
 
 import { one_of, record_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
-import { report } from '../report.js';
 import { bind_prop, bind_props } from './bind.js';
 import { define, is_child } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { build } from './mount.js';
 import { fixed, value } from './props.js';
-import { error_at } from './site.js';
+import { report_at } from './site.js';
 import { Widget } from './widget.js';
 
 const TRANSITIONS = [
@@ -75,7 +74,7 @@ export const stack = define({
         bind_props(widget, bp, mount, { transition: 'transition_type' });
         bind_prop(bp, 'page', mount, (v) => {
             if (Object.hasOwn(pages, v)) widget.set('visible_child_name', v);
-            else report(error_at(bp.site, `w.stack: no page '${v}'`), 'a prop');
+            else report_at(bp.site, `w.stack: no page '${v}'`, 'a prop');
         });
         apply_common(widget, bp, mount);
         return widget;

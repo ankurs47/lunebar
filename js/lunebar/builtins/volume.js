@@ -9,6 +9,7 @@ import { icon } from '../icons/icon.js';
 import { Signal } from '../signal.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
+import { scroll_sign } from '../widgets/common.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
@@ -133,7 +134,7 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
  */
 export function stepped(level, dir, step, max) {
     if (!Number.isFinite(level)) return null;
-    const raised = dir === 'up' || dir === 'right';
+    const raised = scroll_sign(dir) > 0;
     // Back onto the step grid, so 47 goes to 50 and 45.
     const next = raised
         ? Math.floor(level / step + 1e-9) * step + step

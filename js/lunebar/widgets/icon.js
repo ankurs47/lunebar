@@ -3,13 +3,13 @@
 // size is CSS (`-gtk-icon-size`); a glyph draws in the same image, so it sizes and colours alike.
 import { host } from '../host.js';
 import { IconRef, resolve } from '../icons/icon.js';
-import { message_of, report } from '../report.js';
+import { message_of } from '../report.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { value } from './props.js';
-import { error_at } from './site.js';
+import { report_at } from './site.js';
 import { Widget } from './widget.js';
 
 /** @type {import('./props.js').Check} */
@@ -29,7 +29,7 @@ export const icon = define({
             try {
                 show_icon(widget, v);
             } catch (e) {
-                report(error_at(bp.site, message_of(e)), 'a prop');
+                report_at(bp.site, message_of(e), 'a prop');
             }
         });
         apply_common(widget, bp, mount);

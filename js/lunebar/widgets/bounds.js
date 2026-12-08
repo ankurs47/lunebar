@@ -1,5 +1,6 @@
 // The `min` and `max` of a ranged widget (`w.progress`, `w.slider`), kept in JS and applied to two
 // GTK properties in an order GTK accepts: GTK clamps each end to the other as it's set.
+import { bind_prop } from './bind.js';
 
 export class Bounds {
     /**
@@ -27,6 +28,24 @@ export class Bounds {
     set_max(v) {
         this.max = v;
         this.apply();
+    }
+
+    /**
+     * Binds `bp`'s `min` and `max` to these bounds, calling `after` each time one moves.
+     *
+     * @param {import('./blueprint.js').Blueprint} bp
+     * @param {import('./mount.js').Mount} mount
+     * @param {() => void} after
+     */
+    bind(bp, mount, after) {
+        bind_prop(bp, 'min', mount, (v) => {
+            this.set_min(v);
+            after();
+        });
+        bind_prop(bp, 'max', mount, (v) => {
+            this.set_max(v);
+            after();
+        });
     }
 
     /** @param {number} v the value clamped into the range */

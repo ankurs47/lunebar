@@ -2,10 +2,9 @@
 // `'YYYY-MM-DD'` strings, or Dates on the way in; `marked` days show in whichever month is shown.
 
 import { boolean, callback, list_of } from '../checks.js';
-import { call } from '../task.js';
 import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
-import { apply_common } from './common.js';
+import { apply_common, handler_of } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
@@ -63,10 +62,10 @@ export const calendar = define({
         });
         bind_props(widget, bp, mount, { week_numbers: 'show_week_numbers' });
         bind_marks(widget, bp, mount);
-        const on_select = bp.props.on_select;
-        if (typeof on_select === 'function') {
+        if (typeof bp.props.on_select === 'function') {
+            const on_select = handler_of(bp, 'on_select', mount);
             widget.on('select', (date) => {
-                if (!applying) call(mount.owner, 'w.calendar on_select', on_select, date);
+                if (!applying) on_select(date);
             });
         }
         apply_common(widget, bp, mount);

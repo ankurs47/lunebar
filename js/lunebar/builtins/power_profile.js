@@ -5,6 +5,7 @@
 
 import { boolean, record_of, string } from '../checks.js';
 import { icon } from '../icons/icon.js';
+import { changing } from '../signal.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
@@ -84,14 +85,6 @@ function held_back(degraded) {
 }
 
 /**
- * @param {PowerService} power
- * @param {string | null} profile
- */
-function choose(power, profile) {
-    if (profile !== null && profile !== power.profile.peek()) power.profile.set(profile);
-}
-
-/**
  * The profiles as segments, the current one lit; a click picks one. Hidden while there are none.
  * `bar.dropdowns.power_profiles`.
  *
@@ -99,6 +92,7 @@ function choose(power, profile) {
  */
 export function profile_segments({ source } = {}) {
     const power = source ?? svc.power;
+    const choose = changing(power.profile, (p) => power.profile.set(p));
     const segment = (/** @type {string} */ p) =>
         button(row([icon_widget(profile_icon(p)), label(profile_title(p))]), {
             class: { segment: true, [p]: true, active: () => power.profile.get() === p },
@@ -107,7 +101,7 @@ export function profile_segments({ source } = {}) {
                 const degraded = /** @type {string | null} */ (power.degraded.get());
                 return power.profile.get() === p && degraded ? held_back(degraded) : null;
             },
-            on_click: () => choose(power, p),
+            on_click: () => choose(p),
         });
     return row([each(power.profiles, segment, { key: (/** @type {string} */ p) => p })], {
         class: 'segments',

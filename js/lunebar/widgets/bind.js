@@ -2,11 +2,10 @@
 // read by an effect, and applied again in each flush after
 // what it read changes. A read that throws keeps the last value.
 import { Effect } from '../effect.js';
-import { report } from '../report.js';
 import { is_thenable, Signal, untracked } from '../signal.js';
 import { mismatch } from './blueprint.js';
 import { is_dynamic } from './props.js';
-import { error_at } from './site.js';
+import { report_at } from './site.js';
 
 /**
  * Applies `value` now, and again whenever it changes if it's a signal or function, under `owner`.
@@ -70,10 +69,7 @@ export function bind_prop(bp, key, mount, apply) {
         (v) => {
             const expected = check(v);
             if (!expected) apply(v);
-            else {
-                const message = mismatch(`w.${primitive.type}`, key, expected, v);
-                report(error_at(bp.site, message), 'a prop');
-            }
+            else report_at(bp.site, mismatch(`w.${primitive.type}`, key, expected, v), 'a prop');
         },
         `w.${primitive.type} '${key}'`,
     );

@@ -192,3 +192,32 @@ export function as_signal(v) {
     if (typeof v === 'function') return new Derive(/** @type {() => unknown} */ (v));
     return new Derive(() => v);
 }
+
+/**
+ * What asks for a new value of `signal`: `fn` when given, else the signal's own `set`. Throws,
+ * naming `api`'s `option`, when there is no `fn` and the signal isn't writable.
+ *
+ * @param {Signal} signal
+ * @param {((v: any) => unknown) | undefined} fn
+ * @param {string} api `'w.toggle'`
+ * @param {string} option `'on_toggle'`
+ * @returns {(v: any) => unknown}
+ */
+export function setter(signal, fn, api, option) {
+    if (fn) return fn;
+    // Writable signals (a State, a service's writable field) have `set`; a Derive hasn't.
+    const { set } = /** @type {{ set?: (v: unknown) => unknown }} */ (signal);
+    if (!set) throw new Error(`${api}: give ${option}, or a writable signal to set`);
+    return (v) => set.call(signal, v);
+}
+
+/**
+ * `set`, skipping null and the value `signal` already has.
+ *
+ * @param {Signal} signal
+ * @param {(v: any) => unknown} set
+ * @returns {(v: unknown) => unknown}
+ */
+export function changing(signal, set) {
+    return (v) => (v !== null && v !== signal.peek() ? set(v) : undefined);
+}

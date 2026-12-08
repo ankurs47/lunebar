@@ -6,10 +6,10 @@ import { builtin } from '../builtins/builtin.js';
 import { handler, is_command, list_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { Signal } from '../signal.js';
-import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { column, row } from './box.js';
 import { button } from './button.js';
+import { run_command } from './common.js';
 import { each } from './each.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label } from './label.js';
@@ -58,8 +58,8 @@ export const actions = builtin({
 export function activator(mount) {
     const owner = mount.dropdown?.anchor_owner ?? mount.owner;
     return (/** @type {Action} */ item) => {
-        if (is_command(item.run)) spawn(item.run);
-        else call(owner, `w.actions '${item.label}'`, item.run);
+        if (is_command(item.run)) return run_command(item.run, mount);
+        call(owner, `w.actions '${item.label}'`, item.run);
         mount.dropdown?.close();
     };
 }

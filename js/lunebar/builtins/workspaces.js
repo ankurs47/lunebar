@@ -9,6 +9,7 @@ import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
+import { scroll_sign } from '../widgets/common.js';
 import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
@@ -103,6 +104,6 @@ function workspace_button(ws, format, apps, windows) {
 export function step(list, dir) {
     const active = list.findIndex((ws) => ws.active.peek());
     if (active < 0) return;
-    const next = list[active + (dir === 'down' || dir === 'right' ? 1 : -1)];
+    const next = list[active + scroll_sign(dir, true)];
     next?.focus();
 }

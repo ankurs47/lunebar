@@ -43,13 +43,7 @@ export const progress = define({
         };
         place_marks();
         // GTK clamps the value to the range when it's set, so it's set again after the range.
-        bind_prop(bp, 'min', mount, (v) => {
-            bounds.set_min(v);
-            place_marks();
-            show();
-        });
-        bind_prop(bp, 'max', mount, (v) => {
-            bounds.set_max(v);
+        bounds.bind(bp, mount, () => {
             place_marks();
             show();
         });
