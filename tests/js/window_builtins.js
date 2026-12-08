@@ -57,46 +57,19 @@ host.fake_apps([
     { id: 'foot', name: 'Foot', actions: [{ id: 'new', name: 'New window' }] },
 ]);
 const { state, svc, w } = await import('lunebar');
-const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
 const { focus_next, group_windows } = await import('lunebar:/lunebar/builtins/taskbar.js');
 const { app_entry, app_menu } = await import('lunebar:/lunebar/builtins/app_menu.js');
 const { escape_markup } = await import('lunebar:/lunebar/builtins/windows.js');
 const { fields } = await import('lunebar:/lunebar/widgets/fields.js');
-const { build, Mount } = await import('lunebar:/lunebar/widgets/mount.js');
-const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 const { Derive } = await import('lunebar:/lunebar/signal.js');
+const { all_texts: texts, has, on_bar, opened, with_class } = await import('./tree.js');
 
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
-
-const output = { connector: 'DP-1', make: '', model: '', description: '' };
-
-/**
- * The bar's centre section's first widget, as a tree, re-read on each call.
- *
- * @param {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} widget
- */
-function on_bar(widget) {
-    const [spec] = bar_specs({ main: { center: [widget] } });
-    const { widget: content } = build_content(spec, output);
-    return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
-}
-
-/** The text of every non-empty label under `t`, in order. @param {Tree} t @returns {string[]} */
-const texts = (t) => [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)];
+/** @typedef {import('./tree.js').Tree} Tree */
 
 /** Every node under `t` (and `t`) of GTK type `type`. @param {Tree} t @param {string} type @returns {Tree[]} */
 const all = (t, type) => [
     ...(t.type === type ? [t] : []),
     ...t.children.flatMap((c) => all(c, type)),
-];
-
-/** @param {Tree} t @param {string} c */
-const has = (t, c) => t.classes.includes(c);
-
-/** Every node under `t` with class `c`. @param {Tree} t @param {string} c @returns {Tree[]} */
-const with_class = (t, c) => [
-    ...(has(t, c) ? [t] : []),
-    ...t.children.flatMap((x) => with_class(x, c)),
 ];
 
 test('focused window: its icon and title, its states as classes, hidden with none', async () => {
@@ -184,12 +157,11 @@ test('a click focuses the app, then its next window, wrapping round', async () =
  * @param {{ closed: number }} dd
  */
 function menu(dd) {
-    const owner = new Owner(current_owner());
     const app = new Derive(() => group_windows(svc.compositor.windows.get(), true)[0]);
     const here = new Derive(() => '1');
     const shared = { compositor: svc.compositor, here, can_move: true };
     const handle = /** @type {any} */ ({ close: () => dd.closed++ });
-    const view = owner.run(() => {
+    return opened(() => {
         const f = fields(app);
         return app_menu(
             f,
@@ -197,9 +169,7 @@ function menu(dd) {
             shared,
             handle,
         );
-    });
-    const widget = build(view, new Mount({ output, bar: 'main', owner }));
-    return () => /** @type {Tree} */ (host.inspect(widget.id));
+    }).tree;
 }
 
 test('app menu: name, count, windows with workspaces, actions and close all', async () => {

@@ -32,49 +32,15 @@ const send = (changes = {}) => host.fake_audio({ ...BASE, ...changes });
 
 send();
 const { state, w } = await import('lunebar');
-const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
 const { mixer } = await import('lunebar:/lunebar/builtins/mixer.js');
-const { build, Mount } = await import('lunebar:/lunebar/widgets/mount.js');
-const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
-
-const output = { connector: 'DP-1', make: '', model: '', description: '' };
+const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 /**
- * The bar's centre section's first widget, as a tree, re-read on each call.
- *
- * @param {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} widget
- */
-function on_bar(widget) {
-    const [spec] = bar_specs({ main: { center: [widget] } });
-    const { widget: content } = build_content(spec, output);
-    return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
-}
-
-/**
- * The mixer, built on its own as its dropdown builds it.
+ * The mixer, built on its own as its dropdown builds it; its tree, re-read on each call.
  *
  * @param {import('lunebar:/lunebar/builtins/mixer.js').MixerOptions} [options]
  */
-function opened(options) {
-    const owner = new Owner(current_owner());
-    const content = owner.run(() => mixer(options));
-    const widget = build(content, new Mount({ output, bar: 'main', owner }));
-    return () => /** @type {Tree} */ (host.inspect(widget.id));
-}
-
-/** The text of every shown, non-empty label under `t`. @param {Tree} t @returns {string[]} */
-const texts = (t) => (t.visible ? [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)] : []);
-
-/** @param {Tree} t @param {string} c */
-const has = (t, c) => t.classes.includes(c);
-
-/** Every node under `t` with class `c`. @param {Tree} t @param {string} c @returns {Tree[]} */
-const with_class = (t, c) => [
-    ...(has(t, c) ? [t] : []),
-    ...t.children.flatMap((x) => with_class(x, c)),
-];
+const mixer_tree = (options) => opened(() => mixer(options)).tree;
 
 // First: the bars the later tests build keep reading the streams.
 test('mic: false never runs the streams feed; the open mixer does, until it closes', async () => {
@@ -84,10 +50,9 @@ test('mic: false never runs the streams feed; the open mixer does, until it clos
     on_bar(w.volume({ mic: false, name: 'e' }));
     await settle();
     assert_eq(host.audio_following(), { devices: true, streams: false });
-    const owner = new Owner(current_owner());
-    build(owner.run(mixer), new Mount({ output, bar: 'main', owner }));
+    const open = opened(() => mixer());
     assert_eq(host.audio_following().streams, true);
-    owner.dispose();
+    open.dispose();
     await settle();
     assert_eq(host.audio_following().streams, false);
 });
@@ -129,7 +94,7 @@ test('hidden while the audio server does not answer', async () => {
 test('the mixer: the output, and in its details the ports, input, and the apps', async () => {
     send();
     await settle();
-    const view = opened();
+    const view = mixer_tree();
     const shown = texts(view());
     for (const t of ['SPEAKERS', 'Play on', 'Speaker', 'Headphones', 'Input', 'Firefox', 'Song']) {
         assert_eq(shown.includes(t), true, `'${t}' in ${JSON.stringify(shown)}`);
@@ -145,7 +110,7 @@ test('the mixer: the output, and in its details the ports, input, and the apps',
 test('the output row shows the short name, the details the full one', async () => {
     send({ sinks: [dev('speakers', 40, { short_name: 'Desk', ports: PORTS })] });
     await settle();
-    const view = opened();
+    const view = mixer_tree();
     const [output] = with_class(view(), 'output');
     assert_eq(texts(output).includes('Desk'), true);
     assert_eq(texts(output).includes('SPEAKERS'), false);
@@ -175,7 +140,7 @@ test('a custom source without short names shows the device name', () => {
         mic_muted: state(false),
         streams: state([]),
     };
-    const [row] = with_class(opened({ source })(), 'output');
+    const [row] = with_class(mixer_tree({ source })(), 'output');
     assert_eq(texts(row).includes('Custom out'), true);
 });
 

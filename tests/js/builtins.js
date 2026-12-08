@@ -27,29 +27,12 @@ const { has_seconds } = await import('lunebar:/lunebar/builtins/clock.js');
 const { step } = await import('lunebar:/lunebar/builtins/workspaces.js');
 const { builtin } = await import('lunebar:/lunebar/builtins/builtin.js');
 
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+const { all_texts: texts, has, on_bar: build, output } = await import('./tree.js');
 
-const output = { connector: 'DP-1', make: '', model: '', description: '' };
-
-/**
- * The bar's centre section's first widget, as a tree, re-read on each call.
- *
- * @param {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} widget
- */
-function build(widget) {
-    const [spec] = bar_specs({ main: { center: [widget] } });
-    const { widget: content } = build_content(spec, output);
-    return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
-}
-
-/** The text of every label under `t`, in order. @param {Tree} t @returns {string[]} */
-const texts = (t) => (t.text !== null ? [t.text] : t.children.flatMap(texts));
+/** @typedef {import('./tree.js').Tree} Tree */
 
 /** The buttons of a workspaces widget. @param {Tree} t */
 const buttons = (t) => t.children.filter((c) => c.type === 'GtkButton');
-
-/** @param {Tree} t @param {string} c */
-const has = (t, c) => t.classes.includes(c);
 
 test('the clock shows the time in its format, with its type and name as classes', () => {
     const clock = build(w.clock({ format: 'year %Y', timezone: 'UTC' }))();
