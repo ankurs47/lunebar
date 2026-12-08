@@ -18,7 +18,7 @@ use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
 use super::{Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
-use crate::dbus::NameWatch;
+use crate::dbus::{NameOwner, NameWatch};
 use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
@@ -27,7 +27,7 @@ pub struct Sni {
     connection: RefCell<Option<gio::DBusConnection>>,
     folder: PathBuf,
     watcher: RefCell<Option<Rc<Watcher>>>,
-    host_name: RefCell<Option<(String, gio::OwnerId)>>,
+    host_name: RefCell<Option<(String, NameOwner)>>,
     watcher_watch: RefCell<Option<NameWatch>>,
     signals: RefCell<Option<gio::SignalSubscription>>,
     /// In order of registration.
@@ -100,14 +100,8 @@ impl Sni {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!("org.kde.StatusNotifierHost-{}-{n}", std::process::id());
-        let id = gio::bus_own_name_on_connection(
-            connection,
-            &name,
-            gio::BusNameOwnerFlags::NONE,
-            |_, _| {},
-            |_, _| {},
-        );
-        self.host_name.replace(Some((name, id)));
+        let owner = NameOwner::new(connection, &name, |_| {});
+        self.host_name.replace(Some((name, owner)));
     }
 
     fn follow_watcher_signals(&self, connection: &gio::DBusConnection) {
@@ -323,13 +317,5 @@ impl Sni {
             name: proxy.name.clone(),
             path: proxy.menu_path()?,
         })
-    }
-}
-
-impl Drop for Sni {
-    fn drop(&mut self) {
-        if let Some((_, id)) = self.host_name.take() {
-            gio::bus_unown_name(id);
-        }
     }
 }

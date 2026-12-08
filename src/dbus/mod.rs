@@ -6,8 +6,10 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 pub mod introspection;
+mod name_owner;
 mod name_watch;
 
+pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 
 /// How long a call waits for its answer.

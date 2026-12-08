@@ -1,12 +1,14 @@
 // A private D-Bus bus and a service on it, for tests: Rust tests and `lunebar --test` (whose
 // `bar.dbus` it stands behind; bridge/testing.rs). Compiled always, as the test runner is part of
 // the binary.
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
+
+use crate::dbus::NameOwner;
 
 pub const NAME: &str = "org.lunebar.Test";
 pub const PATH: &str = "/org/lunebar/Test";
@@ -79,7 +81,7 @@ impl Drop for PrivateBus {
 pub struct FakeService {
     connection: gio::DBusConnection,
     registrations: Vec<gio::RegistrationId>,
-    name: Cell<Option<gio::OwnerId>>,
+    name: RefCell<Option<NameOwner>>,
     count: Rc<Cell<u32>>,
 }
 
@@ -98,24 +100,14 @@ impl FakeService {
                 .method_call(managed_objects(count.clone()))
                 .build()?,
         ];
-        Ok(Self { connection: connection.clone(), registrations, name: Cell::default(), count })
+        Ok(Self { connection: connection.clone(), registrations, name: RefCell::default(), count })
     }
 
     /// Takes `NAME`, or gives it up.
     pub fn own_name(&self, owned: bool) {
-        if let Some(id) = self.name.take() {
-            gio::bus_unown_name(id);
-        }
+        self.name.take();
         if owned {
-            let flags = gio::BusNameOwnerFlags::NONE;
-            let id = gio::bus_own_name_on_connection(
-                &self.connection,
-                NAME,
-                flags,
-                |_, _| {},
-                |_, _| {},
-            );
-            self.name.set(Some(id));
+            self.name.replace(Some(NameOwner::new(&self.connection, NAME, |_| {})));
         }
     }
 

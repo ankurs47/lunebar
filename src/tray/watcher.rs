@@ -10,7 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::registry::{self, Registry};
-use crate::dbus::NameWatch;
+use crate::dbus::{NameOwner, NameWatch};
 
 pub const NAME: &str = "org.kde.StatusNotifierWatcher";
 pub const PATH: &str = "/StatusNotifierWatcher";
@@ -36,7 +36,7 @@ pub struct Watcher {
     hosts: RefCell<Vec<String>>,
     /// A watch per bus name an item or host lives on.
     watches: RefCell<HashMap<String, NameWatch>>,
-    owner: RefCell<Option<gio::OwnerId>>,
+    owner: RefCell<Option<NameOwner>>,
     object: RefCell<Option<gio::RegistrationId>>,
     weak: Weak<Watcher>,
 }
@@ -82,24 +82,16 @@ impl Watcher {
     }
 
     fn own_name(&self) {
-        let (acquired, lost) = (self.weak.clone(), self.weak.clone());
-        let id = gio::bus_own_name_on_connection(
-            &self.connection,
-            NAME,
-            gio::BusNameOwnerFlags::NONE,
-            move |_, _| {
-                if acquired.upgrade().is_some() {
-                    log::debug!(target: "tray", "running the StatusNotifierWatcher");
-                }
-            },
-            // Lost, or never had: another watcher runs. Its registrations are its own.
-            move |_, _| {
-                if let Some(w) = lost.upgrade() {
-                    w.forget_all();
-                }
-            },
-        );
-        self.owner.replace(Some(id));
+        let weak = self.weak.clone();
+        let owner = NameOwner::new(&self.connection, NAME, move |held| {
+            let Some(w) = weak.upgrade() else { return };
+            match held {
+                true => log::debug!(target: "tray", "running the StatusNotifierWatcher"),
+                // Lost, or never had: another watcher runs. Its registrations are its own.
+                false => w.forget_all(),
+            }
+        });
+        self.owner.replace(Some(owner));
     }
 
     fn called(
@@ -192,9 +184,8 @@ impl Watcher {
 impl Drop for Watcher {
     fn drop(&mut self) {
         self.forget_all();
-        if let Some(id) = self.owner.take() {
-            gio::bus_unown_name(id);
-        }
+        // Gives up the name before the object it points to goes.
+        self.owner.take();
         if let Some(id) = self.object.take() {
             let _ = self.connection.unregister_object(id);
         }
