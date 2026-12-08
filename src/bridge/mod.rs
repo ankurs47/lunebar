@@ -32,6 +32,7 @@ use crate::engine::{
 };
 use crate::host::buses::Buses;
 use crate::host::http::Http;
+use crate::host::keyring::Keyring;
 use crate::services::Services;
 pub use containers::unparent;
 pub use handles::{Handle, Handles};
@@ -53,6 +54,8 @@ pub struct Options {
     pub services: Rc<Services>,
     /// The process's HTTP session, whose cache and holds outlive runtimes.
     pub http: Rc<Http>,
+    /// Where `bar.secret` looks before the secrets folder; none for tests and `lunebar check`.
+    pub keyring: Option<Rc<dyn Keyring>>,
 }
 
 pub struct Bridge {

@@ -258,9 +258,13 @@ const devices = bar.dbus.system.objects('org.bluez', '/', {
 
 ## Secrets
 
-`await bar.secret(name)` reads the keyring (`{ application: 'lunebar', name }`), then
-`~/.config/lunebar/secrets/<name>` (must not be readable by others). Never logged.
-`lunebar secret set <name>` stores one from stdin.
+`await bar.secret(name)` reads the keyring (`{ application: 'lunebar', name }`), then the config
+folder's `secrets/<name>`, without its last line break; a file group or others can access is
+refused. A name is one path component. Never logged, and never in an error. The keyring lookup
+waits up to 2 minutes, for an unlock prompt; a keyring that fails or isn't running falls through
+to the file. `lunebar secret set <name>` stores one from stdin, `clear` removes it; items stored
+with `secret-tool store application lunebar name <name>` work too. `lunebar --test` and
+`lunebar check` read only files.
 
 ## Services in JS
 

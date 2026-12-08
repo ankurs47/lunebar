@@ -20,6 +20,11 @@ pub enum Command {
         request: Request,
         json: bool,
     },
+    /// `lunebar secret set|clear <name>`: a keyring secret for `bar.secret`.
+    Secret {
+        action: SecretAction,
+        name: String,
+    },
     /// Hidden: runs a JS test module (tests/js/) in the real binary, with no bars.
     Test {
         file: PathBuf,
@@ -33,6 +38,7 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, clap::E
     Ok(match (cli.command, cli.test) {
         (Some(Sub::Check { dir }), _) => Command::Check { dir },
         (Some(Sub::Msg { json, command }), _) => Command::Msg { request: command.request(), json },
+        (Some(Sub::Secret { action, name }), _) => Command::Secret { action, name },
         (None, Some(file)) => Command::Test { file },
         (None, None) => {
             Command::Run { config: cli.config, replace: cli.replace, log_level: cli.log_level }
@@ -71,6 +77,20 @@ enum Sub {
         #[command(subcommand)]
         command: Msg,
     },
+    /// Stores or removes a keyring secret for bar.secret
+    Secret {
+        action: SecretAction,
+        /// The secret's name, as bar.secret takes it
+        name: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, clap::ValueEnum)]
+pub enum SecretAction {
+    /// Stores the secret read from stdin
+    Set,
+    /// Removes the secret
+    Clear,
 }
 
 /// The `msg` commands; each becomes a request named after it (ipc.md, "Socket and protocol").
@@ -226,5 +246,19 @@ mod tests {
         assert_eq!(error("msg frobnicate"), ErrorKind::InvalidSubcommand);
         assert_eq!(error("msg info --loud"), ErrorKind::UnknownArgument);
         assert_eq!(error("msg quit now"), ErrorKind::UnknownArgument);
+    }
+
+    #[test]
+    fn secrets_are_set_or_cleared_by_name() {
+        assert_eq!(
+            parse("secret set gh_token").unwrap(),
+            Command::Secret { action: SecretAction::Set, name: "gh_token".into() }
+        );
+        assert_eq!(
+            parse("secret clear gh_token").unwrap(),
+            Command::Secret { action: SecretAction::Clear, name: "gh_token".into() }
+        );
+        assert_eq!(error("secret get gh_token"), ErrorKind::InvalidValue);
+        assert_eq!(error("secret set"), ErrorKind::MissingRequiredArgument);
     }
 }

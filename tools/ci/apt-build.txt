@@ -11,3 +11,5 @@ libpulse-dev
 dbus-daemon
 # bar.http and bar.ws: libsoup 3.
 libsoup-3.0-dev
+# bar.secret: libsecret.
+libsecret-1-dev

@@ -1,6 +1,7 @@
 // The command line (ipc.md, "Commands"): runs the bar, checks a config, or sends `lunebar msg`.
-// `init` and `secret` come with #59 and #94.
+// `init` comes with #59.
 use std::cell::Cell;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -8,10 +9,11 @@ use std::rc::Rc;
 use gtk::glib;
 use lunebar::app::Settings;
 use lunebar::bridge::{Bridge, Options};
-use lunebar::cli::{self, Command};
+use lunebar::cli::{self, Command, SecretAction};
 use lunebar::compositor::Compositor;
 use lunebar::host::http::Http;
 use lunebar::host::streams::USER_GTK_THEME;
+use lunebar::host::{keyring, secrets};
 use lunebar::ipc::{Paths, Request, client};
 use lunebar::log::Filter;
 use lunebar::services::Services;
@@ -25,6 +27,7 @@ fn main() -> ExitCode {
     let command = cli::parse(std::env::args()).unwrap_or_else(|e| e.exit());
     match command {
         Command::Msg { request, json } => send(&request, json),
+        Command::Secret { action, name } => exit_code(secret(action, &name)),
         Command::Run { config, replace, log_level } => run(config, replace, log_level),
         Command::Check { dir } => {
             install_default_log();
@@ -118,6 +121,40 @@ fn send(request: &Request, json: bool) -> ExitCode {
     }
 }
 
+// `lunebar secret set|clear <name>`: 0 when the keyring did it, 1 otherwise. `set` reads the
+// secret from stdin, without its last line break.
+fn secret(action: SecretAction, name: &str) -> i32 {
+    if let Err(e) = secrets::check_name(name) {
+        eprintln!("lunebar: {}", e.message);
+        return USAGE.into();
+    }
+    let done = match action {
+        SecretAction::Set => match read_secret() {
+            Ok(secret) => keyring::store(name, &secret).map_err(|e| e.to_string()),
+            Err(e) => Err(e),
+        },
+        SecretAction::Clear => keyring::clear(name).map_err(|e| e.to_string()),
+    };
+    match done {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("lunebar: secret {name}: {e}");
+            1
+        }
+    }
+}
+
+fn read_secret() -> Result<String, String> {
+    let mut text = String::new();
+    std::io::stdin().read_to_string(&mut text).map_err(|e| format!("reading stdin: {e}"))?;
+    let end = text.trim_end_matches(['\n', '\r']).len();
+    text.truncate(end);
+    if text.is_empty() {
+        return Err("nothing on stdin".into());
+    }
+    Ok(text)
+}
+
 // Points the processes the bar starts at its socket (ipc.md, "Socket and protocol").
 #[expect(unsafe_code, reason = "changing the environment; see SAFETY")]
 fn set_socket_env(socket: &Path) {
@@ -183,6 +220,8 @@ fn run_module(config_dir: PathBuf, test_file: Option<PathBuf>, entry: &str) -> i
         services: Services::new(Compositor::new("generic", |_| None)),
         // No cache: a test's requests stay its own.
         http: Http::new(None),
+        // No keyring: a test's secrets come from files, and the user's keyring stays out of it.
+        keyring: None,
     };
     let bridge = match Bridge::start(options) {
         Ok(bridge) => bridge,
