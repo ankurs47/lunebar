@@ -8,24 +8,23 @@ use std::rc::Rc;
 use super::backed::Backed;
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
-use super::{AsyncResult, Service};
+use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::tray::{Backend, Item, MenuEntry, Request, Snapshot};
 
 static TABLE: Table = Table {
+    name: "tray",
     fields: &[Field::new("available", Kind::Value), Field::new("items", Kind::List)],
-    methods: &[],
     item_methods: &[
         ItemMethod { list: "items", name: "secondary_activate", method: "secondary_activate_item" },
         ItemMethod { list: "items", name: "scroll", method: "scroll_item" },
         ItemMethod { list: "items", name: "click_menu", method: "click_menu" },
     ],
-    item_writes: &[],
-    async_methods: &[],
     async_item_methods: &[
         ItemMethod { list: "items", name: "activate", method: "activate_item" },
         ItemMethod { list: "items", name: "menu", method: "menu_of" },
     ],
+    ..Table::NONE
 };
 
 pub struct TrayService {
@@ -63,7 +62,7 @@ impl Service for TrayService {
     fn call_async(&self, method: &str, args: &[Value]) -> AsyncResult {
         let id = match item_id(method, args) {
             Ok(id) => id,
-            Err(e) => return Box::pin(std::future::ready(Err(e))),
+            Err(e) => return failed(e),
         };
         match method {
             "activate_item" => {
@@ -81,8 +80,7 @@ impl Service for TrayService {
                     Some(v) => v.as_i64().and_then(|p| i32::try_from(p).ok()),
                 };
                 let Some(parent) = parent else {
-                    let error = HostError::invalid("tray: menu: an entry's id, or nothing");
-                    return Box::pin(std::future::ready(Err(error)));
+                    return failed(HostError::invalid("tray: menu: an entry's id, or nothing"));
                 };
                 let outcome = self.backed.backend().menu(&id, parent);
                 Box::pin(async move {
@@ -91,9 +89,7 @@ impl Service for TrayService {
                     Ok(Value::Array(entries.iter().map(entry).collect()))
                 })
             }
-            _ => Box::pin(std::future::ready(Err(HostError::invalid(format!(
-                "tray: no method '{method}'"
-            ))))),
+            _ => failed(HostError::invalid(format!("tray: no method '{method}'"))),
         }
     }
 }
@@ -128,10 +124,7 @@ fn request(method: &str, args: &[Value]) -> Result<Request, HostError> {
 }
 
 fn item_id(method: &str, args: &[Value]) -> Result<String, HostError> {
-    args.first()
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| HostError::invalid(format!("tray: {}: an item's id first", action(method))))
+    id_arg("tray", action(method), args, 0).map(str::to_owned)
 }
 
 // What a message names the method as.

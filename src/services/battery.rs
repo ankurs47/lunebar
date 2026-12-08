@@ -9,9 +9,10 @@ use super::feeds::Feeds;
 use super::published::Published;
 use super::table::{Field, Kind, Table};
 use crate::battery::{Backend, Device, Snapshot};
-use crate::engine::{HostError, Value};
+use crate::engine::Value;
 
 static TABLE: Table = Table {
+    name: "battery",
     fields: &[
         Field::new("available", Kind::Value).feed("battery"),
         Field::new("percent", Kind::Value).feed("battery"),
@@ -22,11 +23,7 @@ static TABLE: Table = Table {
         Field::new("rate", Kind::Value).feed("battery"),
         Field::new("devices", Kind::List).feed("battery"),
     ],
-    methods: &[],
-    item_methods: &[],
-    item_writes: &[],
-    async_methods: &[],
-    async_item_methods: &[],
+    ..Table::NONE
 };
 
 pub struct BatteryService {
@@ -48,10 +45,6 @@ impl BatteryService {
 impl Service for BatteryService {
     fn published(&self) -> &Rc<Published> {
         self.backed.published()
-    }
-
-    fn call(&self, method: &str, _: &[Value]) -> Result<Value, HostError> {
-        Err(HostError::invalid(format!("battery: no method '{method}'")))
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
@@ -175,6 +168,13 @@ mod tests {
         assert_eq!(ids(&values).len(), 3);
         fake.set(Snapshot::default());
         assert!(ids(&service.backed.published().values()).is_empty(), "UPower gone");
+    }
+
+    #[test]
+    fn an_unknown_method_names_the_service() {
+        let (service, _) = faked();
+        let e = service.call("charge", &[]).expect_err("no such method");
+        assert_eq!(e.message, "battery: no method 'charge'");
     }
 
     #[test]

@@ -6,6 +6,7 @@ pub mod fake;
 mod profiles;
 
 pub use daemons::Daemons;
+pub use profiles::KNOWN_PROFILES;
 
 use crate::source::Source;
 

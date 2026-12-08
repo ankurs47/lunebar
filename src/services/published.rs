@@ -112,17 +112,14 @@ mod tests {
     use crate::services::table::Field;
 
     static TABLE: Table = Table {
+        name: "test",
         fields: &[
             Field::new("name", Kind::Constant),
             Field::new("level", Kind::Value),
             Field::new("items", Kind::List),
             Field::new("current", Kind::Item("items")),
         ],
-        methods: &[],
-        item_methods: &[],
-        item_writes: &[],
-        async_methods: &[],
-        async_item_methods: &[],
+        ..Table::NONE
     };
 
     fn values(name: &str, level: i64, items: &[&str], current: Value) -> Vec<Value> {

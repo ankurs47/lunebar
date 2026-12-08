@@ -10,11 +10,12 @@ use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::{Done, Setter};
 use super::table::{Field, ItemMethod, Kind, Table};
-use super::{AsyncResult, Service};
+use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::network::{Backend, Follow, Link, Network, Profile, Request, Snapshot};
 
 static TABLE: Table = Table {
+    name: "network",
     fields: &[
         Field::new("available", Kind::Value),
         Field::new("state", Kind::Value).feed("state"),
@@ -28,9 +29,6 @@ static TABLE: Table = Table {
         Field::new("rx_rate", Kind::Value).feed("rates"),
         Field::new("tx_rate", Kind::Value).feed("rates"),
     ],
-    methods: &[],
-    item_methods: &[],
-    item_writes: &[],
     async_methods: &["scan"],
     async_item_methods: &[
         ItemMethod { list: "networks", name: "join", method: "join_network" },
@@ -38,6 +36,7 @@ static TABLE: Table = Table {
         ItemMethod { list: "connections", name: "activate", method: "activate_profile" },
         ItemMethod { list: "connections", name: "deactivate", method: "deactivate_profile" },
     ],
+    ..Table::NONE
 };
 
 pub struct NetworkService {
@@ -60,11 +59,7 @@ impl NetworkService {
 
     // The request an async method makes, and the feed whose confirmation it needs.
     fn request(method: &str, args: &[Value]) -> Result<(Request, &'static str), HostError> {
-        let id = |i: usize| -> Result<String, HostError> {
-            args.get(i).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| {
-                HostError::invalid(format!("network: {method}: argument {} must be an id", i + 1))
-            })
-        };
+        let id = |i| id_arg("network", method, args, i).map(str::to_owned);
         Ok(match method {
             "scan" => (Request::Scan, "networks"),
             "join_network" => {
@@ -85,14 +80,10 @@ impl Service for NetworkService {
         self.backed.published()
     }
 
-    fn call(&self, method: &str, _: &[Value]) -> Result<Value, HostError> {
-        Err(HostError::invalid(format!("network: no method '{method}'")))
-    }
-
     fn call_async(&self, method: &str, args: &[Value]) -> AsyncResult {
         let (request, feed) = match Self::request(method, args) {
             Ok(r) => r,
-            Err(e) => return Box::pin(std::future::ready(Err(e))),
+            Err(e) => return failed(e),
         };
         // Held for the call's whole life (a join waits up to a minute), then the feed lingers as
         // after any reader; a cancelled call drops it with the future.

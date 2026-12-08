@@ -2,7 +2,8 @@
 // profile fields: the profiles ordered from saver to performance, and no degradation as `None`.
 use crate::dbus::{Properties, Props};
 
-const ORDER: [&str; 3] = ["power-saver", "balanced", "performance"];
+/// The profiles power-profiles-daemon knows, from saver to performance.
+pub const KNOWN_PROFILES: [&str; 3] = ["power-saver", "balanced", "performance"];
 
 /// The profile, the profiles offered and the degradation; neutral while the properties aren't
 /// known (the daemon isn't running).
@@ -16,7 +17,8 @@ pub fn read(p: impl Properties) -> (Option<String>, Vec<String>, Option<String>)
 
 // Known profiles from saver to performance, any others after them in the daemon's order.
 fn ordered(names: impl Iterator<Item = String>) -> Vec<String> {
-    let rank = |n: &String| ORDER.iter().position(|o| o == n).unwrap_or(ORDER.len());
+    let known = KNOWN_PROFILES;
+    let rank = |n: &String| known.iter().position(|o| o == n).unwrap_or(known.len());
     let mut list: Vec<String> = names.collect();
     list.sort_by_key(rank);
     list

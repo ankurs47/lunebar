@@ -3,15 +3,16 @@
 // backends that report them.
 use std::rc::Rc;
 
-use super::Service;
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
+use super::{Service, id_arg};
 use crate::compositor::Compositor;
 use crate::compositor::command::Command;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{HostError, Value};
 
 static TABLE: Table = Table {
+    name: "compositor",
     fields: &[
         Field::new("available", Kind::Constant),
         Field::new("name", Kind::Constant),
@@ -37,9 +38,7 @@ static TABLE: Table = Table {
         ItemMethod { list: "windows", name: "close", method: "close_window" },
         ItemMethod { list: "windows", name: "move_to", method: "move_window" },
     ],
-    item_writes: &[],
-    async_methods: &[],
-    async_item_methods: &[],
+    ..Table::NONE
 };
 
 pub struct CompositorService {
@@ -123,11 +122,7 @@ fn window(w: &Window) -> Value {
 
 // The command a method call names; ids are strings, as the lists give them.
 fn command(method: &str, args: &[Value]) -> Result<Command, HostError> {
-    let string = |i: usize| {
-        args.get(i).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| {
-            HostError::invalid(format!("compositor: {method}: argument {} must be an id", i + 1))
-        })
-    };
+    let string = |i| id_arg("compositor", method, args, i).map(str::to_owned);
     Ok(match method {
         "focus_workspace" => Command::FocusWorkspace(string(0)?),
         "focus_window" => Command::FocusWindow(string(0)?),

@@ -90,12 +90,9 @@ mod tests {
     use crate::services::table::{Field, Kind};
 
     static TABLE: Table = Table {
+        name: "test",
         fields: &[Field::new("on_battery", Kind::Value).feed("battery")],
-        methods: &[],
-        item_methods: &[],
-        item_writes: &[],
-        async_methods: &[],
-        async_item_methods: &[],
+        ..Table::NONE
     };
 
     fn backed(fake: &Rc<Fake>) -> Rc<Backed<Fake>> {

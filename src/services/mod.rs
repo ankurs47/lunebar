@@ -45,13 +45,16 @@ pub trait Service {
     fn published(&self) -> &Rc<Published>;
 
     /// Runs the method `method` of the table (or an item method's target) with `args`.
-    fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError>;
+    fn call(&self, method: &str, _: &[Value]) -> Result<Value, HostError> {
+        let name = self.published().table().name;
+        Err(HostError::invalid(format!("{name}: no method '{method}'")))
+    }
 
     /// Runs one of the table's async methods (or async item methods' targets): its result once
     /// the operation finishes. Errors are `HostError::action_failed`.
     fn call_async(&self, method: &str, _: &[Value]) -> AsyncResult {
-        let error = HostError::invalid(format!("no async method '{method}'"));
-        Box::pin(std::future::ready(Err(error)))
+        let name = self.published().table().name;
+        failed(HostError::invalid(format!("{name}: no async method '{method}'")))
     }
 
     /// Its feeds; none for an always-on service.
@@ -73,6 +76,23 @@ pub trait Service {
     fn set_option(&self, _: &str, _: &Value) -> Result<(), String> {
         Err("not an option".into())
     }
+}
+
+/// An async method's result when it fails before starting.
+pub fn failed(e: HostError) -> AsyncResult {
+    Box::pin(std::future::ready(Err(e)))
+}
+
+/// Argument `i` of `method` of `service`, which must be an id.
+pub fn id_arg<'a>(
+    service: &str,
+    method: &str,
+    args: &'a [Value],
+    i: usize,
+) -> Result<&'a str, HostError> {
+    args.get(i).and_then(Value::as_str).ok_or_else(|| {
+        HostError::invalid(format!("{service}: {method}: argument {} must be an id", i + 1))
+    })
 }
 
 /// The process's services, by the name JS reaches them by (`svc.compositor`), and the installed
@@ -157,18 +177,17 @@ impl Services {
         }
     }
 
-    /// The services made so far, by name; the compositor always.
-    fn started(&self) -> Vec<(&'static str, Rc<dyn Service>)> {
-        let mut started: Vec<(&'static str, Rc<dyn Service>)> =
-            vec![("compositor", self.compositor.clone())];
-        let mut add =
-            |name, service: Option<Rc<dyn Service>>| started.extend(service.map(|s| (name, s)));
-        add("audio", self.audio.get().map(|s| s.clone() as Rc<dyn Service>));
-        add("battery", self.battery.get().map(|s| s.clone() as Rc<dyn Service>));
-        add("power", self.power.get().map(|s| s.clone() as Rc<dyn Service>));
-        add("network", self.network.get().map(|s| s.clone() as Rc<dyn Service>));
-        add("tray", self.tray.get().map(|s| s.clone() as Rc<dyn Service>));
-        started
+    /// The services made so far; the compositor always.
+    fn started(&self) -> Vec<Rc<dyn Service>> {
+        let compositor: Rc<dyn Service> = self.compositor.clone();
+        let others: [Option<Rc<dyn Service>>; 5] = [
+            self.audio.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.battery.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.power.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.network.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.tray.get().map(|s| s.clone() as Rc<dyn Service>),
+        ];
+        std::iter::once(compositor).chain(others.into_iter().flatten()).collect()
     }
 
     /// Each started service with its subscribers and its feeds' states, for `lunebar msg services`.
@@ -180,10 +199,10 @@ impl Services {
                 ("readers", (readers as i64).into()),
             ])
         };
-        let service = |(name, service): (&str, Rc<dyn Service>)| {
+        let service = |service: Rc<dyn Service>| {
             let feeds = service.feeds().map(|f| f.describe()).unwrap_or_default();
             Value::object([
-                ("name", name.into()),
+                ("name", service.published().table().name.into()),
                 ("subscribers", (service.published().subscriber_count() as i64).into()),
                 ("feeds", Value::Array(feeds.into_iter().map(feed).collect())),
             ])

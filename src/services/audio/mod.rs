@@ -8,18 +8,19 @@ mod writes;
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::Setter;
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
+use super::{Service, id_arg};
 use crate::audio::{Backend, Follow, Request, Target};
 use crate::engine::{HostError, Value};
 use values::values;
 use writes::{Part, checked, current, expected, stream_target, write_target};
 
 static TABLE: Table = Table {
+    name: "audio",
     fields: &[
         Field::new("available", Kind::Value).feed("devices"),
         Field::new("sinks", Kind::List).feed("devices"),
@@ -35,7 +36,6 @@ static TABLE: Table = Table {
         // `services.audio.max_volume`, for sliders and scrolling.
         Field::new("max_volume", Kind::Value),
     ],
-    methods: &[],
     item_methods: &[
         ItemMethod { list: "sinks", name: "make_default", method: "make_default_sink" },
         ItemMethod { list: "sources", name: "make_default", method: "make_default_source" },
@@ -54,8 +54,7 @@ static TABLE: Table = Table {
         ItemField { list: "recordings", name: "volume" },
         ItemField { list: "recordings", name: "muted" },
     ],
-    async_methods: &[],
-    async_item_methods: &[],
+    ..Table::NONE
 };
 
 const DEFAULT_MAX_VOLUME: f64 = 100.0;
@@ -101,11 +100,7 @@ impl Service for AudioService {
     }
 
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError> {
-        let id = |i: usize| -> Result<&str, HostError> {
-            args.get(i).and_then(Value::as_str).ok_or_else(|| {
-                HostError::invalid(format!("audio: {method}: argument {} must be an id", i + 1))
-            })
-        };
+        let id = |i| id_arg("audio", method, args, i);
         let (request, feed) = match method {
             "make_default_sink" => (Request::MakeDefault(Target::Sink(id(0)?.into())), "devices"),
             "make_default_source" => {

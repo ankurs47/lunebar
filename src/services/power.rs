@@ -10,23 +10,18 @@ use super::published::Published;
 use super::setter::{Done, Setter};
 use super::table::{Field, Kind, Table};
 use crate::engine::{HostError, Value};
-use crate::power::{Backend, Snapshot};
+use crate::power::{Backend, KNOWN_PROFILES, Snapshot};
 
 static TABLE: Table = Table {
+    name: "power",
     fields: &[
         Field::new("available", Kind::Value),
         Field::new("profile", Kind::Value).feed("power").writable(),
         Field::new("profiles", Kind::Value).feed("power"),
         Field::new("degraded", Kind::Value).feed("power"),
     ],
-    methods: &[],
-    item_methods: &[],
-    item_writes: &[],
-    async_methods: &[],
-    async_item_methods: &[],
+    ..Table::NONE
 };
-
-const KNOWN_PROFILES: [&str; 3] = ["power-saver", "balanced", "performance"];
 
 pub struct PowerService {
     backed: Rc<Backed<dyn Backend>>,
@@ -50,10 +45,6 @@ impl PowerService {
 impl Service for PowerService {
     fn published(&self) -> &Rc<Published> {
         self.backed.published()
-    }
-
-    fn call(&self, method: &str, _: &[Value]) -> Result<Value, HostError> {
-        Err(HostError::invalid(format!("power: no method '{method}'")))
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
