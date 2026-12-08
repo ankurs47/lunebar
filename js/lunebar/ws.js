@@ -7,7 +7,7 @@ import { current_owner } from './owner.js';
 import { report } from './report.js';
 import { HostStream, Session } from './streams.js';
 import { AbortError, call } from './task.js';
-import { seconds } from './time.js';
+import { seconds, within } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
 
@@ -181,19 +181,9 @@ class Connection extends Session {
         } catch (e) {
             return Promise.reject(e);
         }
-        /** @type {ReturnType<typeof setTimeout> | undefined} */
-        let timer;
-        const reply = new Promise((resolve, reject) => {
-            this.pending.set(id, { resolve, reject });
-            timer = setTimeout(() => {
-                if (this.pending.delete(id))
-                    reject(new Error(`ws ${this.url}: no reply in ${limit} s`));
-            }, limit * 1000);
-        });
-        return abortable(() => reply).finally(() => {
-            clearTimeout(timer);
-            this.pending.delete(id);
-        });
+        const reply = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+        const late = new Error(`ws ${this.url}: no reply in ${limit} s`);
+        return abortable(() => within(reply, limit, late)).finally(() => this.pending.delete(id));
     }
 
     /**

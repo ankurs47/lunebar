@@ -13,7 +13,7 @@ import { Cell, untracked } from './signal.js';
 
 /** @typedef {import('./signal.js').Signal} Signal */
 import { call } from './task.js';
-import { seconds } from './time.js';
+import { seconds, within } from './time.js';
 import { effect as alien_effect, getActiveSub } from './vendor/alien-signals/index.mjs';
 
 // How long `ready()` waits for a stopped source's first value (api.md).
@@ -144,24 +144,20 @@ export class Source extends Cell {
     /** Resolves with a fresh value: at once while running with one, else after starting. */
     ready() {
         if (this.running && this.fresh) return Promise.resolve(this.value);
-        return new Promise((resolve, reject) => {
-            const release = this.readers.add();
-            if (this.fresh) {
-                release();
-                resolve(this.value);
-                return;
-            }
-            const done = () => {
-                clearTimeout(timer);
-                release();
-                resolve(this.value);
-            };
-            const timer = setTimeout(() => {
-                this.waiters.delete(done);
-                release();
-                reject(new Error(`no value within ${READY_TIMEOUT_S} s`));
-            }, READY_TIMEOUT_S * 1000);
+        const release = this.readers.add();
+        if (this.fresh) {
+            release();
+            return Promise.resolve(this.value);
+        }
+        let done = () => {};
+        const set = new Promise((resolve) => {
+            done = () => resolve(this.value);
             this.waiters.add(done);
+        });
+        const late = new Error(`no value within ${READY_TIMEOUT_S} s`);
+        return within(set, READY_TIMEOUT_S, late).finally(() => {
+            this.waiters.delete(done);
+            release();
         });
     }
 }

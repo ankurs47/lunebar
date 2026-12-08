@@ -3,6 +3,7 @@
 
 import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
 import { AbortError, invoke, run_task } from 'lunebar:/lunebar/task.js';
+import { within } from 'lunebar:/lunebar/time.js';
 import { effect, on_cleanup, state } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
 
@@ -149,6 +150,13 @@ test('async effects are accepted', async () => {
     s.set(2);
     await wait(10);
     assert_eq(seen, [1, 2]);
+});
+
+test('within: the result in time, else the error given', async () => {
+    const late = new Error('late');
+    assert_eq(await within(Promise.resolve(1), 1, late), 1);
+    const never = new Promise(() => {});
+    assert_eq(await within(never, 0.02, late).catch((/** @type {Error} */ e) => e), late);
 });
 
 test('invoke: a value, a generator as a task, a throw as a rejection', async () => {
