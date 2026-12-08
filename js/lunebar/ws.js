@@ -3,14 +3,18 @@
 // `request` and `subscribe` tag what they send with an id under `request_id` and take the replies
 // that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
 import { abortable } from './abortable.js';
-import { current_owner, Owner } from './owner.js';
+import { current_owner } from './owner.js';
 import { report } from './report.js';
-import { State } from './signal.js';
-import { HostStream, keep_open } from './streams.js';
+import { HostStream, Session } from './streams.js';
 import { AbortError, call } from './task.js';
 import { seconds } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
+
+/**
+ * @typedef {import('./owner.js').Owner} Owner
+ * @typedef {import('./signal.js').State} State
+ */
 
 /**
  * What `bar.ws` returns, and its callbacks get last.
@@ -64,11 +68,7 @@ export function ws(url, opts = {}) {
     });
 }
 
-class Connection {
-    owner = new Owner(current_owner());
-    connected = new State(false);
-    /** @type {HostStream | null} */
-    stream = null;
+class Connection extends Session {
     /** Whether `on_open` has finished on this connection, so subscriptions may go out. */
     opened = false;
     next_id = 1;
@@ -82,15 +82,16 @@ class Connection {
      * @param {string} request_id
      */
     constructor(url, request_id) {
+        super(`ws ${url}`);
         this.url = url;
         this.request_id = request_id;
         /** @type {WebSocket} */
         this.handle = {
-            connected: this.connected,
+            connected: this.up,
             send: (msg) => this.send(msg),
             request: (msg, { timeout } = {}) => this.request(msg, timeout),
             subscribe: (msg, fn) => this.subscribe(msg, fn),
-            close: () => this.owner.dispose(),
+            close: () => this.close(),
         };
     }
 
@@ -101,15 +102,13 @@ class Connection {
      *   on_open?: Function, on_message?: Function, on_close?: Function }} opts
      */
     start({ headers, protocols, on_open, on_message, on_close }) {
-        keep_open(this.owner, {
-            what: `ws ${this.url}`,
+        this.keep_open({
             open: (token) => HostStream.websocket(this.url, headers, protocols, token),
-            up: (stream, live) => this.up(stream, live, on_open),
+            up: (stream, live) => this.opened_with(stream, live, on_open),
             line: (text, live) => this.message(text, live, on_message),
-            down: () => this.down(on_close),
+            down: () => this.closed(on_close),
             again: () => true,
         });
-        this.owner.on_cleanup(() => this.connected.set(false));
         return this.handle;
     }
 
@@ -118,9 +117,7 @@ class Connection {
      * @param {Owner} live
      * @param {Function | undefined} on_open
      */
-    up(stream, live, on_open) {
-        this.stream = stream;
-        this.connected.set(true);
+    opened_with(stream, live, on_open) {
         const opened = on_open ? call(live, 'on_open', on_open, this.handle) : undefined;
         // After on_open, which may have to authenticate first.
         Promise.resolve(opened)
@@ -133,10 +130,8 @@ class Connection {
     }
 
     /** @param {Function | undefined} on_close */
-    down(on_close) {
-        this.stream = null;
+    closed(on_close) {
         this.opened = false;
-        this.connected.set(false);
         for (const { reject } of this.pending.values()) {
             reject(new Error(`ws ${this.url}: the connection closed`));
         }
@@ -169,8 +164,7 @@ class Connection {
 
     /** @param {unknown} msg */
     send(msg) {
-        if (!this.stream) throw new Error(`ws ${this.url}: not connected`);
-        this.stream.write(typeof msg === 'string' ? msg : JSON.stringify(msg));
+        this.current('not connected').write(typeof msg === 'string' ? msg : JSON.stringify(msg));
     }
 
     /**

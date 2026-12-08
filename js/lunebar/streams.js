@@ -5,7 +5,7 @@
 // of several messages in one flush.
 import { abortable } from './abortable.js';
 import { command, expect, one_of } from './checks.js';
-import { callback, forget, host, host_error } from './host.js';
+import { forget, host, opening } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { is_abort, report } from './report.js';
 import { State } from './signal.js';
@@ -47,7 +47,11 @@ export class HostStream {
     #failed = null;
 
     constructor() {
-        this.callback = callback((kind, payload) => this.#event(kind, payload));
+        this.callback = opening(
+            (payload) => this.#opened?.(payload.open),
+            (e) => this.#failed?.(e),
+            (kind, payload) => this.#event(kind, payload),
+        );
     }
 
     /**
@@ -55,11 +59,7 @@ export class HostStream {
      * @param {any} payload
      */
     #event(kind, payload) {
-        if (kind === 'ok') this.#opened?.(payload.open);
-        else if (kind === 'err') {
-            forget(this.callback);
-            this.#failed?.(host_error(payload));
-        } else if (kind === 'lines') this.on_lines?.(payload);
+        if (kind === 'lines') this.on_lines?.(payload);
         else if (kind === 'message') this.on_message?.(payload);
         else if (kind === 'ended') {
             forget(this.callback);
@@ -142,7 +142,7 @@ export class HostStream {
 }
 
 /**
- * @typedef {object} Session the hooks of one stream user
+ * @typedef {object} Hooks what a stream user does with its streams
  * @property {(token: number) => Promise<HostStream>} open
  * @property {(stream: HostStream, owner: Owner) => void} up a stream opened; `owner` lasts while
  *   it does
@@ -153,19 +153,65 @@ export class HostStream {
  */
 
 /**
- * Opens streams one after another under `owner`, as `session` says, until `again()` is false or
- * the owner is disposed. A failure to open is logged once per run of failures.
- *
- * @param {Owner} owner
- * @param {Session} session
+ * A stream user that keeps a stream open (`bar.socket`, `bar.process`, `bar.ws`): its owner, which
+ * closes it, a flag that's true while a stream is up, and that stream.
  */
-export function keep_open(owner, session) {
-    run_task(sessions(owner, session), owner).catch((e) => report(e, session.what));
+export class Session {
+    owner = new Owner(current_owner());
+    up = new State(false);
+    /** @type {HostStream | null} */
+    stream = null;
+
+    /** @param {string} what for the log and errors: `'socket /run/x.sock'` */
+    constructor(what) {
+        this.what = what;
+        this.owner.on_cleanup(() => this.up.set(false));
+    }
+
+    /**
+     * Opens streams one after another as `hooks` say, keeping `up` and `stream` current, until
+     * `again()` is false or the session is closed. A failure to open is logged once per run of
+     * failures.
+     *
+     * @param {Omit<Hooks, 'what' | 'up' | 'down'> & Partial<Pick<Hooks, 'up' | 'down'>>} hooks
+     */
+    keep_open({ up, down, ...rest }) {
+        /** @type {Hooks} */
+        const hooks = {
+            ...rest,
+            what: this.what,
+            up: (stream, live) => {
+                this.stream = stream;
+                this.up.set(true);
+                up?.(stream, live);
+            },
+            down: (stream, error) => {
+                this.stream = null;
+                this.up.set(false);
+                down?.(stream, error);
+            },
+        };
+        run_task(sessions(this.owner, hooks), this.owner).catch((e) => report(e, this.what));
+    }
+
+    /**
+     * The stream that's up; throws `what: not_up` while none is.
+     *
+     * @param {string} not_up `'not connected'`
+     */
+    current(not_up) {
+        if (!this.stream) throw new Error(`${this.what}: ${not_up}`);
+        return this.stream;
+    }
+
+    close() {
+        this.owner.dispose();
+    }
 }
 
 /**
  * @param {Owner} owner
- * @param {Session} session
+ * @param {Hooks} session
  * @returns {Generator<Promise<any>, void, any>}
  */
 function* sessions(owner, session) {
@@ -191,7 +237,7 @@ function* sessions(owner, session) {
  *
  * @param {HostStream} stream
  * @param {Owner} owner
- * @param {Session} session
+ * @param {Hooks} session
  * @returns {Promise<void>}
  */
 function until_ended(stream, owner, session) {
@@ -242,36 +288,26 @@ function until_ended(stream, owner, session) {
  */
 export function socket(path, { framing = 'lines', on_open, on_message, on_close } = {}) {
     const parse = framing_of(framing, 'socket');
-    const owner = new Owner(current_owner());
-    const connected = new State(false);
-    /** @type {HostStream | null} */
-    let stream = null;
+    const session = new Session(`socket ${path}`);
     const handle = {
-        connected,
+        connected: session.up,
         /** @param {unknown} msg an object is sent as JSON; a newline is added */
         send(msg) {
-            if (!stream) throw new Error(`socket ${path}: not connected`);
-            stream.write(as_line(msg));
+            session.current('not connected').write(as_line(msg));
         },
-        close: () => owner.dispose(),
+        close: () => session.close(),
     };
-    keep_open(owner, {
-        what: `socket ${path}`,
+    session.keep_open({
         open: (token) => HostStream.connect(path, token),
-        up: (s, live) => {
-            stream = s;
-            connected.set(true);
+        up: (_, live) => {
             if (on_open) call(live, 'on_open', on_open, handle);
         },
         line: (line, live) => deliver(parse, line, live, on_message, handle, 'on_message'),
         down: () => {
-            stream = null;
-            connected.set(false);
-            if (on_close) call(owner, 'on_close', on_close, handle);
+            if (on_close) call(session.owner, 'on_close', on_close, handle);
         },
         again: () => true,
     });
-    owner.on_cleanup(() => connected.set(false));
     return handle;
 }
 
@@ -304,36 +340,24 @@ export function process(
 ) {
     expect(command, cmd, 'process');
     const parse = framing_of(framing, 'process');
-    const owner = new Owner(current_owner());
-    const running = new State(false);
-    /** @type {HostStream | null} */
-    let child = null;
+    const session = new Session(`process ${cmd[0]}`);
     const handle = {
-        running,
+        running: session.up,
         /** @param {string} text written to its stdin as it is */
         write(text) {
-            if (!child) throw new Error(`process ${cmd[0]}: not running`);
-            child.write(text);
+            session.current('not running').write(text);
         },
-        kill: () => owner.dispose(),
+        kill: () => session.close(),
     };
-    keep_open(owner, {
-        what: `process ${cmd[0]}`,
+    session.keep_open({
         open: async () => HostStream.spawn(cmd, env),
-        up: (c) => {
-            child = c;
-            running.set(true);
-        },
         line: (line, live) => deliver(parse, line, live, on_line, handle, 'on_line'),
         down: (c, error) => {
-            child = null;
-            running.set(false);
-            if (error) report(new Error(error), `process ${cmd[0]}`);
-            if (on_exit) call(owner, 'on_exit', on_exit, c.status, handle);
+            if (error) report(new Error(error), session.what);
+            if (on_exit) call(session.owner, 'on_exit', on_exit, c.status, handle);
         },
         again: () => restart,
     });
-    owner.on_cleanup(() => running.set(false));
     return handle;
 }
 

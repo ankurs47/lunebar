@@ -88,6 +88,26 @@ export function subscribe(owner, register, fn) {
     };
 }
 
+/**
+ * A callback for something the host opens and then reports on: `ok` goes to `opened`, `err` to
+ * `failed` as a `host_error` (forgotten then, as nothing follows), any other kind to `on_event`.
+ *
+ * @param {(payload: any) => void} opened
+ * @param {(e: Error) => void} failed
+ * @param {Callback} on_event
+ * @returns {number}
+ */
+export function opening(opened, failed, on_event) {
+    const id = callback((kind, payload) => {
+        if (kind === 'ok') opened(payload);
+        else if (kind === 'err') {
+            forget(id);
+            failed(host_error(payload));
+        } else on_event(kind, payload);
+    });
+    return id;
+}
+
 /** How many callbacks are registered, for leak tests. */
 export function callback_count() {
     return callbacks.size;

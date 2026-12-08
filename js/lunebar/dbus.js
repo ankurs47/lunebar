@@ -3,7 +3,7 @@
 // its first call, so calls take plain values; D-Bus values cross as JSON text. A proxy never
 // starts a daemon: its properties are empty while the name has no owner.
 import { abortable } from './abortable.js';
-import { callback, forget, host, call as host_call, host_error } from './host.js';
+import { forget, host, call as host_call, host_error, opening } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
@@ -23,15 +23,14 @@ function open(owner, start, on_event) {
     let handle = 0;
     /** @type {{ resolve: (v: any) => void, reject: (e: Error) => void } | null} */
     let settle = null;
-    const id = callback((kind, payload) => {
-        if (kind === 'ok') {
+    const id = opening(
+        (payload) => {
             handle = payload.open;
             settle?.resolve(payload);
-        } else if (kind === 'err') {
-            forget(id);
-            settle?.reject(host_error(payload));
-        } else on_event(kind, payload);
-    });
+        },
+        (e) => settle?.reject(e),
+        on_event,
+    );
     owner.on_cleanup(() => {
         forget(id);
         if (handle) host.free(handle);
