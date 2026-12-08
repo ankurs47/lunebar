@@ -21,7 +21,7 @@ use gtk::{gio, glib};
 use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
-use crate::dbus;
+use crate::dbus::{self, NameWatch};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 use kinds::Kinds;
@@ -33,7 +33,7 @@ const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
 
 pub struct NetworkManager {
-    watch: RefCell<Option<gio::WatcherId>>,
+    watch: RefCell<Option<NameWatch>>,
     running: Cell<bool>,
     generation: Cell<u64>,
     follow: Cell<Follow>,
@@ -85,23 +85,14 @@ impl NetworkManager {
 
     // `available` is NetworkManager owning its name, watched for the backend's life.
     fn watch_name(&self) {
-        let seen = |weak: Weak<Self>, owned: bool| {
-            move || {
-                if let Some(nm) = weak.upgrade() {
-                    nm.snapshot.borrow_mut().available = owned;
-                    nm.notifier.notify();
-                }
+        let weak = self.weak.clone();
+        let watch = NameWatch::on_bus(gio::BusType::System, NAME, move |owner| {
+            if let Some(nm) = weak.upgrade() {
+                nm.snapshot.borrow_mut().available = owner.is_some();
+                nm.notifier.notify();
             }
-        };
-        let (appeared, vanished) = (seen(self.weak.clone(), true), seen(self.weak.clone(), false));
-        let id = gio::bus_watch_name(
-            gio::BusType::System,
-            NAME,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, _| appeared(),
-            move |_, _| vanished(),
-        );
-        self.watch.replace(Some(id));
+        });
+        self.watch.replace(Some(watch));
     }
 
     fn start(&self) {
@@ -200,13 +191,5 @@ impl Source for NetworkManager {
 impl Backend for NetworkManager {
     fn send(&self, request: Request) -> Outcome {
         requests::send(self.weak.clone(), request)
-    }
-}
-
-impl Drop for NetworkManager {
-    fn drop(&mut self) {
-        if let Some(id) = self.watch.get_mut().take() {
-            gio::bus_unwatch_name(id);
-        }
     }
 }

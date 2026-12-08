@@ -18,6 +18,7 @@ use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
 use super::{Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
+use crate::dbus::NameWatch;
 use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
@@ -27,7 +28,7 @@ pub struct Sni {
     folder: PathBuf,
     watcher: RefCell<Option<Rc<Watcher>>>,
     host_name: RefCell<Option<(String, gio::OwnerId)>>,
-    watcher_watch: RefCell<Option<gio::WatcherId>>,
+    watcher_watch: RefCell<Option<NameWatch>>,
     signals: RefCell<Option<gio::SignalSubscription>>,
     /// In order of registration.
     items: RefCell<Vec<Rc<ItemProxy>>>,
@@ -132,27 +133,23 @@ impl Sni {
     }
 
     fn follow_watcher(&self, connection: &gio::DBusConnection) {
-        let (appeared, vanished) = (self.weak.clone(), self.weak.clone());
-        let id = gio::bus_watch_name_on_connection(
-            connection,
-            watcher::NAME,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, _| {
-                if let Some(sni) = appeared.upgrade() {
-                    sni.register();
-                }
-            },
-            // Apps register again with the next watcher, which lists them afresh.
-            move |_, _| {
-                if let Some(sni) = vanished.upgrade() {
-                    sni.epoch.set(sni.epoch.get() + 1);
-                    sni.registered.set(false);
-                    sni.items.borrow_mut().clear();
-                    sni.notifier.notify();
-                }
-            },
-        );
-        self.watcher_watch.replace(Some(id));
+        let weak = self.weak.clone();
+        let watch = NameWatch::new(connection, watcher::NAME, move |owner| {
+            let Some(sni) = weak.upgrade() else { return };
+            match owner {
+                Some(_) => sni.register(),
+                None => sni.watcher_vanished(),
+            }
+        });
+        self.watcher_watch.replace(Some(watch));
+    }
+
+    // Apps register again with the next watcher, which lists them afresh.
+    fn watcher_vanished(&self) {
+        self.epoch.set(self.epoch.get() + 1);
+        self.registered.set(false);
+        self.items.borrow_mut().clear();
+        self.notifier.notify();
     }
 
     // Registers as a host with the watcher that now owns the name, then lists its items. The list
@@ -331,9 +328,6 @@ impl Sni {
 
 impl Drop for Sni {
     fn drop(&mut self) {
-        if let Some(id) = self.watcher_watch.take() {
-            gio::bus_unwatch_name(id);
-        }
         if let Some((_, id)) = self.host_name.take() {
             gio::bus_unown_name(id);
         }

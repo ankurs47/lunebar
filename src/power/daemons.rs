@@ -11,7 +11,7 @@ use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 
 use super::{Backend, Snapshot, profiles};
-use crate::dbus;
+use crate::dbus::{self, NameWatch};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 
@@ -22,7 +22,7 @@ const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
 type Done = Box<dyn FnOnce(bool)>;
 
 pub struct Daemons {
-    watch: RefCell<Option<gio::WatcherId>>,
+    watch: RefCell<Option<NameWatch>>,
     generation: Cell<u64>,
     proxy: RefCell<Option<gio::DBusProxy>>,
     snapshot: RefCell<Snapshot>,
@@ -50,23 +50,14 @@ impl Daemons {
     }
 
     fn watch_logind(&self) {
-        let seen = |weak: Weak<Self>, owned: bool| {
-            move || {
-                if let Some(d) = weak.upgrade() {
-                    d.snapshot.borrow_mut().logind = owned;
-                    d.notifier.notify();
-                }
+        let weak = self.weak.clone();
+        let watch = NameWatch::on_bus(gio::BusType::System, LOGIND, move |owner| {
+            if let Some(d) = weak.upgrade() {
+                d.snapshot.borrow_mut().logind = owner.is_some();
+                d.notifier.notify();
             }
-        };
-        let (appeared, vanished) = (seen(self.weak.clone(), true), seen(self.weak.clone(), false));
-        let id = gio::bus_watch_name(
-            gio::BusType::System,
-            LOGIND,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, _| appeared(),
-            move |_, _| vanished(),
-        );
-        self.watch.replace(Some(id));
+        });
+        self.watch.replace(Some(watch));
     }
 
     // Generations are odd while followed; a reply for another generation no longer counts.
@@ -190,13 +181,5 @@ impl Backend for Daemons {
     fn set_profile(&self, profile: &str, done: Done) {
         let connecting = self.following() && self.proxy.borrow().is_none();
         if connecting { self.wait(profile, done) } else { self.send(profile, done) }
-    }
-}
-
-impl Drop for Daemons {
-    fn drop(&mut self) {
-        if let Some(id) = self.watch.get_mut().take() {
-            gio::bus_unwatch_name(id);
-        }
     }
 }

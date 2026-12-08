@@ -10,6 +10,7 @@ use std::time::Duration;
 use gtk::{gio, glib};
 
 use super::bus::{self, Props};
+use crate::dbus::NameWatch;
 use crate::guard::Timer;
 use crate::tray::convert;
 use crate::tray::{Item, icon};
@@ -43,7 +44,7 @@ pub struct ItemProxy {
     /// Running while the bus name has no owner.
     grace: Timer,
     signals: RefCell<Option<gio::SignalSubscription>>,
-    watch: RefCell<Option<gio::WatcherId>>,
+    watch: RefCell<Option<NameWatch>>,
     hooks: Hooks,
     weak: Weak<ItemProxy>,
 }
@@ -120,25 +121,21 @@ impl ItemProxy {
     }
 
     fn follow_owner(&self) {
-        let (appeared, vanished) = (self.weak.clone(), self.weak.clone());
-        let id = gio::bus_watch_name_on_connection(
-            &self.connection,
-            &self.name,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, owner| {
-                if let Some(p) = appeared.upgrade() {
-                    p.grace.stop();
-                    p.owner.replace(Some(owner.to_owned()));
-                    (p.hooks.changed)();
-                }
-            },
-            move |_, _| {
-                if let Some(p) = vanished.upgrade() {
-                    p.owner_vanished();
-                }
-            },
-        );
-        self.watch.replace(Some(id));
+        let weak = self.weak.clone();
+        let watch = NameWatch::new(&self.connection, &self.name, move |owner| {
+            let Some(p) = weak.upgrade() else { return };
+            match owner {
+                Some(owner) => p.owner_appeared(owner),
+                None => p.owner_vanished(),
+            }
+        });
+        self.watch.replace(Some(watch));
+    }
+
+    fn owner_appeared(&self, owner: &str) {
+        self.grace.stop();
+        self.owner.replace(Some(owner.to_owned()));
+        (self.hooks.changed)();
     }
 
     fn owner_vanished(&self) {
@@ -217,12 +214,4 @@ fn in_theme(name: &str) -> bool {
     gtk::is_initialized()
         && gtk::gdk::Display::default()
             .is_some_and(|d| gtk::IconTheme::for_display(&d).has_icon(name))
-}
-
-impl Drop for ItemProxy {
-    fn drop(&mut self) {
-        if let Some(id) = self.watch.take() {
-            gio::bus_unwatch_name(id);
-        }
-    }
 }

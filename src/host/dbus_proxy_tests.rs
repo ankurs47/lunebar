@@ -15,7 +15,7 @@ fn service() -> Option<(PrivateBus, FakeService, gio::DBusConnection)> {
     let client = connect(&bus);
     let owned = Rc::new(Cell::new(false));
     let seen = owned.clone();
-    let _watch = NameWatch::new(&client, NAME, move |o| seen.set(o));
+    let _watch = NameWatch::new(&client, NAME, move |o| seen.set(o.is_some()));
     service.own_name(true);
     assert!(run_until(|| owned.get()), "the name is owned");
     Some((bus, service, client))

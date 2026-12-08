@@ -77,9 +77,9 @@ fn watch_name(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
     b.spawn_call(callback, token, async move {
         let connection = connecting.await?;
         let to = weak.clone();
-        let watch = NameWatch::new(&connection, &name, move |owned| {
+        let watch = NameWatch::new(&connection, &name, move |owner| {
             if let Some(bridge) = to.upgrade() {
-                bridge.deliver(Delivery::new(callback, "owner", owned));
+                bridge.deliver(Delivery::new(callback, "owner", owner.is_some()));
             }
         });
         upgraded(&weak, token)?.handles.put(id, Handle::NameWatch(watch));

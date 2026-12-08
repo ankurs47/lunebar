@@ -10,6 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::registry::{self, Registry};
+use crate::dbus::NameWatch;
 
 pub const NAME: &str = "org.kde.StatusNotifierWatcher";
 pub const PATH: &str = "/StatusNotifierWatcher";
@@ -34,7 +35,7 @@ pub struct Watcher {
     /// Host bus names.
     hosts: RefCell<Vec<String>>,
     /// A watch per bus name an item or host lives on.
-    watches: RefCell<HashMap<String, gio::WatcherId>>,
+    watches: RefCell<HashMap<String, NameWatch>>,
     owner: RefCell<Option<gio::OwnerId>>,
     object: RefCell<Option<gio::RegistrationId>>,
     weak: Weak<Watcher>,
@@ -152,25 +153,17 @@ impl Watcher {
         if self.watches.borrow().contains_key(name) {
             return;
         }
-        let weak = self.weak.clone();
-        let id = gio::bus_watch_name_on_connection(
-            &self.connection,
-            name,
-            gio::BusNameWatcherFlags::NONE,
-            |_, _, _| {},
-            move |_, name| {
-                if let Some(w) = weak.upgrade() {
-                    w.vanished(name);
-                }
-            },
-        );
-        self.watches.borrow_mut().insert(name.to_owned(), id);
+        let (weak, watched) = (self.weak.clone(), name.to_owned());
+        let watch = NameWatch::new(&self.connection, name, move |owner| {
+            if let Some(w) = weak.upgrade().filter(|_| owner.is_none()) {
+                w.vanished(&watched);
+            }
+        });
+        self.watches.borrow_mut().insert(name.to_owned(), watch);
     }
 
     fn vanished(&self, name: &str) {
-        if let Some(id) = self.watches.borrow_mut().remove(name) {
-            gio::bus_unwatch_name(id);
-        }
+        self.watches.borrow_mut().remove(name);
         let gone = self.registry.borrow_mut().remove_name(name);
         for id in gone {
             self.emit("StatusNotifierItemUnregistered", Some((id,).to_variant()));
@@ -183,9 +176,7 @@ impl Watcher {
     }
 
     fn forget_all(&self) {
-        for (_, id) in self.watches.borrow_mut().drain() {
-            gio::bus_unwatch_name(id);
-        }
+        self.watches.take();
         self.registry.replace(Registry::default());
         self.hosts.borrow_mut().clear();
     }
