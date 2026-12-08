@@ -11,6 +11,7 @@ use serde_json::{Map, Value as Json};
 
 use super::dbus_proxy::properties;
 use crate::engine::HostError;
+use crate::guard::Handlers;
 
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 /// The client's signals that change the tree.
@@ -25,7 +26,7 @@ const CHANGES: [&str; 5] = [
 /// An open client. Dropping it stops its callbacks.
 pub struct Objects {
     client: gio::DBusObjectManagerClient,
-    handlers: Vec<glib::SignalHandlerId>,
+    _handlers: Handlers<gio::DBusObjectManagerClient>,
     /// Cleared when dropped, for a tree already queued.
     alive: Rc<Cell<bool>>,
 }
@@ -51,8 +52,8 @@ impl Objects {
             .await
             .map_err(|_| HostError::failed(format!("no answer from {name}")))??;
         let alive = Rc::new(Cell::new(true));
-        let handlers = watch(&client, &alive, on_tree);
-        Ok(Self { client, handlers, alive })
+        let _handlers = Handlers::new(&client, watch(&client, &alive, on_tree));
+        Ok(Self { client, _handlers, alive })
     }
 
     /// `{ [path]: { [iface]: { [property]: value } } }`, paths sorted; empty while the name has no
@@ -70,9 +71,6 @@ impl Objects {
 impl Drop for Objects {
     fn drop(&mut self) {
         self.alive.set(false);
-        for handler in self.handlers.drain(..) {
-            self.client.disconnect(handler);
-        }
     }
 }
 

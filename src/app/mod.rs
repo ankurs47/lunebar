@@ -22,6 +22,7 @@ use futures_channel::oneshot;
 use gtk::{gio, glib};
 
 use crate::compositor::{self, Compositor};
+use crate::guard::Handlers;
 use crate::host::files::FileWatch;
 use crate::host::http::Http;
 use crate::ipc::Paths;
@@ -59,7 +60,7 @@ pub struct App {
     // Keeps the application running while no window is open (every output unplugged).
     hold: RefCell<Option<gio::ApplicationHoldGuard>>,
     sources: RefCell<Vec<glib::SourceId>>,
-    monitors_handler: RefCell<Option<(gio::ListModel, glib::SignalHandlerId)>>,
+    monitors_handler: RefCell<Option<Handlers<gio::ListModel>>>,
     warned_no_match: Cell<bool>,
     // The socket `lunebar msg` reaches, and the lock that makes this the display's one bar.
     socket: PathBuf,

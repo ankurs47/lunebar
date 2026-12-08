@@ -10,6 +10,7 @@ use libc::{SIGHUP, SIGINT, SIGTERM};
 use super::runtime::Role;
 use super::styles::Styles;
 use super::{App, Settings};
+use crate::guard::Handlers;
 use crate::host::files::FileWatch;
 use crate::ipc::instance;
 use crate::ipc::server::{Answer, Replied, Server};
@@ -140,7 +141,7 @@ impl App {
         (0..monitors.n_items())
             .filter_map(|i| monitors.item(i).and_downcast())
             .for_each(|m| self.follow_connector(&m));
-        *self.monitors_handler.borrow_mut() = Some((monitors, id));
+        *self.monitors_handler.borrow_mut() = Some(Handlers::new(&monitors, vec![id]));
     }
 
     fn follow_connector(self: &Rc<Self>, monitor: &gtk::gdk::Monitor) {
@@ -164,9 +165,7 @@ impl App {
         for id in self.sources.borrow_mut().drain(..) {
             id.remove();
         }
-        if let Some((monitors, id)) = self.monitors_handler.borrow_mut().take() {
-            monitors.disconnect(id);
-        }
+        self.monitors_handler.borrow_mut().take();
         self.config_watch.borrow_mut().take();
         self.discard_windows();
         self.shutdown_runtimes();

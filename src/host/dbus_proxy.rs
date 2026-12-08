@@ -14,6 +14,7 @@ use super::variant;
 use crate::dbus::TIMEOUT_MS;
 use crate::dbus::introspection::Interface;
 use crate::engine::HostError;
+use crate::guard::Handlers;
 
 /// A proxy also fetches the properties, which a busy daemon may take a while to send.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -29,7 +30,7 @@ pub struct Address {
 pub struct Proxy {
     proxy: gio::DBusProxy,
     interface: Rc<RefCell<Option<Rc<Interface>>>>,
-    handlers: Vec<glib::SignalHandlerId>,
+    _handlers: Handlers<gio::DBusProxy>,
 }
 
 impl Proxy {
@@ -56,8 +57,8 @@ impl Proxy {
             .await
             .map_err(|_| HostError::failed(format!("no answer from {}", to.name)))??;
         proxy.set_default_timeout(TIMEOUT_MS);
-        let handlers = watch(&proxy, on_properties, on_signal);
-        Ok(Self { proxy, interface: Rc::default(), handlers })
+        let _handlers = Handlers::new(&proxy, watch(&proxy, on_properties, on_signal));
+        Ok(Self { proxy, interface: Rc::default(), _handlers })
     }
 
     pub fn properties(&self) -> Json {
@@ -107,14 +108,6 @@ impl Proxy {
                 .await
                 .map_err(remote)?;
             Ok(())
-        }
-    }
-}
-
-impl Drop for Proxy {
-    fn drop(&mut self) {
-        for handler in self.handlers.drain(..) {
-            self.proxy.disconnect(handler);
         }
     }
 }

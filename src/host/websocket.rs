@@ -4,12 +4,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gtk::glib::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::{gio, glib};
 use soup::prelude::*;
 
 use crate::engine::HostError;
+use crate::guard::Handlers;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Seconds between pings, and how long a pong may take before the connection counts as lost.
@@ -26,7 +26,7 @@ pub struct Connect {
 /// An open connection. Dropping it closes it with `1000` (normal) and stops its callbacks.
 pub struct WebSocket {
     connection: soup::WebsocketConnection,
-    handlers: Vec<glib::SignalHandlerId>,
+    handlers: Handlers<soup::WebsocketConnection>,
 }
 
 impl WebSocket {
@@ -45,7 +45,7 @@ impl WebSocket {
             .map_err(|_| HostError::failed("timed out connecting"))??;
         connection.set_keepalive_interval(KEEPALIVE_S);
         connection.set_keepalive_pong_timeout(PONG_TIMEOUT_S);
-        let handlers = watch(&connection, on_message, on_end);
+        let handlers = Handlers::new(&connection, watch(&connection, on_message, on_end));
         Ok(Self { connection, handlers })
     }
 
@@ -60,9 +60,7 @@ impl WebSocket {
 
 impl Drop for WebSocket {
     fn drop(&mut self) {
-        for handler in self.handlers.drain(..) {
-            self.connection.disconnect(handler);
-        }
+        self.handlers.disconnect();
         if self.connection.state() == soup::WebsocketState::Open {
             self.connection.close(1000, None);
         }

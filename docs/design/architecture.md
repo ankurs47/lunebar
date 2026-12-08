@@ -258,6 +258,10 @@ Each JS owner has a cancel token (a bridge handle for a `gio::Cancellable`), mad
 cancelled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call goes through
 `abortable(start)`, which rejects with `AbortError` as soon as the owner goes.
 
+On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
+`guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::NameWatch` and
+`dbus::NameOwner` (bus names). The bridge's handle table releases its own entries.
+
 ## Tests
 
 | Layer | How |

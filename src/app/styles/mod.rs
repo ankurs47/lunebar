@@ -9,9 +9,10 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
+use gtk::gdk;
 use gtk::prelude::*;
-use gtk::{gdk, glib};
 
+use crate::guard::Handlers;
 use crate::host::files::FileWatch;
 use stylesheet::{Source, Stylesheet, apply_color_scheme};
 
@@ -31,7 +32,7 @@ struct Inner {
     config_dir: PathBuf,
     sheets: RefCell<Sheets>,
     watch: RefCell<Option<FileWatch>>,
-    scheme_handler: RefCell<Option<(gtk::Settings, glib::SignalHandlerId)>>,
+    scheme_handler: RefCell<Option<Handlers<gtk::Settings>>>,
 }
 
 struct Sheets {
@@ -151,7 +152,7 @@ impl Inner {
                     .for_each(apply_color_scheme);
             }
         });
-        *self.scheme_handler.borrow_mut() = Some((settings, id));
+        *self.scheme_handler.borrow_mut() = Some(Handlers::new(&settings, vec![id]));
     }
 
     fn watch_files(&self) {
@@ -178,9 +179,7 @@ fn reload(weak: &Weak<Inner>, paths: &[PathBuf]) {
 
 impl Drop for Styles {
     fn drop(&mut self) {
-        if let Some((settings, id)) = self.inner.scheme_handler.borrow_mut().take() {
-            settings.disconnect(id);
-        }
+        self.inner.scheme_handler.borrow_mut().take();
         for sheet in self.inner.sheets.borrow_mut().all() {
             sheet.unload(&self.inner.display);
         }
