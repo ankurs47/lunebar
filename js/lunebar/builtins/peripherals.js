@@ -17,6 +17,7 @@ import { label } from '../widgets/label.js';
 import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
 import { builtin, service_of } from './builtin.js';
+import { caption } from './parts.js';
 import { escape_markup } from './windows.js';
 
 /**
@@ -105,11 +106,6 @@ export function peripherals_list({ source, warning = 20, critical = 10 } = {}) {
     return column([caption('Devices'), each(() => devices_of(b), row_of)], {
         class: 'peripherals_list',
     });
-}
-
-/** @param {string} text */
-function caption(text) {
-    return label(text, { class: 'caption', xalign: 0 });
 }
 
 /** Icons for the kinds UPower names, where one fits better than a battery. */

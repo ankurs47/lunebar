@@ -14,6 +14,7 @@ import { button } from '../widgets/button.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
+import { caption } from './parts.js';
 import { app_icon, title_of } from './windows.js';
 
 /**
@@ -69,10 +70,7 @@ export function app_menu(app, entry, menu, dd) {
         [
             header(app, entry),
             column(
-                [
-                    label('Windows', { class: 'caption', xalign: 0 }),
-                    column([each(windows, window_row)], { class: 'windows' }),
-                ],
+                [caption('Windows'), column([each(windows, window_row)], { class: 'windows' })],
                 { class: 'app_section' },
             ),
             column(

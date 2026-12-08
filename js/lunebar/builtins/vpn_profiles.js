@@ -8,12 +8,12 @@ import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
 import { toggle_switch } from '../widgets/switch.js';
 import { service_of } from './builtin.js';
-import { capitalised, error_label, reason, section } from './network_parts.js';
+import { capitalised, error_label, reason, section } from './parts.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkProfile} NetworkProfile
- * @typedef {import('./network_parts.js').PartOptions} PartOptions
+ * @typedef {import('./parts.js').PartOptions} PartOptions
  */
 
 /**
@@ -38,7 +38,7 @@ export function vpn_profiles({ source, exclusive = true } = {}) {
         going.set(next);
     };
     const vpn_row = (/** @type {NetworkProfile} */ p) => profile_row(n, p, exclusive, going, mark);
-    return section('VPN', 'vpns', () => vpns().length > 0, [each(vpns, vpn_row)]);
+    return section('VPN', 'network_section vpns', () => vpns().length > 0, [each(vpns, vpn_row)]);
 }
 
 /**

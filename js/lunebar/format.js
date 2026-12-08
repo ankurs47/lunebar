@@ -2,6 +2,8 @@
 // widget reads the same as a built-in. Each is a plain function of a number; an unknown value
 // (`NaN`, `null`) is `'—'`.
 
+import { scaled } from './units.js';
+
 const UNKNOWN = '—';
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
 
@@ -34,14 +36,7 @@ export function duration(seconds) {
  */
 export function bytes(count) {
     if (!known(count)) return UNKNOWN;
-    let value = count;
-    let unit = 0;
-    while (Math.abs(value) >= 1024 && unit < BYTE_UNITS.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-    const digits = unit > 0 && Math.abs(value) < 10 ? 1 : 0;
-    return `${value.toFixed(digits)} ${BYTE_UNITS[unit]}`;
+    return scaled(count, 1024, BYTE_UNITS, 10);
 }
 
 /**

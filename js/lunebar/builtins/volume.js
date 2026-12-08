@@ -5,7 +5,6 @@
 
 import { boolean, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
-import { icon } from '../icons/icon.js';
 import { Signal } from '../signal.js';
 import { row } from '../widgets/box.js';
 import { scroll_sign } from '../widgets/common.js';
@@ -14,6 +13,7 @@ import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { max_of, mixer } from './mixer.js';
+import { mic_icon, volume_icon } from './parts.js';
 
 /**
  * @typedef {import('../svc.js').AudioService} AudioService
@@ -72,8 +72,7 @@ export const volume = builtin({
  * @returns {Part}
  */
 function output(audio) {
-    const shown = () => icon.volume(audio.volume.get(), audio.muted.get());
-    return { kind: 'output', shown, level: audio.volume, muted: audio.muted };
+    return { kind: 'output', shown: volume_icon(audio), level: audio.volume, muted: audio.muted };
 }
 
 /**
@@ -86,7 +85,7 @@ function output(audio) {
 function microphone(audio, when) {
     return {
         kind: 'mic',
-        shown: () => (audio.mic_muted.get() ? icon.mic_muted : icon.mic),
+        shown: mic_icon(audio),
         level: audio.mic_volume,
         muted: audio.mic_muted,
         visible: () => audio.source.get() !== null && when(),
@@ -114,7 +113,7 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
         class: kind,
         tooltip,
         ...(visible ? { visible } : {}),
-        on_middle_click: () => muted.set(!muted.peek()),
+        on_middle_click: () => muted.toggle(),
         on_scroll: (/** @type {string} */ dir) => {
             const next = stepped(level.peek(), dir, step, highest());
             if (next !== null) level.set(next);

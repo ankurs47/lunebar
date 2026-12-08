@@ -35,7 +35,7 @@ host.fake_network(SNAPSHOT);
 const { effect, icon, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 const { format_rate } = await import('lunebar:/lunebar/builtins/network_connection.js');
-const { reason } = await import('lunebar:/lunebar/builtins/network_parts.js');
+const { reason } = await import('lunebar:/lunebar/builtins/parts.js');
 const { switch_vpn } = await import('lunebar:/lunebar/builtins/vpn_profiles.js');
 const { ordered } = await import('lunebar:/lunebar/builtins/wifi_networks.js');
 const { link_icon, summary } = await import('lunebar:/lunebar/builtins/network.js');

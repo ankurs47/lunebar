@@ -13,12 +13,12 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
 import { service_of } from './builtin.js';
-import { capitalised, error_label, reason, section } from './network_parts.js';
+import { capitalised, error_label, reason, section } from './parts.js';
 import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').WifiNetwork} WifiNetwork
- * @typedef {import('./network_parts.js').PartOptions} PartOptions
+ * @typedef {import('./parts.js').PartOptions} PartOptions
  *
  * @typedef {object} Joining which network is being joined, and why the last join failed, by SSID
  * @property {State} busy the SSID being joined, or null
@@ -39,7 +39,7 @@ export function wifi_networks({ source } = {}) {
     const networks = () =>
         radio() ? ordered(/** @type {WifiNetwork[]} */ (n.networks.get())) : [];
     const row_of = (/** @type {WifiNetwork} */ w) => network_row(w, joining);
-    return section('Networks', 'wifi_networks', radio, [
+    return section('Networks', 'network_section wifi_networks', radio, [
         label('Scanning…', { class: 'empty', visible: () => networks().length === 0 }),
         each(networks, row_of),
     ]);
