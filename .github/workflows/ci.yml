@@ -130,7 +130,7 @@ jobs:
           name: sway-log
           path: tools/bench/sway.log
 
-  # Single required check for branch protection: add "CI ok" once the repo can enforce it.
+  # The one check main's branch protection requires; jobs added above go in `needs`.
   ok:
     name: CI ok
     if: always()
