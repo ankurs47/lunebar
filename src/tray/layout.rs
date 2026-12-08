@@ -3,11 +3,11 @@
 // underscore); an icon is a theme name or PNG bytes, which are written out like a pixmap.
 use std::path::Path;
 
-use gtk::glib::{self, variant::FromVariant};
+use gtk::glib;
 
 use super::MenuEntry;
 use super::icon;
-use crate::dbus::Props;
+use crate::dbus::{Properties, Props};
 
 /// The visible children of the layout node `node`. Blocking (icons are written to `folder`), so it
 /// runs on the pool.
@@ -24,35 +24,29 @@ pub fn children(node: &glib::Variant, folder: &Path) -> Vec<MenuEntry> {
 /// One node as an entry; `None` when it's hidden or malformed.
 fn entry(node: &glib::Variant, folder: &Path) -> Option<MenuEntry> {
     let (id, props, _) = node.get::<(i32, Props, Vec<glib::Variant>)>()?;
-    let get = |name: &str| props.get(name).map(|v| crate::dbus::unboxed(v.clone()));
-    if !value(&get, "visible").unwrap_or(true) {
+    let p = |name: &str| props.get(name).map(|v| crate::dbus::unboxed(v.clone()));
+    if !p.value("visible").unwrap_or(true) {
         return None;
     }
     let children = children(node, folder);
-    let toggle = match value::<String>(&get, "toggle-type").as_deref() {
+    let toggle = match p.value::<String>("toggle-type").as_deref() {
         Some("checkmark") => Some("check"),
         Some("radio") => Some("radio"),
         _ => None,
     };
-    let icon_data = get("icon-data").and_then(|v| v.get::<Vec<u8>>()).filter(|d| !d.is_empty());
+    let icon_data = p.value::<Vec<u8>>("icon-data").filter(|d| !d.is_empty());
     Some(MenuEntry {
         id,
-        label: without_mnemonics(&value::<String>(&get, "label").unwrap_or_default()),
-        icon: value::<String>(&get, "icon-name")
-            .filter(|n| !n.is_empty())
-            .or_else(|| icon::write_png_data(&icon_data?, folder)),
-        enabled: value(&get, "enabled").unwrap_or(true),
-        separator: value::<String>(&get, "type").as_deref() == Some("separator"),
+        label: without_mnemonics(&p.value::<String>("label").unwrap_or_default()),
+        icon: p.text("icon-name").or_else(|| icon::write_png_data(&icon_data?, folder)),
+        enabled: p.value("enabled").unwrap_or(true),
+        separator: p.value::<String>("type").as_deref() == Some("separator"),
         toggle,
-        checked: toggle.is_some() && value::<i32>(&get, "toggle-state") == Some(1),
+        checked: toggle.is_some() && p.value::<i32>("toggle-state") == Some(1),
         submenu: !children.is_empty()
-            || value::<String>(&get, "children-display").as_deref() == Some("submenu"),
+            || p.value::<String>("children-display").as_deref() == Some("submenu"),
         children,
     })
-}
-
-fn value<T: FromVariant>(get: &impl Fn(&str) -> Option<glib::Variant>, name: &str) -> Option<T> {
-    get(name)?.get()
 }
 
 /// `"_Quit"` as `"Quit"`; `"__"` is a literal underscore.

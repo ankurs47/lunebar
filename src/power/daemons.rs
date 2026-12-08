@@ -106,7 +106,7 @@ impl Daemons {
 
     fn refresh(&self) {
         let Some(proxy) = self.proxy.borrow().clone() else { return };
-        let (profile, profiles, degraded) = profiles::read(|name| dbus::cached(&proxy, name));
+        let (profile, profiles, degraded) = profiles::read(|name: &str| dbus::cached(&proxy, name));
         {
             let mut s = self.snapshot.borrow_mut();
             (s.profile, s.profiles, s.degraded) = (profile, profiles, degraded);

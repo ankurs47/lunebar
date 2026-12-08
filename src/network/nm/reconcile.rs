@@ -6,7 +6,7 @@ use gtk::gio::prelude::*;
 use gtk::glib;
 
 use super::NetworkManager;
-use crate::dbus;
+use crate::dbus::{self, Properties};
 use crate::network::convert::{self, Model};
 
 impl NetworkManager {
@@ -89,7 +89,8 @@ impl NetworkManager {
     /// The profiles NetworkManager's settings list.
     fn profile_paths(&self) -> BTreeSet<String> {
         let Some(settings) = &*self.settings_root.borrow() else { return BTreeSet::new() };
-        convert::get::<Vec<glib::variant::ObjectPath>>(&dbus::cached_all(settings), "Connections")
+        dbus::cached_all(settings)
+            .value::<Vec<glib::variant::ObjectPath>>("Connections")
             .unwrap_or_default()
             .into_iter()
             .map(|p| p.as_str().to_owned())

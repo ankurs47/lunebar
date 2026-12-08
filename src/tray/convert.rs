@@ -1,30 +1,11 @@
 // A StatusNotifierItem's properties as an `Item` (the icon aside, which icon.rs resolves). Apps fill
 // them loosely: empty strings for "none", a menu path of "/" or "/NO_DBUSMENU" for no menu, a status
 // in any case, a tooltip whose description is HTML-ish.
-use gtk::glib::{self, variant::FromVariant};
+use gtk::glib;
 
 use super::Item;
 use super::icon::{Pixmap, Source};
-
-/// Looks a property up by name; `None` when the item doesn't have it.
-pub trait Properties {
-    fn get(&self, name: &str) -> Option<glib::Variant>;
-
-    fn value<T: FromVariant>(&self, name: &str) -> Option<T> {
-        self.get(name)?.get()
-    }
-
-    /// A string property, `None` when missing or empty.
-    fn text(&self, name: &str) -> Option<String> {
-        self.value::<String>(name).filter(|s| !s.is_empty())
-    }
-}
-
-impl<F: Fn(&str) -> Option<glib::Variant>> Properties for F {
-    fn get(&self, name: &str) -> Option<glib::Variant> {
-        self(name)
-    }
-}
+use crate::dbus::Properties;
 
 /// The item `id` from its properties, with its icon already resolved.
 pub fn item(id: &str, p: &impl Properties, icon: Option<String>) -> Item {

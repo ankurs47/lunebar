@@ -12,7 +12,7 @@ use super::super::convert::{self, Model};
 use super::super::{Outcome, Request};
 use super::NetworkManager;
 use super::waits::{self, Until};
-use crate::dbus::{self, Props};
+use crate::dbus::{self, Properties, Props};
 
 pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
     Box::pin(async move {
@@ -141,13 +141,12 @@ async fn join(
 /// The strongest access point of `ssid` and the network's security, where the model has them.
 fn strongest(model: &Model, ssid: &str) -> Option<(String, &'static str)> {
     let named = |props: &Props| {
-        convert::get::<Vec<u8>>(props, "Ssid").and_then(|b| convert::ssid(&b)).as_deref()
-            == Some(ssid)
+        props.value::<Vec<u8>>("Ssid").and_then(|b| convert::ssid(&b)).as_deref() == Some(ssid)
     };
-    let strength = |props: &Props| convert::get::<u8>(props, "Strength").unwrap_or(0);
+    let strength = |props: &Props| props.value::<u8>("Strength").unwrap_or(0);
     let (path, ap) =
         model.access_points.iter().filter(|(_, p)| named(p)).max_by_key(|(_, p)| strength(p))?;
-    let flag = |name| convert::get::<u32>(ap, name).unwrap_or(0);
+    let flag = |name| ap.value::<u32>(name).unwrap_or(0);
     Some((path.clone(), convert::security(flag("Flags"), flag("WpaFlags"), flag("RsnFlags"))))
 }
 
@@ -169,7 +168,7 @@ async fn activate(weak: &Weak<NetworkManager>, uuid: &str) -> Result<(), String>
 
 async fn deactivate_profile(weak: &Weak<NetworkManager>, uuid: &str) -> Result<(), String> {
     let model = live(weak)?.model();
-    let uses = |a: &&Props| convert::get::<String>(a, "Uuid").as_deref() == Some(uuid);
+    let uses = |a: &&Props| a.value::<String>("Uuid").as_deref() == Some(uuid);
     let active = model.active.iter().find(|(_, a)| uses(a)).map(|(p, _)| p.clone());
     deactivate(weak, &active.ok_or("not active")?).await
 }

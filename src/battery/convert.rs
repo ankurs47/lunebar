@@ -1,40 +1,30 @@
 // UPower's device properties (org.freedesktop.UPower.Device) as a `Device`: its numbered types and
 // states named, and zero times and rates, which UPower uses for "unknown", as NaN.
-use gtk::glib::{self, variant::FromVariant};
-
 use super::Device;
+use crate::dbus::Properties;
 
-/// The device at `id` from its properties, which `property` looks up by name; `None` while they
-/// aren't known (UPower isn't running, or the device is gone).
-pub fn device(id: &str, property: impl Fn(&str) -> Option<glib::Variant>) -> Option<Device> {
-    let get = &property;
-    let kind = get("Type")?.get::<u32>()?;
-    let state = state(value(&get, "State").unwrap_or(0));
+/// The device at `id` from its properties; `None` while they aren't known (UPower isn't running,
+/// or the device is gone).
+pub fn device(id: &str, p: impl Properties) -> Option<Device> {
+    let kind = p.value::<u32>("Type")?;
+    let state = state(p.value("State").unwrap_or(0));
     let seconds =
-        |name: &str| value::<i64>(&get, name).filter(|s| *s > 0).map_or(f64::NAN, |s| s as f64);
-    let rate = value::<f64>(&get, "EnergyRate").unwrap_or(0.0);
+        |name: &str| p.value::<i64>(name).filter(|s| *s > 0).map_or(f64::NAN, |s| s as f64);
+    let rate = p.value::<f64>("EnergyRate").unwrap_or(0.0);
     // A battery charging or discharging at 0 W is one whose rate UPower doesn't know.
     let moving = matches!(state, "charging" | "discharging");
     Some(Device {
         id: id.to_owned(),
         kind: kind_name(kind),
-        present: value(&get, "IsPresent").unwrap_or(false),
-        name: text(&get, "Model"),
-        percent: value(&get, "Percentage").unwrap_or(f64::NAN),
+        present: p.value("IsPresent").unwrap_or(false),
+        name: p.text("Model"),
+        percent: p.value("Percentage").unwrap_or(f64::NAN),
         state,
         time_to_empty: seconds("TimeToEmpty"),
         time_to_full: seconds("TimeToFull"),
         rate: if rate == 0.0 && moving { f64::NAN } else { rate },
-        icon: text(&get, "IconName"),
+        icon: p.text("IconName"),
     })
-}
-
-fn value<T: FromVariant>(get: &impl Fn(&str) -> Option<glib::Variant>, name: &str) -> Option<T> {
-    get(name)?.get()
-}
-
-fn text(get: &impl Fn(&str) -> Option<glib::Variant>, name: &str) -> Option<String> {
-    value::<String>(get, name).filter(|s| !s.is_empty())
 }
 
 // UPower's `State`. Pending charge and pending discharge are both plugged in and holding.
@@ -88,11 +78,11 @@ fn kind_name(n: u32) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gtk::glib::variant::ToVariant;
-    use std::collections::HashMap;
+    use crate::dbus::Props;
+    use gtk::glib::{self, variant::ToVariant};
 
-    fn props(entries: &[(&'static str, glib::Variant)]) -> HashMap<&'static str, glib::Variant> {
-        entries.iter().cloned().collect()
+    fn props(entries: &[(&str, glib::Variant)]) -> Props {
+        entries.iter().map(|(name, v)| (name.to_string(), v.clone())).collect()
     }
 
     fn laptop(state: u32, rate: f64) -> Option<Device> {
@@ -107,7 +97,7 @@ mod tests {
             ("Model", "".to_variant()),
             ("IconName", "battery-good-symbolic".to_variant()),
         ]);
-        device("/bat", |name| p.get(name).cloned())
+        device("/bat", p)
     }
 
     #[test]
@@ -129,9 +119,9 @@ mod tests {
 
     #[test]
     fn no_properties_is_no_device_and_odd_numbers_are_unknown() {
-        assert_eq!(device("/x", |_| None), None);
+        assert_eq!(device("/x", props(&[])), None);
         let p = props(&[("Type", 99u32.to_variant()), ("State", 42u32.to_variant())]);
-        let d = device("/x", |name| p.get(name).cloned()).expect("a device");
+        let d = device("/x", p).expect("a device");
         assert_eq!((d.kind, d.state), ("unknown", "unknown"));
         assert!(d.percent.is_nan());
     }

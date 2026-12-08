@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use futures_channel::oneshot;
 
-use super::super::convert::{self, Model};
+use super::super::convert::Model;
+use crate::dbus::Properties;
 use crate::guard::Timer;
 
 const READY_WITHIN: Duration = Duration::from_secs(5);
@@ -151,8 +152,7 @@ fn expire(
 fn outcome(until: &mut Until, model: &Model) -> Option<Result<(), String>> {
     match until {
         Until::Activated { path, seen } => {
-            let state =
-                model.active.get(path.as_str()).and_then(|a| convert::get::<u32>(a, "State"));
+            let state = model.active.get(path.as_str()).and_then(|a| a.value::<u32>("State"));
             match state {
                 Some(ACTIVATED) => Some(Ok(())),
                 Some(DEACTIVATED) => Some(Err("couldn't connect".into())),
@@ -170,5 +170,5 @@ fn outcome(until: &mut Until, model: &Model) -> Option<Result<(), String>> {
 
 /// The latest `LastScan` of the Wi-Fi devices (milliseconds since boot), or -1.
 pub fn last_scan(model: &Model) -> i64 {
-    model.wireless.values().filter_map(|w| convert::get::<i64>(w, "LastScan")).max().unwrap_or(-1)
+    model.wireless.values().filter_map(|w| w.value::<i64>("LastScan")).max().unwrap_or(-1)
 }
