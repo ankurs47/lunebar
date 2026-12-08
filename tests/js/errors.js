@@ -1,8 +1,22 @@
 // The error helpers in report.js that the layer shares: what counts as an abort, and errors as text.
-import { host_error } from 'lunebar:/lunebar/host.js';
+import { AbortError, host, host_error, PickError } from 'lunebar:/lunebar/host.js';
 import { error_text, is_abort, message_of, unless_aborted } from 'lunebar:/lunebar/report.js';
-import { AbortError } from 'lunebar:/lunebar/task.js';
-import { assert_eq, run, test } from './harness.js';
+import { assert_eq, run, test, thrown } from './harness.js';
+
+test('host errors arrive as the class their name says', () => {
+    const as = (/** @type {string} */ name) => host_error({ name, message: 'm' });
+    assert_eq(as('AbortError') instanceof AbortError, true);
+    assert_eq(as('PickError') instanceof PickError, true);
+    assert_eq(as('TypeError') instanceof TypeError, true);
+    assert_eq([as('Error').constructor, as('Error').message], [Error, 'm']);
+    assert_eq(as('toString').constructor, Error, 'only names of ours');
+});
+
+test('a wrong argument throws a TypeError naming the host function', () => {
+    const e = thrown(() => host.format_time(1, 0, null));
+    assert_eq(e instanceof TypeError, true);
+    assert_eq(e.message, 'format_time: argument 1: expected a string, got a number');
+});
 
 test('ours and the host’s AbortErrors are aborts; other values are not', () => {
     assert_eq(is_abort(new AbortError()), true);

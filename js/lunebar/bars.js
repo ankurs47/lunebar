@@ -3,7 +3,7 @@
 // `BarProvider` answers it: which bars go on the outputs connected now, and their content.
 import { boolean, expect, one_of } from './checks.js';
 import { a, ConfigError, is_plain_object } from './config.js';
-import { callback, host } from './host.js';
+import { host, subscribe } from './host.js';
 import { output_match } from './outputs.js';
 import { Owner, root } from './owner.js';
 import { report } from './report.js';
@@ -174,12 +174,13 @@ export class BarProvider {
     /** @param {BarSpec[]} specs */
     constructor(specs) {
         this.specs = specs;
-        this.callback = callback((kind, payload) => root.run(() => this.#event(kind, payload)));
     }
 
     /** Hands the bars to the host, which asks for placements from now on. */
     start() {
-        host.place_bars(this.callback);
+        subscribe(root, 'place_bars', [], (kind, payload) =>
+            root.run(() => this.#event(kind, payload)),
+        );
     }
 
     /**

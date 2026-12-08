@@ -5,7 +5,7 @@
 
 import { is_command } from './checks.js';
 import { exec } from './exec.js';
-import { forget, host, once } from './host.js';
+import { host, subscribe } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
 import { parser } from './parse.js';
 import { is_abort, report } from './report.js';
@@ -146,19 +146,10 @@ export function stretch_poll(owner, interval) {
  * @param {() => void} fn
  */
 function start_timer(due, precise, fn) {
-    let pending = true;
-    const id = once(() => {
-        pending = false;
-        fn();
-    });
-    const handle = precise
-        ? host.timeout(Math.ceil(due * 1000) + 1, id)
-        : host.timeout_seconds(Math.ceil(due), id);
-    return () => {
-        if (pending) host.free(handle);
-        pending = false;
-        forget(id);
-    };
+    const timer = precise
+        ? subscribe(null, 'timeout', [Math.ceil(due * 1000) + 1], fn)
+        : subscribe(null, 'timeout_seconds', [Math.ceil(due)], fn);
+    return () => timer.close();
 }
 
 /**

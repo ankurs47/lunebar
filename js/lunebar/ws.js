@@ -3,10 +3,11 @@
 // `request` and `subscribe` tag what they send with an id under `request_id` and take the replies
 // that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
 import { abortable } from './abortable.js';
+import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { report } from './report.js';
 import { HostStream, Session } from './streams.js';
-import { AbortError, call } from './task.js';
+import { call } from './task.js';
 import { seconds, within } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
@@ -103,7 +104,7 @@ class Connection extends Session {
      */
     start({ headers, protocols, on_open, on_message, on_close }) {
         this.keep_open({
-            open: (token) => HostStream.websocket(this.url, headers, protocols, token),
+            open: (owner) => HostStream.websocket(this.url, headers, protocols, owner),
             up: (stream, live) => this.opened_with(stream, live, on_open),
             line: (text, live) => this.message(text, live, on_message),
             down: () => this.closed(on_close),

@@ -9,7 +9,7 @@ use gtk::prelude::*;
 use super::containers::{place, unparent};
 use super::events::{connect, emit};
 use super::properties::{get_property, set_property};
-use super::{Bridge, Handle, add};
+use super::{Bridge, Handle, add, add_subscription};
 use crate::engine::{Host, HostError, Value};
 use crate::widgets::graph::Graph;
 
@@ -50,10 +50,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         }
         Ok(Value::Null)
     });
-    add(host, weak, "connect", |b, args| {
-        let widget = b.widget(args.u32(0)?)?;
-        let connection = connect(b, &widget, &args.string(1)?, args.u32(2)?)?;
-        Ok(b.handles.insert(connection).into())
+    // connect(widget, event): the event's payloads as `event` (events.rs).
+    add_subscription(host, weak, "connect", |b, args, events| {
+        connect(&b.widget(args.u32(0)?)?, &args.string(1)?, &events)
     });
     add(host, weak, "invoke", |b, args| super::methods::invoke(b, &args));
     add(host, weak, "emit", |b, args| emit(b, &args));

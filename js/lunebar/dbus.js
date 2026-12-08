@@ -2,48 +2,12 @@
 // session bus, each closed with the owner it was made under. The host introspects an object on
 // its first call, so calls take plain values; D-Bus values cross as JSON text. A proxy never
 // starts a daemon: its properties are empty while the name has no owner.
-import { abortable } from './abortable.js';
-import { forget, host, call as host_call, host_error, opening } from './host.js';
+import { host_error, open, request } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
 import { Derive, State } from './signal.js';
 import { call } from './task.js';
-
-/**
- * Opens a host handle under `owner`: `start(token, callback)` asks the host, and the Promise
- * resolves with the `ok` payload. Later events go to `on_event`; the handle is freed with `owner`.
- *
- * @param {Owner} owner
- * @param {(token: number, callback: number) => void} start
- * @param {(kind: string, payload: any) => void} on_event
- * @returns {Promise<any>}
- */
-function open(owner, start, on_event) {
-    let handle = 0;
-    /** @type {{ resolve: (v: any) => void, reject: (e: Error) => void } | null} */
-    let settle = null;
-    const id = opening(
-        (payload) => {
-            handle = payload.open;
-            settle?.resolve(payload);
-        },
-        (e) => settle?.reject(e),
-        on_event,
-    );
-    owner.on_cleanup(() => {
-        forget(id);
-        if (handle) host.free(handle);
-    });
-    return abortable(
-        (token) =>
-            new Promise((resolve, reject) => {
-                settle = { resolve, reject };
-                start(token, id);
-            }),
-        owner,
-    );
-}
 
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 class Prop extends Derive {
@@ -64,8 +28,8 @@ class Prop extends Derive {
      * @returns {Promise<void>}
      */
     set(value) {
-        const args = [this.proxy.id, this.name, JSON.stringify(value)];
-        return abortable((token) => host_call('dbus_set', ...args, token), current_owner());
+        const text = JSON.stringify(value);
+        return request(current_owner(), 'dbus_set', this.proxy.id, this.name, text);
     }
 }
 
@@ -94,8 +58,8 @@ class DBusProxy {
      * @returns {Promise<any>}
      */
     call(method, ...args) {
-        const sent = [this.id, method, JSON.stringify(args)];
-        return abortable((token) => host_call('dbus_call', ...sent, token), current_owner()).then(
+        const sent = JSON.stringify(args);
+        return request(current_owner(), 'dbus_call', this.id, method, sent).then(
             (/** @type {string} */ text) => {
                 const values = JSON.parse(text);
                 return values.length > 1 ? values : values[0];
@@ -148,15 +112,14 @@ class Bus {
      */
     proxy(name, { path = `/${name.replaceAll('.', '/')}`, iface = name } = {}) {
         const proxy = new DBusProxy();
-        const start = (/** @type {number} */ token, /** @type {number} */ id) =>
-            host.dbus_proxy(this.kind, name, path, iface, token, id);
-        return open(current_owner(), start, (kind, text) => proxy.event(kind, text)).then(
-            (opened) => {
-                proxy.id = opened.open;
-                proxy.properties.set(JSON.parse(opened.properties));
-                return proxy;
-            },
-        );
+        const args = [this.kind, name, path, iface];
+        // Its first `properties` arrive before it's open.
+        return open(current_owner(), 'dbus_proxy', args, (kind, text) =>
+            proxy.event(kind, text),
+        ).then((handle) => {
+            proxy.id = handle.id;
+            return proxy;
+        });
     }
 
     /**
@@ -167,11 +130,9 @@ class Bus {
      */
     watch_name(name) {
         const owned = new State(false);
-        const start = (/** @type {number} */ token, /** @type {number} */ id) =>
-            host.dbus_watch_name(this.kind, name, token, id);
-        open(current_owner(), start, (_, value) => owned.set(value)).catch((e) =>
-            report(e, `watching ${name}`),
-        );
+        open(current_owner(), 'dbus_watch_name', [this.kind, name], (_, value) =>
+            owned.set(value),
+        ).catch((e) => report(e, `watching ${name}`));
         return owned;
     }
 
@@ -187,8 +148,7 @@ class Bus {
      */
     objects(name, path, { pick } = {}) {
         const tree = new State(null);
-        const start = (/** @type {number} */ token, /** @type {number} */ id) =>
-            host.dbus_objects(this.kind, name, path, pick ?? null, token, id);
+        const args = [this.kind, name, path, pick ?? null];
         const what = `objects of ${name}`;
         // A pick that doesn't compile is reported at the config line that passed it.
         const site = new Error();
@@ -196,7 +156,7 @@ class Bus {
             if (kind === 'tree') tree.set(JSON.parse(payload));
             else if (kind === 'failed') report(pick_error(host_error(payload), site), what);
         };
-        open(current_owner(), start, on_event).catch((e) => report(e, what));
+        open(current_owner(), 'dbus_objects', args, on_event).catch((e) => report(e, what));
         return tree;
     }
 }

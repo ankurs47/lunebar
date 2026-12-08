@@ -1,12 +1,12 @@
 // bar.dbus (api.md, "D-Bus") against the test service on a private bus (host::fake_bus):
 // `org.lunebar.Test` with Add, Pair, Emit (sends Ping) and Fail, a writable Count and a Name.
-import { call, callback_count, host } from 'lunebar:/lunebar/host.js';
-import { Owner } from 'lunebar:/lunebar/owner.js';
+import { callback_count, host, request } from 'lunebar:/lunebar/host.js';
+import { Owner, root } from 'lunebar:/lunebar/owner.js';
 import { dbus } from 'lunebar';
 import { assert_eq, live, rejection, run, test, until, wait } from './harness.js';
 
 /** @type {{ name: string, path: string, manager: string }} */
-const service = await call('dbus_service');
+const service = await request(root, 'dbus_service');
 const bus = dbus.session;
 
 const live_handles = () => live('dbus');

@@ -1,7 +1,8 @@
 // Durations and timers (api.md, "Time and polling"). Durations are seconds, as a number (`5`) or a
 // string with a unit (`'500ms'`, `'2m'`); timers stop with the owner they were made in.
+import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
-import { AbortError, call } from './task.js';
+import { call } from './task.js';
 
 const UNITS = { ms: 0.001, s: 1, m: 60, h: 3600 };
 

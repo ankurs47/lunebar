@@ -1,6 +1,9 @@
 // The JS half of the bridge (architecture.md, "The bridge"): the host functions Rust installed as
 // `__host`, which config code never sees, and the callback table Rust reaches through one
-// `dispatch(id, kind, payload)`. Everything here is plain ES2023 plus the host object.
+// `dispatch(id, kind, payload)`. A host function that reports later is called through `request`,
+// `open` or `subscribe`, the three conventions calls.rs speaks; only this file registers and
+// forgets callbacks, and frees what they report on. Everything here is plain ES2023 plus the host
+// object.
 
 /**
  * The host functions, by name. Their arguments and results are plain values; handles are numbers.
@@ -11,6 +14,7 @@ export const host = /** @type {any} */ (globalThis).__host;
 delete (/** @type {any} */ (globalThis).__host);
 
 /** @typedef {(kind: string, payload: any) => void} Callback */
+/** @typedef {import('./owner.js').Owner} Owner */
 
 /** @type {Map<number, Callback>} */
 const callbacks = new Map();
@@ -27,84 +31,9 @@ host.set_dispatch(
  * @param {Callback} fn
  * @returns {number}
  */
-export function callback(fn) {
+function callback(fn) {
     const id = next_callback++;
     callbacks.set(id, fn);
-    return id;
-}
-
-/**
- * Registers `fn` for one call: it's forgotten as it runs. For a timer, an idle or a call's answer.
- *
- * @param {Callback} fn
- * @returns {number}
- */
-export function once(fn) {
-    const id = callback((kind, payload) => {
-        forget(id);
-        fn(kind, payload);
-    });
-    return id;
-}
-
-/**
- * Forgets a callback: Rust calls to it are dropped from now on.
- *
- * @param {number} id
- */
-export function forget(id) {
-    callbacks.delete(id);
-}
-
-/**
- * Registers `fn` and hands its id to `register`, which asks the host and returns the handle; until
- * `owner` goes, then frees the handle and forgets `fn`. Returns a function that does that sooner.
- *
- * @param {import('./owner.js').Owner} owner
- * @param {(id: number) => number} register
- * @param {Callback} fn
- * @returns {() => void}
- */
-export function subscribe(owner, register, fn) {
-    const id = callback(fn);
-    let handle;
-    try {
-        handle = register(id);
-    } catch (e) {
-        forget(id);
-        throw e;
-    }
-    let open = true;
-    const off = () => {
-        if (!open) return;
-        open = false;
-        host.free(handle);
-        forget(id);
-    };
-    const drop_cleanup = owner.on_cleanup(off);
-    return () => {
-        drop_cleanup();
-        off();
-    };
-}
-
-/**
- * A callback for something the host opens and then reports on: `ok` goes to `opened`, `err` to
- * `failed` as a `host_error` (forgotten then, as nothing follows), any other kind to `on_event`.
- *
- * @param {(payload: any) => void} opened
- * @param {(e: Error) => void} failed
- * @param {Callback} on_event
- * @returns {number}
- */
-export function opening(opened, failed, on_event) {
-    const id = callback((kind, payload) => {
-        if (kind === 'ok') opened(payload);
-        else if (kind === 'err') {
-            forget(id);
-            failed(host_error(payload));
-        } else on_event(kind, payload);
-    });
     return id;
 }
 
@@ -113,41 +42,172 @@ export function callback_count() {
     return callbacks.size;
 }
 
+/** The rejection of work cancelled because its owner was disposed; never logged. */
+export class AbortError extends Error {
+    constructor(message = 'aborted: its owner was disposed') {
+        super(message);
+        this.name = 'AbortError';
+    }
+}
+
+/** A `pick` program that failed to compile or run (pick.js). */
+export class PickError extends Error {
+    /** @param {string} message */
+    constructor(message) {
+        super(message);
+        this.name = 'PickError';
+    }
+}
+
+/** @type {Record<string, new (message: string) => Error>} */
+const ERRORS = { AbortError, PickError, TypeError };
+
 /**
- * Calls a host function that waits: its last argument is a callback id, answered once with `ok`
- * (the Promise resolves with the payload) or `err` (it rejects with `host_error`).
+ * The Error a failed host call rejects with, of the class its `name` says; a plain `Error` for a
+ * name without one.
  *
+ * @param {{ name: string, message: string }} failure
+ * @returns {Error}
+ */
+export function host_error({ name, message }) {
+    const Class = Object.hasOwn(ERRORS, name) ? ERRORS[name] : Error;
+    return new Class(message);
+}
+
+/**
+ * Something the host holds for JS (a stream, a proxy, a timer), and the callback its reports
+ * arrive on. Closed with its owner, or by `close()`; when it reports `ended`, the host has let it
+ * go already.
+ */
+export class HostHandle {
+    /** The host's handle; 0 until it's open. */
+    id = 0;
+    #callback = 0;
+    #drop_cleanup = () => {};
+
+    /**
+     * @param {Owner | null} owner it's closed with; none for a global's
+     * @param {Callback} on_event
+     * @param {(callback: number) => number} start asks the host, given the callback's id; the
+     *   handle, or 0 until it's open
+     */
+    constructor(owner, on_event, start) {
+        this.#callback = callback((kind, payload) => {
+            if (kind === 'ended') this.#forget();
+            on_event(kind, payload);
+        });
+        if (owner) this.#drop_cleanup = owner.on_cleanup(() => this.close());
+        try {
+            this.id = start(this.#callback);
+        } catch (e) {
+            this.close();
+            throw e;
+        }
+    }
+
+    /** Whether it still reports: not closed and not ended. */
+    get open() {
+        return this.#callback !== 0;
+    }
+
+    /** Stops it: the host frees what it holds, and nothing more is reported. */
+    close() {
+        if (!this.open) return;
+        if (this.id) host.free(this.id);
+        this.#forget();
+    }
+
+    #forget() {
+        this.#drop_cleanup();
+        callbacks.delete(this.#callback);
+        this.#callback = 0;
+    }
+}
+
+/**
+ * Calls a request: `name(...args, token, callback)`, answered once. The Promise resolves with the
+ * `ok` payload or rejects with the `err` as `host_error`, and rejects with an AbortError as soon as
+ * `owner` goes (whose token then cancels the host's side).
+ *
+ * @param {Owner} owner
  * @param {string} name
- * @param {...unknown} args the arguments before the callback
+ * @param {...unknown} args
  * @returns {Promise<any>}
  */
-export function call(name, ...args) {
+export function request(owner, name, ...args) {
+    if (owner.disposed) return Promise.reject(new AbortError());
     return new Promise((resolve, reject) => {
-        const id = once((kind, payload) => {
+        const drop = owner.on_cleanup(() => {
+            callbacks.delete(id);
+            reject(new AbortError());
+        });
+        const id = callback((kind, payload) => {
+            drop();
+            callbacks.delete(id);
             if (kind === 'ok') resolve(payload);
             else reject(host_error(payload));
         });
         try {
-            host[name](...args, id);
+            host[name](...args, owner.token, id);
         } catch (e) {
-            forget(id);
+            drop();
+            callbacks.delete(id);
             reject(e);
         }
     });
 }
 
 /**
- * The Error a failed host call rejects with: its `name` says the kind (`AbortError`, `PickError`).
+ * Calls an opening: `name(...args, token, callback)`. Resolves with its handle once it's open, or
+ * rejects as a request does; its reports go to `on_event`, from before it's open until it's closed
+ * (with `owner`, at the latest).
  *
- * @param {{ name: string, message: string }} failure
+ * @param {Owner} owner
+ * @param {string} name
+ * @param {unknown[]} args
+ * @param {Callback} on_event
+ * @returns {Promise<HostHandle>}
  */
-export function host_error({ name, message }) {
-    const error = new Error(message);
-    error.name = name;
-    return error;
+export function open(owner, name, args, on_event) {
+    if (owner.disposed) return Promise.reject(new AbortError());
+    return new Promise((resolve, reject) => {
+        const drop = owner.on_cleanup(() => reject(new AbortError()));
+        const handle = new HostHandle(
+            owner,
+            (kind, payload) => {
+                if (kind === 'ok') {
+                    drop();
+                    handle.id = payload;
+                    resolve(handle);
+                } else if (kind === 'err') {
+                    drop();
+                    handle.close();
+                    reject(host_error(payload));
+                } else on_event(kind, payload);
+            },
+            (id) => {
+                host[name](...args, owner.token, id);
+                return 0;
+            },
+        );
+    });
 }
 
-/** @type {Map<number, number>} timer handle -> callback id */
+/**
+ * Calls a subscription: `name(...args, callback)` gives its handle at once, and its reports go to
+ * `on_event` until it's closed (with `owner`, at the latest) or ends.
+ *
+ * @param {Owner | null} owner none for a global's
+ * @param {string} name
+ * @param {unknown[]} args
+ * @param {Callback} on_event
+ * @returns {HostHandle}
+ */
+export function subscribe(owner, name, args, on_event) {
+    return new HostHandle(owner, on_event, (id) => host[name](...args, id));
+}
+
+/** @type {Map<number, HostHandle>} timer handle -> its timer */
 const timers = new Map();
 
 /**
@@ -159,23 +219,19 @@ const timers = new Map();
  * @returns {number}
  */
 function set_timeout(fn, ms = 0, ...args) {
-    const id = once(() => {
-        timers.delete(handle);
+    const timer = subscribe(null, 'timeout', [Math.max(0, Number(ms) || 0)], () => {
+        timers.delete(timer.id);
         fn(...args);
     });
-    const handle = /** @type {number} */ (host.timeout(Math.max(0, Number(ms) || 0), id));
-    timers.set(handle, id);
-    return handle;
+    timers.set(timer.id, timer);
+    return timer.id;
 }
 
 /** @param {number | undefined} handle */
 function clear_timeout(handle) {
     if (handle === undefined) return;
-    const id = timers.get(handle);
-    if (id === undefined) return;
+    timers.get(handle)?.close();
     timers.delete(handle);
-    forget(id);
-    host.free(handle);
 }
 
 /** @type {Map<number, number>} interval id -> its current timer handle */

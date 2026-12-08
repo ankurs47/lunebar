@@ -176,9 +176,28 @@ tokens and pending calls live in Rust tables keyed by `u32`; JS keeps callbacks 
 GTK closures capture only ids and a `Weak<Bridge>`, so there are no cross-heap cycles; a leak can
 only be an unfreed handle, which `handle_counts` shows.
 
-- **Host functions:** `fn(&Bridge, Args) -> Result<Value, HostError>`, registered by name in a
-  `HostTable`. Ones that wait return a future; the result comes back through `dispatch` as `ok` or
-  `err`. Only `js/lunebar/host.js` calls them.
+- **Host functions:** `fn(&Bridge, Args) -> Result<Value, HostError>`, registered by name. Only
+  `js/lunebar/host.js` calls them. One that reports later is one of three kinds, each registered
+  through one function in `bridge/calls.rs` that takes the trailing `token, callback` off the
+  arguments, and called through its match in `host.js`:
+
+  | Kind | Rust | JS | Answer |
+  |---|---|---|---|
+  | Request (`http`, `pick`, `dbus_call`) | `add_async` | `request(owner, name, ...args)` | `ok` or `err`, once |
+  | Opening (`socket`, `dbus_proxy`) | `add_opening` | `open(owner, name, args, on_event)` | `ok` with the handle, or `err` |
+  | Subscription (`connect`, `spawn`, `timeout`) | `add_subscription` | `subscribe(owner, name, args, on_event)` | the handle, at once |
+
+  An opening's and a subscription's reports arrive on the same callback through `Events`; one that
+  ends (a stream closing, a timer firing) reports `ended` last, the host forgets its handle, and
+  `host.js` its callback. JS holds both as a `HostHandle`, closed with its owner or by `close()`,
+  which frees the handle and forgets the callback once. Only `host.js` registers and forgets
+  callbacks.
+- **Errors:** a `HostError`'s kind is the JS error's class. A wrong argument (`Invalid`, a
+  `TypeError`) is prefixed with the host function's name where the engine throws it, so handlers
+  don't write it; a wrong use of a service or API by the config (`Usage`, also a `TypeError`) and
+  a failure (`Error`) say what failed themselves. The engine throws a real `TypeError`; `host.js`
+  gives an `err` answer its class (`AbortError`, `PickError`, `TypeError`), so `instanceof` works
+  on everything the host sends.
 - **Re-entry:** GTK emits some signals synchronously inside a call (`set_text`, `emit_clicked`).
   A delivery that arrives while JS runs is queued, and the host-call wrapper runs the queue before
   every host call returns.
@@ -255,8 +274,9 @@ the pool only through host functions.
 ## Calls that end with their owner
 
 Each JS owner has a cancel token (a bridge handle for a `gio::Cancellable`), made on first use and
-cancelled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call goes through
-`abortable(start)`, which rejects with `AbortError` as soon as the owner goes.
+cancelled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call is a host
+`request` or `open` under its owner, which passes the token and rejects with `AbortError` as soon
+as the owner goes; `abortable(start)` does the same for waits that aren't host calls.
 
 On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
 `guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::NameWatch` and

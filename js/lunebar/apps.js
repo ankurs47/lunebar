@@ -1,7 +1,7 @@
 // `bar.apps` (api.md, "Apps"): installed apps' desktop entries, found from an `app_id` the same way
 // app icons are (icons.md, "Resolving").
-import { abortable } from './abortable.js';
-import { call, host } from './host.js';
+import { host, request } from './host.js';
+import { current_owner } from './owner.js';
 
 /**
  * @typedef {object} App
@@ -24,7 +24,7 @@ async function lookup(app_id) {
     if (typeof app_id !== 'string') throw new TypeError('bar.apps.lookup: expected an app id');
     /** @type {{ id: string, name: string, icon: string | null,
      *   actions: { id: string, name: string }[] } | null} */
-    const entry = await abortable((token) => call('app_lookup', app_id, token));
+    const entry = await request(current_owner(), 'app_lookup', app_id);
     if (!entry) return null;
     return Object.freeze({
         ...entry,

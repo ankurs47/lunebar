@@ -1,6 +1,6 @@
 // Errors in config code that Lunebar called (a derive, an effect, a cleanup), logged at their file
 // and line under the source `config`. The error widget and `.error` on widgets come with #91.
-import { host } from './host.js';
+import { AbortError, host } from './host.js';
 import { display_name } from './paths.js';
 
 /**
@@ -60,7 +60,7 @@ export function location(e) {
  * @param {unknown} e
  */
 export function is_abort(e) {
-    return e instanceof Error && e.name === 'AbortError';
+    return e instanceof AbortError;
 }
 
 /**

@@ -1,14 +1,14 @@
 // Host functions for I/O: cancel tokens, `pick`, file reads and watches, HTTP, sockets, WebSockets
-// and processes.
-// Calls that wait take a callback id and a token (0 for none) and answer with `ok` or `err`.
+// and processes. Requests and openings take a token and a callback last (calls.rs).
+use std::future::Future;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::gio;
 
-use super::{Bridge, Handle, add, deliverer, end, upgraded};
-use crate::engine::{Host, HostError, Value};
+use super::{Bridge, Events, Handle, add, add_async, add_opening, add_subscription};
+use crate::engine::{Args, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::streams::{Ended, Stream};
 use crate::host::websocket::{self, WebSocket};
@@ -19,49 +19,39 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "token", |b, _| {
         Ok(b.handles.insert(Handle::Token(gio::Cancellable::new())).into())
     });
-    // pick(program, json, token, callback): `json` reduced on the pool.
-    add(host, weak, "pick", |b, args| {
+    // pick(program, json): `json` reduced on the pool, as JSON text.
+    add_async(host, weak, "pick", |_, args| {
         let (program, json) = (args.string(0)?, args.string(1)?);
-        b.spawn_call(args.u32(3)?, args.u32(2)?, async move {
-            pick::apply_on_pool(program, json).await.map(Value::from)
-        });
-        Ok(Value::Null)
+        Ok(async move { pick::apply_on_pool(program, json).await.map(Value::from) })
     });
-    // read_file(path, pick, token, callback): the text, or null when missing.
-    add(host, weak, "read_file", |b, args| {
+    // read_file(path, pick): the text, or null when missing.
+    add_async(host, weak, "read_file", |_, args| {
         let (path, program) = (PathBuf::from(args.string(0)?), args.opt_string(1)?);
-        b.spawn_call(args.u32(3)?, args.u32(2)?, async move {
-            files::read(path, program).await.map(Value::from)
-        });
-        Ok(Value::Null)
+        Ok(async move { files::read(path, program).await.map(Value::from) })
     });
-    // watch_file(path, callback): `changed` after each save settles.
-    add(host, weak, "watch_file", |b, args| {
-        let (path, callback) = (args.string(0)?, args.u32(1)?);
-        let changed = deliverer(&Rc::downgrade(b), callback, "changed");
+    // watch_file(path): `changed` after each save settles.
+    add_subscription(host, weak, "watch_file", |_, args, events| {
+        let changed = events.to("changed");
         let watch = FileWatch::new(move |_| changed(Value::Null));
-        watch.watch([path]);
-        Ok(b.handles.insert(Handle::Watch(watch)).into())
+        watch.watch([args.string(0)?]);
+        Ok(Handle::Watch(watch))
     });
-    // secret(name, token, callback): the keyring's secret, else the secrets folder's.
-    add(host, weak, "secret", |b, args| {
+    // secret(name): the keyring's secret, else the secrets folder's.
+    add_async(host, weak, "secret", |b, args| {
         let (keyring, dir) = (b.options.keyring.clone(), b.options.config_dir.clone());
         let name = args.string(0)?;
-        b.spawn_call(args.u32(2)?, args.u32(1)?, async move {
-            secrets::lookup(keyring, dir, name).await.map(Value::from)
-        });
-        Ok(Value::Null)
+        Ok(async move { secrets::lookup(keyring, dir, name).await.map(Value::from) })
     });
-    add(host, weak, "http", send_http);
-    add(host, weak, "socket", connect_socket);
-    add(host, weak, "websocket", connect_websocket);
-    add(host, weak, "spawn", spawn_process);
+    add_async(host, weak, "http", send_http);
+    add_opening(host, weak, "socket", connect_socket);
+    add_opening(host, weak, "websocket", connect_websocket);
+    add_subscription(host, weak, "spawn", spawn_process);
     // spawn_detached(argv): starts a program detached from the bar (bar.spawn); never waited on
     // by JS and not stopped with any owner. Its exit is reaped, its output dropped.
     host.add("spawn_detached", |args| {
         let argv = args.strings(0)?;
         if argv.is_empty() {
-            return Err(HostError::invalid("spawn_detached: an empty command"));
+            return Err(HostError::invalid("an empty command"));
         }
         let argv: Vec<&std::ffi::OsStr> = argv.iter().map(std::ffi::OsStr::new).collect();
         let flags = gio::SubprocessFlags::STDOUT_SILENCE | gio::SubprocessFlags::STDERR_SILENCE;
@@ -82,46 +72,34 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
-// websocket(url, headers, protocols, token, callback): `open` with the connection's id, or `err`;
-// then `message` with each message's text and `ended` on the same callback.
-fn connect_websocket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+// websocket(url, headers, protocols): the connection; then `message` with each message's text and
+// `ended` with `{ error }`.
+fn connect_websocket(
+    b: &Rc<Bridge>,
+    args: Args,
+    events: Events,
+) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
     let headers = args.string_map(1)?;
     let to = websocket::Connect { url: args.string(0)?, headers, protocols: args.strings(2)? };
-    let (token, callback) = (args.u32(3)?, args.u32(4)?);
     let session = b.options.http.session().clone();
-    let weak = Rc::downgrade(b);
-    let id = b.handles.reserve();
-    // The token drops the handshake as soon as the owner goes.
-    b.spawn_call(callback, token, async move {
-        let (on_message, on_end) = websocket_events(&weak, callback, id);
+    let on_message = events.to("message");
+    let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));
+    Ok(async move {
         let socket = WebSocket::connect(&session, to, on_message, on_end).await?;
-        upgraded(&weak, token)?.handles.put(id, Handle::WebSocket(socket));
-        Ok(Value::object([("open", Value::from(id))]))
-    });
-    Ok(Value::Null)
+        Ok(Handle::WebSocket(socket))
+    })
 }
 
-// A connection's messages and end as deliveries; the end also forgets its handle.
-fn websocket_events(
-    weak: &Weak<Bridge>,
-    callback: u32,
-    id: u32,
-) -> (impl Fn(String) + 'static, impl FnOnce(Option<String>) + 'static) {
-    let on_message = deliverer(weak, callback, "message");
-    let weak = weak.clone();
-    let on_end = move |error: Option<String>| {
-        end(&weak, callback, id, Value::object([("error", error.into())]));
-    };
-    (on_message, on_end)
-}
-
-// http({ method, url, headers, body, timeout, pick }, token, callback): `{ status, reason, headers,
-// text, picked }`, for any status; `headers` maps lower-case names to values, repeats joined by
-// `, `. `picked` (the JSON text) replaces `text` when a 2xx body was picked.
-fn send_http(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+// http({ method, url, headers, body, timeout, pick }): `{ status, reason, headers, text, picked }`,
+// for any status; `headers` maps lower-case names to values, repeats joined by `, `. `picked` (the
+// JSON text) replaces `text` when a 2xx body was picked.
+fn send_http(
+    b: &Rc<Bridge>,
+    args: Args,
+) -> Result<impl Future<Output = Result<Value, HostError>> + use<>, HostError> {
     let request = http_request(args.get(0))?;
     let session = b.options.http.clone();
-    b.spawn_call(args.u32(2)?, args.u32(1)?, async move {
+    Ok(async move {
         let response = session.send(request).await?;
         Ok(Value::object([
             ("status", response.status.into()),
@@ -130,8 +108,7 @@ fn send_http(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostErr
             ("text", response.text.into()),
             ("picked", response.picked.into()),
         ]))
-    });
-    Ok(Value::Null)
+    })
 }
 
 fn http_request(fields: &Value) -> Result<http::Request, HostError> {
@@ -139,16 +116,14 @@ fn http_request(fields: &Value) -> Result<http::Request, HostError> {
     let headers = fields
         .get("headers")
         .string_pairs()
-        .ok_or_else(|| HostError::invalid("http: headers is an object"))?;
+        .ok_or_else(|| HostError::invalid("headers is an object"))?;
     let timeout = fields.get("timeout").as_f64().filter(|s| s.is_finite() && *s > 0.0);
     Ok(http::Request {
-        method: text("method").ok_or_else(|| HostError::invalid("http: no method"))?,
-        url: text("url").ok_or_else(|| HostError::invalid("http: no url"))?,
+        method: text("method").ok_or_else(|| HostError::invalid("no method"))?,
+        url: text("url").ok_or_else(|| HostError::invalid("no url"))?,
         headers,
         body: text("body"),
-        timeout: Duration::from_secs_f64(
-            timeout.ok_or_else(|| HostError::invalid("http: timeout"))?,
-        ),
+        timeout: Duration::from_secs_f64(timeout.ok_or_else(|| HostError::invalid("no timeout"))?),
         pick: text("pick"),
     })
 }
@@ -167,50 +142,38 @@ fn header_object(headers: Vec<(String, String)>) -> Value {
     Value::object(joined.into_iter().map(|(n, v)| (n, Value::from(v))))
 }
 
-// socket(path, token, callback): `open` with the stream's id, or `err`; then `lines` and `ended`
-// on the same callback.
-fn connect_socket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
-    let (path, token, callback) = (args.string(0)?, args.u32(1)?, args.u32(2)?);
-    let cancel = b.handles.cancellable(token);
-    let weak = Rc::downgrade(b);
-    let id = b.handles.reserve();
-    b.spawn_call(callback, 0, async move {
-        let (on_lines, on_end) = stream_events(&weak, callback, id);
-        let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
-        upgraded(&weak, token)?.handles.put(id, Handle::Stream(stream));
-        Ok(Value::object([("open", Value::from(id))]))
-    });
-    Ok(Value::Null)
+// socket(path): the stream; then `lines` and `ended` with `{ error, status }`.
+fn connect_socket(
+    _: &Rc<Bridge>,
+    args: Args,
+    events: Events,
+) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
+    let path = args.string(0)?;
+    let (on_lines, on_end) = stream_events(events);
+    // The token cancels the connecting, as it drops this future.
+    Ok(async move {
+        let stream = Stream::connect(&path, &gio::Cancellable::new(), on_lines, on_end).await?;
+        Ok(Handle::Stream(stream))
+    })
 }
 
-// spawn(argv, env, callback): the stream's id at once; `lines` and `ended` follow on the callback.
-fn spawn_process(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
+// spawn(argv, env): the stream, at once; then `lines` and `ended` with `{ error, status }`.
+fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, HostError> {
     let argv = args.strings(0)?;
     // GLib asserts on an empty argv.
     if argv.is_empty() {
-        return Err(HostError::invalid("spawn: argv is empty"));
+        return Err(HostError::invalid("argv is empty"));
     }
     let env = args.string_map(1)?;
-    let callback = args.u32(2)?;
-    let id = b.handles.reserve();
-    let (on_lines, on_end) = stream_events(&Rc::downgrade(b), callback, id);
-    let stream = Stream::spawn(&argv, &env, on_lines, on_end)?;
-    b.handles.put(id, Handle::Stream(stream));
-    Ok(id.into())
+    let (on_lines, on_end) = stream_events(events);
+    Ok(Handle::Stream(Stream::spawn(&argv, &env, on_lines, on_end)?))
 }
 
-// A stream's lines and end as deliveries; the end also forgets its handle.
-fn stream_events(
-    weak: &Weak<Bridge>,
-    callback: u32,
-    id: u32,
-) -> (impl FnMut(String) + 'static, impl FnOnce(Ended) + 'static) {
-    let on_lines = deliverer(weak, callback, "lines");
-    let weak = weak.clone();
+// A stream's lines and end as reports.
+fn stream_events(events: Events) -> (impl FnMut(String) + 'static, impl FnOnce(Ended) + 'static) {
+    let on_lines = events.to("lines");
     let on_end = move |ended: Ended| {
-        let payload =
-            Value::object([("error", ended.error.into()), ("status", ended.status.into())]);
-        end(&weak, callback, id, payload);
+        events.end(Value::object([("error", ended.error.into()), ("status", ended.status.into())]));
     };
     (on_lines, on_end)
 }

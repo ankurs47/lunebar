@@ -1,8 +1,7 @@
 // `bar.http` (api.md, "Network"): requests through the process's libsoup session, which caches
 // and revalidates, and holds back a host that answered `429`/`503` with `Retry-After`. Ends with
 // its owner. A poll's run that gets `X-Poll-Interval` waits at least that long before the next.
-import { abortable } from './abortable.js';
-import { call } from './host.js';
+import { request as host_request } from './host.js';
 import { current_owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { stretch_poll } from './poll.js';
@@ -83,7 +82,7 @@ export function request(url, opts = {}) {
     // Taken now: after the first wait, neither the owner nor the caller's line is known.
     const owner = current_owner();
     const site = new Error();
-    return abortable((token) => call('http', fields, token), owner).then(
+    return host_request(owner, 'http', fields).then(
         (/** @type {any} */ r) => {
             const response = new HttpResponse(r);
             if (r.picked !== null) response.picked = JSON.parse(r.picked);

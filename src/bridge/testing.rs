@@ -9,13 +9,13 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, LayerShell};
 
-use super::{Bridge, Handle, IpcKind, add};
+use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
 use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
-use crate::engine::{Delivery, Host, HostError, Value};
+use crate::engine::{Host, HostError, Value};
 use crate::host::fake_bus::{self, FakeService, PrivateBus};
 use crate::host::fake_server::{FakeServer, Hit, Route};
 use crate::host::lines::pump;
@@ -47,14 +47,13 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     register_http_server(host);
     register_dbus_service(host, weak);
-    // ipc_call(name, args, callback): what `lunebar msg call name ...args` would get, as `ok` with
-    // the handler's answer or `err` with the message. ipc_run(command, args, callback): the same
-    // for `lunebar msg <command> ...args`.
+    // ipc_call(name, args): what `lunebar msg call name ...args` would get, as `ok` with the
+    // handler's answer or `err` with the message. ipc_run(command, args): the same for
+    // `lunebar msg <command> ...args`.
     for (name, kind) in [("ipc_call", IpcKind::Handler), ("ipc_run", IpcKind::Command)] {
-        add(host, weak, name, move |b, args| {
+        add_async(host, weak, name, move |b, args| {
             let call = b.ipc_call(kind, &args.string(0)?, args.list(1)?.to_vec());
-            b.spawn_call(args.u32(2)?, 0, async move { call.await.map_err(HostError::failed) });
-            Ok(Value::Null)
+            Ok(async move { call.await.map_err(HostError::failed) })
         });
     }
     // ipc_names(): the registered handlers' names.
@@ -107,9 +106,10 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(gtk::IconTheme::for_display(&display).has_icon(&args.string(0)?).into())
     });
     host.add("path_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
-    add(host, weak, "serve", |b, args| {
-        let server = TestServer::listen(&args.string(0)?, Rc::downgrade(b), args.u32(1)?)?;
-        Ok(b.handles.insert(Handle::Test(Box::new(server))).into())
+    // serve(path): a server; each line a client sends is a `line`.
+    add_subscription(host, weak, "serve", |_, args, events| {
+        let server = TestServer::listen(&args.string(0)?, events.to("line"))?;
+        Ok(Handle::Test(Box::new(server)))
     });
     add(host, weak, "server_send", |b, args| {
         let text = args.string(1)?;
@@ -251,7 +251,7 @@ fn register_http_server(host: &Host) {
     });
 }
 
-// dbus_service(callback): starts a private bus with host::fake_bus's service on it and points
+// dbus_service(): starts a private bus with host::fake_bus's service on it and points
 // `bar.dbus`'s system and session buses at it; `ok` with `{ name, path, manager }`. The name isn't
 // owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would.
 fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
@@ -268,10 +268,10 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
         }
     };
     let (for_own, for_count) = (service.clone(), service);
-    add(host, weak, "dbus_service", move |b, args| {
+    add_async(host, weak, "dbus_service", move |b, _| {
         let bus = PrivateBus::start().ok_or_else(|| HostError::failed("can't run dbus-daemon"))?;
         let (weak, running) = (Rc::downgrade(b), running.clone());
-        b.spawn_call(args.u32(0)?, 0, async move {
+        Ok(async move {
             let (server, client) = (bus.connect().await?, bus.connect().await?);
             let service = Rc::new(FakeService::start(&server)?);
             weak.upgrade().ok_or_else(HostError::cancelled)?.buses.use_private(client);
@@ -282,8 +282,7 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
                 ("manager", fake_bus::MANAGER_PATH),
             ];
             Ok(Value::object(names.map(|(k, v)| (k, Value::from(v)))))
-        });
-        Ok(Value::Null)
+        })
     });
     host.add("dbus_own", move |args| {
         for_own()?.own_name(args.bool(0)?);
@@ -382,7 +381,8 @@ struct TestServer {
 }
 
 impl TestServer {
-    fn listen(path: &str, bridge: Weak<Bridge>, callback: u32) -> Result<Self, HostError> {
+    fn listen(path: &str, on_line: impl Fn(String) + 'static) -> Result<Self, HostError> {
+        let on_line = Rc::new(on_line);
         let service = gio::SocketService::new();
         let address = gio::UnixSocketAddress::new(Path::new(path));
         service.add_address(
@@ -395,14 +395,11 @@ impl TestServer {
         let current = client.clone();
         service.connect_incoming(move |_, connection, _| {
             *current.borrow_mut() = Some(connection.clone());
-            let bridge = bridge.clone();
+            let on_line = on_line.clone();
             let input = connection.input_stream();
             glib::spawn_future_local(async move {
                 let _ = pump(input, |batch| {
-                    let Some(b) = bridge.upgrade() else { return };
-                    for line in batch.split('\n') {
-                        b.deliver(Delivery::new(callback, "line", line));
-                    }
+                    batch.split('\n').map(String::from).for_each(|l| on_line(l))
                 })
                 .await;
             });

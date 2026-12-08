@@ -2,40 +2,33 @@
 // service once per runtime and wraps it from its table; changes arrive on the callback.
 use std::rc::Weak;
 
-use super::{Bridge, Handle, add, deliverer};
+use super::{Bridge, Handle, add, add_async, add_subscription};
 use crate::engine::{Host, HostError, Value};
 use crate::services::Service;
 use crate::services::feeds::Feeds;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // service_open(name, callback): { handle, table, values }; each snapshot's changes go to
-    // `callback` as one `update`, `{ lists, values }`, until `handle` is freed.
-    add(host, weak, "service_open", |b, args| {
+    // service_state(name): `{ table, values }`, what service.js builds the wrapper from.
+    add(host, weak, "service_state", |b, args| {
         let service = service(b, &args.string(0)?)?;
-        let callback = args.u32(1)?;
-        let update_to = deliverer(&std::rc::Rc::downgrade(b), callback, "update");
         let published = service.published();
-        let subscription = published.subscribe(update_to);
-        let handle = b.handles.insert(Handle::Subscription(subscription));
-        Ok(Value::object([
-            ("handle", handle.into()),
-            ("table", published.table().to_value()),
-            ("values", published.values()),
-        ]))
+        Ok(Value::object([("table", published.table().to_value()), ("values", published.values())]))
+    });
+    // service_open(name): each snapshot's changes from now on, as one `update`, `{ lists, values }`.
+    add_subscription(host, weak, "service_open", |b, args, events| {
+        let service = service(b, &args.string(0)?)?;
+        Ok(Handle::Subscription(service.published().subscribe(events.to("update"))))
     });
     // service_call(name, method, args)
     add(host, weak, "service_call", |b, args| {
         let service = service(b, &args.string(0)?)?;
-        service.call(&args.string(1)?, args.list(2)?)
+        service.call(&args.string(1)?, args.list(2)?).map_err(HostError::from_service)
     });
-    // service_call_async(name, method, args, token, callback): an async method; its result
-    // reaches `callback` as `ok` or `err` once the operation finishes, or never when `token` is
-    // cancelled first.
-    add(host, weak, "service_call_async", |b, args| {
-        let service = service(b, &args.string(0)?)?;
-        let call = service.call_async(&args.string(1)?, args.list(2)?);
-        b.spawn_call(args.u32(4)?, args.u32(3)?, call);
-        Ok(Value::Null)
+    // service_call_async(name, method, args): an async method, answered once the operation
+    // finishes.
+    add_async(host, weak, "service_call_async", |b, args| {
+        let call = service(b, &args.string(0)?)?.call_async(&args.string(1)?, args.list(2)?);
+        Ok(async move { call.await.map_err(HostError::from_service) })
     });
     // service_acquire(name, feed): a handle holding the feed running until it's freed.
     add(host, weak, "service_acquire", |b, args| {
@@ -55,17 +48,14 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // fields.
     add(host, weak, "service_write", |b, args| {
         let list = args.opt_string(1)?;
-        service(b, &args.string(0)?)?.write(
-            list.as_deref(),
-            args.get(2),
-            &args.string(3)?,
-            args.get(4),
-        )?;
+        service(b, &args.string(0)?)?
+            .write(list.as_deref(), args.get(2), &args.string(3)?, args.get(4))
+            .map_err(HostError::from_service)?;
         Ok(Value::Null)
     });
     // service_configure(name, options): `services.<name>` from the config.
     add(host, weak, "service_configure", |b, args| {
-        b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::invalid)?;
+        b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::usage)?;
         Ok(Value::Null)
     });
     add(host, weak, "caps", |b, _| Ok(b.options.services.compositor().caps().to_value()));

@@ -177,6 +177,14 @@ impl Args {
         self.0.get(i).unwrap_or(&NULL)
     }
 
+    /// Takes the last argument off, as a whole number: a token or callback id the JS layer adds
+    /// after a host function's own arguments.
+    pub fn pop_u32(&mut self) -> Result<u32, HostError> {
+        let last = self.u32(self.0.len().saturating_sub(1))?;
+        self.0.pop();
+        Ok(last)
+    }
+
     pub fn string(&self, i: usize) -> Result<String, HostError> {
         self.get(i).as_str().map(str::to_owned).ok_or_else(|| self.wrong(i, "a string"))
     }
@@ -242,6 +250,9 @@ impl Args {
 pub enum ErrorKind {
     /// The JS layer passed something wrong: a bug in Lunebar's own JS.
     Invalid,
+    /// The config used an API wrongly; the message names what (`compositor: toggle_overview
+    /// needs caps.overview`), so it reaches the config as it is.
+    Usage,
     /// An operation failed: I/O, a daemon, a parse.
     Failed,
     /// The call's owner went first.
@@ -259,6 +270,18 @@ pub struct HostError {
 impl HostError {
     pub fn invalid(message: impl Into<String>) -> Self {
         Self { kind: ErrorKind::Invalid, message: message.into() }
+    }
+
+    pub fn usage(message: impl Into<String>) -> Self {
+        Self { kind: ErrorKind::Usage, message: message.into() }
+    }
+
+    /// A service's own wrong-argument errors, which speak to the config (`Usage`).
+    pub fn from_service(self) -> Self {
+        match self.kind {
+            ErrorKind::Invalid => Self::usage(self.message),
+            _ => self,
+        }
     }
 
     pub fn failed(message: impl Into<String>) -> Self {
@@ -279,10 +302,19 @@ impl HostError {
         Self::failed(format!("{service}: {action}: {reason}"))
     }
 
+    /// As thrown by the host function `function`: a wrong argument names the function it was
+    /// passed to; other errors say what failed themselves.
+    pub fn from_function(self, function: &str) -> Self {
+        match self.kind {
+            ErrorKind::Invalid => Self::invalid(format!("{function}: {}", self.message)),
+            _ => self,
+        }
+    }
+
     /// The JS `name` of errors of this kind.
     pub fn name(&self) -> &'static str {
         match self.kind {
-            ErrorKind::Invalid => "TypeError",
+            ErrorKind::Invalid | ErrorKind::Usage => "TypeError",
             ErrorKind::Failed => "Error",
             ErrorKind::Cancelled => "AbortError",
             ErrorKind::Pick => "PickError",
@@ -333,6 +365,28 @@ mod tests {
             args.u32(1).unwrap_err().message,
             "argument 2: expected a whole number, got null"
         );
+    }
+
+    #[test]
+    fn trailing_ids_come_off_the_end() {
+        let mut args = Args(vec!["a".into(), Value::Int(7), Value::Int(9)]);
+        assert_eq!((args.pop_u32(), args.pop_u32()), (Ok(9), Ok(7)));
+        assert_eq!(args.0, ["a".into()]);
+        assert!(args.pop_u32().is_err());
+        assert_eq!(args.0.len(), 1, "a wrong one stays");
+    }
+
+    #[test]
+    fn only_wrong_arguments_name_the_function() {
+        let wrong = HostError::invalid("argument 1: expected a string, got null");
+        assert_eq!(
+            wrong.from_function("http").message,
+            "http: argument 1: expected a string, got null"
+        );
+        assert_eq!(HostError::failed("refused").from_function("http").message, "refused");
+        let service = HostError::invalid("audio: no method 'x'").from_service();
+        assert_eq!(service.name(), "TypeError");
+        assert_eq!(service.from_function("service_call").message, "audio: no method 'x'");
     }
 
     #[test]
