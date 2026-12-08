@@ -7,6 +7,9 @@ use gtk::gio::prelude::*;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
+use crate::dbus::NameWatch;
+use crate::host::dbus_objects::Objects;
+use crate::host::dbus_proxy::Proxy;
 use crate::host::files::FileWatch;
 use crate::host::streams::Stream;
 use crate::host::websocket::WebSocket;
@@ -22,6 +25,10 @@ pub enum Handle {
     Watch(FileWatch),
     Stream(Stream),
     WebSocket(WebSocket),
+    /// `bar.dbus`'s proxies, ObjectManager trees and name watches; they stop when dropped.
+    DBusProxy(Proxy),
+    DBusObjects(Objects),
+    NameWatch(NameWatch),
     /// A widget JS built; freeing it takes it out of its parent, so it leaves with its owner.
     Widget(gtk::Widget),
     Signal(glib::Object, glib::SignalHandlerId),
@@ -45,6 +52,7 @@ impl Handle {
             Handle::Watch(_) => "watches",
             Handle::Stream(_) => "streams",
             Handle::WebSocket(_) => "websockets",
+            Handle::DBusProxy(_) | Handle::DBusObjects(_) | Handle::NameWatch(_) => "dbus",
             Handle::Widget(_) => "widgets",
             Handle::Signal(..) | Handle::Controller(..) => "handlers",
             Handle::Test(_) => "test",
@@ -69,6 +77,9 @@ impl Handle {
             Handle::Watch(_)
             | Handle::Stream(_)
             | Handle::WebSocket(_)
+            | Handle::DBusProxy(_)
+            | Handle::DBusObjects(_)
+            | Handle::NameWatch(_)
             | Handle::Test(_)
             | Handle::Subscription(_)
             | Handle::Lease(_)
@@ -143,6 +154,14 @@ impl Handles {
     pub fn with_websocket<R>(&self, id: u32, f: impl FnOnce(&WebSocket) -> R) -> Option<R> {
         self.with(id, |h| match h {
             Some(Handle::WebSocket(socket)) => Some(f(socket)),
+            _ => None,
+        })
+    }
+
+    /// `f` on D-Bus proxy `id`, if it's open.
+    pub fn with_dbus_proxy<R>(&self, id: u32, f: impl FnOnce(&Proxy) -> R) -> Option<R> {
+        self.with(id, |h| match h {
+            Some(Handle::DBusProxy(proxy)) => Some(f(proxy)),
             _ => None,
         })
     }

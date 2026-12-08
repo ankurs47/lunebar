@@ -4,6 +4,7 @@
 // keeps its bridge alive.
 mod containers;
 mod core;
+mod dbus;
 mod events;
 mod geometry;
 mod handles;
@@ -29,6 +30,7 @@ use crate::engine::{
     Args, Delivery, Engine, Host, HostError, JsEngine, JsError, MemoryUsage, ModuleLoader,
     Uncaught, Value,
 };
+use crate::host::buses::Buses;
 use crate::host::http::Http;
 use crate::services::Services;
 pub use containers::unparent;
@@ -57,6 +59,8 @@ pub struct Bridge {
     host: Rc<Host>,
     engine: RefCell<Option<Engine>>,
     handles: Handles,
+    /// `bar.dbus`'s buses; a test points them at a private one.
+    buses: Buses,
     options: Options,
     tracked: RefCell<Vec<String>>,
     icons: icons::Icons,
@@ -72,6 +76,7 @@ impl Bridge {
             core::register(&host, weak);
             time::register(&host, weak);
             io::register(&host, weak);
+            dbus::register(&host, weak);
             services::register(&host, weak);
             widgets::register(&host, weak);
             geometry::register(&host, weak);
@@ -87,6 +92,7 @@ impl Bridge {
                 host: Rc::new(host),
                 engine: RefCell::new(None),
                 handles: Handles::default(),
+                buses: Buses::default(),
                 icons: icons::Icons::new(options.config_dir.join("icons")),
                 options,
                 tracked: RefCell::default(),

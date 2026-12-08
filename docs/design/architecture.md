@@ -92,6 +92,7 @@ read. The gtk-rs crates and `gtk4-layer-shell` move in lockstep: pin one gtk-rs 
 | Scripting | QuickJS-ng via `rquickjs`, behind `JsEngine` |
 | Reactivity | alien-signals, vendored unchanged in `js/lunebar/vendor/alien-signals/`; `vendor.yml` opens an issue on new releases |
 | D-Bus (NetworkManager, UPower, logind, BlueZ, MPRIS, power profiles) | `gio::DBusProxy`, async |
+| `bar.dbus` | The same `gio` proxies, `DBusObjectManagerClient` for trees; introspection XML read with `quick-xml` for argument types, which gio's Rust API doesn't expose |
 | Tray | Own SNI host and watcher over `gio` D-Bus |
 | Audio | libpulse on its GLib main loop (`libpulse-binding`, `libpulse-glib-binding`); serves PipeWire and PulseAudio |
 | Compositor IPC | Own clients over `gio` sockets, `serde_json` |

@@ -1,9 +1,14 @@
-// D-Bus for the built-in services (architecture.md, "Dependencies"): gio's proxies, async on the
-// main loop, with cached properties and signals. A proxy never starts a daemon that isn't running
+// D-Bus for the built-in services and `bar.dbus` (architecture.md, "Dependencies"): gio's proxies,
+// async on the main loop, with cached properties and signals. A proxy never starts a daemon that isn't running
 // (a bar mustn't spawn daemons); it follows the name's owner, refetching the properties when one
 // appears and clearing them when it goes.
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
+
+pub mod introspection;
+mod name_watch;
+
+pub use name_watch::NameWatch;
 
 /// How long a call waits for its answer.
 pub const TIMEOUT_MS: i32 = 5000;

@@ -974,6 +974,7 @@ dependencies = [
  "libpulse-binding",
  "libpulse-glib-binding",
  "log",
+ "quick-xml",
  "rquickjs",
  "serde",
  "serde_json",
