@@ -1,7 +1,7 @@
 // `w.calendar`: a month grid with day selection, as a GtkCalendar (widgets.md). Dates are
 // `'YYYY-MM-DD'` strings, or Dates on the way in; `marked` days show in whichever month is shown.
 
-import { boolean, callback } from '../checks.js';
+import { boolean, callback, list_of } from '../checks.js';
 import { call } from '../task.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
@@ -32,10 +32,10 @@ export function is_day(v) {
 }
 
 /** @type {import('./props.js').Check} */
-const dates_check = (v) =>
-    Array.isArray(v) && v.every((d) => d != null && date_check(d) === null)
-        ? null
-        : "a list of dates like '2026-12-05'";
+const dates_check = list_of(
+    (d) => (d == null ? 'a date' : date_check(d)),
+    "a list of dates like '2026-12-05'",
+);
 
 /** `w.calendar(date, { week_numbers, marked, on_select })`; `on_select('2026-12-05')`. */
 export const calendar = define({

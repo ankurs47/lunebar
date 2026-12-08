@@ -2,7 +2,8 @@
 // "Sub-views"). Every page is built with the stack and kept; `page` names the one shown. The stack
 // takes the shown page's size, so a dropdown resizes with it.
 
-import { one_of } from '../checks.js';
+import { one_of, record_of } from '../checks.js';
+import { is_plain_object } from '../config.js';
 import { report } from '../report.js';
 import { bind_prop } from './bind.js';
 import { define, is_child } from './blueprint.js';
@@ -41,13 +42,9 @@ const TRANSITIONS = [
 
 /** @type {import('./props.js').Check} */
 const pages_check = (v) =>
-    v !== null &&
-    typeof v === 'object' &&
-    !Array.isArray(v) &&
-    Object.keys(v).length > 0 &&
-    Object.values(v).every(is_child)
-        ? null
-        : 'an object of pages by name';
+    is_plain_object(v) && Object.keys(v).length > 0 ? pages(v) : 'an object of pages by name';
+
+const pages = record_of((p) => (is_child(p) ? null : 'a page'), 'an object of pages by name');
 
 /** @type {import('./props.js').Check} */
 const page_check = (v) => (typeof v === 'string' ? null : 'a page name');

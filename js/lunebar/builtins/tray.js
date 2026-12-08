@@ -3,7 +3,7 @@
 // action; a right click opens the menu (tray_menu.js), a middle click the app's other action, and
 // scrolling is passed on. Hidden while there's nothing to show.
 
-import { boolean } from '../checks.js';
+import { boolean, list_of } from '../checks.js';
 import { icon } from '../icons/icon.js';
 import { is_abort, report } from '../report.js';
 import { Derive } from '../signal.js';
@@ -25,10 +25,10 @@ import { escape_markup, service_with } from './windows.js';
  */
 
 /** @type {import('../widgets/props.js').Check} */
-const hidden_check = (v) =>
-    Array.isArray(v) && v.every((h) => typeof h === 'string' || h instanceof RegExp)
-        ? null
-        : "a list of items' ids, SNI ids or titles, or RegExps";
+const hidden_check = list_of(
+    (h) => (typeof h === 'string' || h instanceof RegExp ? null : 'a string or a RegExp'),
+    "a list of items' ids, SNI ids or titles, or RegExps",
+);
 
 /** `w.tray({ hidden, passive, source })`. */
 export const tray = builtin({

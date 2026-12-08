@@ -2,8 +2,7 @@
 // above thresholds, `{ warning: 70, critical: 90 }`, which become the filled block's class in CSS
 // (`levelbar block.filled.warning`); below the lowest mark the block is `.normal`.
 
-import { name, number, orientation } from '../checks.js';
-import { is_plain_object } from '../config.js';
+import { name, number, orientation, record_of } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
@@ -16,11 +15,7 @@ import { Widget } from './widget.js';
 const GTK_OFFSETS = ['low', 'high', 'full'];
 
 /** @type {import('./props.js').Check} */
-const marks_check = (v) =>
-    is_plain_object(v) &&
-    Object.entries(v).every(([k, n]) => name(k) === null && typeof n === 'number')
-        ? null
-        : 'an object of thresholds by class name';
+const marks_check = record_of(number, 'an object of thresholds by class name', name);
 
 /** `w.progress(value, { min, max, marks, orientation })`; `min` is 0 and `max` 100 by default. */
 export const progress = define({

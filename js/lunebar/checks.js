@@ -20,10 +20,37 @@ export const number = (v) => (typeof v === 'number' ? null : 'a number');
 export const optional_number = (v) => (v == null || typeof v === 'number' ? null : 'a number');
 
 /** @type {Check} */
-export const numbers = (v) =>
-    Array.isArray(v) && v.every((n) => n == null || typeof n === 'number')
-        ? null
-        : 'a list of numbers';
+export const string = (v) => (typeof v === 'string' ? null : 'a string');
+
+/**
+ * A list whose every item passes `item`.
+ *
+ * @param {Check} item
+ * @param {string} expected what the list is, for the message
+ * @returns {Check}
+ */
+export function list_of(item, expected) {
+    return (v) => (Array.isArray(v) && v.every((i) => item(i) === null) ? null : expected);
+}
+
+/**
+ * A plain object whose every value passes `item`, and every key `key`.
+ *
+ * @param {Check} item
+ * @param {string} expected what the object is, for the message
+ * @param {Check} [key]
+ * @returns {Check}
+ */
+export function record_of(item, expected, key = any) {
+    return (v) =>
+        is_plain_object(v) &&
+        Object.entries(v).every(([k, i]) => key(k) === null && item(i) === null)
+            ? null
+            : expected;
+}
+
+/** @type {Check} */
+export const numbers = list_of(optional_number, 'a list of numbers');
 
 /** @type {Check} */
 export const duration = (v) => {

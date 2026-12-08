@@ -3,8 +3,7 @@
 // performance and stops at the ends. No dropdown. Hidden without power-profiles-daemon. The
 // picker, `profile_segments`, is `bar.dropdowns.power_profiles` for a config's own panel.
 
-import { boolean } from '../checks.js';
-import { is_plain_object } from '../config.js';
+import { boolean, record_of, string } from '../checks.js';
 import { icon } from '../icons/icon.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
@@ -41,11 +40,7 @@ export const profile_title = (profile) =>
     /** @type {Record<string, string>} */ (TITLES)[profile] ?? profile;
 
 /** @type {import('../widgets/props.js').Check} */
-const names_check = (v) =>
-    is_plain_object(v) &&
-    Object.values(/** @type {object} */ (v)).every((n) => typeof n === 'string')
-        ? null
-        : "an object of names by profile, such as { balanced: 'Bal' }";
+const names_check = record_of(string, "an object of names by profile, such as { balanced: 'Bal' }");
 
 /** `w.power_profile({ label, names, source })`. */
 export const power_profile = builtin({

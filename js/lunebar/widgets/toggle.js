@@ -3,7 +3,7 @@
 // `on_toggle(next)`, or sets a writable signal itself. When `on_toggle`'s Promise settles, a
 // poll's `refresh()` is called, so the widget shows the outcome without waiting for the next tick.
 import { builtin } from '../builtins/builtin.js';
-import { any, callback, text } from '../checks.js';
+import { any, callback, list_of, text } from '../checks.js';
 import { as_signal, is_thenable, Signal } from '../signal.js';
 import { is_generator } from '../task.js';
 import { row } from './box.js';
@@ -12,10 +12,11 @@ import { label as label_widget } from './label.js';
 import { fixed, value } from './props.js';
 
 /** @type {import('./props.js').Check} */
+const icon_list = list_of(icon_check, 'two icons, [off, on]');
+
+/** @type {import('./props.js').Check} */
 const icons_check = (v) =>
-    Array.isArray(v) && v.length === 2 && v.every((i) => icon_check(i) === null)
-        ? null
-        : 'two icons, [off, on]';
+    Array.isArray(v) && v.length === 2 ? icon_list(v) : 'two icons, [off, on]';
 
 /** `w.toggle(active, { icons, label, on_toggle })`. */
 export const toggle = builtin({

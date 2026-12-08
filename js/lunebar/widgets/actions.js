@@ -3,7 +3,8 @@
 // or a function) and closes the dropdown the list is in. `w.menu` is a button whose dropdown is
 // the list.
 import { builtin } from '../builtins/builtin.js';
-import { is_command } from '../checks.js';
+import { handler, is_command, list_of } from '../checks.js';
+import { is_plain_object } from '../config.js';
 import { Signal } from '../signal.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
@@ -25,13 +26,10 @@ import { value } from './props.js';
  */
 
 /** @type {import('./props.js').Check} */
-const items_check = (v) =>
-    Array.isArray(v) &&
-    v.every(
-        (i) => typeof i?.label === 'string' && (is_command(i.run) || typeof i.run === 'function'),
-    )
-        ? null
-        : 'a list of { label, run } items';
+const items_check = list_of(
+    (i) => (is_plain_object(i) && typeof i.label === 'string' ? handler(i.run) : 'an item'),
+    'a list of { label, run } items',
+);
 
 /** `w.actions(items)`. */
 export const actions = builtin({
