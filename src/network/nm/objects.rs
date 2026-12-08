@@ -114,16 +114,6 @@ impl Objects {
 
     /// Each object's cached properties, by path.
     pub fn props(&self) -> BTreeMap<String, Props> {
-        self.proxies.borrow().iter().map(|(path, p)| (path.clone(), props(p))).collect()
+        self.proxies.borrow().iter().map(|(path, p)| (path.clone(), dbus::cached_all(p))).collect()
     }
-}
-
-/// A proxy's cached properties, unboxed.
-pub fn props(proxy: &gio::DBusProxy) -> Props {
-    use gtk::gio::prelude::*;
-    proxy
-        .cached_property_names()
-        .iter()
-        .filter_map(|name| Some((name.to_string(), dbus::cached(proxy, name)?)))
-        .collect()
 }

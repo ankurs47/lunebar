@@ -45,15 +45,18 @@ pub fn system_proxy(
 
 /// `f()` after the cached properties change: on a `PropertiesChanged`, and when the owner comes
 /// (gio notifies `g-name-owner` once it has fetched the new owner's properties) or goes, which
-/// gio doesn't always report as a property change.
-pub fn on_properties_changed(proxy: &gio::DBusProxy, f: impl Fn() + 'static) {
+/// gio doesn't always report as a property change. The handlers, for `guard::Handlers`.
+pub fn on_properties_changed(
+    proxy: &gio::DBusProxy,
+    f: impl Fn() + 'static,
+) -> Vec<glib::SignalHandlerId> {
     let f = std::rc::Rc::new(f);
     let on_owner = f.clone();
-    proxy.connect_local("g-properties-changed", false, move |_| {
+    let changed = proxy.connect_local("g-properties-changed", false, move |_| {
         f();
         None
     });
-    proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner());
+    vec![changed, proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner())]
 }
 
 /// `f(owned)` when the name gains or loses its owner.
@@ -64,7 +67,10 @@ pub fn on_owner_changed(proxy: &gio::DBusProxy, f: impl Fn(bool) + 'static) {
 }
 
 /// `f(signal, parameters)` for each signal the object emits on the proxy's interface.
-pub fn on_signal(proxy: &gio::DBusProxy, f: impl Fn(&str, &glib::Variant) + 'static) {
+pub fn on_signal(
+    proxy: &gio::DBusProxy,
+    f: impl Fn(&str, &glib::Variant) + 'static,
+) -> glib::SignalHandlerId {
     proxy.connect_local("g-signal", false, move |args| {
         let signal = args.get(2).and_then(|v| v.get::<String>().ok());
         let parameters = args.get(3).and_then(|v| v.get::<glib::Variant>().ok());
@@ -72,7 +78,13 @@ pub fn on_signal(proxy: &gio::DBusProxy, f: impl Fn(&str, &glib::Variant) + 'sta
             f(&signal, &parameters);
         }
         None
-    });
+    })
+}
+
+/// All the proxy's cached properties, unboxed.
+pub fn cached_all(proxy: &gio::DBusProxy) -> Props {
+    let names = proxy.cached_property_names();
+    names.iter().filter_map(|name| Some((name.to_string(), cached(proxy, name)?))).collect()
 }
 
 /// A cached property as `T`; `None` when it isn't cached (no owner) or has another type.

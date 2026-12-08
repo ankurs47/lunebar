@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
-use serde_json::{Map, Value as Json};
+use serde_json::Value as Json;
 
 use super::variant;
 use crate::dbus::introspection::Interface;
@@ -106,40 +106,26 @@ impl Proxy {
 }
 
 pub(super) fn properties(proxy: &gio::DBusProxy) -> Json {
-    let mut all = Map::new();
-    for name in proxy.cached_property_names() {
-        if let Some(value) = proxy.cached_property(&name) {
-            all.insert(name.into(), variant::to_json(&value));
-        }
-    }
-    Json::Object(all)
+    let all = dbus::cached_all(proxy);
+    Json::Object(all.into_iter().map(|(name, v)| (name, variant::to_json(&v))).collect())
 }
 
+// Weakly: the proxy holds these handlers.
 fn watch(
     proxy: &gio::DBusProxy,
     on_properties: impl Fn(Json) + 'static,
     on_signal: impl Fn(String, Json) + 'static,
 ) -> Vec<glib::SignalHandlerId> {
-    let on_properties = Rc::new(on_properties);
-    let on_owner = on_properties.clone();
-    let changed = proxy.connect_local("g-properties-changed", false, move |args| {
-        if let Some(proxy) = args.first().and_then(|v| v.get::<gio::DBusProxy>().ok()) {
+    let weak = proxy.downgrade();
+    let mut handlers = dbus::on_properties_changed(proxy, move || {
+        if let Some(proxy) = weak.upgrade() {
             on_properties(properties(&proxy));
         }
-        None
     });
-    // gio notifies this once it has the new owner's properties, or has cleared the old ones'.
-    let owner = proxy
-        .connect_notify_local(Some("g-name-owner"), move |proxy, _| on_owner(properties(proxy)));
-    let signal = proxy.connect_local("g-signal", false, move |args| {
-        let name = args.get(2).and_then(|v| v.get::<String>().ok());
-        let params = args.get(3).and_then(|v| v.get::<glib::Variant>().ok());
-        if let (Some(name), Some(params)) = (name, params) {
-            on_signal(name, Json::Array(variant::results(&params)));
-        }
-        None
-    });
-    vec![changed, owner, signal]
+    handlers.push(dbus::on_signal(proxy, move |name, params| {
+        on_signal(name.to_owned(), Json::Array(variant::results(params)));
+    }));
+    handlers
 }
 
 /// The proxy's interface, introspected on first use.
