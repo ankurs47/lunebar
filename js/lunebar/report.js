@@ -55,6 +55,49 @@ export function location(e) {
 }
 
 /**
+ * Whether `e` is the end of a cancelled call: an AbortError, ours or the host's.
+ *
+ * @param {unknown} e
+ */
+export function is_abort(e) {
+    return e instanceof Error && e.name === 'AbortError';
+}
+
+/**
+ * A rejection handler that ignores AbortErrors: whoever asked is gone, and nobody's left to read
+ * an error.
+ *
+ * @param {(e: unknown) => void} handle
+ * @returns {(e: unknown) => void}
+ */
+export function unless_aborted(handle) {
+    return (e) => {
+        if (!is_abort(e)) handle(e);
+    };
+}
+
+/**
+ * `e` as text: `Name: message`, then its stack when asked for and known.
+ *
+ * @param {unknown} e
+ * @param {{ stack?: boolean }} [options]
+ */
+export function error_text(e, { stack = true } = {}) {
+    if (!(e instanceof Error)) return String(e);
+    const trace = stack && e.stack ? `\n${e.stack}`.trimEnd() : '';
+    return `${e.name}: ${e.message}${trace}`;
+}
+
+/**
+ * `e`'s message, or `e` as a string when it isn't an Error.
+ *
+ * @param {unknown} e
+ */
+export function message_of(e) {
+    return e instanceof Error ? e.message : String(e);
+}
+
+/**
  * Logs `e`, thrown or rejected by `what` (`'an effect'`). An `AbortError` is the expected end of a
  * cancelled call, not a failure, so it isn't logged.
  *
@@ -62,11 +105,9 @@ export function location(e) {
  * @param {string} what
  */
 export function report(e, what) {
-    if (e instanceof Error && e.name === 'AbortError') return;
+    if (is_abort(e)) return;
     const { file, line } = location(e);
-    const stack = e instanceof Error && e.stack ? `\n${e.stack}`.trimEnd() : '';
-    const text = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-    log_config('error', file, line, `${what} threw ${text}${stack}`);
+    log_config('error', file, line, `${what} threw ${error_text(e)}`);
 }
 
 /**

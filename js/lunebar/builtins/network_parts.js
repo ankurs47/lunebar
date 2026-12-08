@@ -1,5 +1,6 @@
 // What the network dropdown's parts share: a section with its caption, an error line, and a
 // failed call's reason as the row shows it.
+import { message_of } from '../report.js';
 import { column } from '../widgets/box.js';
 import { label } from '../widgets/label.js';
 
@@ -31,26 +32,12 @@ export function error_label(text) {
 }
 
 /**
- * A rejection handler that ignores AbortErrors: the dropdown closed mid-call, and nobody's left
- * to read an error.
- *
- * @param {(e: unknown) => void} handle
- * @returns {(e: unknown) => void}
- */
-export function unless_aborted(handle) {
-    return (e) => {
-        if (!(e instanceof Error && e.name === 'AbortError')) handle(e);
-    };
-}
-
-/**
  * A rejected call's reason: "network: join: needs a password" → "needs a password".
  *
  * @param {unknown} e
  */
 export function reason(e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return message.replace(/^network: \w+: /, '');
+    return message_of(e).replace(/^network: \w+: /, '');
 }
 
 /** @param {string} text */

@@ -6,7 +6,7 @@ import { exec } from './exec.js';
 import { forget, host, once } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
 import { parser } from './parse.js';
-import { report } from './report.js';
+import { is_abort, report } from './report.js';
 import { State } from './signal.js';
 import { Source } from './source.js';
 import { is_generator, run_task } from './task.js';
@@ -112,7 +112,7 @@ export class Poll extends Source {
 
     /** @param {unknown} e */
     fail(e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
+        if (is_abort(e)) return;
         if (this.error.peek() === null) report(e, 'a poll');
         this.error.set(e);
     }

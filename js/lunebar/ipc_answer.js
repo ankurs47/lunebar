@@ -1,6 +1,7 @@
 // Answers one `lunebar msg` request that the host delivered to JS (ipc.md): runs the function
 // under its owner and sends the host what it returns, awaited, or why it failed.
 import { host } from './host.js';
+import { message_of } from './report.js';
 import { is_generator, run_task } from './task.js';
 
 /**
@@ -37,5 +38,5 @@ export function answer(owner, fn, request, args) {
  * @param {unknown} e
  */
 function fail(request, e) {
-    host.ipc_reply(request, false, e instanceof Error ? e.message : String(e));
+    host.ipc_reply(request, false, message_of(e));
 }

@@ -6,7 +6,7 @@ import { ConfigError, is_plain_object, style_options, validate } from './config.
 import { host } from './host.js';
 import { configure_icons } from './icons/settings.js';
 import { display_name } from './paths.js';
-import { location } from './report.js';
+import { error_text, location, message_of } from './report.js';
 
 export const DEFAULT_CONFIG = 'lunebar:/default/init.js';
 // How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
@@ -57,7 +57,7 @@ function configure_services(services = {}) {
         try {
             host.service_configure(name, options);
         } catch (e) {
-            throw new ConfigError(e instanceof Error ? e.message : String(e));
+            throw new ConfigError(message_of(e));
         }
     }
 }
@@ -120,10 +120,8 @@ export function load_errors(e) {
     const { file, line } = location(e);
     // A module that failed to compile never loaded, so the loader didn't record it.
     if (file?.startsWith('/')) host.track_module(file);
-    const stack =
-        e instanceof Error && !(e instanceof SyntaxError) ? `\n${e.stack ?? ''}`.trimEnd() : '';
-    const text = e instanceof Error ? `${e.name}: ${e.message}` : `init.js threw ${String(e)}`;
-    return [{ file, line, message: `${text}${stack}` }];
+    const text = error_text(e, { stack: !(e instanceof SyntaxError) });
+    return [{ file, line, message: e instanceof Error ? text : `init.js threw ${text}` }];
 }
 
 /**

@@ -46,18 +46,6 @@ function open(owner, start, on_event) {
     );
 }
 
-/**
- * A failure of something that keeps running without being awaited, logged unless its owner went.
- *
- * @param {string} what
- */
-function log_failure(what) {
-    /** @param {unknown} e */
-    return (e) => {
-        if (!(e instanceof Error && e.name === 'AbortError')) report(e, what);
-    };
-}
-
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 class Prop extends Derive {
     /**
@@ -182,8 +170,8 @@ class Bus {
         const owned = new State(false);
         const start = (/** @type {number} */ token, /** @type {number} */ id) =>
             host.dbus_watch_name(this.kind, name, token, id);
-        open(current_owner(), start, (_, value) => owned.set(value)).catch(
-            log_failure(`watching ${name}`),
+        open(current_owner(), start, (_, value) => owned.set(value)).catch((e) =>
+            report(e, `watching ${name}`),
         );
         return owned;
     }
@@ -209,7 +197,7 @@ class Bus {
             if (kind === 'tree') tree.set(JSON.parse(payload));
             else if (kind === 'failed') report(pick_error(host_error(payload), site), what);
         };
-        open(current_owner(), start, on_event).catch(log_failure(what));
+        open(current_owner(), start, on_event).catch((e) => report(e, what));
         return tree;
     }
 }

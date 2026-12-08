@@ -1,5 +1,6 @@
 // "VPN", a part of the network dropdown (network_details.js): a switch per VPN profile, one at a
 // time unless asked otherwise.
+import { unless_aborted } from '../report.js';
 import { Signal, State } from '../signal.js';
 import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
@@ -7,7 +8,7 @@ import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
 import { toggle_switch } from '../widgets/switch.js';
-import { capitalised, error_label, reason, section, unless_aborted } from './network_parts.js';
+import { capitalised, error_label, reason, section } from './network_parts.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService

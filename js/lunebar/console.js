@@ -3,7 +3,7 @@
 // log level like everything else. `%s`, `%d`, `%i`, `%f`, `%o`, `%O` and `%j` format as usual.
 import { host } from './host.js';
 import { display_name } from './paths.js';
-import { user_frame } from './report.js';
+import { error_text, user_frame } from './report.js';
 
 /** @type {Map<string, number>} */
 const timers = new Map();
@@ -57,8 +57,7 @@ export function inspect(value, depth = 0, seen = new Set()) {
     if (typeof value === 'bigint') return `${value}n`;
     if (typeof value === 'symbol' || value === undefined) return String(value);
     if (value === null || typeof value !== 'object') return String(value);
-    if (value instanceof Error)
-        return `${value.name}: ${value.message}${value.stack ? `\n${value.stack}`.trimEnd() : ''}`;
+    if (value instanceof Error) return error_text(value);
     if (seen.has(value)) return '[circular]';
     if (depth > 4) return Array.isArray(value) ? '[...]' : '{...}';
     seen.add(value);

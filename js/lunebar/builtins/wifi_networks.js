@@ -4,6 +4,7 @@
 // when it fails; a new secured network says to use the editor until text entries land (#70).
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
+import { unless_aborted } from '../report.js';
 import { State } from '../signal.js';
 import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
@@ -12,7 +13,7 @@ import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
-import { capitalised, error_label, reason, section, unless_aborted } from './network_parts.js';
+import { capitalised, error_label, reason, section } from './network_parts.js';
 import { escape_markup } from './windows.js';
 
 /**

@@ -3,13 +3,12 @@
 import './console.js';
 import { host } from './host.js';
 import { info } from './paths.js';
+import { error_text } from './report.js';
 
 import(/** @type {string} */ (info.test_file)).then(
     () => host.exit(0),
     (e) => {
-        const text =
-            e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ''}`.trimEnd() : String(e);
-        host.print(text, true);
+        host.print(error_text(e), true);
         host.exit(1);
     },
 );

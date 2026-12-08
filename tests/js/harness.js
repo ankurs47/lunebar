@@ -4,6 +4,7 @@
 import { host, once } from 'lunebar:/lunebar/host.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
 import { info } from 'lunebar:/lunebar/paths.js';
+import { error_text } from 'lunebar:/lunebar/report.js';
 
 /** @type {{ name: string, fn: () => unknown }[]} */
 const tests = [];
@@ -25,9 +26,7 @@ export async function run() {
             host.print(`ok - ${name}`, false);
         } catch (e) {
             failed.push(name);
-            const text =
-                e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ''}` : String(e);
-            host.print(`not ok - ${name}: ${text}`, true);
+            host.print(`not ok - ${name}: ${error_text(e)}`, true);
         } finally {
             owner.dispose();
         }

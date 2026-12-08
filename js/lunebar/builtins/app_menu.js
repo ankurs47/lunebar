@@ -8,7 +8,6 @@ import { icon } from '../icons/icon.js';
 import { on_cleanup } from '../owner.js';
 import { report } from '../report.js';
 import { Derive, State } from '../signal.js';
-import { AbortError } from '../task.js';
 import { column, row } from '../widgets/box.js';
 import { show } from '../widgets/branch.js';
 import { button } from '../widgets/button.js';
@@ -49,7 +48,7 @@ export function app_entry(app_id) {
         if (id === '') return;
         apps.lookup(id).then(
             (e) => entry.set(e),
-            (e) => e instanceof AbortError || report(e, 'the app lookup'),
+            (e) => report(e, 'the app lookup'),
         );
     });
     return entry;

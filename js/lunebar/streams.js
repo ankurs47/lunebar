@@ -6,7 +6,7 @@
 import { abortable } from './abortable.js';
 import { callback, forget, host, host_error } from './host.js';
 import { current_owner, Owner } from './owner.js';
-import { report } from './report.js';
+import { is_abort, report } from './report.js';
 import { State } from './signal.js';
 import { call, run_task } from './task.js';
 import { sleep } from './time.js';
@@ -174,7 +174,7 @@ function* sessions(owner, session) {
             yield until_ended(stream, owner, session);
             if ((Date.now() - opened_at) / 1000 >= STABLE_S) failures = 0;
         } catch (e) {
-            if (e instanceof Error && e.name === 'AbortError') throw e;
+            if (is_abort(e)) throw e;
             if (failures === 0) report(e, session.what);
         }
         if (!session.again()) return;

@@ -3,10 +3,9 @@
 // action; a right click opens the menu (tray_menu.js), a middle click the app's other action, and
 // scrolling is passed on. Hidden while there's nothing to show.
 import { icon } from '../icons/icon.js';
-import { report } from '../report.js';
+import { is_abort, report } from '../report.js';
 import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
-import { AbortError } from '../task.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { dropdown, with_opener } from '../widgets/dropdown.js';
@@ -104,7 +103,7 @@ function item_button(item) {
 export function click(item, open_menu) {
     if (item.menu_only.peek()) return open_menu();
     item.activate().catch((/** @type {unknown} */ e) => {
-        if (e instanceof AbortError) return;
+        if (is_abort(e)) return;
         if (item.has_menu.peek()) open_menu();
         else report(e, 'the tray');
     });

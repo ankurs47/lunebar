@@ -9,7 +9,7 @@ import { host } from './host.js';
 import { configure, DEFAULT_CONFIG, load_error_text, load_errors } from './load.js';
 import { root } from './owner.js';
 import { info } from './paths.js';
-import { log_config } from './report.js';
+import { error_text, log_config } from './report.js';
 import { bind } from './widgets/bind.js';
 
 /**
@@ -43,9 +43,7 @@ boot().then(
         host.config_loaded(name);
     },
     (e) => {
-        const message =
-            e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ''}`.trimEnd() : String(e);
-        log_config('error', null, 0, `no config loaded: ${message}`);
+        log_config('error', null, 0, `no config loaded: ${error_text(e)}`);
         // What `lunebar msg reload` prints.
         host.config_failed(load_error_text(e));
     },

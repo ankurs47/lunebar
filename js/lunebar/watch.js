@@ -6,7 +6,7 @@ import { call, host, subscribe } from './host.js';
 import { current_owner } from './owner.js';
 import { info, resolve as resolve_path } from './paths.js';
 import { pick_error } from './pick.js';
-import { report } from './report.js';
+import { is_abort, report } from './report.js';
 import { Source } from './source.js';
 
 const FORMATS = ['text', 'lines', 'json'];
@@ -102,7 +102,7 @@ class Reader {
 
     /** @param {unknown} e */
     failed(e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
+        if (is_abort(e)) return;
         if (!this.failing) report(e, `watch.file('${this.path}')`);
         this.failing = true;
     }
