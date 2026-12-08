@@ -138,8 +138,9 @@ impl App {
                 .for_each(|m| app.follow_connector(&m));
             app.outputs_changed();
         });
-        (0..monitors.n_items())
-            .filter_map(|i| monitors.item(i).and_downcast())
+        monitors
+            .iter::<gtk::gdk::Monitor>()
+            .filter_map(Result::ok)
             .for_each(|m| self.follow_connector(&m));
         *self.monitors_handler.borrow_mut() = Some(Handlers::new(&monitors, vec![id]));
     }

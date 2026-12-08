@@ -2,9 +2,9 @@
 // first round trip. Later globals are ignored until the next restart.
 use std::sync::Mutex;
 
-use wayland_client::protocol::wl_callback::{self, WlCallback};
+use wayland_client::protocol::wl_callback::WlCallback;
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
-use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+use wayland_client::{Connection, Dispatch, Proxy};
 
 use super::{Pump, Synced};
 
@@ -84,28 +84,47 @@ impl Registry {
 
 struct Probing;
 
-impl Dispatch<WlRegistry, Probe> for Probing {
-    fn event(
-        _: &mut Self,
-        _: &WlRegistry,
-        event: wl_registry::Event,
-        probe: &Probe,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        probe.record(event);
-    }
-}
+crate::delegate_probe!(Probing);
 
-impl Dispatch<WlCallback, Synced> for Probing {
-    fn event(
-        _: &mut Self,
-        _: &WlCallback,
-        event: wl_callback::Event,
-        synced: &Synced,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        synced.answer(&event);
-    }
+/// The `Dispatch` impls `probe` needs on a backend's state: the registry's events recorded, the
+/// sync callback answered.
+#[macro_export]
+macro_rules! delegate_probe {
+    ($state:ty) => {
+        impl
+            wayland_client::Dispatch<
+                wayland_client::protocol::wl_registry::WlRegistry,
+                $crate::wayland::Probe,
+            > for $state
+        {
+            fn event(
+                _: &mut Self,
+                _: &wayland_client::protocol::wl_registry::WlRegistry,
+                event: wayland_client::protocol::wl_registry::Event,
+                probe: &$crate::wayland::Probe,
+                _: &wayland_client::Connection,
+                _: &wayland_client::QueueHandle<Self>,
+            ) {
+                probe.record(event);
+            }
+        }
+
+        impl
+            wayland_client::Dispatch<
+                wayland_client::protocol::wl_callback::WlCallback,
+                $crate::wayland::Synced,
+            > for $state
+        {
+            fn event(
+                _: &mut Self,
+                _: &wayland_client::protocol::wl_callback::WlCallback,
+                event: wayland_client::protocol::wl_callback::Event,
+                synced: &$crate::wayland::Synced,
+                _: &wayland_client::Connection,
+                _: &wayland_client::QueueHandle<Self>,
+            ) {
+                synced.answer(&event);
+            }
+        }
+    };
 }
