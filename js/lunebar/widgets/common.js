@@ -17,6 +17,16 @@ const CLICKS = /** @type {const} */ ([
     ['on_right_click', 3],
 ]);
 
+/** The common props that are GTK properties of the same name (alignments are its enum nicks). */
+const SAME_NAMED = Object.freeze({
+    visible: 'visible',
+    sensitive: 'sensitive',
+    hexpand: 'hexpand',
+    vexpand: 'vexpand',
+    halign: 'halign',
+    valign: 'valign',
+});
+
 /**
  * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner.
  *
@@ -26,16 +36,8 @@ const CLICKS = /** @type {const} */ ([
  */
 export function apply_common(widget, bp, mount) {
     apply_names(widget, bp, mount);
-    bind_props(widget, bp, mount, { visible: 'visible' });
+    bind_props(widget, bp, mount, SAME_NAMED);
     bind_prop(bp, 'tooltip', mount, (v) => widget.set('tooltip_markup', v ? String(v) : null));
-    // Alignments are GTK's enum nicks.
-    bind_props(widget, bp, mount, {
-        sensitive: 'sensitive',
-        hexpand: 'hexpand',
-        vexpand: 'vexpand',
-        halign: 'halign',
-        valign: 'valign',
-    });
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
     connect_handlers(widget, bp, mount);
 }

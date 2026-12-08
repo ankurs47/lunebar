@@ -45,8 +45,8 @@ export function bind(owner, value, apply, what) {
  * @param {Record<string, string>} properties GTK property by prop
  */
 export function bind_props(widget, bp, mount, properties) {
-    for (const [key, property] of Object.entries(properties)) {
-        bind_prop(bp, key, mount, (v) => widget.set(property, v));
+    for (const key in properties) {
+        if (key in bp.props) bind_prop(bp, key, mount, (v) => widget.set(properties[key], v));
     }
 }
 

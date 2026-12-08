@@ -86,8 +86,8 @@ function split_arguments(primitive, args, site) {
     if (repeated) throw error_at(site, `${usage}: '${repeated}' goes first, not in the options`);
     const missing = (primitive.required ?? []).find((name) => args[content.indexOf(name)] == null);
     if (missing) throw error_at(site, `${usage}: '${missing}' is missing`);
-    /** @type {Record<string, unknown>} */
-    const props = given(options);
+    /** @type {Record<string, unknown>} check_options drops what's left `undefined` */
+    const props = { ...options };
     let children = /** @type {unknown[]} */ ([]);
     content.forEach((name, i) => {
         if (name === 'children') children = args[i] === undefined ? [] : [args[i]];
