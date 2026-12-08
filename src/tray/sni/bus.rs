@@ -1,11 +1,9 @@
 // Calls on the session bus for the tray: async, with the shared timeout, and errors as text a
 // person can read (the D-Bus error name taken off).
-use std::collections::HashMap;
-
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
-use crate::dbus::TIMEOUT_MS;
+use crate::dbus::{Props, TIMEOUT_MS, readable};
 
 pub const ITEM_IFACES: [&str; 2] =
     ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"];
@@ -24,8 +22,6 @@ const ITEM_PROPERTIES: [&str; 11] = [
     "Menu",
     "ItemIsMenu",
 ];
-
-pub type Props = HashMap<String, glib::Variant>;
 
 /// Why an item's properties couldn't be read.
 pub struct ReadError {
@@ -62,13 +58,6 @@ async fn call_raw(
             TIMEOUT_MS,
         )
         .await
-}
-
-/// An error's message without the `GDBus.Error:name: ` gio puts in front.
-pub fn readable(e: &glib::Error) -> String {
-    let mut e = e.clone();
-    gio::DBusError::strip_remote_error(&mut e);
-    e.message().to_owned()
 }
 
 /// An item's properties and the interface that has them. Apps implement either interface name,

@@ -6,9 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use gtk::glib::{self, variant::FromVariant, variant::ObjectPath};
 
 use super::{Link, Network, Profile, Snapshot};
-
-/// One object's properties, by name.
-pub type Props = HashMap<String, glib::Variant>;
+use crate::dbus::Props;
 
 /// A saved profile's settings that matter here (from `GetSettings`).
 #[derive(Clone, Debug, Default, PartialEq)]

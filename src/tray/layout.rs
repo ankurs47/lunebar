@@ -7,8 +7,7 @@ use gtk::glib::{self, variant::FromVariant};
 
 use super::MenuEntry;
 use super::icon;
-
-type Props = std::collections::HashMap<String, glib::Variant>;
+use crate::dbus::Props;
 
 /// The visible children of the layout node `node`. Blocking (icons are written to `folder`), so it
 /// runs on the pool.

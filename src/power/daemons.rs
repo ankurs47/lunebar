@@ -118,21 +118,15 @@ impl Daemons {
         let Some(proxy) = self.proxy.borrow().clone().filter(|p| p.name_owner().is_some()) else {
             return done(false);
         };
-        let value = glib::Variant::from_variant(&profile.to_variant());
-        let parameters = (PROFILES, "ActiveProfile", value).to_variant();
-        proxy.call(
-            "org.freedesktop.DBus.Properties.Set",
-            Some(&parameters),
-            gio::DBusCallFlags::NONE,
-            dbus::TIMEOUT_MS,
-            gio::Cancellable::NONE,
-            move |result| {
-                if let Err(e) = &result {
-                    log::warn!(target: "power", "can't set the power profile: {e}");
-                }
-                done(result.is_ok());
-            },
-        );
+        let profile = profile.to_variant();
+        glib::spawn_future_local(async move {
+            let result = dbus::set_property(&proxy, "ActiveProfile", profile).await;
+            if let Err(e) = &result {
+                let e = dbus::readable(e);
+                log::warn!(target: "power", "can't set the power profile: {e}");
+            }
+            done(result.is_ok());
+        });
     }
 
     // Until the proxy is ready, or the call timeout passes.

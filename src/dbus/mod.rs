@@ -15,6 +15,9 @@ pub use name_watch::NameWatch;
 /// How long a call waits for its answer.
 pub const TIMEOUT_MS: i32 = 5000;
 
+/// Properties by name, as `GetAll` and `a{sv}` arguments carry them.
+pub type Props = std::collections::HashMap<String, glib::Variant>;
+
 /// Makes a proxy for `iface` at `path` of `name` on the system bus; `done` gets it, or the error
 /// when there is no bus.
 pub fn system_proxy(
@@ -83,6 +86,26 @@ pub fn cached(proxy: &gio::DBusProxy, name: &str) -> Option<glib::Variant> {
     proxy.cached_property(name).map(unboxed)
 }
 
+/// Sets `property` of the proxy's interface to `value`, which has the property's own type (the
+/// call boxes it in the variant `Set` takes).
+pub async fn set_property(
+    proxy: &gio::DBusProxy,
+    property: &str,
+    value: glib::Variant,
+) -> Result<(), glib::Error> {
+    let params = (proxy.interface_name().as_str(), property, value).to_variant();
+    let set = "org.freedesktop.DBus.Properties.Set";
+    let flags = gio::DBusCallFlags::NO_AUTO_START;
+    proxy.call_future(set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
+}
+
+/// An error's message without the `GDBus.Error:<name>: ` gio puts in front of a remote one.
+pub fn readable(e: &glib::Error) -> String {
+    let mut e = e.clone();
+    gio::DBusError::strip_remote_error(&mut e);
+    e.message().to_owned()
+}
+
 /// `value` with any variants around it taken off.
 pub fn unboxed(mut value: glib::Variant) -> glib::Variant {
     while value.type_() == glib::VariantTy::VARIANT {
@@ -98,6 +121,32 @@ pub fn unboxed(mut value: glib::Variant) -> glib::Variant {
 mod tests {
     use super::*;
     use glib::variant::ToVariant;
+
+    use crate::host::fake_bus::{FakeService, NAME, PATH, PrivateBus};
+    use crate::testing::{connect, on_main_context};
+
+    #[test]
+    fn set_property_sends_the_value_once_boxed() {
+        on_main_context(|| {
+            let context = glib::MainContext::default();
+            let _owned = context.acquire().expect("the main context");
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let service = FakeService::start(&connect(&bus)).expect("the service");
+            service.own_name(true);
+            let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START;
+            let making =
+                gio::DBusProxy::new_future(&connect(&bus), flags, None, Some(NAME), PATH, NAME);
+            let proxy = context.block_on(making).expect("a proxy");
+            context.block_on(set_property(&proxy, "Count", 7u32.to_variant())).expect("set");
+            let twice = glib::Variant::from_variant(&7u32.to_variant());
+            let e = context.block_on(set_property(&proxy, "Count", twice)).expect_err("rejected");
+            assert!(readable(&e).contains("Expected type"), "{}", readable(&e));
+            assert!(!readable(&e).starts_with("GDBus.Error"));
+        });
+    }
 
     #[test]
     fn nested_variants_are_unboxed() {

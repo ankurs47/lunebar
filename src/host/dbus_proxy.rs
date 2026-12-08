@@ -6,13 +6,12 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::gio::prelude::*;
-use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 use serde_json::{Map, Value as Json};
 
 use super::variant;
-use crate::dbus::TIMEOUT_MS;
 use crate::dbus::introspection::Interface;
+use crate::dbus::{self, TIMEOUT_MS};
 use crate::engine::HostError;
 use crate::guard::Handlers;
 
@@ -101,13 +100,7 @@ impl Proxy {
                 .map_err(|_| HostError::failed(format!("{property} has a bad type")))?;
             let value = variant::from_json(&value, ty)
                 .map_err(|e| HostError::failed(format!("{property}: {e}")))?;
-            let params = (proxy.interface_name().as_str(), property.as_str(), value).to_variant();
-            let set = "org.freedesktop.DBus.Properties.Set";
-            proxy
-                .call_future(set, Some(&params), NO_AUTO_START, TIMEOUT_MS)
-                .await
-                .map_err(remote)?;
-            Ok(())
+            dbus::set_property(&proxy, &property, value).await.map_err(remote)
         }
     }
 }
@@ -190,9 +183,11 @@ async fn introspect(proxy: &gio::DBusProxy) -> Result<String, HostError> {
 }
 
 /// A D-Bus error without gio's `GDBus.Error:<name>: ` in front of its message.
-fn remote(mut e: glib::Error) -> HostError {
-    gio::DBusError::strip_remote_error(&mut e);
-    e.into()
+fn remote(e: glib::Error) -> HostError {
+    match e.matches(gio::IOErrorEnum::Cancelled) {
+        true => HostError::cancelled(),
+        false => HostError::failed(dbus::readable(&e)),
+    }
 }
 
 #[cfg(test)]

@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use gtk::{gio, glib};
 
-use super::bus::{self, Props};
-use crate::dbus::NameWatch;
+use super::bus;
+use crate::dbus::{NameWatch, Props};
 use crate::guard::Timer;
 use crate::tray::convert;
 use crate::tray::{Item, icon};

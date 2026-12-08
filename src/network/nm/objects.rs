@@ -8,8 +8,8 @@ use std::rc::{Rc, Weak};
 
 use gtk::gio;
 
-use super::super::convert::Props;
 use crate::dbus;
+use crate::dbus::Props;
 
 const NAME: &str = "org.freedesktop.NetworkManager";
 
