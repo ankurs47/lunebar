@@ -10,6 +10,7 @@ use std::time::Duration;
 use gtk::{gio, glib};
 
 use super::bus::{self, Props};
+use crate::guard::Timer;
 use crate::tray::convert;
 use crate::tray::{Item, icon};
 
@@ -38,9 +39,9 @@ pub struct ItemProxy {
     owner: RefCell<Option<String>>,
     /// Bumped by each read, so only the latest lands.
     generation: Cell<u64>,
-    refresh: RefCell<Option<glib::SourceId>>,
+    refresh: Timer,
     /// Running while the bus name has no owner.
-    grace: RefCell<Option<glib::SourceId>>,
+    grace: Timer,
     signals: RefCell<Option<gio::SignalSubscription>>,
     watch: RefCell<Option<gio::WatcherId>>,
     hooks: Hooks,
@@ -66,8 +67,8 @@ impl ItemProxy {
             item: RefCell::default(),
             owner: RefCell::default(),
             generation: Cell::new(0),
-            refresh: RefCell::default(),
-            grace: RefCell::default(),
+            refresh: Timer::default(),
+            grace: Timer::default(),
             signals: RefCell::default(),
             watch: RefCell::default(),
             hooks,
@@ -126,9 +127,7 @@ impl ItemProxy {
             gio::BusNameWatcherFlags::NONE,
             move |_, _, owner| {
                 if let Some(p) = appeared.upgrade() {
-                    if let Some(source) = p.grace.take() {
-                        source.remove();
-                    }
+                    p.grace.stop();
                     p.owner.replace(Some(owner.to_owned()));
                     (p.hooks.changed)();
                 }
@@ -143,31 +142,27 @@ impl ItemProxy {
     }
 
     fn owner_vanished(&self) {
-        if self.grace.borrow().is_some() {
+        if self.grace.is_pending() {
             return;
         }
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(GRACE, move || {
+        self.grace.once(GRACE, move || {
             if let Some(p) = weak.upgrade() {
-                p.grace.replace(None);
                 (p.hooks.gone)(&p.id);
             }
         });
-        self.grace.replace(Some(source));
     }
 
     fn changed(&self) {
-        if self.refresh.borrow().is_some() {
+        if self.refresh.is_pending() {
             return;
         }
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(SETTLE, move || {
+        self.refresh.once(SETTLE, move || {
             if let Some(p) = weak.upgrade() {
-                p.refresh.replace(None);
                 p.read();
             }
         });
-        self.refresh.replace(Some(source));
     }
 
     /// Reads the properties again.
@@ -228,9 +223,6 @@ impl Drop for ItemProxy {
     fn drop(&mut self) {
         if let Some(id) = self.watch.take() {
             gio::bus_unwatch_name(id);
-        }
-        for source in [self.refresh.take(), self.grace.take()].into_iter().flatten() {
-            source.remove();
         }
     }
 }

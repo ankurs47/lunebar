@@ -1,6 +1,5 @@
 // The networks feed, a scan now and every 10 s, and the rates feed, the primary link's counters
 // each second, each running while followed.
-use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -16,14 +15,13 @@ const RATES_EVERY: Duration = Duration::from_secs(1);
 impl NetworkManager {
     // A scan now and every 10 s while the networks feed runs.
     pub(super) fn follow_networks(&self, on: bool) {
-        stop_timer(&self.scan_timer);
+        self.scan_timer.stop();
         // The first scan goes once the Wi-Fi devices are followed (refresh), which may be later.
         self.first_scan.set(on);
         self.scan_if_due();
         if on {
             let weak = self.weak.clone();
-            self.scan_timer
-                .replace(Some(every(SCAN_EVERY, move || requests::request_scans(&weak))));
+            self.scan_timer.every(SCAN_EVERY, move || requests::request_scans(&weak));
         }
     }
 
@@ -37,26 +35,13 @@ impl NetworkManager {
     // A reading now, for a baseline, and each second while the rates feed runs; stopped, the
     // counting starts over, so a reopened dropdown doesn't average over the time it was closed.
     pub(super) fn follow_rates(&self, on: bool) {
-        stop_timer(&self.rates_timer);
+        self.rates_timer.stop();
         self.rates.borrow_mut().reset();
         if on {
             count_rates(&self.weak);
             let weak = self.weak.clone();
-            self.rates_timer.replace(Some(every(RATES_EVERY, move || count_rates(&weak))));
+            self.rates_timer.every(RATES_EVERY, move || count_rates(&weak));
         }
-    }
-}
-
-fn every(period: Duration, f: impl Fn() + 'static) -> glib::SourceId {
-    glib::timeout_add_local(period, move || {
-        f();
-        glib::ControlFlow::Continue
-    })
-}
-
-pub(super) fn stop_timer(timer: &RefCell<Option<glib::SourceId>>) {
-    if let Some(source) = timer.borrow_mut().take() {
-        source.remove();
     }
 }
 

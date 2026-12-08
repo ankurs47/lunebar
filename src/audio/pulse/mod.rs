@@ -23,6 +23,7 @@ use libpulse_glib_binding::Mainloop;
 
 use super::tables::Tables;
 use super::{Backend, Follow, Request, Snapshot, Target};
+use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 use requests::Waiting;
 
@@ -66,7 +67,7 @@ pub struct Pulse {
     volumes: RefCell<HashMap<Target, ChannelVolumes>>,
     notifier: Notifier,
     waiting: Waiting,
-    retry: RefCell<Option<glib::SourceId>>,
+    retry: Timer,
     weak: Weak<Pulse>,
 }
 
@@ -84,7 +85,7 @@ impl Pulse {
             volumes: RefCell::default(),
             notifier: Notifier::default(),
             waiting: Waiting::default(),
-            retry: RefCell::default(),
+            retry: Timer::default(),
             weak: weak.clone(),
         })
     }
@@ -137,9 +138,7 @@ impl Pulse {
     }
 
     fn disconnect(&self) {
-        if let Some(source) = self.retry.borrow_mut().take() {
-            source.remove();
-        }
+        self.retry.stop();
         self.ready.set(false);
         self.waiting.fail_all();
         if let Some(connection) = self.connection.borrow_mut().take() {
@@ -149,16 +148,12 @@ impl Pulse {
 
     fn retry_later(&self) {
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(RETRY, move || {
+        self.retry.once(RETRY, move || {
             let Some(p) = weak.upgrade() else { return };
-            p.retry.borrow_mut().take();
             if p.connection().is_none() && p.wanted() {
                 p.connect();
             }
         });
-        if let Some(old) = self.retry.borrow_mut().replace(source) {
-            old.remove();
-        }
     }
 
     fn wanted(&self) -> bool {
@@ -272,9 +267,6 @@ impl Backend for Pulse {
 
 impl Drop for Pulse {
     fn drop(&mut self) {
-        if let Some(source) = self.retry.get_mut().take() {
-            source.remove();
-        }
         // At once: the services drop after the main loop has stopped, and no callback is running.
         if let Some(connection) = self.connection.get_mut().take() {
             connection.close();

@@ -12,6 +12,7 @@ use gtk::{gio, glib};
 
 use super::{Backend, Snapshot, profiles};
 use crate::dbus;
+use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 
 const LOGIND: &str = "org.freedesktop.login1";
@@ -25,7 +26,9 @@ pub struct Daemons {
     generation: Cell<u64>,
     proxy: RefCell<Option<gio::DBusProxy>>,
     snapshot: RefCell<Snapshot>,
-    waiting: RefCell<Option<(String, Done, glib::SourceId)>>,
+    /// The profile asked for while connecting, until `wait_timeout`.
+    waiting: RefCell<Option<(String, Done)>>,
+    wait_timeout: Timer,
     notifier: Notifier,
     weak: Weak<Daemons>,
 }
@@ -38,6 +41,7 @@ impl Daemons {
             proxy: RefCell::default(),
             snapshot: RefCell::default(),
             waiting: RefCell::default(),
+            wait_timeout: Timer::default(),
             notifier: Notifier::default(),
             weak: weak.clone(),
         });
@@ -103,8 +107,8 @@ impl Daemons {
         });
         self.proxy.replace(Some(proxy));
         self.refresh();
-        if let Some((profile, done, timeout)) = self.waiting.take() {
-            timeout.remove();
+        self.wait_timeout.stop();
+        if let Some((profile, done)) = self.waiting.take() {
             self.send(&profile, done);
         }
     }
@@ -144,20 +148,18 @@ impl Daemons {
     fn wait(&self, profile: &str, done: Done) {
         self.give_up_waiting();
         let weak = self.weak.clone();
-        let timeout = glib::timeout_add_local_once(
-            Duration::from_millis(dbus::TIMEOUT_MS.unsigned_abs().into()),
-            move || {
-                if let Some((_, done, _)) = weak.upgrade().and_then(|d| d.waiting.take()) {
-                    done(false);
-                }
-            },
-        );
-        self.waiting.replace(Some((profile.to_owned(), done, timeout)));
+        let timeout = Duration::from_millis(dbus::TIMEOUT_MS.unsigned_abs().into());
+        self.wait_timeout.once(timeout, move || {
+            if let Some((_, done)) = weak.upgrade().and_then(|d| d.waiting.take()) {
+                done(false);
+            }
+        });
+        self.waiting.replace(Some((profile.to_owned(), done)));
     }
 
     fn give_up_waiting(&self) {
-        if let Some((_, done, timeout)) = self.waiting.take() {
-            timeout.remove();
+        self.wait_timeout.stop();
+        if let Some((_, done)) = self.waiting.take() {
             done(false);
         }
     }
@@ -195,9 +197,6 @@ impl Drop for Daemons {
     fn drop(&mut self) {
         if let Some(id) = self.watch.get_mut().take() {
             gio::bus_unwatch_name(id);
-        }
-        if let Some((_, _, timeout)) = self.waiting.get_mut().take() {
-            timeout.remove();
         }
     }
 }

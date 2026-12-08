@@ -22,6 +22,7 @@ use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
 use crate::dbus;
+use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 use kinds::Kinds;
 use waits::Waits;
@@ -45,10 +46,10 @@ pub struct NetworkManager {
     settled: Cell<bool>,
     snapshot: RefCell<Snapshot>,
     rates: RefCell<Rates>,
-    scan_timer: RefCell<Option<glib::SourceId>>,
+    scan_timer: Timer,
     /// The networks feed started and hasn't scanned yet.
     first_scan: Cell<bool>,
-    rates_timer: RefCell<Option<glib::SourceId>>,
+    rates_timer: Timer,
     waits: Waits,
     notifier: Notifier,
     weak: Weak<NetworkManager>,
@@ -70,9 +71,9 @@ impl NetworkManager {
                 settled: Cell::default(),
                 snapshot: RefCell::default(),
                 rates: RefCell::default(),
-                scan_timer: RefCell::default(),
+                scan_timer: Timer::default(),
                 first_scan: Cell::default(),
-                rates_timer: RefCell::default(),
+                rates_timer: Timer::default(),
                 waits: Waits::default(),
                 notifier: Notifier::default(),
                 weak: weak.clone(),
@@ -206,11 +207,6 @@ impl Drop for NetworkManager {
     fn drop(&mut self) {
         if let Some(id) = self.watch.get_mut().take() {
             gio::bus_unwatch_name(id);
-        }
-        for timer in [self.scan_timer.get_mut(), self.rates_timer.get_mut()] {
-            if let Some(source) = timer.take() {
-                source.remove();
-            }
         }
     }
 }
