@@ -7,7 +7,6 @@ import { boolean, callback, is_command, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { plain } from '../service.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { icon as icon_widget } from '../widgets/icon.js';
@@ -15,7 +14,7 @@ import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { network_details } from './network_details.js';
-import { escape_markup, service_with } from './windows.js';
+import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService
@@ -34,10 +33,10 @@ export const network = builtin({
         max_chars: fixed(number),
         format: fixed(callback),
         editor: fixed(command_or_null),
-        source: fixed(service_with('links')),
     },
+    service: { name: 'network', field: 'links' },
     render({ label: labelled = false, max_chars = 20, format, editor, source }) {
-        const n = /** @type {NetworkService} */ (source ?? svc.network);
+        const n = /** @type {NetworkService} */ (source);
         const link = () => carrier(n);
         const off = () => n.has_wifi.get() && !n.wifi_enabled.get() && link() === null;
         const name = () => {

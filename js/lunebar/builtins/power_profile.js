@@ -6,7 +6,6 @@
 import { boolean, record_of, string } from '../checks.js';
 import { icon } from '../icons/icon.js';
 import { changing } from '../signal.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { cycle } from '../widgets/cycle.js';
@@ -14,8 +13,7 @@ import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
-import { builtin } from './builtin.js';
-import { service_with } from './windows.js';
+import { builtin, service_of } from './builtin.js';
 
 /** @typedef {import('../svc.js').PowerService} PowerService */
 
@@ -49,10 +47,10 @@ export const power_profile = builtin({
     options: {
         label: fixed(boolean),
         names: fixed(names_check),
-        source: fixed(service_with('profile')),
     },
+    service: { name: 'power', field: 'profile' },
     render({ label: labelled = true, names = {}, source }) {
-        const power = /** @type {PowerService} */ (source ?? svc.power);
+        const power = /** @type {PowerService} */ (source);
         // CSS gives the name the width of the longest, so switching doesn't move the bar.
         return {
             child: cycle(power.profile, power.profiles, {
@@ -91,7 +89,7 @@ function held_back(degraded) {
  * @param {{ source?: PowerService }} [options] `source`: a service in place of `svc.power`
  */
 export function profile_segments({ source } = {}) {
-    const power = source ?? svc.power;
+    const power = service_of(source, 'power');
     const choose = changing(power.profile, (p) => power.profile.set(p));
     const segment = (/** @type {string} */ p) =>
         button(row([icon_widget(profile_icon(p)), label(profile_title(p))]), {

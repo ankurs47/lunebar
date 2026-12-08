@@ -1,15 +1,13 @@
 // `w.focused_window` (builtins.md): the focused window's app icon and title, hidden while no window
 // has focus; a middle click closes it.
-import { caps } from '../caps.js';
 import { boolean, callback, number, one_of } from '../checks.js';
 import { plain } from '../service.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { app_icon, escape_markup, on_output, service_with, title_of } from './windows.js';
+import { app_icon, escape_markup, on_output, title_of } from './windows.js';
 
 /** @typedef {import('../svc.js').Window} Window */
 
@@ -21,13 +19,12 @@ export const focused_window = builtin({
         icon: fixed(boolean),
         format: fixed(callback),
         output: fixed(one_of('any', 'own')),
-        source: fixed(service_with('windows')),
     },
-    available: ({ source }) => source !== undefined || caps.windows,
+    service: { name: 'compositor', field: 'windows', caps: ['windows'] },
     render({ max_chars = 50, icon = true, format, output = 'any', source }, context) {
         const connector = output === 'own' ? (context.output?.connector ?? null) : null;
         const focused = new Derive(() => {
-            const all = /** @type {Window[]} */ ((source ?? svc.compositor).windows.get());
+            const all = /** @type {Window[]} */ (source.windows.get());
             const win = all.find((w) => w.focused.get());
             return win && on_output(win.output.get(), connector) ? win : null;
         });

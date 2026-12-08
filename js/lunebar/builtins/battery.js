@@ -8,11 +8,9 @@ import { duration as format_duration, percent as format_percent } from '../forma
 import { icon } from '../icons/icon.js';
 import { levels } from '../levels.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
 import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { service_with } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').BatteryService} BatteryService
@@ -34,10 +32,10 @@ export const battery = builtin({
         critical: fixed(number),
         percent: fixed(boolean),
         format: fixed(callback),
-        source: fixed(service_with('percent')),
     },
+    service: { name: 'battery', field: 'percent' },
     render({ warning = 20, critical = 10, percent = true, format, source }) {
-        const b = /** @type {BatteryService} */ (source ?? svc.battery);
+        const b = /** @type {BatteryService} */ (source);
         const charging = () => b.state.get() === 'charging';
         // Low only matters on the battery, so the levels see no value while plugged in.
         const draining = new Derive(() => (b.on_battery.get() ? b.percent.get() : null));

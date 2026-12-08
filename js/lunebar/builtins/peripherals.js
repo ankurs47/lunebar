@@ -9,7 +9,6 @@ import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { levels } from '../levels.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
@@ -17,8 +16,8 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
-import { builtin } from './builtin.js';
-import { escape_markup, service_with } from './windows.js';
+import { builtin, service_of } from './builtin.js';
+import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').BatteryService} BatteryService
@@ -31,10 +30,10 @@ export const peripherals = builtin({
     options: {
         warning: fixed(number),
         critical: fixed(number),
-        source: fixed(service_with('devices')),
     },
+    service: { name: 'battery', field: 'devices' },
     render({ warning = 20, critical = 10, source }) {
-        const b = /** @type {BatteryService} */ (source ?? svc.battery);
+        const b = /** @type {BatteryService} */ (source);
         // The lowest device not charging sets the tint; with none, nothing is low.
         const lowest = () => {
             const shown = devices_of(b)
@@ -101,7 +100,7 @@ export function device_tooltip(d) {
  *   below them, 20 and 10
  */
 export function peripherals_list({ source, warning = 20, critical = 10 } = {}) {
-    const b = source ?? svc.battery;
+    const b = service_of(source, 'battery');
     const row_of = (/** @type {Battery} */ d) => device_row(d, warning, critical);
     return column([caption('Devices'), each(() => devices_of(b), row_of)], {
         class: 'peripherals_list',

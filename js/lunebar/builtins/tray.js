@@ -7,7 +7,6 @@ import { boolean, list_of } from '../checks.js';
 import { icon } from '../icons/icon.js';
 import { is_abort, report } from '../report.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { dropdown, with_opener } from '../widgets/dropdown.js';
@@ -16,7 +15,7 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { tray_menu } from './tray_menu.js';
-import { escape_markup, service_with } from './windows.js';
+import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').TrayItem} TrayItem
@@ -36,10 +35,10 @@ export const tray = builtin({
     options: {
         hidden: fixed(hidden_check),
         passive: fixed(boolean),
-        source: fixed(service_with('items')),
     },
+    service: { name: 'tray', field: 'items' },
     render({ hidden = [], passive = true, source }) {
-        const t = /** @type {TrayService} */ (source ?? svc.tray);
+        const t = /** @type {TrayService} */ (source);
         const shown = new Derive(() =>
             /** @type {TrayItem[]} */ (t.items.get()).filter((item) =>
                 is_shown(item, hidden, passive),

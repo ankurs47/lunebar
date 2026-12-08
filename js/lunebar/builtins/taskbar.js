@@ -1,10 +1,8 @@
 // `w.taskbar` (builtins.md): an icon per open app, its windows grouped by `app_id` in order of
 // first appearance. A click focuses the app, or its next window when it already has focus; a right
 // click opens the app menu (app_menu.js). Hidden while no app is shown.
-import { caps } from '../caps.js';
 import { boolean, one_of } from '../checks.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { dropdown } from '../widgets/dropdown.js';
@@ -12,7 +10,7 @@ import { each } from '../widgets/each.js';
 import { fixed } from '../widgets/props.js';
 import { app_entry, app_menu } from './app_menu.js';
 import { builtin } from './builtin.js';
-import { app_icon, escape_markup, on_output, service_with } from './windows.js';
+import { app_icon, escape_markup, on_output } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').Window} Window
@@ -27,11 +25,10 @@ export const taskbar = builtin({
     options: {
         group: fixed(boolean),
         filter: fixed(one_of('all', 'output', 'workspace')),
-        source: fixed(service_with('windows')),
     },
-    available: ({ source }) => source !== undefined || caps.windows,
-    render({ group = true, filter = 'all', source }, context) {
-        const compositor = source ?? svc.compositor;
+    service: { name: 'compositor', field: 'windows', caps: ['windows'] },
+    render({ group = true, filter = 'all', source, caps }, context) {
+        const compositor = source;
         const connector = context.output?.connector ?? null;
         const here = active_workspace(compositor, connector);
         const apps = new Derive(() => {
@@ -39,7 +36,7 @@ export const taskbar = builtin({
             const shown = all.filter((win) => is_shown(win, filter, connector, here.get()));
             return group_windows(shown, group);
         });
-        const menu = { compositor, here, can_move: source !== undefined || caps.move_windows };
+        const menu = { compositor, here, can_move: caps.move_windows };
         const icon = (/** @type {Record<string, any>} */ app) => app_button(app, menu);
         return {
             child: row([each(apps, icon)]),

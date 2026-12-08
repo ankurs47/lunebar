@@ -1,8 +1,9 @@
 // "Connection", a part of the network dropdown (network_details.js): the link's addresses and the
 // live rates; the rates feed runs while it shows.
-import { svc } from '../svc.js';
+
 import { row } from '../widgets/box.js';
 import { label } from '../widgets/label.js';
+import { service_of } from './builtin.js';
 import { carrier } from './network.js';
 import { caption, section } from './network_parts.js';
 
@@ -19,7 +20,7 @@ import { caption, section } from './network_parts.js';
  * @param {PartOptions} [options]
  */
 export function network_connection({ source } = {}) {
-    const n = source ?? svc.network;
+    const n = service_of(source, 'network');
     const link = () => carrier(n);
     /** @param {(l: NetworkLink) => unknown} read */
     const text = (read) => () => link_text(link(), read);

@@ -2,12 +2,12 @@
 // time unless asked otherwise.
 import { unless_aborted } from '../report.js';
 import { Signal, State } from '../signal.js';
-import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
 import { toggle_switch } from '../widgets/switch.js';
+import { service_of } from './builtin.js';
 import { capitalised, error_label, reason, section } from './network_parts.js';
 
 /**
@@ -24,7 +24,7 @@ import { capitalised, error_label, reason, section } from './network_parts.js';
  * @param {PartOptions & { exclusive?: boolean }} [options]
  */
 export function vpn_profiles({ source, exclusive = true } = {}) {
-    const n = source ?? svc.network;
+    const n = service_of(source, 'network');
     const vpns = () =>
         /** @type {NetworkProfile[]} */ (n.connections.get()).filter((p) => p.kind.get() === 'vpn');
     // What each VPN is on its way to, by id, while a switch's work runs: its switch shows that at

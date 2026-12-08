@@ -7,7 +7,6 @@ import { boolean, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { Signal } from '../signal.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { scroll_sign } from '../widgets/common.js';
 import { dropdown } from '../widgets/dropdown.js';
@@ -15,7 +14,6 @@ import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { max_of, mixer } from './mixer.js';
-import { service_with } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').AudioService} AudioService
@@ -42,10 +40,10 @@ export const volume = builtin({
         percent: fixed(boolean),
         streams: fixed(boolean),
         inputs: fixed(boolean),
-        source: fixed(service_with('volume')),
     },
+    service: { name: 'audio', field: 'volume' },
     render({ scroll_step = 5, mic = 'recording', percent = true, streams, inputs, source }) {
-        const audio = /** @type {AudioService} */ (source ?? svc.audio);
+        const audio = /** @type {AudioService} */ (source);
         // Read only where the mic shows, so `mic: false` never runs the streams feed.
         const recording = () => audio.recordings.get().length > 0;
         const parts = [output(audio)];

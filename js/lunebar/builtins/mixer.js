@@ -6,7 +6,6 @@
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { State } from '../signal.js';
-import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { show } from '../widgets/branch.js';
 import { button } from '../widgets/button.js';
@@ -15,6 +14,7 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { revealer } from '../widgets/revealer.js';
 import { slider } from '../widgets/slider.js';
+import { service_of } from './builtin.js';
 import { app_icon } from './windows.js';
 
 /**
@@ -50,7 +50,8 @@ const NAME_CHARS = 34;
  * @param {MixerOptions} [options]
  */
 export function mixer({ streams = true, inputs = true, source } = {}) {
-    const audio = /** @type {AudioService} */ (source ?? svc.audio);
+    // A source is any object with the fields the mixer reads, a test's fake included.
+    const audio = service_of(/** @type {AudioService | undefined} */ (source), 'audio');
     const unfolded = new State(false);
     const parts = [play_on(audio)];
     if (inputs) parts.push(input_section(audio));

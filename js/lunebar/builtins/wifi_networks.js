@@ -6,13 +6,13 @@ import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { unless_aborted } from '../report.js';
 import { State } from '../signal.js';
-import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
+import { service_of } from './builtin.js';
 import { capitalised, error_label, reason, section } from './network_parts.js';
 import { escape_markup } from './windows.js';
 
@@ -32,7 +32,7 @@ import { escape_markup } from './windows.js';
  * @param {PartOptions} [options]
  */
 export function wifi_networks({ source } = {}) {
-    const n = source ?? svc.network;
+    const n = service_of(source, 'network');
     const joining = { busy: new State(null), errors: new State({}) };
     const radio = () => n.has_wifi.get() && n.wifi_enabled.get();
     // Read only while the radio is on, so the networks feed (and its scans) runs only then.

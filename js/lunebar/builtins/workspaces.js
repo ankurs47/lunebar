@@ -2,11 +2,9 @@
 // else its index, optionally followed by its windows' app icons; a click focuses it, scrolling
 // steps through the output's workspaces. Each button keeps its identity by workspace id, so CSS
 // transitions on `.active` run.
-import { caps } from '../caps.js';
 import { boolean, callback, one_of } from '../checks.js';
 import { plain } from '../service.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { scroll_sign } from '../widgets/common.js';
@@ -14,7 +12,7 @@ import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { app_icon, on_output, service_with } from './windows.js';
+import { app_icon, on_output } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').Workspace} Workspace
@@ -29,11 +27,10 @@ export const workspaces = builtin({
         format: fixed(callback),
         apps: fixed(boolean),
         scroll: fixed(boolean),
-        source: fixed(service_with('workspaces')),
     },
-    available: ({ source }) => source !== undefined || caps.workspaces,
-    render({ output = 'own', format, apps = false, scroll = true, source }, context) {
-        const compositor = source ?? svc.compositor;
+    service: { name: 'compositor', field: 'workspaces', caps: ['workspaces'] },
+    render({ output = 'own', format, apps = false, scroll = true, source, caps }, context) {
+        const compositor = source;
         const connector = context.output?.connector ?? null;
         const own = new Derive(() =>
             compositor.workspaces
@@ -41,7 +38,7 @@ export const workspaces = builtin({
                 .filter((/** @type {Workspace} */ ws) => on_output(ws.output.get(), connector)),
         );
         const shown = output === 'all' ? compositor.workspaces : own;
-        const windows = windows_by_workspace(compositor, source !== undefined || caps.windows);
+        const windows = windows_by_workspace(compositor, caps.windows);
         const slot = (/** @type {Workspace} */ ws) => workspace_button(ws, format, apps, windows);
         const on_scroll = (/** @type {string} */ dir) => step(own.peek(), dir);
         return { child: row([each(shown, slot)]), props: scroll ? { on_scroll } : {} };
