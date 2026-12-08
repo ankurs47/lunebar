@@ -2,14 +2,15 @@
 // on the thread pool while something reads the signal, and again after each save. A read that
 // fails keeps the last value and is logged once per run of failures.
 import { abortable } from './abortable.js';
-import { call, callback, forget, host } from './host.js';
-import { current_owner, on_cleanup } from './owner.js';
+import { expect, one_of } from './checks.js';
+import { call, host, subscribe } from './host.js';
+import { current_owner } from './owner.js';
 import { info, resolve as resolve_path } from './paths.js';
 import { pick_error } from './pick.js';
-import { report } from './report.js';
+import { is_abort, report } from './report.js';
 import { Source } from './source.js';
 
-const FORMATS = ['text', 'lines', 'json'];
+const FORMAT = one_of('text', 'lines', 'json');
 
 /**
  * `bar.watch.file(path, { format, pick })`: `null` while the file doesn't exist.
@@ -19,9 +20,7 @@ const FORMATS = ['text', 'lines', 'json'];
  *   needs `format: 'json'`
  */
 export function file(path, { format = 'text', pick } = {}) {
-    if (!FORMATS.includes(format)) {
-        throw new Error(`watch.file: format is one of ${FORMATS.map((f) => `'${f}'`).join(', ')}`);
-    }
+    expect(FORMAT, format, 'watch.file: format');
     if (pick !== undefined && format !== 'json') {
         throw new Error("watch.file: pick needs format: 'json'");
     }
@@ -60,12 +59,11 @@ class Reader {
 
     // Under the source's owner, as it starts.
     start() {
-        const id = callback(() => this.read());
-        const watch = host.watch_file(this.path, id);
-        on_cleanup(() => {
-            host.free(watch);
-            forget(id);
-        });
+        subscribe(
+            current_owner(),
+            (id) => host.watch_file(this.path, id),
+            () => this.read(),
+        );
         this.read();
     }
 
@@ -103,7 +101,7 @@ class Reader {
 
     /** @param {unknown} e */
     failed(e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
+        if (is_abort(e)) return;
         if (!this.failing) report(e, `watch.file('${this.path}')`);
         this.failing = true;
     }

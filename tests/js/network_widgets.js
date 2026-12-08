@@ -36,32 +36,7 @@ const send = (changes = {}) => host.fake_network({ ...BASE, ...changes });
 
 send();
 const { dropdowns, w } = await import('lunebar');
-const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
-const { build, Mount } = await import('lunebar:/lunebar/widgets/mount.js');
-const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
-
-const output = { connector: 'DP-1', make: '', model: '', description: '' };
-
-/** @param {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} widget */
-function on_bar(widget) {
-    const [spec] = bar_specs({ main: { center: [widget] } });
-    const { widget: content } = build_content(spec, output);
-    return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
-}
-
-/** @param {Tree} t @returns {string[]} */
-const texts = (t) => (t.visible ? [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)] : []);
-
-/** @param {Tree} t @param {string} c */
-const has = (t, c) => t.classes.includes(c);
-
-/** @param {Tree} t @param {string} c @returns {Tree[]} */
-const with_class = (t, c) => [
-    ...(has(t, c) ? [t] : []),
-    ...t.children.flatMap((x) => with_class(x, c)),
-];
+const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 // First, before other tests' widgets hold feeds.
 test('the bar runs the state feed; the open dropdown adds networks and rates', async () => {
@@ -71,13 +46,9 @@ test('the bar runs the state feed; the open dropdown adds networks and rates', a
     on_bar(w.network({ name: 'feeds' }));
     await settle();
     assert_eq(host.network_following(), { state: true, networks: false, rates: false });
-    const owner = new Owner(current_owner());
-    build(
-        owner.run(() => dropdowns.network()),
-        new Mount({ output, bar: 'main', owner }),
-    );
+    const open = opened(() => dropdowns.network());
     assert_eq(host.network_following(), { state: true, networks: true, rates: true });
-    owner.dispose();
+    open.dispose();
     await settle();
     assert_eq(host.network_following(), { state: true, networks: false, rates: false });
 });
@@ -130,12 +101,8 @@ test('an icon only by default; label: true adds the name, a format its own text'
 test('the dropdown: header, connection, VPN, networks (saved first), settings', async () => {
     send();
     await settle();
-    const owner = new Owner(current_owner());
-    const widget = build(
-        owner.run(() => dropdowns.network()),
-        new Mount({ output, bar: 'main', owner }),
-    );
-    const tree = () => /** @type {Tree} */ (host.inspect(widget.id));
+    const open = opened(() => dropdowns.network());
+    const { tree } = open;
     const section = (/** @type {string} */ c) => texts(with_class(tree(), c)[0]);
     assert_eq(texts(with_class(tree(), 'header')[0]), ['Home']);
     assert_eq(section('connection'), [
@@ -179,32 +146,30 @@ test('the dropdown: header, connection, VPN, networks (saved first), settings', 
         [with_class(tree(), 'wifi_networks')[0].visible, texts(with_class(tree(), 'header')[0])],
         [false, ['Wi-Fi off']],
     );
-    owner.dispose();
+    open.dispose();
 });
 
 test('the parts work on their own', async () => {
     send();
     await settle();
-    const owner = new Owner(current_owner());
-    const mount = new Mount({ output, bar: 'main', owner });
-    const built = (/** @type {() => any} */ make) =>
-        /** @type {Tree} */ (host.inspect(build(owner.run(make), mount).id));
-    assert_eq(texts(built(() => dropdowns.wifi_networks())).slice(0, 2), ['Networks', 'Home']);
-    assert_eq(texts(built(() => dropdowns.vpn_profiles())), ['VPN', 'Work']);
-    assert_eq(texts(built(() => dropdowns.network_connection()))[0], 'Connection');
-    owner.dispose();
+    const parts = [
+        opened(() => dropdowns.wifi_networks()),
+        opened(() => dropdowns.vpn_profiles()),
+        opened(() => dropdowns.network_connection()),
+    ];
+    const [wifi, vpn, connection] = parts.map((p) => texts(p.tree()));
+    assert_eq(wifi.slice(0, 2), ['Networks', 'Home']);
+    assert_eq(vpn, ['VPN', 'Work']);
+    assert_eq(connection[0], 'Connection');
+    for (const p of parts) p.dispose();
 });
 
 test('editor: null drops the settings button', async () => {
     send();
     await settle();
-    const owner = new Owner(current_owner());
-    const widget = build(
-        owner.run(() => dropdowns.network({ editor: null })),
-        new Mount({ output, bar: 'main', owner }),
-    );
-    assert_eq(with_class(/** @type {Tree} */ (host.inspect(widget.id)), 'editor').length, 0);
-    owner.dispose();
+    const open = opened(() => dropdowns.network({ editor: null }));
+    assert_eq(with_class(open.tree(), 'editor').length, 0);
+    open.dispose();
 });
 
 await run();

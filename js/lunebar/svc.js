@@ -1,7 +1,7 @@
 // `svc` (services.md): the built-in services, each wrapped on first access and kept for the
 // runtime. Reading a name that isn't a service throws, with a suggestion. Later issues add the
 // rest (network, Bluetooth, ...).
-import { closest } from './config.js';
+import { did_you_mean, read_only } from './config.js';
 import { wrap } from './service.js';
 
 /**
@@ -207,29 +207,16 @@ const wrapped = new Map();
 /** The built-in services: `svc.compositor`, `svc.audio`, `svc.network`, `svc.battery`, ... */
 export const svc = /** @type {Readonly<Services>} */ (
     /** @type {unknown} */ (
-        new Proxy(
-            {},
-            {
-                get(_, name) {
-                    if (typeof name === 'symbol' || name === 'then' || name === 'toJSON') {
-                        return undefined;
-                    }
-                    if (!NAMES.includes(name)) {
-                        const near = closest(name, NAMES);
-                        throw new Error(
-                            `svc.${name}: no such service${near ? `; did you mean ${near}?` : ''}`,
-                        );
-                    }
-                    let service = wrapped.get(name);
-                    if (!service) {
-                        service = wrap(name);
-                        wrapped.set(name, service);
-                    }
-                    return service;
-                },
-                set: () => false,
-                defineProperty: () => false,
-            },
-        )
+        read_only(Object.create(null), (name) => {
+            if (!NAMES.includes(name)) {
+                throw new Error(`svc.${name}: no such service${did_you_mean(name, NAMES)}`);
+            }
+            let service = wrapped.get(name);
+            if (!service) {
+                service = wrap(name);
+                wrapped.set(name, service);
+            }
+            return service;
+        })
     )
 );

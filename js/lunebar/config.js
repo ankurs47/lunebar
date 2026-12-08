@@ -1,4 +1,5 @@
 // The config's shape (config.md) and its validation.
+import { boolean, expect } from './checks.js';
 import { Signal } from './signal.js';
 
 /** An error in the config, reported as `file: message` with no stack. */
@@ -102,23 +103,24 @@ export function validate(config) {
 export function style_options(config) {
     const theme = config.theme ?? 'default';
     if (!(theme instanceof Signal) && typeof theme !== 'function') theme_name(theme);
-    const base_style = config.base_style ?? true;
-    if (typeof base_style !== 'boolean') {
-        throw new ConfigError(`base_style: expected true or false, got ${a(base_style)}`);
-    }
+    const base_style = /** @type {boolean} */ (
+        expect(boolean, config.base_style ?? true, 'base_style')
+    );
     return { theme, base_style };
 }
 
+/** @type {import('./checks.js').Check} a folder name under `themes/`: no slashes or leading dot */
+const theme_folder = (v) =>
+    typeof v === 'string' && /^[\w-][\w.-]*$/.test(v) ? null : 'the name of a folder in themes/';
+
 /**
- * `value` if it names a theme: a folder name under `themes/`, so no slashes or leading dot.
+ * `value` if it names a theme.
  *
  * @param {unknown} value
  * @returns {string}
  */
 export function theme_name(value) {
-    if (typeof value === 'string' && /^[\w-][\w.-]*$/.test(value)) return value;
-    const got = typeof value === 'string' ? `'${value}'` : a(value);
-    throw new ConfigError(`theme: expected the name of a folder in themes/, got ${got}`);
+    return /** @type {string} */ (expect(theme_folder, value, 'theme'));
 }
 
 /**
@@ -126,13 +128,39 @@ export function theme_name(value) {
  * @param {string[]} known
  * @param {string} prefix the path to `object`, ending in a dot
  */
-function unknown_keys(object, known, prefix) {
+export function unknown_keys(object, known, prefix) {
     return Object.keys(object)
         .filter((key) => !known.includes(key))
-        .map((key) => {
-            const near = closest(key, known);
-            return `${prefix}${key}: unknown key${near ? ` (did you mean '${near}'?)` : ''}`;
-        });
+        .map((key) => `${prefix}${key}: unknown key${did_you_mean(key, known)}`);
+}
+
+/**
+ * A read-only view of `target` that hands any other name to `get` (which may throw, with
+ * `did_you_mean`). Symbols, `then` and `toJSON` pass by, so awaiting it, JSON and the console work.
+ *
+ * @param {object} target
+ * @param {(name: string) => unknown} get
+ */
+export function read_only(target, get) {
+    return new Proxy(target, {
+        get(t, name, receiver) {
+            if (typeof name === 'symbol' || name in t) return Reflect.get(t, name, receiver);
+            return name === 'then' || name === 'toJSON' ? undefined : get(name);
+        },
+        set: () => false,
+        defineProperty: () => false,
+    });
+}
+
+/**
+ * ` (did you mean 'x'?)` for the candidate a typo most likely meant; empty if none is close.
+ *
+ * @param {string} word
+ * @param {string[]} candidates
+ */
+export function did_you_mean(word, candidates) {
+    const near = closest(word, candidates);
+    return near === null ? '' : ` (did you mean '${near}'?)`;
 }
 
 /**
@@ -141,7 +169,7 @@ function unknown_keys(object, known, prefix) {
  * @param {string} word
  * @param {string[]} candidates
  */
-export function closest(word, candidates) {
+function closest(word, candidates) {
     const limit = Math.max(1, Math.floor(word.length / 3));
     let best = null;
     let best_distance = limit + 1;

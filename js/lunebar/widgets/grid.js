@@ -1,12 +1,14 @@
 // `w.grid`: children in rows and columns, as a GtkGrid (widgets.md). Children fill cells left to
 // right and wrap after `columns`; a child's `span` takes that many cells. `w.each` and `w.show`
 // inside insert children in order, and the cells are laid out again.
+
+import { number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fill } from './mount.js';
-import { number, value } from './props.js';
+import { value } from './props.js';
 import { Range } from './range.js';
 import { span_of, unwatch_span, watch_span } from './span.js';
 import { Widget } from './widget.js';

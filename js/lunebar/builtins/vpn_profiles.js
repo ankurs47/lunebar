@@ -1,18 +1,19 @@
 // "VPN", a part of the network dropdown (network_details.js): a switch per VPN profile, one at a
 // time unless asked otherwise.
-import { Signal, State } from '../signal.js';
-import { svc } from '../svc.js';
+import { unless_aborted } from '../report.js';
+import { peek_of, State } from '../signal.js';
 import { column, row } from '../widgets/box.js';
 import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
 import { toggle_switch } from '../widgets/switch.js';
-import { capitalised, error_label, reason, section, unless_aborted } from './network_parts.js';
+import { service_of } from './builtin.js';
+import { capitalised, error_label, reason, section } from './parts.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkProfile} NetworkProfile
- * @typedef {import('./network_parts.js').PartOptions} PartOptions
+ * @typedef {import('./parts.js').PartOptions} PartOptions
  */
 
 /**
@@ -23,7 +24,7 @@ import { capitalised, error_label, reason, section, unless_aborted } from './net
  * @param {PartOptions & { exclusive?: boolean }} [options]
  */
 export function vpn_profiles({ source, exclusive = true } = {}) {
-    const n = source ?? svc.network;
+    const n = service_of(source, 'network');
     const vpns = () =>
         /** @type {NetworkProfile[]} */ (n.connections.get()).filter((p) => p.kind.get() === 'vpn');
     // What each VPN is on its way to, by id, while a switch's work runs: its switch shows that at
@@ -37,7 +38,7 @@ export function vpn_profiles({ source, exclusive = true } = {}) {
         going.set(next);
     };
     const vpn_row = (/** @type {NetworkProfile} */ p) => profile_row(n, p, exclusive, going, mark);
-    return section('VPN', 'vpns', () => vpns().length > 0, [each(vpns, vpn_row)]);
+    return section('VPN', 'network_section vpns', () => vpns().length > 0, [each(vpns, vpn_row)]);
 }
 
 /**
@@ -123,7 +124,7 @@ function* switching(n, p, on, exclusive, mark, error) {
  * @param {{ id: unknown }} x
  */
 function id_of(x) {
-    return x.id instanceof Signal ? x.id.peek() : x.id;
+    return peek_of(x.id);
 }
 
 /**

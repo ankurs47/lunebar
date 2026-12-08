@@ -1,0 +1,138 @@
+// Value checks shared by widget props and config validation (config.md: values are checked for
+// type). A check returns what was expected, or null when the value passes; `expect` turns that
+// into a ConfigError at a config path.
+import { a, ConfigError, is_plain_object } from './config.js';
+import { seconds } from './time.js';
+
+/** @typedef {(value: unknown) => string | null} Check */
+
+/** @type {Check} */
+export const any = () => null;
+
+/** @type {Check} */
+export const text = (v) =>
+    v == null || typeof v === 'string' || typeof v === 'number' ? null : 'a string';
+
+/** @type {Check} */
+export const number = (v) => (typeof v === 'number' ? null : 'a number');
+
+/** @type {Check} */
+export const optional_number = (v) => (v == null || typeof v === 'number' ? null : 'a number');
+
+/** @type {Check} */
+export const string = (v) => (typeof v === 'string' ? null : 'a string');
+
+/**
+ * A list whose every item passes `item`.
+ *
+ * @param {Check} item
+ * @param {string} expected what the list is, for the message
+ * @returns {Check}
+ */
+export function list_of(item, expected) {
+    return (v) => (Array.isArray(v) && v.every((i) => item(i) === null) ? null : expected);
+}
+
+/**
+ * A plain object whose every value passes `item`, and every key `key`.
+ *
+ * @param {Check} item
+ * @param {string} expected what the object is, for the message
+ * @param {Check} [key]
+ * @returns {Check}
+ */
+export function record_of(item, expected, key = any) {
+    return (v) =>
+        is_plain_object(v) &&
+        Object.entries(v).every(([k, i]) => key(k) === null && item(i) === null)
+            ? null
+            : expected;
+}
+
+/** @type {Check} */
+export const numbers = list_of(optional_number, 'a list of numbers');
+
+/** @type {Check} */
+export const duration = (v) => {
+    if (typeof v !== 'number' && typeof v !== 'string') return "seconds, or a string like '200ms'";
+    try {
+        seconds(v);
+        return null;
+    } catch {
+        return "seconds, or a string like '200ms'";
+    }
+};
+
+/** @type {Check} */
+export const orientation = (v) =>
+    v === 'horizontal' || v === 'vertical' ? null : "'horizontal' or 'vertical'";
+
+/** @type {Check} */
+export const boolean = (v) => (typeof v === 'boolean' ? null : 'true or false');
+
+/** @type {Check} */
+export const callback = (v) => (typeof v === 'function' ? null : 'a function');
+
+/**
+ * A command: a non-empty list of strings, run without a shell.
+ *
+ * @param {unknown} v
+ * @returns {v is string[]}
+ */
+export function is_command(v) {
+    return Array.isArray(v) && v.length > 0 && v.every((a) => typeof a === 'string');
+}
+
+/** @type {Check} */
+export const command = (v) => (is_command(v) ? null : "a command like ['foot']");
+
+/** @type {Check} */
+export const handler = (v) =>
+    typeof v === 'function' || is_command(v) ? null : "a function, or a command like ['foot']";
+
+/** @type {Check} */
+export const name = (v) =>
+    typeof v === 'string' && /^[A-Za-z_][\w-]*$/.test(v)
+        ? null
+        : 'a name of letters, digits, _ and -';
+
+/** @type {Check} */
+export const classes = (v) =>
+    v == null || typeof v === 'string' || is_plain_object(v)
+        ? null
+        : "class names ('a b') or an object of conditions by class";
+
+/**
+ * @param {...string} choices
+ * @returns {Check}
+ */
+export function one_of(...choices) {
+    const expected = `one of ${choices.map((c) => `'${c}'`).join(', ')}`;
+    return (v) => (typeof v === 'string' && choices.includes(v) ? null : expected);
+}
+
+/**
+ * `value`, if it passes `check`; else a ConfigError: `path: expected …, got …`.
+ *
+ * @template T
+ * @param {Check} check
+ * @param {T} value
+ * @param {string} path
+ * @returns {T}
+ */
+export function expect(check, value, path) {
+    const expected = check(value);
+    if (expected) throw new ConfigError(`${path}: expected ${expected}, got ${describe(value)}`);
+    return value;
+}
+
+/**
+ * A value as messages show it: strings quoted, numbers and booleans as they are, others by kind.
+ *
+ * @param {unknown} v
+ */
+export function describe(v) {
+    if (typeof v === 'string') return `the string ${JSON.stringify(v)}`;
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    return a(v);
+}

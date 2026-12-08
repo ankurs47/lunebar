@@ -1,6 +1,6 @@
 // `bar.caps` (capabilities.md): what the compositor backend can provide, fixed before the config
 // runs. Frozen; reading a name that isn't a capability throws, with a suggestion.
-import { closest } from './config.js';
+import { did_you_mean, read_only } from './config.js';
 import { host } from './host.js';
 
 /**
@@ -21,9 +21,6 @@ import { host } from './host.js';
  * @property {boolean} window_capture per-window capture is possible
  */
 
-// Read by code that only passes the object along: awaiting it, JSON, the console.
-const PASSED_THROUGH = new Set(['then', 'toJSON']);
-
 /**
  * `caps`, frozen, throwing on unknown names.
  *
@@ -32,17 +29,8 @@ const PASSED_THROUGH = new Set(['then', 'toJSON']);
  */
 export function guard(caps) {
     const names = Object.keys(caps);
-    const frozen = Object.freeze({ ...caps });
-    const guarded = new Proxy(frozen, {
-        get(target, name, receiver) {
-            if (typeof name === 'symbol' || name in target || PASSED_THROUGH.has(name)) {
-                return Reflect.get(target, name, receiver);
-            }
-            const near = closest(name, names);
-            throw new Error(
-                `bar.caps.${name}: unknown capability${near ? `; did you mean ${near}?` : ''}`,
-            );
-        },
+    const guarded = read_only(Object.freeze({ ...caps }), (name) => {
+        throw new Error(`bar.caps.${name}: unknown capability${did_you_mean(name, names)}`);
     });
     // Every name the host sends is a capability `Caps` lists; tests/js/caps.js checks both ways.
     return /** @type {Readonly<Caps>} */ (/** @type {unknown} */ (guarded));

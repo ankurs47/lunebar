@@ -2,20 +2,20 @@
 // activates the app, or opens its menu when the app says a click means the menu or has no primary
 // action; a right click opens the menu (tray_menu.js), a middle click the app's other action, and
 // scrolling is passed on. Hidden while there's nothing to show.
+
+import { boolean, list_of } from '../checks.js';
 import { icon } from '../icons/icon.js';
-import { report } from '../report.js';
+import { is_abort, report } from '../report.js';
 import { Derive } from '../signal.js';
-import { svc } from '../svc.js';
-import { AbortError } from '../task.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { dropdown, with_opener } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
-import { boolean, fixed } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { tray_menu } from './tray_menu.js';
-import { escape_markup, service_with } from './windows.js';
+import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').TrayItem} TrayItem
@@ -24,10 +24,10 @@ import { escape_markup, service_with } from './windows.js';
  */
 
 /** @type {import('../widgets/props.js').Check} */
-const hidden_check = (v) =>
-    Array.isArray(v) && v.every((h) => typeof h === 'string' || h instanceof RegExp)
-        ? null
-        : "a list of items' ids, SNI ids or titles, or RegExps";
+const hidden_check = list_of(
+    (h) => (typeof h === 'string' || h instanceof RegExp ? null : 'a string or a RegExp'),
+    "a list of items' ids, SNI ids or titles, or RegExps",
+);
 
 /** `w.tray({ hidden, passive, source })`. */
 export const tray = builtin({
@@ -35,10 +35,10 @@ export const tray = builtin({
     options: {
         hidden: fixed(hidden_check),
         passive: fixed(boolean),
-        source: fixed(service_with('items')),
     },
+    service: { name: 'tray', field: 'items' },
     render({ hidden = [], passive = true, source }) {
-        const t = /** @type {TrayService} */ (source ?? svc.tray);
+        const t = /** @type {TrayService} */ (source);
         const shown = new Derive(() =>
             /** @type {TrayItem[]} */ (t.items.get()).filter((item) =>
                 is_shown(item, hidden, passive),
@@ -104,7 +104,7 @@ function item_button(item) {
 export function click(item, open_menu) {
     if (item.menu_only.peek()) return open_menu();
     item.activate().catch((/** @type {unknown} */ e) => {
-        if (e instanceof AbortError) return;
+        if (is_abort(e)) return;
         if (item.has_menu.peek()) open_menu();
         else report(e, 'the tray');
     });

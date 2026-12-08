@@ -2,7 +2,7 @@
 // while read, the Wi-Fi radio as a writable field, and the async methods: they resolve when the
 // operation does, reject with its reason, and reject with an AbortError when their owner goes.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, reading, rejection, run, settle, test } from './harness.js';
 
 const LINK = {
     id: '/AC/1',
@@ -32,10 +32,10 @@ const SNAPSHOT = {
 };
 
 host.fake_network(SNAPSHOT);
-const { effect, icon, svc } = await import('lunebar');
+const { icon, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
 const { format_rate } = await import('lunebar:/lunebar/builtins/network_connection.js');
-const { reason } = await import('lunebar:/lunebar/builtins/network_parts.js');
+const { reason } = await import('lunebar:/lunebar/builtins/parts.js');
 const { switch_vpn } = await import('lunebar:/lunebar/builtins/vpn_profiles.js');
 const { ordered } = await import('lunebar:/lunebar/builtins/wifi_networks.js');
 const { link_icon, summary } = await import('lunebar:/lunebar/builtins/network.js');
@@ -44,23 +44,6 @@ host.service_configure('network', { linger: 0 });
 const n = svc.network;
 // Generators run as tasks of an owner, as a switch runs its on_toggle.
 const tasks = new Owner(current_owner());
-
-/** @param {() => unknown} fn */
-function reading(fn) {
-    const owner = new Owner(current_owner());
-    owner.run(() => effect(fn));
-    return () => owner.dispose();
-}
-
-/** @param {Promise<unknown>} p */
-async function rejection(p) {
-    try {
-        await p;
-    } catch (e) {
-        return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-    }
-    return 'resolved';
-}
 
 // First: a peek touches a feed for a few seconds.
 test('each feed runs while its fields are read', async () => {
@@ -92,7 +75,7 @@ test('joining resolves when connected, or rejects with the reason', async () => 
     const [, cafe, neighbour] = n.networks.peek();
     await cafe.join();
     assert_eq(cafe.active.peek(), true);
-    assert_eq(await rejection(neighbour.join()), 'Error: network: join: needs a password');
+    assert_eq((await rejection(neighbour.join())).message, 'network: join: needs a password');
     await neighbour.join({ password: 'hunter22' });
     assert_eq(host.network_requests(), [
         'Join { ssid: "Cafe", password: None }',
@@ -124,7 +107,7 @@ test('an async call rejects with an AbortError when its owner goes first', async
     const owner = new Owner(current_owner());
     const call = owner.run(() => n.scan());
     owner.dispose();
-    assert_eq((await rejection(call)).startsWith('AbortError'), true);
+    assert_eq((await rejection(call)).name, 'AbortError');
 });
 
 test('the Wi-Fi radio is a writable field', async () => {
@@ -199,8 +182,8 @@ test('a VPN that fails to come up leaves the active one', async () => {
     const mark = (/** @type {unknown} */ id, /** @type {boolean | null} */ on) =>
         marks.push(`${id}:${on === null ? 'done' : on ? 'on' : 'off'}`);
     assert_eq(
-        await rejection(run_task(switch_vpn(n, gone, true, true, mark), tasks)),
-        "Error: network: activate: couldn't connect",
+        (await rejection(run_task(switch_vpn(n, gone, true, true, mark), tasks))).message,
+        "network: activate: couldn't connect",
     );
     assert_eq([host.network_requests(), a.active.peek()], [[], true]);
     assert_eq(marks, ['u-gone:on', 'u-gone:done'], 'settled after the failure; a untouched');

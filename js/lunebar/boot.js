@@ -6,10 +6,9 @@ import { BarProvider } from './bars.js';
 import { serve_commands } from './commands.js';
 import { theme_name } from './config.js';
 import { host } from './host.js';
-import { configure, DEFAULT_CONFIG, load_error_text, load_errors } from './load.js';
+import { configure, DEFAULT_CONFIG, load_error_text, load_errors, USER_CONFIG } from './load.js';
 import { root } from './owner.js';
-import { info } from './paths.js';
-import { log_config } from './report.js';
+import { error_text, log_config } from './report.js';
 import { bind } from './widgets/bind.js';
 
 /**
@@ -19,7 +18,7 @@ import { bind } from './widgets/bind.js';
  * @returns {Promise<import('./load.js').Configured & { name: string }>}
  */
 async function boot() {
-    const user = `${info.config_dir}/init.js`;
+    const user = USER_CONFIG;
     if (host.file_exists(user)) {
         try {
             return { name: user, ...(await configure(user)) };
@@ -43,9 +42,7 @@ boot().then(
         host.config_loaded(name);
     },
     (e) => {
-        const message =
-            e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ''}`.trimEnd() : String(e);
-        log_config('error', null, 0, `no config loaded: ${message}`);
+        log_config('error', null, 0, `no config loaded: ${error_text(e)}`);
         // What `lunebar msg reload` prints.
         host.config_failed(load_error_text(e));
     },

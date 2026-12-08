@@ -3,7 +3,7 @@
 // its first call, so calls take plain values; D-Bus values cross as JSON text. A proxy never
 // starts a daemon: its properties are empty while the name has no owner.
 import { abortable } from './abortable.js';
-import { callback, forget, host, call as host_call, host_error } from './host.js';
+import { forget, host, call as host_call, host_error, opening } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
@@ -23,15 +23,14 @@ function open(owner, start, on_event) {
     let handle = 0;
     /** @type {{ resolve: (v: any) => void, reject: (e: Error) => void } | null} */
     let settle = null;
-    const id = callback((kind, payload) => {
-        if (kind === 'ok') {
+    const id = opening(
+        (payload) => {
             handle = payload.open;
             settle?.resolve(payload);
-        } else if (kind === 'err') {
-            forget(id);
-            settle?.reject(host_error(payload));
-        } else on_event(kind, payload);
-    });
+        },
+        (e) => settle?.reject(e),
+        on_event,
+    );
     owner.on_cleanup(() => {
         forget(id);
         if (handle) host.free(handle);
@@ -44,18 +43,6 @@ function open(owner, start, on_event) {
             }),
         owner,
     );
-}
-
-/**
- * A failure of something that keeps running without being awaited, logged unless its owner went.
- *
- * @param {string} what
- */
-function log_failure(what) {
-    /** @param {unknown} e */
-    return (e) => {
-        if (!(e instanceof Error && e.name === 'AbortError')) report(e, what);
-    };
 }
 
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
@@ -182,8 +169,8 @@ class Bus {
         const owned = new State(false);
         const start = (/** @type {number} */ token, /** @type {number} */ id) =>
             host.dbus_watch_name(this.kind, name, token, id);
-        open(current_owner(), start, (_, value) => owned.set(value)).catch(
-            log_failure(`watching ${name}`),
+        open(current_owner(), start, (_, value) => owned.set(value)).catch((e) =>
+            report(e, `watching ${name}`),
         );
         return owned;
     }
@@ -209,7 +196,7 @@ class Bus {
             if (kind === 'tree') tree.set(JSON.parse(payload));
             else if (kind === 'failed') report(pick_error(host_error(payload), site), what);
         };
-        open(current_owner(), start, on_event).catch(log_failure(what));
+        open(current_owner(), start, on_event).catch((e) => report(e, what));
         return tree;
     }
 }

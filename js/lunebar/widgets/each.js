@@ -3,18 +3,19 @@
 // its row as its fields (`n.title`, a signal updated when the item under its key changes), with
 // the item's signal second; a live item (a service's GObject, whose fields are already signals)
 // and a string or number are passed as they are.
+
+import { callback } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { Owner } from '../owner.js';
-import { report } from '../report.js';
 import { State } from '../signal.js';
 import { call } from '../task.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
-import { callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { built_into, Range } from './range.js';
-import { error_at } from './site.js';
+import { report_at } from './site.js';
 
 /** @type {import('./props.js').Check} */
 const list = (v) => (Array.isArray(v) ? null : 'a list');
@@ -67,10 +68,7 @@ class Rows {
         for (const item of items) {
             const key = this.key_of(item);
             if (next.has(key)) {
-                report(
-                    error_at(this.bp.site, `w.each: two items have the key ${String(key)}`),
-                    'w.each',
-                );
+                report_at(this.bp.site, `w.each: two items have the key ${String(key)}`, 'w.each');
                 continue;
             }
             next.set(key, this.keep_or_make(key, item));
@@ -129,9 +127,7 @@ class Rows {
     warn_missing_key(key) {
         if (this.warned_key) return;
         this.warned_key = true;
-        report(
-            error_at(this.bp.site, `w.each: an item has no '${key}'; give a key field or function`),
-            'w.each',
-        );
+        const message = `w.each: an item has no '${key}'; give a key field or function`;
+        report_at(this.bp.site, message, 'w.each');
     }
 }

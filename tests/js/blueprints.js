@@ -7,22 +7,7 @@ import { run_command, scroll_steps } from 'lunebar:/lunebar/widgets/common.js';
 import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { Range } from 'lunebar:/lunebar/widgets/range.js';
 import { icon, state, w } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
-
-/**
- * The error `fn` throws.
- *
- * @param {() => unknown} fn
- * @returns {Error}
- */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a throw');
-}
+import { assert_eq, run, test, thrown } from './harness.js';
 
 test('content first, then options', () => {
     const a = w.row(['x', w.label('y')], { spacing: 4 });
@@ -63,6 +48,11 @@ test('a misspelt option throws at the caller, with a suggestion', () => {
     assert_eq(e.message, "w.label: 'max_char' is not an option (did you mean 'max_chars'?)");
     const { file } = location(e);
     assert_eq(file?.endsWith('/tests/js/blueprints.js'), true, `file ${file}`);
+});
+
+test('an inherited name is not an option', () => {
+    const e = thrown(() => w.label('x', /** @type {any} */ ({ toString: 'x' })));
+    assert_eq(e.message, "w.label: 'toString' is not an option");
 });
 
 test('a static value of the wrong type throws; a signal is checked when built', () => {

@@ -2,17 +2,7 @@
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { reduce } from 'lunebar:/lunebar/pick.js';
 import { frames } from 'lunebar:/lunebar/report.js';
-import { assert_eq, run, test } from './harness.js';
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a rejection');
-}
+import { assert_eq, rejection, run, test } from './harness.js';
 
 test('reduces a payload to a parsed value', async () => {
     const rows = JSON.stringify([

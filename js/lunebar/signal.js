@@ -95,23 +95,36 @@ export class Cell extends Signal {
     }
 }
 
-/** A writable signal: `bar.state(init)`. */
-export class State extends Cell {
+/**
+ * `Base` with `update` and `toggle`, which go through its `set` and `peek`: a State's, and a
+ * service's writable field's (feed.js).
+ *
+ * @template {new (...args: any[]) => { set(value: any): unknown, peek(): any }} B
+ * @param {B} Base
+ */
+export function with_updates(Base) {
+    return class extends Base {
+        /** @param {(value: any) => any} fn */
+        update(fn) {
+            this.set(fn(this.peek()));
+        }
+
+        /** Sets a boolean to its opposite. */
+        toggle() {
+            this.set(!this.peek());
+        }
+    };
+}
+
+class Settable extends Cell {
     /** @param {any} value */
     set(value) {
         this.write(value);
     }
-
-    /** @param {(value: any) => any} fn */
-    update(fn) {
-        this.set(fn(this.peek()));
-    }
-
-    /** Sets a boolean to its opposite. */
-    toggle() {
-        this.set(!this.peek());
-    }
 }
+
+/** A writable signal: `bar.state(init)`. */
+export class State extends with_updates(Settable) {}
 
 /** A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`. */
 export class Derive extends Signal {
@@ -191,4 +204,51 @@ export function as_signal(v) {
     if (v instanceof Signal) return v;
     if (typeof v === 'function') return new Derive(/** @type {() => unknown} */ (v));
     return new Derive(() => v);
+}
+
+/**
+ * `v` read through: a signal's value, tracked, else `v`.
+ *
+ * @param {unknown} v
+ */
+export function value_of(v) {
+    return v instanceof Signal ? v.get() : v;
+}
+
+/**
+ * `v` read through without tracking: a signal's value, else `v`.
+ *
+ * @param {unknown} v
+ */
+export function peek_of(v) {
+    return v instanceof Signal ? v.peek() : v;
+}
+
+/**
+ * What asks for a new value of `signal`: `fn` when given, else the signal's own `set`. Throws,
+ * naming `api`'s `option`, when there is no `fn` and the signal isn't writable.
+ *
+ * @param {Signal} signal
+ * @param {((v: any) => unknown) | undefined} fn
+ * @param {string} api `'w.toggle'`
+ * @param {string} option `'on_toggle'`
+ * @returns {(v: any) => unknown}
+ */
+export function setter(signal, fn, api, option) {
+    if (fn) return fn;
+    // Writable signals (a State, a service's writable field) have `set`; a Derive hasn't.
+    const { set } = /** @type {{ set?: (v: unknown) => unknown }} */ (signal);
+    if (!set) throw new Error(`${api}: give ${option}, or a writable signal to set`);
+    return (v) => set.call(signal, v);
+}
+
+/**
+ * `set`, skipping null and the value `signal` already has.
+ *
+ * @param {Signal} signal
+ * @param {(v: any) => unknown} set
+ * @returns {(v: unknown) => unknown}
+ */
+export function changing(signal, set) {
+    return (v) => (v !== null && v !== signal.peek() ? set(v) : undefined);
 }

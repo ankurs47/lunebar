@@ -1,6 +1,6 @@
 // Where in the user's code a blueprint was made, so errors in its options point there
 // (config.md, "Validation and lunebar check").
-import { user_frame } from '../report.js';
+import { report, user_frame } from '../report.js';
 
 /** @typedef {import('../report.js').Site} Site */
 
@@ -29,4 +29,15 @@ export function error_at(site, message) {
         value: `    at ${site.file}:${site.line}:${site.column}`,
     });
     return Object.assign(error, { fileName: site.file, lineNumber: site.line });
+}
+
+/**
+ * Logs `message` as an error at `site`, from `what` (`'a prop'`).
+ *
+ * @param {Site | null} site
+ * @param {string} message
+ * @param {string} what
+ */
+export function report_at(site, message, what) {
+    report(error_at(site, message), what);
 }

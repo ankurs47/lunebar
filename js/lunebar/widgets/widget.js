@@ -1,7 +1,7 @@
 // A GTK widget as JS holds it (architecture.md, "Components are gtk::Widgets"): a handle and the
 // generic widget host functions. A widget belongs to the owner current when it was made, and
 // freeing it with that owner takes it out of the bar.
-import { callback, forget, host } from '../host.js';
+import { host, subscribe } from '../host.js';
 import { current_owner } from '../owner.js';
 
 /** The primitives' GTK widgets, by the names the host knows. */
@@ -20,6 +20,22 @@ import { current_owner } from '../owner.js';
  */
 
 /** @typedef {(payload: any) => void} Listener */
+
+/** A GtkScrolledWindow's props to take its child's size, and scroll only past a set limit. */
+export const SCROLLS_PAST_LIMIT = Object.freeze({
+    hscrollbar_policy: 'never',
+    propagate_natural_width: true,
+    propagate_natural_height: true,
+});
+
+/**
+ * A size limit as GTK takes it: whole, or -1 for none when `n` is 0 or less.
+ *
+ * @param {number} n
+ */
+export function gtk_limit(n) {
+    return n > 0 ? Math.round(n) : -1;
+}
 
 export class Widget {
     /** @type {Set<string>} the CSS classes JS added */
@@ -122,17 +138,11 @@ export class Widget {
      * @param {Listener} fn gets the event's payload
      */
     on(event, fn) {
-        const id = callback((_, payload) => fn(payload));
-        const connection = host.connect(this.id, event, id);
-        const off = () => {
-            host.free(connection);
-            forget(id);
-        };
-        const forget_cleanup = current_owner().on_cleanup(off);
-        return () => {
-            forget_cleanup();
-            off();
-        };
+        return subscribe(
+            current_owner(),
+            (id) => host.connect(this.id, event, id),
+            (_, payload) => fn(payload),
+        );
     }
 
     /**

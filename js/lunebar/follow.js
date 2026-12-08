@@ -2,11 +2,12 @@
 // long-running command, such as `swaync-client --subscribe-waybar`. The command runs only while
 // something reads the signal and restarts with backoff when it exits; state, not events, so
 // messages that arrive in one flush collapse to the last (`bar.process` keeps every one).
+
+import { is_command } from './checks.js';
 import { parser } from './parse.js';
 import { report } from './report.js';
 import { source } from './source.js';
 import { process } from './streams.js';
-import { is_command } from './widgets/props.js';
 
 /**
  * `bar.follow(cmd, { init, parse, linger })`: each stdout line, parsed, is the signal's value. A

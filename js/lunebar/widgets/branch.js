@@ -2,24 +2,23 @@
 // disposed, with everything it made, when it isn't. They insert into the container they sit in.
 // A branch is a child (a blueprint or text, which cost nothing until built) or a function, called
 // with the value's fields as signals (`p => w.label(p.title)`) and then the value's signal.
+
+import { any, record_of } from '../checks.js';
 import { current_owner } from '../owner.js';
-import { Derive, Signal, State } from '../signal.js';
+import { as_signal, Derive } from '../signal.js';
 import { call } from '../task.js';
 import { bind } from './bind.js';
 import { define, is_child } from './blueprint.js';
 import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
-import { any, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { built_into } from './range.js';
 
 /** @type {import('./props.js').Check} */
 const branch_check = (v) => (is_child(v) ? null : 'a widget, text or a function');
 
 /** @type {import('./props.js').Check} */
-const cases_check = (v) =>
-    v !== null && typeof v === 'object' && Object.values(v).every(is_child)
-        ? null
-        : 'an object of widgets (or functions) by value';
+const cases_check = record_of(branch_check, 'an object of widgets (or functions) by value');
 
 /** `w.show(when, child, fallback)`: `child` while `when` is truthy, else `fallback`. */
 export const show = define({
@@ -78,16 +77,4 @@ function branch(mount, range, input, key_of, choose, what) {
         },
         what,
     );
-}
-
-/**
- * `input` as a signal: itself, a derive of a function, or a constant.
- *
- * @param {unknown} input
- * @returns {Signal}
- */
-function as_signal(input) {
-    if (input instanceof Signal) return input;
-    if (typeof input === 'function') return new Derive(/** @type {() => unknown} */ (input));
-    return new State(input);
 }

@@ -1,7 +1,7 @@
 // svc.compositor (services.md) over the fake compositor: fields as signals, lists of live items
 // that keep their identity by id, the focused items, methods as recorded commands.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, run, settle, test, thrown } from './harness.js';
 
 /**
  * @param {string} id
@@ -22,16 +22,6 @@ function send(workspaces) {
 send([ws('1', { active: true, focused: true }), ws('2')]);
 const { caps, svc } = await import('lunebar');
 const compositor = svc.compositor;
-
-/** @param {() => unknown} fn */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-    }
-    throw new Error('it did not throw');
-}
 
 test('bar.caps is the compositor’s', () => {
     assert_eq([caps.workspaces, caps.windows, caps.overview], [true, true, false]);
@@ -77,15 +67,15 @@ test('methods run commands; one without its capability throws', () => {
         'CloseWindow("w1")',
     ]);
     assert_eq(
-        thrown(() => compositor.toggle_overview()),
+        thrown(() => compositor.toggle_overview()).message,
         'compositor: toggle_overview needs caps.overview',
     );
 });
 
 test('an unknown service throws, with a suggestion', () => {
     assert_eq(
-        thrown(() => /** @type {any} */ (svc).compositr),
-        'svc.compositr: no such service; did you mean compositor?',
+        thrown(() => /** @type {any} */ (svc).compositr).message,
+        "svc.compositr: no such service (did you mean 'compositor'?)",
     );
 });
 

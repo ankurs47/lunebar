@@ -7,7 +7,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { dropdown, on_cleanup, state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test, wait } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
 needs_display();
 
@@ -166,12 +166,7 @@ test('the dropdown closes and unregisters when its anchor goes or hides', async 
     assert_eq(dropdown.current.get(), 'gone');
     a.owner.dispose();
     assert_eq(dropdown.current.get(), null);
-    let message = '';
-    try {
-        dropdowns.open('gone');
-    } catch (e) {
-        message = /** @type {Error} */ (e).message;
-    }
+    const { message } = thrown(() => dropdowns.open('gone'));
     assert_eq(message.startsWith("no dropdown named 'gone'"), true);
 });
 

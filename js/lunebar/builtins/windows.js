@@ -1,19 +1,9 @@
-// What the compositor built-ins share (builtins.md, "Compositor"): the `source` check, which
-// output an item is on, app icons and window titles in markup.
+// What the compositor built-ins share (builtins.md, "Compositor"): which output an item is on, app
+// icons and window titles in markup.
 import { icon } from '../icons/icon.js';
-import { Signal } from '../signal.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 
 /** @typedef {import('../svc.js').Window} Window */
-
-/**
- * A `source` check: an object with a signal named `field`.
- *
- * @param {string} field
- * @returns {import('../widgets/props.js').Check}
- */
-export const service_with = (field) => (v) =>
-    /** @type {any} */ (v)?.[field] instanceof Signal ? null : `a service with ${field}`;
 
 /**
  * Whether an item on `on` belongs on the bar on `connector`: one whose output is unknown, or a bar

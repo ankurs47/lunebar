@@ -6,7 +6,6 @@
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { State } from '../signal.js';
-import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { show } from '../widgets/branch.js';
 import { button } from '../widgets/button.js';
@@ -15,6 +14,8 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { revealer } from '../widgets/revealer.js';
 import { slider } from '../widgets/slider.js';
+import { service_of } from './builtin.js';
+import { mic_icon, section, volume_icon } from './parts.js';
 import { app_icon } from './windows.js';
 
 /**
@@ -50,7 +51,8 @@ const NAME_CHARS = 34;
  * @param {MixerOptions} [options]
  */
 export function mixer({ streams = true, inputs = true, source } = {}) {
-    const audio = /** @type {AudioService} */ (source ?? svc.audio);
+    // A source is any object with the fields the mixer reads, a test's fake included.
+    const audio = service_of(/** @type {AudioService | undefined} */ (source), 'audio');
     const unfolded = new State(false);
     const parts = [play_on(audio)];
     if (inputs) parts.push(input_section(audio));
@@ -82,7 +84,7 @@ function chevron(unfolded, details) {
         valign: 'center',
         visible: details,
         tooltip: () => (unfolded.get() ? 'Hide details' : 'Show details'),
-        on_click: () => unfolded.set(!unfolded.peek()),
+        on_click: () => unfolded.toggle(),
     });
 }
 
@@ -105,7 +107,7 @@ function output_row(audio, trailing) {
     const output = {
         level: audio.volume,
         muted: audio.muted,
-        chip: icon_widget(() => icon.volume(audio.volume.get(), audio.muted.get())),
+        chip: icon_widget(volume_icon(audio)),
         title: () => device_name(audio.sink.get()) ?? 'No output',
         trailing,
     };
@@ -114,7 +116,7 @@ function output_row(audio, trailing) {
 
 /** @param {AudioService} audio */
 function play_on(audio) {
-    return section('Play on', 'sinks', () => choices(audio.sinks.get()), [
+    return section('Play on', 'section sinks', () => choices(audio.sinks.get()), [
         each(audio.sinks, device_row),
     ]);
 }
@@ -124,10 +126,10 @@ function input_section(audio) {
     const input = {
         level: audio.mic_volume,
         muted: audio.mic_muted,
-        chip: icon_widget(() => (audio.mic_muted.get() ? icon.mic_muted : icon.mic)),
+        chip: icon_widget(mic_icon(audio)),
         title: () => device_name(audio.source.get()) ?? '',
     };
-    return section('Input', 'input', () => audio.source.get() !== null, [
+    return section('Input', 'section input', () => audio.source.get() !== null, [
         level_row(input, max_of(audio)),
         show(() => choices(audio.sources.get()), column([each(audio.sources, device_row)])),
     ]);
@@ -136,26 +138,9 @@ function input_section(audio) {
 /** @param {AudioService} audio */
 function streams_section(audio) {
     const row_of = (/** @type {AudioStream} */ s) => stream_row(s, max_of(audio));
-    return section('Applications', 'streams', () => audio.streams.get().length > 0, [
+    return section('Applications', 'section streams', () => audio.streams.get().length > 0, [
         each(audio.streams, row_of),
     ]);
-}
-
-/**
- * One part of the details: its caption over its rows.
- *
- * @param {string} name
- * @param {string} kind its class
- * @param {() => boolean} visible
- * @param {unknown[]} rows
- */
-function section(name, kind, visible, rows) {
-    return column([caption(name), ...rows], { class: `section ${kind}`, visible });
-}
-
-/** @param {string} text */
-function caption(text) {
-    return label(text, { class: 'caption', xalign: 0 });
 }
 
 /**
@@ -192,7 +177,7 @@ function level_row({ level, muted, chip, title, subtitle, trailing }, max) {
                 class: 'mute',
                 valign: 'center',
                 tooltip: () => (muted.get() ? 'Unmute' : 'Mute'),
-                on_click: () => muted.set(!muted.peek()),
+                on_click: () => muted.toggle(),
             }),
             column([names(title, subtitle), level_slider(level, max)], { hexpand: true }),
             label(percent, { class: 'percent', xalign: 1 }),

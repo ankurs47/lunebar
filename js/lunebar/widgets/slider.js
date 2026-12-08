@@ -2,14 +2,15 @@
 // `value` signal; moving it calls `on_change` with the value snapped to `step`, at most every 50 ms,
 // and it follows the signal once the service confirms. While the pointer holds it, incoming values
 // are ignored so it doesn't jump under the pointer.
+
+import { callback, number, orientation } from '../checks.js';
 import { current_owner } from '../owner.js';
-import { call } from '../task.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
-import { apply_common } from './common.js';
+import { apply_common, handler_of } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { callback, fixed, number, orientation, value } from './props.js';
+import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 const THROTTLE_MS = 50;
@@ -43,17 +44,14 @@ export const slider = define({
             wanted = v;
             show();
         });
-        bind_prop(bp, 'orientation', mount, (v) => widget.set('orientation', v));
+        bind_props(widget, bp, mount, { orientation: 'orientation' });
         // Let go, it shows the signal again: what changed meanwhile, or the drag undone if refused.
         widget.on('hold', (down) => {
             held = down;
             show();
         });
-        const on_change = bp.props.on_change;
-        if (typeof on_change === 'function') {
-            const changed = throttle((/** @type {number} */ v) =>
-                call(mount.owner, 'w.slider on_change', on_change, v),
-            );
+        if (typeof bp.props.on_change === 'function') {
+            const changed = throttle(handler_of(bp, 'on_change', mount));
             widget.on('change', (v) => changed(snap(v, widget)));
         }
         apply_common(widget, bp, mount);
@@ -71,14 +69,7 @@ export const slider = define({
  * @param {() => void} show
  */
 function bind_range(bounds, bp, mount, show) {
-    bind_prop(bp, 'min', mount, (v) => {
-        bounds.set_min(v);
-        show();
-    });
-    bind_prop(bp, 'max', mount, (v) => {
-        bounds.set_max(v);
-        show();
-    });
+    bounds.bind(bp, mount, show);
     bind_prop(bp, 'step', mount, (v) => {
         if (v <= 0) return;
         bounds.widget.set('adjustment.step_increment', v);

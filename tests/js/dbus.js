@@ -3,38 +3,13 @@
 import { call, callback_count, host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { dbus } from 'lunebar';
-import { assert_eq, run, test, wait } from './harness.js';
+import { assert_eq, live, rejection, run, test, until, wait } from './harness.js';
 
 /** @type {{ name: string, path: string, manager: string }} */
 const service = await call('dbus_service');
 const bus = dbus.session;
 
-/**
- * Waits until `done()` holds, for at most `ms`.
- *
- * @param {() => boolean} done
- * @param {number} [ms]
- */
-async function until(done, ms = 3000) {
-    for (let waited = 0; !done(); waited += 10) {
-        if (waited > ms) throw new Error('timed out waiting');
-        await wait(10);
-    }
-}
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a rejection');
-}
-
-function live_handles() {
-    return host.handle_counts().dbus ?? 0;
-}
+const live_handles = () => live('dbus');
 
 test('watch_name follows the owner', async () => {
     const owner = new Owner();

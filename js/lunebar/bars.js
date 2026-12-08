@@ -1,6 +1,7 @@
 // The config's `bars` as plain specs (config.md, "Bars"): each bar's window options, which outputs
 // it goes on, and its sections, built for every output it lands on. The host owns the windows;
 // `BarProvider` answers it: which bars go on the outputs connected now, and their content.
+import { boolean, expect, one_of } from './checks.js';
 import { a, ConfigError, is_plain_object } from './config.js';
 import { callback, host } from './host.js';
 import { output_match } from './outputs.js';
@@ -11,10 +12,12 @@ import { fill, Mount } from './widgets/mount.js';
 import { Range } from './widgets/range.js';
 import { Widget } from './widgets/widget.js';
 
-const POSITIONS = ['top', 'bottom'];
-const LAYERS = ['background', 'bottom', 'top', 'overlay'];
+const POSITION = one_of('top', 'bottom');
+const LAYER = one_of('background', 'bottom', 'top', 'overlay');
 const SIDES = /** @type {const} */ (['top', 'right', 'bottom', 'left']);
 const SECTIONS = /** @type {const} */ (['left', 'center', 'right']);
+
+/** @typedef {import('./checks.js').Check} Check */
 
 /**
  * A bar's layer-shell window, as the host makes it.
@@ -61,28 +64,30 @@ function bar_spec(name, options) {
     const path = `bars.${name}`;
     const errors = new Errors();
     const sections = SECTIONS.map(
-        (side) => errors.check(() => children(options[side], `${path}.${side}`)) ?? [],
+        (side) => errors.check(() => expect(list, options[side] ?? [], `${path}.${side}`)) ?? [],
     );
     const zero = { top: 0, right: 0, bottom: 0, left: 0 };
+    /**
+     * @param {import('./checks.js').Check} check
+     * @param {keyof import('./config.js').BarConfig} key
+     * @param {unknown} fallback the default, and the value while it's wrong
+     */
+    const option = (check, key, fallback) =>
+        errors.check(() => expect(check, options[key] ?? fallback, `${path}.${key}`)) ?? fallback;
     const spec = {
         name,
         sections,
         output: errors.check(() => output_match(options.output, `${path}.output`)) ?? (() => false),
-        position:
-            errors.check(() => one_of(POSITIONS, options.position ?? 'top', `${path}.position`)) ??
-            'top',
-        layer: errors.check(() => one_of(LAYERS, options.layer ?? 'top', `${path}.layer`)) ?? 'top',
-        height: errors.check(() => pixels(options.height ?? 0, `${path}.height`)) ?? 0,
-        exclusive:
-            errors.check(() => boolean(options.exclusive ?? true, `${path}.exclusive`)) ?? true,
-        namespace:
-            errors.check(() => string(options.namespace ?? 'lunebar', `${path}.namespace`)) ??
-            'lunebar',
+        position: option(POSITION, 'position', 'top'),
+        layer: option(LAYER, 'layer', 'top'),
+        height: option(pixels, 'height', 0),
+        exclusive: option(boolean, 'exclusive', true),
+        namespace: option(namespace, 'namespace', 'lunebar'),
         classes: [
             ...new Set([
                 'bar',
                 name,
-                ...(errors.check(() => classes(options.class, `${path}.class`)) ?? []),
+                ...(errors.check(() => class_names(options.class, `${path}.class`)) ?? []),
             ]),
         ],
         margin: errors.check(() => margins(options.margin ?? 0, `${path}.margin`)) ?? zero,
@@ -240,29 +245,21 @@ export class BarProvider {
     }
 }
 
-/**
- * @param {unknown} value
- * @param {string} path
- * @returns {unknown[]}
- */
-function children(value, path) {
-    if (value === undefined) return [];
-    if (!Array.isArray(value)) throw new ConfigError(`${path}: expected a list, got ${a(value)}`);
-    return value;
-}
+/** @type {Check} */
+const list = (v) => (Array.isArray(v) ? null : 'a list');
 
-/**
- * @param {string[]} choices
- * @param {unknown} value
- * @param {string} path
- * @returns {any}
- */
-function one_of(choices, value, path) {
-    if (typeof value === 'string' && choices.includes(value)) return value;
-    throw new ConfigError(
-        `${path}: expected ${choices.map((c) => `'${c}'`).join(', ')}, got ${show(value)}`,
-    );
-}
+/** @type {Check} */
+const pixels = (v) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= 0 ? null : 'a whole number of pixels';
+
+/** @type {Check} */
+const namespace = (v) => (typeof v === 'string' && v !== '' ? null : 'a name');
+
+/** @type {Check} */
+const strings = (v) =>
+    typeof v === 'string' || (Array.isArray(v) && v.every((c) => typeof c === 'string'))
+        ? null
+        : 'a string or a list of strings';
 
 /**
  * @param {unknown} margin a number, or `{ top, right, bottom, left }`
@@ -270,7 +267,7 @@ function one_of(choices, value, path) {
  */
 function margins(margin, path) {
     if (typeof margin === 'number') {
-        const px = pixels(margin, path);
+        const px = expect(pixels, margin, path);
         return { top: px, right: px, bottom: px, left: px };
     }
     if (!is_plain_object(margin)) {
@@ -283,7 +280,7 @@ function margins(margin, path) {
             throw new ConfigError(`${path}.${key}: not a side`);
     }
     const side = (/** @type {(typeof SIDES)[number]} */ s) =>
-        pixels(margin[s] ?? 0, `${path}.${s}`);
+        /** @type {number} */ (expect(pixels, margin[s] ?? 0, `${path}.${s}`));
     return { top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left') };
 }
 
@@ -292,51 +289,10 @@ function margins(margin, path) {
  * @param {string} path
  * @returns {string[]}
  */
-function classes(value, path) {
+function class_names(value, path) {
     if (value === undefined) return [];
-    const list = typeof value === 'string' ? value.split(/\s+/).filter(Boolean) : value;
-    if (Array.isArray(list) && list.every((c) => typeof c === 'string')) return list;
-    throw new ConfigError(`${path}: expected a string or a list of strings, got ${a(value)}`);
-}
-
-/**
- * @param {unknown} value
- * @param {string} path
- * @returns {number}
- */
-function pixels(value, path) {
-    if (Number.isInteger(value) && /** @type {number} */ (value) >= 0)
-        return /** @type {number} */ (value);
-    throw new ConfigError(`${path}: expected a whole number of pixels, got ${show(value)}`);
-}
-
-/**
- * @param {unknown} value
- * @param {string} path
- * @returns {boolean}
- */
-function boolean(value, path) {
-    if (typeof value === 'boolean') return value;
-    throw new ConfigError(`${path}: expected true or false, got ${show(value)}`);
-}
-
-/**
- * @param {unknown} value
- * @param {string} path
- * @returns {string}
- */
-function string(value, path) {
-    if (typeof value === 'string' && value !== '') return value;
-    throw new ConfigError(`${path}: expected a name, got ${show(value)}`);
-}
-
-/**
- * A value as messages show it: strings quoted, numbers as they are, others by kind.
- *
- * @param {unknown} value
- */
-function show(value) {
-    if (typeof value === 'string') return `'${value}'`;
-    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-    return a(value);
+    const checked = /** @type {string | string[]} checked by `strings` */ (
+        expect(strings, value, path)
+    );
+    return typeof checked === 'string' ? checked.split(/\s+/).filter(Boolean) : checked;
 }

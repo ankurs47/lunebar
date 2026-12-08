@@ -1,9 +1,10 @@
 // A widget's dropdown as its `dropdown` prop holds it (dropdowns.md): `dd => ...`, or
 // `w.dropdown(content, options)`, checked when the blueprint is made; and the placement decisions
 // the anchor (anchor.js) takes on each open. Imports nothing that leads back to the primitives.
-import { a, closest, is_plain_object } from '../config.js';
-import { Blueprint } from './blueprint.js';
-import { boolean, classes, one_of } from './props.js';
+
+import { boolean, classes, one_of } from '../checks.js';
+import { a } from '../config.js';
+import { Blueprint, check_options } from './blueprint.js';
 import { call_site, error_at } from './site.js';
 
 /** The mouse button numbers, by the `button` option's names. */
@@ -83,19 +84,7 @@ export function dropdown(content, options = {}) {
     if (typeof content !== 'function' && !(content instanceof Blueprint)) {
         throw error_at(site, `w.dropdown: expected ${EXPECTED}, got ${a(content)}`);
     }
-    if (!is_plain_object(options)) {
-        throw error_at(site, `w.dropdown: expected an object of options last, got ${a(options)}`);
-    }
-    for (const [key, v] of Object.entries(options)) {
-        if (!(key in OPTIONS)) {
-            const near = closest(key, Object.keys(OPTIONS));
-            const hint = near ? ` (did you mean '${near}'?)` : '';
-            throw error_at(site, `w.dropdown: '${key}' is not an option${hint}`);
-        }
-        const expected = v === undefined ? null : OPTIONS[/** @type {keyof Options} */ (key)](v);
-        if (expected) throw error_at(site, `w.dropdown: '${key}': expected ${expected}`);
-    }
-    const given = Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined));
+    const given = check_options('w.dropdown', OPTIONS, options, site);
     return new DropdownSpec(as_content(content), { ...DEFAULTS, ...given });
 }
 

@@ -1,15 +1,17 @@
 // "Connection", a part of the network dropdown (network_details.js): the link's addresses and the
 // live rates; the rates feed runs while it shows.
-import { svc } from '../svc.js';
+
+import { scaled } from '../units.js';
 import { row } from '../widgets/box.js';
 import { label } from '../widgets/label.js';
+import { service_of } from './builtin.js';
 import { carrier } from './network.js';
-import { caption, section } from './network_parts.js';
+import { caption, section } from './parts.js';
 
 /**
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
  * @typedef {import('../svc.js').NetworkService} NetworkService
- * @typedef {import('./network_parts.js').PartOptions} PartOptions
+ * @typedef {import('./parts.js').PartOptions} PartOptions
  */
 
 /**
@@ -19,11 +21,11 @@ import { caption, section } from './network_parts.js';
  * @param {PartOptions} [options]
  */
 export function network_connection({ source } = {}) {
-    const n = source ?? svc.network;
+    const n = service_of(source, 'network');
     const link = () => carrier(n);
     /** @param {(l: NetworkLink) => unknown} read */
     const text = (read) => () => link_text(link(), read);
-    return section('Connection', 'connection', () => link() !== null, [
+    return section('Connection', 'network_section connection', () => link() !== null, [
         field(
             'IP',
             text((l) => l.addresses.get()),
@@ -98,13 +100,5 @@ function rates(n, link) {
  */
 export function format_rate(bytes) {
     if (!Number.isFinite(bytes)) return '—';
-    const units = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
-    let value = bytes;
-    let unit = 0;
-    while (value >= 1000 && unit < units.length - 1) {
-        value /= 1000;
-        unit += 1;
-    }
-    const digits = unit === 0 || value >= 100 ? 0 : 1;
-    return `${value.toFixed(digits)} ${units[unit]}`;
+    return scaled(bytes, 1000, ['B/s', 'KB/s', 'MB/s', 'GB/s'], 100);
 }

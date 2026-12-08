@@ -3,18 +3,17 @@
 // performance and stops at the ends. No dropdown. Hidden without power-profiles-daemon. The
 // picker, `profile_segments`, is `bar.dropdowns.power_profiles` for a config's own panel.
 
-import { is_plain_object } from '../config.js';
+import { boolean, record_of, string } from '../checks.js';
 import { icon } from '../icons/icon.js';
-import { svc } from '../svc.js';
+import { changing } from '../signal.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { cycle } from '../widgets/cycle.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
-import { boolean, fixed } from '../widgets/props.js';
-import { builtin } from './builtin.js';
-import { service_with } from './windows.js';
+import { fixed } from '../widgets/props.js';
+import { builtin, service_of } from './builtin.js';
 
 /** @typedef {import('../svc.js').PowerService} PowerService */
 
@@ -40,11 +39,7 @@ export const profile_title = (profile) =>
     /** @type {Record<string, string>} */ (TITLES)[profile] ?? profile;
 
 /** @type {import('../widgets/props.js').Check} */
-const names_check = (v) =>
-    is_plain_object(v) &&
-    Object.values(/** @type {object} */ (v)).every((n) => typeof n === 'string')
-        ? null
-        : "an object of names by profile, such as { balanced: 'Bal' }";
+const names_check = record_of(string, "an object of names by profile, such as { balanced: 'Bal' }");
 
 /** `w.power_profile({ label, names, source })`. */
 export const power_profile = builtin({
@@ -52,10 +47,10 @@ export const power_profile = builtin({
     options: {
         label: fixed(boolean),
         names: fixed(names_check),
-        source: fixed(service_with('profile')),
     },
+    service: { name: 'power', field: 'profile' },
     render({ label: labelled = true, names = {}, source }) {
-        const power = /** @type {PowerService} */ (source ?? svc.power);
+        const power = /** @type {PowerService} */ (source);
         // CSS gives the name the width of the longest, so switching doesn't move the bar.
         return {
             child: cycle(power.profile, power.profiles, {
@@ -88,21 +83,14 @@ function held_back(degraded) {
 }
 
 /**
- * @param {PowerService} power
- * @param {string | null} profile
- */
-function choose(power, profile) {
-    if (profile !== null && profile !== power.profile.peek()) power.profile.set(profile);
-}
-
-/**
  * The profiles as segments, the current one lit; a click picks one. Hidden while there are none.
  * `bar.dropdowns.power_profiles`.
  *
  * @param {{ source?: PowerService }} [options] `source`: a service in place of `svc.power`
  */
 export function profile_segments({ source } = {}) {
-    const power = source ?? svc.power;
+    const power = service_of(source, 'power');
+    const choose = changing(power.profile, (p) => power.profile.set(p));
     const segment = (/** @type {string} */ p) =>
         button(row([icon_widget(profile_icon(p)), label(profile_title(p))]), {
             class: { segment: true, [p]: true, active: () => power.profile.get() === p },
@@ -111,7 +99,7 @@ export function profile_segments({ source } = {}) {
                 const degraded = /** @type {string | null} */ (power.degraded.get());
                 return power.profile.get() === p && degraded ? held_back(degraded) : null;
             },
-            on_click: () => choose(power, p),
+            on_click: () => choose(p),
         });
     return row([each(power.profiles, segment, { key: (/** @type {string} */ p) => p })], {
         class: 'segments',

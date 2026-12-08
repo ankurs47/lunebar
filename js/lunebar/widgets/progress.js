@@ -1,24 +1,21 @@
 // `w.progress`: a bar filled to a level, as a GtkLevelBar (widgets.md). `marks` name the bands
 // above thresholds, `{ warning: 70, critical: 90 }`, which become the filled block's class in CSS
 // (`levelbar block.filled.warning`); below the lowest mark the block is `.normal`.
-import { is_plain_object } from '../config.js';
-import { bind_prop } from './bind.js';
+
+import { name, number, orientation, record_of } from '../checks.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { name, number, orientation, value } from './props.js';
+import { value } from './props.js';
 import { Widget } from './widget.js';
 
 /** GtkLevelBar's own offsets, which mean nothing on a scale other than 0 to 1. */
 const GTK_OFFSETS = ['low', 'high', 'full'];
 
 /** @type {import('./props.js').Check} */
-const marks_check = (v) =>
-    is_plain_object(v) &&
-    Object.entries(v).every(([k, n]) => name(k) === null && typeof n === 'number')
-        ? null
-        : 'an object of thresholds by class name';
+const marks_check = record_of(number, 'an object of thresholds by class name', name);
 
 /** `w.progress(value, { min, max, marks, orientation })`; `min` is 0 and `max` 100 by default. */
 export const progress = define({
@@ -46,13 +43,7 @@ export const progress = define({
         };
         place_marks();
         // GTK clamps the value to the range when it's set, so it's set again after the range.
-        bind_prop(bp, 'min', mount, (v) => {
-            bounds.set_min(v);
-            place_marks();
-            show();
-        });
-        bind_prop(bp, 'max', mount, (v) => {
-            bounds.set_max(v);
+        bounds.bind(bp, mount, () => {
             place_marks();
             show();
         });
@@ -64,7 +55,7 @@ export const progress = define({
             marks = v;
             place_marks();
         });
-        bind_prop(bp, 'orientation', mount, (v) => widget.set('orientation', v));
+        bind_props(widget, bp, mount, { orientation: 'orientation' });
         apply_common(widget, bp, mount);
         return widget;
     },

@@ -6,7 +6,7 @@ import { Owner } from '../owner.js';
 import { report } from '../report.js';
 import { is_thenable } from '../signal.js';
 import { call } from '../task.js';
-import { Blueprint, is_child } from './blueprint.js';
+import { Blueprint, flat_children } from './blueprint.js';
 import { icon } from './icon.js';
 import { label } from './label.js';
 import { Range } from './range.js';
@@ -76,9 +76,42 @@ export function build(child, mount) {
     if (child instanceof Blueprint && !child.primitive.structure) {
         return mount.owner.run(() => child.primitive.build(child, mount));
     }
-    const column = mount.owner.run(() => new Widget('box', { orientation: 'vertical' }));
-    fill(new Range(box_host(column)), [child], mount);
-    return column;
+    return box_of([child], mount, 'vertical');
+}
+
+/**
+ * Builds `children` into `widget`, a box or anything else that places children as one does.
+ *
+ * @param {Widget} widget
+ * @param {readonly unknown[]} children
+ * @param {Mount} mount
+ */
+export function fill_box(widget, children, mount) {
+    fill(new Range(box_host(widget)), children, mount);
+}
+
+/**
+ * A new box of `children`, belonging to the mount's owner.
+ *
+ * @param {readonly unknown[]} children
+ * @param {Mount} mount
+ * @param {'horizontal' | 'vertical'} [orientation]
+ */
+export function box_of(children, mount, orientation = 'horizontal') {
+    const box = mount.owner.run(() => new Widget('box', { orientation }));
+    fill_box(box, children, mount);
+    return box;
+}
+
+/**
+ * Sets `widget`'s child to `bp`'s one child, or its several in a column; nothing when it has none.
+ *
+ * @param {Widget} widget
+ * @param {Blueprint} bp
+ * @param {Mount} mount
+ */
+export function set_child(widget, bp, mount) {
+    if (bp.children.length > 0) widget.set('child', build(single(bp), mount));
 }
 
 /**
@@ -155,16 +188,16 @@ export function as_children(result, what) {
         );
         return [];
     }
-    const flat = [result].flat(Infinity).filter((c) => c != null && typeof c !== 'boolean');
-    const bad = flat.find((c) => !is_child(c));
-    if (bad !== undefined) {
+    const { children, bad } = flat_children([result]);
+    if (bad) {
         report(
-            new Error(`${what} returned ${typeof bad}, not a widget, text, a signal or a function`),
+            new Error(
+                `${what} returned ${typeof bad.value}, not a widget, text, a signal or a function`,
+            ),
             what,
         );
-        return flat.filter(is_child);
     }
-    return flat;
+    return children;
 }
 
 /**

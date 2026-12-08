@@ -2,16 +2,17 @@
 // interval while something reads it. Stopped, it keeps its last value; read again when that value
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
+
+import { is_command } from './checks.js';
 import { exec } from './exec.js';
 import { forget, host, once } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
 import { parser } from './parse.js';
-import { report } from './report.js';
+import { is_abort, report } from './report.js';
 import { State } from './signal.js';
 import { Source } from './source.js';
-import { is_generator, run_task } from './task.js';
+import { invoke } from './task.js';
 import { seconds } from './time.js';
-import { is_command } from './widgets/props.js';
 
 /** Now, in seconds: wall-clock for aligned polls, which tick on its multiples; else monotonic. */
 function now(/** @type {boolean} */ align) {
@@ -91,7 +92,7 @@ export class Poll extends Source {
         this.asked = 0;
         const run = new Owner(owner);
         runs.set(run, this);
-        start_run(run, this.fn)
+        invoke(run, this.fn)
             .then(
                 (value) => this.running === owner && this.succeed(value),
                 (e) => this.running === owner && this.fail(e),
@@ -112,7 +113,7 @@ export class Poll extends Source {
 
     /** @param {unknown} e */
     fail(e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
+        if (is_abort(e)) return;
         if (this.error.peek() === null) report(e, 'a poll');
         this.error.set(e);
     }
@@ -158,22 +159,6 @@ function start_timer(due, precise, fn) {
         pending = false;
         forget(id);
     };
-}
-
-/**
- * `fn()` under `run`, as a Promise of its result: a generator runs as a task of `run`.
- *
- * @param {Owner} run
- * @param {() => unknown} fn
- * @returns {Promise<unknown>}
- */
-function start_run(run, fn) {
-    try {
-        const result = run.run(fn);
-        return Promise.resolve(is_generator(result) ? run_task(result, run) : result);
-    } catch (e) {
-        return Promise.reject(e);
-    }
 }
 
 /**

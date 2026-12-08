@@ -6,17 +6,7 @@ import { activator } from 'lunebar:/lunebar/widgets/actions.js';
 import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { flip } from 'lunebar:/lunebar/widgets/toggle.js';
 import { sleep, state, w } from 'lunebar';
-import { assert_eq, run, test, wait } from './harness.js';
-
-/** @param {() => unknown} fn */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return /** @type {Error} */ (e).message;
-    }
-    throw new Error('expected it to throw');
-}
+import { assert_eq, run, test, thrown, wait } from './harness.js';
 
 test('a toggle sets a writable signal to its opposite', () => {
     const on = state(false);
@@ -75,23 +65,23 @@ test('an action that waits outlives the dropdown it was clicked in', async () =>
 
 test('options are checked where the widget is made', () => {
     assert_eq(
-        thrown(() => w.meter(null, 1, { format: /** @type {any} */ ('kb') })),
+        thrown(() => w.meter(null, 1, { format: /** @type {any} */ ('kb') })).message,
         "w.meter: 'format': expected one of 'percent', 'bytes', 'duration', 'celsius', a function or false, got the string \"kb\"",
     );
     assert_eq(
-        thrown(() => w.toggle(state(true), { icons: /** @type {any} */ (['a']) })),
+        thrown(() => w.toggle(state(true), { icons: /** @type {any} */ (['a']) })).message,
         "w.toggle: 'icons': expected two icons, [off, on], got an array",
     );
     assert_eq(
-        thrown(() => w.actions(/** @type {any} */ ([{ run: ['x'] }]))),
+        thrown(() => w.actions(/** @type {any} */ ([{ run: ['x'] }]))).message,
         "w.actions: 'items': expected a list of { label, run } items, got an array",
     );
     assert_eq(
-        thrown(() => w.menu('x', /** @type {any} */ ([{ label: 'No run' }]))),
+        thrown(() => w.menu('x', /** @type {any} */ ([{ label: 'No run' }]))).message,
         "w.menu: 'items': expected a list of { label, run } items, got an array",
     );
     assert_eq(
-        thrown(() => w.counter('bell', 0, { hide_zeros: true })),
+        thrown(() => w.counter('bell', 0, { hide_zeros: true })).message,
         "w.counter: 'hide_zeros' is not an option (did you mean 'hide_zero'?)",
     );
 });

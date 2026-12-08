@@ -2,10 +2,10 @@
 // and replies with what it returns; host.ipc_call stands in for the socket.
 import { serve_commands } from 'lunebar:/lunebar/commands.js';
 import { dropdowns } from 'lunebar:/lunebar/dropdowns.js';
-import { call, host } from 'lunebar:/lunebar/host.js';
-import { Owner } from 'lunebar:/lunebar/owner.js';
+import { call, callback_count, host, subscribe } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { ipc, sleep } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
+import { assert_eq, run, test, thrown } from './harness.js';
 
 /**
  * The reply to `lunebar msg call name ...args`: `{ ok }` or `{ error }`.
@@ -18,16 +18,6 @@ function msg_call(name, ...args) {
         (ok) => ({ ok }),
         (e) => ({ error: e.message }),
     );
-}
-
-/** @param {() => unknown} fn */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-    }
-    return null;
 }
 
 test('the handler gets the arguments and its return value is the reply', async () => {
@@ -65,14 +55,66 @@ test('a throw or rejection is the error', async () => {
 test('one handler per name, names are snake_case, unknown names list the known', async () => {
     ipc.on('theme', () => 'a');
     assert_eq(
-        thrown(() => ipc.on('theme', () => 'b')),
+        thrown(() => ipc.on('theme', () => 'b')).message,
         "bar.ipc.on: 'theme' already has a handler",
     );
     assert_eq(
-        thrown(() => ipc.on('Theme-2', () => 'b')),
+        thrown(() => ipc.on('Theme-2', () => 'b')).message,
         "bar.ipc.on: 'Theme-2' isn't a name: use letters, digits and _ (snake_case)",
     );
     assert_eq(await msg_call('them'), { error: "no handler named 'them'; handlers: theme" });
+});
+
+test('a refused handler leaves no callback', () => {
+    ipc.on('theme', () => 'a');
+    const callbacks = callback_count();
+    thrown(() => ipc.on('theme', () => 'b'));
+    assert_eq(callback_count(), callbacks);
+});
+
+test('a subscription stopped early frees its handle once', () => {
+    const owner = new Owner(current_owner());
+    const callbacks = callback_count();
+    const off = subscribe(
+        owner,
+        (id) => host.ipc_on('early', id),
+        () => {},
+    );
+    off();
+    assert_eq(host.ipc_names(), [], 'freed by off');
+    assert_eq(callback_count(), callbacks, 'callback forgotten');
+    owner.dispose();
+});
+
+test('a subscription frees its handle once, however often it is stopped', () => {
+    const free = host.free;
+    let frees = 0;
+    host.free = (/** @type {number} */ handle) => {
+        frees++;
+        free(handle);
+    };
+    try {
+        const owner = new Owner(current_owner());
+        const off = subscribe(
+            owner,
+            (id) => host.ipc_on('twice', id),
+            () => {},
+        );
+        off();
+        off();
+        owner.dispose();
+        const other = new Owner(current_owner());
+        const later = subscribe(
+            other,
+            (id) => host.ipc_on('later', id),
+            () => {},
+        );
+        other.dispose();
+        later();
+        assert_eq(frees, 2);
+    } finally {
+        host.free = free;
+    }
 });
 
 test('a handler goes with its owner', () => {

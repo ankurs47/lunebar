@@ -1,14 +1,16 @@
 // `w.stack`: named pages, one shown at a time, as a GtkStack (widgets.md, dropdowns.md
 // "Sub-views"). Every page is built with the stack and kept; `page` names the one shown. The stack
 // takes the shown page's size, so a dropdown resizes with it.
-import { report } from '../report.js';
-import { bind_prop } from './bind.js';
+
+import { one_of, record_of } from '../checks.js';
+import { is_plain_object } from '../config.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define, is_child } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { build } from './mount.js';
-import { fixed, one_of, value } from './props.js';
-import { error_at } from './site.js';
+import { fixed, value } from './props.js';
+import { report_at } from './site.js';
 import { Widget } from './widget.js';
 
 const TRANSITIONS = [
@@ -39,13 +41,9 @@ const TRANSITIONS = [
 
 /** @type {import('./props.js').Check} */
 const pages_check = (v) =>
-    v !== null &&
-    typeof v === 'object' &&
-    !Array.isArray(v) &&
-    Object.keys(v).length > 0 &&
-    Object.values(v).every(is_child)
-        ? null
-        : 'an object of pages by name';
+    is_plain_object(v) && Object.keys(v).length > 0 ? pages(v) : 'an object of pages by name';
+
+const pages = record_of((p) => (is_child(p) ? null : 'a page'), 'an object of pages by name');
 
 /** @type {import('./props.js').Check} */
 const page_check = (v) => (typeof v === 'string' ? null : 'a page name');
@@ -73,10 +71,10 @@ export const stack = define({
         for (const [name, child] of Object.entries(pages)) {
             widget.invoke('add_named', build(child, mount), name);
         }
-        bind_prop(bp, 'transition', mount, (v) => widget.set('transition_type', v));
+        bind_props(widget, bp, mount, { transition: 'transition_type' });
         bind_prop(bp, 'page', mount, (v) => {
             if (Object.hasOwn(pages, v)) widget.set('visible_child_name', v);
-            else report(error_at(bp.site, `w.stack: no page '${v}'`), 'a prop');
+            else report_at(bp.site, `w.stack: no page '${v}'`, 'a prop');
         });
         apply_common(widget, bp, mount);
         return widget;

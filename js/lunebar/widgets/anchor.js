@@ -5,10 +5,9 @@ import { dropdowns } from '../dropdowns.js';
 import { Owner } from '../owner.js';
 import { call } from '../task.js';
 import { auto_align, BUTTONS, height_cap } from './dropdown.js';
-import { as_children, box_host, build, fill } from './mount.js';
+import { as_children, box_of, build } from './mount.js';
 import { class_list } from './props.js';
-import { Range } from './range.js';
-import { Widget } from './widget.js';
+import { SCROLLS_PAST_LIMIT, Widget } from './widget.js';
 
 export class Anchor {
     /** @type {Owner | null} the open dropdown's, null while closed */
@@ -89,9 +88,7 @@ export class Anchor {
         const children = as_children(call(owner, what, this.spec.content, dd), what);
         if (children.length === 0) return null;
         if (children.length === 1) return build(/** @type {any} */ (children[0]), mount);
-        const column = new Widget('box', { orientation: 'vertical' });
-        fill(new Range(box_host(column)), children, mount);
-        return column;
+        return box_of(children, mount, 'vertical');
     }
 
     /**
@@ -103,11 +100,7 @@ export class Anchor {
      */
     #show(content, geometry, owner) {
         const { options } = this.spec;
-        const scroll = new Widget('scroll', {
-            hscrollbar_policy: 'never',
-            propagate_natural_width: true,
-            propagate_natural_height: true,
-        });
+        const scroll = new Widget('scroll', SCROLLS_PAST_LIMIT);
         scroll.add_class('dropdown_scroll');
         const cap = height_cap(geometry, options.max_height);
         if (cap !== null) scroll.set('max_content_height', Math.round(cap));

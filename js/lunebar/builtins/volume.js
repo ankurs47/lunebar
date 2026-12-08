@@ -2,17 +2,18 @@
 // it while an app records (or always, or never). A middle click mutes the part clicked, scrolling
 // changes it, both straight through `svc.audio` with no OSD; a click opens the mixer. Hidden while
 // the audio server doesn't answer.
+
+import { boolean, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
-import { icon } from '../icons/icon.js';
-import { Signal } from '../signal.js';
-import { svc } from '../svc.js';
+import { peek_of } from '../signal.js';
 import { row } from '../widgets/box.js';
+import { scroll_sign } from '../widgets/common.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { meter } from '../widgets/meter.js';
-import { boolean, fixed, number } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { max_of, mixer } from './mixer.js';
-import { service_with } from './windows.js';
+import { mic_icon, volume_icon } from './parts.js';
 
 /**
  * @typedef {import('../svc.js').AudioService} AudioService
@@ -39,10 +40,10 @@ export const volume = builtin({
         percent: fixed(boolean),
         streams: fixed(boolean),
         inputs: fixed(boolean),
-        source: fixed(service_with('volume')),
     },
+    service: { name: 'audio', field: 'volume' },
     render({ scroll_step = 5, mic = 'recording', percent = true, streams, inputs, source }) {
-        const audio = /** @type {AudioService} */ (source ?? svc.audio);
+        const audio = /** @type {AudioService} */ (source);
         // Read only where the mic shows, so `mic: false` never runs the streams feed.
         const recording = () => audio.recordings.get().length > 0;
         const parts = [output(audio)];
@@ -71,8 +72,7 @@ export const volume = builtin({
  * @returns {Part}
  */
 function output(audio) {
-    const shown = () => icon.volume(audio.volume.get(), audio.muted.get());
-    return { kind: 'output', shown, level: audio.volume, muted: audio.muted };
+    return { kind: 'output', shown: volume_icon(audio), level: audio.volume, muted: audio.muted };
 }
 
 /**
@@ -85,7 +85,7 @@ function output(audio) {
 function microphone(audio, when) {
     return {
         kind: 'mic',
-        shown: () => (audio.mic_muted.get() ? icon.mic_muted : icon.mic),
+        shown: mic_icon(audio),
         level: audio.mic_volume,
         muted: audio.mic_muted,
         visible: () => audio.source.get() !== null && when(),
@@ -97,7 +97,7 @@ function microphone(audio, when) {
  * to change the level.
  *
  * @param {Part} part
- * @param {Signal | number} max
+ * @param {import('../signal.js').Signal | number} max
  * @param {number} step
  * @param {boolean} percent
  */
@@ -106,14 +106,14 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
     const tooltip = () =>
         `${what} ${muted.get() ? 'muted' : format_percent(level.get())} · scroll to change · ` +
         `middle-click to ${muted.get() ? 'unmute' : 'mute'}`;
-    const highest = () => (max instanceof Signal ? max.peek() : max);
+    const highest = () => /** @type {number} */ (peek_of(max));
     // The level is a percent of 100 even where the slider goes past it.
     return meter(shown, level, {
         format: percent && 'percent',
         class: kind,
         tooltip,
         ...(visible ? { visible } : {}),
-        on_middle_click: () => muted.set(!muted.peek()),
+        on_middle_click: () => muted.toggle(),
         on_scroll: (/** @type {string} */ dir) => {
             const next = stepped(level.peek(), dir, step, highest());
             if (next !== null) level.set(next);
@@ -131,7 +131,7 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
  */
 export function stepped(level, dir, step, max) {
     if (!Number.isFinite(level)) return null;
-    const raised = dir === 'up' || dir === 'right';
+    const raised = scroll_sign(dir) > 0;
     // Back onto the step grid, so 47 goes to 50 and 45.
     const next = raised
         ? Math.floor(level / step + 1e-9) * step + step

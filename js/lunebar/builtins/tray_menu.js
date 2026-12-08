@@ -3,8 +3,8 @@
 // a submenu opens in place, with a row back. The entries are read when it opens (apps fill them
 // then), and a submenu's again when it's opened. A click on an entry runs it and closes the menu.
 import { icon } from '../icons/icon.js';
+import { is_abort } from '../report.js';
 import { Derive, State } from '../signal.js';
-import { AbortError } from '../task.js';
 import { column, row } from '../widgets/box.js';
 import { show } from '../widgets/branch.js';
 import { button } from '../widgets/button.js';
@@ -62,7 +62,7 @@ export class Pages {
         this.item.menu(entry?.id ?? 0).then(
             (entries) => settle({ entries }),
             (/** @type {unknown} */ e) => {
-                if (e instanceof AbortError) return;
+                if (is_abort(e)) return;
                 // Keep what was known: an app may fill a submenu without answering for it.
                 if (known === null) settle({ entries: [], error: "Couldn't read the menu" });
             },

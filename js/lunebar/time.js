@@ -21,6 +21,25 @@ export function seconds(duration) {
 }
 
 /**
+ * `promise`, or a rejection with `error` if it hasn't settled within `limit` seconds.
+ *
+ * @template T
+ * @param {Promise<T> | T} promise
+ * @param {number} limit
+ * @param {Error} error
+ * @returns {Promise<T>}
+ */
+export function within(promise, limit, error) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    /** @type {Promise<never>} */
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(error), limit * 1000);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * `await bar.sleep(s)`: resolves after `s`; rejects with an AbortError when its owner is disposed
  * first.
  *

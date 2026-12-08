@@ -8,13 +8,13 @@ import { icon } from '../icons/icon.js';
 import { on_cleanup } from '../owner.js';
 import { report } from '../report.js';
 import { Derive, State } from '../signal.js';
-import { AbortError } from '../task.js';
 import { column, row } from '../widgets/box.js';
 import { show } from '../widgets/branch.js';
 import { button } from '../widgets/button.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
+import { caption } from './parts.js';
 import { app_icon, title_of } from './windows.js';
 
 /**
@@ -49,7 +49,7 @@ export function app_entry(app_id) {
         if (id === '') return;
         apps.lookup(id).then(
             (e) => entry.set(e),
-            (e) => e instanceof AbortError || report(e, 'the app lookup'),
+            (e) => report(e, 'the app lookup'),
         );
     });
     return entry;
@@ -70,10 +70,7 @@ export function app_menu(app, entry, menu, dd) {
         [
             header(app, entry),
             column(
-                [
-                    label('Windows', { class: 'caption', xalign: 0 }),
-                    column([each(windows, window_row)], { class: 'windows' }),
-                ],
+                [caption('Windows'), column([each(windows, window_row)], { class: 'windows' })],
                 { class: 'app_section' },
             ),
             column(

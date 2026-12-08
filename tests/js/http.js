@@ -2,19 +2,9 @@
 import { callback_count, host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { effect, http, poll } from 'lunebar';
-import { assert_eq, run, settle, test, wait } from './harness.js';
+import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness.js';
 
 const base = host.http_server();
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return /** @type {any} */ (e);
-    }
-    throw new Error('expected a rejection');
-}
 
 /**
  * @returns {{ method: string, path: string, query: string, headers: Record<string, string>,
@@ -53,7 +43,9 @@ test('json is sent as JSON with its content type', async () => {
 
 test('a status outside 2xx rejects with HttpError, unless check is false', async () => {
     host.http_route('/secret', { status: 403, body: 'no' });
-    const e = await rejection(http.get(`${base}/secret?key=hidden`));
+    const e = /** @type {any} an HttpError, checked by name */ (
+        await rejection(http.get(`${base}/secret?key=hidden`))
+    );
     assert_eq(e.name, 'HttpError');
     assert_eq(e.status, 403);
     assert_eq(e.response.text, 'no');
@@ -70,12 +62,7 @@ test('pick reduces a 2xx body into picked', async () => {
 });
 
 test('body and json together are refused', async () => {
-    let message = '';
-    try {
-        http.post(`${base}/x`, { body: 'a', json: {} });
-    } catch (e) {
-        message = /** @type {Error} */ (e).message;
-    }
+    const { message } = thrown(() => http.post(`${base}/x`, { body: 'a', json: {} }));
     assert_eq(message, 'http: give body or json');
 });
 

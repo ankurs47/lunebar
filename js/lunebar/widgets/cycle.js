@@ -3,15 +3,17 @@
 // toward the last and stops at the ends. Hidden while the value is null. The current choice is a
 // class, so CSS can colour each.
 import { builtin } from '../builtins/builtin.js';
+import { any, boolean, callback, record_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
-import { as_signal, Signal } from '../signal.js';
+import { as_signal, changing, Signal, setter } from '../signal.js';
 import { row } from './box.js';
+import { scroll_sign } from './common.js';
 import { icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { any, boolean, callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 
 /** @type {import('./props.js').Check} */
-const by_choice = (v) => (is_plain_object(v) ? null : 'an object by choice');
+const by_choice = record_of(any, 'an object by choice');
 
 /** @type {import('./props.js').Check} */
 const icons_check = (v) =>
@@ -58,11 +60,7 @@ export const cycle = builtin({
  * @param {((choice: unknown) => unknown) | undefined} on_change
  */
 function chooser(current, on_change) {
-    const set = on_change ?? /** @type {{ set?: (v: unknown) => void }} */ (current).set;
-    if (!set) throw new Error('w.cycle: give on_change, or a writable signal to set');
-    return (/** @type {unknown} */ choice) => {
-        if (choice !== null && choice !== current.peek()) return set.call(current, choice);
-    };
+    return changing(current, setter(current, on_change, 'w.cycle', 'on_change'));
 }
 
 /**
@@ -86,6 +84,5 @@ export function next(choices, current) {
 export function stepped(choices, current, dir) {
     const at = choices.indexOf(current);
     if (at < 0) return null;
-    const step = dir === 'up' || dir === 'right' ? 1 : -1;
-    return choices[Math.min(Math.max(at + step, 0), choices.length - 1)];
+    return choices[Math.min(Math.max(at + scroll_sign(dir), 0), choices.length - 1)];
 }

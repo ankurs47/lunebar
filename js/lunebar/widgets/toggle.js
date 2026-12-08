@@ -3,18 +3,20 @@
 // `on_toggle(next)`, or sets a writable signal itself. When `on_toggle`'s Promise settles, a
 // poll's `refresh()` is called, so the widget shows the outcome without waiting for the next tick.
 import { builtin } from '../builtins/builtin.js';
-import { as_signal, is_thenable, Signal } from '../signal.js';
+import { any, callback, list_of, text } from '../checks.js';
+import { as_signal, is_thenable, Signal, setter } from '../signal.js';
 import { is_generator } from '../task.js';
 import { row } from './box.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
-import { any, callback, fixed, text, value } from './props.js';
+import { fixed, value } from './props.js';
+
+/** @type {import('./props.js').Check} */
+const icon_list = list_of(icon_check, 'two icons, [off, on]');
 
 /** @type {import('./props.js').Check} */
 const icons_check = (v) =>
-    Array.isArray(v) && v.length === 2 && v.every((i) => icon_check(i) === null)
-        ? null
-        : 'two icons, [off, on]';
+    Array.isArray(v) && v.length === 2 ? icon_list(v) : 'two icons, [off, on]';
 
 /** `w.toggle(active, { icons, label, on_toggle })`. */
 export const toggle = builtin({
@@ -28,9 +30,7 @@ export const toggle = builtin({
     },
     render({ active, icons, label, on_toggle }) {
         const on = as_signal(active);
-        if (!on_toggle && !(/** @type {{ set?: unknown }} */ (on).set)) {
-            throw new Error('w.toggle: give on_toggle, or a writable signal to set');
-        }
+        setter(on, on_toggle, 'w.toggle', 'on_toggle');
         const parts = [
             icons && icon_widget(on.choose(icons[1], icons[0])),
             label != null && label_widget(label, { xalign: 0 }),
@@ -51,13 +51,10 @@ export const toggle = builtin({
  */
 export function* flip(on, on_toggle) {
     const next = !on.peek();
-    const target = /** @type {{ set?: (v: unknown) => void, refresh?: () => void }} */ (on);
-    if (!on_toggle) {
-        target.set?.(next);
-        return;
-    }
-    const result = on_toggle(next);
+    const result = setter(on, on_toggle, 'w.toggle', 'on_toggle')(next);
+    if (!on_toggle) return;
     if (is_generator(result)) yield* result;
     else if (is_thenable(result)) yield result;
-    target.refresh?.();
+    // A poll's signal has `refresh`, to show the outcome without waiting for its next tick.
+    /** @type {{ refresh?: () => void }} */ (on).refresh?.();
 }

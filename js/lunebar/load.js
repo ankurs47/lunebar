@@ -5,10 +5,13 @@ import { bar_specs } from './bars.js';
 import { ConfigError, is_plain_object, style_options, validate } from './config.js';
 import { host } from './host.js';
 import { configure_icons } from './icons/settings.js';
-import { display_name } from './paths.js';
-import { location } from './report.js';
+import { display_name, info } from './paths.js';
+import { error_text, location, message_of } from './report.js';
+import { within } from './time.js';
 
 export const DEFAULT_CONFIG = 'lunebar:/default/init.js';
+/** The user's config, which `lunebar check` checks and a start loads when it's there. */
+export const USER_CONFIG = `${info.config_dir}/init.js`;
 // How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
 const LOAD_TIMEOUT_S = 10;
 
@@ -57,7 +60,7 @@ function configure_services(services = {}) {
         try {
             host.service_configure(name, options);
         } catch (e) {
-            throw new ConfigError(e instanceof Error ? e.message : String(e));
+            throw new ConfigError(message_of(e));
         }
     }
 }
@@ -70,9 +73,9 @@ function configure_services(services = {}) {
  * @returns {Promise<import('./config.js').Config>}
  */
 async function load_config(name, shown) {
-    const module = await within(import(name), `${shown}: didn't finish loading`);
+    const module = await in_time(import(name), `${shown}: didn't finish loading`);
     if (!('default' in module)) throw new ConfigError(`${shown}: no default export`);
-    const config = await within(module.default, `${shown}: its default export didn't resolve`);
+    const config = await in_time(module.default, `${shown}: its default export didn't resolve`);
     const errors = validate(config);
     if (errors.length > 0) throw new ConfigError(errors.map((e) => `${shown}: ${e}`).join('\n'));
     return config;
@@ -86,17 +89,9 @@ async function load_config(name, shown) {
  * @param {string} message
  * @returns {Promise<T>}
  */
-function within(promise, message) {
-    /** @type {number | undefined} */
-    let timer;
-    /** @type {Promise<never>} */
-    const timeout = new Promise((_, reject) => {
-        timer = setTimeout(
-            () => reject(new ConfigError(`${message} within ${LOAD_TIMEOUT_S} s`)),
-            LOAD_TIMEOUT_S * 1000,
-        );
-    });
-    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+function in_time(promise, message) {
+    const error = new ConfigError(`${message} within ${LOAD_TIMEOUT_S} s`);
+    return within(promise, LOAD_TIMEOUT_S, error);
 }
 
 /**
@@ -120,10 +115,8 @@ export function load_errors(e) {
     const { file, line } = location(e);
     // A module that failed to compile never loaded, so the loader didn't record it.
     if (file?.startsWith('/')) host.track_module(file);
-    const stack =
-        e instanceof Error && !(e instanceof SyntaxError) ? `\n${e.stack ?? ''}`.trimEnd() : '';
-    const text = e instanceof Error ? `${e.name}: ${e.message}` : `init.js threw ${String(e)}`;
-    return [{ file, line, message: `${text}${stack}` }];
+    const text = error_text(e, { stack: !(e instanceof SyntaxError) });
+    return [{ file, line, message: e instanceof Error ? text : `init.js threw ${text}` }];
 }
 
 /**

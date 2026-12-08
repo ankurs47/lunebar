@@ -2,29 +2,28 @@
 // offline or Wi-Fi off, with a lock while a VPN is up; the name (SSID or profile) with `label:
 // true` or a `format`, and in the tooltip. A click opens the details and the networks around
 // (network_details.js). Hidden while NetworkManager isn't running.
+
+import { boolean, callback, is_command, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { plain } from '../service.js';
-import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
-import { boolean, callback, fixed, number } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { network_details } from './network_details.js';
-import { escape_markup, service_with } from './windows.js';
+import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
  */
 
-/** @type {import('../widgets/props.js').Check} */
+/** @type {import('../checks.js').Check} */
 export const command_or_null = (v) =>
-    v === null || (Array.isArray(v) && v.length > 0 && v.every((a) => typeof a === 'string'))
-        ? null
-        : "a command as a list of strings, such as ['nm-connection-editor'], or null";
+    v === null || is_command(v) ? null : "a command like ['nm-connection-editor'], or null";
 
 /** `w.network({ label, max_chars, format, editor, source })`. */
 export const network = builtin({
@@ -34,10 +33,10 @@ export const network = builtin({
         max_chars: fixed(number),
         format: fixed(callback),
         editor: fixed(command_or_null),
-        source: fixed(service_with('links')),
     },
+    service: { name: 'network', field: 'links' },
     render({ label: labelled = false, max_chars = 20, format, editor, source }) {
-        const n = /** @type {NetworkService} */ (source ?? svc.network);
+        const n = /** @type {NetworkService} */ (source);
         const link = () => carrier(n);
         const off = () => n.has_wifi.get() && !n.wifi_enabled.get() && link() === null;
         const name = () => {

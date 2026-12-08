@@ -1,7 +1,9 @@
 // Blueprints (api.md, "Widget syntax"): what `w.*` returns, a frozen description of a widget that
 // is built into GTK widgets on each mount. Making one checks its options, so a misspelt option is
 // an error at the user's line rather than doing nothing.
-import { a, closest, is_plain_object } from '../config.js';
+
+import { describe } from '../checks.js';
+import { a, did_you_mean, is_plain_object } from '../config.js';
 import { IconRef } from '../icons/icon.js';
 import { Signal } from '../signal.js';
 import { is_dynamic } from './props.js';
@@ -53,10 +55,12 @@ export class Blueprint {
  * @returns {(...args: unknown[]) => Blueprint}
  */
 export function define(primitive) {
+    const api = `w.${primitive.type}`;
+    const checks = prop_checks(primitive);
     return (...args) => {
         const site = call_site();
-        const [props, children] = split_arguments(primitive, args, site);
-        check_props(primitive, props, site);
+        const [options, children] = split_arguments(primitive, args, site);
+        const props = check_options(api, checks, options, site);
         return new Blueprint(primitive, props, flatten(primitive, children, site), site);
     };
 }
@@ -82,8 +86,8 @@ function split_arguments(primitive, args, site) {
     if (repeated) throw error_at(site, `${usage}: '${repeated}' goes first, not in the options`);
     const missing = (primitive.required ?? []).find((name) => args[content.indexOf(name)] == null);
     if (missing) throw error_at(site, `${usage}: '${missing}' is missing`);
-    /** @type {Record<string, unknown>} */
-    const props = given(options);
+    /** @type {Record<string, unknown>} check_options drops what's left `undefined` */
+    const props = { ...options };
     let children = /** @type {unknown[]} */ ([]);
     content.forEach((name, i) => {
         if (name === 'children') children = args[i] === undefined ? [] : [args[i]];
@@ -103,22 +107,45 @@ function given(props) {
 }
 
 /**
- * @param {Primitive} primitive
- * @param {Record<string, unknown>} props
+ * `options` without the keys left `undefined`, checked: an object, of known keys only, each value
+ * passing its check. Throws at `site`, naming `api` (`'w.label'`).
+ *
+ * @param {string} api
+ * @param {Record<string, import('../checks.js').Check>} checks by option
+ * @param {unknown} options
  * @param {import('./site.js').Site | null} site
+ * @returns {Record<string, unknown>}
  */
-function check_props(primitive, props, site) {
-    const known = Object.keys(primitive.props);
-    for (const [key, v] of Object.entries(props)) {
-        const prop = primitive.props[key];
-        if (!prop) {
-            const near = closest(key, known);
-            const hint = near ? ` (did you mean '${near}'?)` : '';
-            throw error_at(site, `w.${primitive.type}: '${key}' is not an option${hint}`);
-        }
-        const expected = prop.reactive && is_dynamic(v) ? null : prop.check(v);
-        if (expected) throw error_at(site, mismatch(primitive, key, expected, v));
+export function check_options(api, checks, options, site) {
+    if (!is_plain_object(options)) {
+        throw error_at(site, `${api}: expected an object of options last, got ${a(options)}`);
     }
+    const props = given(options);
+    for (const [key, v] of Object.entries(props)) {
+        if (!Object.hasOwn(checks, key)) {
+            const hint = did_you_mean(key, Object.keys(checks));
+            throw error_at(site, `${api}: '${key}' is not an option${hint}`);
+        }
+        const expected = checks[key](v);
+        if (expected) throw error_at(site, mismatch(api, key, expected, v));
+    }
+    return props;
+}
+
+/**
+ * Each prop's check as `define` applies it: a reactive prop's signal or function passes, its
+ * values are checked as they come.
+ *
+ * @param {Primitive} primitive
+ * @returns {Record<string, import('../checks.js').Check>}
+ */
+function prop_checks(primitive) {
+    return Object.fromEntries(
+        Object.entries(primitive.props).map(([key, prop]) => [
+            key,
+            (/** @type {unknown} */ v) => (prop.reactive && is_dynamic(v) ? null : prop.check(v)),
+        ]),
+    );
 }
 
 /**
@@ -130,17 +157,30 @@ function check_props(primitive, props, site) {
  * @returns {Child[]}
  */
 function flatten(primitive, children, site) {
-    const flat = /** @type {unknown[]} */ (children.flat(Infinity)).filter(
-        (c) => c != null && typeof c !== 'boolean',
-    );
-    const bad = flat.findIndex((c) => !is_child(c));
-    if (bad >= 0) {
+    const { children: flat, bad } = flat_children(children);
+    if (bad) {
         throw error_at(
             site,
-            `w.${primitive.type}: children[${bad}]: expected a widget, text, a signal or a function, got ${a(flat[bad])}`,
+            `w.${primitive.type}: children[${bad.index}]: expected a widget, text, a signal or a function, got ${a(bad.value)}`,
         );
     }
-    return /** @type {Child[]} */ (flat);
+    return flat;
+}
+
+/**
+ * `list` flattened, with `null`, `undefined` and booleans dropped: its children, and the first
+ * thing in it that isn't one, with its index among them.
+ *
+ * @param {unknown[]} list
+ * @returns {{ children: Child[], bad: { index: number, value: unknown } | null }}
+ */
+export function flat_children(list) {
+    const flat = /** @type {unknown[]} */ (list.flat(Infinity)).filter(
+        (c) => c != null && typeof c !== 'boolean',
+    );
+    const index = flat.findIndex((c) => !is_child(c));
+    const bad = index < 0 ? null : { index, value: flat[index] };
+    return { children: /** @type {Child[]} */ (flat.filter(is_child)), bad };
 }
 
 /** @param {unknown} c */
@@ -156,18 +196,11 @@ export function is_child(c) {
 }
 
 /**
- * @param {Primitive} primitive
+ * @param {string} api `'w.label'`
  * @param {string} key
  * @param {string} expected
  * @param {unknown} got
  */
-export function mismatch(primitive, key, expected, got) {
-    return `w.${primitive.type}: '${key}': expected ${expected}, got ${describe(got)}`;
-}
-
-/** @param {unknown} v */
-function describe(v) {
-    if (typeof v === 'string') return `the string ${JSON.stringify(v)}`;
-    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-    return a(v);
+export function mismatch(api, key, expected, got) {
+    return `${api}: '${key}': expected ${expected}, got ${describe(got)}`;
 }

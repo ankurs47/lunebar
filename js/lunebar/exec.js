@@ -3,11 +3,11 @@
 // `\r` dropped, no final newline), stderr goes to the bar's log as a child's always has. Ends with
 // its owner, which kills the child.
 import { abortable } from './abortable.js';
+import { is_command } from './checks.js';
 import { current_owner } from './owner.js';
 import { reduce } from './pick.js';
 import { HostStream } from './streams.js';
-import { seconds } from './time.js';
-import { is_command } from './widgets/props.js';
+import { seconds, within } from './time.js';
 
 const DEFAULT_TIMEOUT_S = 10;
 
@@ -63,29 +63,26 @@ export function exec(cmd, { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true,
  * @param {import('./owner.js').Owner} owner
  * @returns {Promise<ExecResult>}
  */
-function run(cmd, env, limit, owner) {
-    return new Promise((resolve, reject) => {
-        const stream = HostStream.spawn(cmd, env);
+async function run(cmd, env, limit, owner) {
+    const stream = HostStream.spawn(cmd, env);
+    const stop_killing = owner.on_cleanup(() => stream.close());
+    /** @type {Promise<ExecResult>} */
+    const ended = new Promise((resolve, reject) => {
         /** @type {string[]} */
         const batches = [];
-        const end = () => {
-            clearTimeout(timer);
-            stop_killing();
-        };
-        const timer = setTimeout(() => {
-            end();
-            stream.close();
-            reject(new Error(`exec ${cmd[0]}: timed out after ${limit} s`));
-        }, limit * 1000);
-        const stop_killing = owner.on_cleanup(() => {
-            clearTimeout(timer);
-            stream.close();
-        });
         stream.on_lines = (text) => batches.push(text);
         stream.on_ended = (error) => {
-            end();
             if (error) reject(new Error(`exec ${cmd[0]}: ${error}`));
             else resolve({ stdout: batches.join('\n'), status: stream.status });
         };
     });
+    const late = new Error(`exec ${cmd[0]}: timed out after ${limit} s`);
+    try {
+        return await within(ended, limit, late);
+    } catch (e) {
+        if (e === late) stream.close();
+        throw e;
+    } finally {
+        stop_killing();
+    }
 }

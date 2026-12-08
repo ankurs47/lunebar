@@ -2,11 +2,10 @@
 // read by an effect, and applied again in each flush after
 // what it read changes. A read that throws keeps the last value.
 import { Effect } from '../effect.js';
-import { report } from '../report.js';
 import { is_thenable, Signal, untracked } from '../signal.js';
 import { mismatch } from './blueprint.js';
 import { is_dynamic } from './props.js';
-import { error_at } from './site.js';
+import { report_at } from './site.js';
 
 /**
  * Applies `value` now, and again whenever it changes if it's a signal or function, under `owner`.
@@ -38,6 +37,20 @@ export function bind(owner, value, apply, what) {
 }
 
 /**
+ * Binds each prop in `properties` straight to the GTK property it names.
+ *
+ * @param {import('./widget.js').Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ * @param {Record<string, string>} properties GTK property by prop
+ */
+export function bind_props(widget, bp, mount, properties) {
+    for (const key in properties) {
+        if (key in bp.props) bind_prop(bp, key, mount, (v) => widget.set(properties[key], v));
+    }
+}
+
+/**
  * Binds the prop `key` of `bp`, checking each value it produces; a value that fails the check is
  * reported at the blueprint's site and not applied. Does nothing when the prop isn't given.
  *
@@ -56,7 +69,7 @@ export function bind_prop(bp, key, mount, apply) {
         (v) => {
             const expected = check(v);
             if (!expected) apply(v);
-            else report(error_at(bp.site, mismatch(primitive, key, expected, v)), 'a prop');
+            else report_at(bp.site, mismatch(`w.${primitive.type}`, key, expected, v), 'a prop');
         },
         `w.${primitive.type} '${key}'`,
     );

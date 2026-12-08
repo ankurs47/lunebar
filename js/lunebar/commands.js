@@ -1,7 +1,7 @@
 // Lunebar's own `lunebar msg` commands that JS answers (ipc.md): `open|close|toggle <name>
 // [--output <o>]` through `bar.dropdown`. The host delivers each as `(name | null, { output? })`.
 import { dropdowns } from './dropdowns.js';
-import { callback, forget, host } from './host.js';
+import { host, subscribe } from './host.js';
 import { answer } from './ipc_answer.js';
 
 /** @type {Record<string, (name: string | null, target: import('./dropdowns.js').Target) => void>} */
@@ -18,11 +18,10 @@ const COMMANDS = {
  */
 export function serve_commands(owner) {
     for (const [command, fn] of Object.entries(COMMANDS)) {
-        const id = callback((_kind, { request, args }) => answer(owner, fn, request, args));
-        const handle = host.ipc_command(command, id);
-        owner.on_cleanup(() => {
-            host.free(handle);
-            forget(id);
-        });
+        subscribe(
+            owner,
+            (id) => host.ipc_command(command, id),
+            (_kind, { request, args }) => answer(owner, fn, request, args),
+        );
     }
 }

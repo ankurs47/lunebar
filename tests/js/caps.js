@@ -2,7 +2,7 @@
 
 import { guard } from 'lunebar:/lunebar/caps.js';
 import { caps } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
+import { assert_eq, run, test, thrown } from './harness.js';
 
 const NAMES = [
     'workspaces',
@@ -21,20 +21,6 @@ const NAMES = [
     'window_capture',
 ];
 
-/**
- * The message `fn` throws.
- *
- * @param {() => unknown} fn
- */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-    }
-    throw new Error('it did not throw');
-}
-
 test('every capability, each a boolean; none hold under --test', () => {
     assert_eq(Object.keys(caps), NAMES);
     assert_eq(
@@ -48,7 +34,7 @@ test('frozen', () => {
     assert_eq(
         thrown(() => {
             /** @type {Record<string, boolean>} */ (caps).windows = true;
-        }).length > 0,
+        }).message.length > 0,
         true,
     );
 });
@@ -56,13 +42,10 @@ test('frozen', () => {
 test('an unknown name throws, suggesting the near one', () => {
     const misspelt = /** @type {Record<string, boolean>} */ (caps);
     assert_eq(
-        thrown(() => misspelt.window),
-        'bar.caps.window: unknown capability; did you mean windows?',
+        thrown(() => misspelt.window).message,
+        "bar.caps.window: unknown capability (did you mean 'windows'?)",
     );
-    assert_eq(
-        thrown(() => misspelt.zzz),
-        'bar.caps.zzz: unknown capability',
-    );
+    assert_eq(thrown(() => misspelt.zzz).message, 'bar.caps.zzz: unknown capability');
 });
 
 test('passing it along still works: await, JSON, the console', async () => {

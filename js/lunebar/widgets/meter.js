@@ -3,7 +3,7 @@
 // the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
 // The tooltip says the label and the value.
 import { builtin } from '../builtins/builtin.js';
-import { is_plain_object } from '../config.js';
+import { any, boolean, number, one_of, record_of, text } from '../checks.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
 import { as_signal, Derive } from '../signal.js';
@@ -13,7 +13,7 @@ import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
 import { progress as progress_widget } from './progress.js';
-import { any, boolean, fixed, number, one_of, text, value } from './props.js';
+import { fixed, value } from './props.js';
 
 /** @typedef {(v: number) => string} Format */
 
@@ -25,11 +25,10 @@ const format_check = (v) => {
 };
 
 /** @type {import('./props.js').Check} */
-const levels_check = (v) =>
-    is_plain_object(v) &&
-    Object.values(/** @type {object} */ (v)).every((n) => typeof n === 'number')
-        ? null
-        : 'an object of thresholds by class name, such as { warning: 70, critical: 90 }';
+const levels_check = record_of(
+    number,
+    'an object of thresholds by class name, such as { warning: 70, critical: 90 }',
+);
 
 /** @type {import('./props.js').Check} */
 const graph_check = (v) =>

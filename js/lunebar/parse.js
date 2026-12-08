@@ -1,5 +1,6 @@
 // Named parsers (api.md, "Processes, sockets and files"): the `parse` option of `bar.poll` with a
 // command and `bar.follow`. A name for the usual shapes, or a function of the text.
+import { expect } from './checks.js';
 
 /** @typedef {'text' | 'json' | 'lines' | 'number' | ((text: string) => unknown)} Parse */
 
@@ -25,9 +26,12 @@ const NAMED = {
 export function parser(parse, api) {
     if (parse === undefined) return NAMED.text;
     if (typeof parse === 'function') return parse;
-    const named = NAMED[parse];
-    if (!named) {
-        throw new Error(`${api}: parse is 'json', 'lines', 'number', 'text' or a function`);
-    }
-    return named;
+    expect(NAME, parse, `${api}: parse`);
+    return NAMED[parse];
 }
+
+/** @type {import('./checks.js').Check} */
+const NAME = (v) =>
+    typeof v === 'string' && Object.hasOwn(NAMED, v)
+        ? null
+        : "'json', 'lines', 'number', 'text' or a function";

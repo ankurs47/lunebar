@@ -1,12 +1,13 @@
 // `w.switch`: an on/off toggle, as a GtkSwitch (widgets.md, "Inputs are controlled"). It shows its
 // `active` signal; flipping it calls `on_toggle` with the state asked for, and GTK draws it as
 // pending until the signal confirms.
-import { call } from '../task.js';
+
+import { boolean, callback } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
-import { apply_common } from './common.js';
+import { apply_common, handler_of } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { boolean, callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 /** `w.switch(active, { on_toggle })`. */
@@ -25,8 +26,8 @@ export const toggle_switch = define({
             widget.set('active', v);
         };
         bind_prop(bp, 'active', mount, show);
-        const on_toggle = bp.props.on_toggle;
-        if (typeof on_toggle === 'function') {
+        if (typeof bp.props.on_toggle === 'function') {
+            const on_toggle = handler_of(bp, 'on_toggle', mount);
             // An `on_toggle` that returns a Promise (a VPN connecting) is waited on, then the switch
             // shows its signal again: a flip that failed goes back.
             // Not after the switch is gone (a dropdown closed mid-toggle): its widget is freed.
@@ -38,7 +39,7 @@ export const toggle_switch = define({
                 if (alive) show(shown);
             };
             widget.on('toggle', (active) => {
-                const result = call(mount.owner, 'w.switch on_toggle', on_toggle, active);
+                const result = on_toggle(active);
                 if (result instanceof Promise) result.then(show_signal, show_signal);
             });
         }

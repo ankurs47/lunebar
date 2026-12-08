@@ -2,6 +2,7 @@
 // waits goes through `abortable`, so disposing its owner (a dropdown closing, an effect's next run)
 // cancels the Rust side and rejects the call with an AbortError at once.
 import { current_owner } from './owner.js';
+import { is_abort } from './report.js';
 import { AbortError } from './task.js';
 
 /**
@@ -38,6 +39,6 @@ export function abortable(start, owner = current_owner()) {
  * @returns {never}
  */
 function as_abort(e) {
-    if (e instanceof Error && e.name === 'AbortError') throw new AbortError();
+    if (is_abort(e)) throw new AbortError();
     throw e;
 }

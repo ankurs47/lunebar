@@ -8,7 +8,7 @@ import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { offset_bands } from 'lunebar:/lunebar/widgets/progress.js';
 import { snapped } from 'lunebar:/lunebar/widgets/slider.js';
 import { state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test, wait } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
 needs_display();
 
@@ -363,25 +363,17 @@ test('flow: children in order through w.each, with spacing', async () => {
 });
 
 test('options are checked when the blueprint is made', () => {
-    /** @param {() => unknown} fn */
-    const message = (fn) => {
-        try {
-            fn();
-            return null;
-        } catch (e) {
-            return e instanceof Error ? e.message : String(e);
-        }
-    };
-    assert_eq(message(() => w.progress(1, { marks: { warn: '70' } }))?.includes("'marks'"), true);
+    const message = (/** @type {() => unknown} */ fn) => thrown(fn).message;
+    assert_eq(message(() => w.progress(1, { marks: { warn: '70' } })).includes("'marks'"), true);
     assert_eq(
-        message(() => w.revealer(true, 'x', { duration: 'soon' }))?.includes("'duration'"),
+        message(() => w.revealer(true, 'x', { duration: 'soon' })).includes("'duration'"),
         true,
     );
-    assert_eq(message(() => w.stack('a', {}))?.includes("'pages'"), true);
-    assert_eq(message(() => w.stack('a'))?.includes("'pages' is missing"), true);
-    assert_eq(message(() => w.calendar('5 Dec'))?.includes("'date'"), true);
+    assert_eq(message(() => w.stack('a', {})).includes("'pages'"), true);
+    assert_eq(message(() => w.stack('a')).includes("'pages' is missing"), true);
+    assert_eq(message(() => w.calendar('5 Dec')).includes("'date'"), true);
     assert_eq(
-        message(() => w.calendar(null, { marked: ['2026-02-30'] }))?.includes("'marked'"),
+        message(() => w.calendar(null, { marked: ['2026-02-30'] })).includes("'marked'"),
         true,
     );
 });

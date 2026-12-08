@@ -3,12 +3,12 @@
 // config's own panel (`network_connection`, `vpn_profiles`, `wifi_networks`), then the editor
 // button. Built per open.
 import { icon } from '../icons/icon.js';
-import { svc } from '../svc.js';
 import { column, row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
 import { toggle_switch } from '../widgets/switch.js';
+import { service_of } from './builtin.js';
 import { carrier, link_icon } from './network.js';
 import { network_connection } from './network_connection.js';
 import { vpn_profiles } from './vpn_profiles.js';
@@ -30,7 +30,7 @@ const EDITOR = ['nm-connection-editor'];
  * @param {DetailsOptions} [options]
  */
 export function network_details({ source, editor = EDITOR } = {}) {
-    const n = source ?? svc.network;
+    const n = service_of(source, 'network');
     const parts = [
         header(n),
         network_connection({ source }),

@@ -1,17 +1,7 @@
 // Timers and polls (api.md, "Time and polling").
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { after, effect, every, poll, sleep } from 'lunebar';
-import { assert_eq, run, settle, test, wait } from './harness.js';
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a rejection');
-}
+import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness.js';
 
 test('sleep resolves after its time, and rejects when its owner goes first', async () => {
     const start = Date.now();
@@ -150,13 +140,7 @@ test('intervals of a second or more tick on shared whole-second wakeups', async 
 });
 
 test('a zero interval is an error', () => {
-    try {
-        poll(0, () => 1);
-    } catch (e) {
-        assert_eq(/** @type {Error} */ (e).message, "poll: the interval can't be 0");
-        return;
-    }
-    throw new Error('expected a throw');
+    assert_eq(thrown(() => poll(0, () => 1)).message, "poll: the interval can't be 0");
 });
 
 await run();

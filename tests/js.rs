@@ -42,6 +42,8 @@ js_tests!(
     signals,
     helpers,
     tasks,
+    errors,
+    checks,
     sources,
     abortable,
     blueprints,

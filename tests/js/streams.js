@@ -2,22 +2,8 @@
 // by the host.
 import { callback, host } from 'lunebar:/lunebar/host.js';
 import { backoff } from 'lunebar:/lunebar/streams.js';
-import { process, socket } from 'lunebar';
-import { assert_eq, run, test, wait } from './harness.js';
-
-/**
- * Resolves once `done()` holds, polling the main loop; rejects after `ms`.
- *
- * @param {() => boolean} done
- * @param {number} [ms]
- */
-async function until(done, ms = 2000) {
-    const deadline = Date.now() + ms;
-    while (!done()) {
-        if (Date.now() > deadline) throw new Error('timed out');
-        await wait(5);
-    }
-}
+import { process, socket, spawn } from 'lunebar';
+import { assert_eq, run, test, thrown, until, wait } from './harness.js';
 
 test('process: lines in order, then the exit status', async () => {
     /** @type {string[]} */
@@ -67,6 +53,22 @@ test('process: restart starts it again with backoff', async () => {
     let starts = 0;
     process(['sh', '-c', 'echo started'], { restart: true, on_line: () => starts++ });
     await until(() => starts === 2, 3000);
+});
+
+test('process and spawn take a command of strings, framing lines or json', () => {
+    const message = (/** @type {() => unknown} */ fn) => thrown(fn).message;
+    assert_eq(
+        message(() => process(/** @type {any} */ (['echo', 1]))),
+        "process: expected a command like ['foot'], got an array",
+    );
+    assert_eq(
+        message(() => spawn(/** @type {any} */ ('foot'))),
+        `bar.spawn: expected a command like ['foot'], got the string "foot"`,
+    );
+    assert_eq(
+        message(() => process(['true'], /** @type {any} */ ({ framing: 'csv' }))),
+        `process: framing: expected one of 'lines', 'json', got the string "csv"`,
+    );
 });
 
 test('backoff doubles up to a cap', () => {
@@ -134,17 +136,8 @@ test('socket: messages split across writes, send, and reconnecting', async () =>
 
 test('socket: send while disconnected throws', async () => {
     const s = socket('/nonexistent/lunebar.sock');
-    try {
-        s.send('x');
-    } catch (e) {
-        assert_eq(
-            /** @type {Error} */ (e).message,
-            'socket /nonexistent/lunebar.sock: not connected',
-        );
-        s.close();
-        return;
-    }
-    throw new Error('expected a throw');
+    assert_eq(thrown(() => s.send('x')).message, 'socket /nonexistent/lunebar.sock: not connected');
+    s.close();
 });
 
 await run();
