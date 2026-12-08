@@ -3,7 +3,7 @@
 
 import { one_of } from '../checks.js';
 import { info, resolve } from '../paths.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -37,7 +37,7 @@ export const image = define({
             if (v == null || v === '') widget.set('paintable', null);
             else widget.set('file', file_of(v));
         });
-        bind_prop(bp, 'fit', mount, (v) => widget.set('content_fit', v));
+        bind_props(widget, bp, mount, { fit: 'content_fit' });
         apply_common(widget, bp, mount);
         return widget;
     },

@@ -6,7 +6,7 @@ import { is_plain_object } from '../config.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { Anchor } from './anchor.js';
-import { bind, bind_prop } from './bind.js';
+import { bind, bind_prop, bind_props } from './bind.js';
 import { as_spec } from './dropdown.js';
 import { class_list } from './props.js';
 import { set_span } from './span.js';
@@ -26,12 +26,16 @@ const CLICKS = /** @type {const} */ ([
  */
 export function apply_common(widget, bp, mount) {
     apply_names(widget, bp, mount);
-    bind_prop(bp, 'visible', mount, (v) => widget.set('visible', v));
+    bind_props(widget, bp, mount, { visible: 'visible' });
     bind_prop(bp, 'tooltip', mount, (v) => widget.set('tooltip_markup', v ? String(v) : null));
-    // The rest are properties of the same name and values (alignments are GTK's enum nicks).
-    for (const prop of ['sensitive', 'hexpand', 'vexpand', 'halign', 'valign']) {
-        bind_prop(bp, prop, mount, (v) => widget.set(prop, v));
-    }
+    // Alignments are GTK's enum nicks.
+    bind_props(widget, bp, mount, {
+        sensitive: 'sensitive',
+        hexpand: 'hexpand',
+        vexpand: 'vexpand',
+        halign: 'halign',
+        valign: 'valign',
+    });
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
     connect_handlers(widget, bp, mount);
 }

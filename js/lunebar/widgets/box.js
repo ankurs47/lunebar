@@ -1,13 +1,12 @@
 // `w.row` and `w.column`: children in a line, as a GtkBox (widgets.md).
 
 import { boolean, number } from '../checks.js';
-import { bind_prop } from './bind.js';
+import { bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { box_host, fill } from './mount.js';
+import { fill_box } from './mount.js';
 import { value } from './props.js';
-import { Range } from './range.js';
 import { Widget } from './widget.js';
 
 /**
@@ -21,10 +20,9 @@ function box(type, orientation) {
         props: { ...COMMON_PROPS, spacing: value(number), homogeneous: value(boolean) },
         build(bp, mount) {
             const widget = new Widget('box', { orientation });
-            bind_prop(bp, 'spacing', mount, (v) => widget.set('spacing', v));
-            bind_prop(bp, 'homogeneous', mount, (v) => widget.set('homogeneous', v));
+            bind_props(widget, bp, mount, { spacing: 'spacing', homogeneous: 'homogeneous' });
             apply_common(widget, bp, mount);
-            fill(new Range(box_host(widget)), bp.children, mount);
+            fill_box(widget, bp.children, mount);
             return widget;
         },
     });

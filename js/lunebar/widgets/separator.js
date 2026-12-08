@@ -2,7 +2,7 @@
 // default, as GTK's; `orientation: 'vertical'` between the items of a row.
 
 import { orientation } from '../checks.js';
-import { bind_prop } from './bind.js';
+import { bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -16,7 +16,7 @@ export const separator = define({
     props: { ...COMMON_PROPS, orientation: value(orientation) },
     build(bp, mount) {
         const widget = new Widget('separator');
-        bind_prop(bp, 'orientation', mount, (v) => widget.set('orientation', v));
+        bind_props(widget, bp, mount, { orientation: 'orientation' });
         apply_common(widget, bp, mount);
         return widget;
     },

@@ -2,12 +2,12 @@
 // become labels too.
 
 import { boolean, number, text } from '../checks.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
-import { Widget } from './widget.js';
+import { gtk_limit, Widget } from './widget.js';
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */
 export const label = define({
@@ -29,7 +29,7 @@ export const label = define({
             widget.set('wrap', v);
             widget.set('wrap_mode', 'word_char');
         });
-        bind_prop(bp, 'xalign', mount, (v) => widget.set('xalign', v));
+        bind_props(widget, bp, mount, { xalign: 'xalign' });
         apply_common(widget, bp, mount);
         return widget;
     },
@@ -42,6 +42,6 @@ export const label = define({
  * @param {number} n
  */
 function limit_width(widget, n) {
-    widget.set('max_width_chars', n > 0 ? Math.round(n) : -1);
+    widget.set('max_width_chars', gtk_limit(n));
     widget.set('ellipsize', n > 0 ? 'end' : 'none');
 }

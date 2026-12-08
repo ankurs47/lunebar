@@ -38,6 +38,20 @@ export function bind(owner, value, apply, what) {
 }
 
 /**
+ * Binds each prop in `properties` straight to the GTK property it names.
+ *
+ * @param {import('./widget.js').Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ * @param {Record<string, string>} properties GTK property by prop
+ */
+export function bind_props(widget, bp, mount, properties) {
+    for (const [key, property] of Object.entries(properties)) {
+        bind_prop(bp, key, mount, (v) => widget.set(property, v));
+    }
+}
+
+/**
  * Binds the prop `key` of `bp`, checking each value it produces; a value that fails the check is
  * reported at the blueprint's site and not applied. Does nothing when the prop isn't given.
  *

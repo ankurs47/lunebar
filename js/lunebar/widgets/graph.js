@@ -3,7 +3,7 @@
 // `color`, the area is that colour faded, and `.reference` colours the dashed reference line.
 
 import { boolean, numbers, one_of, optional_number } from '../checks.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -31,12 +31,11 @@ export const graph = define({
                 v.filter((/** @type {unknown} */ n) => typeof n === 'number'),
             ),
         );
-        bind_prop(bp, 'kind', mount, (v) => widget.set('kind', v));
+        bind_props(widget, bp, mount, { kind: 'kind', smooth: 'smooth' });
         // NaN is the widget's "none": the data's own range, no reference line.
         for (const prop of ['min', 'max', 'reference']) {
             bind_prop(bp, prop, mount, (v) => widget.set(prop, v ?? Number.NaN));
         }
-        bind_prop(bp, 'smooth', mount, (v) => widget.set('smooth', v));
         apply_common(widget, bp, mount);
         return widget;
     },

@@ -6,7 +6,7 @@
 import { callback, number, orientation } from '../checks.js';
 import { current_owner } from '../owner.js';
 import { call } from '../task.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
 import { apply_common } from './common.js';
@@ -45,7 +45,7 @@ export const slider = define({
             wanted = v;
             show();
         });
-        bind_prop(bp, 'orientation', mount, (v) => widget.set('orientation', v));
+        bind_props(widget, bp, mount, { orientation: 'orientation' });
         // Let go, it shows the signal again: what changed meanwhile, or the drag undone if refused.
         widget.on('hold', (down) => {
             held = down;

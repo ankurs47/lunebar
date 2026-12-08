@@ -3,7 +3,7 @@
 // (`levelbar block.filled.warning`); below the lowest mark the block is `.normal`.
 
 import { name, number, orientation, record_of } from '../checks.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
 import { apply_common } from './common.js';
@@ -61,7 +61,7 @@ export const progress = define({
             marks = v;
             place_marks();
         });
-        bind_prop(bp, 'orientation', mount, (v) => widget.set('orientation', v));
+        bind_props(widget, bp, mount, { orientation: 'orientation' });
         apply_common(widget, bp, mount);
         return widget;
     },

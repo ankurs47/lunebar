@@ -3,7 +3,7 @@
 
 import { boolean, callback, list_of } from '../checks.js';
 import { call } from '../task.js';
-import { bind_prop } from './bind.js';
+import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -61,7 +61,7 @@ export const calendar = define({
                 applying = false;
             }
         });
-        bind_prop(bp, 'week_numbers', mount, (v) => widget.set('show_week_numbers', v));
+        bind_props(widget, bp, mount, { week_numbers: 'show_week_numbers' });
         bind_marks(widget, bp, mount);
         const on_select = bp.props.on_select;
         if (typeof on_select === 'function') {
