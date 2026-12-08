@@ -28,6 +28,55 @@ const READY_TIMEOUT_S = 5;
  * @property {() => void} [on_stop] called when it stops, for `family`
  */
 
+/**
+ * The derives, effects and other holders reading something: `on_first` runs as the count leaves
+ * zero, `on_last` once it is back at zero after the callback going on; they alternate.
+ */
+export class Readers {
+    count = 0;
+    /** Whether `on_first` ran and `on_last` hasn't since. */
+    #held = false;
+    /** Whether a check for no readers is waiting for the callback to end. */
+    #check_queued = false;
+
+    /**
+     * @param {() => void} on_first
+     * @param {() => void} on_last
+     */
+    constructor(on_first, on_last) {
+        this.on_first = on_first;
+        this.on_last = on_last;
+    }
+
+    /** Counts the computation running now as a reader; false outside one. */
+    read() {
+        if (getActiveSub() === undefined) return false;
+        alien_effect(() => this.add());
+        return true;
+    }
+
+    /** One more reader; returns what counts it out. */
+    add() {
+        if (this.count++ === 0 && !this.#held) {
+            this.#held = true;
+            this.on_first();
+        }
+        return () => {
+            if (--this.count > 0 || this.#check_queued) return;
+            this.#check_queued = true;
+            // A re-run disposes its children before it reads again, so wait for it to end.
+            Promise.resolve().then(this.#last_if_unread);
+        };
+    }
+
+    #last_if_unread = () => {
+        this.#check_queued = false;
+        if (this.count > 0 || !this.#held) return;
+        this.#held = false;
+        this.on_last();
+    };
+}
+
 /** A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`. */
 export class Source extends Cell {
     /** @type {Owner | null} the running start's owner */
@@ -36,9 +85,10 @@ export class Source extends Cell {
     fresh = false;
     linger_timer = 0;
     /** The derives, effects and `ready()` calls reading it. */
-    readers = 0;
-    /** Whether a check for no readers is waiting for the callback to end. */
-    stop_queued = false;
+    readers = new Readers(
+        () => this.observed(),
+        () => this.unobserved(),
+    );
     /** @type {Set<() => void>} `ready()` calls waiting for the next set */
     waiters = new Set();
 
@@ -61,24 +111,9 @@ export class Source extends Cell {
     };
 
     get() {
-        if (getActiveSub() !== undefined) alien_effect(() => this.add_reader());
+        this.readers.read();
         return super.get();
     }
-
-    /** Counts one more reader; returns what counts it out. */
-    add_reader() {
-        if (this.readers++ === 0) this.observed();
-        return () => {
-            if (--this.readers > 0 || this.stop_queued) return;
-            this.stop_queued = true;
-            Promise.resolve().then(this.stop_if_unread);
-        };
-    }
-
-    stop_if_unread = () => {
-        this.stop_queued = false;
-        if (this.readers === 0) this.unobserved();
-    };
 
     observed() {
         if (this.linger_timer) {
@@ -110,7 +145,7 @@ export class Source extends Cell {
     ready() {
         if (this.running && this.fresh) return Promise.resolve(this.value);
         return new Promise((resolve, reject) => {
-            const release = this.add_reader();
+            const release = this.readers.add();
             if (this.fresh) {
                 release();
                 resolve(this.value);

@@ -1,5 +1,6 @@
 // Sources, families and history: work that runs only while read (api.md, "Reactivity").
 
+import { Readers } from 'lunebar:/lunebar/source.js';
 import { seconds } from 'lunebar:/lunebar/time.js';
 import { derive, effect, family, history, on_cleanup, source, state } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
@@ -61,6 +62,29 @@ test('a source keeps running while its only reader runs again', async () => {
     assert_eq(read.counts, { starts: 1, stops: 0 }, 'read by an effect');
     assert_eq(through.counts, { starts: 1, stops: 0 }, 'read through a derive');
     assert_eq(seen, ['fresh0', 'fresh1', 'fresh2']);
+});
+
+test('readers: first and last once each, a re-read in between counts the same', async () => {
+    /** @type {string[]} */
+    const seen = [];
+    const readers = new Readers(
+        () => seen.push('first'),
+        () => seen.push('last'),
+    );
+    assert_eq(readers.read(), false, 'outside a computation');
+    const tick = state(0);
+    const stop = effect(() => {
+        tick.get();
+        readers.read();
+    });
+    tick.set(1);
+    await settle();
+    const release = readers.add();
+    stop();
+    release();
+    assert_eq(seen, ['first'], 'not inside the callback that ended the last');
+    await settle();
+    assert_eq(seen, ['first', 'last']);
 });
 
 test('a source stops when its reader switches to something else', async () => {
