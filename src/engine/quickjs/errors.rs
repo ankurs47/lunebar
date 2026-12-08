@@ -10,8 +10,13 @@ pub(super) fn engine_error(e: rquickjs::Error) -> JsError {
     JsError::plain(format!("the JS engine: {e}"))
 }
 
-/// Throws an Error named `name` into JS; the result is what the host function returns.
+/// Throws an Error named `name` into JS, a real `TypeError` for that name; the result is what the
+/// host function returns. Host functions that throw don't wait, so they never throw an
+/// `AbortError` or `PickError`, whose classes host.js gives async failures.
 pub(super) fn throw(ctx: &Ctx, name: &str, message: &str) -> rquickjs::Error {
+    if name == "TypeError" {
+        return rquickjs::Exception::throw_type(ctx, message);
+    }
     let make = || -> rquickjs::Result<JsValue> {
         let error = rquickjs::Exception::from_message(ctx.clone(), message)?;
         error.set("name", name)?;

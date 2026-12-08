@@ -1,8 +1,9 @@
 // Effects that wait: generators keep their owner across every yield and are cancelled with
 // return(); async functions are accepted (api.md, "Reactivity").
 
+import { AbortError } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
-import { AbortError, invoke, run_task } from 'lunebar:/lunebar/task.js';
+import { invoke, run_task } from 'lunebar:/lunebar/task.js';
 import { within } from 'lunebar:/lunebar/time.js';
 import { effect, on_cleanup, state } from 'lunebar';
 import { assert_eq, deferred, run, settle, test, wait } from './harness.js';

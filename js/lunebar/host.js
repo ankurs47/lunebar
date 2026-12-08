@@ -136,15 +136,36 @@ export function call(name, ...args) {
     });
 }
 
+/** The rejection of work cancelled because its owner was disposed; never logged. */
+export class AbortError extends Error {
+    constructor(message = 'aborted: its owner was disposed') {
+        super(message);
+        this.name = 'AbortError';
+    }
+}
+
+/** A `pick` program that failed to compile or run (pick.js). */
+export class PickError extends Error {
+    /** @param {string} message */
+    constructor(message) {
+        super(message);
+        this.name = 'PickError';
+    }
+}
+
+/** @type {Record<string, new (message: string) => Error>} */
+const ERRORS = { AbortError, PickError, TypeError };
+
 /**
- * The Error a failed host call rejects with: its `name` says the kind (`AbortError`, `PickError`).
+ * The Error a failed host call rejects with, of the class its `name` says; a plain `Error` for a
+ * name without one.
  *
  * @param {{ name: string, message: string }} failure
+ * @returns {Error}
  */
 export function host_error({ name, message }) {
-    const error = new Error(message);
-    error.name = name;
-    return error;
+    const Class = Object.hasOwn(ERRORS, name) ? ERRORS[name] : Error;
+    return new Class(message);
 }
 
 /** @type {Map<number, number>} timer handle -> callback id */

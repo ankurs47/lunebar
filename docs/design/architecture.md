@@ -182,7 +182,9 @@ only be an unfreed handle, which `handle_counts` shows.
 - **Errors:** a `HostError`'s kind is the JS error's class. A wrong argument (`Invalid`, a
   `TypeError`) is prefixed with the host function's name where the engine throws it, so handlers
   don't write it; a wrong use of a service or API by the config (`Usage`, also a `TypeError`) and
-  a failure (`Error`) say what failed themselves.
+  a failure (`Error`) say what failed themselves. The engine throws a real `TypeError`; `host.js`
+  gives an `err` answer its class (`AbortError`, `PickError`, `TypeError`), so `instanceof` works
+  on everything the host sends.
 - **Re-entry:** GTK emits some signals synchronously inside a call (`set_text`, `emit_clicked`).
   A delivery that arrives while JS runs is queued, and the host-call wrapper runs the queue before
   every host call returns.

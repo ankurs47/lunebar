@@ -2,16 +2,9 @@
 // once is a generator: Lunebar runs it as a task, resuming it with each yielded value with its
 // owner set, so everything it starts belongs to that owner however many waits come before.
 // Disposing the owner ends the task with `return()`: nothing after the pending `yield` runs.
+import { AbortError } from './host.js';
 import { report } from './report.js';
 import { is_thenable } from './signal.js';
-
-/** The rejection of work cancelled because its owner was disposed; never logged. */
-export class AbortError extends Error {
-    constructor(message = 'aborted: its owner was disposed') {
-        super(message);
-        this.name = 'AbortError';
-    }
-}
 
 /**
  * Calls `fn(...args)` under `owner`, as Lunebar calls every callback: a generator it returns runs
