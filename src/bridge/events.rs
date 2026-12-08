@@ -7,7 +7,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::properties::property_spec;
-use super::{Bridge, Handle, deliverer};
+use super::{Bridge, Events, Handle};
 use crate::engine::{Args, HostError, Value};
 
 // Each delivered to `callback`:
@@ -21,12 +21,11 @@ use crate::engine::{Args, HostError, Value};
 // - `select`: a day picked on a calendar, as `'YYYY-MM-DD'`;
 // - `notify::<prop>`: the property changed (dotted names reach into object properties).
 pub(super) fn connect(
-    b: &Rc<Bridge>,
     widget: &gtk::Widget,
     event: &str,
-    callback: u32,
+    events: &Events,
 ) -> Result<Handle, HostError> {
-    let send = sender(b, callback);
+    let send: Send = Rc::new(events.to("event"));
     if let Some(prop) = event.strip_prefix("notify::") {
         let (object, spec) = property_spec(widget.upcast_ref(), prop)?;
         let id = object.connect_notify_local(Some(spec.name()), move |_, _| send(Value::Null));
@@ -142,10 +141,6 @@ fn hold(send: Send) -> gtk::EventController {
         glib::Propagation::Proceed
     });
     legacy.upcast()
-}
-
-fn sender(b: &Rc<Bridge>, callback: u32) -> Send {
-    Rc::new(deliverer(&Rc::downgrade(b), callback, "event"))
 }
 
 pub(super) fn date_text(date: &glib::DateTime) -> String {

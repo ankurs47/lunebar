@@ -2,8 +2,8 @@
 // and replies with what it returns; host.ipc_call stands in for the socket.
 import { serve_commands } from 'lunebar:/lunebar/commands.js';
 import { dropdowns } from 'lunebar:/lunebar/dropdowns.js';
-import { call, callback_count, host, subscribe } from 'lunebar:/lunebar/host.js';
-import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { callback_count, host, request, subscribe } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
 import { ipc, sleep } from 'lunebar';
 import { assert_eq, run, test, thrown } from './harness.js';
 
@@ -14,9 +14,9 @@ import { assert_eq, run, test, thrown } from './harness.js';
  * @param {unknown[]} args
  */
 function msg_call(name, ...args) {
-    return call('ipc_call', name, args).then(
+    return request(root, 'ipc_call', name, args).then(
         (ok) => ({ ok }),
-        (e) => ({ error: e.message }),
+        (/** @type {Error} */ e) => ({ error: e.message }),
     );
 }
 
@@ -75,13 +75,8 @@ test('a refused handler leaves no callback', () => {
 test('a subscription stopped early frees its handle once', () => {
     const owner = new Owner(current_owner());
     const callbacks = callback_count();
-    const off = subscribe(
-        owner,
-        (id) => host.ipc_on('early', id),
-        () => {},
-    );
-    off();
-    assert_eq(host.ipc_names(), [], 'freed by off');
+    subscribe(owner, 'ipc_on', ['early'], () => {}).close();
+    assert_eq(host.ipc_names(), [], 'freed by close');
     assert_eq(callback_count(), callbacks, 'callback forgotten');
     owner.dispose();
 });
@@ -95,22 +90,14 @@ test('a subscription frees its handle once, however often it is stopped', () => 
     };
     try {
         const owner = new Owner(current_owner());
-        const off = subscribe(
-            owner,
-            (id) => host.ipc_on('twice', id),
-            () => {},
-        );
-        off();
-        off();
+        const twice = subscribe(owner, 'ipc_on', ['twice'], () => {});
+        twice.close();
+        twice.close();
         owner.dispose();
         const other = new Owner(current_owner());
-        const later = subscribe(
-            other,
-            (id) => host.ipc_on('later', id),
-            () => {},
-        );
+        const later = subscribe(other, 'ipc_on', ['later'], () => {});
         other.dispose();
-        later();
+        later.close();
         assert_eq(frees, 2);
     } finally {
         host.free = free;
@@ -130,9 +117,9 @@ test('a handler goes with its owner', () => {
  * @param {{ output?: string }} [options]
  */
 function msg(command, name, options = {}) {
-    return call('ipc_run', command, [name, options]).then(
+    return request(root, 'ipc_run', command, [name, options]).then(
         (ok) => ({ ok }),
-        (e) => ({ error: e.message }),
+        (/** @type {Error} */ e) => ({ error: e.message }),
     );
 }
 

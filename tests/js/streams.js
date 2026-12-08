@@ -1,6 +1,7 @@
 // Streams (api.md, "Processes, sockets and files"): bar.process and bar.socket, lines read and split
 // by the host.
-import { callback, host } from 'lunebar:/lunebar/host.js';
+import { host, subscribe } from 'lunebar:/lunebar/host.js';
+import { root } from 'lunebar:/lunebar/owner.js';
 import { backoff } from 'lunebar:/lunebar/streams.js';
 import { process, socket, spawn } from 'lunebar';
 import { assert_eq, run, test, thrown, until, wait } from './harness.js';
@@ -82,10 +83,8 @@ class Server {
 
     constructor() {
         this.path = `${host.temp_dir()}/s.sock`;
-        this.id = host.serve(
-            this.path,
-            callback((_, line) => this.received.push(line)),
-        );
+        this.handle = subscribe(root, 'serve', [this.path], (_, line) => this.received.push(line));
+        this.id = this.handle.id;
     }
 
     /** @param {string} text */
@@ -98,7 +97,7 @@ class Server {
     }
 
     stop() {
-        host.free(this.id);
+        this.handle.close();
     }
 }
 

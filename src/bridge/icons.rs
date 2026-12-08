@@ -9,7 +9,7 @@ use std::rc::{Rc, Weak};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
-use super::{Bridge, add};
+use super::{Bridge, add, add_async};
 use crate::engine::{Args, Host, HostError, Value};
 use crate::icons::apps::{self, AppEntry};
 use crate::icons::{APP_GENERIC, Overrides, glyph};
@@ -35,14 +35,11 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let codepoint = args.u32(0)?;
         Ok((gtk::is_initialized() && glyph_covered(codepoint)).into())
     });
-    // app_lookup(app_id, token, callback): the app's entry, or null.
-    add(host, weak, "app_lookup", |b, args| {
+    // app_lookup(app_id): the app's entry, or null.
+    add_async(host, weak, "app_lookup", |b, args| {
         let app_id = args.string(0)?;
         let apps = b.options.services.apps().clone();
-        b.spawn_call(args.u32(2)?, args.u32(1)?, async move {
-            Ok(apps.lookup(&app_id).await.as_ref().map_or(Value::Null, entry_value))
-        });
-        Ok(Value::Null)
+        Ok(async move { Ok(apps.lookup(&app_id).await.as_ref().map_or(Value::Null, entry_value)) })
     });
     // app_launch(id, action): starts the app, or its desktop action when `action` isn't null.
     host.add("app_launch", |args| {

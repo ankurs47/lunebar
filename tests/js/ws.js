@@ -2,7 +2,7 @@
 import { callback_count, host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { ws } from 'lunebar';
-import { assert_eq, live, rejection, run, test, until, wait } from './harness.js';
+import { assert_eq, live, rejection, run, settle, test, until, wait } from './harness.js';
 
 const url = `${host.http_server().replace('http', 'ws')}/ws`;
 
@@ -110,6 +110,7 @@ test('a request with no reply times out', async () => {
 });
 
 test('closing with its owner frees the connection and its callbacks', async () => {
+    await settle();
     const before = { sockets: live_sockets(), callbacks: callback_count() };
     const owner = new Owner();
     const socket = owner.run(() => ws(url));

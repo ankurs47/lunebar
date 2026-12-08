@@ -12,7 +12,7 @@ use std::time::Duration;
 use futures_channel::oneshot;
 use gtk::glib;
 
-use super::{Bridge, Handle, add};
+use super::{Bridge, Handle, add, add_subscription};
 use crate::engine::{Delivery, Host, HostError, Value};
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -106,15 +106,13 @@ fn is_name(name: &str) -> bool {
 }
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // ipc_on(name, callback): a handle holding `name` for `callback` until it's freed.
-    add(host, weak, "ipc_on", |b, args| {
-        let registration = b.ipc.register(&args.string(0)?, args.u32(1)?)?;
-        Ok(b.handles.insert(Handle::Ipc(registration)).into())
+    // ipc_on(name): holds `name` until it's freed; each request is a `call`.
+    add_subscription(host, weak, "ipc_on", |b, args, events| {
+        Ok(Handle::Ipc(b.ipc.register(&args.string(0)?, events.callback())?))
     });
-    // ipc_command(command, callback): as ipc_on, for one of lunebar's own commands.
-    add(host, weak, "ipc_command", |b, args| {
-        let registration = b.ipc.insert(Kind::Command, &args.string(0)?, args.u32(1)?)?;
-        Ok(b.handles.insert(Handle::Ipc(registration)).into())
+    // ipc_command(command): as ipc_on, for one of lunebar's own commands.
+    add_subscription(host, weak, "ipc_command", |b, args, events| {
+        Ok(Handle::Ipc(b.ipc.insert(Kind::Command, &args.string(0)?, events.callback())?))
     });
     // ipc_reply(request, ok, value): the handler's answer; `value` is the error message when not ok.
     add(host, weak, "ipc_reply", |b, args| {

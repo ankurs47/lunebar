@@ -3,9 +3,8 @@
 // one by one. A socket reconnects with backoff, a process restarts with backoff when asked to; both
 // end with their owner. Messages are callbacks, not signals: a signal would drop all but the last
 // of several messages in one flush.
-import { abortable } from './abortable.js';
 import { command, expect, one_of } from './checks.js';
-import { forget, host, opening } from './host.js';
+import { HostHandle, host, open, subscribe } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { is_abort, report } from './report.js';
 import { State } from './signal.js';
@@ -29,7 +28,7 @@ export function backoff(n) {
     return Math.min(MAX_DELAY_S, FIRST_DELAY_S * 2 ** n);
 }
 
-/** One open stream: a handle, and the callback its lines and end arrive on. */
+/** One open stream: its handle, and what to do with the lines and the end it reports. */
 export class HostStream {
     /** @type {((text: string) => void) | null} complete lines, joined by `\n` */
     on_lines = null;
@@ -39,111 +38,92 @@ export class HostStream {
     on_ended = null;
     /** The exit status of a child, or 128 + the signal; -1 while running or for a socket. */
     status = -1;
-    /** The stream's handle; 0 until open. */
-    id = 0;
-    /** @type {((id: number) => void) | null} */
-    #opened = null;
-    /** @type {((e: Error) => void) | null} */
-    #failed = null;
-
-    constructor() {
-        this.callback = opening(
-            (payload) => this.#opened?.(payload.open),
-            (e) => this.#failed?.(e),
-            (kind, payload) => this.#event(kind, payload),
-        );
-    }
+    /** @type {HostHandle | null} null until open */
+    handle = null;
 
     /**
      * @param {string} kind
      * @param {any} payload
      */
-    #event(kind, payload) {
+    event(kind, payload) {
         if (kind === 'lines') this.on_lines?.(payload);
         else if (kind === 'message') this.on_message?.(payload);
         else if (kind === 'ended') {
-            forget(this.callback);
             this.status = payload.status ?? -1;
             this.on_ended?.(payload.error);
         }
     }
 
     /**
-     * A connection to the Unix socket at `path`.
+     * A connection to the Unix socket at `path`, closed with `owner`.
      *
      * @param {string} path
-     * @param {number} token
+     * @param {Owner} owner
      * @returns {Promise<HostStream>}
      */
-    static connect(path, token) {
-        return HostStream.#opening((stream) => host.socket(path, token, stream.callback));
+    static connect(path, owner) {
+        return HostStream.#open(owner, 'socket', [path]);
     }
 
     /**
-     * A WebSocket connection to `url`; its messages arrive whole on `on_message`.
+     * A WebSocket connection to `url`, closed with `owner`; its messages arrive whole on
+     * `on_message`.
      *
      * @param {string} url
      * @param {Record<string, string>} headers
      * @param {string[]} protocols
-     * @param {number} token
+     * @param {Owner} owner
      * @returns {Promise<HostStream>}
      */
-    static websocket(url, headers, protocols, token) {
-        return HostStream.#opening((stream) =>
-            host.websocket(url, headers, protocols, token, stream.callback),
+    static websocket(url, headers, protocols, owner) {
+        return HostStream.#open(owner, 'websocket', [url, headers, protocols]);
+    }
+
+    /**
+     * @param {Owner} owner
+     * @param {string} name the host's opening
+     * @param {unknown[]} args
+     * @returns {Promise<HostStream>}
+     */
+    static #open(owner, name, args) {
+        const stream = new HostStream();
+        return open(owner, name, args, (kind, payload) => stream.event(kind, payload)).then(
+            (handle) => {
+                stream.handle = handle;
+                return stream;
+            },
         );
     }
 
     /**
-     * A stream that `start` asks the host to open; resolves once it's open.
-     *
-     * @param {(stream: HostStream) => void} start
-     * @returns {Promise<HostStream>}
-     */
-    static #opening(start) {
-        const stream = new HostStream();
-        return new Promise((resolve, reject) => {
-            stream.#opened = (id) => {
-                stream.id = id;
-                resolve(stream);
-            };
-            stream.#failed = reject;
-            start(stream);
-        });
-    }
-
-    /**
-     * Starts `argv` (no shell) with `env` added to the bar's environment.
+     * Starts `argv` (no shell) with `env` added to the bar's environment; killed with `owner`.
      *
      * @param {string[]} argv
      * @param {Record<string, string>} env
+     * @param {Owner} owner
      */
-    static spawn(argv, env) {
+    static spawn(argv, env, owner) {
         const stream = new HostStream();
-        try {
-            stream.id = host.spawn(argv, env, stream.callback);
-        } catch (e) {
-            forget(stream.callback);
-            throw e;
-        }
+        stream.handle = subscribe(owner, 'spawn', [argv, env], (kind, payload) =>
+            stream.event(kind, payload),
+        );
         return stream;
     }
 
     /** @param {string} text written as it is, after what was written before */
     write(text) {
-        host.write(this.id, text);
+        host.write(this.handle?.id ?? 0, text);
     }
 
     /** Stops reading and closes it; a child gets SIGTERM. `on_ended` isn't called. */
     close() {
-        forget(this.callback);
-        host.free(this.id);
+        this.handle?.close();
     }
 }
 
 /**
  * @typedef {object} Hooks what a stream user does with its streams
- * @property {(token: number) => Promise<HostStream>} open
+ * @property {(owner: Owner) => Promise<HostStream>} open a stream that closes with `owner`
  * @property {(stream: HostStream, owner: Owner) => void} up a stream opened; `owner` lasts while
  *   it does
  * @property {(line: string, owner: Owner) => void} line a line, or a whole WebSocket message
@@ -219,7 +199,7 @@ function* sessions(owner, session) {
     for (;;) {
         const opened_at = Date.now();
         try {
-            const stream = yield abortable((token) => session.open(token), owner);
+            const stream = yield session.open(owner);
             yield until_ended(stream, owner, session);
             if ((Date.now() - opened_at) / 1000 >= STABLE_S) failures = 0;
         } catch (e) {
@@ -298,7 +278,7 @@ export function socket(path, { framing = 'lines', on_open, on_message, on_close 
         close: () => session.close(),
     };
     session.keep_open({
-        open: (token) => HostStream.connect(path, token),
+        open: (owner) => HostStream.connect(path, owner),
         up: (_, live) => {
             if (on_open) call(live, 'on_open', on_open, handle);
         },
@@ -350,7 +330,7 @@ export function process(
         kill: () => session.close(),
     };
     session.keep_open({
-        open: async () => HostStream.spawn(cmd, env),
+        open: async (owner) => HostStream.spawn(cmd, env, owner),
         line: (line, live) => deliver(parse, line, live, on_line, handle, 'on_line'),
         down: (c, error) => {
             if (error) report(new Error(error), session.what);

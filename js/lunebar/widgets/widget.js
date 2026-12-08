@@ -138,11 +138,10 @@ export class Widget {
      * @param {Listener} fn gets the event's payload
      */
     on(event, fn) {
-        return subscribe(
-            current_owner(),
-            (id) => host.connect(this.id, event, id),
-            (_, payload) => fn(payload),
+        const handle = subscribe(current_owner(), 'connect', [this.id, event], (_, payload) =>
+            fn(payload),
         );
+        return () => handle.close();
     }
 
     /**

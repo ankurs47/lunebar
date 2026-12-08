@@ -104,7 +104,7 @@ class Connection extends Session {
      */
     start({ headers, protocols, on_open, on_message, on_close }) {
         this.keep_open({
-            open: (token) => HostStream.websocket(this.url, headers, protocols, token),
+            open: (owner) => HostStream.websocket(this.url, headers, protocols, owner),
             up: (stream, live) => this.opened_with(stream, live, on_open),
             line: (text, live) => this.message(text, live, on_message),
             down: () => this.closed(on_close),

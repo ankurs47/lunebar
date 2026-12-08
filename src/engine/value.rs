@@ -177,6 +177,14 @@ impl Args {
         self.0.get(i).unwrap_or(&NULL)
     }
 
+    /// Takes the last argument off, as a whole number: a token or callback id the JS layer adds
+    /// after a host function's own arguments.
+    pub fn pop_u32(&mut self) -> Result<u32, HostError> {
+        let last = self.u32(self.0.len().saturating_sub(1))?;
+        self.0.pop();
+        Ok(last)
+    }
+
     pub fn string(&self, i: usize) -> Result<String, HostError> {
         self.get(i).as_str().map(str::to_owned).ok_or_else(|| self.wrong(i, "a string"))
     }
@@ -357,6 +365,15 @@ mod tests {
             args.u32(1).unwrap_err().message,
             "argument 2: expected a whole number, got null"
         );
+    }
+
+    #[test]
+    fn trailing_ids_come_off_the_end() {
+        let mut args = Args(vec!["a".into(), Value::Int(7), Value::Int(9)]);
+        assert_eq!((args.pop_u32(), args.pop_u32()), (Ok(9), Ok(7)));
+        assert_eq!(args.0, ["a".into()]);
+        assert!(args.pop_u32().is_err());
+        assert_eq!(args.0.len(), 1, "a wrong one stays");
     }
 
     #[test]

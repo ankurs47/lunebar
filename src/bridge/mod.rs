@@ -2,6 +2,7 @@
 // host functions over them. Rust reaches JS only through `deliver`, which queues while JS runs
 // (re-entry) and dispatches otherwise; host closures hold a `Weak<Bridge>`, so the runtime never
 // keeps its bridge alive.
+mod calls;
 mod containers;
 mod core;
 mod dbus;
@@ -19,12 +20,8 @@ mod time;
 mod widgets;
 
 use std::cell::RefCell;
-use std::future::Future;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
-
-use gtk::gio::prelude::*;
-use gtk::{gio, glib};
 
 use crate::embedded;
 use crate::engine::{
@@ -35,6 +32,7 @@ use crate::host::buses::Buses;
 use crate::host::http::Http;
 use crate::host::keyring::Keyring;
 use crate::services::Services;
+pub use calls::{Events, add_async, add_opening, add_subscription};
 pub use containers::unparent;
 pub use handles::{Handle, Handles};
 pub use ipc::Kind as IpcKind;
@@ -153,29 +151,6 @@ impl Bridge {
         }
         files
     }
-
-    // Runs `call` as an async host call: its result reaches `callback` as `ok` or `err`. Cancelling
-    // `token` (its owner went) drops the call; so does shutdown.
-    fn spawn_call<F>(self: &Rc<Self>, callback: u32, token: u32, call: F)
-    where
-        F: Future<Output = Result<Value, HostError>> + 'static,
-    {
-        let id = self.handles.reserve();
-        let cancellable = self.handles.cancellable(token);
-        let weak = Rc::downgrade(self);
-        let task = glib::spawn_future_local(async move {
-            let result = gio::CancellableFuture::new(call, cancellable)
-                .await
-                .unwrap_or_else(|_| Err(HostError::cancelled()));
-            let Some(bridge) = weak.upgrade() else { return };
-            bridge.handles.forget(id);
-            bridge.deliver(match result {
-                Ok(value) => Delivery::new(callback, "ok", value),
-                Err(e) => Delivery::new(callback, "err", e.to_value()),
-            });
-        });
-        self.handles.put(id, Handle::Task(task));
-    }
 }
 
 fn report_uncaught(what: Uncaught, error: JsError) {
@@ -194,38 +169,7 @@ fn report_uncaught(what: Uncaught, error: JsError) {
     );
 }
 
-/// A function delivering its payload to `callback` as `kind`, while the bridge lives.
-fn deliverer<T: Into<Value>>(
-    weak: &Weak<Bridge>,
-    callback: u32,
-    kind: &'static str,
-) -> impl Fn(T) + use<T> {
-    let weak = weak.clone();
-    move |payload| {
-        if let Some(bridge) = weak.upgrade() {
-            bridge.deliver(Delivery::new(callback, kind, payload));
-        }
-    }
-}
-
-/// The bridge, unless it or the call's owner (`token`) went while something opened; the caller
-/// drops what opened, which closes it.
-fn upgraded(weak: &Weak<Bridge>, token: u32) -> Result<Rc<Bridge>, HostError> {
-    let bridge = weak.upgrade().ok_or_else(HostError::cancelled)?;
-    let cancelled = bridge.handles.cancellable(token).is_cancelled();
-    if cancelled { Err(HostError::cancelled()) } else { Ok(bridge) }
-}
-
-/// Ends the stream or connection at `id`: forgets its handle and delivers `ended` with `payload`.
-fn end(weak: &Weak<Bridge>, callback: u32, id: u32, payload: Value) {
-    let Some(bridge) = weak.upgrade() else { return };
-    // Dropped later: the handle is still running the call that ended it.
-    let handle = bridge.handles.forget(id);
-    glib::idle_add_local_once(move || drop(handle));
-    bridge.deliver(Delivery::new(callback, "ended", payload));
-}
-
-/// Adds a host function that needs the bridge.
+/// Adds a host function that needs the bridge and answers at once.
 pub fn add(
     host: &Host,
     weak: &Weak<Bridge>,

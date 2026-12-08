@@ -4,9 +4,9 @@
 // methods are forwarded. A field the table marks writable is a writable signal. A field with a
 // feed reads it (feed.js), so the service works only while something reads what it fills. The
 // subscription lives as long as the runtime.
-import { abortable } from './abortable.js';
 import { Feed, FeedCell, WritableCell } from './feed.js';
-import { call, callback, host } from './host.js';
+import { host, request, subscribe } from './host.js';
+import { current_owner, root } from './owner.js';
 import { Cell, Derive, value_of } from './signal.js';
 
 /**
@@ -128,7 +128,7 @@ class Wrapper {
      * @returns {Promise<unknown>}
      */
     call_async(method, args) {
-        return abortable((token) => call('service_call_async', this.name, method, args, token));
+        return request(current_owner(), 'service_call_async', this.name, method, args);
     }
 
     /**
@@ -182,17 +182,19 @@ class List {
 export function wrap(name) {
     /** @type {Wrapper | null} */
     let wrapper = null;
-    const opened = host.service_open(
-        name,
-        // One update per snapshot, lists first: an item field may name an item it adds.
-        callback((_, /** @type {{ lists: ListChange[], values: Record<string, unknown> }} */ u) => {
-            if (!wrapper) return;
-            for (const change of u.lists) wrapper.lists.get(change.field)?.apply(change);
-            for (const [k, v] of Object.entries(u.values)) wrapper.cells.get(k)?.write(v);
-        }),
-    );
-    wrapper = new Wrapper(name, /** @type {Table} */ (opened.table));
-    return Object.freeze(build(wrapper, opened.values));
+    // One update per snapshot, lists first: an item field may name an item it adds.
+    const update = (
+        /** @type {string} */ _,
+        /** @type {{ lists: ListChange[], values: Record<string, unknown> }} */ u,
+    ) => {
+        if (!wrapper) return;
+        for (const change of u.lists) wrapper.lists.get(change.field)?.apply(change);
+        for (const [k, v] of Object.entries(u.values)) wrapper.cells.get(k)?.write(v);
+    };
+    const state = host.service_state(name);
+    subscribe(root, 'service_open', [name], update);
+    wrapper = new Wrapper(name, /** @type {Table} */ (state.table));
+    return Object.freeze(build(wrapper, state.values));
 }
 
 /**

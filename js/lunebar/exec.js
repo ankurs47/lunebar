@@ -64,8 +64,7 @@ export function exec(cmd, { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true,
  * @returns {Promise<ExecResult>}
  */
 async function run(cmd, env, limit, owner) {
-    const stream = HostStream.spawn(cmd, env);
-    const stop_killing = owner.on_cleanup(() => stream.close());
+    const stream = HostStream.spawn(cmd, env, owner);
     /** @type {Promise<ExecResult>} */
     const ended = new Promise((resolve, reject) => {
         /** @type {string[]} */
@@ -82,7 +81,5 @@ async function run(cmd, env, limit, owner) {
     } catch (e) {
         if (e === late) stream.close();
         throw e;
-    } finally {
-        stop_killing();
     }
 }

@@ -3,7 +3,7 @@
 // any failed. Each test runs under an owner of its own, disposed after it.
 
 import { effect } from 'lunebar:/lunebar/effect.js';
-import { host, once } from 'lunebar:/lunebar/host.js';
+import { host, subscribe } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
 import { info } from 'lunebar:/lunebar/paths.js';
 import { error_text } from 'lunebar:/lunebar/report.js';
@@ -48,12 +48,7 @@ export function needs_display() {
 
 /** Resolves once the main loop is idle: pending flushes and timers already due have run. */
 export function settle() {
-    return new Promise((resolve) =>
-        host.idle(
-            'low',
-            once(() => resolve(undefined)),
-        ),
-    );
+    return new Promise((resolve) => subscribe(null, 'idle', ['low'], () => resolve(undefined)));
 }
 
 /**

@@ -1,9 +1,8 @@
 // `bar.watch.file` (api.md, "Processes, sockets and files"): a signal of a file's contents, read
 // on the thread pool while something reads the signal, and again after each save. A read that
 // fails keeps the last value and is logged once per run of failures.
-import { abortable } from './abortable.js';
 import { expect, one_of } from './checks.js';
-import { call, host, subscribe } from './host.js';
+import { request, subscribe } from './host.js';
 import { current_owner } from './owner.js';
 import { info, resolve as resolve_path } from './paths.js';
 import { pick_error } from './pick.js';
@@ -59,11 +58,7 @@ class Reader {
 
     // Under the source's owner, as it starts.
     start() {
-        subscribe(
-            current_owner(),
-            (id) => host.watch_file(this.path, id),
-            () => this.read(),
-        );
+        subscribe(current_owner(), 'watch_file', [this.path], () => this.read());
         this.read();
     }
 
@@ -73,7 +68,7 @@ class Reader {
             return;
         }
         this.reading = true;
-        abortable((token) => call('read_file', this.path, this.pick, token), this.owner)
+        request(this.owner, 'read_file', this.path, this.pick)
             .then((text) => this.loaded(text))
             .catch((e) => this.failed(pick_error(e, this.site)))
             .finally(() => {
