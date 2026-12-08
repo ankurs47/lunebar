@@ -5,9 +5,9 @@ mod convert;
 pub mod fake;
 mod upower;
 
-use std::rc::Rc;
-
 pub use upower::UPower;
+
+use crate::source::Source;
 
 /// One UPower device, with UPower's numbers already named.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,12 +58,7 @@ pub struct Snapshot {
     pub devices: Vec<Device>,
 }
 
-pub trait Backend {
-    /// Called after each change to the snapshot.
-    fn listen(&self, on_change: Rc<dyn Fn()>);
+/// Follows UPower while its `Follow` holds.
+pub trait Backend: Source<Snapshot = Snapshot, Follow = bool> {}
 
-    /// Follows UPower while `follow` holds; stops, keeping the snapshot, when it doesn't.
-    fn follow(&self, follow: bool);
-
-    fn snapshot(&self) -> Snapshot;
-}
+impl<T: Source<Snapshot = Snapshot, Follow = bool>> Backend for T {}

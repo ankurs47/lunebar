@@ -3,9 +3,9 @@
 // first access is what makes the bar a host, which apps take as a tray being shown, so nothing
 // touches it before a widget reads it. Activating and reading a menu are async: an app may have
 // no primary action, and a menu may have to be filled first.
-use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::backed::Backed;
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
 use super::{AsyncResult, Service};
@@ -29,49 +29,28 @@ static TABLE: Table = Table {
 };
 
 pub struct TrayService {
-    backend: RefCell<Rc<dyn Backend>>,
-    published: Rc<Published>,
+    backed: Rc<Backed<dyn Backend>>,
 }
 
 impl TrayService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let service = Rc::new(Self {
-            published: Published::new(&TABLE, values(&Snapshot::default())),
-            backend: RefCell::new(backend.clone()),
-        });
-        service.use_backend(backend);
-        service
+        Rc::new(Self { backed: Backed::new(&TABLE, backend, |_| (), values) })
     }
 
     /// Swaps the backend: tests fake the apps with it.
-    pub fn use_backend(self: &Rc<Self>, backend: Rc<dyn Backend>) {
-        let weak = Rc::downgrade(self);
-        backend.listen(Rc::new(move || {
-            if let Some(s) = weak.upgrade() {
-                s.republish();
-            }
-        }));
-        self.backend.replace(backend);
-        self.republish();
-    }
-
-    fn backend(&self) -> Rc<dyn Backend> {
-        self.backend.borrow().clone()
-    }
-
-    fn republish(&self) {
-        self.published.publish(values(&self.backend().snapshot()));
+    pub fn use_backend(&self, backend: Rc<dyn Backend>) {
+        self.backed.use_backend(backend);
     }
 }
 
 impl Service for TrayService {
     fn published(&self) -> &Rc<Published> {
-        &self.published
+        self.backed.published()
     }
 
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError> {
         let request = request(method, args)?;
-        let outcome = self.backend().send(request);
+        let outcome = self.backed.backend().send(request);
         let action = action(method).to_owned();
         gtk::glib::spawn_future_local(async move {
             if let Err(e) = outcome.await {
@@ -88,7 +67,7 @@ impl Service for TrayService {
         };
         match method {
             "activate_item" => {
-                let outcome = self.backend().send(Request::Activate(id));
+                let outcome = self.backed.backend().send(Request::Activate(id));
                 Box::pin(async move {
                     outcome
                         .await
@@ -105,7 +84,7 @@ impl Service for TrayService {
                     let error = HostError::invalid("tray: menu: an entry's id, or nothing");
                     return Box::pin(std::future::ready(Err(error)));
                 };
-                let outcome = self.backend().menu(&id, parent);
+                let outcome = self.backed.backend().menu(&id, parent);
                 Box::pin(async move {
                     let entries =
                         outcome.await.map_err(|e| HostError::action_failed("tray", "menu", e))?;
@@ -234,7 +213,7 @@ mod tests {
     #[test]
     fn items_are_published_in_order() {
         let (service, _) = faked();
-        let values = service.published.values();
+        let values = service.backed.published().values();
         assert_eq!(*values.get("available"), Value::from(true));
         let Value::Array(items) = values.get("items") else { panic!("items") };
         assert_eq!(*items[1].get("id"), Value::from("b/x"));

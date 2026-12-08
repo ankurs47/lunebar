@@ -7,16 +7,15 @@ use std::rc::Rc;
 
 use super::{Backend, Item, MenuEntry, MenuOutcome, Outcome, Request, Snapshot};
 use crate::engine::Value;
+use crate::source::{FakeSource, Source};
 
 #[derive(Default)]
 pub struct Fake {
-    snapshot: RefCell<Snapshot>,
+    source: FakeSource<Snapshot, (), Request>,
     /// Each item's menu, by item id.
     menus: RefCell<HashMap<String, Vec<MenuEntry>>>,
     /// Items without a primary action.
     inert: RefCell<Vec<String>>,
-    requests: RefCell<Vec<Request>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl Fake {
@@ -32,31 +31,32 @@ impl Fake {
             Value::Object(menus) => menus.iter().map(|(id, m)| (id.clone(), entries(m))).collect(),
             _ => HashMap::new(),
         };
-        *self.snapshot.borrow_mut() = Snapshot {
+        self.source.set(Snapshot {
             available: v.get("available").as_bool().unwrap_or(true),
             items: items.iter().map(item_of).collect(),
-        };
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
+        });
     }
 
     /// The requests sent since the last call, oldest first.
     pub fn take_requests(&self) -> Vec<Request> {
-        self.requests.take()
+        self.source.take_requests()
+    }
+}
+
+impl Source for Fake {
+    type Snapshot = Snapshot;
+    type Follow = ();
+
+    fn listen(&self, on_change: Rc<dyn Fn()>) {
+        self.source.listen(on_change);
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        self.source.snapshot()
     }
 }
 
 impl Backend for Fake {
-    fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
-    }
-
     fn send(&self, request: Request) -> Outcome {
         let result = match &request {
             Request::Activate(id) if self.inert.borrow().contains(id) => {
@@ -64,7 +64,7 @@ impl Backend for Fake {
             }
             _ => Ok(()),
         };
-        self.requests.borrow_mut().push(request);
+        self.source.record(request);
         Box::pin(std::future::ready(result))
     }
 

@@ -23,6 +23,7 @@ use libpulse_glib_binding::Mainloop;
 
 use super::tables::Tables;
 use super::{Backend, Follow, Request, Snapshot, Target};
+use crate::source::{Notifier, Source};
 use requests::Waiting;
 
 const RETRY: Duration = Duration::from_secs(2);
@@ -63,7 +64,7 @@ pub struct Pulse {
     follow: Cell<Follow>,
     tables: RefCell<Tables>,
     volumes: RefCell<HashMap<Target, ChannelVolumes>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     waiting: Waiting,
     retry: RefCell<Option<glib::SourceId>>,
     weak: Weak<Pulse>,
@@ -81,7 +82,7 @@ impl Pulse {
             follow: Cell::default(),
             tables: RefCell::default(),
             volumes: RefCell::default(),
-            on_change: RefCell::default(),
+            notifier: Notifier::default(),
             waiting: Waiting::default(),
             retry: RefCell::default(),
             weak: weak.clone(),
@@ -198,7 +199,7 @@ impl Pulse {
         self.available.set(false);
         *self.tables.borrow_mut() = Tables::default();
         self.volumes.borrow_mut().clear();
-        self.changed();
+        self.notifier.notify();
         self.retry_later();
     }
 
@@ -224,18 +225,14 @@ impl Pulse {
         let introspect = connection.context.borrow().introspect();
         Some((connection.generation, introspect))
     }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
 }
 
-impl Backend for Pulse {
+impl Source for Pulse {
+    type Snapshot = Snapshot;
+    type Follow = Follow;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: Follow) {
@@ -257,7 +254,9 @@ impl Backend for Pulse {
     fn snapshot(&self) -> Snapshot {
         self.tables.borrow().snapshot(self.available.get())
     }
+}
 
+impl Backend for Pulse {
     fn send(&self, request: Request, done: Done) {
         // Stopped on purpose: a write that waited behind a failed one has nowhere to go.
         if !self.wanted() {

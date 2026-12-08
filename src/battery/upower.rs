@@ -10,8 +10,9 @@ use std::rc::{Rc, Weak};
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
-use super::{Backend, Snapshot, convert};
+use super::{Snapshot, convert};
 use crate::dbus;
+use crate::source::{Notifier, Source};
 
 const NAME: &str = "org.freedesktop.UPower";
 const PATH: &str = "/org/freedesktop/UPower";
@@ -28,7 +29,7 @@ pub struct UPower {
     /// Devices UPower removed since they were last added.
     removed: RefCell<BTreeSet<String>>,
     snapshot: RefCell<Snapshot>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     weak: Weak<UPower>,
 }
 
@@ -42,7 +43,7 @@ impl UPower {
             owner_epoch: Cell::default(),
             removed: RefCell::default(),
             snapshot: RefCell::default(),
-            on_change: RefCell::default(),
+            notifier: Notifier::default(),
             weak: weak.clone(),
         })
     }
@@ -201,10 +202,7 @@ impl UPower {
         };
         // Published values are compared NaN-aware there, so an unchanged snapshot sends nothing.
         self.snapshot.replace(snapshot);
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
+        self.notifier.notify();
     }
 }
 
@@ -212,9 +210,12 @@ fn device_of(id: &str, proxy: &gio::DBusProxy) -> Option<super::Device> {
     convert::device(id, |name| dbus::cached(proxy, name))
 }
 
-impl Backend for UPower {
+impl Source for UPower {
+    type Snapshot = Snapshot;
+    type Follow = bool;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: bool) {

@@ -56,7 +56,7 @@ impl NetworkManager {
             self.waits.connected();
         }
         self.waits.check(&model);
-        self.changed();
+        self.notifier.notify();
     }
 
     // The model's snapshot, keeping the rates and, while the networks feed is stopped (which

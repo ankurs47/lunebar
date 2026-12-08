@@ -38,7 +38,7 @@ impl Pulse {
             tables.default_sink = info.default_sink_name.as_deref().map(str::to_owned);
             tables.default_source = info.default_source_name.as_deref().map(str::to_owned);
             drop(tables);
-            p.changed();
+            p.notifier.notify();
         });
     }
 
@@ -82,7 +82,7 @@ impl Pulse {
         }
         if operation == Some(Operation::Removed) {
             self.remove(facility, index);
-            return self.changed();
+            return self.notifier.notify();
         }
         self.fetch_one(facility, index);
     }
@@ -93,7 +93,7 @@ impl Pulse {
         let put = move |entry| {
             if let Some(p) = weak.upgrade().filter(|p| p.is_current(generation)) {
                 p.put(index, entry);
-                p.changed();
+                p.notifier.notify();
             }
         };
         match facility {
@@ -139,7 +139,7 @@ impl Pulse {
         for (index, entry) in entries {
             self.put(index, entry);
         }
-        self.changed();
+        self.notifier.notify();
     }
 
     fn put(&self, index: u32, entry: Entry) {

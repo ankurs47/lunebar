@@ -1,6 +1,6 @@
 // Host functions for JS tests only (`lunebar --test`): files in a temp folder, a Unix socket
 // server to test clients against and a fake compositor. Never installed for a config.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
@@ -86,100 +86,8 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(Value::Null)
     });
     // compositor_commands(): the commands run since the last call, as Rust debug text.
-    host.add("compositor_commands", move |_| {
-        Ok(Value::Array(fake.take_commands().iter().map(|c| format!("{c:?}").into()).collect()))
-    });
-    // fake_audio(snapshot): the audio server as if it sent this (audio::fake::snapshot_of); the
-    // first call puts the fake in place of libpulse.
-    let audio = Rc::new(AudioFake::default());
-    let faked = audio.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_audio", move |b, args| {
-        faked.set(snapshot_of(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.audio().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    // audio_requests(): the requests sent since the last call, as Rust debug text; and what the
-    // backend follows, `{ devices, streams }`.
-    let requests = audio.clone();
-    host.add("audio_requests", move |_| {
-        Ok(Value::Array(requests.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
-    });
-    host.add("audio_following", move |_| {
-        let f = audio.following();
-        Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
-    });
-    // fake_battery({ on_battery, display, devices }) and fake_power({ logind, profile, profiles,
-    // degraded }): UPower and the power daemons as if they sent these; the first call of each puts
-    // its fake in place of D-Bus.
-    let battery = Rc::new(BatteryFake::default());
-    let faked = battery.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_battery", move |b, args| {
-        faked.set(battery_snapshot(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.battery().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    host.add("battery_following", move |_| Ok(battery.following().into()));
-    let power = Rc::new(PowerFake::default());
-    let faked = power.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_power", move |b, args| {
-        faked.set(power_snapshot(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.power().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    // power_requests(): the profiles asked for since the last call.
-    host.add("power_requests", move |_| {
-        Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
-    });
-    // fake_network(snapshot): NetworkManager as if it sent this (network::fake::snapshot_of); the
-    // first call puts the fake in place of D-Bus. network_requests(): the requests since the last
-    // call, as Rust debug text; network_following(): `{ state, networks, rates }`.
-    let network = Rc::new(NetworkFake::default());
-    let faked = network.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_network", move |b, args| {
-        faked.set(network_snapshot(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.network().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    let requests = network.clone();
-    host.add("network_requests", move |_| {
-        Ok(Value::Array(requests.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
-    });
-    host.add("network_following", move |_| {
-        let f = network.following();
-        Ok(Value::object([
-            ("state", f.state.into()),
-            ("networks", f.networks.into()),
-            ("rates", f.rates.into()),
-        ]))
-    });
-    // fake_tray({ available, items, menus }): the apps as if they sent these (tray::fake); the
-    // first call puts the fake in place of D-Bus. tray_requests(): the requests since the last
-    // call, as Rust debug text.
-    let tray = Rc::new(TrayFake::default());
-    let faked = tray.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_tray", move |b, args| {
-        faked.set(args.get(0));
-        if !installed.replace(true) {
-            b.options.services.use_tray(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    host.add("tray_requests", move |_| {
-        Ok(Value::Array(tray.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
-    });
+    host.add("compositor_commands", move |_| Ok(debug_texts(&fake.take_commands())));
+    register_service_fakes(host, weak);
     // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
     // Not a toplevel: headless Sway never configures a popup on one, and GTK waits for that.
@@ -216,6 +124,102 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         with_server(b, args.u32(0)?, |s| s.send(&text))
     });
     add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
+}
+
+// fake_<service>(snapshot): the daemon as if it sent this (each domain's fake::snapshot_of; tray's
+// fake takes it whole); the first call puts the fake in place of the real backend.
+// <service>_requests(): the requests since the last call, as Rust debug text (power's: the
+// profiles). <service>_following(): what the backend follows.
+fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
+    let audio = Rc::new(AudioFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_audio",
+        &audio,
+        |f, v| f.set(snapshot_of(v)),
+        |b, f| b.options.services.audio().use_backend(f),
+    );
+    let requests = audio.clone();
+    host.add("audio_requests", move |_| Ok(debug_texts(&requests.take_requests())));
+    host.add("audio_following", move |_| {
+        let f = audio.following();
+        Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
+    });
+    let battery = Rc::new(BatteryFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_battery",
+        &battery,
+        |f, v| f.set(battery_snapshot(v)),
+        |b, f| b.options.services.battery().use_backend(f),
+    );
+    host.add("battery_following", move |_| Ok(battery.following().into()));
+    let power = Rc::new(PowerFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_power",
+        &power,
+        |f, v| f.set(power_snapshot(v)),
+        |b, f| b.options.services.power().use_backend(f),
+    );
+    host.add("power_requests", move |_| {
+        Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
+    });
+    register_network_fake(host, weak);
+    let tray = Rc::new(TrayFake::default());
+    add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
+    host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
+}
+
+fn register_network_fake(host: &Host, weak: &Weak<Bridge>) {
+    let network = Rc::new(NetworkFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_network",
+        &network,
+        |f, v| f.set(network_snapshot(v)),
+        |b, f| b.options.services.network().use_backend(f),
+    );
+    let requests = network.clone();
+    host.add("network_requests", move |_| Ok(debug_texts(&requests.take_requests())));
+    host.add("network_following", move |_| {
+        let f = network.following();
+        Ok(Value::object([
+            ("state", f.state.into()),
+            ("networks", f.networks.into()),
+            ("rates", f.rates.into()),
+        ]))
+    });
+}
+
+// `name(state)` hands `state` to `fake` through `set`; the first call puts `fake` in place with
+// `install`.
+fn add_fake<F: 'static>(
+    host: &Host,
+    weak: &Weak<Bridge>,
+    name: &'static str,
+    fake: &Rc<F>,
+    set: impl Fn(&F, &Value) + 'static,
+    install: impl Fn(&Bridge, Rc<F>) + 'static,
+) {
+    let fake = fake.clone();
+    let installed = Cell::new(false);
+    add(host, weak, name, move |b, args| {
+        set(&fake, args.get(0));
+        if !installed.replace(true) {
+            install(b, fake.clone());
+        }
+        Ok(Value::Null)
+    });
+}
+
+// Each item as Rust debug text.
+fn debug_texts(items: &[impl std::fmt::Debug]) -> Value {
+    Value::Array(items.iter().map(|i| format!("{i:?}").into()).collect())
 }
 
 // http_server(): the URL of a local server, started on first use; http_route(path, { status,

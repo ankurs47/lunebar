@@ -12,6 +12,7 @@ use gtk::{gio, glib};
 
 use super::{Backend, Snapshot, profiles};
 use crate::dbus;
+use crate::source::{Notifier, Source};
 
 const LOGIND: &str = "org.freedesktop.login1";
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -25,7 +26,7 @@ pub struct Daemons {
     proxy: RefCell<Option<gio::DBusProxy>>,
     snapshot: RefCell<Snapshot>,
     waiting: RefCell<Option<(String, Done, glib::SourceId)>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     weak: Weak<Daemons>,
 }
 
@@ -37,7 +38,7 @@ impl Daemons {
             proxy: RefCell::default(),
             snapshot: RefCell::default(),
             waiting: RefCell::default(),
-            on_change: RefCell::default(),
+            notifier: Notifier::default(),
             weak: weak.clone(),
         });
         daemons.watch_logind();
@@ -49,7 +50,7 @@ impl Daemons {
             move || {
                 if let Some(d) = weak.upgrade() {
                     d.snapshot.borrow_mut().logind = owned;
-                    d.changed();
+                    d.notifier.notify();
                 }
             }
         };
@@ -115,14 +116,7 @@ impl Daemons {
             let mut s = self.snapshot.borrow_mut();
             (s.profile, s.profiles, s.degraded) = (profile, profiles, degraded);
         }
-        self.changed();
-    }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
+        self.notifier.notify();
     }
 
     fn send(&self, profile: &str, done: Done) {
@@ -169,9 +163,12 @@ impl Daemons {
     }
 }
 
-impl Backend for Daemons {
+impl Source for Daemons {
+    type Snapshot = Snapshot;
+    type Follow = bool;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: bool) {
@@ -185,7 +182,9 @@ impl Backend for Daemons {
     fn snapshot(&self) -> Snapshot {
         self.snapshot.borrow().clone()
     }
+}
 
+impl Backend for Daemons {
     fn set_profile(&self, profile: &str, done: Done) {
         let connecting = self.following() && self.proxy.borrow().is_none();
         if connecting { self.wait(profile, done) } else { self.send(profile, done) }

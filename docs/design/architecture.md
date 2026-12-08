@@ -123,7 +123,8 @@ src/
   engine/       JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
   bridge/       One runtime: handle table, deliveries, host functions behind bar.* and w.*
   host/         Work behind them, testable without a runtime: pool, pick, files, streams, processes
-  services/     Service core, Feeds, Setter; one module per service
+  services/     Service core, Backed, Feeds, Setter; one module per service
+  source.rs     Source, what every service backend is
   audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
   dbus.rs       gio proxies: never auto-start, follow the name owner, 5 s call timeout
   compositor/   The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
@@ -236,6 +237,10 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,
   `remove` by `id`, new `order`) then changed values. The core diffs against what it last
   published (NaN equals NaN). JS applies lists first, in one reactive batch.
+- **Backends** are a `Source` (`listen`, `follow`, `snapshot`) that each domain's `Backend`
+  extends with its requests. `Backed` holds one: it follows the service's feeds on it, republishes
+  each snapshot, and stops the old one when a test swaps in a fake. The fakes are a `FakeSource`
+  (compiled always, for `lunebar --test`) plus how each request changes the snapshot.
 - `hold(intent)` returns a `Hold` released on drop.
 - A `Setter` coalesces writes: one in flight, newest waiting, equal values dropped.
 - Options come from `services.<name>` when the config loads; unknown keys fail the config.

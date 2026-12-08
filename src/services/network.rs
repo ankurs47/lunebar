@@ -3,9 +3,9 @@
 // `available` comes from a watch on NetworkManager's name, so it belongs to no feed. The Wi-Fi radio
 // is a writable field; scanning, joining and (de)activating are async methods whose Promise
 // settles when NetworkManager has done it.
-use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::{Done, Setter};
@@ -41,60 +41,21 @@ static TABLE: Table = Table {
 };
 
 pub struct NetworkService {
-    backend: RefCell<Rc<dyn Backend>>,
-    published: Rc<Published>,
-    feeds: Rc<Feeds>,
+    backed: Rc<Backed<dyn Backend>>,
     setter: Rc<Setter<()>>,
 }
 
 impl NetworkService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let service = Rc::new_cyclic(|weak: &Weak<Self>| Self {
-            published: Published::new(&TABLE, values(&Snapshot::default())),
-            feeds: Feeds::new(TABLE.feeds()),
+        Rc::new_cyclic(|weak: &Weak<Self>| Self {
+            backed: Backed::new(&TABLE, backend, follow, values),
             setter: Setter::new(sender(weak.clone())),
-            backend: RefCell::new(backend.clone()),
-        });
-        let weak = Rc::downgrade(&service);
-        service.feeds.listen(move |_, _| {
-            if let Some(s) = weak.upgrade() {
-                s.follow();
-            }
-        });
-        service.use_backend(backend);
-        service
+        })
     }
 
     /// Swaps the backend: tests fake NetworkManager with it.
-    pub fn use_backend(self: &Rc<Self>, backend: Rc<dyn Backend>) {
-        let weak = Rc::downgrade(self);
-        backend.listen(Rc::new(move || {
-            if let Some(s) = weak.upgrade() {
-                s.republish();
-            }
-        }));
-        let old = self.backend.replace(backend);
-        old.follow(Follow::default());
-        self.follow();
-        self.republish();
-    }
-
-    fn backend(&self) -> Rc<dyn Backend> {
-        self.backend.borrow().clone()
-    }
-
-    fn follow(&self) {
-        let running = |feed| self.feeds.running(feed);
-        let follow = Follow {
-            state: running("state"),
-            networks: running("networks"),
-            rates: running("rates"),
-        };
-        self.backend().follow(follow);
-    }
-
-    fn republish(&self) {
-        self.published.publish(values(&self.backend().snapshot()));
+    pub fn use_backend(&self, backend: Rc<dyn Backend>) {
+        self.backed.use_backend(backend);
     }
 
     // The request an async method makes, and the feed whose confirmation it needs.
@@ -121,7 +82,7 @@ impl NetworkService {
 
 impl Service for NetworkService {
     fn published(&self) -> &Rc<Published> {
-        &self.published
+        self.backed.published()
     }
 
     fn call(&self, method: &str, _: &[Value]) -> Result<Value, HostError> {
@@ -135,8 +96,8 @@ impl Service for NetworkService {
         };
         // Held for the call's whole life (a join waits up to a minute), then the feed lingers as
         // after any reader; a cancelled call drops it with the future.
-        let lease = self.feeds.acquire(feed);
-        let outcome = self.backend().send(request);
+        let lease = self.backed.feeds().acquire(feed);
+        let outcome = self.backed.backend().send(request);
         let action = action(method);
         Box::pin(async move {
             let result = outcome.await;
@@ -146,7 +107,7 @@ impl Service for NetworkService {
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
-        Some(&self.feeds)
+        Some(self.backed.feeds())
     }
 
     fn write(
@@ -162,11 +123,16 @@ impl Service for NetworkService {
         let on = value
             .as_bool()
             .ok_or_else(|| HostError::invalid("network: wifi_enabled: true or false"))?;
-        self.feeds.touch("state");
-        let current = self.backend().snapshot().wifi_enabled;
+        self.backed.feeds().touch("state");
+        let current = self.backed.backend().snapshot().wifi_enabled;
         self.setter.write((), on.into(), &current.into());
         Ok(())
     }
+}
+
+fn follow(feeds: &Feeds) -> Follow {
+    let running = |feed| feeds.running(feed);
+    Follow { state: running("state"), networks: running("networks"), rates: running("rates") }
 }
 
 // What an error names the method as: `join` rather than `join_network`.
@@ -183,7 +149,8 @@ fn action(method: &str) -> &'static str {
 fn sender(weak: Weak<NetworkService>) -> impl Fn(&(), &Value, Done) {
     move |_, value, done| {
         let Some(service) = weak.upgrade() else { return done() };
-        let outcome = service.backend().send(Request::SetWifi(value.as_bool().unwrap_or(true)));
+        let outcome =
+            service.backed.backend().send(Request::SetWifi(value.as_bool().unwrap_or(true)));
         gtk::glib::spawn_future_local(async move {
             if let Err(e) = outcome.await {
                 log::warn!(target: "network", "can't switch Wi-Fi: {e}");
@@ -295,7 +262,7 @@ mod tests {
         let fake = Rc::new(Fake::default());
         fake.set(snapshot());
         let service = NetworkService::new(fake.clone());
-        service.feeds.set_linger(std::time::Duration::ZERO);
+        service.backed.feeds().set_linger(std::time::Duration::ZERO);
         (service, fake)
     }
 
@@ -303,8 +270,8 @@ mod tests {
     fn the_backend_follows_each_feed() {
         let (service, fake) = faked();
         assert_eq!(fake.following(), Follow::default());
-        let state = service.feeds.acquire("state");
-        let rates = service.feeds.acquire("rates");
+        let state = service.backed.feeds().acquire("state");
+        let rates = service.backed.feeds().acquire("rates");
         assert_eq!(fake.following(), Follow { state: true, networks: false, rates: true });
         drop((state, rates));
         assert_eq!(fake.following(), Follow::default());
@@ -313,7 +280,7 @@ mod tests {
     #[test]
     fn the_primary_link_and_networks_are_published_by_id() {
         let (service, _) = faked();
-        let values = service.published.values();
+        let values = service.backed.published().values();
         assert_eq!(*values.get("primary"), Value::from("/AC/1"));
         let Value::Array(networks) = values.get("networks") else { panic!("networks") };
         assert_eq!(*networks[0].get("id"), Value::from("Home"));

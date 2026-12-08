@@ -10,6 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::Sni;
+use crate::source::Source;
 use crate::testing::{PrivateBus, connect, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
 

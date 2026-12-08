@@ -1,60 +1,15 @@
 // An audio backend for tests and `lunebar --test`: the test sets the snapshot and reads back what
 // was followed and sent. Requests are applied to the snapshot, as a server would confirm them.
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
-
 use super::{Backend, Device, Follow, Plugged, Port, Request, Snapshot, Stream, Target};
 use crate::engine::Value;
+use crate::source::FakeSource;
 
-#[derive(Default)]
-pub struct Fake {
-    snapshot: RefCell<Snapshot>,
-    follow: Cell<Follow>,
-    requests: RefCell<Vec<Request>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
-}
-
-impl Fake {
-    /// Replaces the snapshot, as if the server sent it.
-    pub fn set(&self, snapshot: Snapshot) {
-        *self.snapshot.borrow_mut() = snapshot;
-        self.changed();
-    }
-
-    pub fn following(&self) -> Follow {
-        self.follow.get()
-    }
-
-    /// The requests sent since the last call, oldest first.
-    pub fn take_requests(&self) -> Vec<Request> {
-        self.requests.take()
-    }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
-}
+pub type Fake = FakeSource<Snapshot, Follow, Request>;
 
 impl Backend for Fake {
-    fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
-    }
-
-    fn follow(&self, follow: Follow) {
-        self.follow.set(follow);
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
-    }
-
     fn send(&self, request: Request, done: Box<dyn FnOnce(bool)>) {
-        self.requests.borrow_mut().push(request.clone());
-        apply(&mut self.snapshot.borrow_mut(), request);
-        self.changed();
+        self.record(request.clone());
+        self.update(|s| apply(s, request));
         done(true);
     }
 }

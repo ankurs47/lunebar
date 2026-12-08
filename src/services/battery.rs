@@ -1,10 +1,10 @@
 // `svc.battery` (services.md): the laptop's battery from UPower's display device, and every device
 // with a battery as a list. One feed, `battery`, keeps the backend following UPower; `available`
 // needs the display device's properties, so it belongs to the feed too.
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::Service;
+use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::table::{Field, Kind, Table};
@@ -30,58 +30,24 @@ static TABLE: Table = Table {
 };
 
 pub struct BatteryService {
-    backend: RefCell<Rc<dyn Backend>>,
-    published: Rc<Published>,
-    feeds: Rc<Feeds>,
+    backed: Rc<Backed<dyn Backend>>,
 }
 
 impl BatteryService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let service = Rc::new(Self {
-            published: Published::new(&TABLE, values(&Snapshot::default())),
-            feeds: Feeds::new(TABLE.feeds()),
-            backend: RefCell::new(backend.clone()),
-        });
-        let weak = Rc::downgrade(&service);
-        service.feeds.listen(move |_, _| {
-            if let Some(s) = weak.upgrade() {
-                s.follow();
-            }
-        });
-        service.use_backend(backend);
-        service
+        let backed = Backed::new(&TABLE, backend, |feeds| feeds.running("battery"), values);
+        Rc::new(Self { backed })
     }
 
     /// Swaps the backend: tests fake UPower with it.
-    pub fn use_backend(self: &Rc<Self>, backend: Rc<dyn Backend>) {
-        let weak = Rc::downgrade(self);
-        backend.listen(Rc::new(move || {
-            if let Some(s) = weak.upgrade() {
-                s.republish();
-            }
-        }));
-        let old = self.backend.replace(backend);
-        old.follow(false);
-        self.follow();
-        self.republish();
-    }
-
-    fn backend(&self) -> Rc<dyn Backend> {
-        self.backend.borrow().clone()
-    }
-
-    fn follow(&self) {
-        self.backend().follow(self.feeds.running("battery"));
-    }
-
-    fn republish(&self) {
-        self.published.publish(values(&self.backend().snapshot()));
+    pub fn use_backend(&self, backend: Rc<dyn Backend>) {
+        self.backed.use_backend(backend);
     }
 }
 
 impl Service for BatteryService {
     fn published(&self) -> &Rc<Published> {
-        &self.published
+        self.backed.published()
     }
 
     fn call(&self, method: &str, _: &[Value]) -> Result<Value, HostError> {
@@ -89,7 +55,7 @@ impl Service for BatteryService {
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
-        Some(&self.feeds)
+        Some(self.backed.feeds())
     }
 }
 
@@ -177,7 +143,7 @@ mod tests {
         let fake = Rc::new(Fake::default());
         fake.set(snapshot());
         let service = BatteryService::new(fake.clone());
-        service.feeds.set_linger(std::time::Duration::ZERO);
+        service.backed.feeds().set_linger(std::time::Duration::ZERO);
         (service, fake)
     }
 
@@ -189,7 +155,7 @@ mod tests {
     #[test]
     fn the_display_device_is_the_battery_and_devices_are_ordered_by_kind() {
         let (service, _) = faked();
-        let values = service.published.values();
+        let values = service.backed.published().values();
         assert_eq!(*values.get("available"), Value::from(true));
         assert_eq!(*values.get("state"), Value::from("discharging"));
         assert_eq!(*values.get("on_battery"), Value::from(true));
@@ -202,21 +168,21 @@ mod tests {
         let (service, fake) = faked();
         let ups = Device { kind: "ups", ..snapshot().display.expect("a display") };
         fake.set(Snapshot { display: Some(ups), ..snapshot() });
-        let values = service.published.values();
+        let values = service.backed.published().values();
         assert_eq!(*values.get("available"), Value::from(false));
         assert_eq!(*values.get("state"), Value::Null);
         assert_eq!(*values.get("on_battery"), Value::from(false));
         assert!(values.get("percent").as_f64().is_some_and(f64::is_nan));
         assert_eq!(ids(&values).len(), 3);
         fake.set(Snapshot::default());
-        assert!(ids(&service.published.values()).is_empty(), "UPower gone");
+        assert!(ids(&service.backed.published().values()).is_empty(), "UPower gone");
     }
 
     #[test]
     fn the_backend_follows_the_feed() {
         let (service, fake) = faked();
         assert!(!fake.following());
-        let lease = service.feeds.acquire("battery");
+        let lease = service.backed.feeds().acquire("battery");
         assert!(fake.following());
         drop(lease);
         assert!(!fake.following());

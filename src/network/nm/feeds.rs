@@ -93,5 +93,5 @@ fn set_rates(nm: &NetworkManager, rates: Option<(f64, f64)>) {
         }
         (s.rx_rate, s.tx_rate) = (rx, tx);
     }
-    nm.changed();
+    nm.notifier.notify();
 }

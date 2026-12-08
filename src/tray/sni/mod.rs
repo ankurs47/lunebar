@@ -18,6 +18,7 @@ use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
 use super::{Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
+use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
 
@@ -33,7 +34,7 @@ pub struct Sni {
     registered: Cell<bool>,
     /// Bumped with each watcher owner, so a reply for an earlier one is dropped.
     epoch: Cell<u64>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     weak: Weak<Sni>,
 }
 
@@ -79,7 +80,7 @@ impl Sni {
             items: RefCell::default(),
             registered: Cell::new(false),
             epoch: Cell::new(0),
-            on_change: RefCell::default(),
+            notifier: Notifier::default(),
             weak: weak.clone(),
         })
     }
@@ -147,7 +148,7 @@ impl Sni {
                     sni.epoch.set(sni.epoch.get() + 1);
                     sni.registered.set(false);
                     sni.items.borrow_mut().clear();
-                    sni.changed();
+                    sni.notifier.notify();
                 }
             },
         );
@@ -187,7 +188,7 @@ impl Sni {
             for id in ids.and_then(|v| v.get::<Vec<String>>()).unwrap_or_default() {
                 sni.add(&id);
             }
-            sni.changed();
+            sni.notifier.notify();
         });
     }
 
@@ -208,7 +209,7 @@ impl Sni {
         let before = self.items.borrow().len();
         self.items.borrow_mut().retain(|p| p.id != id);
         if self.items.borrow().len() != before {
-            self.changed();
+            self.notifier.notify();
         }
     }
 
@@ -217,7 +218,7 @@ impl Sni {
         Hooks {
             changed: Rc::new(move || {
                 if let Some(sni) = changed.upgrade() {
-                    sni.changed();
+                    sni.notifier.notify();
                 }
             }),
             gone: Rc::new(move |id| {
@@ -239,13 +240,6 @@ impl Sni {
     fn proxy(&self, id: &str) -> Option<Rc<ItemProxy>> {
         self.items.borrow().iter().find(|p| p.id == id).cloned()
     }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
 }
 
 /// The items read so far, each app once: an item at the same owner and path as an earlier one is
@@ -266,15 +260,20 @@ fn listed(items: &[Rc<ItemProxy>]) -> Vec<Item> {
     listed
 }
 
-impl Backend for Sni {
+impl Source for Sni {
+    type Snapshot = Snapshot;
+    type Follow = ();
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn snapshot(&self) -> Snapshot {
         Snapshot { available: self.registered.get(), items: listed(&self.items.borrow()) }
     }
+}
 
+impl Backend for Sni {
     fn send(&self, request: Request) -> Outcome {
         let id = match &request {
             Request::Activate(id) | Request::SecondaryActivate(id) => id,

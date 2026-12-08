@@ -4,6 +4,7 @@
 // demand has feeds, leased by the JS wrapper while their fields are read; the compositor is
 // always on.
 mod audio;
+mod backed;
 mod battery;
 mod compositor;
 pub mod feeds;

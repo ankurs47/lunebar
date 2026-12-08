@@ -22,6 +22,7 @@ use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
 use crate::dbus;
+use crate::source::{Notifier, Source};
 use kinds::Kinds;
 use waits::Waits;
 
@@ -49,7 +50,7 @@ pub struct NetworkManager {
     first_scan: Cell<bool>,
     rates_timer: RefCell<Option<glib::SourceId>>,
     waits: Waits,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     weak: Weak<NetworkManager>,
 }
 
@@ -73,7 +74,7 @@ impl NetworkManager {
                 first_scan: Cell::default(),
                 rates_timer: RefCell::default(),
                 waits: Waits::default(),
-                on_change: RefCell::default(),
+                notifier: Notifier::default(),
                 weak: weak.clone(),
             }
         });
@@ -87,7 +88,7 @@ impl NetworkManager {
             move || {
                 if let Some(nm) = weak.upgrade() {
                     nm.snapshot.borrow_mut().available = owned;
-                    nm.changed();
+                    nm.notifier.notify();
                 }
             }
         };
@@ -137,13 +138,6 @@ impl NetworkManager {
         self.rates.borrow_mut().reset();
         self.waits.fail_all("stopped following NetworkManager");
     }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
 }
 
 fn refresher(weak: Weak<NetworkManager>) -> impl Fn() + 'static {
@@ -168,9 +162,12 @@ fn profile_hook(weak: Weak<NetworkManager>) -> impl Fn(&str, &gio::DBusProxy) + 
     }
 }
 
-impl Backend for NetworkManager {
+impl Source for NetworkManager {
+    type Snapshot = Snapshot;
+    type Follow = Follow;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: Follow) {
@@ -197,7 +194,9 @@ impl Backend for NetworkManager {
     fn snapshot(&self) -> Snapshot {
         self.snapshot.borrow().clone()
     }
+}
 
+impl Backend for NetworkManager {
     fn send(&self, request: Request) -> Outcome {
         requests::send(self.weak.clone(), request)
     }

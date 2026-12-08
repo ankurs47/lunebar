@@ -6,11 +6,11 @@ pub mod fake;
 mod nm;
 mod rates;
 
-use std::rc::Rc;
-
 use futures_util::future::LocalBoxFuture;
 
 pub use nm::NetworkManager;
+
+use crate::source::Source;
 
 /// An active connection.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,14 +133,7 @@ pub enum Request {
 /// How a request ended: `Err` carries a reason a person can read.
 pub type Outcome = LocalBoxFuture<'static, Result<(), String>>;
 
-pub trait Backend {
-    /// Called after each change to the snapshot.
-    fn listen(&self, on_change: Rc<dyn Fn()>);
-
-    /// Connects and follows what `follow` says; disconnects when it says nothing.
-    fn follow(&self, follow: Follow);
-
-    fn snapshot(&self) -> Snapshot;
-
+/// Connects and follows what its `Follow` says; disconnects when it says nothing.
+pub trait Backend: Source<Snapshot = Snapshot, Follow = Follow> {
     fn send(&self, request: Request) -> Outcome;
 }

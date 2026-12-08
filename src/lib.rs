@@ -14,6 +14,7 @@ pub mod log;
 pub mod network;
 pub mod power;
 pub mod services;
+pub mod source;
 #[cfg(test)]
 pub mod testing;
 pub mod tray;

@@ -1,46 +1,10 @@
 // A battery backend for tests and `lunebar --test`: the test sets the snapshot and reads back
 // whether it's followed.
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
-
-use super::{Backend, Device, Snapshot};
+use super::{Device, Snapshot};
 use crate::engine::Value;
+use crate::source::FakeSource;
 
-#[derive(Default)]
-pub struct Fake {
-    snapshot: RefCell<Snapshot>,
-    follow: Cell<bool>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
-}
-
-impl Fake {
-    /// Replaces the snapshot, as if UPower sent it.
-    pub fn set(&self, snapshot: Snapshot) {
-        *self.snapshot.borrow_mut() = snapshot;
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
-
-    pub fn following(&self) -> bool {
-        self.follow.get()
-    }
-}
-
-impl Backend for Fake {
-    fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
-    }
-
-    fn follow(&self, follow: bool) {
-        self.follow.set(follow);
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
-    }
-}
+pub type Fake = FakeSource<Snapshot, bool>;
 
 /// A snapshot from a test's plain object: `{ on_battery, display, devices }`, devices with the
 /// field names of `Device` (`display: null` for UPower not running).
