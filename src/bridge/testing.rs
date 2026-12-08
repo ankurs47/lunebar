@@ -67,12 +67,13 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     let faked = fake.clone();
     add(host, weak, "fake_compositor", move |b, args| {
         let state = args.get(0);
-        let caps = names(state.get("caps"))
+        let caps = state
+            .strings("caps")
             .iter()
             .map(|n| Cap::from_name(n).ok_or_else(|| HostError::invalid(format!("no cap {n}"))))
             .collect::<Result<Vec<_>, _>>()?;
-        let workspaces = list(state.get("workspaces")).iter().map(workspace).collect();
-        let windows = list(state.get("windows")).iter().map(window).collect();
+        let workspaces = state.get("workspaces").items().iter().map(workspace).collect();
+        let windows = state.get("windows").items().iter().map(window).collect();
         b.options.services.compositor().fake(faked.clone(), Caps::of(&caps), workspaces, windows);
         Ok(Value::Null)
     });
@@ -92,7 +93,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     // fake_apps([{ id, name, icon, wm_class, actions: [{ id, name }] }]): the installed apps.
     add(host, weak, "fake_apps", |b, args| {
-        b.options.services.apps().fake(list(args.get(0)).iter().map(app).collect());
+        b.options.services.apps().fake(args.get(0).items().iter().map(app).collect());
         Ok(Value::Null)
     });
     // icon_shown(image): what a GtkImage shows, as `{ kind, value }`, for icon tests.
@@ -231,12 +232,9 @@ fn register_http_server(host: &Host) {
     host.add("http_server", move |_| Ok(started()?.url().into()));
     host.add("http_route", move |args| {
         let route = args.get(1);
-        let headers = match route.get("headers") {
-            Value::Object(fields) => fields.iter().filter_map(header_pair).collect(),
-            _ => Vec::new(),
-        };
+        let headers = route.get("headers").string_pairs().unwrap_or_default();
         let status = route.get("status").as_i64().and_then(|s| u32::try_from(s).ok());
-        let body = string(route, "body").unwrap_or_default();
+        let body = route.string("body").unwrap_or_default();
         for_routes()?
             .route(&args.string(0)?, Route { status: status.unwrap_or(200), headers, body });
         Ok(Value::Null)
@@ -297,10 +295,6 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
-fn header_pair((name, value): &(String, Value)) -> Option<(String, String)> {
-    Some((name.clone(), value.as_str()?.to_owned()))
-}
-
 fn hit(hit: &Hit) -> Value {
     let headers = hit.headers.iter().map(|(n, v)| (n.clone(), Value::from(v.as_str())));
     Value::object([
@@ -312,31 +306,16 @@ fn hit(hit: &Hit) -> Value {
     ])
 }
 
-fn list(v: &Value) -> &[Value] {
-    match v {
-        Value::Array(items) => items,
-        _ => &[],
-    }
-}
-
-fn names(v: &Value) -> Vec<String> {
-    list(v).iter().filter_map(Value::as_str).map(str::to_owned).collect()
-}
-
-fn string(v: &Value, key: &str) -> Option<String> {
-    v.get(key).as_str().map(str::to_owned)
-}
-
 fn flag(v: &Value, key: &str) -> bool {
     v.get(key).as_bool().unwrap_or(false)
 }
 
 fn workspace(v: &Value) -> Workspace {
     Workspace {
-        id: string(v, "id").unwrap_or_default(),
+        id: v.string("id").unwrap_or_default(),
         index: v.get("index").as_i64().and_then(|i| u32::try_from(i).ok()).unwrap_or(1),
-        name: string(v, "name"),
-        output: string(v, "output"),
+        name: v.string("name"),
+        output: v.string("output"),
         active: flag(v, "active"),
         focused: flag(v, "focused"),
         urgent: flag(v, "urgent"),
@@ -345,11 +324,11 @@ fn workspace(v: &Value) -> Workspace {
 
 fn window(v: &Value) -> Window {
     Window {
-        id: string(v, "id").unwrap_or_default(),
-        title: string(v, "title").unwrap_or_default(),
-        app_id: string(v, "app_id").unwrap_or_default(),
-        workspace: string(v, "workspace"),
-        output: string(v, "output"),
+        id: v.string("id").unwrap_or_default(),
+        title: v.string("title").unwrap_or_default(),
+        app_id: v.string("app_id").unwrap_or_default(),
+        workspace: v.string("workspace"),
+        output: v.string("output"),
         focused: flag(v, "focused"),
         urgent: flag(v, "urgent"),
         floating: flag(v, "floating"),
@@ -360,13 +339,13 @@ fn window(v: &Value) -> Window {
 
 fn app(v: &Value) -> AppEntry {
     let action =
-        |a: &Value| (string(a, "id").unwrap_or_default(), string(a, "name").unwrap_or_default());
+        |a: &Value| (a.string("id").unwrap_or_default(), a.string("name").unwrap_or_default());
     AppEntry {
-        id: string(v, "id").unwrap_or_default(),
-        name: string(v, "name").unwrap_or_default(),
-        icon: string(v, "icon"),
-        wm_class: string(v, "wm_class"),
-        actions: list(v.get("actions")).iter().map(action).collect(),
+        id: v.string("id").unwrap_or_default(),
+        name: v.string("name").unwrap_or_default(),
+        icon: v.string("icon"),
+        wm_class: v.string("wm_class"),
+        actions: v.get("actions").items().iter().map(action).collect(),
     }
 }
 

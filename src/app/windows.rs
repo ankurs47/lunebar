@@ -44,12 +44,7 @@ impl Placement {
             Some("overlay") => Layer::Overlay,
             _ => Layer::Top,
         };
-        let classes = match w.get("classes") {
-            Value::Array(items) => {
-                items.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()
-            }
-            _ => Vec::new(),
-        };
+        let classes = w.strings("classes");
         let m = w.get("margin");
         Ok(Self {
             key: text(v.get("key"), "a placement has no key")?,

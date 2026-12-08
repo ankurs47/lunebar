@@ -17,15 +17,10 @@ impl Backend for Fake {
 
 /// A snapshot from a test's plain object: `{ logind, profile, profiles, degraded }`.
 pub fn snapshot_of(v: &Value) -> Snapshot {
-    let string = |key| v.get(key).as_str().map(str::to_owned);
-    let profiles = match v.get("profiles") {
-        Value::Array(items) => items.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
-        _ => Vec::new(),
-    };
     Snapshot {
         logind: v.get("logind").as_bool().unwrap_or(true),
-        profile: string("profile"),
-        profiles,
-        degraded: string("degraded"),
+        profile: v.string("profile"),
+        profiles: v.strings("profiles"),
+        degraded: v.string("degraded"),
     }
 }
