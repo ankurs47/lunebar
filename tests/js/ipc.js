@@ -96,6 +96,37 @@ test('a subscription stopped early frees its handle once', () => {
     owner.dispose();
 });
 
+test('a subscription frees its handle once, however often it is stopped', () => {
+    const free = host.free;
+    let frees = 0;
+    host.free = (/** @type {number} */ handle) => {
+        frees++;
+        free(handle);
+    };
+    try {
+        const owner = new Owner(current_owner());
+        const off = subscribe(
+            owner,
+            (id) => host.ipc_on('twice', id),
+            () => {},
+        );
+        off();
+        off();
+        owner.dispose();
+        const other = new Owner(current_owner());
+        const later = subscribe(
+            other,
+            (id) => host.ipc_on('later', id),
+            () => {},
+        );
+        other.dispose();
+        later();
+        assert_eq(frees, 2);
+    } finally {
+        host.free = free;
+    }
+});
+
 test('a handler goes with its owner', () => {
     assert_eq(host.ipc_names(), [], 'the earlier tests freed theirs');
     assert_eq(host.handle_counts().ipc, undefined);

@@ -74,7 +74,10 @@ export function subscribe(owner, register, fn) {
         forget(id);
         throw e;
     }
+    let open = true;
     const off = () => {
+        if (!open) return;
+        open = false;
         host.free(handle);
         forget(id);
     };
