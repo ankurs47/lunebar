@@ -5,7 +5,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { changing, peek_of, setter, value_of } from 'lunebar:/lunebar/signal.js';
 import { scroll_sign } from 'lunebar:/lunebar/widgets/common.js';
 import { derive, effect, fields, format, levels, state } from 'lunebar';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, run, settle, test, thrown } from './harness.js';
 
 /** @param {Record<string, () => boolean>} classes */
 const lit = (classes) =>
@@ -118,17 +118,14 @@ test('setter: the handler given, else a writable signal’s set, else a throw', 
     const asked = [];
     setter(s, (v) => asked.push(v), 'w.cycle', 'on_change')(3);
     assert_eq([s.peek(), asked], [2, [3]]);
-    let message = '';
-    try {
+    const { message } = thrown(() =>
         setter(
             derive(() => 1),
             undefined,
             'w.cycle',
             'on_change',
-        );
-    } catch (e) {
-        message = /** @type {Error} */ (e).message;
-    }
+        ),
+    );
     assert_eq(message, 'w.cycle: give on_change, or a writable signal to set');
 });
 

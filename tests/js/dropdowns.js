@@ -4,22 +4,7 @@
 import { Dropdowns } from 'lunebar:/lunebar/dropdowns.js';
 import { auto_align, height_cap } from 'lunebar:/lunebar/widgets/dropdown.js';
 import { dropdown, w } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
-
-/**
- * The error `fn` throws.
- *
- * @param {() => unknown} fn
- * @returns {string}
- */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return /** @type {Error} */ (e).message;
-    }
-    throw new Error('expected a throw');
-}
+import { assert_eq, run, test, thrown } from './harness.js';
 
 /**
  * An anchor as the registry sees it, recording what it's told, registered with `set`.
@@ -85,7 +70,7 @@ test('the output picks among copies, defaulting to the first bar', () => {
     set.open('clock', { output: 'HDMI-A-1' });
     assert_eq([first.is_open, second.is_open], [false, true]);
     assert_eq(
-        thrown(() => set.open('clock', { output: 'eDP-1' })),
+        thrown(() => set.open('clock', { output: 'eDP-1' })).message,
         "no dropdown named 'clock' on output 'eDP-1'; it's on DP-1, HDMI-A-1",
     );
 });
@@ -109,11 +94,11 @@ test('an unknown name lists the known ones', () => {
     anchor(set, 'volume');
     anchor(set, null);
     assert_eq(
-        thrown(() => set.toggle('clok')),
+        thrown(() => set.toggle('clok')).message,
         "no dropdown named 'clok' (did you mean 'clock'?); dropdowns: clock, volume",
     );
     assert_eq(
-        thrown(() => new Dropdowns().open('x')),
+        thrown(() => new Dropdowns().open('x')).message,
         "no dropdown named 'x'; dropdowns: none",
     );
 });
@@ -123,14 +108,17 @@ test('a removed anchor no longer opens by name', () => {
     const a = { name: 'clock', output: 'DP-1', bar: 'main', open() {}, close() {} };
     const remove = set.add(a);
     remove();
-    assert_eq(thrown(() => set.open('clock')).startsWith("no dropdown named 'clock'"), true);
+    assert_eq(
+        thrown(() => set.open('clock')).message.startsWith("no dropdown named 'clock'"),
+        true,
+    );
 });
 
 test('bar.dropdown: current is read-only', () => {
     assert_eq(dropdown.current.get(), null);
     assert_eq('set' in dropdown.current, false);
     assert_eq(
-        thrown(() => dropdown.open('nothing')),
+        thrown(() => dropdown.open('nothing')).message,
         "no dropdown named 'nothing'; dropdowns: none",
     );
 });
@@ -147,15 +135,15 @@ test('w.dropdown: options with defaults, checked at the call', () => {
         button: 'left',
     });
     assert_eq(
-        thrown(() => w.dropdown(content, /** @type {any} */ ({ alin: 'end' }))),
+        thrown(() => w.dropdown(content, /** @type {any} */ ({ alin: 'end' }))).message,
         "w.dropdown: 'alin' is not an option (did you mean 'align'?)",
     );
     assert_eq(
-        thrown(() => w.dropdown(content, /** @type {any} */ ({ button: 'back' }))),
+        thrown(() => w.dropdown(content, /** @type {any} */ ({ button: 'back' }))).message,
         `w.dropdown: 'button': expected one of 'left', 'middle', 'right', got the string "back"`,
     );
     assert_eq(
-        thrown(() => w.dropdown(content, { max_height: 0 })),
+        thrown(() => w.dropdown(content, { max_height: 0 })).message,
         "w.dropdown: 'max_height': expected a number of pixels above 0, or null, got 0",
     );
     assert_eq(w.dropdown(content, { max_height: null }).options.max_height, null);
@@ -168,11 +156,11 @@ test('the dropdown prop takes a widget, a function, w.dropdown or false', () => 
     w.label('x', { dropdown: w.dropdown(w.label('y')) });
     w.label('x', { dropdown: false });
     assert_eq(
-        thrown(() => w.dropdown(/** @type {any} */ ('calendar'))),
+        thrown(() => w.dropdown(/** @type {any} */ ('calendar'))).message,
         'w.dropdown: expected a widget or a function that builds the content, got a string',
     );
     assert_eq(
-        thrown(() => w.label('x', { dropdown: /** @type {any} */ ('calendar') })),
+        thrown(() => w.label('x', { dropdown: /** @type {any} */ ('calendar') })).message,
         'w.label: \'dropdown\': expected a widget or a function that builds the content, w.dropdown(...) or false, got the string "calendar"',
     );
 });

@@ -6,21 +6,7 @@ import { CODEPOINTS } from 'lunebar:/lunebar/icons/codepoints.js';
 import { IconRef, resolve } from 'lunebar:/lunebar/icons/icon.js';
 import { configure_icons } from 'lunebar:/lunebar/icons/settings.js';
 import { apps, icon } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
-
-/**
- * The message `fn` throws, or null.
- *
- * @param {() => unknown} fn
- */
-function thrown(fn) {
-    try {
-        fn();
-        return null;
-    } catch (e) {
-        return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-    }
-}
+import { assert_eq, run, test, thrown } from './harness.js';
 
 /**
  * `fn` run with `icons` as the config's settings, put back to the defaults after.
@@ -47,10 +33,7 @@ test('every embedded name is a reference, one per name, and bar.icon is frozen',
     assert_eq(first === second, true);
     assert_eq(Object.keys(CODEPOINTS).length > 80, true);
     assert_eq(Object.isFrozen(icon), true);
-    assert_eq(
-        thrown(() => Object.assign(icon, { cpu: 1 }))?.startsWith('TypeError') ?? false,
-        true,
-    );
+    assert_eq(thrown(() => Object.assign(icon, { cpu: 1 })).name, 'TypeError');
 });
 
 test('a named icon resolves to the embedded SVG by default', () => {
@@ -62,8 +45,8 @@ test('a named icon resolves to the embedded SVG by default', () => {
 
 test('an unknown name throws when resolved, with a suggestion', () => {
     assert_eq(
-        thrown(() => resolve(icon.cpuu)),
-        "Error: bar.icon.cpuu: unknown icon (did you mean 'cpu'?)",
+        thrown(() => resolve(icon.cpuu)).message,
+        "bar.icon.cpuu: unknown icon (did you mean 'cpu'?)",
     );
 });
 
@@ -97,9 +80,9 @@ test('a glyph no font has falls back', () => {
 
 test('a codepoint must be a Unicode scalar value', () => {
     for (const bad of [0, -1, 0xd800, 0xdfff, 0x110000, 1.5]) {
-        assert_eq(thrown(() => icon.glyph(bad))?.startsWith('TypeError') ?? false, true, `${bad}`);
-        const message = thrown(() => configure_icons({ names: { cpu: { glyph: bad } } }));
-        assert_eq(message?.startsWith('Error: icons.names.cpu') ?? false, true, `${bad}`);
+        assert_eq(thrown(() => icon.glyph(bad)).name, 'TypeError', `${bad}`);
+        const { message } = thrown(() => configure_icons({ names: { cpu: { glyph: bad } } }));
+        assert_eq(message.startsWith('icons.names.cpu'), true, `${bad}`);
     }
     configure_icons({});
 });
@@ -154,8 +137,8 @@ test('bad icons settings are config errors', () => {
         { colour: 1 },
         'svg',
     ]) {
-        const message = thrown(() => configure_icons(bad));
-        assert_eq(message?.startsWith('Error: icons'), true, JSON.stringify(bad));
+        const { message } = thrown(() => configure_icons(bad));
+        assert_eq(message.startsWith('icons'), true, JSON.stringify(bad));
     }
     try {
         configure_icons({ style: 'font' });

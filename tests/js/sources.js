@@ -3,7 +3,7 @@
 import { Readers } from 'lunebar:/lunebar/source.js';
 import { seconds } from 'lunebar:/lunebar/time.js';
 import { derive, effect, family, history, on_cleanup, source, state } from 'lunebar';
-import { assert_eq, run, settle, test, wait } from './harness.js';
+import { assert_eq, run, settle, test, thrown, wait } from './harness.js';
 
 /** A source counting its starts and stops, set to `value` when started. */
 function counted(value = 'fresh', opts = {}) {
@@ -151,12 +151,7 @@ test('history keeps the last n values while read', async () => {
 
 test('durations', () => {
     assert_eq([seconds(5), seconds('500ms'), seconds('2m'), seconds('1.5h')], [5, 0.5, 120, 5400]);
-    let error = '';
-    try {
-        seconds('5 minutes');
-    } catch (e) {
-        error = String(e);
-    }
+    const error = thrown(() => seconds('5 minutes')).message;
     assert_eq(error.includes("'5 minutes' isn't a duration"), true, error);
 });
 

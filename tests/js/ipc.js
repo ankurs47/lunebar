@@ -5,7 +5,7 @@ import { dropdowns } from 'lunebar:/lunebar/dropdowns.js';
 import { call, callback_count, host, subscribe } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { ipc, sleep } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
+import { assert_eq, run, test, thrown } from './harness.js';
 
 /**
  * The reply to `lunebar msg call name ...args`: `{ ok }` or `{ error }`.
@@ -18,16 +18,6 @@ function msg_call(name, ...args) {
         (ok) => ({ ok }),
         (e) => ({ error: e.message }),
     );
-}
-
-/** @param {() => unknown} fn */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-    }
-    return null;
 }
 
 test('the handler gets the arguments and its return value is the reply', async () => {
@@ -65,11 +55,11 @@ test('a throw or rejection is the error', async () => {
 test('one handler per name, names are snake_case, unknown names list the known', async () => {
     ipc.on('theme', () => 'a');
     assert_eq(
-        thrown(() => ipc.on('theme', () => 'b')),
+        thrown(() => ipc.on('theme', () => 'b')).message,
         "bar.ipc.on: 'theme' already has a handler",
     );
     assert_eq(
-        thrown(() => ipc.on('Theme-2', () => 'b')),
+        thrown(() => ipc.on('Theme-2', () => 'b')).message,
         "bar.ipc.on: 'Theme-2' isn't a name: use letters, digits and _ (snake_case)",
     );
     assert_eq(await msg_call('them'), { error: "no handler named 'them'; handlers: theme" });

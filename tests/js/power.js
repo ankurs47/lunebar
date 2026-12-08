@@ -2,7 +2,7 @@
 // leased while read, the profile written and confirmed, and the widgets' pure helpers (durations,
 // tooltips, profile cycling and stepping).
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, reading, run, settle, test, thrown } from './harness.js';
 
 const LAPTOP = {
     id: '/display',
@@ -21,20 +21,12 @@ const PROFILES = ['power-saver', 'balanced', 'performance'];
 
 host.fake_battery({ on_battery: true, display: LAPTOP, devices: DEVICES });
 host.fake_power({ logind: true, profile: 'balanced', profiles: PROFILES });
-const { effect, svc } = await import('lunebar');
-const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
+const { svc } = await import('lunebar');
 const { summary } = await import('lunebar:/lunebar/builtins/battery.js');
 const { device_tooltip } = await import('lunebar:/lunebar/builtins/peripherals.js');
 const { next, stepped } = await import('lunebar:/lunebar/widgets/cycle.js');
 host.service_configure('battery', { linger: 0 });
 host.service_configure('power', { linger: 0 });
-
-/** @param {() => unknown} fn */
-function reading(fn) {
-    const owner = new Owner(current_owner());
-    owner.run(() => effect(fn));
-    return () => owner.dispose();
-}
 
 // First: a peek touches the feed for a few seconds.
 test('the battery feed runs while read', async () => {
@@ -86,12 +78,7 @@ test('the profile is written and moves when the daemon confirms', async () => {
     assert_eq(host.power_requests(), ['performance']);
     await settle();
     assert_eq(p.profile.peek(), 'performance');
-    let message = '';
-    try {
-        p.profile.set('turbo');
-    } catch (e) {
-        message = e instanceof Error ? e.message : String(e);
-    }
+    const { message } = thrown(() => p.profile.set('turbo'));
     assert_eq(message.includes('one of [power-saver, balanced, performance]'), true, message);
 });
 

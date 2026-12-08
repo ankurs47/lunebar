@@ -1,7 +1,7 @@
 // svc.audio (services.md) over the fake audio server: fields and live items, feeds leased while
 // read and released after, writable fields that move when the server confirms, and the methods.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, run, settle, test } from './harness.js';
+import { assert_eq, reading, run, settle, test, thrown } from './harness.js';
 
 /**
  * @param {string} id
@@ -32,23 +32,11 @@ const SNAPSHOT = {
 };
 
 host.fake_audio(SNAPSHOT);
-const { effect, svc } = await import('lunebar');
-const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
+const { svc } = await import('lunebar');
 const { stepped } = await import('lunebar:/lunebar/builtins/volume.js');
 const audio = svc.audio;
 // Feeds stop as soon as nothing reads them, so the tests see each release.
 host.service_configure('audio', { linger: 0 });
-
-/**
- * Runs `fn` in an effect under an owner of its own; returns what disposes it.
- *
- * @param {() => unknown} fn
- */
-function reading(fn) {
-    const owner = new Owner(current_owner());
-    owner.run(() => effect(fn));
-    return () => owner.dispose();
-}
 
 test('fields are signals and devices are live items', () => {
     assert_eq(
@@ -117,12 +105,7 @@ test('writes are clamped to max_volume and bad ones throw', () => {
     host.audio_requests();
     audio.mic_volume.set(400);
     assert_eq(host.audio_requests(), ['Volume(Source("mic"), 100.0)']);
-    let message = '';
-    try {
-        audio.volume.set('loud');
-    } catch (e) {
-        message = e instanceof Error ? e.message : String(e);
-    }
+    const { message } = thrown(() => audio.volume.set('loud'));
     assert_eq(message.includes('a level'), true, message);
 });
 
@@ -142,12 +125,7 @@ test('make_default and move_to', async () => {
 });
 
 test('service options are checked', () => {
-    let message = '';
-    try {
-        host.service_configure('audio', { max_volum: 150 });
-    } catch (e) {
-        message = e instanceof Error ? e.message : String(e);
-    }
+    const { message } = thrown(() => host.service_configure('audio', { max_volum: 150 }));
     assert_eq(message, 'services.audio.max_volum: unknown option; options: linger, max_volume');
 });
 

@@ -7,22 +7,7 @@ import { run_command, scroll_steps } from 'lunebar:/lunebar/widgets/common.js';
 import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { Range } from 'lunebar:/lunebar/widgets/range.js';
 import { icon, state, w } from 'lunebar';
-import { assert_eq, run, test } from './harness.js';
-
-/**
- * The error `fn` throws.
- *
- * @param {() => unknown} fn
- * @returns {Error}
- */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a throw');
-}
+import { assert_eq, run, test, thrown } from './harness.js';
 
 test('content first, then options', () => {
     const a = w.row(['x', w.label('y')], { spacing: 4 });

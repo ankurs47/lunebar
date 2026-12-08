@@ -5,31 +5,7 @@ import { Owner } from 'lunebar:/lunebar/owner.js';
 import { parser } from 'lunebar:/lunebar/parse.js';
 import { frames } from 'lunebar:/lunebar/report.js';
 import { effect, exec, follow, poll } from 'lunebar';
-import { assert_eq, run, settle, test, wait } from './harness.js';
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a rejection');
-}
-
-/**
- * Resolves once `done()` holds; rejects after `ms`.
- *
- * @param {() => boolean} done
- * @param {number} [ms]
- */
-async function until(done, ms = 2000) {
-    const deadline = Date.now() + ms;
-    while (!done()) {
-        if (Date.now() > deadline) throw new Error('timed out');
-        await wait(5);
-    }
-}
+import { assert_eq, rejection, run, settle, test, thrown, until, wait } from './harness.js';
 
 test('exec resolves with stdout and the status', async () => {
     const r = await exec(['sh', '-c', 'printf "a\\nb\\r\\n"; printf c; echo oops >&2']);
@@ -72,14 +48,8 @@ test('the named parsers', () => {
     assert_eq(parser('lines', 't')('a\n\nb'), ['a', 'b']);
     assert_eq(parser('number', 't')(' 42\n'), 42);
     assert_eq(parser(undefined, 't')('x'), 'x');
-    let message = '';
-    try {
-        parser(/** @type {any} */ ('yaml'), 'bar.follow');
-    } catch (e) {
-        message = /** @type {Error} */ (e).message;
-    }
     assert_eq(
-        message,
+        thrown(() => parser(/** @type {any} */ ('yaml'), 'bar.follow')).message,
         `bar.follow: parse: expected 'json', 'lines', 'number', 'text' or a function, got the string "yaml"`,
     );
 });

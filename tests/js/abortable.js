@@ -1,26 +1,14 @@
 // Calls that end with their owner (#90): every host call that waits takes its owner's cancel
 // token, and disposing the owner rejects it with an AbortError at once and cancels the host side.
 import { abortable } from 'lunebar:/lunebar/abortable.js';
-import { host, host_error } from 'lunebar:/lunebar/host.js';
+import { host_error } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { AbortError } from 'lunebar:/lunebar/task.js';
 import { effect, state } from 'lunebar';
-import { assert_eq, run, settle, test, wait } from './harness.js';
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return e;
-    }
-    return null;
-}
+import { assert_eq, live, rejection, run, settle, test, wait } from './harness.js';
 
 /** How many cancel tokens are live: a freed (cancelled) token is gone. */
-function live_tokens() {
-    return host.handle_counts().tokens ?? 0;
-}
+const live_tokens = () => live('tokens');
 
 test('a call resolves with its result, given its owner’s token', async () => {
     let given = 0;

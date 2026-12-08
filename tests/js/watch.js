@@ -2,7 +2,7 @@
 // thread pool and again after each save.
 import { host } from 'lunebar:/lunebar/host.js';
 import { effect, watch } from 'lunebar';
-import { assert_eq, run, test, wait } from './harness.js';
+import { assert_eq, run, test, thrown, wait } from './harness.js';
 
 const dir = host.temp_dir();
 // FileWatch settles a save for 80 ms before reporting it; the read follows on the pool.
@@ -78,21 +78,13 @@ test('a read that fails keeps the last value', async () => {
 });
 
 test('options are checked', () => {
-    const message = (/** @type {() => unknown} */ fn) => {
-        try {
-            fn();
-        } catch (e) {
-            return /** @type {Error} */ (e).message;
-        }
-        return null;
-    };
     assert_eq(
-        message(() => watch.file('x', { pick: '.' })),
+        thrown(() => watch.file('x', { pick: '.' })).message,
         "watch.file: pick needs format: 'json'",
     );
     assert_eq(
         // @ts-expect-error: a wrong format, on purpose
-        message(() => watch.file('x', { format: 'yaml' })),
+        thrown(() => watch.file('x', { format: 'yaml' })).message,
         `watch.file: format: expected one of 'text', 'lines', 'json', got the string "yaml"`,
     );
 });

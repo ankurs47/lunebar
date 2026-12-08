@@ -1,7 +1,7 @@
 // The first built-ins (builtins.md): w.clock and w.workspaces, built into a bar on DP-1 over the
 // fake compositor. Needs a display, so it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, needs_display, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown } from './harness.js';
 
 needs_display();
 
@@ -51,16 +51,6 @@ const buttons = (t) => t.children.filter((c) => c.type === 'GtkButton');
 /** @param {Tree} t @param {string} c */
 const has = (t, c) => t.classes.includes(c);
 
-/** @param {() => unknown} fn */
-function thrown(fn) {
-    try {
-        fn();
-    } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-    }
-    throw new Error('it did not throw');
-}
-
 test('the clock shows the time in its format, with its type and name as classes', () => {
     const clock = build(w.clock({ format: 'year %Y', timezone: 'UTC' }))();
     assert_eq(clock.text, host.format_time('year %Y', host.real_us(), 'UTC'));
@@ -71,13 +61,13 @@ test('the clock shows the time in its format, with its type and name as classes'
 
 test('a time zone that isn’t one, or a format that isn’t a string, is an error', () => {
     assert_eq(
-        thrown(() => w.clock({ timezone: 'Mars/Olympus' })).includes(
+        thrown(() => w.clock({ timezone: 'Mars/Olympus' })).message.includes(
             "w.clock: 'timezone': expected an IANA time zone",
         ),
         true,
     );
     assert_eq(
-        thrown(() => w.clock({ format: /** @type {any} */ (null) })),
+        thrown(() => w.clock({ format: /** @type {any} */ (null) })).message,
         "w.clock: 'format': expected a strftime format string, got null",
     );
 });

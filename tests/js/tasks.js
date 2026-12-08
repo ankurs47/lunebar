@@ -5,18 +5,7 @@ import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
 import { AbortError, invoke, run_task } from 'lunebar:/lunebar/task.js';
 import { within } from 'lunebar:/lunebar/time.js';
 import { effect, on_cleanup, state } from 'lunebar';
-import { assert_eq, run, settle, test, wait } from './harness.js';
-
-/** A Promise and the functions that settle it. */
-function deferred() {
-    let resolve = (/** @type {any} */ _) => {};
-    let reject = (/** @type {any} */ _) => {};
-    const promise = new Promise((ok, fail) => {
-        resolve = ok;
-        reject = fail;
-    });
-    return { promise, resolve, reject };
-}
+import { assert_eq, deferred, run, settle, test, wait } from './harness.js';
 
 test('a generator keeps its owner across yields', async () => {
     /** @type {unknown[]} */

@@ -2,37 +2,11 @@
 import { callback_count, host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { ws } from 'lunebar';
-import { assert_eq, run, test, wait } from './harness.js';
+import { assert_eq, live, rejection, run, test, until, wait } from './harness.js';
 
 const url = `${host.http_server().replace('http', 'ws')}/ws`;
 
-/**
- * Waits until `done()` holds, for at most `ms`.
- *
- * @param {() => boolean} done
- * @param {number} [ms]
- */
-async function until(done, ms = 3000) {
-    for (let waited = 0; !done(); waited += 10) {
-        if (waited > ms) throw new Error('timed out waiting');
-        await wait(10);
-    }
-}
-
-/** How many WebSocket connections the bridge holds. */
-function live_sockets() {
-    return host.handle_counts().websockets ?? 0;
-}
-
-/** @param {Promise<unknown>} promise */
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (e) {
-        return /** @type {Error} */ (e);
-    }
-    throw new Error('expected a rejection');
-}
+const live_sockets = () => live('websockets');
 
 test('connects, sends and gets messages, parsed when JSON', async () => {
     const owner = new Owner();
