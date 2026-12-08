@@ -56,7 +56,10 @@ export function bind_prop(bp, key, mount, apply) {
         (v) => {
             const expected = check(v);
             if (!expected) apply(v);
-            else report(error_at(bp.site, mismatch(primitive, key, expected, v)), 'a prop');
+            else {
+                const message = mismatch(`w.${primitive.type}`, key, expected, v);
+                report(error_at(bp.site, message), 'a prop');
+            }
         },
         `w.${primitive.type} '${key}'`,
     );

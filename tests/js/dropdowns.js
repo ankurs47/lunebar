@@ -152,11 +152,11 @@ test('w.dropdown: options with defaults, checked at the call', () => {
     );
     assert_eq(
         thrown(() => w.dropdown(content, /** @type {any} */ ({ button: 'back' }))),
-        "w.dropdown: 'button': expected one of 'left', 'middle', 'right'",
+        `w.dropdown: 'button': expected one of 'left', 'middle', 'right', got the string "back"`,
     );
     assert_eq(
         thrown(() => w.dropdown(content, { max_height: 0 })),
-        "w.dropdown: 'max_height': expected a number of pixels above 0, or null",
+        "w.dropdown: 'max_height': expected a number of pixels above 0, or null, got 0",
     );
     assert_eq(w.dropdown(content, { max_height: null }).options.max_height, null);
 });

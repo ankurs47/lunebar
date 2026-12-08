@@ -6,7 +6,7 @@ import { Owner } from '../owner.js';
 import { report } from '../report.js';
 import { is_thenable } from '../signal.js';
 import { call } from '../task.js';
-import { Blueprint, is_child } from './blueprint.js';
+import { Blueprint, flat_children } from './blueprint.js';
 import { icon } from './icon.js';
 import { label } from './label.js';
 import { Range } from './range.js';
@@ -155,16 +155,16 @@ export function as_children(result, what) {
         );
         return [];
     }
-    const flat = [result].flat(Infinity).filter((c) => c != null && typeof c !== 'boolean');
-    const bad = flat.find((c) => !is_child(c));
-    if (bad !== undefined) {
+    const { children, bad } = flat_children([result]);
+    if (bad) {
         report(
-            new Error(`${what} returned ${typeof bad}, not a widget, text, a signal or a function`),
+            new Error(
+                `${what} returned ${typeof bad.value}, not a widget, text, a signal or a function`,
+            ),
             what,
         );
-        return flat.filter(is_child);
     }
-    return flat;
+    return children;
 }
 
 /**

@@ -65,6 +65,11 @@ test('a misspelt option throws at the caller, with a suggestion', () => {
     assert_eq(file?.endsWith('/tests/js/blueprints.js'), true, `file ${file}`);
 });
 
+test('an inherited name is not an option', () => {
+    const e = thrown(() => w.label('x', /** @type {any} */ ({ toString: 'x' })));
+    assert_eq(e.message, "w.label: 'toString' is not an option");
+});
+
 test('a static value of the wrong type throws; a signal is checked when built', () => {
     const e = thrown(() => w.row([], { spacing: '4px' }));
     assert_eq(e.message, `w.row: 'spacing': expected a number, got the string "4px"`);
