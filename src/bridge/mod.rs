@@ -37,6 +37,7 @@ use crate::host::keyring::Keyring;
 use crate::services::Services;
 pub use containers::unparent;
 pub use handles::{Handle, Handles};
+pub use ipc::Kind as IpcKind;
 
 /// Adds an embedder's own host functions to a runtime as it starts.
 pub type Register = Box<dyn FnOnce(&Host, &Weak<Bridge>)>;

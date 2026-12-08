@@ -86,11 +86,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 // websocket(url, headers, protocols, token, callback): `open` with the connection's id, or `err`;
 // then `message` with each message's text and `ended` on the same callback.
 fn connect_websocket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
-    let Value::Object(headers) = args.get(1) else {
-        return Err(HostError::invalid("websocket: headers is an object"));
-    };
-    let headers =
-        headers.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let headers = args.string_map(1)?;
     let to = websocket::Connect { url: args.string(0)?, headers, protocols: args.strings(2)? };
     let (token, callback) = (args.u32(3)?, args.u32(4)?);
     let session = b.options.http.session().clone();
@@ -141,11 +137,10 @@ fn send_http(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostErr
 
 fn http_request(fields: &Value) -> Result<http::Request, HostError> {
     let text = |key| fields.get(key).as_str().map(String::from);
-    let Value::Object(headers) = fields.get("headers") else {
-        return Err(HostError::invalid("http: headers is an object"));
-    };
-    let headers =
-        headers.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let headers = fields
+        .get("headers")
+        .string_pairs()
+        .ok_or_else(|| HostError::invalid("http: headers is an object"))?;
     let timeout = fields.get("timeout").as_f64().filter(|s| s.is_finite() && *s > 0.0);
     Ok(http::Request {
         method: text("method").ok_or_else(|| HostError::invalid("http: no method"))?,
@@ -196,11 +191,7 @@ fn spawn_process(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, Hos
     if argv.is_empty() {
         return Err(HostError::invalid("spawn: argv is empty"));
     }
-    let Value::Object(fields) = args.get(1) else {
-        return Err(HostError::invalid("spawn: env is an object"));
-    };
-    let env: Vec<(String, String)> =
-        fields.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let env = args.string_map(1)?;
     let callback = args.u32(2)?;
     let id = b.handles.reserve();
     let (on_lines, on_end) = stream_events(&Rc::downgrade(b), callback, id);

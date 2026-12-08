@@ -31,9 +31,9 @@ pub struct IpcHandlers {
     next_request: Cell<u32>,
 }
 
-/// Which table a registration is in.
+/// Which table a name is in: `bar.ipc.on` handlers, or lunebar's own commands.
 #[derive(Clone, Copy)]
-enum Kind {
+pub enum Kind {
     Handler,
     Command,
 }
@@ -135,26 +135,20 @@ impl Bridge {
         self.ipc.names()
     }
 
-    /// Runs the handler `name` with `args`; its answer, or why there was none.
-    pub fn ipc_call(&self, name: &str, args: Vec<Value>) -> impl Future<Output = Answer> + use<> {
-        let started = self.ipc.names.borrow().get(name).copied().map_or_else(
-            || Err(no_handler(name, &self.ipc.names())),
-            |callback| Ok(self.start_ipc_call(callback, args)),
-        );
-        self.ipc_answer(name, started)
-    }
-
-    /// Runs lunebar's own command `command`, which JS answers; its answer, or why there was none.
-    pub fn ipc_command(
+    /// Runs the handler `name` (or lunebar's own command, which JS answers) with `args`; its
+    /// answer, or why there was none.
+    pub fn ipc_call(
         &self,
-        command: &str,
+        kind: Kind,
+        name: &str,
         args: Vec<Value>,
     ) -> impl Future<Output = Answer> + use<> {
-        let started = self.ipc.commands.borrow().get(command).copied().map_or_else(
-            || Err(format!("'{command}' has no answer in this config's runtime")),
-            |callback| Ok(self.start_ipc_call(callback, args)),
-        );
-        self.ipc_answer(command, started)
+        let callback = self.ipc.table(kind).borrow().get(name).copied();
+        let started = callback.map(|c| self.start_ipc_call(c, args)).ok_or_else(|| match kind {
+            Kind::Handler => no_handler(name, &self.ipc.names()),
+            Kind::Command => format!("'{name}' has no answer in this config's runtime"),
+        });
+        self.ipc_answer(name, started)
     }
 
     // The answer to a started request, within the timeout.
