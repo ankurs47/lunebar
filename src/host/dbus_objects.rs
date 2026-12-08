@@ -39,7 +39,14 @@ impl Objects {
         on_tree: impl Fn(Json) + 'static,
     ) -> Result<Self, HostError> {
         let flags = gio::DBusObjectManagerClientFlags::DO_NOT_AUTO_START;
-        let making = gio::DBusObjectManagerClient::new_future(&connection, flags, &name, &path);
+        // With a type function, as gio-rs 0.22 leaks a box when given none (no destroy notify).
+        let making = gio::DBusObjectManagerClient::new_future_with_fn(
+            &connection,
+            flags,
+            &name,
+            &path,
+            proxy_type,
+        );
         let client = glib::future_with_timeout(OPEN_TIMEOUT, making)
             .await
             .map_err(|_| HostError::failed(format!("no answer from {name}")))??;
@@ -110,6 +117,14 @@ fn coalesced(
                 on_tree(tree(&client));
             }
         });
+    }
+}
+
+/// The types GLib uses when given no function: an object proxy, and a plain proxy per interface.
+fn proxy_type(_: &gio::DBusObjectManagerClient, _: &str, iface: Option<&str>) -> glib::Type {
+    match iface {
+        Some(_) => gio::DBusProxy::static_type(),
+        None => gio::DBusObjectProxy::static_type(),
     }
 }
 
