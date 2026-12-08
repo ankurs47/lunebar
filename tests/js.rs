@@ -53,6 +53,7 @@ js_tests!(
     http,
     ws,
     dbus,
+    secrets,
     commands,
     widgets,
     bar_content,

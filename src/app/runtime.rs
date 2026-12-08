@@ -8,6 +8,7 @@ use gtk::prelude::*;
 
 use super::{App, host};
 use crate::bridge::{Bridge, Options};
+use crate::host::keyring::SecretService;
 
 /// One runtime and what it told the app.
 pub(super) struct Runtime {
@@ -57,6 +58,7 @@ impl App {
             register: Some(Box::new(move |host, bridge| host::register(host, bridge, &weak))),
             services: self.services.clone(),
             http: self.http.clone(),
+            keyring: Some(Rc::new(SecretService)),
         };
         match Bridge::start(options) {
             Ok(bridge) => Some(bridge),

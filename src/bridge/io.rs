@@ -13,7 +13,7 @@ use crate::engine::{Delivery, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::streams::{Ended, Stream};
 use crate::host::websocket::{self, WebSocket};
-use crate::host::{http, pick, pool};
+use crate::host::{http, pick, pool, secrets};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.
@@ -48,6 +48,15 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         });
         watch.watch([path]);
         Ok(b.handles.insert(Handle::Watch(watch)).into())
+    });
+    // secret(name, token, callback): the keyring's secret, else the secrets folder's.
+    add(host, weak, "secret", |b, args| {
+        let (keyring, dir) = (b.options.keyring.clone(), b.options.config_dir.clone());
+        let name = args.string(0)?;
+        b.spawn_call(args.u32(2)?, args.u32(1)?, async move {
+            secrets::lookup(keyring, dir, name).await.map(Value::from)
+        });
+        Ok(Value::Null)
     });
     add(host, weak, "http", send_http);
     add(host, weak, "socket", connect_socket);
