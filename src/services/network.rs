@@ -168,7 +168,7 @@ fn values(s: &Snapshot) -> Vec<Value> {
         s.state.into(),
         s.connectivity.into(),
         list(s.links.iter().map(link).collect()),
-        optional(s.primary.as_deref()),
+        Value::from(s.primary.as_deref()),
         s.has_wifi.into(),
         s.wifi_enabled.into(),
         list(s.connections.iter().map(profile).collect()),
@@ -184,12 +184,12 @@ fn link(l: &Link) -> Value {
         ("id", l.id.as_str().into()),
         ("kind", l.kind.into()),
         ("name", l.name.as_str().into()),
-        ("device", optional(l.device.as_deref())),
+        ("device", Value::from(l.device.as_deref())),
         ("strength", l.strength.into()),
         ("addresses", strings(&l.addresses)),
-        ("gateway", optional(l.gateway.as_deref())),
+        ("gateway", Value::from(l.gateway.as_deref())),
         ("dns", strings(&l.dns)),
-        ("hw_address", optional(l.hw_address.as_deref())),
+        ("hw_address", Value::from(l.hw_address.as_deref())),
     ])
 }
 
@@ -199,7 +199,7 @@ fn network(n: &Network) -> Value {
         ("ssid", n.ssid.as_str().into()),
         ("strength", n.strength.into()),
         ("security", n.security.into()),
-        ("band", optional(n.band)),
+        ("band", Value::from(n.band)),
         ("active", n.active.into()),
         ("known", n.known.into()),
     ])
@@ -212,10 +212,6 @@ fn profile(p: &Profile) -> Value {
         ("kind", p.kind.into()),
         ("active", p.active.into()),
     ])
-}
-
-fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
 }
 
 #[cfg(test)]

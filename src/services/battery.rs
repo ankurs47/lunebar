@@ -92,14 +92,13 @@ fn listed(devices: &[Device]) -> Vec<&Device> {
 }
 
 fn device(d: &Device) -> Value {
-    let optional = |s: &Option<String>| s.as_deref().map_or(Value::Null, Value::from);
     Value::object([
         ("id", d.id.as_str().into()),
-        ("name", optional(&d.name)),
+        ("name", d.name.as_deref().into()),
         ("kind", d.kind.into()),
         ("percent", d.percent.into()),
         ("state", d.state.into()),
-        ("icon", optional(&d.icon)),
+        ("icon", d.icon.as_deref().into()),
     ])
 }
 

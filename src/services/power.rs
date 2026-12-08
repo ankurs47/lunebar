@@ -81,7 +81,7 @@ impl Service for PowerService {
             return Err(HostError::invalid(format!("power: profile: one of [{offered}]")));
         };
         self.backed.feeds().touch("power");
-        let current = snapshot.profile.as_deref().map_or(Value::Null, Value::from);
+        let current = Value::from(snapshot.profile.as_deref());
         self.setter.write((), profile.into(), &current);
         Ok(())
     }
@@ -98,12 +98,11 @@ fn sender(weak: Weak<PowerService>) -> impl Fn(&(), &Value, Done) {
 
 // The fields' values in the table's order.
 fn values(s: &Snapshot) -> Vec<Value> {
-    let optional = |v: &Option<String>| v.as_deref().map_or(Value::Null, Value::from);
     vec![
         s.logind.into(),
-        optional(&s.profile),
+        s.profile.as_deref().into(),
         Value::Array(s.profiles.iter().map(|p| p.as_str().into()).collect()),
-        optional(&s.degraded),
+        s.degraded.as_deref().into(),
     ]
 }
 

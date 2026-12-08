@@ -79,7 +79,7 @@ impl Service for CompositorService {
 // The fields' values in the table's order.
 fn values(c: &Compositor) -> Vec<Value> {
     let (workspaces, windows) = (c.workspaces(), c.windows());
-    let focused_id = |id: Option<&String>| id.map_or(Value::Null, |id| id.as_str().into());
+    let focused_id = |id: Option<&String>| Value::from(id.map(String::as_str));
     let layouts = c.keyboard_layouts();
     vec![
         true.into(),
@@ -88,7 +88,7 @@ fn values(c: &Compositor) -> Vec<Value> {
         Value::Array(windows.iter().map(window).collect()),
         focused_id(workspaces.iter().find(|w| w.focused).map(|w| &w.id)),
         focused_id(windows.iter().find(|w| w.focused).map(|w| &w.id)),
-        layouts.current_name().map_or(Value::Null, Value::from),
+        layouts.current_name().into(),
         Value::Array(layouts.names.iter().map(|n| n.as_str().into()).collect()),
         c.overview().into(),
     ]
@@ -98,8 +98,8 @@ fn workspace(w: &Workspace) -> Value {
     Value::object([
         ("id", w.id.as_str().into()),
         ("index", w.index.into()),
-        ("name", optional(w.name.as_deref())),
-        ("output", optional(w.output.as_deref())),
+        ("name", Value::from(w.name.as_deref())),
+        ("output", Value::from(w.output.as_deref())),
         ("active", w.active.into()),
         ("focused", w.focused.into()),
         ("urgent", w.urgent.into()),
@@ -111,18 +111,14 @@ fn window(w: &Window) -> Value {
         ("id", w.id.as_str().into()),
         ("title", w.title.as_str().into()),
         ("app_id", w.app_id.as_str().into()),
-        ("workspace", optional(w.workspace.as_deref())),
-        ("output", optional(w.output.as_deref())),
+        ("workspace", Value::from(w.workspace.as_deref())),
+        ("output", Value::from(w.output.as_deref())),
         ("focused", w.focused.into()),
         ("urgent", w.urgent.into()),
         ("floating", w.floating.into()),
         ("fullscreen", w.fullscreen.into()),
         ("column", w.column.map_or(Value::Float(f64::NAN), Value::from)),
     ])
-}
-
-fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
 }
 
 // The command a method call names; ids are strings, as the lists give them.

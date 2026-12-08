@@ -119,7 +119,7 @@ fn field_value(f: &Field) -> Value {
         ("name", f.name.into()),
         ("kind", kind.into()),
         ("list", list),
-        ("feed", f.feed.map_or(Value::Null, Value::from)),
+        ("feed", f.feed.into()),
         ("writable", f.writable.into()),
     ])
 }

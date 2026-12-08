@@ -144,18 +144,14 @@ fn values(s: &Snapshot) -> Vec<Value> {
     vec![s.available.into(), Value::Array(s.items.iter().map(item).collect())]
 }
 
-fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
-}
-
 fn item(i: &Item) -> Value {
     Value::object([
         ("id", i.id.as_str().into()),
-        ("sni_id", optional(i.sni_id.as_deref())),
-        ("title", optional(i.title.as_deref())),
-        ("icon", optional(i.icon.as_deref())),
+        ("sni_id", Value::from(i.sni_id.as_deref())),
+        ("title", Value::from(i.title.as_deref())),
+        ("icon", Value::from(i.icon.as_deref())),
         ("status", i.status.into()),
-        ("tooltip", optional(i.tooltip.as_deref())),
+        ("tooltip", Value::from(i.tooltip.as_deref())),
         ("has_menu", i.has_menu.into()),
         ("menu_only", i.menu_only.into()),
     ])
@@ -165,10 +161,10 @@ fn entry(e: &MenuEntry) -> Value {
     Value::object([
         ("id", e.id.into()),
         ("label", e.label.as_str().into()),
-        ("icon", optional(e.icon.as_deref())),
+        ("icon", Value::from(e.icon.as_deref())),
         ("enabled", e.enabled.into()),
         ("separator", e.separator.into()),
-        ("toggle", optional(e.toggle)),
+        ("toggle", Value::from(e.toggle)),
         ("checked", e.checked.into()),
         ("submenu", e.submenu.into()),
         ("children", Value::Array(e.children.iter().map(entry).collect())),
