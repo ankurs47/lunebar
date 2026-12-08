@@ -6,7 +6,7 @@ use super::*;
 use crate::dbus::NameWatch;
 use crate::host::dbus_objects::Objects;
 use crate::host::fake_bus::{FakeService, MANAGER_PATH, NAME, PATH, PrivateBus};
-use crate::testing::{connect, on_main_context, run_until};
+use crate::testing::{block_on, connect, on_main_context, run_until, spin};
 
 /// A bus with the fake service on it, owning its name, and a client connection.
 fn service() -> Option<(PrivateBus, FakeService, gio::DBusConnection)> {
@@ -23,10 +23,6 @@ fn service() -> Option<(PrivateBus, FakeService, gio::DBusConnection)> {
 
 fn address() -> Address {
     Address { name: NAME.into(), path: PATH.into(), iface: NAME.into() }
-}
-
-fn block_on<T>(future: impl Future<Output = T>) -> T {
-    glib::MainContext::default().block_on(future)
 }
 
 type Seen = Rc<RefCell<Vec<Json>>>;
@@ -108,10 +104,7 @@ fn dropping_the_proxy_stops_its_callbacks() {
         let (proxy, properties, _) = open(&client);
         drop(proxy);
         service.set_count(9);
-        let ctx = glib::MainContext::default();
-        for _ in 0..50 {
-            ctx.iteration(false);
-        }
+        spin(50);
         assert!(properties.borrow().is_empty());
     });
 }
@@ -156,9 +149,7 @@ fn a_tree_queued_when_objects_are_dropped_isnt_sent() {
             ctx.iteration(true);
         }
         drop(objects);
-        for _ in 0..50 {
-            ctx.iteration(false);
-        }
+        spin(50);
         assert!(trees.borrow().is_empty());
     });
 }

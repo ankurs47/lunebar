@@ -167,9 +167,8 @@ fn entry(e: &MenuEntry) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::on_main_context;
+    use crate::testing::{on_main_context, settled};
     use crate::tray::fake::Fake;
-    use futures_util::FutureExt;
 
     fn faked() -> (Rc<TrayService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
@@ -193,10 +192,6 @@ mod tests {
             ("menus", Value::object([("a/x", menu)])),
         ]));
         (TrayService::new(fake.clone()), fake)
-    }
-
-    fn settled(future: AsyncResult) -> Result<Value, HostError> {
-        future.now_or_never().expect("settled at once")
     }
 
     #[test]

@@ -205,10 +205,7 @@ async fn within<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn env<'a>(vars: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<String> + 'a {
-        |name| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| (*v).to_owned())
-    }
+    use crate::testing::env;
 
     #[test]
     fn lunebar_backend_wins() {

@@ -78,12 +78,8 @@ fn kind_name(n: u32) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dbus::Props;
-    use gtk::glib::{self, variant::ToVariant};
-
-    fn props(entries: &[(&str, glib::Variant)]) -> Props {
-        entries.iter().map(|(name, v)| (name.to_string(), v.clone())).collect()
-    }
+    use crate::testing::props;
+    use gtk::glib::variant::ToVariant;
 
     fn laptop(state: u32, rate: f64) -> Option<Device> {
         let p = props(&[

@@ -104,18 +104,8 @@ fn plain_text(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{object_path as path, props};
     use glib::variant::ToVariant;
-    use std::collections::HashMap;
-
-    fn props(entries: &[(&str, glib::Variant)]) -> impl Properties + use<> {
-        let map: HashMap<String, glib::Variant> =
-            entries.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
-        move |name: &str| map.get(name).cloned()
-    }
-
-    fn path(p: &str) -> glib::Variant {
-        glib::variant::ObjectPath::try_from(p).expect("a path").to_variant()
-    }
 
     #[test]
     fn the_title_falls_back_to_the_id_and_empty_strings_are_none() {

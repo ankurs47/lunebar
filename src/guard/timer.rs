@@ -59,7 +59,7 @@ mod tests {
     use std::cell::Cell;
 
     use super::*;
-    use crate::testing::{on_main_context, run_until};
+    use crate::testing::{on_main_context, run_until, spin};
 
     #[test]
     fn a_one_shot_fires_once_and_forgets_itself() {
@@ -89,9 +89,7 @@ mod tests {
             let timer = Timer::default();
             timer.every(Duration::ZERO, move || dropped.set("dropped"));
             drop(timer);
-            for _ in 0..50 {
-                glib::MainContext::default().iteration(false);
-            }
+            spin(50);
             assert_eq!(fired.get(), "second");
         });
     }

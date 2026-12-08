@@ -45,10 +45,7 @@ fn default_socket(var: &impl Fn(&str) -> Option<String>) -> Result<PathBuf, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
-        |name| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| (*v).to_owned())
-    }
+    use crate::testing::env;
 
     #[test]
     fn the_socket_is_named_after_the_display() {

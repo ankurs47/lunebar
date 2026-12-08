@@ -45,6 +45,50 @@ pub fn connect(bus: &PrivateBus) -> gtk::gio::DBusConnection {
     glib::MainContext::default().block_on(bus.connect()).expect("a connection to the private bus")
 }
 
+/// Runs `n` rounds of the default main context without waiting: what's ready, runs.
+pub fn spin(n: usize) {
+    let ctx = glib::MainContext::default();
+    for _ in 0..n {
+        ctx.iteration(false);
+    }
+}
+
+/// The result of a future that's ready when first polled.
+pub fn settled<T>(future: impl Future<Output = T>) -> T {
+    futures_util::FutureExt::now_or_never(std::pin::pin!(future)).expect("settled at once")
+}
+
+/// `future`'s result, polled while the default main context runs; fails after 5 s. Holds the
+/// context meanwhile: gio's futures are only polled by its owner.
+pub fn block_on<T>(future: impl Future<Output = T>) -> T {
+    let context = glib::MainContext::default();
+    let _owned = context.acquire().expect("the main context");
+    let mut future = std::pin::pin!(future);
+    let mut out = None;
+    let done = run_until(|| {
+        out = futures_util::FutureExt::now_or_never(future.as_mut());
+        out.is_some()
+    });
+    assert!(done, "the future finished within 5 s");
+    out.expect("finished")
+}
+
+/// An environment of `pairs`, for code given its environment as a lookup.
+pub fn env<'a>(pairs: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    |name| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| (*v).to_owned())
+}
+
+/// A property map, as D-Bus carries one.
+pub fn props(entries: &[(&str, glib::Variant)]) -> crate::dbus::Props {
+    entries.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect()
+}
+
+/// An object path as a variant.
+pub fn object_path(path: &str) -> glib::Variant {
+    use glib::variant::ToVariant;
+    glib::variant::ObjectPath::try_from(path).expect("an object path").to_variant()
+}
+
 /// Runs the default main context until `done()` holds, for at most 5 s; whether it did.
 pub fn run_until(mut done: impl FnMut() -> bool) -> bool {
     let ctx = glib::MainContext::default();

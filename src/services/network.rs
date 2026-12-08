@@ -209,7 +209,8 @@ fn profile(p: &Profile) -> Value {
 mod tests {
     use super::*;
     use crate::network::fake::Fake;
-    use crate::testing::on_main_context;
+    // The fake settles at once, so its futures are ready when first polled.
+    use crate::testing::{on_main_context, settled};
 
     fn snapshot() -> Snapshot {
         let network = |ssid: &str, security, known, active| Network {
@@ -300,12 +301,5 @@ mod tests {
             assert!(service.write(None, &Value::Null, "wifi_enabled", &"off".into()).is_err());
             assert!(service.write(None, &Value::Null, "state", &"x".into()).is_err());
         });
-    }
-
-    use futures_util::FutureExt;
-
-    // The fake settles at once, so its futures are ready when first polled.
-    fn settled(future: AsyncResult) -> Result<Value, HostError> {
-        future.now_or_never().expect("settled at once")
     }
 }

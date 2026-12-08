@@ -16,6 +16,11 @@ pub struct Request {
 }
 
 impl Request {
+    /// `command` with `args` and no options.
+    pub fn new(command: &str, args: Vec<Json>) -> Self {
+        Self { command: command.into(), args, options: Map::new() }
+    }
+
     pub fn parse(line: &str) -> Result<Self, String> {
         serde_json::from_str(line).map_err(|e| format!("not a request: {e}"))
     }
@@ -96,7 +101,7 @@ mod tests {
     #[test]
     fn requests_default_their_args_and_options() {
         let request = Request::parse(r#"{"command":"info"}"#).unwrap();
-        assert_eq!(request, Request { command: "info".into(), args: vec![], options: Map::new() });
+        assert_eq!(request, Request::new("info", vec![]));
         let request = Request::parse(r#"{"command":"call","args":["vpn",1]}"#).unwrap();
         assert_eq!(request.args, [json!("vpn"), json!(1)]);
     }

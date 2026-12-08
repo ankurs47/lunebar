@@ -204,10 +204,7 @@ mod tests {
             )
             .unwrap();
             drop(stream);
-            let ctx = glib::MainContext::default();
-            for _ in 0..50 {
-                ctx.iteration(false);
-            }
+            crate::testing::spin(50);
             assert!(!called.get());
         });
     }

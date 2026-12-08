@@ -75,7 +75,7 @@ mod tests {
         props: &[(&str, glib::Variant)],
         children: Vec<glib::Variant>,
     ) -> glib::Variant {
-        let props: Props = props.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
+        let props = crate::testing::props(props);
         let children: Vec<glib::Variant> =
             children.iter().map(glib::Variant::from_variant).collect();
         (id, props, children).to_variant()

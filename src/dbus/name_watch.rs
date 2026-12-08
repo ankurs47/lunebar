@@ -52,7 +52,7 @@ mod tests {
 
     use super::*;
     use crate::host::fake_bus::{FakeService, NAME, PrivateBus};
-    use crate::testing::{connect, on_main_context, run_until};
+    use crate::testing::{connect, on_main_context, run_until, spin};
 
     #[test]
     fn reports_the_owner_then_none_and_stops_when_dropped() {
@@ -78,9 +78,7 @@ mod tests {
             drop(watch);
             let calls = seen.borrow().len();
             service.own_name(true);
-            for _ in 0..50 {
-                context.iteration(false);
-            }
+            spin(50);
             assert_eq!(seen.borrow().len(), calls, "nothing after the drop");
         });
     }
