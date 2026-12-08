@@ -84,9 +84,9 @@ impl Http {
         let host = message.uri().and_then(|uri| uri.host()).map(String::from).unwrap_or_default();
         self.check_held(&host)?;
         let sent = self.session.send_and_read_future(&message, glib::Priority::DEFAULT);
-        let body = glib::future_with_timeout(request.timeout, sent).await.map_err(|_| {
-            HostError::failed(format!("timed out after {} s", request.timeout.as_secs_f64()))
-        })??;
+        let after = request.timeout.as_secs_f64();
+        let body =
+            super::within(request.timeout, sent, || format!("timed out after {after} s")).await?;
         let response = response(&message, &body);
         log::debug!(target: "http", "{} {host}: {}", request.method, response.status);
         self.hold(&host, &response);

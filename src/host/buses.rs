@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use gtk::{gio, glib};
+use gtk::gio;
 
 use crate::engine::HostError;
 
@@ -37,10 +37,8 @@ impl Buses {
                 return Ok(connection);
             }
             let connecting = gio::bus_get_future(kind);
-            glib::future_with_timeout(CONNECT_TIMEOUT, connecting)
+            super::within(CONNECT_TIMEOUT, connecting, || format!("no answer from the {bus} bus"))
                 .await
-                .map_err(|_| HostError::failed(format!("no answer from the {bus} bus")))?
-                .map_err(HostError::from)
         })
     }
 }

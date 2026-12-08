@@ -52,9 +52,8 @@ impl Proxy {
             &to.path,
             &to.iface,
         );
-        let proxy = glib::future_with_timeout(OPEN_TIMEOUT, making)
-            .await
-            .map_err(|_| HostError::failed(format!("no answer from {}", to.name)))??;
+        let proxy =
+            super::within(OPEN_TIMEOUT, making, || format!("no answer from {}", to.name)).await?;
         proxy.set_default_timeout(TIMEOUT_MS);
         let _handlers = Handlers::new(&proxy, watch(&proxy, on_properties, on_signal));
         Ok(Self { proxy, interface: Rc::default(), _handlers })

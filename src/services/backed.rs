@@ -100,7 +100,10 @@ mod tests {
 
     fn backed(fake: &Rc<Fake>) -> Rc<Backed<Fake>> {
         let values = |s: &Snapshot| vec![s.on_battery.into()];
-        Backed::new(&TABLE, fake.clone(), |feeds| feeds.running("battery"), values)
+        let backed = Backed::new(&TABLE, fake.clone(), |feeds| feeds.running("battery"), values);
+        // Stopping at once: a linger would need the main context.
+        backed.feeds().set_linger(std::time::Duration::ZERO);
+        backed
     }
 
     fn on_battery(on: bool) -> Snapshot {

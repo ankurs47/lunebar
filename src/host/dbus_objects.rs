@@ -48,9 +48,8 @@ impl Objects {
             &path,
             proxy_type,
         );
-        let client = glib::future_with_timeout(OPEN_TIMEOUT, making)
-            .await
-            .map_err(|_| HostError::failed(format!("no answer from {name}")))??;
+        let client =
+            super::within(OPEN_TIMEOUT, making, || format!("no answer from {name}")).await?;
         let alive = Rc::new(Cell::new(true));
         let _handlers = Handlers::new(&client, watch(&client, &alive, on_tree));
         Ok(Self { client, _handlers, alive })

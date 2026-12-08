@@ -40,9 +40,8 @@ impl WebSocket {
     ) -> Result<Self, HostError> {
         let message = handshake(&to)?;
         let opening = open(session.clone(), message, to.protocols);
-        let connection = glib::future_with_timeout(CONNECT_TIMEOUT, opening)
-            .await
-            .map_err(|_| HostError::failed("timed out connecting"))??;
+        let connection =
+            super::within(CONNECT_TIMEOUT, opening, || "timed out connecting".into()).await?;
         connection.set_keepalive_interval(KEEPALIVE_S);
         connection.set_keepalive_pong_timeout(PONG_TIMEOUT_S);
         let handlers = Handlers::new(&connection, watch(&connection, on_message, on_end));
