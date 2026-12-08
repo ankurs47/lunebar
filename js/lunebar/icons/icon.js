@@ -1,7 +1,7 @@
 // `bar.icon` (icons.md): icon references by name, the level helpers, app icons and glyphs. A
 // reference is resolved when a widget shows it, so the config's `icons` settings, which are read
 // after init.js has run, apply wherever the reference was taken. An unknown name is an error then.
-import { did_you_mean } from '../config.js';
+import { did_you_mean, read_only } from '../config.js';
 import { host } from '../host.js';
 import { CODEPOINTS } from './codepoints.js';
 import { icon_settings, is_codepoint } from './settings.js';
@@ -217,18 +217,5 @@ const helpers = Object.freeze({
 /** `bar.icon`: `bar.icon.cpu`, `bar.icon.battery(54)`, `bar.icon.app('firefox')`, ... */
 export const icon = /** @type {Icons} */ (
     // A Proxy's type is its target's; the getter hands out a reference for any other name.
-    /** @type {unknown} */ (
-        new Proxy(helpers, {
-            get(target, name) {
-                if (typeof name === 'symbol' || name === 'then' || name === 'toJSON') {
-                    return undefined;
-                }
-                return name in target
-                    ? target[/** @type {keyof typeof helpers} */ (name)]
-                    : ref(name);
-            },
-            set: () => false,
-            defineProperty: () => false,
-        })
-    )
+    /** @type {unknown} */ (read_only(helpers, ref))
 );

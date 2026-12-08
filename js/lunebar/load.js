@@ -5,11 +5,13 @@ import { bar_specs } from './bars.js';
 import { ConfigError, is_plain_object, style_options, validate } from './config.js';
 import { host } from './host.js';
 import { configure_icons } from './icons/settings.js';
-import { display_name } from './paths.js';
+import { display_name, info } from './paths.js';
 import { error_text, location, message_of } from './report.js';
 import { within } from './time.js';
 
 export const DEFAULT_CONFIG = 'lunebar:/default/init.js';
+/** The user's config, which `lunebar check` checks and a start loads when it's there. */
+export const USER_CONFIG = `${info.config_dir}/init.js`;
 // How long init.js's top-level awaits may take (config.md, "Validation and lunebar check").
 const LOAD_TIMEOUT_S = 10;
 

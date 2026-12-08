@@ -17,6 +17,8 @@ import { Cell, Derive, value_of } from './signal.js';
  * @typedef {{ fields: FieldSpec[], methods: string[], item_methods: ItemMethodSpec[],
  *   item_writes: ItemWriteSpec[], async_methods: string[],
  *   async_item_methods: ItemMethodSpec[] }} Table
+ * @typedef {{ writes: string[], methods: ItemMethodSpec[], async_methods: ItemMethodSpec[] }}
+ *   ListSpecs what a list's items have: writable fields, and methods
  * @typedef {{ field: string, add: Record<string, unknown>[], update: Record<string, unknown>[],
  *   remove: unknown[], order: unknown[] | null }} ListChange
  */
@@ -59,6 +61,8 @@ class Wrapper {
     lists = new Map();
     /** @type {Map<string, Feed>} */
     feeds = new Map();
+    /** @type {Map<string, ListSpecs>} */
+    lists_specs = new Map();
 
     /**
      * @param {string} name
@@ -67,6 +71,26 @@ class Wrapper {
     constructor(name, table) {
         this.name = name;
         this.table = table;
+    }
+
+    /**
+     * The table's writable fields and methods of `list`'s items, picked out once per list.
+     *
+     * @param {string} list
+     * @returns {ListSpecs}
+     */
+    for_list(list) {
+        let specs = this.lists_specs.get(list);
+        if (!specs) {
+            const of_list = (/** @type {{ list: string }} */ s) => s.list === list;
+            specs = {
+                writes: this.table.item_writes.filter(of_list).map((w) => w.name),
+                methods: this.table.item_methods.filter(of_list),
+                async_methods: this.table.async_item_methods.filter(of_list),
+            };
+            this.lists_specs.set(list, specs);
+        }
+        return specs;
     }
 
     /**
@@ -198,12 +222,10 @@ function build(wrapper, values) {
             service[name] = item_field(wrapper, name, list, feed, values[name]);
         }
     }
-    for (const method of table.methods) {
-        service[method] = (/** @type {unknown[]} */ ...args) => wrapper.call(method, args);
-    }
-    for (const method of table.async_methods) {
-        service[method] = (/** @type {unknown[]} */ ...args) => wrapper.call_async(method, args);
-    }
+    add_methods(service, by_name(table.methods), (method, args) => wrapper.call(method, args));
+    add_methods(service, by_name(table.async_methods), (method, args) =>
+        wrapper.call_async(method, args),
+    );
     return service;
 }
 
@@ -238,19 +260,32 @@ function item_field(wrapper, name, list, feed, init) {
  */
 function make_item({ id, ...fields }, list, feed, wrapper) {
     const item = /** @type {Item & Record<string, any>} */ (new Item(id));
-    const writes = wrapper.table.item_writes.filter((w) => w.list === list).map((w) => w.name);
+    const { writes, methods, async_methods } = wrapper.for_list(list);
     for (const [k, v] of Object.entries(fields)) {
         const write = writes.includes(k) ? wrapper.writer(list, id, k) : null;
         item[k] = wrapper.signal(v, feed, write);
     }
-    for (const { name, method } of wrapper.table.item_methods.filter((m) => m.list === list)) {
-        item[name] = (/** @type {unknown[]} */ ...args) => wrapper.call(method, [id, ...args]);
-    }
-    for (const { name, method } of wrapper.table.async_item_methods.filter(
-        (m) => m.list === list,
-    )) {
-        item[name] = (/** @type {unknown[]} */ ...args) =>
-            wrapper.call_async(method, [id, ...args]);
-    }
+    add_methods(item, methods, (method, args) => wrapper.call(method, [id, ...args]));
+    add_methods(item, async_methods, (method, args) => wrapper.call_async(method, [id, ...args]));
     return Object.freeze(item);
 }
+
+/**
+ * Puts each method on `target` as a function of its arguments, which calls `call`.
+ *
+ * @param {Record<string, any>} target
+ * @param {{ name: string, method: string }[]} methods
+ * @param {(method: string, args: unknown[]) => unknown} call
+ */
+function add_methods(target, methods, call) {
+    for (const { name, method } of methods) {
+        target[name] = (/** @type {unknown[]} */ ...args) => call(method, args);
+    }
+}
+
+/**
+ * Service methods under their own names.
+ *
+ * @param {string[]} names
+ */
+const by_name = (names) => names.map((name) => ({ name, method: name }));

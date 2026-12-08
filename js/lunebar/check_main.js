@@ -3,10 +3,9 @@
 // it loads.
 import './console.js';
 import { host } from './host.js';
-import { configure, load_error_text } from './load.js';
-import { info } from './paths.js';
+import { configure, load_error_text, USER_CONFIG } from './load.js';
 
-const user = `${info.config_dir}/init.js`;
+const user = USER_CONFIG;
 if (!host.file_exists(user)) {
     host.print(`${user}: no such file`, true);
     host.exit(1);

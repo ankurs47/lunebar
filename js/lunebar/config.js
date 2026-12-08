@@ -135,6 +135,24 @@ export function unknown_keys(object, known, prefix) {
 }
 
 /**
+ * A read-only view of `target` that hands any other name to `get` (which may throw, with
+ * `did_you_mean`). Symbols, `then` and `toJSON` pass by, so awaiting it, JSON and the console work.
+ *
+ * @param {object} target
+ * @param {(name: string) => unknown} get
+ */
+export function read_only(target, get) {
+    return new Proxy(target, {
+        get(t, name, receiver) {
+            if (typeof name === 'symbol' || name in t) return Reflect.get(t, name, receiver);
+            return name === 'then' || name === 'toJSON' ? undefined : get(name);
+        },
+        set: () => false,
+        defineProperty: () => false,
+    });
+}
+
+/**
  * ` (did you mean 'x'?)` for the candidate a typo most likely meant; empty if none is close.
  *
  * @param {string} word
