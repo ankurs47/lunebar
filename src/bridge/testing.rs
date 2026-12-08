@@ -16,6 +16,7 @@ use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Delivery, Host, HostError, Value};
+use crate::host::fake_bus::{self, FakeService, PrivateBus};
 use crate::host::fake_server::{FakeServer, Hit, Route};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
@@ -45,6 +46,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(Value::Null)
     });
     register_http_server(host);
+    register_dbus_service(host, weak);
     // ipc_call(name, args, callback): what `lunebar msg call name ...args` would get, as `ok` with
     // the handler's answer or `err` with the message.
     add(host, weak, "ipc_call", |b, args| {
@@ -252,6 +254,50 @@ fn register_http_server(host: &Host) {
     host.add("ws_close", move |args| {
         let code = u16::try_from(args.u32(0)?).map_err(|_| HostError::invalid("a close code"))?;
         for_close()?.close_sockets(code);
+        Ok(Value::Null)
+    });
+}
+
+// dbus_service(callback): starts a private bus with host::fake_bus's service on it and points
+// `bar.dbus`'s system and session buses at it; `ok` with `{ name, path, manager }`. The name isn't
+// owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would.
+fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
+    type Running = (Rc<FakeService>, PrivateBus);
+    let running: Rc<RefCell<Option<Running>>> = Rc::default();
+    let service = {
+        let running = running.clone();
+        move || {
+            running
+                .borrow()
+                .as_ref()
+                .map(|(s, _)| s.clone())
+                .ok_or_else(|| HostError::failed("no service"))
+        }
+    };
+    let (for_own, for_count) = (service.clone(), service);
+    add(host, weak, "dbus_service", move |b, args| {
+        let bus = PrivateBus::start().ok_or_else(|| HostError::failed("can't run dbus-daemon"))?;
+        let (weak, running) = (Rc::downgrade(b), running.clone());
+        b.spawn_call(args.u32(0)?, 0, async move {
+            let (server, client) = (bus.connect().await?, bus.connect().await?);
+            let service = Rc::new(FakeService::start(&server)?);
+            weak.upgrade().ok_or_else(HostError::cancelled)?.buses.use_private(client);
+            running.replace(Some((service, bus)));
+            let names = [
+                ("name", fake_bus::NAME),
+                ("path", fake_bus::PATH),
+                ("manager", fake_bus::MANAGER_PATH),
+            ];
+            Ok(Value::object(names.map(|(k, v)| (k, Value::from(v)))))
+        });
+        Ok(Value::Null)
+    });
+    host.add("dbus_own", move |args| {
+        for_own()?.own_name(args.bool(0)?);
+        Ok(Value::Null)
+    });
+    host.add("dbus_count", move |args| {
+        for_count()?.set_count(args.u32(0)?);
         Ok(Value::Null)
     });
 }

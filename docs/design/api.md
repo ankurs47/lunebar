@@ -229,16 +229,32 @@ const rows = (yield bar.http.get(GITHUB, { pick: '[.[] | { id, title: .subject.t
 
 ## D-Bus
 
-`await bar.dbus.system.proxy(name, { path, iface })` (or `.session`) introspects once, so calls
-need no signatures. `path` and `iface` default from `name`.
+`await bar.dbus.system.proxy(name, { path, iface })` (or `.session`) introspects the object on its
+first call or set, so calls need no signatures: plain values are sent as the types it declares
+(a `v` argument takes the type its JSON has). `path` and `iface` default from `name`
+(`org.freedesktop.UPower` → `/org/freedesktop/UPower`). A proxy never starts the daemon; its
+properties are empty while the name has no owner and come back with it.
 
 | API | What it does |
 | --- | --- |
-| `p.prop(name)` | Signal, kept current; writable ones take `.set(v)` |
-| `await p.call(method, ...args)` | Result (array for several values) |
-| `p.on(signal, fn)` | Until the owner is disposed |
+| `p.prop(name)` | Signal, kept current, `null` while unset; writable ones take `await .set(v)` |
+| `await p.call(method, ...args)` | Its value; an array for several, `undefined` for none |
+| `p.on(signal, fn)` | `fn(...args)` until the owner is disposed |
 | `bus.watch_name(name)` | Signal: the name has an owner |
-| `bus.objects(name, path, { pick })` | Signal of an ObjectManager tree |
+| `bus.objects(name, path, { pick })` | Signal of the ObjectManager tree at `path`, `null` until known |
+
+Values arrive as JSON would carry them: object paths and signatures as strings, tuples as arrays,
+dictionaries as objects, variants unboxed. The tree is
+`{ [object path]: { [interface]: { [property]: value } } }`, or what the jq program `pick` makes
+of it; a pick that fails is reported and the signal keeps its last value.
+
+```js
+const upower = yield bar.dbus.system.proxy('org.freedesktop.UPower');
+const on_battery = upower.prop('OnBattery');
+const devices = bar.dbus.system.objects('org.bluez', '/', {
+    pick: 'map_values(.["org.bluez.Device1"] // empty | { name: .Alias, on: .Connected })',
+});
+```
 
 ## Secrets
 

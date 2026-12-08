@@ -10,7 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::Sni;
-use crate::testing::{PrivateBus, on_main_context, run_until, temp_dir};
+use crate::testing::{PrivateBus, connect, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
 
 const ITEM_PATH: &str = "/org/ayatana/NotificationItem/test";
@@ -148,10 +148,10 @@ fn an_app_on_the_bus_is_hosted_followed_and_driven() {
             return;
         };
         let folder = temp_dir();
-        let sni = Sni::on(&bus.connect(), folder.path().to_owned());
+        let sni = Sni::on(&connect(&bus), folder.path().to_owned());
         assert!(run_until(|| sni.snapshot().available), "registered as a host");
 
-        let app = bus.connect();
+        let app = connect(&bus);
         let state: Shared =
             Rc::new(RefCell::new(AppState { title: "One".into(), ..AppState::default() }));
         let _objects = export_app(&app, &state);
@@ -197,12 +197,12 @@ fn a_running_watcher_is_used_and_taken_over_when_it_goes() {
             return;
         };
         let (first_folder, second_folder) = (temp_dir(), temp_dir());
-        let first = Sni::on(&bus.connect(), first_folder.path().to_owned());
+        let first = Sni::on(&connect(&bus), first_folder.path().to_owned());
         assert!(run_until(|| first.snapshot().available));
-        let second = Sni::on(&bus.connect(), second_folder.path().to_owned());
+        let second = Sni::on(&connect(&bus), second_folder.path().to_owned());
         assert!(run_until(|| second.snapshot().available), "a host of the first's watcher");
 
-        let app = bus.connect();
+        let app = connect(&bus);
         let state: Shared = Rc::new(RefCell::new(AppState::default()));
         let _objects = export_app(&app, &state);
         register(&app);

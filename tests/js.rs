@@ -52,6 +52,7 @@ js_tests!(
     streams,
     http,
     ws,
+    dbus,
     commands,
     widgets,
     bar_content,

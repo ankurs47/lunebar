@@ -49,6 +49,8 @@ tempfile = "3.27.0"
 # libsoup: bar.http and bar.ws on the main context, with its HTTP cache. 3.6 for the WebSocket
 # pong timeout.
 soup = { package = "soup3", version = "0.9", features = ["v3_6"] }
+# D-Bus introspection XML for bar.dbus; gio parses it but doesn't expose argument types.
+quick-xml = "0.41"
 
 [build-dependencies]
 glib-build-tools = "0.22"
