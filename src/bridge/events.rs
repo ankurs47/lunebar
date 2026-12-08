@@ -7,8 +7,8 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::properties::property_spec;
-use super::{Bridge, Handle};
-use crate::engine::{Args, Delivery, HostError, Value};
+use super::{Bridge, Handle, deliverer};
+use crate::engine::{Args, HostError, Value};
 
 // Each delivered to `callback`:
 // - `clicked`: a button's primary click, which keyboard activation also emits;
@@ -143,12 +143,7 @@ fn hold(send: Send) -> gtk::EventController {
 }
 
 fn sender(b: &Rc<Bridge>, callback: u32) -> Send {
-    let weak = Rc::downgrade(b);
-    Rc::new(move |payload| {
-        if let Some(bridge) = weak.upgrade() {
-            bridge.deliver(Delivery::new(callback, "event", payload));
-        }
-    })
+    Rc::new(deliverer(&Rc::downgrade(b), callback, "event"))
 }
 
 pub(super) fn date_text(date: &glib::DateTime) -> String {

@@ -2,8 +2,8 @@
 // service once per runtime and wraps it from its table; changes arrive on the callback.
 use std::rc::Weak;
 
-use super::{Bridge, Handle, add};
-use crate::engine::{Delivery, Host, HostError, Value};
+use super::{Bridge, Handle, add, deliverer};
+use crate::engine::{Host, HostError, Value};
 use crate::services::Service;
 use crate::services::feeds::Feeds;
 
@@ -13,13 +13,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "service_open", |b, args| {
         let service = service(b, &args.string(0)?)?;
         let callback = args.u32(1)?;
-        let bridge = std::rc::Rc::downgrade(b);
+        let update_to = deliverer(&std::rc::Rc::downgrade(b), callback, "update");
         let published = service.published();
-        let subscription = published.subscribe(move |update| {
-            if let Some(b) = bridge.upgrade() {
-                b.deliver(Delivery::new(callback, "update", update));
-            }
-        });
+        let subscription = published.subscribe(update_to);
         let handle = b.handles.insert(Handle::Subscription(subscription));
         Ok(Value::object([
             ("handle", handle.into()),
