@@ -1,7 +1,7 @@
 // A GTK widget as JS holds it (architecture.md, "Components are gtk::Widgets"): a handle and the
 // generic widget host functions. A widget belongs to the owner current when it was made, and
 // freeing it with that owner takes it out of the bar.
-import { callback, forget, host } from '../host.js';
+import { host, subscribe } from '../host.js';
 import { current_owner } from '../owner.js';
 
 /** The primitives' GTK widgets, by the names the host knows. */
@@ -122,17 +122,11 @@ export class Widget {
      * @param {Listener} fn gets the event's payload
      */
     on(event, fn) {
-        const id = callback((_, payload) => fn(payload));
-        const connection = host.connect(this.id, event, id);
-        const off = () => {
-            host.free(connection);
-            forget(id);
-        };
-        const forget_cleanup = current_owner().on_cleanup(off);
-        return () => {
-            forget_cleanup();
-            off();
-        };
+        return subscribe(
+            current_owner(),
+            (id) => host.connect(this.id, event, id),
+            (_, payload) => fn(payload),
+        );
     }
 
     /**

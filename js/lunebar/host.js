@@ -56,6 +56,35 @@ export function forget(id) {
     callbacks.delete(id);
 }
 
+/**
+ * Registers `fn` and hands its id to `register`, which asks the host and returns the handle; until
+ * `owner` goes, then frees the handle and forgets `fn`. Returns a function that does that sooner.
+ *
+ * @param {import('./owner.js').Owner} owner
+ * @param {(id: number) => number} register
+ * @param {Callback} fn
+ * @returns {() => void}
+ */
+export function subscribe(owner, register, fn) {
+    const id = callback(fn);
+    let handle;
+    try {
+        handle = register(id);
+    } catch (e) {
+        forget(id);
+        throw e;
+    }
+    const off = () => {
+        host.free(handle);
+        forget(id);
+    };
+    const drop_cleanup = owner.on_cleanup(off);
+    return () => {
+        drop_cleanup();
+        off();
+    };
+}
+
 /** How many callbacks are registered, for leak tests. */
 export function callback_count() {
     return callbacks.size;

@@ -2,8 +2,8 @@
 // and replies with what it returns; host.ipc_call stands in for the socket.
 import { serve_commands } from 'lunebar:/lunebar/commands.js';
 import { dropdowns } from 'lunebar:/lunebar/dropdowns.js';
-import { call, host } from 'lunebar:/lunebar/host.js';
-import { Owner } from 'lunebar:/lunebar/owner.js';
+import { call, callback_count, host, subscribe } from 'lunebar:/lunebar/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { ipc, sleep } from 'lunebar';
 import { assert_eq, run, test } from './harness.js';
 
@@ -73,6 +73,27 @@ test('one handler per name, names are snake_case, unknown names list the known',
         "bar.ipc.on: 'Theme-2' isn't a name: use letters, digits and _ (snake_case)",
     );
     assert_eq(await msg_call('them'), { error: "no handler named 'them'; handlers: theme" });
+});
+
+test('a refused handler leaves no callback', () => {
+    ipc.on('theme', () => 'a');
+    const callbacks = callback_count();
+    thrown(() => ipc.on('theme', () => 'b'));
+    assert_eq(callback_count(), callbacks);
+});
+
+test('a subscription stopped early frees its handle once', () => {
+    const owner = new Owner(current_owner());
+    const callbacks = callback_count();
+    const off = subscribe(
+        owner,
+        (id) => host.ipc_on('early', id),
+        () => {},
+    );
+    off();
+    assert_eq(host.ipc_names(), [], 'freed by off');
+    assert_eq(callback_count(), callbacks, 'callback forgotten');
+    owner.dispose();
 });
 
 test('a handler goes with its owner', () => {

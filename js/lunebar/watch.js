@@ -2,8 +2,8 @@
 // on the thread pool while something reads the signal, and again after each save. A read that
 // fails keeps the last value and is logged once per run of failures.
 import { abortable } from './abortable.js';
-import { call, callback, forget, host } from './host.js';
-import { current_owner, on_cleanup } from './owner.js';
+import { call, host, subscribe } from './host.js';
+import { current_owner } from './owner.js';
 import { info, resolve as resolve_path } from './paths.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
@@ -60,12 +60,11 @@ class Reader {
 
     // Under the source's owner, as it starts.
     start() {
-        const id = callback(() => this.read());
-        const watch = host.watch_file(this.path, id);
-        on_cleanup(() => {
-            host.free(watch);
-            forget(id);
-        });
+        subscribe(
+            current_owner(),
+            (id) => host.watch_file(this.path, id),
+            () => this.read(),
+        );
         this.read();
     }
 
