@@ -1,6 +1,6 @@
 // `pick` (api.md, "Reducing large results"): a jq program, run by jaq on a pool thread, that
-// reduces a large JSON payload so only the small result reaches JS. The caller runs `apply`
-// inside its own pool job, after the I/O.
+// reduces a large JSON payload so only the small result reaches JS. A caller already in a pool
+// job (after its I/O) runs `apply`; others `apply_on_pool`.
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -35,6 +35,12 @@ pub fn apply(program: &str, json: &[u8]) -> Result<String, HostError> {
         Some(Err(e)) => Err(run_error(e)),
         Some(Ok(_)) => Err(HostError::pick(single("more than one output"))),
     }
+}
+
+/// `apply` in a pool job.
+pub async fn apply_on_pool(program: String, json: String) -> Result<String, HostError> {
+    let reduced = super::pool::run(move || apply(&program, json.as_bytes())).await;
+    reduced.map_err(|_| HostError::failed("pick panicked"))?
 }
 
 // jq's `error("bad")` says `bad`, not the JSON string `"bad"`.

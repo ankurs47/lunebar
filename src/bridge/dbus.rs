@@ -12,7 +12,7 @@ use crate::dbus::NameWatch;
 use crate::engine::{Args, Delivery, Host, HostError, Value};
 use crate::host::dbus_objects::Objects;
 use crate::host::dbus_proxy::{Address, Proxy};
-use crate::host::{pick, pool};
+use crate::host::pick;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "dbus_proxy", open_proxy);
@@ -129,9 +129,7 @@ fn tree_events(
 
 async fn picked(program: Option<String>, tree: Json) -> Result<String, HostError> {
     let Some(program) = program else { return Ok(tree.to_string()) };
-    let text = tree.to_string();
-    let reduced = pool::run(move || pick::apply(&program, text.as_bytes())).await;
-    reduced.map_err(|_| HostError::failed("pick panicked"))?
+    pick::apply_on_pool(program, tree.to_string()).await
 }
 
 /// Delivers each value as `kind`, in JSON text.

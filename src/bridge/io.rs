@@ -12,7 +12,7 @@ use crate::engine::{Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::streams::{Ended, Stream};
 use crate::host::websocket::{self, WebSocket};
-use crate::host::{http, pick, pool, secrets};
+use crate::host::{http, pick, secrets};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.
@@ -23,8 +23,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "pick", |b, args| {
         let (program, json) = (args.string(0)?, args.string(1)?);
         b.spawn_call(args.u32(3)?, args.u32(2)?, async move {
-            let reduced = pool::run(move || pick::apply(&program, json.as_bytes())).await;
-            reduced.map_err(|_| HostError::failed("pick panicked"))?.map(Value::from)
+            pick::apply_on_pool(program, json).await.map(Value::from)
         });
         Ok(Value::Null)
     });

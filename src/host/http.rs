@@ -11,7 +11,7 @@ use gtk::glib;
 use gtk::glib::translate::IntoGlib;
 use soup::prelude::*;
 
-use super::{pick, pool};
+use super::pick;
 use crate::engine::HostError;
 
 const CACHE_BYTES: u32 = 4 << 20;
@@ -160,8 +160,7 @@ async fn with_pick(mut response: Response, program: Option<String>) -> Result<Re
         return Ok(response);
     }
     let text = std::mem::take(&mut response.text);
-    let picked = pool::run(move || pick::apply(&program, text.as_bytes())).await;
-    response.picked = Some(picked.map_err(|_| HostError::failed("pick panicked"))??);
+    response.picked = Some(pick::apply_on_pool(program, text).await?);
     Ok(response)
 }
 
