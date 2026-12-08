@@ -85,7 +85,7 @@ test('methods run commands; one without its capability throws', () => {
 test('an unknown service throws, with a suggestion', () => {
     assert_eq(
         thrown(() => /** @type {any} */ (svc).compositr),
-        'svc.compositr: no such service; did you mean compositor?',
+        "svc.compositr: no such service (did you mean 'compositor'?)",
     );
 });
 

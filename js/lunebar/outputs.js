@@ -1,6 +1,6 @@
 // A bar's `output` value as a predicate over outputs (config.md, "Matching outputs"): a connector
 // glob, an object of fields (each exact or a RegExp), a function, or a list of any of them.
-import { a, ConfigError, closest, is_plain_object } from './config.js';
+import { a, ConfigError, did_you_mean, is_plain_object } from './config.js';
 import { report } from './report.js';
 
 /**
@@ -59,9 +59,8 @@ function fields_match(fields, path) {
     const tests = [];
     for (const [name, value] of Object.entries(fields)) {
         if (!FIELDS.includes(/** @type {any} */ (name))) {
-            const near = closest(name, [...FIELDS]);
             throw new ConfigError(
-                `${path}.${name}: not a match field${near ? ` (did you mean '${near}'?)` : ''}`,
+                `${path}.${name}: not a match field${did_you_mean(name, [...FIELDS])}`,
             );
         }
         const field = /** @type {keyof Output} */ (name);

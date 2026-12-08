@@ -57,7 +57,7 @@ test('an unknown name throws, suggesting the near one', () => {
     const misspelt = /** @type {Record<string, boolean>} */ (caps);
     assert_eq(
         thrown(() => misspelt.window),
-        'bar.caps.window: unknown capability; did you mean windows?',
+        "bar.caps.window: unknown capability (did you mean 'windows'?)",
     );
     assert_eq(
         thrown(() => misspelt.zzz),

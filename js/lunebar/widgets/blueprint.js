@@ -1,7 +1,7 @@
 // Blueprints (api.md, "Widget syntax"): what `w.*` returns, a frozen description of a widget that
 // is built into GTK widgets on each mount. Making one checks its options, so a misspelt option is
 // an error at the user's line rather than doing nothing.
-import { a, closest, is_plain_object } from '../config.js';
+import { a, did_you_mean, is_plain_object } from '../config.js';
 import { IconRef } from '../icons/icon.js';
 import { Signal } from '../signal.js';
 import { is_dynamic } from './props.js';
@@ -112,8 +112,7 @@ function check_props(primitive, props, site) {
     for (const [key, v] of Object.entries(props)) {
         const prop = primitive.props[key];
         if (!prop) {
-            const near = closest(key, known);
-            const hint = near ? ` (did you mean '${near}'?)` : '';
+            const hint = did_you_mean(key, known);
             throw error_at(site, `w.${primitive.type}: '${key}' is not an option${hint}`);
         }
         const expected = prop.reactive && is_dynamic(v) ? null : prop.check(v);

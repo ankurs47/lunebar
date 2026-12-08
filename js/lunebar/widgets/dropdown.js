@@ -1,7 +1,7 @@
 // A widget's dropdown as its `dropdown` prop holds it (dropdowns.md): `dd => ...`, or
 // `w.dropdown(content, options)`, checked when the blueprint is made; and the placement decisions
 // the anchor (anchor.js) takes on each open. Imports nothing that leads back to the primitives.
-import { a, closest, is_plain_object } from '../config.js';
+import { a, did_you_mean, is_plain_object } from '../config.js';
 import { Blueprint } from './blueprint.js';
 import { boolean, classes, one_of } from './props.js';
 import { call_site, error_at } from './site.js';
@@ -88,8 +88,7 @@ export function dropdown(content, options = {}) {
     }
     for (const [key, v] of Object.entries(options)) {
         if (!(key in OPTIONS)) {
-            const near = closest(key, Object.keys(OPTIONS));
-            const hint = near ? ` (did you mean '${near}'?)` : '';
+            const hint = did_you_mean(key, Object.keys(OPTIONS));
             throw error_at(site, `w.dropdown: '${key}' is not an option${hint}`);
         }
         const expected = v === undefined ? null : OPTIONS[/** @type {keyof Options} */ (key)](v);

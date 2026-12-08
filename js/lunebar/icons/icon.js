@@ -1,7 +1,7 @@
 // `bar.icon` (icons.md): icon references by name, the level helpers, app icons and glyphs. A
 // reference is resolved when a widget shows it, so the config's `icons` settings, which are read
 // after init.js has run, apply wherever the reference was taken. An unknown name is an error then.
-import { closest } from '../config.js';
+import { did_you_mean } from '../config.js';
 import { host } from '../host.js';
 import { CODEPOINTS } from './codepoints.js';
 import { icon_settings, is_codepoint } from './settings.js';
@@ -64,10 +64,8 @@ function resolve_named(name) {
         return resolve_glyph(override.glyph, override.fallback ?? svg);
     }
     if (!(name in CODEPOINTS)) {
-        const near = closest(name, [...Object.keys(CODEPOINTS), ...Object.keys(names)]);
-        throw new Error(
-            `bar.icon.${name}: unknown icon${near ? ` (did you mean '${near}'?)` : ''}`,
-        );
+        const known = [...Object.keys(CODEPOINTS), ...Object.keys(names)];
+        throw new Error(`bar.icon.${name}: unknown icon${did_you_mean(name, known)}`);
     }
     const codepoint = CODEPOINTS[/** @type {keyof typeof CODEPOINTS} */ (name)];
     if (style === 'glyph' && host.glyph_covered(codepoint))

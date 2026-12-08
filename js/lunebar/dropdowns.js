@@ -2,7 +2,7 @@
 // by its widget's name from config code (`bar.dropdown.open(name, { output })`). Each mounted
 // anchor registers here; the anchor builds and shows the popover itself (widgets/dropdown.js).
 import { caps } from './caps.js';
-import { closest } from './config.js';
+import { did_you_mean } from './config.js';
 import { report } from './report.js';
 import { Derive, State } from './signal.js';
 import { svc } from './svc.js';
@@ -138,10 +138,8 @@ export class Dropdowns {
     /** @param {string} name */
     #unknown(name) {
         const names = [...new Set(this.#entries.flatMap((e) => (e.name ? [e.name] : [])))];
-        const near = closest(name, names);
-        const hint = near ? ` (did you mean '${near}'?)` : '';
         const list = names.length > 0 ? names.join(', ') : 'none';
-        return `no dropdown named '${name}'${hint}; dropdowns: ${list}`;
+        return `no dropdown named '${name}'${did_you_mean(name, names)}; dropdowns: ${list}`;
     }
 }
 

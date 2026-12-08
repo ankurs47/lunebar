@@ -129,10 +129,18 @@ export function theme_name(value) {
 function unknown_keys(object, known, prefix) {
     return Object.keys(object)
         .filter((key) => !known.includes(key))
-        .map((key) => {
-            const near = closest(key, known);
-            return `${prefix}${key}: unknown key${near ? ` (did you mean '${near}'?)` : ''}`;
-        });
+        .map((key) => `${prefix}${key}: unknown key${did_you_mean(key, known)}`);
+}
+
+/**
+ * ` (did you mean 'x'?)` for the candidate a typo most likely meant; empty if none is close.
+ *
+ * @param {string} word
+ * @param {string[]} candidates
+ */
+export function did_you_mean(word, candidates) {
+    const near = closest(word, candidates);
+    return near === null ? '' : ` (did you mean '${near}'?)`;
 }
 
 /**
@@ -141,7 +149,7 @@ function unknown_keys(object, known, prefix) {
  * @param {string} word
  * @param {string[]} candidates
  */
-export function closest(word, candidates) {
+function closest(word, candidates) {
     const limit = Math.max(1, Math.floor(word.length / 3));
     let best = null;
     let best_distance = limit + 1;

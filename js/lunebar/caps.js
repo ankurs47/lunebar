@@ -1,6 +1,6 @@
 // `bar.caps` (capabilities.md): what the compositor backend can provide, fixed before the config
 // runs. Frozen; reading a name that isn't a capability throws, with a suggestion.
-import { closest } from './config.js';
+import { did_you_mean } from './config.js';
 import { host } from './host.js';
 
 /**
@@ -38,10 +38,7 @@ export function guard(caps) {
             if (typeof name === 'symbol' || name in target || PASSED_THROUGH.has(name)) {
                 return Reflect.get(target, name, receiver);
             }
-            const near = closest(name, names);
-            throw new Error(
-                `bar.caps.${name}: unknown capability${near ? `; did you mean ${near}?` : ''}`,
-            );
+            throw new Error(`bar.caps.${name}: unknown capability${did_you_mean(name, names)}`);
         },
     });
     // Every name the host sends is a capability `Caps` lists; tests/js/caps.js checks both ways.
