@@ -7,6 +7,7 @@ use futures_util::future::{FutureExt, LocalBoxFuture, ready};
 use serde_json::{Value as Json, json};
 
 use super::{App, outputs};
+use crate::bridge::IpcKind;
 use crate::compositor::caps::Cap;
 use crate::engine::Value;
 use crate::ipc::protocol::{from_json, to_json};
@@ -41,7 +42,8 @@ impl App {
         let Some(name) = name.as_str() else {
             return ready(Err("call: the handler's name is a string".to_owned())).boxed_local();
         };
-        let call = runtime.bridge.ipc_call(name, args.iter().map(from_json).collect());
+        let args = args.iter().map(from_json).collect();
+        let call = runtime.bridge.ipc_call(IpcKind::Handler, name, args);
         async move { call.await.map(|value| to_json(&value)) }.boxed_local()
     }
 
@@ -58,7 +60,8 @@ impl App {
             let runtime = app.active.borrow().clone().ok_or("no config is running")?;
             let name = request.args.first().map_or(Value::Null, from_json);
             let options = from_json(&Json::Object(request.options));
-            runtime.bridge.ipc_command(&request.command, vec![name, options]).await?;
+            let args = vec![name, options];
+            runtime.bridge.ipc_call(IpcKind::Command, &request.command, args).await?;
             Ok(Json::Null)
         }
         .boxed_local()

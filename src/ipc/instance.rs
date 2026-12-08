@@ -24,7 +24,7 @@ pub fn claim(paths: &Paths, replace: bool, wait: Duration) -> Result<InstanceLoc
             "a bar is already running on this display{pid}; use --replace to replace it"
         ));
     }
-    let quit = Request { command: "quit".into(), args: Vec::new(), options: Default::default() };
+    let quit = Request::new("quit", Vec::new());
     let deadline = Instant::now() + wait;
     let mut asked = false;
     loop {

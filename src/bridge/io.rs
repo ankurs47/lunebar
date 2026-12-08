@@ -6,14 +6,13 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::gio;
-use gtk::gio::prelude::*;
 
-use super::{Bridge, Handle, add};
-use crate::engine::{Delivery, Host, HostError, Value};
+use super::{Bridge, Handle, add, deliverer, end, upgraded};
+use crate::engine::{Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::streams::{Ended, Stream};
 use crate::host::websocket::{self, WebSocket};
-use crate::host::{http, pick, pool, secrets};
+use crate::host::{http, pick, secrets};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.
@@ -24,8 +23,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "pick", |b, args| {
         let (program, json) = (args.string(0)?, args.string(1)?);
         b.spawn_call(args.u32(3)?, args.u32(2)?, async move {
-            let reduced = pool::run(move || pick::apply(&program, json.as_bytes())).await;
-            reduced.map_err(|_| HostError::failed("pick panicked"))?.map(Value::from)
+            pick::apply_on_pool(program, json).await.map(Value::from)
         });
         Ok(Value::Null)
     });
@@ -40,12 +38,8 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // watch_file(path, callback): `changed` after each save settles.
     add(host, weak, "watch_file", |b, args| {
         let (path, callback) = (args.string(0)?, args.u32(1)?);
-        let weak = Rc::downgrade(b);
-        let watch = FileWatch::new(move |_| {
-            if let Some(bridge) = weak.upgrade() {
-                bridge.deliver(Delivery::new(callback, "changed", Value::Null));
-            }
-        });
+        let changed = deliverer(&Rc::downgrade(b), callback, "changed");
+        let watch = FileWatch::new(move |_| changed(Value::Null));
         watch.watch([path]);
         Ok(b.handles.insert(Handle::Watch(watch)).into())
     });
@@ -91,24 +85,17 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 // websocket(url, headers, protocols, token, callback): `open` with the connection's id, or `err`;
 // then `message` with each message's text and `ended` on the same callback.
 fn connect_websocket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostError> {
-    let Value::Object(headers) = args.get(1) else {
-        return Err(HostError::invalid("websocket: headers is an object"));
-    };
-    let headers =
-        headers.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let headers = args.string_map(1)?;
     let to = websocket::Connect { url: args.string(0)?, headers, protocols: args.strings(2)? };
     let (token, callback) = (args.u32(3)?, args.u32(4)?);
-    let (cancel, session) = (b.handles.cancellable(token), b.options.http.session().clone());
+    let session = b.options.http.session().clone();
     let weak = Rc::downgrade(b);
     let id = b.handles.reserve();
     // The token drops the handshake as soon as the owner goes.
     b.spawn_call(callback, token, async move {
         let (on_message, on_end) = websocket_events(&weak, callback, id);
         let socket = WebSocket::connect(&session, to, on_message, on_end).await?;
-        // Its owner may have gone as the connection came up; dropping it closes it.
-        let bridge =
-            weak.upgrade().filter(|_| !cancel.is_cancelled()).ok_or_else(HostError::cancelled)?;
-        bridge.handles.put(id, Handle::WebSocket(socket));
+        upgraded(&weak, token)?.handles.put(id, Handle::WebSocket(socket));
         Ok(Value::object([("open", Value::from(id))]))
     });
     Ok(Value::Null)
@@ -120,20 +107,10 @@ fn websocket_events(
     callback: u32,
     id: u32,
 ) -> (impl Fn(String) + 'static, impl FnOnce(Option<String>) + 'static) {
-    let (messages_to, end_to) = (weak.clone(), weak.clone());
-    let on_message = move |text: String| {
-        if let Some(bridge) = messages_to.upgrade() {
-            bridge.deliver(Delivery::new(callback, "message", text));
-        }
-    };
+    let on_message = deliverer(weak, callback, "message");
+    let weak = weak.clone();
     let on_end = move |error: Option<String>| {
-        if let Some(bridge) = end_to.upgrade() {
-            // Dropped later: the connection is still emitting the signal that called this.
-            let handle = bridge.handles.forget(id);
-            gtk::glib::idle_add_local_once(move || drop(handle));
-            let payload = Value::object([("error", error.into())]);
-            bridge.deliver(Delivery::new(callback, "ended", payload));
-        }
+        end(&weak, callback, id, Value::object([("error", error.into())]));
     };
     (on_message, on_end)
 }
@@ -159,11 +136,10 @@ fn send_http(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, HostErr
 
 fn http_request(fields: &Value) -> Result<http::Request, HostError> {
     let text = |key| fields.get(key).as_str().map(String::from);
-    let Value::Object(headers) = fields.get("headers") else {
-        return Err(HostError::invalid("http: headers is an object"));
-    };
-    let headers =
-        headers.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let headers = fields
+        .get("headers")
+        .string_pairs()
+        .ok_or_else(|| HostError::invalid("http: headers is an object"))?;
     let timeout = fields.get("timeout").as_f64().filter(|s| s.is_finite() && *s > 0.0);
     Ok(http::Request {
         method: text("method").ok_or_else(|| HostError::invalid("http: no method"))?,
@@ -201,10 +177,7 @@ fn connect_socket(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, Ho
     b.spawn_call(callback, 0, async move {
         let (on_lines, on_end) = stream_events(&weak, callback, id);
         let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
-        // Its owner may have gone as the connection came up; dropping the stream closes it.
-        let bridge =
-            weak.upgrade().filter(|_| !cancel.is_cancelled()).ok_or_else(HostError::cancelled)?;
-        bridge.handles.put(id, Handle::Stream(stream));
+        upgraded(&weak, token)?.handles.put(id, Handle::Stream(stream));
         Ok(Value::object([("open", Value::from(id))]))
     });
     Ok(Value::Null)
@@ -217,11 +190,7 @@ fn spawn_process(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, Hos
     if argv.is_empty() {
         return Err(HostError::invalid("spawn: argv is empty"));
     }
-    let Value::Object(fields) = args.get(1) else {
-        return Err(HostError::invalid("spawn: env is an object"));
-    };
-    let env: Vec<(String, String)> =
-        fields.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    let env = args.string_map(1)?;
     let callback = args.u32(2)?;
     let id = b.handles.reserve();
     let (on_lines, on_end) = stream_events(&Rc::downgrade(b), callback, id);
@@ -236,21 +205,12 @@ fn stream_events(
     callback: u32,
     id: u32,
 ) -> (impl FnMut(String) + 'static, impl FnOnce(Ended) + 'static) {
-    let (lines_to, end_to) = (weak.clone(), weak.clone());
-    let on_lines = move |text: String| {
-        if let Some(bridge) = lines_to.upgrade() {
-            bridge.deliver(Delivery::new(callback, "lines", text));
-        }
-    };
+    let on_lines = deliverer(weak, callback, "lines");
+    let weak = weak.clone();
     let on_end = move |ended: Ended| {
-        if let Some(bridge) = end_to.upgrade() {
-            // Dropped later: the stream is still running the future that called this.
-            let handle = bridge.handles.forget(id);
-            gtk::glib::idle_add_local_once(move || drop(handle));
-            let payload =
-                Value::object([("error", ended.error.into()), ("status", ended.status.into())]);
-            bridge.deliver(Delivery::new(callback, "ended", payload));
-        }
+        let payload =
+            Value::object([("error", ended.error.into()), ("status", ended.status.into())]);
+        end(&weak, callback, id, payload);
     };
     (on_lines, on_end)
 }

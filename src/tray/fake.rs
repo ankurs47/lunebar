@@ -7,56 +7,56 @@ use std::rc::Rc;
 
 use super::{Backend, Item, MenuEntry, MenuOutcome, Outcome, Request, Snapshot};
 use crate::engine::Value;
+use crate::source::{FakeSource, Source};
 
 #[derive(Default)]
 pub struct Fake {
-    snapshot: RefCell<Snapshot>,
+    source: FakeSource<Snapshot, (), Request>,
     /// Each item's menu, by item id.
     menus: RefCell<HashMap<String, Vec<MenuEntry>>>,
     /// Items without a primary action.
     inert: RefCell<Vec<String>>,
-    requests: RefCell<Vec<Request>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl Fake {
     /// Takes a test's `{ available, items, menus }`, as if apps sent it.
     pub fn set(&self, v: &Value) {
-        let items = list(v.get("items"));
+        let items = v.get("items").items();
         *self.inert.borrow_mut() = items
             .iter()
             .filter(|i| i.get("activates").as_bool() == Some(false))
-            .filter_map(|i| i.get("id").as_str().map(str::to_owned))
+            .filter_map(|i| i.string("id"))
             .collect();
         *self.menus.borrow_mut() = match v.get("menus") {
             Value::Object(menus) => menus.iter().map(|(id, m)| (id.clone(), entries(m))).collect(),
             _ => HashMap::new(),
         };
-        *self.snapshot.borrow_mut() = Snapshot {
+        self.source.set(Snapshot {
             available: v.get("available").as_bool().unwrap_or(true),
             items: items.iter().map(item_of).collect(),
-        };
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
+        });
     }
 
     /// The requests sent since the last call, oldest first.
     pub fn take_requests(&self) -> Vec<Request> {
-        self.requests.take()
+        self.source.take_requests()
+    }
+}
+
+impl Source for Fake {
+    type Snapshot = Snapshot;
+    type Follow = ();
+
+    fn listen(&self, on_change: Rc<dyn Fn()>) {
+        self.source.listen(on_change);
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        self.source.snapshot()
     }
 }
 
 impl Backend for Fake {
-    fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
-    }
-
     fn send(&self, request: Request) -> Outcome {
         let result = match &request {
             Request::Activate(id) if self.inert.borrow().contains(id) => {
@@ -64,7 +64,7 @@ impl Backend for Fake {
             }
             _ => Ok(()),
         };
-        self.requests.borrow_mut().push(request);
+        self.source.record(request);
         Box::pin(std::future::ready(result))
     }
 
@@ -85,34 +85,21 @@ fn under(entries: &[MenuEntry], parent: i32) -> Option<Vec<MenuEntry>> {
     })
 }
 
-fn list(v: &Value) -> &[Value] {
-    match v {
-        Value::Array(items) => items,
-        _ => &[],
-    }
-}
-
 fn item_of(v: &Value) -> Item {
-    let string = |key| v.get(key).as_str().map(str::to_owned);
-    let status = match v.get("status").as_str() {
-        Some("passive") => "passive",
-        Some("attention") => "attention",
-        _ => "active",
-    };
     Item {
-        id: string("id").unwrap_or_default(),
-        sni_id: string("sni_id"),
-        title: string("title"),
-        icon: string("icon"),
-        status,
-        tooltip: string("tooltip"),
+        id: v.string("id").unwrap_or_default(),
+        sni_id: v.string("sni_id"),
+        title: v.string("title"),
+        icon: v.string("icon"),
+        status: v.known("status", &["active", "passive", "attention"], "active"),
+        tooltip: v.string("tooltip"),
         has_menu: v.get("has_menu").as_bool().unwrap_or(false),
         menu_only: v.get("menu_only").as_bool().unwrap_or(false),
     }
 }
 
 fn entries(v: &Value) -> Vec<MenuEntry> {
-    list(v).iter().map(entry).collect()
+    v.items().iter().map(entry).collect()
 }
 
 fn entry(v: &Value) -> MenuEntry {
@@ -124,8 +111,8 @@ fn entry(v: &Value) -> MenuEntry {
     };
     MenuEntry {
         id: v.get("id").as_i64().and_then(|i| i32::try_from(i).ok()).unwrap_or(0),
-        label: v.get("label").as_str().unwrap_or_default().to_owned(),
-        icon: v.get("icon").as_str().map(str::to_owned),
+        label: v.string("label").unwrap_or_default(),
+        icon: v.string("icon"),
         enabled: v.get("enabled").as_bool().unwrap_or(true),
         separator: v.get("separator").as_bool().unwrap_or(false),
         toggle,

@@ -4,16 +4,15 @@
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-use gtk::gio::prelude::*;
 use gtk::glib;
 use serde_json::{Value as Json, json};
 
-use super::{Bridge, Handle, add};
+use super::{Bridge, Handle, add, deliverer, upgraded};
 use crate::dbus::NameWatch;
 use crate::engine::{Args, Delivery, Host, HostError, Value};
 use crate::host::dbus_objects::Objects;
 use crate::host::dbus_proxy::{Address, Proxy};
-use crate::host::{pick, pool};
+use crate::host::pick;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "dbus_proxy", open_proxy);
@@ -31,9 +30,10 @@ fn open_proxy(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
     let (token, callback) = (args.u32(4)?, args.u32(5)?);
     let (weak, id) = (Rc::downgrade(b), b.handles.reserve());
     b.spawn_call(callback, token, async move {
-        let on_properties = deliverer(&weak, callback, "properties");
+        let properties_to = deliverer(&weak, callback, "properties");
+        let on_properties = move |all: Json| properties_to(all.to_string());
         let signal_to = deliverer(&weak, callback, "signal");
-        let on_signal = move |name, args| signal_to(json!([name, args]));
+        let on_signal = move |name, args| signal_to(json!([name, args]).to_string());
         let proxy = Proxy::open(connecting.await?, to, on_properties, on_signal).await?;
         let properties = proxy.properties().to_string();
         upgraded(&weak, token)?.handles.put(id, Handle::DBusProxy(proxy));
@@ -76,12 +76,8 @@ fn watch_name(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
     let (weak, id) = (Rc::downgrade(b), b.handles.reserve());
     b.spawn_call(callback, token, async move {
         let connection = connecting.await?;
-        let to = weak.clone();
-        let watch = NameWatch::new(&connection, &name, move |owned| {
-            if let Some(bridge) = to.upgrade() {
-                bridge.deliver(Delivery::new(callback, "owner", owned));
-            }
-        });
+        let owner_to = deliverer(&weak, callback, "owner");
+        let watch = NameWatch::new(&connection, &name, move |owner| owner_to(owner.is_some()));
         upgraded(&weak, token)?.handles.put(id, Handle::NameWatch(watch));
         Ok(Value::object([("open", id.into())]))
     });
@@ -133,28 +129,10 @@ fn tree_events(
 
 async fn picked(program: Option<String>, tree: Json) -> Result<String, HostError> {
     let Some(program) = program else { return Ok(tree.to_string()) };
-    let text = tree.to_string();
-    let reduced = pool::run(move || pick::apply(&program, text.as_bytes())).await;
-    reduced.map_err(|_| HostError::failed("pick panicked"))?
+    pick::apply_on_pool(program, tree.to_string()).await
 }
 
 /// Delivers each value as `kind`, in JSON text.
-fn deliverer(weak: &Weak<Bridge>, callback: u32, kind: &'static str) -> impl Fn(Json) + use<> {
-    let weak = weak.clone();
-    move |value| {
-        if let Some(bridge) = weak.upgrade() {
-            bridge.deliver(Delivery::new(callback, kind, value.to_string()));
-        }
-    }
-}
-
-/// The bridge, unless it or the call's owner went while it opened; dropping what opened closes it.
-fn upgraded(weak: &Weak<Bridge>, token: u32) -> Result<Rc<Bridge>, HostError> {
-    let bridge = weak.upgrade().ok_or_else(HostError::cancelled)?;
-    let cancelled = bridge.handles.cancellable(token).is_cancelled();
-    if cancelled { Err(HostError::cancelled()) } else { Ok(bridge) }
-}
-
 fn parsed(text: &str) -> Result<Json, HostError> {
     serde_json::from_str(text).map_err(|e| HostError::invalid(format!("not JSON: {e}")))
 }

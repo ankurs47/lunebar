@@ -7,6 +7,7 @@ pub mod cli;
 pub mod compositor;
 pub mod dbus;
 pub mod engine;
+pub mod guard;
 pub mod host;
 pub mod icons;
 pub mod ipc;
@@ -14,6 +15,7 @@ pub mod log;
 pub mod network;
 pub mod power;
 pub mod services;
+pub mod source;
 #[cfg(test)]
 pub mod testing;
 pub mod tray;

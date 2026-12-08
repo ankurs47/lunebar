@@ -53,6 +53,8 @@ pub struct ItemField {
 }
 
 pub struct Table {
+    /// The service's name, `svc.<name>`, for errors.
+    pub name: &'static str,
     pub fields: &'static [Field],
     /// The methods on the service object.
     pub methods: &'static [&'static str],
@@ -65,6 +67,17 @@ pub struct Table {
 }
 
 impl Table {
+    /// Nothing: a table spells out what it has, then `..Table::NONE`.
+    pub const NONE: Table = Table {
+        name: "",
+        fields: &[],
+        methods: &[],
+        item_methods: &[],
+        item_writes: &[],
+        async_methods: &[],
+        async_item_methods: &[],
+    };
+
     /// The table as the JS wrapper reads it: `{ fields: [{ name, kind, list, feed, writable }],
     /// methods, item_methods: [{ list, name, method }], item_writes: [{ list, name }],
     /// async_methods, async_item_methods }`.
@@ -119,7 +132,7 @@ fn field_value(f: &Field) -> Value {
         ("name", f.name.into()),
         ("kind", kind.into()),
         ("list", list),
-        ("feed", f.feed.map_or(Value::Null, Value::from)),
+        ("feed", f.feed.into()),
         ("writable", f.writable.into()),
     ])
 }
@@ -129,17 +142,17 @@ mod tests {
     use super::*;
 
     static TABLE: Table = Table {
+        name: "test",
         fields: &[
             Field::new("available", Kind::Value).feed("a"),
             Field::new("level", Kind::Value).feed("b").writable(),
             Field::new("items", Kind::List).feed("a"),
             Field::new("name", Kind::Constant),
         ],
-        methods: &[],
-        item_methods: &[],
         item_writes: &[ItemField { list: "items", name: "level" }],
         async_methods: &["scan"],
         async_item_methods: &[ItemMethod { list: "items", name: "join", method: "join_item" }],
+        ..Table::NONE
     };
 
     #[test]

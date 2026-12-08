@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use gtk::{gio, glib};
 
-use super::bus::{self, Props};
+use super::bus;
+use crate::dbus::{NameWatch, Props};
+use crate::guard::Timer;
 use crate::tray::convert;
 use crate::tray::{Item, icon};
 
@@ -38,11 +40,11 @@ pub struct ItemProxy {
     owner: RefCell<Option<String>>,
     /// Bumped by each read, so only the latest lands.
     generation: Cell<u64>,
-    refresh: RefCell<Option<glib::SourceId>>,
+    refresh: Timer,
     /// Running while the bus name has no owner.
-    grace: RefCell<Option<glib::SourceId>>,
+    grace: Timer,
     signals: RefCell<Option<gio::SignalSubscription>>,
-    watch: RefCell<Option<gio::WatcherId>>,
+    watch: RefCell<Option<NameWatch>>,
     hooks: Hooks,
     weak: Weak<ItemProxy>,
 }
@@ -66,8 +68,8 @@ impl ItemProxy {
             item: RefCell::default(),
             owner: RefCell::default(),
             generation: Cell::new(0),
-            refresh: RefCell::default(),
-            grace: RefCell::default(),
+            refresh: Timer::default(),
+            grace: Timer::default(),
             signals: RefCell::default(),
             watch: RefCell::default(),
             hooks,
@@ -119,55 +121,45 @@ impl ItemProxy {
     }
 
     fn follow_owner(&self) {
-        let (appeared, vanished) = (self.weak.clone(), self.weak.clone());
-        let id = gio::bus_watch_name_on_connection(
-            &self.connection,
-            &self.name,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, owner| {
-                if let Some(p) = appeared.upgrade() {
-                    if let Some(source) = p.grace.take() {
-                        source.remove();
-                    }
-                    p.owner.replace(Some(owner.to_owned()));
-                    (p.hooks.changed)();
-                }
-            },
-            move |_, _| {
-                if let Some(p) = vanished.upgrade() {
-                    p.owner_vanished();
-                }
-            },
-        );
-        self.watch.replace(Some(id));
+        let weak = self.weak.clone();
+        let watch = NameWatch::new(&self.connection, &self.name, move |owner| {
+            let Some(p) = weak.upgrade() else { return };
+            match owner {
+                Some(owner) => p.owner_appeared(owner),
+                None => p.owner_vanished(),
+            }
+        });
+        self.watch.replace(Some(watch));
+    }
+
+    fn owner_appeared(&self, owner: &str) {
+        self.grace.stop();
+        self.owner.replace(Some(owner.to_owned()));
+        (self.hooks.changed)();
     }
 
     fn owner_vanished(&self) {
-        if self.grace.borrow().is_some() {
+        if self.grace.is_pending() {
             return;
         }
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(GRACE, move || {
+        self.grace.once(GRACE, move || {
             if let Some(p) = weak.upgrade() {
-                p.grace.replace(None);
                 (p.hooks.gone)(&p.id);
             }
         });
-        self.grace.replace(Some(source));
     }
 
     fn changed(&self) {
-        if self.refresh.borrow().is_some() {
+        if self.refresh.is_pending() {
             return;
         }
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(SETTLE, move || {
+        self.refresh.once(SETTLE, move || {
             if let Some(p) = weak.upgrade() {
-                p.refresh.replace(None);
                 p.read();
             }
         });
-        self.refresh.replace(Some(source));
     }
 
     /// Reads the properties again.
@@ -222,15 +214,4 @@ fn in_theme(name: &str) -> bool {
     gtk::is_initialized()
         && gtk::gdk::Display::default()
             .is_some_and(|d| gtk::IconTheme::for_display(&d).has_icon(name))
-}
-
-impl Drop for ItemProxy {
-    fn drop(&mut self) {
-        if let Some(id) = self.watch.take() {
-            gio::bus_unwatch_name(id);
-        }
-        for source in [self.refresh.take(), self.grace.take()].into_iter().flatten() {
-            source.remove();
-        }
-    }
 }

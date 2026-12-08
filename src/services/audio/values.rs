@@ -10,7 +10,7 @@ pub(super) fn values(s: &Snapshot, max_volume: f64) -> Vec<Value> {
     let (sink, source) = (find(&s.sinks, &s.default_sink), find(&s.sources, &s.default_source));
     let level = |d: &Option<Device>| d.as_ref().map_or(f64::NAN, |d| d.volume);
     let muted = |d: &Option<Device>| d.as_ref().is_some_and(|d| d.muted);
-    let id = |d: &Option<Device>| optional(d.as_ref().map(|d| d.id.as_str()));
+    let id = |d: &Option<Device>| Value::from(d.as_ref().map(|d| d.id.as_str()));
     let devices = |list: &[Device], default: &Option<Device>| {
         let is_default = |d: &Device| default.as_ref().is_some_and(|x| x.id == d.id);
         Value::Array(list.iter().map(|d| device(d, is_default(d))).collect())
@@ -43,29 +43,25 @@ fn device(d: &Device, default: bool) -> Value {
         ("id", d.id.as_str().into()),
         ("name", d.name.as_str().into()),
         ("short_name", d.short_name.as_str().into()),
-        ("icon", optional(d.icon.as_deref())),
+        ("icon", Value::from(d.icon.as_deref())),
         ("volume", d.volume.into()),
         ("muted", d.muted.into()),
         ("default", default.into()),
         ("ports", Value::Array(d.ports.iter().map(port).collect())),
-        ("port", optional(d.port.as_deref())),
+        ("port", Value::from(d.port.as_deref())),
     ])
 }
 
 fn stream(st: &Stream) -> Value {
     Value::object([
         ("id", st.id.into()),
-        ("app", optional(st.app.as_deref())),
-        ("app_id", optional(st.app_id.as_deref())),
-        ("title", optional(st.title.as_deref())),
+        ("app", Value::from(st.app.as_deref())),
+        ("app_id", Value::from(st.app_id.as_deref())),
+        ("title", Value::from(st.title.as_deref())),
         ("volume", st.volume.into()),
         ("muted", st.muted.into()),
-        ("device", optional(st.device.as_deref())),
+        ("device", Value::from(st.device.as_deref())),
     ])
-}
-
-pub(super) fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
 }
 
 #[cfg(test)]

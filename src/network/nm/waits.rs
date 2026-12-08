@@ -7,9 +7,10 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use futures_channel::oneshot;
-use gtk::glib;
 
-use super::super::convert::{self, Model};
+use super::super::convert::Model;
+use crate::dbus::Properties;
+use crate::guard::Timer;
 
 const READY_WITHIN: Duration = Duration::from_secs(5);
 const ACTIVATED_WITHIN: Duration = Duration::from_secs(60);
@@ -30,16 +31,16 @@ struct Wait {
     id: u64,
     until: Until,
     done: oneshot::Sender<Result<(), String>>,
-    timeout: glib::SourceId,
+    _timeout: Timer,
 }
 
 type List = Rc<RefCell<Vec<Wait>>>;
 
-/// A request waiting for the connection, and its timeout.
+/// A request waiting for the connection, and its timeout. Dropping either ends its timeout.
 struct Ready {
     id: u64,
     done: oneshot::Sender<()>,
-    timeout: glib::SourceId,
+    _timeout: Timer,
 }
 
 #[derive(Default)]
@@ -60,18 +61,18 @@ impl Waits {
         let (id, (done, receiver)) = (self.next_id(), oneshot::channel());
         let ready = Rc::downgrade(&self.ready);
         // Dropping its sender fails the receiver.
-        let timeout = glib::timeout_add_local_once(READY_WITHIN, move || {
+        let timeout = Timer::default();
+        timeout.once(READY_WITHIN, move || {
             if let Some(ready) = ready.upgrade() {
                 ready.borrow_mut().retain(|r| r.id != id);
             }
         });
-        self.ready.borrow_mut().push(Ready { id, done, timeout });
+        self.ready.borrow_mut().push(Ready { id, done, _timeout: timeout });
         async move { receiver.await.map_err(|_| "NetworkManager isn't running".to_owned()) }
     }
 
     pub fn connected(&self) {
         for ready in self.ready.borrow_mut().drain(..) {
-            ready.timeout.remove();
             let _ = ready.done.send(());
         }
     }
@@ -94,8 +95,8 @@ impl Waits {
                     Until::Activated { .. } => (ACTIVATED_WITHIN, Err("timed out".to_owned())),
                     Until::Scanned { .. } => (SCANNED_WITHIN, Ok(())),
                 };
-                let timeout = expire(Rc::downgrade(&self.waits), id, within, on_timeout);
-                self.waits.borrow_mut().push(Wait { id, until, done, timeout });
+                let _timeout = expire(Rc::downgrade(&self.waits), id, within, on_timeout);
+                self.waits.borrow_mut().push(Wait { id, until, done, _timeout });
             }
         }
         async move { receiver.await.unwrap_or_else(|_| Err("stopped".into())) }
@@ -108,7 +109,6 @@ impl Waits {
         for mut wait in waits.drain(..) {
             match outcome(&mut wait.until, model) {
                 Some(result) => {
-                    wait.timeout.remove();
                     let _ = wait.done.send(result);
                 }
                 None => kept.push(wait),
@@ -118,11 +118,8 @@ impl Waits {
     }
 
     pub fn fail_all(&self, reason: &str) {
-        for ready in self.ready.borrow_mut().drain(..) {
-            ready.timeout.remove();
-        }
+        self.ready.borrow_mut().clear();
         for wait in self.waits.borrow_mut().drain(..) {
-            wait.timeout.remove();
             let _ = wait.done.send(Err(reason.to_owned()));
         }
     }
@@ -139,22 +136,23 @@ fn expire(
     id: u64,
     within: Duration,
     result: Result<(), String>,
-) -> glib::SourceId {
-    glib::timeout_add_local_once(within, move || {
+) -> Timer {
+    let timer = Timer::default();
+    timer.once(within, move || {
         let Some(waits) = waits.upgrade() else { return };
         let mut waits = waits.borrow_mut();
         if let Some(at) = waits.iter().position(|w| w.id == id) {
             let _ = waits.remove(at).done.send(result);
         }
-    })
+    });
+    timer
 }
 
 // How the wait ends, if the model settles it.
 fn outcome(until: &mut Until, model: &Model) -> Option<Result<(), String>> {
     match until {
         Until::Activated { path, seen } => {
-            let state =
-                model.active.get(path.as_str()).and_then(|a| convert::get::<u32>(a, "State"));
+            let state = model.active.get(path.as_str()).and_then(|a| a.value::<u32>("State"));
             match state {
                 Some(ACTIVATED) => Some(Ok(())),
                 Some(DEACTIVATED) => Some(Err("couldn't connect".into())),
@@ -172,5 +170,5 @@ fn outcome(until: &mut Until, model: &Model) -> Option<Result<(), String>> {
 
 /// The latest `LastScan` of the Wi-Fi devices (milliseconds since boot), or -1.
 pub fn last_scan(model: &Model) -> i64 {
-    model.wireless.values().filter_map(|w| convert::get::<i64>(w, "LastScan")).max().unwrap_or(-1)
+    model.wireless.values().filter_map(|w| w.value::<i64>("LastScan")).max().unwrap_or(-1)
 }

@@ -21,7 +21,9 @@ use gtk::{gio, glib};
 use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
-use crate::dbus;
+use crate::dbus::{self, NameWatch};
+use crate::guard::Timer;
+use crate::source::{Notifier, Source};
 use kinds::Kinds;
 use waits::Waits;
 
@@ -31,7 +33,7 @@ const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
 
 pub struct NetworkManager {
-    watch: RefCell<Option<gio::WatcherId>>,
+    watch: RefCell<Option<NameWatch>>,
     running: Cell<bool>,
     generation: Cell<u64>,
     follow: Cell<Follow>,
@@ -44,12 +46,12 @@ pub struct NetworkManager {
     settled: Cell<bool>,
     snapshot: RefCell<Snapshot>,
     rates: RefCell<Rates>,
-    scan_timer: RefCell<Option<glib::SourceId>>,
+    scan_timer: Timer,
     /// The networks feed started and hasn't scanned yet.
     first_scan: Cell<bool>,
-    rates_timer: RefCell<Option<glib::SourceId>>,
+    rates_timer: Timer,
     waits: Waits,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     weak: Weak<NetworkManager>,
 }
 
@@ -69,11 +71,11 @@ impl NetworkManager {
                 settled: Cell::default(),
                 snapshot: RefCell::default(),
                 rates: RefCell::default(),
-                scan_timer: RefCell::default(),
+                scan_timer: Timer::default(),
                 first_scan: Cell::default(),
-                rates_timer: RefCell::default(),
+                rates_timer: Timer::default(),
                 waits: Waits::default(),
-                on_change: RefCell::default(),
+                notifier: Notifier::default(),
                 weak: weak.clone(),
             }
         });
@@ -83,23 +85,14 @@ impl NetworkManager {
 
     // `available` is NetworkManager owning its name, watched for the backend's life.
     fn watch_name(&self) {
-        let seen = |weak: Weak<Self>, owned: bool| {
-            move || {
-                if let Some(nm) = weak.upgrade() {
-                    nm.snapshot.borrow_mut().available = owned;
-                    nm.changed();
-                }
+        let weak = self.weak.clone();
+        let watch = NameWatch::on_bus(gio::BusType::System, NAME, move |owner| {
+            if let Some(nm) = weak.upgrade() {
+                nm.snapshot.borrow_mut().available = owner.is_some();
+                nm.notifier.notify();
             }
-        };
-        let (appeared, vanished) = (seen(self.weak.clone(), true), seen(self.weak.clone(), false));
-        let id = gio::bus_watch_name(
-            gio::BusType::System,
-            NAME,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, _| appeared(),
-            move |_, _| vanished(),
-        );
-        self.watch.replace(Some(id));
+        });
+        self.watch.replace(Some(watch));
     }
 
     fn start(&self) {
@@ -137,13 +130,6 @@ impl NetworkManager {
         self.rates.borrow_mut().reset();
         self.waits.fail_all("stopped following NetworkManager");
     }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
 }
 
 fn refresher(weak: Weak<NetworkManager>) -> impl Fn() + 'static {
@@ -168,9 +154,12 @@ fn profile_hook(weak: Weak<NetworkManager>) -> impl Fn(&str, &gio::DBusProxy) + 
     }
 }
 
-impl Backend for NetworkManager {
+impl Source for NetworkManager {
+    type Snapshot = Snapshot;
+    type Follow = Follow;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: Follow) {
@@ -197,21 +186,10 @@ impl Backend for NetworkManager {
     fn snapshot(&self) -> Snapshot {
         self.snapshot.borrow().clone()
     }
-
-    fn send(&self, request: Request) -> Outcome {
-        requests::send(self.weak.clone(), request)
-    }
 }
 
-impl Drop for NetworkManager {
-    fn drop(&mut self) {
-        if let Some(id) = self.watch.get_mut().take() {
-            gio::bus_unwatch_name(id);
-        }
-        for timer in [self.scan_timer.get_mut(), self.rates_timer.get_mut()] {
-            if let Some(source) = timer.take() {
-                source.remove();
-            }
-        }
+impl Backend for NetworkManager {
+    fn send(&self, request: Request) -> Outcome {
+        requests::send(self.weak.clone(), request)
     }
 }

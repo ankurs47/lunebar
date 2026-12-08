@@ -6,12 +6,19 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 pub mod introspection;
+mod name_owner;
 mod name_watch;
+mod properties;
 
+pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
+pub use properties::Properties;
 
 /// How long a call waits for its answer.
 pub const TIMEOUT_MS: i32 = 5000;
+
+/// Properties by name, as `GetAll` and `a{sv}` arguments carry them.
+pub type Props = std::collections::HashMap<String, glib::Variant>;
 
 /// Makes a proxy for `iface` at `path` of `name` on the system bus; `done` gets it, or the error
 /// when there is no bus.
@@ -40,15 +47,18 @@ pub fn system_proxy(
 
 /// `f()` after the cached properties change: on a `PropertiesChanged`, and when the owner comes
 /// (gio notifies `g-name-owner` once it has fetched the new owner's properties) or goes, which
-/// gio doesn't always report as a property change.
-pub fn on_properties_changed(proxy: &gio::DBusProxy, f: impl Fn() + 'static) {
+/// gio doesn't always report as a property change. The handlers, for `guard::Handlers`.
+pub fn on_properties_changed(
+    proxy: &gio::DBusProxy,
+    f: impl Fn() + 'static,
+) -> Vec<glib::SignalHandlerId> {
     let f = std::rc::Rc::new(f);
     let on_owner = f.clone();
-    proxy.connect_local("g-properties-changed", false, move |_| {
+    let changed = proxy.connect_local("g-properties-changed", false, move |_| {
         f();
         None
     });
-    proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner());
+    vec![changed, proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner())]
 }
 
 /// `f(owned)` when the name gains or loses its owner.
@@ -59,7 +69,10 @@ pub fn on_owner_changed(proxy: &gio::DBusProxy, f: impl Fn(bool) + 'static) {
 }
 
 /// `f(signal, parameters)` for each signal the object emits on the proxy's interface.
-pub fn on_signal(proxy: &gio::DBusProxy, f: impl Fn(&str, &glib::Variant) + 'static) {
+pub fn on_signal(
+    proxy: &gio::DBusProxy,
+    f: impl Fn(&str, &glib::Variant) + 'static,
+) -> glib::SignalHandlerId {
     proxy.connect_local("g-signal", false, move |args| {
         let signal = args.get(2).and_then(|v| v.get::<String>().ok());
         let parameters = args.get(3).and_then(|v| v.get::<glib::Variant>().ok());
@@ -67,7 +80,13 @@ pub fn on_signal(proxy: &gio::DBusProxy, f: impl Fn(&str, &glib::Variant) + 'sta
             f(&signal, &parameters);
         }
         None
-    });
+    })
+}
+
+/// All the proxy's cached properties, unboxed.
+pub fn cached_all(proxy: &gio::DBusProxy) -> Props {
+    let names = proxy.cached_property_names();
+    names.iter().filter_map(|name| Some((name.to_string(), cached(proxy, name)?))).collect()
 }
 
 /// A cached property as `T`; `None` when it isn't cached (no owner) or has another type.
@@ -79,6 +98,26 @@ pub fn property<T: glib::variant::FromVariant>(proxy: &gio::DBusProxy, name: &st
 /// inside one more (tuned-ppd's `ActiveProfile` is `<<'balanced'>>`).
 pub fn cached(proxy: &gio::DBusProxy, name: &str) -> Option<glib::Variant> {
     proxy.cached_property(name).map(unboxed)
+}
+
+/// Sets `property` of the proxy's interface to `value`, which has the property's own type (the
+/// call boxes it in the variant `Set` takes).
+pub async fn set_property(
+    proxy: &gio::DBusProxy,
+    property: &str,
+    value: glib::Variant,
+) -> Result<(), glib::Error> {
+    let params = (proxy.interface_name().as_str(), property, value).to_variant();
+    let set = "org.freedesktop.DBus.Properties.Set";
+    let flags = gio::DBusCallFlags::NO_AUTO_START;
+    proxy.call_future(set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
+}
+
+/// An error's message without the `GDBus.Error:<name>: ` gio puts in front of a remote one.
+pub fn readable(e: &glib::Error) -> String {
+    let mut e = e.clone();
+    gio::DBusError::strip_remote_error(&mut e);
+    e.message().to_owned()
 }
 
 /// `value` with any variants around it taken off.
@@ -96,6 +135,32 @@ pub fn unboxed(mut value: glib::Variant) -> glib::Variant {
 mod tests {
     use super::*;
     use glib::variant::ToVariant;
+
+    use crate::host::fake_bus::{FakeService, NAME, PATH, PrivateBus};
+    use crate::testing::{connect, on_main_context};
+
+    #[test]
+    fn set_property_sends_the_value_once_boxed() {
+        on_main_context(|| {
+            let context = glib::MainContext::default();
+            let _owned = context.acquire().expect("the main context");
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let service = FakeService::start(&connect(&bus)).expect("the service");
+            service.own_name(true);
+            let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START;
+            let making =
+                gio::DBusProxy::new_future(&connect(&bus), flags, None, Some(NAME), PATH, NAME);
+            let proxy = context.block_on(making).expect("a proxy");
+            context.block_on(set_property(&proxy, "Count", 7u32.to_variant())).expect("set");
+            let twice = glib::Variant::from_variant(&7u32.to_variant());
+            let e = context.block_on(set_property(&proxy, "Count", twice)).expect_err("rejected");
+            assert!(readable(&e).contains("Expected type"), "{}", readable(&e));
+            assert!(!readable(&e).starts_with("GDBus.Error"));
+        });
+    }
 
     #[test]
     fn nested_variants_are_unboxed() {

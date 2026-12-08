@@ -6,9 +6,9 @@ pub mod fake;
 mod pulse;
 mod tables;
 
-use std::rc::Rc;
-
 pub use pulse::Pulse;
+
+use crate::source::Source;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Port {
@@ -99,15 +99,8 @@ pub struct Follow {
     pub streams: bool,
 }
 
-pub trait Backend {
-    /// Called after each change to the snapshot.
-    fn listen(&self, on_change: Rc<dyn Fn()>);
-
-    /// Connects and follows what `follow` says; disconnects when it says nothing.
-    fn follow(&self, follow: Follow);
-
-    fn snapshot(&self) -> Snapshot;
-
+/// Connects and follows what its `Follow` says; disconnects when it says nothing.
+pub trait Backend: Source<Snapshot = Snapshot, Follow = Follow> {
     /// Sends `request`; `done(ok)` once the server answered, or the request was given up.
     fn send(&self, request: Request, done: Box<dyn FnOnce(bool)>);
 }

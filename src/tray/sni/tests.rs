@@ -5,12 +5,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use futures_util::FutureExt;
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::Sni;
-use crate::testing::{PrivateBus, connect, on_main_context, run_until, temp_dir};
+use crate::source::Source;
+use crate::testing::{PrivateBus, block_on, connect, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
 
 const ITEM_PATH: &str = "/org/ayatana/NotificationItem/test";
@@ -127,16 +127,6 @@ fn register(app: &gio::DBusConnection) {
     });
 }
 
-fn settle<T>(future: impl std::future::Future<Output = T>) -> T {
-    let mut future = Box::pin(future);
-    let mut out = None;
-    assert!(run_until(|| {
-        out = (&mut future).now_or_never();
-        out.is_some()
-    }));
-    out.expect("settled")
-}
-
 #[test]
 fn an_app_on_the_bus_is_hosted_followed_and_driven() {
     on_main_context(|| {
@@ -170,12 +160,13 @@ fn an_app_on_the_bus_is_hosted_followed_and_driven() {
             .expect("a signal");
         assert!(run_until(|| sni.snapshot().items[0].title.as_deref() == Some("Two")));
 
-        let entries = settle(sni.menu(&item.id, 0)).expect("a menu");
+        let entries = block_on(sni.menu(&item.id, 0)).expect("a menu");
         let labels: Vec<&str> = entries.iter().map(|e| e.label.as_str()).collect();
         assert_eq!(labels, ["Open", "Quit"], "filled on AboutToShow");
-        settle(sni.send(Request::ClickMenu { item: item.id.clone(), entry: 2 })).expect("a click");
-        settle(sni.send(Request::Activate(item.id.clone()))).expect("activated");
-        let error = settle(sni.send(Request::SecondaryActivate(item.id.clone())));
+        block_on(sni.send(Request::ClickMenu { item: item.id.clone(), entry: 2 }))
+            .expect("a click");
+        block_on(sni.send(Request::Activate(item.id.clone()))).expect("activated");
+        let error = block_on(sni.send(Request::SecondaryActivate(item.id.clone())));
         assert!(error.is_err(), "it has neither secondary method");
         let calls = state.borrow().calls.clone();
         assert!(calls.contains(&"opened 0".to_owned()), "{calls:?}");

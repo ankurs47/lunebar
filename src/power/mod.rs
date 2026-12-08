@@ -5,9 +5,10 @@ mod daemons;
 pub mod fake;
 mod profiles;
 
-use std::rc::Rc;
-
 pub use daemons::Daemons;
+pub use profiles::KNOWN_PROFILES;
+
+use crate::source::Source;
 
 /// What the daemons last told the backend. The profile's fields are kept while stopped, so a feed
 /// that stops keeps its values (services.md, "Stopped is not empty").
@@ -23,15 +24,8 @@ pub struct Snapshot {
     pub degraded: Option<String>,
 }
 
-pub trait Backend {
-    /// Called after each change to the snapshot.
-    fn listen(&self, on_change: Rc<dyn Fn()>);
-
-    /// Follows power-profiles-daemon while `follow` holds. logind's presence is always followed.
-    fn follow(&self, follow: bool);
-
-    fn snapshot(&self) -> Snapshot;
-
+/// Follows power-profiles-daemon while its `Follow` holds. logind's presence is always followed.
+pub trait Backend: Source<Snapshot = Snapshot, Follow = bool> {
     /// Asks for `profile`; `done(ok)` once the daemon answered, or the request was given up.
     fn set_profile(&self, profile: &str, done: Box<dyn FnOnce(bool)>);
 }

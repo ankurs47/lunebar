@@ -3,12 +3,10 @@
 // model, and `wanted` says which objects it should follow next.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use gtk::glib::{self, variant::FromVariant, variant::ObjectPath};
+use gtk::glib::{self, variant::ObjectPath};
 
 use super::{Link, Network, Profile, Snapshot};
-
-/// One object's properties, by name.
-pub type Props = HashMap<String, glib::Variant>;
+use crate::dbus::{Properties, Props};
 
 /// A saved profile's settings that matter here (from `GetSettings`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -76,13 +74,13 @@ pub fn snapshot(m: &Model) -> Snapshot {
     let primary = path(&m.root, "PrimaryConnection").filter(|p| is_link(m, p));
     Snapshot {
         available: true,
-        state: state(get(&m.root, "State").unwrap_or(0)),
-        connectivity: connectivity(get(&m.root, "Connectivity").unwrap_or(0)),
+        state: state(m.root.value("State").unwrap_or(0)),
+        connectivity: connectivity(m.root.value("Connectivity").unwrap_or(0)),
         links: links(m, primary.as_deref()),
         primary,
         has_wifi: !m.wireless.is_empty()
-            || m.devices.values().any(|d| get::<u32>(d, "DeviceType") == Some(WIFI_DEVICE)),
-        wifi_enabled: get(&m.root, "WirelessEnabled").unwrap_or(false),
+            || m.devices.values().any(|d| d.value::<u32>("DeviceType") == Some(WIFI_DEVICE)),
+        wifi_enabled: m.root.value("WirelessEnabled").unwrap_or(false),
         networks: networks(m),
         connections: profiles(m),
         ..Snapshot::default()
@@ -104,7 +102,7 @@ fn links(m: &Model, primary: Option<&str>) -> Vec<Link> {
 fn is_link(m: &Model, path: &str) -> bool {
     m.active
         .get(path)
-        .and_then(|a| get::<String>(a, "Type"))
+        .and_then(|a| a.value::<String>("Type"))
         .is_some_and(|t| t != "loopback" && t != "wifi-p2p")
 }
 
@@ -121,19 +119,19 @@ fn link(m: &Model, id: &str) -> Option<Link> {
         .or_else(|| path(active, "SpecificObject"));
     let strength = access_point
         .and_then(|ap| m.access_points.get(&ap))
-        .and_then(|ap| get::<u8>(ap, "Strength"))
+        .and_then(|ap| ap.value::<u8>("Strength"))
         .map_or(f64::NAN, f64::from);
-    let kind = kind(&get::<String>(active, "Type").unwrap_or_default());
+    let kind = kind(&active.value::<String>("Type").unwrap_or_default());
     Some(Link {
         id: id.to_owned(),
         kind,
-        name: get(active, "Id").unwrap_or_default(),
-        device: device.and_then(|d| text(d, "Interface")),
+        name: active.value("Id").unwrap_or_default(),
+        device: device.and_then(|d| d.text("Interface")),
         strength: if kind == "wifi" { strength } else { f64::NAN },
         addresses: ip4.map(addresses).unwrap_or_default(),
-        gateway: ip4.and_then(|c| text(c, "Gateway")),
+        gateway: ip4.and_then(|c| c.text("Gateway")),
         dns: ip4.map(nameservers).unwrap_or_default(),
-        hw_address: device.and_then(|d| text(d, "HwAddress")),
+        hw_address: device.and_then(|d| d.text("HwAddress")),
     })
 }
 
@@ -141,18 +139,15 @@ fn addresses(ip4: &Props) -> Vec<String> {
     records(ip4, "AddressData")
         .iter()
         .filter_map(|a| {
-            let address = a.get("address")?.get::<String>()?;
-            let prefix = a.get("prefix")?.get::<u32>()?;
+            let address = a.value::<String>("address")?;
+            let prefix = a.value::<u32>("prefix")?;
             Some(format!("{address}/{prefix}"))
         })
         .collect()
 }
 
 fn nameservers(ip4: &Props) -> Vec<String> {
-    records(ip4, "NameserverData")
-        .iter()
-        .filter_map(|n| n.get("address")?.get::<String>())
-        .collect()
+    records(ip4, "NameserverData").iter().filter_map(|n| n.value::<String>("address")).collect()
 }
 
 /// The networks around, one per SSID (its strongest access point), hidden ones left out; active
@@ -179,15 +174,15 @@ fn networks(m: &Model) -> Vec<Network> {
 }
 
 fn network(ap: &Props, active: bool, known: &BTreeSet<&str>) -> Option<Network> {
-    let ssid = ssid(&get::<Vec<u8>>(ap, "Ssid")?)?;
+    let ssid = ssid(&ap.value::<Vec<u8>>("Ssid")?)?;
     Some(Network {
-        strength: get::<u8>(ap, "Strength").map_or(f64::NAN, f64::from),
+        strength: ap.value::<u8>("Strength").map_or(f64::NAN, f64::from),
         security: security(
-            get(ap, "Flags").unwrap_or(0),
-            get(ap, "WpaFlags").unwrap_or(0),
-            get(ap, "RsnFlags").unwrap_or(0),
+            ap.value("Flags").unwrap_or(0),
+            ap.value("WpaFlags").unwrap_or(0),
+            ap.value("RsnFlags").unwrap_or(0),
         ),
-        band: band(get(ap, "Frequency").unwrap_or(0)),
+        band: band(ap.value("Frequency").unwrap_or(0)),
         active,
         known: known.contains(ssid.as_str()),
         ssid,
@@ -238,7 +233,7 @@ fn band(mhz: u32) -> Option<&'static str> {
 
 /// The saved profiles, by name; NetworkManager's own (loopback) left out.
 fn profiles(m: &Model) -> Vec<Profile> {
-    let active: BTreeSet<String> = m.active.values().filter_map(|a| get(a, "Uuid")).collect();
+    let active: BTreeSet<String> = m.active.values().filter_map(|a| a.value("Uuid")).collect();
     let mut list: Vec<Profile> = m
         .profiles
         .values()
@@ -255,17 +250,16 @@ fn profiles(m: &Model) -> Vec<Profile> {
 }
 
 /// The settings that matter from a profile's `GetSettings` reply (`a{sa{sv}}`, by setting name).
-pub fn settings(all: &HashMap<String, HashMap<String, glib::Variant>>) -> Option<Settings> {
+pub fn settings(all: &HashMap<String, Props>) -> Option<Settings> {
     let connection = all.get("connection")?;
-    let text = |key: &str| connection.get(key)?.get::<String>();
     let ssid = all
         .get("802-11-wireless")
-        .and_then(|w| w.get("ssid")?.get::<Vec<u8>>())
+        .and_then(|w| w.value::<Vec<u8>>("ssid"))
         .and_then(|bytes| ssid(&bytes));
     Some(Settings {
-        uuid: text("uuid")?,
-        name: text("id").unwrap_or_default(),
-        kind: text("type")?,
+        uuid: connection.value("uuid")?,
+        name: connection.value("id").unwrap_or_default(),
+        kind: connection.value("type")?,
         ssid,
     })
 }
@@ -326,33 +320,22 @@ fn connectivity(n: u32) -> &'static str {
     }
 }
 
-pub fn get<T: FromVariant>(props: &Props, name: &str) -> Option<T> {
-    props.get(name)?.get()
-}
-
-fn text(props: &Props, name: &str) -> Option<String> {
-    get::<String>(props, name).filter(|s| !s.is_empty())
-}
-
 fn number(objects: &BTreeMap<String, Props>, path: &str, name: &str) -> Option<u32> {
-    get(objects.get(path)?, name)
+    objects.get(path)?.value(name)
 }
 
 /// An object path property; `None` for NetworkManager's "none", `/`.
 pub fn path(props: &Props, name: &str) -> Option<String> {
-    get::<ObjectPath>(props, name).map(|p| p.as_str().to_owned()).filter(|p| p != "/")
+    props.value::<ObjectPath>(name).map(|p| p.as_str().to_owned()).filter(|p| p != "/")
 }
 
 fn paths(props: &Props, name: &str) -> Vec<String> {
-    get::<Vec<ObjectPath>>(props, name)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| p.as_str().to_owned())
-        .collect()
+    let paths = props.value::<Vec<ObjectPath>>(name).unwrap_or_default();
+    paths.into_iter().map(|p| p.as_str().to_owned()).collect()
 }
 
-fn records(props: &Props, name: &str) -> Vec<HashMap<String, glib::Variant>> {
-    get(props, name).unwrap_or_default()
+fn records(props: &Props, name: &str) -> Vec<Props> {
+    props.value(name).unwrap_or_default()
 }
 
 #[cfg(test)]

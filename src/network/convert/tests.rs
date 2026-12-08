@@ -1,9 +1,6 @@
 use super::*;
+use crate::testing::{object_path, props};
 use glib::variant::ToVariant;
-
-fn object(path: &str) -> glib::Variant {
-    ObjectPath::try_from(path.to_owned()).expect("an object path").to_variant()
-}
 
 fn objects(list: &[&str]) -> glib::Variant {
     let paths: Vec<ObjectPath> =
@@ -11,16 +8,8 @@ fn objects(list: &[&str]) -> glib::Variant {
     paths.to_variant()
 }
 
-fn props(entries: Vec<(&str, glib::Variant)>) -> Props {
-    entries.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
-}
-
-fn record(entries: Vec<(&str, glib::Variant)>) -> HashMap<String, glib::Variant> {
-    props(entries)
-}
-
 fn ap(ssid: &str, strength: u8, mhz: u32, rsn: u32) -> Props {
-    props(vec![
+    props(&[
         ("Ssid", ssid.as_bytes().to_vec().to_variant()),
         ("Strength", strength.to_variant()),
         ("Frequency", mhz.to_variant()),
@@ -34,16 +23,16 @@ fn ap(ssid: &str, strength: u8, mhz: u32, rsn: u32) -> Props {
 /// (two of one SSID) and two saved profiles.
 fn model() -> Model {
     let mut m = Model { available: true, ..Model::default() };
-    m.root = props(vec![
+    m.root = props(&[
         ("State", 70u32.to_variant()),
         ("Connectivity", 4u32.to_variant()),
-        ("PrimaryConnection", object("/AC/wifi")),
+        ("PrimaryConnection", object_path("/AC/wifi")),
         ("ActiveConnections", objects(&["/AC/lo", "/AC/vpn", "/AC/wifi"])),
         ("Devices", objects(&["/D/wlan", "/D/eth", "/D/lo"])),
         ("WirelessEnabled", true.to_variant()),
     ]);
     let device = |kind: u32, interface: &str, mac: &str| {
-        props(vec![
+        props(&[
             ("DeviceType", kind.to_variant()),
             ("Interface", interface.to_variant()),
             ("HwAddress", mac.to_variant()),
@@ -54,19 +43,19 @@ fn model() -> Model {
     m.devices.insert("/D/lo".into(), device(32, "lo", ""));
     m.wireless.insert(
         "/D/wlan".into(),
-        props(vec![
+        props(&[
             ("AccessPoints", objects(&["/AP/1", "/AP/2", "/AP/3", "/AP/hidden"])),
-            ("ActiveAccessPoint", object("/AP/2")),
+            ("ActiveAccessPoint", object_path("/AP/2")),
         ]),
     );
     let active = |id: &str, kind: &str, uuid: &str, device: &[&str], ip4: &str, ap: &str| {
-        props(vec![
+        props(&[
             ("Id", id.to_variant()),
             ("Type", kind.to_variant()),
             ("Uuid", uuid.to_variant()),
             ("Devices", objects(device)),
-            ("Ip4Config", object(ip4)),
-            ("SpecificObject", object(ap)),
+            ("Ip4Config", object_path(ip4)),
+            ("SpecificObject", object_path(ap)),
         ])
     };
     m.active.insert("/AC/lo".into(), active("lo", "loopback", "u-lo", &["/D/lo"], "/", "/"));
@@ -79,20 +68,17 @@ fn model() -> Model {
         );
     m.ip4.insert(
         "/IP/1".into(),
-        props(vec![
+        props(&[
             (
                 "AddressData",
-                vec![record(vec![
+                vec![props(&[
                     ("address", "192.168.1.20".to_variant()),
                     ("prefix", 24u32.to_variant()),
                 ])]
                 .to_variant(),
             ),
             ("Gateway", "192.168.1.1".to_variant()),
-            (
-                "NameserverData",
-                vec![record(vec![("address", "1.1.1.1".to_variant())])].to_variant(),
-            ),
+            ("NameserverData", vec![props(&[("address", "1.1.1.1".to_variant())])].to_variant()),
         ]),
     );
     m.access_points.insert("/AP/1".into(), ap("Home", 40, 2437, 0x100));
@@ -199,12 +185,12 @@ fn without_networkmanager_everything_is_neutral() {
 
 #[test]
 fn a_profiles_settings_are_read_from_its_reply() {
-    let connection = record(vec![
+    let connection = props(&[
         ("id", "Home".to_variant()),
         ("uuid", "u-1".to_variant()),
         ("type", "802-11-wireless".to_variant()),
     ]);
-    let wireless = record(vec![("ssid", b"Home".to_vec().to_variant())]);
+    let wireless = props(&[("ssid", b"Home".to_vec().to_variant())]);
     let all = HashMap::from([
         ("connection".to_owned(), connection),
         ("802-11-wireless".to_owned(), wireless),

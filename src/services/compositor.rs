@@ -3,15 +3,16 @@
 // backends that report them.
 use std::rc::Rc;
 
-use super::Service;
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
+use super::{Service, id_arg};
 use crate::compositor::Compositor;
 use crate::compositor::command::Command;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{HostError, Value};
 
 static TABLE: Table = Table {
+    name: "compositor",
     fields: &[
         Field::new("available", Kind::Constant),
         Field::new("name", Kind::Constant),
@@ -37,9 +38,7 @@ static TABLE: Table = Table {
         ItemMethod { list: "windows", name: "close", method: "close_window" },
         ItemMethod { list: "windows", name: "move_to", method: "move_window" },
     ],
-    item_writes: &[],
-    async_methods: &[],
-    async_item_methods: &[],
+    ..Table::NONE
 };
 
 pub struct CompositorService {
@@ -79,7 +78,7 @@ impl Service for CompositorService {
 // The fields' values in the table's order.
 fn values(c: &Compositor) -> Vec<Value> {
     let (workspaces, windows) = (c.workspaces(), c.windows());
-    let focused_id = |id: Option<&String>| id.map_or(Value::Null, |id| id.as_str().into());
+    let focused_id = |id: Option<&String>| Value::from(id.map(String::as_str));
     let layouts = c.keyboard_layouts();
     vec![
         true.into(),
@@ -88,7 +87,7 @@ fn values(c: &Compositor) -> Vec<Value> {
         Value::Array(windows.iter().map(window).collect()),
         focused_id(workspaces.iter().find(|w| w.focused).map(|w| &w.id)),
         focused_id(windows.iter().find(|w| w.focused).map(|w| &w.id)),
-        layouts.current_name().map_or(Value::Null, Value::from),
+        layouts.current_name().into(),
         Value::Array(layouts.names.iter().map(|n| n.as_str().into()).collect()),
         c.overview().into(),
     ]
@@ -98,8 +97,8 @@ fn workspace(w: &Workspace) -> Value {
     Value::object([
         ("id", w.id.as_str().into()),
         ("index", w.index.into()),
-        ("name", optional(w.name.as_deref())),
-        ("output", optional(w.output.as_deref())),
+        ("name", Value::from(w.name.as_deref())),
+        ("output", Value::from(w.output.as_deref())),
         ("active", w.active.into()),
         ("focused", w.focused.into()),
         ("urgent", w.urgent.into()),
@@ -111,8 +110,8 @@ fn window(w: &Window) -> Value {
         ("id", w.id.as_str().into()),
         ("title", w.title.as_str().into()),
         ("app_id", w.app_id.as_str().into()),
-        ("workspace", optional(w.workspace.as_deref())),
-        ("output", optional(w.output.as_deref())),
+        ("workspace", Value::from(w.workspace.as_deref())),
+        ("output", Value::from(w.output.as_deref())),
         ("focused", w.focused.into()),
         ("urgent", w.urgent.into()),
         ("floating", w.floating.into()),
@@ -121,17 +120,9 @@ fn window(w: &Window) -> Value {
     ])
 }
 
-fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
-}
-
 // The command a method call names; ids are strings, as the lists give them.
 fn command(method: &str, args: &[Value]) -> Result<Command, HostError> {
-    let string = |i: usize| {
-        args.get(i).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| {
-            HostError::invalid(format!("compositor: {method}: argument {} must be an id", i + 1))
-        })
-    };
+    let string = |i| id_arg("compositor", method, args, i).map(str::to_owned);
     Ok(match method {
         "focus_workspace" => Command::FocusWorkspace(string(0)?),
         "focus_window" => Command::FocusWindow(string(0)?),

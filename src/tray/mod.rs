@@ -9,11 +9,11 @@ mod registry;
 mod sni;
 mod watcher;
 
-use std::rc::Rc;
-
 use futures_util::future::LocalBoxFuture;
 
 pub use sni::Sni;
+
+use crate::source::Source;
 
 /// One StatusNotifierItem.
 #[derive(Clone, Debug, PartialEq)]
@@ -101,12 +101,7 @@ pub type Outcome = LocalBoxFuture<'static, Result<(), String>>;
 /// The entries of a menu, or why there are none.
 pub type MenuOutcome = LocalBoxFuture<'static, Result<Vec<MenuEntry>, String>>;
 
-pub trait Backend {
-    /// Called after each change to the snapshot.
-    fn listen(&self, on_change: Rc<dyn Fn()>);
-
-    fn snapshot(&self) -> Snapshot;
-
+pub trait Backend: Source<Snapshot = Snapshot, Follow = ()> {
     fn send(&self, request: Request) -> Outcome;
 
     /// The entries under `parent` (0 for the whole menu) of `item`'s menu, after telling the app

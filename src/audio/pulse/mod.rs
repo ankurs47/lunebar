@@ -23,6 +23,8 @@ use libpulse_glib_binding::Mainloop;
 
 use super::tables::Tables;
 use super::{Backend, Follow, Request, Snapshot, Target};
+use crate::guard::Timer;
+use crate::source::{Notifier, Source};
 use requests::Waiting;
 
 const RETRY: Duration = Duration::from_secs(2);
@@ -63,9 +65,9 @@ pub struct Pulse {
     follow: Cell<Follow>,
     tables: RefCell<Tables>,
     volumes: RefCell<HashMap<Target, ChannelVolumes>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     waiting: Waiting,
-    retry: RefCell<Option<glib::SourceId>>,
+    retry: Timer,
     weak: Weak<Pulse>,
 }
 
@@ -81,9 +83,9 @@ impl Pulse {
             follow: Cell::default(),
             tables: RefCell::default(),
             volumes: RefCell::default(),
-            on_change: RefCell::default(),
+            notifier: Notifier::default(),
             waiting: Waiting::default(),
-            retry: RefCell::default(),
+            retry: Timer::default(),
             weak: weak.clone(),
         })
     }
@@ -136,9 +138,7 @@ impl Pulse {
     }
 
     fn disconnect(&self) {
-        if let Some(source) = self.retry.borrow_mut().take() {
-            source.remove();
-        }
+        self.retry.stop();
         self.ready.set(false);
         self.waiting.fail_all();
         if let Some(connection) = self.connection.borrow_mut().take() {
@@ -148,16 +148,12 @@ impl Pulse {
 
     fn retry_later(&self) {
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(RETRY, move || {
+        self.retry.once(RETRY, move || {
             let Some(p) = weak.upgrade() else { return };
-            p.retry.borrow_mut().take();
             if p.connection().is_none() && p.wanted() {
                 p.connect();
             }
         });
-        if let Some(old) = self.retry.borrow_mut().replace(source) {
-            old.remove();
-        }
     }
 
     fn wanted(&self) -> bool {
@@ -198,7 +194,7 @@ impl Pulse {
         self.available.set(false);
         *self.tables.borrow_mut() = Tables::default();
         self.volumes.borrow_mut().clear();
-        self.changed();
+        self.notifier.notify();
         self.retry_later();
     }
 
@@ -224,18 +220,14 @@ impl Pulse {
         let introspect = connection.context.borrow().introspect();
         Some((connection.generation, introspect))
     }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
 }
 
-impl Backend for Pulse {
+impl Source for Pulse {
+    type Snapshot = Snapshot;
+    type Follow = Follow;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: Follow) {
@@ -257,7 +249,9 @@ impl Backend for Pulse {
     fn snapshot(&self) -> Snapshot {
         self.tables.borrow().snapshot(self.available.get())
     }
+}
 
+impl Backend for Pulse {
     fn send(&self, request: Request, done: Done) {
         // Stopped on purpose: a write that waited behind a failed one has nowhere to go.
         if !self.wanted() {
@@ -273,9 +267,6 @@ impl Backend for Pulse {
 
 impl Drop for Pulse {
     fn drop(&mut self) {
-        if let Some(source) = self.retry.get_mut().take() {
-            source.remove();
-        }
         // At once: the services drop after the main loop has stopped, and no callback is running.
         if let Some(connection) = self.connection.get_mut().take() {
             connection.close();

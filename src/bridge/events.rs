@@ -7,8 +7,8 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::properties::property_spec;
-use super::{Bridge, Handle};
-use crate::engine::{Args, Delivery, HostError, Value};
+use super::{Bridge, Handle, deliverer};
+use crate::engine::{Args, HostError, Value};
 
 // Each delivered to `callback`:
 // - `clicked`: a button's primary click, which keyboard activation also emits;
@@ -42,8 +42,13 @@ pub(super) fn connect(
 
 type Send = Rc<dyn Fn(Value)>;
 
-fn not_a(what: &str, event: &str) -> HostError {
-    HostError::invalid(format!("{event}: not a {what}"))
+/// `widget` as the `what` (a `T`) that `event` needs.
+fn widget_as<'a, T: IsA<gtk::Widget>>(
+    widget: &'a gtk::Widget,
+    what: &str,
+    event: &str,
+) -> Result<&'a T, HostError> {
+    widget.downcast_ref().ok_or_else(|| HostError::invalid(format!("{event}: not a {what}")))
 }
 
 // The events that are a widget's own signals; None for the rest.
@@ -55,12 +60,11 @@ fn connect_signal(
     let send = send.clone();
     let id = match event {
         "clicked" => {
-            let button =
-                widget.downcast_ref::<gtk::Button>().ok_or_else(|| not_a("button", event))?;
+            let button = widget_as::<gtk::Button>(widget, "button", event)?;
             button.connect_clicked(move |_| send(Value::Null))
         }
         "change" => {
-            let scale = widget.downcast_ref::<gtk::Range>().ok_or_else(|| not_a("scale", event))?;
+            let scale = widget_as::<gtk::Range>(widget, "scale", event)?;
             scale.connect_change_value(move |range, _, value| {
                 let adjustment = range.adjustment();
                 let top = adjustment.upper() - adjustment.page_size();
@@ -69,8 +73,7 @@ fn connect_signal(
             })
         }
         "toggle" => {
-            let switch =
-                widget.downcast_ref::<gtk::Switch>().ok_or_else(|| not_a("switch", event))?;
+            let switch = widget_as::<gtk::Switch>(widget, "switch", event)?;
             // Setting `state` then `active` from JS asks for the state it already has: not a toggle.
             switch.connect_state_set(move |s, active| {
                 if active != s.state() {
@@ -80,8 +83,7 @@ fn connect_signal(
             })
         }
         "select" => {
-            let calendar =
-                widget.downcast_ref::<gtk::Calendar>().ok_or_else(|| not_a("calendar", event))?;
+            let calendar = widget_as::<gtk::Calendar>(widget, "calendar", event)?;
             calendar.connect_day_selected(move |c| send(date_text(&c.date()).into()))
         }
         _ => return Ok(None),
@@ -143,12 +145,7 @@ fn hold(send: Send) -> gtk::EventController {
 }
 
 fn sender(b: &Rc<Bridge>, callback: u32) -> Send {
-    let weak = Rc::downgrade(b);
-    Rc::new(move |payload| {
-        if let Some(bridge) = weak.upgrade() {
-            bridge.deliver(Delivery::new(callback, "event", payload));
-        }
-    })
+    Rc::new(deliverer(&Rc::downgrade(b), callback, "event"))
 }
 
 pub(super) fn date_text(date: &glib::DateTime) -> String {
@@ -161,26 +158,18 @@ pub(super) fn emit(b: &Bridge, args: &Args) -> Result<Value, HostError> {
     let widget = b.widget(args.u32(0)?)?;
     let event = args.string(1)?;
     match event.as_str() {
-        "clicked" => {
-            widget
-                .downcast_ref::<gtk::Button>()
-                .ok_or_else(|| not_a("button", &event))?
-                .emit_clicked();
-        }
+        "clicked" => widget_as::<gtk::Button>(&widget, "button", &event)?.emit_clicked(),
         "toggle" => {
-            let switch =
-                widget.downcast_ref::<gtk::Switch>().ok_or_else(|| not_a("switch", &event))?;
+            let switch = widget_as::<gtk::Switch>(&widget, "switch", &event)?;
             switch.set_active(!switch.is_active());
         }
         "change" => {
-            let scale =
-                widget.downcast_ref::<gtk::Range>().ok_or_else(|| not_a("scale", &event))?;
+            let scale = widget_as::<gtk::Range>(&widget, "scale", &event)?;
             let value = args.f64(2)?;
             scale.emit_by_name::<bool>("change-value", &[&gtk::ScrollType::Jump, &value]);
         }
         "select" => {
-            let calendar =
-                widget.downcast_ref::<gtk::Calendar>().ok_or_else(|| not_a("calendar", &event))?;
+            let calendar = widget_as::<gtk::Calendar>(&widget, "calendar", &event)?;
             calendar.set_date(&super::methods::parse_date(&args.string(2)?)?);
         }
         other => return Err(HostError::invalid(format!("can't emit '{other}'"))),

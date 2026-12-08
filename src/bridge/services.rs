@@ -2,8 +2,8 @@
 // service once per runtime and wraps it from its table; changes arrive on the callback.
 use std::rc::Weak;
 
-use super::{Bridge, Handle, add};
-use crate::engine::{Delivery, Host, HostError, Value};
+use super::{Bridge, Handle, add, deliverer};
+use crate::engine::{Host, HostError, Value};
 use crate::services::Service;
 use crate::services::feeds::Feeds;
 
@@ -13,13 +13,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "service_open", |b, args| {
         let service = service(b, &args.string(0)?)?;
         let callback = args.u32(1)?;
-        let bridge = std::rc::Rc::downgrade(b);
+        let update_to = deliverer(&std::rc::Rc::downgrade(b), callback, "update");
         let published = service.published();
-        let subscription = published.subscribe(move |update| {
-            if let Some(b) = bridge.upgrade() {
-                b.deliver(Delivery::new(callback, "update", update));
-            }
-        });
+        let subscription = published.subscribe(update_to);
         let handle = b.handles.insert(Handle::Subscription(subscription));
         Ok(Value::object([
             ("handle", handle.into()),
@@ -30,20 +26,14 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // service_call(name, method, args)
     add(host, weak, "service_call", |b, args| {
         let service = service(b, &args.string(0)?)?;
-        let Value::Array(call_args) = args.get(2) else {
-            return Err(HostError::invalid("service_call: the arguments as a list"));
-        };
-        service.call(&args.string(1)?, call_args)
+        service.call(&args.string(1)?, args.list(2)?)
     });
     // service_call_async(name, method, args, token, callback): an async method; its result
     // reaches `callback` as `ok` or `err` once the operation finishes, or never when `token` is
     // cancelled first.
     add(host, weak, "service_call_async", |b, args| {
         let service = service(b, &args.string(0)?)?;
-        let Value::Array(call_args) = args.get(2) else {
-            return Err(HostError::invalid("service_call_async: the arguments as a list"));
-        };
-        let call = service.call_async(&args.string(1)?, call_args);
+        let call = service.call_async(&args.string(1)?, args.list(2)?);
         b.spawn_call(args.u32(4)?, args.u32(3)?, call);
         Ok(Value::Null)
     });

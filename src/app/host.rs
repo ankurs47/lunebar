@@ -16,10 +16,8 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
         Ok(Value::Null)
     });
     on(host, bridge, app, "set_bars", |app, (role, _), args| {
-        let Value::Array(items) = args.get(0) else {
-            return Err(HostError::invalid("set_bars: a list of placements"));
-        };
-        let placements = items.iter().map(Placement::from_value).collect::<Result<Vec<_>, _>>()?;
+        let placements =
+            args.list(0)?.iter().map(Placement::from_value).collect::<Result<Vec<_>, _>>()?;
         if role == Role::Active {
             app.place(&placements);
         }

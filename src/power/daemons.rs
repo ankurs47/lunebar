@@ -11,7 +11,9 @@ use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 
 use super::{Backend, Snapshot, profiles};
-use crate::dbus;
+use crate::dbus::{self, NameWatch};
+use crate::guard::Timer;
+use crate::source::{Notifier, Source};
 
 const LOGIND: &str = "org.freedesktop.login1";
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -20,12 +22,14 @@ const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
 type Done = Box<dyn FnOnce(bool)>;
 
 pub struct Daemons {
-    watch: RefCell<Option<gio::WatcherId>>,
+    watch: RefCell<Option<NameWatch>>,
     generation: Cell<u64>,
     proxy: RefCell<Option<gio::DBusProxy>>,
     snapshot: RefCell<Snapshot>,
-    waiting: RefCell<Option<(String, Done, glib::SourceId)>>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    /// The profile asked for while connecting, until `wait_timeout`.
+    waiting: RefCell<Option<(String, Done)>>,
+    wait_timeout: Timer,
+    notifier: Notifier,
     weak: Weak<Daemons>,
 }
 
@@ -37,7 +41,8 @@ impl Daemons {
             proxy: RefCell::default(),
             snapshot: RefCell::default(),
             waiting: RefCell::default(),
-            on_change: RefCell::default(),
+            wait_timeout: Timer::default(),
+            notifier: Notifier::default(),
             weak: weak.clone(),
         });
         daemons.watch_logind();
@@ -45,23 +50,14 @@ impl Daemons {
     }
 
     fn watch_logind(&self) {
-        let seen = |weak: Weak<Self>, owned: bool| {
-            move || {
-                if let Some(d) = weak.upgrade() {
-                    d.snapshot.borrow_mut().logind = owned;
-                    d.changed();
-                }
+        let weak = self.weak.clone();
+        let watch = NameWatch::on_bus(gio::BusType::System, LOGIND, move |owner| {
+            if let Some(d) = weak.upgrade() {
+                d.snapshot.borrow_mut().logind = owner.is_some();
+                d.notifier.notify();
             }
-        };
-        let (appeared, vanished) = (seen(self.weak.clone(), true), seen(self.weak.clone(), false));
-        let id = gio::bus_watch_name(
-            gio::BusType::System,
-            LOGIND,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, _| appeared(),
-            move |_, _| vanished(),
-        );
-        self.watch.replace(Some(id));
+        });
+        self.watch.replace(Some(watch));
     }
 
     // Generations are odd while followed; a reply for another generation no longer counts.
@@ -102,76 +98,64 @@ impl Daemons {
         });
         self.proxy.replace(Some(proxy));
         self.refresh();
-        if let Some((profile, done, timeout)) = self.waiting.take() {
-            timeout.remove();
+        self.wait_timeout.stop();
+        if let Some((profile, done)) = self.waiting.take() {
             self.send(&profile, done);
         }
     }
 
     fn refresh(&self) {
         let Some(proxy) = self.proxy.borrow().clone() else { return };
-        let (profile, profiles, degraded) = profiles::read(|name| dbus::cached(&proxy, name));
+        let (profile, profiles, degraded) = profiles::read(|name: &str| dbus::cached(&proxy, name));
         {
             let mut s = self.snapshot.borrow_mut();
             (s.profile, s.profiles, s.degraded) = (profile, profiles, degraded);
         }
-        self.changed();
-    }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
+        self.notifier.notify();
     }
 
     fn send(&self, profile: &str, done: Done) {
         let Some(proxy) = self.proxy.borrow().clone().filter(|p| p.name_owner().is_some()) else {
             return done(false);
         };
-        let value = glib::Variant::from_variant(&profile.to_variant());
-        let parameters = (PROFILES, "ActiveProfile", value).to_variant();
-        proxy.call(
-            "org.freedesktop.DBus.Properties.Set",
-            Some(&parameters),
-            gio::DBusCallFlags::NONE,
-            dbus::TIMEOUT_MS,
-            gio::Cancellable::NONE,
-            move |result| {
-                if let Err(e) = &result {
-                    log::warn!(target: "power", "can't set the power profile: {e}");
-                }
-                done(result.is_ok());
-            },
-        );
+        let profile = profile.to_variant();
+        glib::spawn_future_local(async move {
+            let result = dbus::set_property(&proxy, "ActiveProfile", profile).await;
+            if let Err(e) = &result {
+                let e = dbus::readable(e);
+                log::warn!(target: "power", "can't set the power profile: {e}");
+            }
+            done(result.is_ok());
+        });
     }
 
     // Until the proxy is ready, or the call timeout passes.
     fn wait(&self, profile: &str, done: Done) {
         self.give_up_waiting();
         let weak = self.weak.clone();
-        let timeout = glib::timeout_add_local_once(
-            Duration::from_millis(dbus::TIMEOUT_MS.unsigned_abs().into()),
-            move || {
-                if let Some((_, done, _)) = weak.upgrade().and_then(|d| d.waiting.take()) {
-                    done(false);
-                }
-            },
-        );
-        self.waiting.replace(Some((profile.to_owned(), done, timeout)));
+        let timeout = Duration::from_millis(dbus::TIMEOUT_MS.unsigned_abs().into());
+        self.wait_timeout.once(timeout, move || {
+            if let Some((_, done)) = weak.upgrade().and_then(|d| d.waiting.take()) {
+                done(false);
+            }
+        });
+        self.waiting.replace(Some((profile.to_owned(), done)));
     }
 
     fn give_up_waiting(&self) {
-        if let Some((_, done, timeout)) = self.waiting.take() {
-            timeout.remove();
+        self.wait_timeout.stop();
+        if let Some((_, done)) = self.waiting.take() {
             done(false);
         }
     }
 }
 
-impl Backend for Daemons {
+impl Source for Daemons {
+    type Snapshot = Snapshot;
+    type Follow = bool;
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn follow(&self, follow: bool) {
@@ -185,20 +169,11 @@ impl Backend for Daemons {
     fn snapshot(&self) -> Snapshot {
         self.snapshot.borrow().clone()
     }
+}
 
+impl Backend for Daemons {
     fn set_profile(&self, profile: &str, done: Done) {
         let connecting = self.following() && self.proxy.borrow().is_none();
         if connecting { self.wait(profile, done) } else { self.send(profile, done) }
-    }
-}
-
-impl Drop for Daemons {
-    fn drop(&mut self) {
-        if let Some(id) = self.watch.get_mut().take() {
-            gio::bus_unwatch_name(id);
-        }
-        if let Some((_, _, timeout)) = self.waiting.get_mut().take() {
-            timeout.remove();
-        }
     }
 }

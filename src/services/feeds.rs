@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
-use gtk::glib;
+use crate::guard::Timer;
 
 /// How long a feed runs on after its last reader, unless the service's options say otherwise.
 pub const DEFAULT_LINGER: Duration = Duration::from_secs(10);
@@ -19,7 +19,7 @@ type Listener = Box<dyn Fn(&'static str, bool)>;
 struct Feed {
     leases: usize,
     running: bool,
-    linger: Option<glib::SourceId>,
+    linger: Timer,
     /// Until when the last touch keeps it running, whatever leases come and go meanwhile.
     touched_until: Option<Instant>,
 }
@@ -128,7 +128,7 @@ impl Feeds {
     }
 
     fn stop(&self, index: usize) {
-        self.feeds.borrow_mut()[index].linger = None;
+        self.cancel_linger(index);
         if self.feeds.borrow()[index].running {
             self.feeds.borrow_mut()[index].running = false;
             self.notify(index, false);
@@ -149,18 +149,15 @@ impl Feeds {
             return self.stop(index);
         }
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(linger, move || {
+        self.feeds.borrow()[index].linger.once(linger, move || {
             if let Some(feeds) = weak.upgrade() {
                 feeds.stop(index);
             }
         });
-        self.feeds.borrow_mut()[index].linger = Some(source);
     }
 
     fn cancel_linger(&self, index: usize) {
-        if let Some(source) = self.feeds.borrow_mut()[index].linger.take() {
-            source.remove();
-        }
+        self.feeds.borrow()[index].linger.stop();
     }
 
     // Called outside every borrow: the listener may acquire or touch feeds.
@@ -168,16 +165,6 @@ impl Feeds {
         let listener = self.listener.borrow().clone();
         if let Some(listener) = listener {
             listener(self.names[index], running);
-        }
-    }
-}
-
-impl Drop for Feeds {
-    fn drop(&mut self) {
-        for feed in self.feeds.get_mut() {
-            if let Some(source) = feed.linger.take() {
-                source.remove();
-            }
         }
     }
 }

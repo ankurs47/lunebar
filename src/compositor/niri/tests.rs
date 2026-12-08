@@ -6,10 +6,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use gtk::glib::spawn_future_local;
-
 use super::*;
-use crate::testing::{TempDir, on_main_context, run_until, temp_dir};
+use crate::testing::{TempDir, block_on, on_main_context, run_until, temp_dir};
 
 // The snapshot in the writes it's sent in: keyboard layouts and overview come late, so the lists
 // alone mustn't count as the snapshot.
@@ -50,15 +48,6 @@ fn fake_niri(
     (path.to_string_lossy().into_owned(), requests, server)
 }
 
-/// Runs `future` on the main context until it finishes.
-fn finish<T: 'static>(future: impl Future<Output = T> + 'static) -> T {
-    let result = Rc::new(RefCell::new(None));
-    let slot = result.clone();
-    spawn_future_local(async move { *slot.borrow_mut() = Some(future.await) });
-    assert!(run_until(|| result.borrow().is_some()));
-    result.borrow_mut().take().expect("finished")
-}
-
 #[test]
 fn connecting_waits_for_the_whole_snapshot() {
     on_main_context(|| {
@@ -66,7 +55,7 @@ fn connecting_waits_for_the_whole_snapshot() {
         let (path, _, server) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n", 0);
         let (niri, items) = (Rc::new(Niri::new(Some(path))), Rc::new(Items::default()));
         let (n, i) = (niri.clone(), items.clone());
-        let events = finish(async move { n.connect(&i).await });
+        let events = block_on(async move { n.connect(&i).await });
         assert!(events.is_ok(), "{:?}", events.err());
         assert_eq!(items.workspaces()[0].output.as_deref(), Some("DP-2"));
         assert_eq!(items.windows()[0].column, Some(2));
@@ -83,7 +72,7 @@ fn each_command_goes_on_a_connection_of_its_own() {
         let (path, requests, server) = fake_niri(&dir, "{\"Ok\":\"Handled\"}\n", 2);
         let niri = Rc::new(Niri::new(Some(path.clone())));
         let n = niri.clone();
-        let _events = finish(async move { n.connect(&Rc::default()).await });
+        let _events = block_on(async move { n.connect(&Rc::default()).await });
         niri.run(Command::ToggleOverview);
         niri.run(Command::NextKeyboardLayout);
         let mut lines = Vec::new();
@@ -106,8 +95,8 @@ fn a_refused_command_is_an_error() {
         let (path, _, server) = fake_niri(&dir, "{\"Err\":\"no such window\"}\n", 1);
         let p = path.clone();
         let _events =
-            finish(async move { Niri::new(Some(p)).connect(&Rc::default()).await.map(|_| ()) });
-        let answer = finish(async move { send(&path, "{}\n").await });
+            block_on(async move { Niri::new(Some(p)).connect(&Rc::default()).await.map(|_| ()) });
+        let answer = block_on(async move { send(&path, "{}\n").await });
         assert_eq!(answer, Err("no such window".to_owned()));
         server.join().expect("the fake niri");
     });
@@ -117,7 +106,7 @@ fn a_refused_command_is_an_error() {
 fn without_a_socket_it_fails() {
     on_main_context(|| {
         let niri = Rc::new(Niri::new(None));
-        let result = finish(async move { niri.connect(&Rc::default()).await.map(|_| ()) });
+        let result = block_on(async move { niri.connect(&Rc::default()).await.map(|_| ()) });
         assert_eq!(result, Err("NIRI_SOCKET isn't set".to_owned()));
     });
 }

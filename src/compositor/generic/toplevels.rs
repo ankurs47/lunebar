@@ -57,12 +57,7 @@ impl Toplevels {
     }
 
     pub fn set_output(&mut self, handle: u32, output: u32, entered: bool) {
-        self.edit(handle, |f| {
-            f.outputs.retain(|&o| o != output);
-            if entered {
-                f.outputs.push(output);
-            }
-        });
+        self.edit(handle, |f| super::toggle(&mut f.outputs, output, entered));
     }
 
     pub fn set_states(&mut self, handle: u32, states: Vec<u32>) {

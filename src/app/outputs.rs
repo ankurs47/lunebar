@@ -7,7 +7,7 @@ use crate::engine::Value;
 fn monitors() -> Vec<gdk::Monitor> {
     let Some(display) = gdk::Display::default() else { return Vec::new() };
     let list = display.monitors();
-    (0..list.n_items()).filter_map(|i| list.item(i).and_downcast::<gdk::Monitor>()).collect()
+    list.iter::<gdk::Monitor>().filter_map(Result::ok).collect()
 }
 
 fn fields(m: &gdk::Monitor) -> Value {

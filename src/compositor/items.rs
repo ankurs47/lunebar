@@ -3,6 +3,8 @@
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::Rc;
 
+use crate::source::Notifier;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Workspace {
     /// The compositor's id.
@@ -56,7 +58,7 @@ pub struct Items {
     windows: RefCell<Vec<Window>>,
     keyboard_layouts: RefCell<KeyboardLayouts>,
     overview: Cell<bool>,
-    listener: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
 }
 
 impl Items {
@@ -64,16 +66,12 @@ impl Items {
     /// `svc.compositor`'s, made once per process, which fans changes out to every runtime; a
     /// runtime never listens here itself.
     pub fn listen(&self, f: impl Fn() + 'static) {
-        *self.listener.borrow_mut() = Some(Rc::new(f));
+        self.notifier.listen(Rc::new(f));
     }
 
     /// Tells the listener a snapshot is complete.
     pub fn changed(&self) {
-        // Called outside the borrow: the listener reads the lists, and may replace itself.
-        let listener = self.listener.borrow().clone();
-        if let Some(f) = listener {
-            f();
-        }
+        self.notifier.notify();
     }
 
     pub fn keyboard_layouts(&self) -> KeyboardLayouts {

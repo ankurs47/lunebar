@@ -141,11 +141,7 @@ mod tests {
     use serde_json::json;
 
     fn request(command: &str, args: &[&str]) -> Request {
-        Request {
-            command: command.into(),
-            args: args.iter().map(|a| Json::from(*a)).collect(),
-            options: Default::default(),
-        }
+        Request::new(command, args.iter().map(|a| Json::from(*a)).collect())
     }
 
     fn text(command: &str, result: &Json) -> String {

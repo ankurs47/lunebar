@@ -1,9 +1,7 @@
-use std::cell::Cell;
-
 use super::*;
 use crate::host::fake_server::{FakeServer, WEBSOCKET_PATH};
 use crate::host::http::Http;
-use crate::testing::{on_main_context, run_until};
+use crate::testing::{on_main_context, run_until, spin};
 
 type Received = Rc<RefCell<Vec<String>>>;
 type End = Rc<RefCell<Option<Option<String>>>>;
@@ -59,11 +57,7 @@ fn dropping_closes_it_without_calling_back() {
         let server = FakeServer::start().unwrap();
         let (received, end) = (Received::default(), End::default());
         drop(connect(&server, &received, &end).unwrap());
-        let settled = Cell::new(0);
-        run_until(|| {
-            settled.set(settled.get() + 1);
-            settled.get() > 50
-        });
+        spin(50);
         assert_eq!(*end.borrow(), None);
     });
 }

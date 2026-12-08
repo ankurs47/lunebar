@@ -140,7 +140,7 @@ fn entry_value(entry: &AppEntry) -> Value {
     Value::object([
         ("id", entry.id.as_str().into()),
         ("name", entry.name.as_str().into()),
-        ("icon", entry.icon.as_deref().map_or(Value::Null, Value::from)),
+        ("icon", entry.icon.as_deref().into()),
         ("actions", Value::Array(actions.collect())),
     ])
 }

@@ -10,9 +10,9 @@ use gtk::{gio, glib};
 
 use super::super::convert::{self, Model};
 use super::super::{Outcome, Request};
+use super::NetworkManager;
 use super::waits::{self, Until};
-use super::{NAME, NetworkManager};
-use crate::dbus;
+use crate::dbus::{self, Properties, Props};
 
 pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
     Box::pin(async move {
@@ -60,10 +60,7 @@ async fn call(
 ) -> Result<glib::Variant, String> {
     let result =
         proxy.call_future(method, Some(&args), gio::DBusCallFlags::NONE, dbus::TIMEOUT_MS).await;
-    result.map_err(|mut e| {
-        gio::DBusError::strip_remote_error(&mut e);
-        e.message().to_owned()
-    })
+    result.map_err(|e| dbus::readable(&e))
 }
 
 fn object(path: &str) -> Result<ObjectPath, String> {
@@ -71,9 +68,9 @@ fn object(path: &str) -> Result<ObjectPath, String> {
 }
 
 async fn set_wifi(weak: &Weak<NetworkManager>, on: bool) -> Result<(), String> {
-    let value = glib::Variant::from_variant(&on.to_variant());
-    let args = (NAME, "WirelessEnabled", value).to_variant();
-    call(&root(weak)?, "org.freedesktop.DBus.Properties.Set", args).await.map(drop)
+    let root = root(weak)?;
+    let set = dbus::set_property(&root, "WirelessEnabled", on.to_variant());
+    set.await.map_err(|e| dbus::readable(&e))
 }
 
 /// Asks each Wi-Fi device to scan, then waits for the results. A device that refuses (it scanned
@@ -143,14 +140,13 @@ async fn join(
 
 /// The strongest access point of `ssid` and the network's security, where the model has them.
 fn strongest(model: &Model, ssid: &str) -> Option<(String, &'static str)> {
-    let named = |props: &convert::Props| {
-        convert::get::<Vec<u8>>(props, "Ssid").and_then(|b| convert::ssid(&b)).as_deref()
-            == Some(ssid)
+    let named = |props: &Props| {
+        props.value::<Vec<u8>>("Ssid").and_then(|b| convert::ssid(&b)).as_deref() == Some(ssid)
     };
-    let strength = |props: &convert::Props| convert::get::<u8>(props, "Strength").unwrap_or(0);
+    let strength = |props: &Props| props.value::<u8>("Strength").unwrap_or(0);
     let (path, ap) =
         model.access_points.iter().filter(|(_, p)| named(p)).max_by_key(|(_, p)| strength(p))?;
-    let flag = |name| convert::get::<u32>(ap, name).unwrap_or(0);
+    let flag = |name| ap.value::<u32>(name).unwrap_or(0);
     Some((path.clone(), convert::security(flag("Flags"), flag("WpaFlags"), flag("RsnFlags"))))
 }
 
@@ -172,7 +168,7 @@ async fn activate(weak: &Weak<NetworkManager>, uuid: &str) -> Result<(), String>
 
 async fn deactivate_profile(weak: &Weak<NetworkManager>, uuid: &str) -> Result<(), String> {
     let model = live(weak)?.model();
-    let uses = |a: &&convert::Props| convert::get::<String>(a, "Uuid").as_deref() == Some(uuid);
+    let uses = |a: &&Props| a.value::<String>("Uuid").as_deref() == Some(uuid);
     let active = model.active.iter().find(|(_, a)| uses(a)).map(|(p, _)| p.clone());
     deactivate(weak, &active.ok_or("not active")?).await
 }

@@ -1,6 +1,6 @@
 // Host functions for JS tests only (`lunebar --test`): files in a temp folder, a Unix socket
 // server to test clients against and a fake compositor. Never installed for a config.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
@@ -9,7 +9,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, LayerShell};
 
-use super::{Bridge, Handle, add};
+use super::{Bridge, Handle, IpcKind, add};
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
 use crate::compositor::caps::{Cap, Caps};
@@ -48,24 +48,15 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     register_http_server(host);
     register_dbus_service(host, weak);
     // ipc_call(name, args, callback): what `lunebar msg call name ...args` would get, as `ok` with
-    // the handler's answer or `err` with the message.
-    add(host, weak, "ipc_call", |b, args| {
-        let Value::Array(call_args) = args.get(1).clone() else {
-            return Err(HostError::invalid("ipc_call: the arguments as a list"));
-        };
-        let call = b.ipc_call(&args.string(0)?, call_args);
-        b.spawn_call(args.u32(2)?, 0, async move { call.await.map_err(HostError::failed) });
-        Ok(Value::Null)
-    });
-    // ipc_run(command, args, callback): as ipc_call, for `lunebar msg <command> ...args`.
-    add(host, weak, "ipc_run", |b, args| {
-        let Value::Array(command_args) = args.get(1).clone() else {
-            return Err(HostError::invalid("ipc_run: the arguments as a list"));
-        };
-        let run = b.ipc_command(&args.string(0)?, command_args);
-        b.spawn_call(args.u32(2)?, 0, async move { run.await.map_err(HostError::failed) });
-        Ok(Value::Null)
-    });
+    // the handler's answer or `err` with the message. ipc_run(command, args, callback): the same
+    // for `lunebar msg <command> ...args`.
+    for (name, kind) in [("ipc_call", IpcKind::Handler), ("ipc_run", IpcKind::Command)] {
+        add(host, weak, name, move |b, args| {
+            let call = b.ipc_call(kind, &args.string(0)?, args.list(1)?.to_vec());
+            b.spawn_call(args.u32(2)?, 0, async move { call.await.map_err(HostError::failed) });
+            Ok(Value::Null)
+        });
+    }
     // ipc_names(): the registered handlers' names.
     add(host, weak, "ipc_names", |b, _| {
         Ok(Value::Array(b.ipc_names().into_iter().map(Value::from).collect()))
@@ -76,110 +67,19 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     let faked = fake.clone();
     add(host, weak, "fake_compositor", move |b, args| {
         let state = args.get(0);
-        let caps = names(state.get("caps"))
+        let caps = state
+            .strings("caps")
             .iter()
             .map(|n| Cap::from_name(n).ok_or_else(|| HostError::invalid(format!("no cap {n}"))))
             .collect::<Result<Vec<_>, _>>()?;
-        let workspaces = list(state.get("workspaces")).iter().map(workspace).collect();
-        let windows = list(state.get("windows")).iter().map(window).collect();
+        let workspaces = state.get("workspaces").items().iter().map(workspace).collect();
+        let windows = state.get("windows").items().iter().map(window).collect();
         b.options.services.compositor().fake(faked.clone(), Caps::of(&caps), workspaces, windows);
         Ok(Value::Null)
     });
     // compositor_commands(): the commands run since the last call, as Rust debug text.
-    host.add("compositor_commands", move |_| {
-        Ok(Value::Array(fake.take_commands().iter().map(|c| format!("{c:?}").into()).collect()))
-    });
-    // fake_audio(snapshot): the audio server as if it sent this (audio::fake::snapshot_of); the
-    // first call puts the fake in place of libpulse.
-    let audio = Rc::new(AudioFake::default());
-    let faked = audio.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_audio", move |b, args| {
-        faked.set(snapshot_of(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.audio().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    // audio_requests(): the requests sent since the last call, as Rust debug text; and what the
-    // backend follows, `{ devices, streams }`.
-    let requests = audio.clone();
-    host.add("audio_requests", move |_| {
-        Ok(Value::Array(requests.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
-    });
-    host.add("audio_following", move |_| {
-        let f = audio.following();
-        Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
-    });
-    // fake_battery({ on_battery, display, devices }) and fake_power({ logind, profile, profiles,
-    // degraded }): UPower and the power daemons as if they sent these; the first call of each puts
-    // its fake in place of D-Bus.
-    let battery = Rc::new(BatteryFake::default());
-    let faked = battery.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_battery", move |b, args| {
-        faked.set(battery_snapshot(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.battery().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    host.add("battery_following", move |_| Ok(battery.following().into()));
-    let power = Rc::new(PowerFake::default());
-    let faked = power.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_power", move |b, args| {
-        faked.set(power_snapshot(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.power().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    // power_requests(): the profiles asked for since the last call.
-    host.add("power_requests", move |_| {
-        Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
-    });
-    // fake_network(snapshot): NetworkManager as if it sent this (network::fake::snapshot_of); the
-    // first call puts the fake in place of D-Bus. network_requests(): the requests since the last
-    // call, as Rust debug text; network_following(): `{ state, networks, rates }`.
-    let network = Rc::new(NetworkFake::default());
-    let faked = network.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_network", move |b, args| {
-        faked.set(network_snapshot(args.get(0)));
-        if !installed.replace(true) {
-            b.options.services.network().use_backend(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    let requests = network.clone();
-    host.add("network_requests", move |_| {
-        Ok(Value::Array(requests.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
-    });
-    host.add("network_following", move |_| {
-        let f = network.following();
-        Ok(Value::object([
-            ("state", f.state.into()),
-            ("networks", f.networks.into()),
-            ("rates", f.rates.into()),
-        ]))
-    });
-    // fake_tray({ available, items, menus }): the apps as if they sent these (tray::fake); the
-    // first call puts the fake in place of D-Bus. tray_requests(): the requests since the last
-    // call, as Rust debug text.
-    let tray = Rc::new(TrayFake::default());
-    let faked = tray.clone();
-    let installed = std::cell::Cell::new(false);
-    add(host, weak, "fake_tray", move |b, args| {
-        faked.set(args.get(0));
-        if !installed.replace(true) {
-            b.options.services.use_tray(faked.clone());
-        }
-        Ok(Value::Null)
-    });
-    host.add("tray_requests", move |_| {
-        Ok(Value::Array(tray.take_requests().iter().map(|r| format!("{r:?}").into()).collect()))
-    });
+    host.add("compositor_commands", move |_| Ok(debug_texts(&fake.take_commands())));
+    register_service_fakes(host, weak);
     // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
     // Not a toplevel: headless Sway never configures a popup on one, and GTK waits for that.
@@ -193,7 +93,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     // fake_apps([{ id, name, icon, wm_class, actions: [{ id, name }] }]): the installed apps.
     add(host, weak, "fake_apps", |b, args| {
-        b.options.services.apps().fake(list(args.get(0)).iter().map(app).collect());
+        b.options.services.apps().fake(args.get(0).items().iter().map(app).collect());
         Ok(Value::Null)
     });
     // icon_shown(image): what a GtkImage shows, as `{ kind, value }`, for icon tests.
@@ -218,6 +118,102 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
 }
 
+// fake_<service>(snapshot): the daemon as if it sent this (each domain's fake::snapshot_of; tray's
+// fake takes it whole); the first call puts the fake in place of the real backend.
+// <service>_requests(): the requests since the last call, as Rust debug text (power's: the
+// profiles). <service>_following(): what the backend follows.
+fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
+    let audio = Rc::new(AudioFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_audio",
+        &audio,
+        |f, v| f.set(snapshot_of(v)),
+        |b, f| b.options.services.audio().use_backend(f),
+    );
+    let requests = audio.clone();
+    host.add("audio_requests", move |_| Ok(debug_texts(&requests.take_requests())));
+    host.add("audio_following", move |_| {
+        let f = audio.following();
+        Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
+    });
+    let battery = Rc::new(BatteryFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_battery",
+        &battery,
+        |f, v| f.set(battery_snapshot(v)),
+        |b, f| b.options.services.battery().use_backend(f),
+    );
+    host.add("battery_following", move |_| Ok(battery.following().into()));
+    let power = Rc::new(PowerFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_power",
+        &power,
+        |f, v| f.set(power_snapshot(v)),
+        |b, f| b.options.services.power().use_backend(f),
+    );
+    host.add("power_requests", move |_| {
+        Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
+    });
+    register_network_fake(host, weak);
+    let tray = Rc::new(TrayFake::default());
+    add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
+    host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
+}
+
+fn register_network_fake(host: &Host, weak: &Weak<Bridge>) {
+    let network = Rc::new(NetworkFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_network",
+        &network,
+        |f, v| f.set(network_snapshot(v)),
+        |b, f| b.options.services.network().use_backend(f),
+    );
+    let requests = network.clone();
+    host.add("network_requests", move |_| Ok(debug_texts(&requests.take_requests())));
+    host.add("network_following", move |_| {
+        let f = network.following();
+        Ok(Value::object([
+            ("state", f.state.into()),
+            ("networks", f.networks.into()),
+            ("rates", f.rates.into()),
+        ]))
+    });
+}
+
+// `name(state)` hands `state` to `fake` through `set`; the first call puts `fake` in place with
+// `install`.
+fn add_fake<F: 'static>(
+    host: &Host,
+    weak: &Weak<Bridge>,
+    name: &'static str,
+    fake: &Rc<F>,
+    set: impl Fn(&F, &Value) + 'static,
+    install: impl Fn(&Bridge, Rc<F>) + 'static,
+) {
+    let fake = fake.clone();
+    let installed = Cell::new(false);
+    add(host, weak, name, move |b, args| {
+        set(&fake, args.get(0));
+        if !installed.replace(true) {
+            install(b, fake.clone());
+        }
+        Ok(Value::Null)
+    });
+}
+
+// Each item as Rust debug text.
+fn debug_texts(items: &[impl std::fmt::Debug]) -> Value {
+    Value::Array(items.iter().map(|i| format!("{i:?}").into()).collect())
+}
+
 // http_server(): the URL of a local server, started on first use; http_route(path, { status,
 // headers, body }) sets what a path answers (404 until then); http_hits(): each request so far,
 // `{ method, path, query, headers, body }`. Its WebSocket path `/ws` echoes each message;
@@ -236,12 +232,9 @@ fn register_http_server(host: &Host) {
     host.add("http_server", move |_| Ok(started()?.url().into()));
     host.add("http_route", move |args| {
         let route = args.get(1);
-        let headers = match route.get("headers") {
-            Value::Object(fields) => fields.iter().filter_map(header_pair).collect(),
-            _ => Vec::new(),
-        };
+        let headers = route.get("headers").string_pairs().unwrap_or_default();
         let status = route.get("status").as_i64().and_then(|s| u32::try_from(s).ok());
-        let body = string(route, "body").unwrap_or_default();
+        let body = route.string("body").unwrap_or_default();
         for_routes()?
             .route(&args.string(0)?, Route { status: status.unwrap_or(200), headers, body });
         Ok(Value::Null)
@@ -302,10 +295,6 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
-fn header_pair((name, value): &(String, Value)) -> Option<(String, String)> {
-    Some((name.clone(), value.as_str()?.to_owned()))
-}
-
 fn hit(hit: &Hit) -> Value {
     let headers = hit.headers.iter().map(|(n, v)| (n.clone(), Value::from(v.as_str())));
     Value::object([
@@ -317,31 +306,16 @@ fn hit(hit: &Hit) -> Value {
     ])
 }
 
-fn list(v: &Value) -> &[Value] {
-    match v {
-        Value::Array(items) => items,
-        _ => &[],
-    }
-}
-
-fn names(v: &Value) -> Vec<String> {
-    list(v).iter().filter_map(Value::as_str).map(str::to_owned).collect()
-}
-
-fn string(v: &Value, key: &str) -> Option<String> {
-    v.get(key).as_str().map(str::to_owned)
-}
-
 fn flag(v: &Value, key: &str) -> bool {
     v.get(key).as_bool().unwrap_or(false)
 }
 
 fn workspace(v: &Value) -> Workspace {
     Workspace {
-        id: string(v, "id").unwrap_or_default(),
+        id: v.string("id").unwrap_or_default(),
         index: v.get("index").as_i64().and_then(|i| u32::try_from(i).ok()).unwrap_or(1),
-        name: string(v, "name"),
-        output: string(v, "output"),
+        name: v.string("name"),
+        output: v.string("output"),
         active: flag(v, "active"),
         focused: flag(v, "focused"),
         urgent: flag(v, "urgent"),
@@ -350,11 +324,11 @@ fn workspace(v: &Value) -> Workspace {
 
 fn window(v: &Value) -> Window {
     Window {
-        id: string(v, "id").unwrap_or_default(),
-        title: string(v, "title").unwrap_or_default(),
-        app_id: string(v, "app_id").unwrap_or_default(),
-        workspace: string(v, "workspace"),
-        output: string(v, "output"),
+        id: v.string("id").unwrap_or_default(),
+        title: v.string("title").unwrap_or_default(),
+        app_id: v.string("app_id").unwrap_or_default(),
+        workspace: v.string("workspace"),
+        output: v.string("output"),
         focused: flag(v, "focused"),
         urgent: flag(v, "urgent"),
         floating: flag(v, "floating"),
@@ -365,13 +339,13 @@ fn window(v: &Value) -> Window {
 
 fn app(v: &Value) -> AppEntry {
     let action =
-        |a: &Value| (string(a, "id").unwrap_or_default(), string(a, "name").unwrap_or_default());
+        |a: &Value| (a.string("id").unwrap_or_default(), a.string("name").unwrap_or_default());
     AppEntry {
-        id: string(v, "id").unwrap_or_default(),
-        name: string(v, "name").unwrap_or_default(),
-        icon: string(v, "icon"),
-        wm_class: string(v, "wm_class"),
-        actions: list(v.get("actions")).iter().map(action).collect(),
+        id: v.string("id").unwrap_or_default(),
+        name: v.string("name").unwrap_or_default(),
+        icon: v.string("icon"),
+        wm_class: v.string("wm_class"),
+        actions: v.get("actions").items().iter().map(action).collect(),
     }
 }
 

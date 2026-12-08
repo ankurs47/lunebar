@@ -1,0 +1,133 @@
+// The core of a service with a backend: follows its feeds on the backend, and republishes the
+// backend's snapshot after each change. Swapping the backend stops the old one.
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::feeds::Feeds;
+use super::published::Published;
+use super::table::Table;
+use crate::engine::Value;
+use crate::source::Source;
+
+type Values<S> = Box<dyn Fn(&S) -> Vec<Value>>;
+
+pub struct Backed<B: ?Sized + Source> {
+    backend: RefCell<Rc<B>>,
+    published: Rc<Published>,
+    feeds: Rc<Feeds>,
+    follow_of: fn(&Feeds) -> B::Follow,
+    values: Values<B::Snapshot>,
+}
+
+impl<B: ?Sized + Source + 'static> Backed<B> {
+    /// `follow_of(feeds)` is what to follow while those feeds run; `values(snapshot)` the table's
+    /// values, in order.
+    pub fn new(
+        table: &'static Table,
+        backend: Rc<B>,
+        follow_of: fn(&Feeds) -> B::Follow,
+        values: impl Fn(&B::Snapshot) -> Vec<Value> + 'static,
+    ) -> Rc<Self> {
+        let backed = Rc::new(Self {
+            published: Published::new(table, values(&B::Snapshot::default())),
+            feeds: Feeds::new(table.feeds()),
+            backend: RefCell::new(backend.clone()),
+            follow_of,
+            values: Box::new(values),
+        });
+        let weak = Rc::downgrade(&backed);
+        backed.feeds.listen(move |_, _| {
+            if let Some(b) = weak.upgrade() {
+                b.follow();
+            }
+        });
+        backed.use_backend(backend);
+        backed
+    }
+
+    /// Swaps the backend: tests fake the daemon with it.
+    pub fn use_backend(self: &Rc<Self>, backend: Rc<B>) {
+        let weak = Rc::downgrade(self);
+        backend.listen(Rc::new(move || {
+            if let Some(b) = weak.upgrade() {
+                b.republish();
+            }
+        }));
+        let old = self.backend.replace(backend);
+        old.follow(B::Follow::default());
+        self.follow();
+        self.republish();
+    }
+
+    pub fn backend(&self) -> Rc<B> {
+        self.backend.borrow().clone()
+    }
+
+    pub fn published(&self) -> &Rc<Published> {
+        &self.published
+    }
+
+    pub fn feeds(&self) -> &Rc<Feeds> {
+        &self.feeds
+    }
+
+    pub fn republish(&self) {
+        self.published.publish((self.values)(&self.backend().snapshot()));
+    }
+
+    fn follow(&self) {
+        self.backend().follow((self.follow_of)(&self.feeds));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::battery::Snapshot;
+    use crate::battery::fake::Fake;
+    use crate::services::table::{Field, Kind};
+
+    static TABLE: Table = Table {
+        name: "test",
+        fields: &[Field::new("on_battery", Kind::Value).feed("battery")],
+        ..Table::NONE
+    };
+
+    fn backed(fake: &Rc<Fake>) -> Rc<Backed<Fake>> {
+        let values = |s: &Snapshot| vec![s.on_battery.into()];
+        let backed = Backed::new(&TABLE, fake.clone(), |feeds| feeds.running("battery"), values);
+        // Stopping at once: a linger would need the main context.
+        backed.feeds().set_linger(std::time::Duration::ZERO);
+        backed
+    }
+
+    fn on_battery(on: bool) -> Snapshot {
+        Snapshot { on_battery: on, ..Snapshot::default() }
+    }
+
+    #[test]
+    fn a_swap_stops_the_old_backend_and_publishes_the_new() {
+        let (old, new) = (Rc::new(Fake::default()), Rc::new(Fake::default()));
+        let backed = backed(&old);
+        let _lease = backed.feeds().acquire("battery");
+        assert!(old.following());
+        new.set(on_battery(true));
+        backed.use_backend(new.clone());
+        assert!(!old.following() && new.following());
+        assert_eq!(*backed.published().values().get("on_battery"), Value::from(true));
+        old.set(on_battery(false));
+        assert_eq!(*backed.published().values().get("on_battery"), Value::from(true));
+    }
+
+    #[test]
+    fn the_backend_does_not_keep_it_alive() {
+        let fake = Rc::new(Fake::default());
+        let backed = backed(&fake);
+        let weak = Rc::downgrade(&backed);
+        drop(backed);
+        assert!(weak.upgrade().is_none());
+        fake.set(on_battery(true));
+    }
+}

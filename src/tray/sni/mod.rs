@@ -18,6 +18,8 @@ use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
 use super::{Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
+use crate::dbus::{NameOwner, NameWatch};
+use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
 
@@ -25,15 +27,15 @@ pub struct Sni {
     connection: RefCell<Option<gio::DBusConnection>>,
     folder: PathBuf,
     watcher: RefCell<Option<Rc<Watcher>>>,
-    host_name: RefCell<Option<(String, gio::OwnerId)>>,
-    watcher_watch: RefCell<Option<gio::WatcherId>>,
+    host_name: RefCell<Option<(String, NameOwner)>>,
+    watcher_watch: RefCell<Option<NameWatch>>,
     signals: RefCell<Option<gio::SignalSubscription>>,
     /// In order of registration.
     items: RefCell<Vec<Rc<ItemProxy>>>,
     registered: Cell<bool>,
     /// Bumped with each watcher owner, so a reply for an earlier one is dropped.
     epoch: Cell<u64>,
-    on_change: RefCell<Option<Rc<dyn Fn()>>>,
+    notifier: Notifier,
     weak: Weak<Sni>,
 }
 
@@ -79,7 +81,7 @@ impl Sni {
             items: RefCell::default(),
             registered: Cell::new(false),
             epoch: Cell::new(0),
-            on_change: RefCell::default(),
+            notifier: Notifier::default(),
             weak: weak.clone(),
         })
     }
@@ -98,14 +100,8 @@ impl Sni {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!("org.kde.StatusNotifierHost-{}-{n}", std::process::id());
-        let id = gio::bus_own_name_on_connection(
-            connection,
-            &name,
-            gio::BusNameOwnerFlags::NONE,
-            |_, _| {},
-            |_, _| {},
-        );
-        self.host_name.replace(Some((name, id)));
+        let owner = NameOwner::new(connection, &name, |_| {});
+        self.host_name.replace(Some((name, owner)));
     }
 
     fn follow_watcher_signals(&self, connection: &gio::DBusConnection) {
@@ -131,27 +127,23 @@ impl Sni {
     }
 
     fn follow_watcher(&self, connection: &gio::DBusConnection) {
-        let (appeared, vanished) = (self.weak.clone(), self.weak.clone());
-        let id = gio::bus_watch_name_on_connection(
-            connection,
-            watcher::NAME,
-            gio::BusNameWatcherFlags::NONE,
-            move |_, _, _| {
-                if let Some(sni) = appeared.upgrade() {
-                    sni.register();
-                }
-            },
-            // Apps register again with the next watcher, which lists them afresh.
-            move |_, _| {
-                if let Some(sni) = vanished.upgrade() {
-                    sni.epoch.set(sni.epoch.get() + 1);
-                    sni.registered.set(false);
-                    sni.items.borrow_mut().clear();
-                    sni.changed();
-                }
-            },
-        );
-        self.watcher_watch.replace(Some(id));
+        let weak = self.weak.clone();
+        let watch = NameWatch::new(connection, watcher::NAME, move |owner| {
+            let Some(sni) = weak.upgrade() else { return };
+            match owner {
+                Some(_) => sni.register(),
+                None => sni.watcher_vanished(),
+            }
+        });
+        self.watcher_watch.replace(Some(watch));
+    }
+
+    // Apps register again with the next watcher, which lists them afresh.
+    fn watcher_vanished(&self) {
+        self.epoch.set(self.epoch.get() + 1);
+        self.registered.set(false);
+        self.items.borrow_mut().clear();
+        self.notifier.notify();
     }
 
     // Registers as a host with the watcher that now owns the name, then lists its items. The list
@@ -187,7 +179,7 @@ impl Sni {
             for id in ids.and_then(|v| v.get::<Vec<String>>()).unwrap_or_default() {
                 sni.add(&id);
             }
-            sni.changed();
+            sni.notifier.notify();
         });
     }
 
@@ -208,7 +200,7 @@ impl Sni {
         let before = self.items.borrow().len();
         self.items.borrow_mut().retain(|p| p.id != id);
         if self.items.borrow().len() != before {
-            self.changed();
+            self.notifier.notify();
         }
     }
 
@@ -217,7 +209,7 @@ impl Sni {
         Hooks {
             changed: Rc::new(move || {
                 if let Some(sni) = changed.upgrade() {
-                    sni.changed();
+                    sni.notifier.notify();
                 }
             }),
             gone: Rc::new(move |id| {
@@ -239,13 +231,6 @@ impl Sni {
     fn proxy(&self, id: &str) -> Option<Rc<ItemProxy>> {
         self.items.borrow().iter().find(|p| p.id == id).cloned()
     }
-
-    fn changed(&self) {
-        let on_change = self.on_change.borrow().clone();
-        if let Some(f) = on_change {
-            f();
-        }
-    }
 }
 
 /// The items read so far, each app once: an item at the same owner and path as an earlier one is
@@ -266,15 +251,20 @@ fn listed(items: &[Rc<ItemProxy>]) -> Vec<Item> {
     listed
 }
 
-impl Backend for Sni {
+impl Source for Sni {
+    type Snapshot = Snapshot;
+    type Follow = ();
+
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        *self.on_change.borrow_mut() = Some(on_change);
+        self.notifier.listen(on_change);
     }
 
     fn snapshot(&self) -> Snapshot {
         Snapshot { available: self.registered.get(), items: listed(&self.items.borrow()) }
     }
+}
 
+impl Backend for Sni {
     fn send(&self, request: Request) -> Outcome {
         let id = match &request {
             Request::Activate(id) | Request::SecondaryActivate(id) => id,
@@ -327,16 +317,5 @@ impl Sni {
             name: proxy.name.clone(),
             path: proxy.menu_path()?,
         })
-    }
-}
-
-impl Drop for Sni {
-    fn drop(&mut self) {
-        if let Some(id) = self.watcher_watch.take() {
-            gio::bus_unwatch_name(id);
-        }
-        if let Some((_, id)) = self.host_name.take() {
-            gio::bus_unown_name(id);
-        }
     }
 }

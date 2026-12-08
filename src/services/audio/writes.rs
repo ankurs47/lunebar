@@ -3,8 +3,6 @@
 use crate::audio::{Device, Snapshot, Stream, Target};
 use crate::engine::{HostError, Value};
 
-use super::values::optional;
-
 /// What a write changes on its target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Part {
@@ -94,7 +92,7 @@ pub(super) fn current(s: &Snapshot, target: &Target, part: Part) -> Value {
 
 fn from_device(d: Option<Device>) -> (Value, Value, Value) {
     d.map_or((Value::Null, Value::Null, Value::Null), |d| {
-        (d.volume.into(), d.muted.into(), optional(d.port.as_deref()))
+        (d.volume.into(), d.muted.into(), d.port.as_deref().into())
     })
 }
 

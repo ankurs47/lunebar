@@ -6,14 +6,14 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::gio::prelude::*;
-use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
-use serde_json::{Map, Value as Json};
+use serde_json::Value as Json;
 
 use super::variant;
-use crate::dbus::TIMEOUT_MS;
 use crate::dbus::introspection::Interface;
+use crate::dbus::{self, TIMEOUT_MS};
 use crate::engine::HostError;
+use crate::guard::Handlers;
 
 /// A proxy also fetches the properties, which a busy daemon may take a while to send.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -29,7 +29,7 @@ pub struct Address {
 pub struct Proxy {
     proxy: gio::DBusProxy,
     interface: Rc<RefCell<Option<Rc<Interface>>>>,
-    handlers: Vec<glib::SignalHandlerId>,
+    _handlers: Handlers<gio::DBusProxy>,
 }
 
 impl Proxy {
@@ -52,12 +52,11 @@ impl Proxy {
             &to.path,
             &to.iface,
         );
-        let proxy = glib::future_with_timeout(OPEN_TIMEOUT, making)
-            .await
-            .map_err(|_| HostError::failed(format!("no answer from {}", to.name)))??;
+        let proxy =
+            super::within(OPEN_TIMEOUT, making, || format!("no answer from {}", to.name)).await?;
         proxy.set_default_timeout(TIMEOUT_MS);
-        let handlers = watch(&proxy, on_properties, on_signal);
-        Ok(Self { proxy, interface: Rc::default(), handlers })
+        let _handlers = Handlers::new(&proxy, watch(&proxy, on_properties, on_signal));
+        Ok(Self { proxy, interface: Rc::default(), _handlers })
     }
 
     pub fn properties(&self) -> Json {
@@ -100,60 +99,32 @@ impl Proxy {
                 .map_err(|_| HostError::failed(format!("{property} has a bad type")))?;
             let value = variant::from_json(&value, ty)
                 .map_err(|e| HostError::failed(format!("{property}: {e}")))?;
-            let params = (proxy.interface_name().as_str(), property.as_str(), value).to_variant();
-            let set = "org.freedesktop.DBus.Properties.Set";
-            proxy
-                .call_future(set, Some(&params), NO_AUTO_START, TIMEOUT_MS)
-                .await
-                .map_err(remote)?;
-            Ok(())
-        }
-    }
-}
-
-impl Drop for Proxy {
-    fn drop(&mut self) {
-        for handler in self.handlers.drain(..) {
-            self.proxy.disconnect(handler);
+            dbus::set_property(&proxy, &property, value).await.map_err(remote)
         }
     }
 }
 
 pub(super) fn properties(proxy: &gio::DBusProxy) -> Json {
-    let mut all = Map::new();
-    for name in proxy.cached_property_names() {
-        if let Some(value) = proxy.cached_property(&name) {
-            all.insert(name.into(), variant::to_json(&value));
-        }
-    }
-    Json::Object(all)
+    let all = dbus::cached_all(proxy);
+    Json::Object(all.into_iter().map(|(name, v)| (name, variant::to_json(&v))).collect())
 }
 
+// Weakly: the proxy holds these handlers.
 fn watch(
     proxy: &gio::DBusProxy,
     on_properties: impl Fn(Json) + 'static,
     on_signal: impl Fn(String, Json) + 'static,
 ) -> Vec<glib::SignalHandlerId> {
-    let on_properties = Rc::new(on_properties);
-    let on_owner = on_properties.clone();
-    let changed = proxy.connect_local("g-properties-changed", false, move |args| {
-        if let Some(proxy) = args.first().and_then(|v| v.get::<gio::DBusProxy>().ok()) {
+    let weak = proxy.downgrade();
+    let mut handlers = dbus::on_properties_changed(proxy, move || {
+        if let Some(proxy) = weak.upgrade() {
             on_properties(properties(&proxy));
         }
-        None
     });
-    // gio notifies this once it has the new owner's properties, or has cleared the old ones'.
-    let owner = proxy
-        .connect_notify_local(Some("g-name-owner"), move |proxy, _| on_owner(properties(proxy)));
-    let signal = proxy.connect_local("g-signal", false, move |args| {
-        let name = args.get(2).and_then(|v| v.get::<String>().ok());
-        let params = args.get(3).and_then(|v| v.get::<glib::Variant>().ok());
-        if let (Some(name), Some(params)) = (name, params) {
-            on_signal(name, Json::Array(variant::results(&params)));
-        }
-        None
-    });
-    vec![changed, owner, signal]
+    handlers.push(dbus::on_signal(proxy, move |name, params| {
+        on_signal(name.to_owned(), Json::Array(variant::results(params)));
+    }));
+    handlers
 }
 
 /// The proxy's interface, introspected on first use.
@@ -197,9 +168,11 @@ async fn introspect(proxy: &gio::DBusProxy) -> Result<String, HostError> {
 }
 
 /// A D-Bus error without gio's `GDBus.Error:<name>: ` in front of its message.
-fn remote(mut e: glib::Error) -> HostError {
-    gio::DBusError::strip_remote_error(&mut e);
-    e.into()
+fn remote(e: glib::Error) -> HostError {
+    match e.matches(gio::IOErrorEnum::Cancelled) {
+        true => HostError::cancelled(),
+        false => HostError::failed(dbus::readable(&e)),
+    }
 }
 
 #[cfg(test)]

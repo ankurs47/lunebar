@@ -144,11 +144,7 @@ mod tests {
             let counted = replies.clone();
             let replied: Replied = Rc::new(move || counted.set(counted.get() + 1));
             let server = Server::bind(&path, answer, replied).unwrap();
-            let echo = Request {
-                command: "echo".into(),
-                args: vec!["a".into(), 2.into()],
-                options: Default::default(),
-            };
+            let echo = Request::new("echo", vec!["a".into(), 2.into()]);
             assert_eq!(exchange(&path, echo), Ok(Ok(serde_json::json!(["a", 2]))));
             let nope = Request::parse(r#"{"command":"nope"}"#).unwrap();
             assert_eq!(exchange(&path, nope), Ok(Err("unknown command 'nope'".into())));

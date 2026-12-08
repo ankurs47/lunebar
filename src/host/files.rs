@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
+use gtk::gio;
 use gtk::gio::prelude::*;
-use gtk::{gio, glib};
 
 use super::{pick, pool};
 use crate::engine::HostError;
+use crate::guard::Timer;
 
 /// Long enough to cover one save (a write in parts, or a rename over the file), short enough to
 /// feel immediate.
@@ -25,7 +26,7 @@ pub struct FileWatch {
 struct Inner {
     monitors: RefCell<HashMap<PathBuf, gio::FileMonitor>>,
     pending: RefCell<BTreeSet<PathBuf>>,
-    timer: RefCell<Option<glib::SourceId>>,
+    timer: Timer,
     // Events before this are the tail of a save already handled (cancel_pending).
     quiet_until: Cell<Option<Instant>>,
     on_change: Box<dyn Fn(Vec<PathBuf>)>,
@@ -36,7 +37,7 @@ impl FileWatch {
         let inner = Rc::new(Inner {
             monitors: RefCell::default(),
             pending: RefCell::default(),
-            timer: RefCell::default(),
+            timer: Timer::default(),
             quiet_until: Cell::default(),
             on_change: Box::new(on_change),
         });
@@ -63,9 +64,7 @@ impl FileWatch {
     /// Forgets changes not yet reported, and the events that trail them for one settle period:
     /// whoever reloads now has seen them. GIO sends a save's last event a little after the write.
     pub fn cancel_pending(&self) {
-        if let Some(timer) = self.inner.timer.borrow_mut().take() {
-            timer.remove();
-        }
+        self.inner.timer.stop();
         self.inner.pending.borrow_mut().clear();
         self.inner.quiet_until.set(Some(Instant::now() + SETTLE));
     }
@@ -101,26 +100,19 @@ impl Inner {
             return;
         }
         self.pending.borrow_mut().insert(path);
-        if let Some(timer) = self.timer.borrow_mut().take() {
-            timer.remove();
-        }
         let weak = weak.clone();
-        let timer = glib::timeout_add_local_once(SETTLE, move || {
+        self.timer.once(SETTLE, move || {
             if let Some(inner) = weak.upgrade() {
-                inner.timer.borrow_mut().take();
                 let paths = std::mem::take(&mut *inner.pending.borrow_mut());
                 (inner.on_change)(paths.into_iter().collect());
             }
         });
-        *self.timer.borrow_mut() = Some(timer);
     }
 }
 
 impl Drop for FileWatch {
     fn drop(&mut self) {
-        if let Some(timer) = self.inner.timer.borrow_mut().take() {
-            timer.remove();
-        }
+        self.inner.timer.stop();
         for (_, monitor) in self.inner.monitors.borrow_mut().drain() {
             monitor.cancel();
         }
@@ -180,7 +172,7 @@ mod tests {
             let watch = FileWatch::new(move |paths| sink.borrow_mut().push(paths));
             watch.watch([&file]);
             std::fs::write(&file, "a").unwrap();
-            assert!(run_until(|| watch.inner.timer.borrow().is_some()), "the save was seen");
+            assert!(run_until(|| watch.inner.timer.is_pending()), "the save was seen");
             watch.cancel_pending();
             let until = Instant::now() + SETTLE * 3;
             run_until(|| Instant::now() > until || !changes.borrow().is_empty());

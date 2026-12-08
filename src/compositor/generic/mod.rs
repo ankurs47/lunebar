@@ -9,16 +9,15 @@ use std::rc::{Rc, Weak};
 
 use futures_util::future::LocalBoxFuture;
 use gtk::prelude::*;
-use wayland_client::protocol::wl_callback::{self, WlCallback};
-use wayland_client::protocol::wl_registry::{self, WlRegistry};
-use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+use wayland_client::protocol::wl_registry::WlRegistry;
+use wayland_client::{Connection, Proxy, QueueHandle};
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 
 use super::backend::Backend;
 use super::caps::{Cap, Caps};
 use super::items::{Items, Window, Workspace};
-use crate::wayland::{Globals, Probe, Pump, Synced, probe};
+use crate::wayland::{Globals, Pump, Synced, probe};
 use toplevels::Toplevels;
 use workspaces::Workspaces;
 
@@ -77,10 +76,19 @@ fn mark_focused(workspaces: &mut [Workspace], windows: &[Window]) {
 }
 
 /// The connector name of the `wl_output` with this protocol id, from GDK's monitors.
+/// `item` in `list` (last) when `present`, else not in it.
+fn toggle(list: &mut Vec<u32>, item: u32, present: bool) {
+    list.retain(|&i| i != item);
+    if present {
+        list.push(item);
+    }
+}
+
 fn connector(output: u32) -> Option<String> {
     let monitors = gtk::gdk::Display::default()?.monitors();
-    (0..monitors.n_items())
-        .filter_map(|i| monitors.item(i).and_downcast::<gdk_wayland::WaylandMonitor>())
+    monitors
+        .iter::<gtk::gdk::Monitor>()
+        .filter_map(|m| m.ok().and_downcast::<gdk_wayland::WaylandMonitor>())
         .find(|m| m.wl_output().is_some_and(|o| o.id().protocol_id() == output))
         .and_then(|m| m.connector())
         .map(Into::into)
@@ -160,31 +168,7 @@ fn publish(items: &Weak<Items>, workspaces: Vec<Workspace>, windows: Vec<Window>
     items.changed();
 }
 
-impl Dispatch<WlCallback, Synced> for State {
-    fn event(
-        _: &mut Self,
-        _: &WlCallback,
-        event: wl_callback::Event,
-        synced: &Synced,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        synced.answer(&event);
-    }
-}
-
-impl Dispatch<WlRegistry, Probe> for State {
-    fn event(
-        _: &mut Self,
-        _: &WlRegistry,
-        event: wl_registry::Event,
-        probe: &Probe,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        probe.record(event);
-    }
-}
+crate::delegate_probe!(State);
 
 #[cfg(test)]
 mod tests {

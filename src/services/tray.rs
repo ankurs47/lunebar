@@ -3,75 +3,53 @@
 // first access is what makes the bar a host, which apps take as a tray being shown, so nothing
 // touches it before a widget reads it. Activating and reading a menu are async: an app may have
 // no primary action, and a menu may have to be filled first.
-use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::backed::Backed;
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
-use super::{AsyncResult, Service};
+use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::tray::{Backend, Item, MenuEntry, Request, Snapshot};
 
 static TABLE: Table = Table {
+    name: "tray",
     fields: &[Field::new("available", Kind::Value), Field::new("items", Kind::List)],
-    methods: &[],
     item_methods: &[
         ItemMethod { list: "items", name: "secondary_activate", method: "secondary_activate_item" },
         ItemMethod { list: "items", name: "scroll", method: "scroll_item" },
         ItemMethod { list: "items", name: "click_menu", method: "click_menu" },
     ],
-    item_writes: &[],
-    async_methods: &[],
     async_item_methods: &[
         ItemMethod { list: "items", name: "activate", method: "activate_item" },
         ItemMethod { list: "items", name: "menu", method: "menu_of" },
     ],
+    ..Table::NONE
 };
 
 pub struct TrayService {
-    backend: RefCell<Rc<dyn Backend>>,
-    published: Rc<Published>,
+    backed: Rc<Backed<dyn Backend>>,
 }
 
 impl TrayService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let service = Rc::new(Self {
-            published: Published::new(&TABLE, values(&Snapshot::default())),
-            backend: RefCell::new(backend.clone()),
-        });
-        service.use_backend(backend);
-        service
+        Rc::new(Self { backed: Backed::new(&TABLE, backend, |_| (), values) })
     }
 
     /// Swaps the backend: tests fake the apps with it.
-    pub fn use_backend(self: &Rc<Self>, backend: Rc<dyn Backend>) {
-        let weak = Rc::downgrade(self);
-        backend.listen(Rc::new(move || {
-            if let Some(s) = weak.upgrade() {
-                s.republish();
-            }
-        }));
-        self.backend.replace(backend);
-        self.republish();
-    }
-
-    fn backend(&self) -> Rc<dyn Backend> {
-        self.backend.borrow().clone()
-    }
-
-    fn republish(&self) {
-        self.published.publish(values(&self.backend().snapshot()));
+    pub fn use_backend(&self, backend: Rc<dyn Backend>) {
+        self.backed.use_backend(backend);
     }
 }
 
 impl Service for TrayService {
     fn published(&self) -> &Rc<Published> {
-        &self.published
+        self.backed.published()
     }
 
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError> {
         let request = request(method, args)?;
-        let outcome = self.backend().send(request);
+        let outcome = self.backed.backend().send(request);
         let action = action(method).to_owned();
         gtk::glib::spawn_future_local(async move {
             if let Err(e) = outcome.await {
@@ -84,11 +62,11 @@ impl Service for TrayService {
     fn call_async(&self, method: &str, args: &[Value]) -> AsyncResult {
         let id = match item_id(method, args) {
             Ok(id) => id,
-            Err(e) => return Box::pin(std::future::ready(Err(e))),
+            Err(e) => return failed(e),
         };
         match method {
             "activate_item" => {
-                let outcome = self.backend().send(Request::Activate(id));
+                let outcome = self.backed.backend().send(Request::Activate(id));
                 Box::pin(async move {
                     outcome
                         .await
@@ -102,19 +80,16 @@ impl Service for TrayService {
                     Some(v) => v.as_i64().and_then(|p| i32::try_from(p).ok()),
                 };
                 let Some(parent) = parent else {
-                    let error = HostError::invalid("tray: menu: an entry's id, or nothing");
-                    return Box::pin(std::future::ready(Err(error)));
+                    return failed(HostError::invalid("tray: menu: an entry's id, or nothing"));
                 };
-                let outcome = self.backend().menu(&id, parent);
+                let outcome = self.backed.backend().menu(&id, parent);
                 Box::pin(async move {
                     let entries =
                         outcome.await.map_err(|e| HostError::action_failed("tray", "menu", e))?;
                     Ok(Value::Array(entries.iter().map(entry).collect()))
                 })
             }
-            _ => Box::pin(std::future::ready(Err(HostError::invalid(format!(
-                "tray: no method '{method}'"
-            ))))),
+            _ => failed(HostError::invalid(format!("tray: no method '{method}'"))),
         }
     }
 }
@@ -149,10 +124,7 @@ fn request(method: &str, args: &[Value]) -> Result<Request, HostError> {
 }
 
 fn item_id(method: &str, args: &[Value]) -> Result<String, HostError> {
-    args.first()
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| HostError::invalid(format!("tray: {}: an item's id first", action(method))))
+    id_arg("tray", action(method), args, 0).map(str::to_owned)
 }
 
 // What a message names the method as.
@@ -165,18 +137,14 @@ fn values(s: &Snapshot) -> Vec<Value> {
     vec![s.available.into(), Value::Array(s.items.iter().map(item).collect())]
 }
 
-fn optional(s: Option<&str>) -> Value {
-    s.map_or(Value::Null, Value::from)
-}
-
 fn item(i: &Item) -> Value {
     Value::object([
         ("id", i.id.as_str().into()),
-        ("sni_id", optional(i.sni_id.as_deref())),
-        ("title", optional(i.title.as_deref())),
-        ("icon", optional(i.icon.as_deref())),
+        ("sni_id", Value::from(i.sni_id.as_deref())),
+        ("title", Value::from(i.title.as_deref())),
+        ("icon", Value::from(i.icon.as_deref())),
         ("status", i.status.into()),
-        ("tooltip", optional(i.tooltip.as_deref())),
+        ("tooltip", Value::from(i.tooltip.as_deref())),
         ("has_menu", i.has_menu.into()),
         ("menu_only", i.menu_only.into()),
     ])
@@ -186,10 +154,10 @@ fn entry(e: &MenuEntry) -> Value {
     Value::object([
         ("id", e.id.into()),
         ("label", e.label.as_str().into()),
-        ("icon", optional(e.icon.as_deref())),
+        ("icon", Value::from(e.icon.as_deref())),
         ("enabled", e.enabled.into()),
         ("separator", e.separator.into()),
-        ("toggle", optional(e.toggle)),
+        ("toggle", Value::from(e.toggle)),
         ("checked", e.checked.into()),
         ("submenu", e.submenu.into()),
         ("children", Value::Array(e.children.iter().map(entry).collect())),
@@ -199,9 +167,8 @@ fn entry(e: &MenuEntry) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::on_main_context;
+    use crate::testing::{on_main_context, settled};
     use crate::tray::fake::Fake;
-    use futures_util::FutureExt;
 
     fn faked() -> (Rc<TrayService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
@@ -227,14 +194,10 @@ mod tests {
         (TrayService::new(fake.clone()), fake)
     }
 
-    fn settled(future: AsyncResult) -> Result<Value, HostError> {
-        future.now_or_never().expect("settled at once")
-    }
-
     #[test]
     fn items_are_published_in_order() {
         let (service, _) = faked();
-        let values = service.published.values();
+        let values = service.backed.published().values();
         assert_eq!(*values.get("available"), Value::from(true));
         let Value::Array(items) = values.get("items") else { panic!("items") };
         assert_eq!(*items[1].get("id"), Value::from("b/x"));

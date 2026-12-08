@@ -7,7 +7,7 @@ use wayland_protocols::ext::workspace::v1::client::{
     ext_workspace_manager_v1::{self as manager, ExtWorkspaceManagerV1},
 };
 
-use super::State;
+use super::{State, toggle};
 use crate::compositor::items::Workspace;
 use crate::wayland::u32s;
 
@@ -148,13 +148,6 @@ fn describe(raw: &Raw, index: u32, output: &Option<String>) -> Workspace {
         active: raw.state & ACTIVE != 0,
         focused: false,
         urgent: raw.state & URGENT != 0,
-    }
-}
-
-fn toggle(list: &mut Vec<u32>, item: u32, present: bool) {
-    list.retain(|&i| i != item);
-    if present {
-        list.push(item);
     }
 }
 

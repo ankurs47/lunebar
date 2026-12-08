@@ -71,6 +71,36 @@ impl Value {
         }
     }
 
+    /// An array's items; none for anything else.
+    pub fn items(&self) -> &[Value] {
+        match self {
+            Value::Array(items) => items,
+            _ => &[],
+        }
+    }
+
+    /// The field `key` as a string; `None` when missing or not a string.
+    pub fn string(&self, key: &str) -> Option<String> {
+        self.get(key).as_str().map(str::to_owned)
+    }
+
+    /// The field `key`'s strings, other items left out.
+    pub fn strings(&self, key: &str) -> Vec<String> {
+        self.get(key).items().iter().filter_map(Value::as_str).map(str::to_owned).collect()
+    }
+
+    /// The one of `names` the string field `key` is, else `default`.
+    pub fn known(&self, key: &str, names: &[&'static str], default: &'static str) -> &'static str {
+        let given = self.get(key).as_str();
+        given.and_then(|g| names.iter().find(|n| **n == g)).copied().unwrap_or(default)
+    }
+
+    /// An object's string fields as pairs, other fields left out; `None` for a non-object.
+    pub fn string_pairs(&self) -> Option<Vec<(String, String)>> {
+        let Value::Object(fields) = self else { return None };
+        Some(fields.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect())
+    }
+
     /// What kind of value it is, for error messages.
     pub fn kind(&self) -> &'static str {
         match self {
@@ -186,6 +216,18 @@ impl Args {
         strings.collect::<Option<_>>().ok_or_else(|| self.wrong(i, "a list of strings"))
     }
 
+    pub fn list(&self, i: usize) -> Result<&[Value], HostError> {
+        match self.get(i) {
+            Value::Array(items) => Ok(items),
+            _ => Err(self.wrong(i, "a list")),
+        }
+    }
+
+    /// An object's string fields as pairs; other fields are left out.
+    pub fn string_map(&self, i: usize) -> Result<Vec<(String, String)>, HostError> {
+        self.get(i).string_pairs().ok_or_else(|| self.wrong(i, "an object"))
+    }
+
     fn wrong(&self, i: usize, expected: &str) -> HostError {
         HostError::invalid(format!(
             "argument {}: expected {expected}, got {}",
@@ -291,6 +333,29 @@ mod tests {
             args.u32(1).unwrap_err().message,
             "argument 2: expected a whole number, got null"
         );
+    }
+
+    #[test]
+    fn reading_plain_objects() {
+        let list = Value::Array(vec!["a".into(), Value::Int(1)]);
+        let v = Value::object([("s", "x".into()), ("l", list), ("k", "b".into())]);
+        assert_eq!(v.string("s").as_deref(), Some("x"));
+        assert_eq!(v.string("l"), None, "not a string");
+        assert_eq!(v.strings("l"), ["a"]);
+        assert_eq!(v.get("l").items().len(), 2);
+        assert!(v.get("s").items().is_empty());
+        assert_eq!(v.known("k", &["a", "b"], "a"), "b");
+        assert_eq!(v.known("s", &["a", "b"], "a"), "a", "unknown names fall back");
+    }
+
+    #[test]
+    fn lists_and_string_maps() {
+        let map = Value::object([("a", "x".into()), ("n", Value::Int(1))]);
+        let args = Args(vec![Value::Array(vec![Value::Int(1)]), map]);
+        assert_eq!(args.list(0).expect("a list"), [Value::Int(1)]);
+        assert_eq!(args.string_map(1).expect("an object"), [("a".to_owned(), "x".to_owned())]);
+        assert!(args.list(1).unwrap_err().message.contains("expected a list"));
+        assert!(args.string_map(0).unwrap_err().message.contains("expected an object"));
     }
 
     #[test]

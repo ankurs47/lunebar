@@ -6,28 +6,26 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::time::Duration;
 
-use gtk::glib;
 use libpulse_binding::context::introspect::Introspector;
 
 use super::{Done, Pulse};
 use crate::audio::convert;
 use crate::audio::{Request, Target};
+use crate::guard::Timer;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 pub(super) struct Waiting {
     queue: RefCell<Vec<(Request, Done)>>,
-    timeout: RefCell<Option<glib::SourceId>>,
+    timeout: Timer,
     in_flight: RefCell<HashMap<u64, Done>>,
     next_id: Cell<u64>,
 }
 
 impl Waiting {
     fn take_queue(&self) -> Vec<(Request, Done)> {
-        if let Some(source) = self.timeout.borrow_mut().take() {
-            source.remove();
-        }
+        self.timeout.stop();
         self.queue.take()
     }
 
@@ -72,17 +70,15 @@ impl Drop for Waiting {
 impl Pulse {
     pub(super) fn wait(&self, request: Request, done: Done) {
         self.waiting.queue.borrow_mut().push((request, done));
-        if self.waiting.timeout.borrow().is_some() {
+        if self.waiting.timeout.is_pending() {
             return;
         }
         let weak = self.weak.clone();
-        let source = glib::timeout_add_local_once(REQUEST_TIMEOUT, move || {
+        self.waiting.timeout.once(REQUEST_TIMEOUT, move || {
             if let Some(p) = weak.upgrade() {
-                p.waiting.timeout.borrow_mut().take();
                 p.waiting.fail_queued();
             }
         });
-        *self.waiting.timeout.borrow_mut() = Some(source);
     }
 
     pub(super) fn send_waiting(&self) {

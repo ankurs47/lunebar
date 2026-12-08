@@ -5,20 +5,22 @@
 mod values;
 mod writes;
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-use super::Service;
+use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::Setter;
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
-use crate::audio::{Backend, Follow, Request, Snapshot, Target};
+use super::{Service, id_arg};
+use crate::audio::{Backend, Follow, Request, Target};
 use crate::engine::{HostError, Value};
 use values::values;
 use writes::{Part, checked, current, expected, stream_target, write_target};
 
 static TABLE: Table = Table {
+    name: "audio",
     fields: &[
         Field::new("available", Kind::Value).feed("devices"),
         Field::new("sinks", Kind::List).feed("devices"),
@@ -34,7 +36,6 @@ static TABLE: Table = Table {
         // `services.audio.max_volume`, for sliders and scrolling.
         Field::new("max_volume", Kind::Value),
     ],
-    methods: &[],
     item_methods: &[
         ItemMethod { list: "sinks", name: "make_default", method: "make_default_sink" },
         ItemMethod { list: "sources", name: "make_default", method: "make_default_source" },
@@ -53,8 +54,7 @@ static TABLE: Table = Table {
         ItemField { list: "recordings", name: "volume" },
         ItemField { list: "recordings", name: "muted" },
     ],
-    async_methods: &[],
-    async_item_methods: &[],
+    ..Table::NONE
 };
 
 const DEFAULT_MAX_VOLUME: f64 = 100.0;
@@ -62,77 +62,45 @@ const DEFAULT_MAX_VOLUME: f64 = 100.0;
 type Key = (Target, Part);
 
 pub struct AudioService {
-    backend: RefCell<Rc<dyn Backend>>,
-    published: Rc<Published>,
-    feeds: Rc<Feeds>,
+    backed: Rc<Backed<dyn Backend>>,
     setter: Rc<Setter<Key>>,
-    max_volume: Cell<f64>,
+    max_volume: Rc<Cell<f64>>,
 }
 
 impl AudioService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let service = Rc::new_cyclic(|weak: &Weak<Self>| Self {
-            published: Published::new(&TABLE, values(&Snapshot::default(), DEFAULT_MAX_VOLUME)),
-            feeds: Feeds::new(TABLE.feeds()),
+        let max_volume = Rc::new(Cell::new(DEFAULT_MAX_VOLUME));
+        let max = max_volume.clone();
+        let backed = Backed::new(&TABLE, backend, follow, move |s| values(s, max.get()));
+        Rc::new_cyclic(|weak: &Weak<Self>| Self {
+            backed,
             setter: Setter::new(sender(weak.clone())),
-            backend: RefCell::new(backend.clone()),
-            max_volume: Cell::new(DEFAULT_MAX_VOLUME),
-        });
-        let weak = Rc::downgrade(&service);
-        service.feeds.listen(move |_, _| {
-            if let Some(s) = weak.upgrade() {
-                s.follow();
-            }
-        });
-        service.use_backend(backend);
-        service
+            max_volume,
+        })
     }
 
     /// Swaps the backend: tests fake the server with it.
-    pub fn use_backend(self: &Rc<Self>, backend: Rc<dyn Backend>) {
-        let weak = Rc::downgrade(self);
-        backend.listen(Rc::new(move || {
-            if let Some(s) = weak.upgrade() {
-                s.republish();
-            }
-        }));
-        let old = self.backend.replace(backend);
-        old.follow(Follow::default());
-        self.follow();
-        self.republish();
-    }
-
-    fn backend(&self) -> Rc<dyn Backend> {
-        self.backend.borrow().clone()
-    }
-
-    fn follow(&self) {
-        let devices = self.feeds.running("devices");
-        let streams = self.feeds.running("streams");
-        self.backend().follow(Follow { devices, streams });
-    }
-
-    fn republish(&self) {
-        self.published.publish(values(&self.backend().snapshot(), self.max_volume.get()));
+    pub fn use_backend(&self, backend: Rc<dyn Backend>) {
+        self.backed.use_backend(backend);
     }
 
     fn send(&self, request: Request, feed: &str) {
-        self.feeds.touch(feed);
-        self.backend().send(request, Box::new(log_failure));
+        self.backed.feeds().touch(feed);
+        self.backed.backend().send(request, Box::new(log_failure));
     }
+}
+
+fn follow(feeds: &Feeds) -> Follow {
+    Follow { devices: feeds.running("devices"), streams: feeds.running("streams") }
 }
 
 impl Service for AudioService {
     fn published(&self) -> &Rc<Published> {
-        &self.published
+        self.backed.published()
     }
 
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError> {
-        let id = |i: usize| -> Result<&str, HostError> {
-            args.get(i).and_then(Value::as_str).ok_or_else(|| {
-                HostError::invalid(format!("audio: {method}: argument {} must be an id", i + 1))
-            })
-        };
+        let id = |i| id_arg("audio", method, args, i);
         let (request, feed) = match method {
             "make_default_sink" => (Request::MakeDefault(Target::Sink(id(0)?.into())), "devices"),
             "make_default_source" => {
@@ -149,7 +117,7 @@ impl Service for AudioService {
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
-        Some(&self.feeds)
+        Some(self.backed.feeds())
     }
 
     fn write(
@@ -159,7 +127,7 @@ impl Service for AudioService {
         field: &str,
         value: &Value,
     ) -> Result<(), HostError> {
-        let snapshot = self.backend().snapshot();
+        let snapshot = self.backed.backend().snapshot();
         let (target, part) = write_target(&snapshot, list, id, field)?;
         let value = checked(part, value, self.max_volume.get())
             .ok_or_else(|| HostError::invalid(format!("audio: {field}: {}", expected(part))))?;
@@ -167,7 +135,7 @@ impl Service for AudioService {
             Target::Sink(_) | Target::Source(_) => "devices",
             Target::Stream(_) | Target::Recording(_) => "streams",
         };
-        self.feeds.touch(feed);
+        self.backed.feeds().touch(feed);
         let current = current(&snapshot, &target, part);
         self.setter.write((target, part), value, &current);
         Ok(())
@@ -181,7 +149,7 @@ impl Service for AudioService {
         match (name, value.as_f64()) {
             ("max_volume", Some(v)) if v.is_finite() && v >= 0.0 => {
                 self.max_volume.set(v);
-                self.republish();
+                self.backed.republish();
                 Ok(())
             }
             _ => Err("a percentage, such as 150".into()),
@@ -198,7 +166,7 @@ fn sender(weak: Weak<AudioService>) -> impl Fn(&Key, &Value, super::setter::Done
             Part::Muted => Request::Mute(target.clone(), value.as_bool().unwrap_or(false)),
             Part::Port => Request::Port(target.clone(), value.as_str().unwrap_or("").into()),
         };
-        service.backend().send(
+        service.backed.backend().send(
             request,
             Box::new(move |ok| {
                 log_failure(ok);
@@ -218,7 +186,7 @@ fn log_failure(ok: bool) {
 mod tests {
     use super::*;
     use crate::audio::fake::Fake;
-    use crate::audio::{Device, Stream};
+    use crate::audio::{Device, Snapshot, Stream};
     use crate::testing::on_main_context;
 
     fn dev(id: &str, volume: f64) -> Device {
@@ -241,14 +209,14 @@ mod tests {
         let fake = Rc::new(Fake::default());
         fake.set(snapshot());
         let service = AudioService::new(fake.clone());
-        service.feeds.set_linger(std::time::Duration::ZERO);
+        service.backed.feeds().set_linger(std::time::Duration::ZERO);
         (service, fake)
     }
 
     #[test]
     fn the_defaults_and_their_levels_are_published() {
         let (service, _) = faked();
-        let values = service.published.values();
+        let values = service.backed.published().values();
         assert_eq!(*values.get("sink"), Value::from("speakers"));
         assert_eq!(*values.get("volume"), Value::from(40.0));
         assert_eq!(*values.get("mic_volume"), Value::from(70.0));
@@ -261,9 +229,9 @@ mod tests {
     fn the_backend_follows_the_feeds() {
         let (service, fake) = faked();
         assert_eq!(fake.following(), Follow::default());
-        let devices = service.feeds.acquire("devices");
+        let devices = service.backed.feeds().acquire("devices");
         assert_eq!(fake.following(), Follow { devices: true, streams: false });
-        let streams = service.feeds.acquire("streams");
+        let streams = service.backed.feeds().acquire("streams");
         assert!(fake.following().streams);
         drop((devices, streams));
         assert_eq!(fake.following(), Follow::default());
@@ -276,7 +244,7 @@ mod tests {
 
     fn writes_reach_their_targets() {
         let (service, fake) = faked();
-        let _devices = service.feeds.acquire("devices");
+        let _devices = service.backed.feeds().acquire("devices");
         service.write(None, &Value::Null, "volume", &Value::from(500i64)).expect("a write");
         service.write(None, &Value::Null, "mic_muted", &true.into()).expect("a write");
         service.write(Some("streams"), &5u32.into(), "volume", &50i64.into()).expect("a write");
@@ -288,7 +256,7 @@ mod tests {
                 Request::Volume(Target::Stream(5), 50.0),
             ]
         );
-        assert_eq!(*service.published.values().get("volume"), Value::from(100.0));
+        assert_eq!(*service.backed.published().values().get("volume"), Value::from(100.0));
     }
 
     #[test]
@@ -316,7 +284,7 @@ mod tests {
         service.set_option("max_volume", &150i64.into()).expect("an option");
         service.write(None, &Value::Null, "volume", &140i64.into()).expect("a write");
         assert_eq!(fake.take_requests(), [Request::Volume(Target::Sink("speakers".into()), 140.0)]);
-        assert_eq!(*service.published.values().get("max_volume"), Value::from(150.0));
+        assert_eq!(*service.backed.published().values().get("max_volume"), Value::from(150.0));
         assert!(service.set_option("max_volume", &"x".into()).is_err());
     }
 
@@ -338,6 +306,6 @@ mod tests {
                 Request::Move(Target::Stream(5), "headphones".into()),
             ]
         );
-        assert_eq!(*service.published.values().get("sink"), Value::from("headphones"));
+        assert_eq!(*service.backed.published().values().get("sink"), Value::from("headphones"));
     }
 }
