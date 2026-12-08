@@ -2,7 +2,7 @@
 // `bar.fields`, `bar.levels` and `bar.format`.
 
 import { host } from 'lunebar:/lunebar/host.js';
-import { changing, setter } from 'lunebar:/lunebar/signal.js';
+import { changing, peek_of, setter, value_of } from 'lunebar:/lunebar/signal.js';
 import { scroll_sign } from 'lunebar:/lunebar/widgets/common.js';
 import { derive, effect, fields, format, levels, state } from 'lunebar';
 import { assert_eq, run, settle, test } from './harness.js';
@@ -130,6 +130,11 @@ test('setter: the handler given, else a writable signal’s set, else a throw', 
         message = /** @type {Error} */ (e).message;
     }
     assert_eq(message, 'w.cycle: give on_change, or a writable signal to set');
+});
+
+test('value_of and peek_of read through a signal, and pass anything else', () => {
+    const s = state(3);
+    assert_eq([value_of(s), peek_of(s), value_of(4), peek_of(null)], [3, 3, 4, null]);
 });
 
 test('changing skips null and the value the signal has', () => {

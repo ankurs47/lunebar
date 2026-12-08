@@ -1,7 +1,7 @@
 // An item's fields as signals (widgets.md, `w.each` and `w.show`): `n.title` instead of
 // `n.map(x => x.title)`. A field that holds a signal (a service's live item) is read through; one
 // that holds a function (a method) stays a function, calling the current item's.
-import { Derive, Signal } from '../signal.js';
+import { Derive, Signal, value_of } from '../signal.js';
 
 /**
  * A record whose every field is a cached signal of that field of `signal`'s current value, or for
@@ -35,7 +35,7 @@ export function fields(signal) {
  * @param {string} key
  */
 function derive(signal, key) {
-    return new Derive(() => read(signal.get()?.[key]));
+    return new Derive(() => value_of(signal.get()?.[key]));
 }
 
 /**
@@ -49,9 +49,4 @@ function method(signal, key) {
         const item = signal.peek();
         return item?.[key]?.(...args);
     };
-}
-
-/** @param {unknown} v */
-function read(v) {
-    return v instanceof Signal ? v.get() : v;
 }

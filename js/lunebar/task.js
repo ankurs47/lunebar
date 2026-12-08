@@ -37,6 +37,24 @@ export function call(owner, what, fn, ...args) {
 }
 
 /**
+ * `fn(...args)` under `owner`, as a Promise of its result: a generator it returns runs as a task of
+ * `owner`, and a throw rejects. What a failure means is the caller's.
+ *
+ * @param {import('./owner.js').Owner} owner
+ * @param {Function} fn
+ * @param {unknown[]} [args]
+ * @returns {Promise<any>}
+ */
+export function invoke(owner, fn, args = []) {
+    try {
+        const result = owner.run(() => fn(...args));
+        return Promise.resolve(is_generator(result) ? run_task(result, owner) : result);
+    } catch (e) {
+        return Promise.reject(e);
+    }
+}
+
+/**
  * Runs `generator` as a task of `owner`, its first step now. Each yielded value is awaited, and the
  * generator resumed with it (or the error thrown into it) under `owner`. Resolves with what it
  * returns; rejects with what it throws, or an `AbortError` when `owner` is disposed first.

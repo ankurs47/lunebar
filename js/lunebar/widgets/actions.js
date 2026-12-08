@@ -5,7 +5,7 @@
 import { builtin } from '../builtins/builtin.js';
 import { handler, is_command, list_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
-import { Signal } from '../signal.js';
+import { peek_of } from '../signal.js';
 import { call } from '../task.js';
 import { column, row } from './box.js';
 import { button } from './button.js';
@@ -84,7 +84,7 @@ function action_button(f, activate) {
             on_click: () =>
                 activate({
                     label: f.label.peek(),
-                    run: f.run instanceof Signal ? f.run.peek() : f.run,
+                    run: peek_of(f.run),
                 }),
         },
     );

@@ -5,7 +5,7 @@
 
 import { boolean, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
-import { Signal } from '../signal.js';
+import { peek_of } from '../signal.js';
 import { row } from '../widgets/box.js';
 import { scroll_sign } from '../widgets/common.js';
 import { dropdown } from '../widgets/dropdown.js';
@@ -97,7 +97,7 @@ function microphone(audio, when) {
  * to change the level.
  *
  * @param {Part} part
- * @param {Signal | number} max
+ * @param {import('../signal.js').Signal | number} max
  * @param {number} step
  * @param {boolean} percent
  */
@@ -106,7 +106,7 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
     const tooltip = () =>
         `${what} ${muted.get() ? 'muted' : format_percent(level.get())} · scroll to change · ` +
         `middle-click to ${muted.get() ? 'unmute' : 'mute'}`;
-    const highest = () => (max instanceof Signal ? max.peek() : max);
+    const highest = () => /** @type {number} */ (peek_of(max));
     // The level is a percent of 100 even where the slider goes past it.
     return meter(shown, level, {
         format: percent && 'percent',

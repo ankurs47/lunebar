@@ -7,7 +7,7 @@
 import { abortable } from './abortable.js';
 import { Feed, FeedCell, WritableCell } from './feed.js';
 import { call, callback, host } from './host.js';
-import { Cell, Derive, Signal } from './signal.js';
+import { Cell, Derive, value_of } from './signal.js';
 
 /**
  * @typedef {{ name: string, kind: 'constant' | 'value' | 'list' | 'item', list: string | null,
@@ -44,7 +44,7 @@ export function plain(item) {
     return Object.fromEntries(
         Object.entries(item)
             .filter(([, v]) => typeof v !== 'function')
-            .map(([k, v]) => [k, v instanceof Signal ? v.get() : v]),
+            .map(([k, v]) => [k, value_of(v)]),
     );
 }
 

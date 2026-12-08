@@ -11,7 +11,7 @@ import { parser } from './parse.js';
 import { is_abort, report } from './report.js';
 import { State } from './signal.js';
 import { Source } from './source.js';
-import { is_generator, run_task } from './task.js';
+import { invoke } from './task.js';
 import { seconds } from './time.js';
 
 /** Now, in seconds: wall-clock for aligned polls, which tick on its multiples; else monotonic. */
@@ -92,7 +92,7 @@ export class Poll extends Source {
         this.asked = 0;
         const run = new Owner(owner);
         runs.set(run, this);
-        start_run(run, this.fn)
+        invoke(run, this.fn)
             .then(
                 (value) => this.running === owner && this.succeed(value),
                 (e) => this.running === owner && this.fail(e),
@@ -159,22 +159,6 @@ function start_timer(due, precise, fn) {
         pending = false;
         forget(id);
     };
-}
-
-/**
- * `fn()` under `run`, as a Promise of its result: a generator runs as a task of `run`.
- *
- * @param {Owner} run
- * @param {() => unknown} fn
- * @returns {Promise<unknown>}
- */
-function start_run(run, fn) {
-    try {
-        const result = run.run(fn);
-        return Promise.resolve(is_generator(result) ? run_task(result, run) : result);
-    } catch (e) {
-        return Promise.reject(e);
-    }
 }
 
 /**

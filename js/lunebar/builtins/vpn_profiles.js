@@ -1,7 +1,7 @@
 // "VPN", a part of the network dropdown (network_details.js): a switch per VPN profile, one at a
 // time unless asked otherwise.
 import { unless_aborted } from '../report.js';
-import { Signal, State } from '../signal.js';
+import { peek_of, State } from '../signal.js';
 import { column, row } from '../widgets/box.js';
 import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
@@ -124,7 +124,7 @@ function* switching(n, p, on, exclusive, mark, error) {
  * @param {{ id: unknown }} x
  */
 function id_of(x) {
-    return x.id instanceof Signal ? x.id.peek() : x.id;
+    return peek_of(x.id);
 }
 
 /**

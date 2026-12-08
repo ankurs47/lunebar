@@ -101,6 +101,18 @@ test('a write is sent and the field moves when the server confirms', async () =>
     assert_eq(audio.streams.peek()[0].muted.peek(), true);
 });
 
+test('toggle and update ask the server too', async () => {
+    await settle();
+    host.audio_requests();
+    const [muted, volume] = [audio.muted.peek(), audio.volume.peek()];
+    audio.muted.toggle();
+    audio.volume.update((/** @type {number} */ v) => v - 5);
+    assert_eq(host.audio_requests(), [
+        `Mute(Sink("speakers"), ${!muted})`,
+        `Volume(Sink("speakers"), ${(volume - 5).toFixed(1)})`,
+    ]);
+});
+
 test('writes are clamped to max_volume and bad ones throw', () => {
     host.audio_requests();
     audio.mic_volume.set(400);

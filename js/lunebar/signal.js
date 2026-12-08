@@ -95,23 +95,36 @@ export class Cell extends Signal {
     }
 }
 
-/** A writable signal: `bar.state(init)`. */
-export class State extends Cell {
+/**
+ * `Base` with `update` and `toggle`, which go through its `set` and `peek`: a State's, and a
+ * service's writable field's (feed.js).
+ *
+ * @template {new (...args: any[]) => { set(value: any): unknown, peek(): any }} B
+ * @param {B} Base
+ */
+export function with_updates(Base) {
+    return class extends Base {
+        /** @param {(value: any) => any} fn */
+        update(fn) {
+            this.set(fn(this.peek()));
+        }
+
+        /** Sets a boolean to its opposite. */
+        toggle() {
+            this.set(!this.peek());
+        }
+    };
+}
+
+class Settable extends Cell {
     /** @param {any} value */
     set(value) {
         this.write(value);
     }
-
-    /** @param {(value: any) => any} fn */
-    update(fn) {
-        this.set(fn(this.peek()));
-    }
-
-    /** Sets a boolean to its opposite. */
-    toggle() {
-        this.set(!this.peek());
-    }
 }
+
+/** A writable signal: `bar.state(init)`. */
+export class State extends with_updates(Settable) {}
 
 /** A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`. */
 export class Derive extends Signal {
@@ -191,6 +204,24 @@ export function as_signal(v) {
     if (v instanceof Signal) return v;
     if (typeof v === 'function') return new Derive(/** @type {() => unknown} */ (v));
     return new Derive(() => v);
+}
+
+/**
+ * `v` read through: a signal's value, tracked, else `v`.
+ *
+ * @param {unknown} v
+ */
+export function value_of(v) {
+    return v instanceof Signal ? v.get() : v;
+}
+
+/**
+ * `v` read through without tracking: a signal's value, else `v`.
+ *
+ * @param {unknown} v
+ */
+export function peek_of(v) {
+    return v instanceof Signal ? v.peek() : v;
 }
 
 /**

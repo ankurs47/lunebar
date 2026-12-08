@@ -1,8 +1,8 @@
 // Effects that wait: generators keep their owner across every yield and are cancelled with
 // return(); async functions are accepted (api.md, "Reactivity").
 
-import { current_owner, root } from 'lunebar:/lunebar/owner.js';
-import { AbortError, run_task } from 'lunebar:/lunebar/task.js';
+import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
+import { AbortError, invoke, run_task } from 'lunebar:/lunebar/task.js';
 import { effect, on_cleanup, state } from 'lunebar';
 import { assert_eq, run, settle, test, wait } from './harness.js';
 
@@ -149,6 +149,25 @@ test('async effects are accepted', async () => {
     s.set(2);
     await wait(10);
     assert_eq(seen, [1, 2]);
+});
+
+test('invoke: a value, a generator as a task, a throw as a rejection', async () => {
+    const owner = new Owner(root);
+    assert_eq(await invoke(owner, (/** @type {number} */ n) => n + 1, [1]), 2);
+    /** @type {unknown[]} */
+    const owners = [];
+    const result = await invoke(owner, function* () {
+        owners.push(current_owner());
+        yield Promise.resolve();
+        owners.push(current_owner());
+        return 'done';
+    });
+    assert_eq([result, owners[0] === owner, owners[1] === owner], ['done', true, true]);
+    const error = await invoke(owner, () => {
+        throw new Error('boom');
+    }).catch((/** @type {Error} */ e) => e.message);
+    assert_eq(error, 'boom');
+    owner.dispose();
 });
 
 await run();

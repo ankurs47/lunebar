@@ -5,7 +5,7 @@
 
 import { any, record_of } from '../checks.js';
 import { current_owner } from '../owner.js';
-import { Derive, Signal, State } from '../signal.js';
+import { as_signal, Derive } from '../signal.js';
 import { call } from '../task.js';
 import { bind } from './bind.js';
 import { define, is_child } from './blueprint.js';
@@ -77,16 +77,4 @@ function branch(mount, range, input, key_of, choose, what) {
         },
         what,
     );
-}
-
-/**
- * `input` as a signal: itself, a derive of a function, or a constant.
- *
- * @param {unknown} input
- * @returns {Signal}
- */
-function as_signal(input) {
-    if (input instanceof Signal) return input;
-    if (typeof input === 'function') return new Derive(/** @type {() => unknown} */ (input));
-    return new State(input);
 }
