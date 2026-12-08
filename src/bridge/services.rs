@@ -26,7 +26,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // service_call(name, method, args)
     add(host, weak, "service_call", |b, args| {
         let service = service(b, &args.string(0)?)?;
-        service.call(&args.string(1)?, args.list(2)?)
+        service.call(&args.string(1)?, args.list(2)?).map_err(HostError::from_service)
     });
     // service_call_async(name, method, args, token, callback): an async method; its result
     // reaches `callback` as `ok` or `err` once the operation finishes, or never when `token` is
@@ -55,17 +55,14 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // fields.
     add(host, weak, "service_write", |b, args| {
         let list = args.opt_string(1)?;
-        service(b, &args.string(0)?)?.write(
-            list.as_deref(),
-            args.get(2),
-            &args.string(3)?,
-            args.get(4),
-        )?;
+        service(b, &args.string(0)?)?
+            .write(list.as_deref(), args.get(2), &args.string(3)?, args.get(4))
+            .map_err(HostError::from_service)?;
         Ok(Value::Null)
     });
     // service_configure(name, options): `services.<name>` from the config.
     add(host, weak, "service_configure", |b, args| {
-        b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::invalid)?;
+        b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::usage)?;
         Ok(Value::Null)
     });
     add(host, weak, "caps", |b, _| Ok(b.options.services.compositor().caps().to_value()));

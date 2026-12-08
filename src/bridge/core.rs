@@ -32,7 +32,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host.add("log", |args| {
         let name = args.string(0)?;
         let level = crate::log::level_named(&name)
-            .ok_or_else(|| HostError::invalid(format!("log: no level '{name}'")))?;
+            .ok_or_else(|| HostError::invalid(format!("no level '{name}'")))?;
         let (source, widget, file) = (args.string(1)?, args.opt_string(2)?, args.opt_string(3)?);
         let line = u32::try_from(args.i64(4)?).unwrap_or(0);
         crate::log::console(

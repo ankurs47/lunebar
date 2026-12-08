@@ -61,7 +61,7 @@ fn show_icon(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
     let image = b
         .widget(id)?
         .downcast::<gtk::Image>()
-        .map_err(|w| HostError::invalid(format!("show_icon: {} isn't an image", w.type_())))?;
+        .map_err(|w| HostError::invalid(format!("{} isn't an image", w.type_())))?;
     b.icons.waiting.borrow_mut().remove(&id);
     let overrides = &b.icons.overrides;
     match args.string(1)?.as_str() {
@@ -70,11 +70,11 @@ fn show_icon(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
         "file" => image.set_from_gicon(&gio::FileIcon::new(&gio::File::for_path(args.string(2)?))),
         "glyph" => {
             let character = char::from_u32(args.u32(2)?)
-                .ok_or_else(|| HostError::invalid("show_icon: not a codepoint"))?;
+                .ok_or_else(|| HostError::invalid("not a codepoint"))?;
             image.set_paintable(Some(&glyph::Glyph::new(character, &image.pango_context())));
         }
         "app" => show_app(b, id, &image, args.string(2)?),
-        other => return Err(HostError::invalid(format!("show_icon: no kind '{other}'"))),
+        other => return Err(HostError::invalid(format!("no kind '{other}'"))),
     }
     Ok(Value::Null)
 }

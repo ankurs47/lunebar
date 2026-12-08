@@ -179,6 +179,10 @@ only be an unfreed handle, which `handle_counts` shows.
 - **Host functions:** `fn(&Bridge, Args) -> Result<Value, HostError>`, registered by name in a
   `HostTable`. Ones that wait return a future; the result comes back through `dispatch` as `ok` or
   `err`. Only `js/lunebar/host.js` calls them.
+- **Errors:** a `HostError`'s kind is the JS error's class. A wrong argument (`Invalid`, a
+  `TypeError`) is prefixed with the host function's name where the engine throws it, so handlers
+  don't write it; a wrong use of a service or API by the config (`Usage`, also a `TypeError`) and
+  a failure (`Error`) say what failed themselves.
 - **Re-entry:** GTK emits some signals synchronously inside a call (`set_text`, `emit_clicked`).
   A delivery that arrives while JS runs is queued, and the host-call wrapper runs the queue before
   every host call returns.

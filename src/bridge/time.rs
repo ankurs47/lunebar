@@ -32,7 +32,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let priority = match args.string(0)?.as_str() {
             "before_draw" => BEFORE_DRAW,
             "low" => LOW,
-            other => return Err(HostError::invalid(format!("idle: no priority '{other}'"))),
+            other => return Err(HostError::invalid(format!("no priority '{other}'"))),
         };
         let callback = args.u32(1)?;
         Ok(once(b, callback, move |fire| {

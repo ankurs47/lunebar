@@ -9,7 +9,7 @@ use rquickjs::{Ctx, Function, Object, Persistent};
 use super::convert::{from_js, to_js};
 use super::errors::throw;
 use super::{JsValue, Saved, run_queued};
-use crate::engine::{Args, Host, HostFn};
+use crate::engine::{Args, Host, HostError, HostFn};
 
 pub(super) fn install_host<'js>(
     ctx: &Ctx<'js>,
@@ -42,15 +42,21 @@ fn host_function<'js>(
     Function::new(
         ctx.clone(),
         move |ctx: Ctx<'js>, args: Rest<JsValue<'js>>| -> rquickjs::Result<JsValue<'js>> {
-            let args = args.0.iter().map(from_js).collect::<Result<Vec<_>, _>>();
-            let args =
-                args.map_err(|message| throw(&ctx, "TypeError", &format!("{name}: {message}")))?;
-            let result = f(Args(args));
-            // GTK may have emitted signals during the call; they run before it returns.
-            run_queued(&ctx, &host, &dispatch);
+            let result = match args.0.iter().map(from_js).collect::<Result<Vec<_>, _>>() {
+                Ok(args) => {
+                    let result = f(Args(args));
+                    // GTK may have emitted signals during the call; they run before it returns.
+                    run_queued(&ctx, &host, &dispatch);
+                    result
+                }
+                Err(message) => Err(HostError::invalid(message)),
+            };
             match result {
                 Ok(value) => to_js(&ctx, &value),
-                Err(e) => Err(throw(&ctx, e.name(), &e.message)),
+                Err(e) => {
+                    let e = e.from_function(name);
+                    Err(throw(&ctx, e.name(), &e.message))
+                }
             }
         },
     )?

@@ -32,9 +32,7 @@ pub struct Placement {
 impl Placement {
     pub fn from_value(v: &Value) -> Result<Self, HostError> {
         let text = |v: &Value, what: &str| {
-            v.as_str()
-                .map(str::to_owned)
-                .ok_or_else(|| HostError::invalid(format!("set_bars: {what}")))
+            v.as_str().map(str::to_owned).ok_or_else(|| HostError::invalid(what.to_owned()))
         };
         let w = v.get("window");
         let int = |v: &Value| v.as_i64().and_then(|n| i32::try_from(n).ok()).unwrap_or(0);

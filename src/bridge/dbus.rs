@@ -46,7 +46,7 @@ fn open_proxy(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
 fn call(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
     let (id, method) = (args.u32(0)?, args.string(1)?);
     let Json::Array(values) = parsed(&args.string(2)?)? else {
-        return Err(HostError::invalid("dbus_call: the arguments as a list"));
+        return Err(HostError::invalid("the arguments as a list"));
     };
     let calling =
         b.handles.with_dbus_proxy(id, |proxy| proxy.call(method, values)).ok_or_else(closed)?;

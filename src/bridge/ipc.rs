@@ -63,7 +63,7 @@ impl IpcHandlers {
 
     fn register(self: &Rc<Self>, name: &str, callback: u32) -> Result<Registration, HostError> {
         if !is_name(name) {
-            return Err(HostError::invalid(format!(
+            return Err(HostError::usage(format!(
                 "bar.ipc.on: '{name}' isn't a name: use letters, digits and _ (snake_case)"
             )));
         }
@@ -78,7 +78,7 @@ impl IpcHandlers {
     ) -> Result<Registration, HostError> {
         let mut table = self.table(kind).borrow_mut();
         if table.contains_key(name) {
-            return Err(HostError::invalid(format!("bar.ipc.on: '{name}' already has a handler")));
+            return Err(HostError::usage(format!("bar.ipc.on: '{name}' already has a handler")));
         }
         table.insert(name.to_owned(), callback);
         Ok(Registration { handlers: Rc::downgrade(self), kind, name: name.to_owned() })

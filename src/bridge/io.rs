@@ -61,7 +61,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host.add("spawn_detached", |args| {
         let argv = args.strings(0)?;
         if argv.is_empty() {
-            return Err(HostError::invalid("spawn_detached: an empty command"));
+            return Err(HostError::invalid("an empty command"));
         }
         let argv: Vec<&std::ffi::OsStr> = argv.iter().map(std::ffi::OsStr::new).collect();
         let flags = gio::SubprocessFlags::STDOUT_SILENCE | gio::SubprocessFlags::STDERR_SILENCE;
@@ -139,16 +139,14 @@ fn http_request(fields: &Value) -> Result<http::Request, HostError> {
     let headers = fields
         .get("headers")
         .string_pairs()
-        .ok_or_else(|| HostError::invalid("http: headers is an object"))?;
+        .ok_or_else(|| HostError::invalid("headers is an object"))?;
     let timeout = fields.get("timeout").as_f64().filter(|s| s.is_finite() && *s > 0.0);
     Ok(http::Request {
-        method: text("method").ok_or_else(|| HostError::invalid("http: no method"))?,
-        url: text("url").ok_or_else(|| HostError::invalid("http: no url"))?,
+        method: text("method").ok_or_else(|| HostError::invalid("no method"))?,
+        url: text("url").ok_or_else(|| HostError::invalid("no url"))?,
         headers,
         body: text("body"),
-        timeout: Duration::from_secs_f64(
-            timeout.ok_or_else(|| HostError::invalid("http: timeout"))?,
-        ),
+        timeout: Duration::from_secs_f64(timeout.ok_or_else(|| HostError::invalid("no timeout"))?),
         pick: text("pick"),
     })
 }
@@ -188,7 +186,7 @@ fn spawn_process(b: &Rc<Bridge>, args: crate::engine::Args) -> Result<Value, Hos
     let argv = args.strings(0)?;
     // GLib asserts on an empty argv.
     if argv.is_empty() {
-        return Err(HostError::invalid("spawn: argv is empty"));
+        return Err(HostError::invalid("argv is empty"));
     }
     let env = args.string_map(1)?;
     let callback = args.u32(2)?;
