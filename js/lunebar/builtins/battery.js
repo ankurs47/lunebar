@@ -2,13 +2,15 @@
 // classes (low ones only on battery, so not the meter's `levels`), and a
 // tooltip with the time left or to full. No dropdown. Hidden without a laptop battery; the other
 // devices' batteries are `w.peripherals`, the power profile `w.power_profile`.
+
+import { boolean, callback, number } from '../checks.js';
 import { duration as format_duration, percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { levels } from '../levels.js';
 import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
 import { meter } from '../widgets/meter.js';
-import { boolean, callback, fixed, number } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { service_with } from './windows.js';
 

@@ -3,6 +3,7 @@
 // or a function) and closes the dropdown the list is in. `w.menu` is a button whose dropdown is
 // the list.
 import { builtin } from '../builtins/builtin.js';
+import { is_command } from '../checks.js';
 import { Signal } from '../signal.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
@@ -11,7 +12,7 @@ import { button } from './button.js';
 import { each } from './each.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { is_command, value } from './props.js';
+import { value } from './props.js';
 
 /**
  * @typedef {object} Action

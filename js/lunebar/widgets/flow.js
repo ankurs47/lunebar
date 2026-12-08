@@ -1,11 +1,13 @@
 // `w.flow`: children that wrap onto new lines, like chips, as a GtkFlowBox without selection
 // (widgets.md).
+
+import { number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { box_host, fill } from './mount.js';
-import { number, value } from './props.js';
+import { value } from './props.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
 

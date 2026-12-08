@@ -1,13 +1,15 @@
 // `w.progress`: a bar filled to a level, as a GtkLevelBar (widgets.md). `marks` name the bands
 // above thresholds, `{ warning: 70, critical: 90 }`, which become the filled block's class in CSS
 // (`levelbar block.filled.warning`); below the lowest mark the block is `.normal`.
+
+import { name, number, orientation } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { name, number, orientation, value } from './props.js';
+import { value } from './props.js';
 import { Widget } from './widget.js';
 
 /** GtkLevelBar's own offsets, which mean nothing on a scale other than 0 to 1. */

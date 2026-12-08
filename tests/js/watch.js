@@ -93,7 +93,7 @@ test('options are checked', () => {
     assert_eq(
         // @ts-expect-error: a wrong format, on purpose
         message(() => watch.file('x', { format: 'yaml' })),
-        "watch.file: format is one of 'text', 'lines', 'json'",
+        `watch.file: format: expected one of 'text', 'lines', 'json', got the string "yaml"`,
     );
 });
 

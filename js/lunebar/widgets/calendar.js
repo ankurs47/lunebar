@@ -1,11 +1,13 @@
 // `w.calendar`: a month grid with day selection, as a GtkCalendar (widgets.md). Dates are
 // `'YYYY-MM-DD'` strings, or Dates on the way in; `marked` days show in whichever month is shown.
+
+import { boolean, callback } from '../checks.js';
 import { call } from '../task.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { boolean, callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;

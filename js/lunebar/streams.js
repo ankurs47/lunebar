@@ -4,12 +4,15 @@
 // end with their owner. Messages are callbacks, not signals: a signal would drop all but the last
 // of several messages in one flush.
 import { abortable } from './abortable.js';
+import { command, expect, one_of } from './checks.js';
 import { callback, forget, host, host_error } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { is_abort, report } from './report.js';
 import { State } from './signal.js';
 import { call, run_task } from './task.js';
 import { sleep } from './time.js';
+
+const FRAMING = one_of('lines', 'json');
 
 // Backoff between attempts: doubling from the first, up to the last; a connection that stayed up
 // this long starts again from the first.
@@ -279,9 +282,7 @@ export function socket(path, { framing = 'lines', on_open, on_message, on_close 
  * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
  */
 export function spawn(cmd) {
-    if (!Array.isArray(cmd) || cmd.length === 0 || !cmd.every((a) => typeof a === 'string')) {
-        throw new TypeError("bar.spawn: the command as a list of strings, such as ['foot']");
-    }
+    expect(command, cmd, 'bar.spawn');
     host.spawn_detached(cmd);
 }
 
@@ -301,11 +302,7 @@ export function process(
     cmd,
     { env = {}, framing = 'lines', on_line, on_exit, restart = false } = {},
 ) {
-    if (!Array.isArray(cmd) || cmd.length === 0) {
-        throw new Error(
-            "process: cmd is an array, such as ['swaync-client', '--subscribe-waybar']",
-        );
-    }
+    expect(command, cmd, 'process');
     const parse = framing_of(framing, 'process');
     const owner = new Owner(current_owner());
     const running = new State(false);
@@ -348,9 +345,8 @@ export function process(
  * @returns {(line: string) => unknown}
  */
 function framing_of(framing, api) {
-    if (framing === 'lines') return (line) => line;
-    if (framing === 'json') return (line) => JSON.parse(line);
-    throw new Error(`${api}: framing is 'lines' or 'json'`);
+    expect(FRAMING, framing, `${api}: framing`);
+    return framing === 'json' ? (line) => JSON.parse(line) : (line) => line;
 }
 
 /**

@@ -2,12 +2,13 @@
 // notifications. The count hides at 0 and the widget has `.unread` while it's above;
 // `hide_zero` hides the whole widget at 0.
 import { builtin } from '../builtins/builtin.js';
+import { any, boolean } from '../checks.js';
 import { as_signal } from '../signal.js';
 import { row } from './box.js';
 import { show } from './branch.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { any, boolean, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 
 /** `w.counter(icon, count, { hide_zero })`. */
 export const counter = builtin({

@@ -1,12 +1,14 @@
 // `w.revealer`: one child that slides or fades in and out, as a GtkRevealer (widgets.md). Unlike
 // `w.show`, the child stays built while hidden: for expand-in-place detail panes.
+
+import { boolean, duration, one_of } from '../checks.js';
 import { seconds } from '../time.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { build, single } from './mount.js';
-import { boolean, duration, one_of, value } from './props.js';
+import { value } from './props.js';
 import { Widget } from './widget.js';
 
 const TRANSITIONS = ['none', 'crossfade', 'slide_down', 'slide_up', 'slide_left', 'slide_right'];

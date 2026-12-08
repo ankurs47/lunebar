@@ -3,12 +3,13 @@
 // toward the last and stops at the ends. Hidden while the value is null. The current choice is a
 // class, so CSS can colour each.
 import { builtin } from '../builtins/builtin.js';
+import { any, boolean, callback } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { as_signal, Signal } from '../signal.js';
 import { row } from './box.js';
 import { icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { any, boolean, callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 
 /** @type {import('./props.js').Check} */
 const by_choice = (v) => (is_plain_object(v) ? null : 'an object by choice');

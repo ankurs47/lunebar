@@ -1,13 +1,15 @@
 // `w.stack`: named pages, one shown at a time, as a GtkStack (widgets.md, dropdowns.md
 // "Sub-views"). Every page is built with the stack and kept; `page` names the one shown. The stack
 // takes the shown page's size, so a dropdown resizes with it.
+
+import { one_of } from '../checks.js';
 import { report } from '../report.js';
 import { bind_prop } from './bind.js';
 import { define, is_child } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { build } from './mount.js';
-import { fixed, one_of, value } from './props.js';
+import { fixed, value } from './props.js';
 import { error_at } from './site.js';
 import { Widget } from './widget.js';
 

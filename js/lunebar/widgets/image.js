@@ -1,11 +1,13 @@
 // `w.image`: a picture scaled to fit, as a GtkPicture (widgets.md). `src` is a path (relative to the
 // config folder) or a `file://` URI. `https://` sources wait for bar.http (#94).
+
+import { one_of } from '../checks.js';
 import { info, resolve } from '../paths.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { one_of, value } from './props.js';
+import { value } from './props.js';
 import { Widget } from './widget.js';
 
 const FITS = ['contain', 'cover', 'fill', 'scale_down'];

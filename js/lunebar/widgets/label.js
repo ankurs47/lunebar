@@ -1,10 +1,12 @@
 // `w.label`: text, as a GtkLabel (widgets.md). Strings, numbers and signals in a children array
 // become labels too.
+
+import { boolean, number, text } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { boolean, fixed, number, text, value } from './props.js';
+import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */

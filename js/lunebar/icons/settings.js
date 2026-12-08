@@ -1,6 +1,9 @@
 // The config's `icons` key (icons.md, "Overrides and styles"), checked once per runtime before the
 // bars are built, and read whenever an icon reference is resolved.
-import { a, ConfigError, is_plain_object } from '../config.js';
+import { expect, one_of } from '../checks.js';
+import { a, ConfigError, is_plain_object, unknown_keys } from '../config.js';
+
+const STYLE = one_of('svg', 'glyph');
 
 /**
  * An `icons.names` entry: a theme icon name, a file path, or a glyph with what to show without a
@@ -46,25 +49,13 @@ export function is_codepoint(n) {
 export function configure_icons(icons = {}) {
     if (!is_plain_object(icons))
         throw new ConfigError(`icons: expected an object, got ${a(icons)}`);
-    for (const key of Object.keys(icons)) {
-        if (!['style', 'names', 'apps'].includes(key)) {
-            throw new ConfigError(`icons.${key}: unknown key; icons takes style, names and apps`);
-        }
-    }
+    const unknown = unknown_keys(icons, ['style', 'names', 'apps'], 'icons.');
+    if (unknown.length > 0) throw new ConfigError(unknown.join('\n'));
     settings = Object.freeze({
-        style: style(icons.style ?? 'svg'),
+        style: /** @type {'svg' | 'glyph'} */ (expect(STYLE, icons.style ?? 'svg', 'icons.style')),
         names: Object.freeze(names(icons.names ?? {})),
         apps: apps(icons.apps ?? {}),
     });
-}
-
-/**
- * @param {unknown} v
- * @returns {'svg' | 'glyph'}
- */
-function style(v) {
-    if (v === 'svg' || v === 'glyph') return v;
-    throw new ConfigError(`icons.style: expected 'svg' or 'glyph', got ${a(v)}`);
 }
 
 /**

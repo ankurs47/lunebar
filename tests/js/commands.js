@@ -78,7 +78,10 @@ test('the named parsers', () => {
     } catch (e) {
         message = /** @type {Error} */ (e).message;
     }
-    assert_eq(message, "bar.follow: parse is 'json', 'lines', 'number', 'text' or a function");
+    assert_eq(
+        message,
+        `bar.follow: parse: expected 'json', 'lines', 'number', 'text' or a function, got the string "yaml"`,
+    );
 });
 
 test('a poll runs a command and parses its output', async () => {

@@ -2,7 +2,7 @@
 // by the host.
 import { callback, host } from 'lunebar:/lunebar/host.js';
 import { backoff } from 'lunebar:/lunebar/streams.js';
-import { process, socket } from 'lunebar';
+import { process, socket, spawn } from 'lunebar';
 import { assert_eq, run, test, wait } from './harness.js';
 
 /**
@@ -67,6 +67,30 @@ test('process: restart starts it again with backoff', async () => {
     let starts = 0;
     process(['sh', '-c', 'echo started'], { restart: true, on_line: () => starts++ });
     await until(() => starts === 2, 3000);
+});
+
+test('process and spawn take a command of strings, framing lines or json', () => {
+    /** @param {() => unknown} fn */
+    const message = (fn) => {
+        try {
+            fn();
+        } catch (e) {
+            return /** @type {Error} */ (e).message;
+        }
+        return null;
+    };
+    assert_eq(
+        message(() => process(/** @type {any} */ (['echo', 1]))),
+        "process: expected a command like ['foot'], got an array",
+    );
+    assert_eq(
+        message(() => spawn(/** @type {any} */ ('foot'))),
+        `bar.spawn: expected a command like ['foot'], got the string "foot"`,
+    );
+    assert_eq(
+        message(() => process(['true'], /** @type {any} */ ({ framing: 'csv' }))),
+        `process: framing: expected one of 'lines', 'json', got the string "csv"`,
+    );
 });
 
 test('backoff doubles up to a cap', () => {

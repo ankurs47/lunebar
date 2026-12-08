@@ -3,6 +3,7 @@
 // the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
 // The tooltip says the label and the value.
 import { builtin } from '../builtins/builtin.js';
+import { any, boolean, number, one_of, text } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
@@ -13,7 +14,7 @@ import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
 import { progress as progress_widget } from './progress.js';
-import { any, boolean, fixed, number, one_of, text, value } from './props.js';
+import { fixed, value } from './props.js';
 
 /** @typedef {(v: number) => string} Format */
 

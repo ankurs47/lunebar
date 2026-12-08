@@ -2,6 +2,8 @@
 // activates the app, or opens its menu when the app says a click means the menu or has no primary
 // action; a right click opens the menu (tray_menu.js), a middle click the app's other action, and
 // scrolling is passed on. Hidden while there's nothing to show.
+
+import { boolean } from '../checks.js';
 import { icon } from '../icons/icon.js';
 import { is_abort, report } from '../report.js';
 import { Derive } from '../signal.js';
@@ -11,7 +13,7 @@ import { button } from '../widgets/button.js';
 import { dropdown, with_opener } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
-import { boolean, fixed } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { tray_menu } from './tray_menu.js';
 import { escape_markup, service_with } from './windows.js';

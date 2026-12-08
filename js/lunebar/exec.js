@@ -3,11 +3,11 @@
 // `\r` dropped, no final newline), stderr goes to the bar's log as a child's always has. Ends with
 // its owner, which kills the child.
 import { abortable } from './abortable.js';
+import { is_command } from './checks.js';
 import { current_owner } from './owner.js';
 import { reduce } from './pick.js';
 import { HostStream } from './streams.js';
 import { seconds } from './time.js';
-import { is_command } from './widgets/props.js';
 
 const DEFAULT_TIMEOUT_S = 10;
 

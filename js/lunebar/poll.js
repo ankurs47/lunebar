@@ -2,6 +2,8 @@
 // interval while something reads it. Stopped, it keeps its last value; read again when that value
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
+
+import { is_command } from './checks.js';
 import { exec } from './exec.js';
 import { forget, host, once } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
@@ -11,7 +13,6 @@ import { State } from './signal.js';
 import { Source } from './source.js';
 import { is_generator, run_task } from './task.js';
 import { seconds } from './time.js';
-import { is_command } from './widgets/props.js';
 
 /** Now, in seconds: wall-clock for aligned polls, which tick on its multiples; else monotonic. */
 function now(/** @type {boolean} */ align) {

@@ -1,19 +1,10 @@
 // The common props every widget primitive takes (widgets.md, "Common props"), as descriptors. A
 // leaf module: primitives spread these into their own props at load, so it imports nothing that
 // leads back to them.
+
+import { boolean, callback, classes, handler, name, number, one_of, text } from '../checks.js';
 import { check_dropdown } from './dropdown.js';
-import {
-    boolean,
-    callback,
-    classes,
-    fixed,
-    handler,
-    name,
-    number,
-    one_of,
-    text,
-    value,
-} from './props.js';
+import { fixed, value } from './props.js';
 
 const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
 

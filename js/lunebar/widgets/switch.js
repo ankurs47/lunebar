@@ -1,12 +1,14 @@
 // `w.switch`: an on/off toggle, as a GtkSwitch (widgets.md, "Inputs are controlled"). It shows its
 // `active` signal; flipping it calls `on_toggle` with the state asked for, and GTK draws it as
 // pending until the signal confirms.
+
+import { boolean, callback } from '../checks.js';
 import { call } from '../task.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { boolean, callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 /** `w.switch(active, { on_toggle })`. */

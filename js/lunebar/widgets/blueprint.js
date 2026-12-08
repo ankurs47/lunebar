@@ -1,6 +1,8 @@
 // Blueprints (api.md, "Widget syntax"): what `w.*` returns, a frozen description of a widget that
 // is built into GTK widgets on each mount. Making one checks its options, so a misspelt option is
 // an error at the user's line rather than doing nothing.
+
+import { describe } from '../checks.js';
 import { a, did_you_mean, is_plain_object } from '../config.js';
 import { IconRef } from '../icons/icon.js';
 import { Signal } from '../signal.js';
@@ -162,11 +164,4 @@ export function is_child(c) {
  */
 export function mismatch(primitive, key, expected, got) {
     return `w.${primitive.type}: '${key}': expected ${expected}, got ${describe(got)}`;
-}
-
-/** @param {unknown} v */
-function describe(v) {
-    if (typeof v === 'string') return `the string ${JSON.stringify(v)}`;
-    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-    return a(v);
 }

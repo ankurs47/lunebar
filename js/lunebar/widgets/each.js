@@ -3,6 +3,8 @@
 // its row as its fields (`n.title`, a signal updated when the item under its key changes), with
 // the item's signal second; a live item (a service's GObject, whose fields are already signals)
 // and a string or number are passed as they are.
+
+import { callback } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { Owner } from '../owner.js';
 import { report } from '../report.js';
@@ -12,7 +14,7 @@ import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
-import { callback, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { built_into, Range } from './range.js';
 import { error_at } from './site.js';
 

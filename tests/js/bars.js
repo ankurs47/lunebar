@@ -107,10 +107,10 @@ test('bad values are errors naming their path, all at once', () => {
             other: { output: { modle: 'x' }, margin: { up: 1 }, left: 'clock' },
         }).join('\n'),
         [
-            "bars.main.position: expected 'top', 'bottom', got 'left'",
+            `bars.main.position: expected one of 'top', 'bottom', got the string "left"`,
             'bars.main.height: expected a whole number of pixels, got -1',
-            "bars.main.exclusive: expected true or false, got 'yes'",
-            'bars.other.left: expected a list, got a string',
+            'bars.main.exclusive: expected true or false, got the string "yes"',
+            'bars.other.left: expected a list, got the string "clock"',
             "bars.other.output.modle: not a match field (did you mean 'model'?)",
             'bars.other.margin.up: not a side',
         ].join('\n'),
@@ -121,7 +121,7 @@ test('bad values are errors naming their path, all at once', () => {
     );
     assert_eq(
         errors({ m: { exclusive: 'yes' } })[0],
-        "bars.m.exclusive: expected true or false, got 'yes'",
+        'bars.m.exclusive: expected true or false, got the string "yes"',
     );
     assert_eq(
         errors({ m: { output: { modle: 'x' } } })[0],
@@ -138,7 +138,7 @@ test('bad values are errors naming their path, all at once', () => {
     );
     assert_eq(
         errors({ m: { layer: 'middle' } })[0],
-        "bars.m.layer: expected 'background', 'bottom', 'top', 'overlay', got 'middle'",
+        `bars.m.layer: expected one of 'background', 'bottom', 'top', 'overlay', got the string "middle"`,
     );
 });
 

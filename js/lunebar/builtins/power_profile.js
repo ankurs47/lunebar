@@ -3,6 +3,7 @@
 // performance and stops at the ends. No dropdown. Hidden without power-profiles-daemon. The
 // picker, `profile_segments`, is `bar.dropdowns.power_profiles` for a config's own panel.
 
+import { boolean } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { icon } from '../icons/icon.js';
 import { svc } from '../svc.js';
@@ -12,7 +13,7 @@ import { cycle } from '../widgets/cycle.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { label } from '../widgets/label.js';
-import { boolean, fixed } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { service_with } from './windows.js';
 

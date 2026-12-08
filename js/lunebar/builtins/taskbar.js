@@ -2,13 +2,14 @@
 // first appearance. A click focuses the app, or its next window when it already has focus; a right
 // click opens the app menu (app_menu.js). Hidden while no app is shown.
 import { caps } from '../caps.js';
+import { boolean, one_of } from '../checks.js';
 import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
-import { boolean, fixed, one_of } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { app_entry, app_menu } from './app_menu.js';
 import { builtin } from './builtin.js';
 import { app_icon, escape_markup, on_output, service_with } from './windows.js';

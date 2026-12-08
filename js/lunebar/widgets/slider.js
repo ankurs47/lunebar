@@ -2,6 +2,8 @@
 // `value` signal; moving it calls `on_change` with the value snapped to `step`, at most every 50 ms,
 // and it follows the signal once the service confirms. While the pointer holds it, incoming values
 // are ignored so it doesn't jump under the pointer.
+
+import { callback, number, orientation } from '../checks.js';
 import { current_owner } from '../owner.js';
 import { call } from '../task.js';
 import { bind_prop } from './bind.js';
@@ -9,7 +11,7 @@ import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { callback, fixed, number, orientation, value } from './props.js';
+import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 const THROTTLE_MS = 50;

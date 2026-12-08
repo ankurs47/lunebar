@@ -2,6 +2,8 @@
 // it while an app records (or always, or never). A middle click mutes the part clicked, scrolling
 // changes it, both straight through `svc.audio` with no OSD; a click opens the mixer. Hidden while
 // the audio server doesn't answer.
+
+import { boolean, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
 import { icon } from '../icons/icon.js';
 import { Signal } from '../signal.js';
@@ -9,7 +11,7 @@ import { svc } from '../svc.js';
 import { row } from '../widgets/box.js';
 import { dropdown } from '../widgets/dropdown.js';
 import { meter } from '../widgets/meter.js';
-import { boolean, fixed, number } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { max_of, mixer } from './mixer.js';
 import { service_with } from './windows.js';

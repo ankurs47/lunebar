@@ -1,9 +1,10 @@
 // A widget's dropdown as its `dropdown` prop holds it (dropdowns.md): `dd => ...`, or
 // `w.dropdown(content, options)`, checked when the blueprint is made; and the placement decisions
 // the anchor (anchor.js) takes on each open. Imports nothing that leads back to the primitives.
+
+import { boolean, classes, one_of } from '../checks.js';
 import { a, did_you_mean, is_plain_object } from '../config.js';
 import { Blueprint } from './blueprint.js';
-import { boolean, classes, one_of } from './props.js';
 import { call_site, error_at } from './site.js';
 
 /** The mouse button numbers, by the `button` option's names. */

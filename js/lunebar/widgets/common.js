@@ -1,12 +1,14 @@
 // The common props every widget primitive takes (widgets.md), applied by one function to any
 // widget; their descriptors are in common_props.js.
+
+import { is_command } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { Anchor } from './anchor.js';
 import { bind, bind_prop } from './bind.js';
 import { as_spec } from './dropdown.js';
-import { class_list, is_command } from './props.js';
+import { class_list } from './props.js';
 import { set_span } from './span.js';
 
 const CLICKS = /** @type {const} */ ([

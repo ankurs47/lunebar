@@ -2,6 +2,8 @@
 // disposed, with everything it made, when it isn't. They insert into the container they sit in.
 // A branch is a child (a blueprint or text, which cost nothing until built) or a function, called
 // with the value's fields as signals (`p => w.label(p.title)`) and then the value's signal.
+
+import { any } from '../checks.js';
 import { current_owner } from '../owner.js';
 import { Derive, Signal, State } from '../signal.js';
 import { call } from '../task.js';
@@ -9,7 +11,7 @@ import { bind } from './bind.js';
 import { define, is_child } from './blueprint.js';
 import { fields } from './fields.js';
 import { as_children, fill } from './mount.js';
-import { any, fixed, value } from './props.js';
+import { fixed, value } from './props.js';
 import { built_into } from './range.js';
 
 /** @type {import('./props.js').Check} */

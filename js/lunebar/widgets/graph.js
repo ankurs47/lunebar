@@ -1,11 +1,13 @@
 // `w.graph`: a sparkline, area or bar chart of a list of numbers, drawn by Lunebar's own widget
 // (widgets.md). It draws the list it's given; `bar.history(signal, n)` keeps one. The line is CSS
 // `color`, the area is that colour faded, and `.reference` colours the dashed reference line.
+
+import { boolean, numbers, one_of, optional_number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { boolean, numbers, one_of, optional_number, value } from './props.js';
+import { value } from './props.js';
 import { Widget } from './widget.js';
 
 /** `w.graph(values, { kind, min, max, reference, smooth })`; `kind` is `line`, `area` or `bars`. */

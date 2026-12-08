@@ -3,6 +3,7 @@
 // steps through the output's workspaces. Each button keeps its identity by workspace id, so CSS
 // transitions on `.active` run.
 import { caps } from '../caps.js';
+import { boolean, callback, one_of } from '../checks.js';
 import { plain } from '../service.js';
 import { Derive } from '../signal.js';
 import { svc } from '../svc.js';
@@ -10,7 +11,7 @@ import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { each } from '../widgets/each.js';
 import { label } from '../widgets/label.js';
-import { boolean, callback, fixed, one_of } from '../widgets/props.js';
+import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { app_icon, on_output, service_with } from './windows.js';
 

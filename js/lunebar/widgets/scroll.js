@@ -1,11 +1,13 @@
 // `w.scroll`: one child, with a scrollbar once it grows past `max_height` (or `max_width` with
 // `horizontal`), as a GtkScrolledWindow (widgets.md). Until then it takes the child's size.
+
+import { boolean, number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { build, single } from './mount.js';
-import { boolean, number, value } from './props.js';
+import { value } from './props.js';
 import { Widget } from './widget.js';
 
 /** `w.scroll(child, { max_height, max_width, horizontal })`; vertical by default. */
