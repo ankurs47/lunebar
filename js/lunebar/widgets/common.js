@@ -3,6 +3,7 @@
 
 import { is_command } from '../checks.js';
 import { is_plain_object } from '../config.js';
+import { is_writable } from '../signal.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { Anchor } from './anchor.js';
@@ -149,6 +150,39 @@ export function handler_of(bp, key, mount) {
     const fn = /** @type {Function} checked by the prop */ (given);
     const what = `w.${bp.primitive.type} ${key}`;
     return (...args) => call(mount.owner, what, fn, ...args);
+}
+
+/**
+ * What an input (`w.slider`, `w.switch`) calls with the value the user asks for: its handler prop
+ * `handler` when given, else `set` of its writable value, the prop `key`.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {string} key
+ * @param {string} handler
+ * @param {import('./mount.js').Mount} mount
+ * @returns {(v: unknown) => unknown}
+ */
+export function input_of(bp, key, handler, mount) {
+    if (handler in bp.props) return handler_of(bp, handler, mount);
+    const value = bp.props[key];
+    // Checked at the call (`needs_input`).
+    if (!is_writable(value)) throw new Error(`w.${bp.primitive.type}: nothing to set`);
+    const what = `w.${bp.primitive.type} '${key}'`;
+    return (v) => call(mount.owner, what, () => value.set(v));
+}
+
+/**
+ * An input's `check` (blueprint.js): it needs `handler`, or a writable value as the prop `key`.
+ *
+ * @param {string} key
+ * @param {string} handler
+ * @returns {(props: Record<string, unknown>) => string | null}
+ */
+export function needs_input(key, handler) {
+    return (props) =>
+        handler in props || is_writable(props[key])
+            ? null
+            : `give ${handler}, or a writable signal to set`;
 }
 
 /**

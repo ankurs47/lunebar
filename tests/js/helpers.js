@@ -3,8 +3,10 @@
 
 import { host } from 'lunebar:/lunebar/host.js';
 import { changing, peek_of, setter, value_of } from 'lunebar:/lunebar/signal.js';
+
+/** @template T @typedef {import('lunebar:/lunebar/signal.js').State<T>} State */
 import { scroll_sign } from 'lunebar:/lunebar/widgets/common.js';
-import { derive, effect, fields, format, levels, state } from 'lunebar';
+import { derive, effect, fields, format, history, levels, state } from 'lunebar';
 import { assert_eq, run, settle, test, thrown } from './harness.js';
 
 /** @param {Record<string, () => boolean>} classes */
@@ -44,6 +46,40 @@ test('fields splits a signal of an object into field signals', async () => {
         [1, false],
         [2, true],
     ]);
+});
+
+test('fields, levels and history take a function or a plain value', async () => {
+    const n = state(80);
+    assert_eq(fields(() => ({ a: n.get() })).a.get(), 80);
+    assert_eq(fields({ a: 1 }).a.get(), 1);
+    assert_eq(lit(levels(() => n.get() / 2, { warning: 30 })), ['warning']);
+    assert_eq(lit(levels(95, { warning: 70, critical: 90 })), ['critical']);
+    const last = history(() => n.get() + 1, 2);
+    /** @type {unknown[]} */
+    const seen = [];
+    effect(() => seen.push(last.get()));
+    n.set(90);
+    await settle();
+    assert_eq(seen.at(-1), [81, 91]);
+});
+
+test('a field holding a writable signal sets the current item', () => {
+    const a = { on: state(false) };
+    const b = { on: state(false) };
+    const item = state(/** @type {{ on: State<boolean> } | null} */ (a));
+    const { on } = fields(item);
+    on.set(true);
+    assert_eq([a.on.peek(), b.on.peek()], [true, false]);
+    item.set(b);
+    on.set(true);
+    assert_eq(b.on.peek(), true, 'the item at the time of the set');
+    item.set(null);
+    on.set(false);
+    assert_eq(b.on.peek(), true, 'a no-op while there is no item');
+    assert_eq(
+        thrown(() => fields(state({ n: 1 })).n.set(2)).message,
+        "bar.fields: 'n' isn't a writable signal",
+    );
 });
 
 test('levels are exclusive; the most severe reached wins', () => {

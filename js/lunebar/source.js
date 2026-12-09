@@ -7,11 +7,11 @@
 // alien-signals disposes when that reader runs again, stops, or (for a derive) loses its own
 // last reader. The count reaching zero stops the source once the callback going on is over, since
 // a re-run disposes its children before it reads again.
-import { argument, check_options, signal as signal_check } from './arguments.js';
+import { argument, check_options } from './arguments.js';
 import { any, callback, duration } from './checks.js';
 import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
-import { Cell, PENDING, untracked } from './signal.js';
+import { as_signal, Cell, PENDING, untracked } from './signal.js';
 
 /** @typedef {import('./signal.js').Signal} Signal */
 import { call } from './task.js';
@@ -227,17 +227,17 @@ function keyed(make, key, linger, forget) {
 }
 
 /**
- * `bar.history(signal, n)`: a signal of the last `n` values of `signal`, oldest first, gathered
- * while it is read.
+ * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
+ * into a derive, or a value), oldest first, gathered while it is read.
  *
  * @template T
- * @param {import('./signal.js').Signal<T>} signal
+ * @param {import('./signal.js').Signal<T> | (() => T) | T} value
  * @param {number} n
  * @returns {Source<T[]>}
  */
-export function history(signal, n) {
-    argument('bar.history', signal_check, signal, 'the signal');
+export function history(value, n) {
     argument('bar.history', count, n, 'n');
+    const signal = /** @type {import('./signal.js').Signal<T>} */ (as_signal(value));
     // Typed here: `start` reads `values`, a cycle older tsc can't infer through.
     /** @type {Source<T[]>} */
     const values = new Source({

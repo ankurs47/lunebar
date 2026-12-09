@@ -128,10 +128,6 @@ const BAD = [
         'signal.map: expected a function that returns the value (for work that waits, use bar.poll or bar.effect), got 5',
     ],
     [
-        () => bar.levels(/** @type {any} */ (5), {}),
-        'bar.levels: the value: expected a signal, got 5',
-    ],
-    [
         () => bar.levels(bar.state(0), /** @type {any} */ ({ warning: '70' })),
         'bar.levels: the thresholds: expected an object of numbers by level, { warning: 70 }, got an object',
     ],
@@ -156,7 +152,6 @@ const BAD = [
         () => bar.apps.lookup(/** @type {any} */ (null)),
         'bar.apps.lookup: the app id: expected a string, got null',
     ],
-    [() => bar.fields(/** @type {any} */ ({})), 'bar.fields: expected a signal, got an object'],
     [() => bar.try_import(/** @type {any} */ (5)), 'bar.try_import: expected a string, got 5'],
     [
         () => bar.after(1, /** @type {any} */ (null)),

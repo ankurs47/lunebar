@@ -206,11 +206,7 @@ function names(title, subtitle) {
  * @param {Signal | number} max
  */
 function level_slider(level, max) {
-    return slider(() => level.get() ?? 0, {
-        max,
-        hexpand: true,
-        on_change: (/** @type {number} */ v) => level.set(v),
-    });
+    return slider(level, { max, hexpand: true });
 }
 
 /**

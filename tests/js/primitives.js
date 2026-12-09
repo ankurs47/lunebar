@@ -6,7 +6,7 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { cell_positions } from 'lunebar:/lunebar/widgets/grid.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { offset_bands } from 'lunebar:/lunebar/widgets/progress.js';
-import { snapped } from 'lunebar:/lunebar/widgets/slider.js';
+import { on_release, snapped } from 'lunebar:/lunebar/widgets/slider.js';
 import { state, w } from 'lunebar';
 import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
@@ -142,6 +142,53 @@ test('slider: shows its signal; user moves call on_change snapped and throttled'
     volume.set(40);
     await settle();
     assert_eq(slider.get('adjustment.value'), 40);
+});
+
+test('slider: sets a writable value, snapped', async () => {
+    const volume = state(30);
+    const slider = mount(w.slider(volume, { step: 5 }));
+    slider.emit('change', 47);
+    await settle();
+    assert_eq([volume.peek(), slider.get('adjustment.value')], [45, 45]);
+});
+
+test('slider: live: false sets once on release; a move with nothing held at once', () => {
+    /** @type {number[]} */
+    const changes = [];
+    const changed = on_release((v) => changes.push(v));
+    changed.hold(true);
+    changed.move(10, true);
+    changed.move(20, true);
+    assert_eq(changes, [], 'nothing while dragged');
+    changed.hold(false);
+    assert_eq(changes, [20], 'the last move on release');
+    changed.move(30, false);
+    changed.hold(false);
+    assert_eq(changes, [20, 30], 'a scroll at once, and nothing left to set on release');
+});
+
+test('slider: a null value shows the lower end', async () => {
+    const slider = mount(w.slider(state(null), { min: 10 }));
+    assert_eq(slider.get('adjustment.value'), 10);
+});
+
+test('inputs: with nothing to set, the call throws', () => {
+    assert_eq(
+        thrown(() => w.slider(() => 5)).message,
+        'w.slider: give on_change, or a writable signal to set',
+    );
+    assert_eq(
+        thrown(() => w.switch(true)).message,
+        'w.switch: give on_toggle, or a writable signal to set',
+    );
+});
+
+test('switch: sets a writable value', async () => {
+    const on = state(false);
+    const sw = mount(w.switch(on));
+    sw.emit('toggle', true);
+    await settle();
+    assert_eq([on.peek(), sw.get('state')], [true, true]);
 });
 
 test('switch: a flip asks on_toggle and leaves the state to the signal', async () => {
@@ -385,7 +432,7 @@ test("a range above the default one: min isn't clamped to the old max", async ()
         [120, 200, 150],
     );
     const low = state(120);
-    const slider = mount(w.slider(150, { min: low, max: 200 }));
+    const slider = mount(w.slider(150, { min: low, max: 200, on_change: () => {} }));
     assert_eq(
         ['lower', 'upper', 'value'].map((p) => slider.get(`adjustment.${p}`)),
         [120, 200, 150],

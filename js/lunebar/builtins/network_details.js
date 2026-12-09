@@ -58,7 +58,6 @@ function header(n) {
                 valign: 'center',
                 visible: n.has_wifi,
                 tooltip: () => (n.wifi_enabled.get() ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on'),
-                on_toggle: (/** @type {boolean} */ on) => n.wifi_enabled.set(on),
             }),
         ],
         { class: 'header' },
