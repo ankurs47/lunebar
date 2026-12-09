@@ -7,13 +7,6 @@ use std::path::Path;
 
 /// `(file, import)` pairs still allowed, until the built-in is written in the public API.
 const ALLOWED: &[(&str, &str)] = &[
-    ("battery.js", "../checks.js"),
-    ("battery.js", "../format.js"),
-    ("battery.js", "../icons/icon.js"),
-    ("battery.js", "../levels.js"),
-    ("battery.js", "../signal.js"),
-    ("battery.js", "../widgets/meter.js"),
-    ("battery.js", "../widgets/props.js"),
     ("builtin.js", "../caps.js"),
     ("builtin.js", "../signal.js"),
     ("builtin.js", "../svc.js"),

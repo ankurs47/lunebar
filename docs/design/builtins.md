@@ -187,7 +187,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** the laptop battery's icon and percent; no dropdown (the tooltip has details).
 - **Options:** `warning` (20), `critical` (10), `percent` (`true`), `format`, `source`.
-- **Classes:** `.charging`, `.full`, `.plugged`; on battery `.warning`, `.critical`. Only the icon
+- **Classes:** the state as it is (`.charging`, `.discharging`, `.full`, `.not_charging`,
+  `.empty`), `.plugged`; on battery `.warning`, `.critical`. Only the icon
   is tinted. A `w.meter` (`.meter`, percent `.value`) given these classes, not `levels`, since
   the low ones apply only on battery.
 - **Tooltip:** "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min", "Battery full".

@@ -24,8 +24,8 @@ const power = (changes = {}) =>
 
 battery();
 power();
-const { dropdowns, w } = await import('lunebar');
-const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
+const { dropdowns, state, w } = await import('lunebar');
+const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 test('the battery: its percent, and its states as classes', async () => {
     battery();
@@ -46,6 +46,25 @@ test('the battery: its percent, and its states as classes', async () => {
         [false, true, true],
         'low charge only matters on the battery',
     );
+});
+
+test('the battery: a source stands in for UPower; freeing frees it', async () => {
+    const source = {
+        available: state(true),
+        percent: state(40),
+        state: state('charging'),
+        on_battery: state(false),
+        time_to_empty: state(null),
+        time_to_full: state(600),
+        rate: state(null),
+    };
+    const widget = on_bar(w.battery({ name: 'b', source }));
+    assert_eq([texts(widget()), has(widget(), 'charging')], [['40%'], true]);
+    source.state.set('full');
+    await settle();
+    assert_eq([has(widget(), 'charging'), has(widget(), 'full')], [false, true]);
+    await assert_frees(() => w.battery({ source }));
+    await assert_frees(() => w.battery());
 });
 
 test("a class given joins the battery's state classes", async () => {

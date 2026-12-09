@@ -3,14 +3,8 @@
 // tooltip with the time left or to full. No dropdown. Hidden without a laptop battery; the other
 // devices' batteries are `w.peripherals`, the power profile `w.power_profile`.
 
-import { boolean, callback, number } from '../checks.js';
-import { duration as format_duration, percent as format_percent } from '../format.js';
-import { icon } from '../icons/icon.js';
-import { levels } from '../levels.js';
-import { Derive } from '../signal.js';
-import { meter } from '../widgets/meter.js';
-import { fixed } from '../widgets/props.js';
-import { builtin } from './builtin.js';
+import { check, format, icon, levels, w } from '../index.js';
+import { service_of, service_with } from './source.js';
 
 /**
  * @typedef {import('../svc.js').BatteryService} BatteryService
@@ -25,32 +19,34 @@ import { builtin } from './builtin.js';
  */
 
 /** `w.battery({ warning, critical, percent, format, source })`. */
-export const battery = builtin({
-    type: 'battery',
+export const battery = w.define('battery', {
     options: {
-        warning: fixed(number),
-        critical: fixed(number),
-        percent: fixed(boolean),
-        format: fixed(callback),
+        warning: check.number,
+        critical: check.number,
+        percent: check.boolean,
+        format: check.callback,
+        source: service_with('percent'),
     },
-    service: { name: 'battery', field: 'percent' },
-    render({ warning = 20, critical = 10, percent = true, format, source }) {
-        const b = /** @type {BatteryService} */ (source);
-        const charging = () => b.state.get() === 'charging';
+    fixed: ['warning', 'critical', 'percent', 'format', 'source'],
+    render(_, { warning = 20, critical = 10, percent = true, format: text_of, source }) {
+        const b = /** @type {BatteryService} */ (service_of(source, 'battery'));
         // Low only matters on the battery, so the levels see no value while plugged in.
-        const draining = new Derive(() => (b.on_battery.get() ? b.percent.get() : null));
-        const classes = {
-            charging,
-            full: () => b.state.get() === 'full',
-            plugged: () => !b.on_battery.get(),
-            ...levels(draining, { warning, critical }, { below: true }),
-        };
+        const draining = () => (b.on_battery.get() ? b.percent.get() : null);
+        // The state (`.charging`, `.full`, ...) is a class as it is.
+        const classes = [
+            b.state,
+            { plugged: () => !b.on_battery.get() },
+            levels(draining, { warning, critical }, { below: true }),
+        ];
+        const charging = () => b.state.get() === 'charging';
         const shown = () => icon.battery(b.percent.get(), { charging: charging() });
-        const text = format ? () => String(format(charge(b))) : percent && 'percent';
-        return {
-            child: meter(shown, b.percent, { format: text, class: classes }),
-            props: { visible: b.available, tooltip: () => summary(charge(b)) },
-        };
+        const text = text_of ? () => String(text_of(charge(b))) : percent && 'percent';
+        return w.meter(shown, b.percent, {
+            format: text,
+            class: classes,
+            visible: b.available,
+            tooltip: () => summary(charge(b)),
+        });
     },
 });
 
@@ -80,7 +76,7 @@ function charge(b) {
 export function summary(c) {
     if (c.state === 'full') return 'Battery full';
     const rate = c.rate !== null && c.rate > 0 ? ` · ${c.rate.toFixed(1)} W` : '';
-    return `Battery ${format_percent(c.percent)} · ${state_text(c)}${rate}`;
+    return `Battery ${format.percent(c.percent)} · ${state_text(c)}${rate}`;
 }
 
 /**
@@ -92,7 +88,7 @@ function state_text(c) {
     switch (c.state) {
         case 'charging':
             return c.time_to_full !== null
-                ? `full in ${format_duration(c.time_to_full)}`
+                ? `full in ${format.duration(c.time_to_full)}`
                 : 'charging';
         case 'not_charging':
             return 'plugged in, not charging';
@@ -100,7 +96,7 @@ function state_text(c) {
             return 'empty';
         case 'discharging':
             return c.time_to_empty !== null
-                ? `${format_duration(c.time_to_empty)} left`
+                ? `${format.duration(c.time_to_empty)} left`
                 : 'on battery';
         default:
             return c.on_battery ? 'on battery' : 'plugged in';
