@@ -5,7 +5,8 @@
 import { argument } from './arguments.js';
 import { callback } from './checks.js';
 import { host } from './host.js';
-import { report } from './report.js';
+import { log_config, report } from './report.js';
+import { call_site } from './widgets/site.js';
 
 /** @type {Owner | null} */
 let current = null;
@@ -76,9 +77,11 @@ export class Owner {
     run(fn) {
         const previous = current;
         current = this;
+        running++;
         try {
             return fn();
         } finally {
+            running--;
             current = previous;
         }
     }
@@ -109,8 +112,38 @@ current = root;
  * @returns {Owner}
  */
 export function current_owner() {
+    if (loaded && running === 0 && current === root) warn_ownerless();
     return /** @type {Owner} */ (current);
 }
+
+/** How many `run`s are going: none, once the config has loaded, means no owner was set. */
+let running = 0;
+/** Whether the config has loaded, after which code at the root outside any `run` lost its owner. */
+let loaded = false;
+/** The `file:line`s already warned about. */
+const warned = new Set();
+
+/** Marks the config loaded: from now on, config code that makes something at the root is warned. */
+export function config_loaded() {
+    loaded = true;
+}
+
+/**
+ * Warns, once per line, that config code is making something with no owner: almost always code
+ * after an `await`, which lost the owner it started with, so what it makes is never stopped.
+ */
+function warn_ownerless() {
+    const site = call_site();
+    if (!site) return;
+    const key = `${site.file}:${site.line}`;
+    if (warned.has(key)) return;
+    warned.add(key);
+    log_config('warn', site.file, site.line, OWNERLESS);
+}
+
+const OWNERLESS =
+    'made outside any owner (after an await?), so nothing will stop it: use function* and ' +
+    'yield where it waits';
 
 /**
  * Runs `fn` when the current owner is disposed, or before the effect running now runs again.

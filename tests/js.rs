@@ -78,5 +78,7 @@ js_tests!(
     network_widgets,
     tray,
     tray_widgets,
-    ipc
+    ipc,
+    arguments,
+    lost_owner
 );

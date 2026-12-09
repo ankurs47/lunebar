@@ -166,6 +166,9 @@ wait are generators called with `yield*`; generator service members return Promi
 `async` functions are accepted for one wait: after the first `await` the code no longer knows its
 owner, so later calls aren't aborted with the run. JavaScript has no async context, and
 QuickJS-ng's promise hooks don't fire around `await` continuations, so owners can't be restored.
+Once the config has loaded, config code that makes something while no owner is set (the root,
+outside any callback Lunebar runs) is warned at its line, once: `made outside any owner (after an
+await?), so nothing will stop it: use function* and yield where it waits` (#195).
 
 ### Saved state
 
