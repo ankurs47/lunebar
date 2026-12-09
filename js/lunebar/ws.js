@@ -17,6 +17,7 @@ const OPTIONS = {
     headers: string_record,
     protocols: strings,
     request_id: string,
+    unsubscribe: callback,
     on_open: callback,
     on_message: callback,
     on_close: callback,
@@ -40,7 +41,16 @@ const ws_url = (v) =>
  * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
  *   Promise<any>} request the first reply with its id
  * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
+ *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
  * @property {() => void} close
+ */
+
+/**
+ * @typedef {object} Waiter a `wait` for a message
+ * @property {(msg: any) => unknown} match
+ * @property {(msg: any) => void} resolve
+ * @property {(e: Error) => void} reject
  */
 
 /**
@@ -64,12 +74,14 @@ const ws_url = (v) =>
  */
 
 /**
- * `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`.
+ * `bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })`.
  *
  * @param {string} url `ws://` or `wss://`
  * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
+ *   unsubscribe?: (id: number) => unknown,
  *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
- *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators
+ *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators;
+ *   `unsubscribe` gives the message to send when a subscription with that id closes
  * @returns {WebSocket}
  */
 export function ws(url, opts = {}) {
@@ -79,11 +91,12 @@ export function ws(url, opts = {}) {
         headers = {},
         protocols = [],
         request_id = 'id',
+        unsubscribe,
         on_open,
         on_message,
         on_close,
     } = given;
-    return new Connection(url, request_id).start({
+    return new Connection(url, request_id, unsubscribe).start({
         headers,
         protocols,
         on_open,
@@ -100,15 +113,19 @@ class Connection extends Session {
     pending = new Map();
     /** @type {Map<unknown, Subscriber>} by the id it was last sent with */
     subscribers = new Map();
+    /** @type {Set<Waiter>} */
+    waiters = new Set();
 
     /**
      * @param {string} url
      * @param {string} request_id
+     * @param {((id: number) => unknown) | undefined} unsubscribe
      */
-    constructor(url, request_id) {
+    constructor(url, request_id, unsubscribe) {
         super(`ws ${url}`);
         this.url = url;
         this.request_id = request_id;
+        this.unsubscribe_message = unsubscribe;
         /** @type {WebSocket} */
         this.handle = {
             connected: this.up,
@@ -118,6 +135,11 @@ class Connection extends Session {
                 return this.request(msg, timeout);
             },
             subscribe: (msg, fn) => this.subscribe(msg, fn),
+            wait: (match, opts = {}) => {
+                argument('ws.wait', callback, match, 'the match');
+                const { timeout } = check_options('ws.wait', { timeout: duration }, opts);
+                return this.wait(match, timeout);
+            },
             close: () => this.close(),
         };
     }
@@ -159,10 +181,11 @@ class Connection extends Session {
     /** @param {Function | undefined} on_close */
     closed(on_close) {
         this.opened = false;
-        for (const { reject } of this.pending.values()) {
+        for (const { reject } of [...this.pending.values(), ...this.waiters]) {
             reject(new Error(`ws ${this.url}: the connection closed`));
         }
         this.pending.clear();
+        this.waiters.clear();
         if (on_close) call(this.owner, 'on_close', on_close, this.handle);
     }
 
@@ -175,6 +198,7 @@ class Connection extends Session {
      */
     message(text, live, on_message) {
         const msg = parse(text);
+        if (this.waited(msg)) return;
         const id = msg !== null && typeof msg === 'object' ? msg[this.request_id] : undefined;
         const waiting = id === undefined ? undefined : this.pending.get(id);
         const subscriber = id === undefined ? undefined : this.subscribers.get(id);
@@ -187,6 +211,46 @@ class Connection extends Session {
         } else if (on_message) {
             call(live, 'on_message', on_message, msg, this.handle);
         }
+    }
+
+    /**
+     * Gives `msg` to the first `wait` that accepts it; whether one did.
+     *
+     * @param {unknown} msg
+     */
+    waited(msg) {
+        for (const waiter of this.waiters) {
+            let accepted = false;
+            try {
+                accepted = Boolean(waiter.match(msg));
+            } catch (e) {
+                report(e, "a ws.wait's match");
+            }
+            if (!accepted) continue;
+            this.waiters.delete(waiter);
+            waiter.resolve(msg);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * @param {(msg: any) => unknown} match
+     * @param {number | string | undefined} timeout
+     * @returns {Promise<any>}
+     */
+    wait(match, timeout) {
+        const limit = seconds(timeout ?? REQUEST_TIMEOUT_S);
+        /** @type {Waiter | null} */
+        let waiter = null;
+        const got = new Promise((resolve, reject) => {
+            waiter = { match, resolve, reject };
+            this.waiters.add(waiter);
+        });
+        const late = new Error(`ws ${this.url}: no matching message in ${limit} s`);
+        return abortable(() => within(got, limit, late)).finally(() => {
+            if (waiter) this.waiters.delete(waiter);
+        });
     }
 
     /** @param {unknown} msg */
@@ -237,7 +301,7 @@ class Connection extends Session {
         const subscriber = { msg, fn, owner, first: (reply) => once((s) => s.resolve(reply)) };
         const close = () => {
             once((s) => s.reject(new AbortError()));
-            this.unsubscribe(subscriber);
+            this.forget(subscriber);
         };
         owner.on_cleanup(close);
         if (this.opened) this.send_subscription(subscriber);
@@ -245,9 +309,32 @@ class Connection extends Session {
         return { ready, close };
     }
 
-    /** @param {Subscriber} subscriber */
-    unsubscribe(subscriber) {
-        for (const [id, s] of this.subscribers) if (s === subscriber) this.subscribers.delete(id);
+    /**
+     * Drops `subscriber`, telling the server with the `unsubscribe` option's message when it was
+     * sent on the connection that's up.
+     *
+     * @param {Subscriber} subscriber
+     */
+    forget(subscriber) {
+        for (const [id, s] of this.subscribers) {
+            if (s !== subscriber) continue;
+            this.subscribers.delete(id);
+            if (this.unsubscribe_message && this.opened && typeof id === 'number') {
+                this.send_unsubscribe(this.unsubscribe_message, id);
+            }
+        }
+    }
+
+    /**
+     * @param {(id: number) => unknown} message
+     * @param {number} id
+     */
+    send_unsubscribe(message, id) {
+        try {
+            this.send(message(id));
+        } catch (e) {
+            report(e, 'unsubscribe');
+        }
     }
 
     /** Sends each subscription again with a new id, as a new connection knows none of them. */

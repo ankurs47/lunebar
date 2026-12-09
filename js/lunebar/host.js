@@ -89,6 +89,9 @@ export function callback_count() {
 
 /** The rejection of work cancelled because its owner was disposed; never logged. */
 export class AbortError extends Error {
+    /** A short text to show (api.md, "Errors"). */
+    reason = 'Cancelled';
+
     constructor(message = 'aborted: its owner was disposed') {
         super(message);
         this.name = 'AbortError';
@@ -101,6 +104,8 @@ export class PickError extends Error {
     constructor(message) {
         super(message);
         this.name = 'PickError';
+        /** A short text to show (api.md, "Errors"). */
+        this.reason = 'Unexpected data';
     }
 }
 
@@ -108,15 +113,15 @@ export class PickError extends Error {
 const ERRORS = { AbortError, PickError, TypeError };
 
 /**
- * The Error a failed host call rejects with, of the class its `name` says; a plain `Error` for a
- * name without one.
+ * The Error a failed host call rejects with, of the class its `name` says (a plain `Error` for a
+ * name without one), with the host's `reason`.
  *
  * @param {Failure} failure
- * @returns {Error}
+ * @returns {Error & { reason: string }}
  */
-export function host_error({ name, message }) {
+export function host_error({ name, message, reason }) {
     const Class = Object.hasOwn(ERRORS, name) ? ERRORS[name] : Error;
-    return new Class(message);
+    return Object.assign(new Class(message), { reason });
 }
 
 /**

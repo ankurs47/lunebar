@@ -52,6 +52,8 @@ export class HostStream {
     on_ended = null;
     /** The exit status of a child, or 128 + the signal; -1 while running or for a socket. */
     status = -1;
+    /** The last 4 KB of a child's stderr once it ended; `''` before, or for a socket. */
+    stderr = '';
     /** @type {HostHandle | null} null until open */
     handle = null;
 
@@ -63,7 +65,10 @@ export class HostStream {
         if (kind === 'lines') this.on_lines?.(payload);
         else if (kind === 'message') this.on_message?.(payload);
         else {
-            this.status = 'status' in payload ? (payload.status ?? -1) : -1;
+            if ('status' in payload) {
+                this.status = payload.status ?? -1;
+                this.stderr = payload.stderr;
+            }
             this.on_ended?.(payload.error);
         }
     }

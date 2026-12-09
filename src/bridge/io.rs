@@ -157,7 +157,7 @@ fn connect_socket(
     })
 }
 
-// spawn(argv, env): the stream, at once; then `lines` and `ended` with `{ error, status }`.
+// spawn(argv, env): the stream, at once; then `lines` and `ended` with `{ error, status, stderr }`.
 fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, HostError> {
     let argv = args.strings(0)?;
     // GLib asserts on an empty argv.
@@ -173,7 +173,11 @@ fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, H
 fn stream_events(events: Events) -> (impl FnMut(String) + 'static, impl FnOnce(Ended) + 'static) {
     let on_lines = events.to("lines");
     let on_end = move |ended: Ended| {
-        events.end(Value::object([("error", ended.error.into()), ("status", ended.status.into())]));
+        events.end(Value::object([
+            ("error", ended.error.into()),
+            ("status", ended.status.into()),
+            ("stderr", ended.stderr.into()),
+        ]));
     };
     (on_lines, on_end)
 }

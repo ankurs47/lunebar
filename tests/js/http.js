@@ -44,7 +44,7 @@ test('a status outside 2xx rejects with HttpError, unless check is false', async
     host.http_route('/secret', { status: 403, body: 'no' });
     const e = await rejection(http.get(`${base}/secret?key=hidden`));
     if (!(e instanceof HttpError)) throw new Error(`expected an HttpError, got ${e}`);
-    assert_eq(e.status, 403);
+    assert_eq([e.status, e.reason], [403, '403 Forbidden']);
     assert_eq(e.response.text, 'no');
     assert_eq(e.message.includes('hidden'), false, 'the query stays out of the message');
     const r = await http.get(`${base}/secret`, { check: false });

@@ -1,131 +1,113 @@
 // `bar.poll` (api.md, "Time and polling"): a signal of a function's latest result, re-run every
-// interval while something reads it. Stopped, it keeps its last value; read again when that value
-// is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
-// value, is logged once per run of failures, and is the `error` signal until a run succeeds.
+// interval while something reads it, and when what it read before its first `yield` changes.
+// Stopped, it keeps its last value; read again when that value is older than the interval, it
+// runs at once. Runs never overlap, and a failure keeps the last value, is logged once per run of
+// failures, and is the `error` signal until a run succeeds.
 
 import { argument, argument_error, check_options, interval } from './arguments.js';
-import { any, boolean, is_command, string } from './checks.js';
+import { AsyncDerive } from './async_derive.js';
+import { any, boolean, duration, is_command, string } from './checks.js';
 import { exec } from './exec.js';
 import { host, subscribe } from './host.js';
-import { Owner, on_cleanup } from './owner.js';
+import { on_cleanup } from './owner.js';
 import { parse_check, parser } from './parse.js';
-import { is_abort, report } from './report.js';
-import { State } from './signal.js';
-import { Source } from './source.js';
-import { invoke } from './task.js';
+import { is_abort } from './report.js';
 import { seconds } from './time.js';
+
+/** @typedef {import('./owner.js').Owner} Owner */
 
 /** Now, in seconds: wall-clock for aligned polls, which tick on its multiples; else monotonic. */
 function now(/** @type {boolean} */ align) {
     return (align ? host.real_us() : host.monotonic_us()) / 1e6;
 }
 
-/** The signal `bar.poll` returns: a source re-run every interval while read, with its `error`. */
-export class Poll extends Source {
-    /**
-     * The last failure, or `null` since the last success.
-     *
-     * @type {State<any>} an Error usually, but anything can be thrown
-     */
-    error = new State(null);
+/**
+ * The signal `bar.poll` returns: an async derive (async_derive.js) also re-run every interval
+ * while read. A run ends before the next interval starts, so ticks never overlap; a tracked change
+ * or `refresh()` cancels the run going on, as it does a derive's.
+ *
+ * @template [T=any]
+ * @extends {AsyncDerive<T>}
+ */
+export class Poll extends AsyncDerive {
+    what = 'a poll';
     /** When the last run started, by `now(this.align)`. */
     last_run = -Infinity;
-    /** Cancels the pending tick's timer. */
+    /** Cancels the next tick's timer. */
     cancel_timer = () => {};
-    /** Whether a run is going. */
-    busy = false;
-    /** Whether `refresh()` came during a run, which asks for another. */
-    again = false;
     /** The longest interval a server asked for in the last run (`X-Poll-Interval`), in seconds. */
-    asked = 0;
+    server_interval = 0;
 
     /**
      * @param {number | string} every above 0
      * @param {() => unknown} fn may be a generator or async
-     * @param {{ init?: any, align?: boolean }} opts
+     * @param {{ init?: T, align?: boolean, linger?: number | string }} opts
      */
-    constructor(every, fn, { init, align = false }) {
-        super({ init, start: () => this.begin() });
+    constructor(every, fn, { init, align = false, linger }) {
+        super(fn, { init, linger });
         this.every = seconds(every);
-        this.fn = fn;
         this.align = align;
     }
 
-    /** Runs now: at once while read, else as soon as something reads it. */
-    refresh() {
-        if (!this.running) this.last_run = -Infinity;
-        else if (this.busy) this.again = true;
-        else this.tick();
-    }
+    /** Runs now while read, else as soon as something reads it; bound. */
+    refresh = () => {
+        this.last_run = -Infinity;
+        if (this.runner) this.asked.update((n) => n + 1);
+        else this.start_runner();
+    };
 
-    // Under the source's own owner, as it starts.
+    // Under the source's own owner, as it starts: at once when stale, else at the next tick.
     begin() {
-        on_cleanup(() => this.halt());
-        this.schedule();
+        on_cleanup(() => {
+            this.runner = null;
+            this.cancel_timer();
+        });
+        const due = this.due_in();
+        if (due === 0) this.start_runner();
+        else this.schedule(due);
     }
 
-    halt() {
+    /** @param {import('./effect.js').Effect} runner */
+    attempt(runner) {
+        this.asked.get();
         this.cancel_timer();
-        this.busy = false;
-        this.again = false;
+        this.last_run = now(this.align);
+        this.server_interval = 0;
+        pollers.set(runner, this);
+        this.start_run(runner);
     }
 
-    schedule() {
+    /** @param {any} value */
+    succeed(value) {
+        super.succeed(value);
+        this.schedule(this.due_in());
+    }
+
+    /** @param {unknown} e */
+    fail(e) {
+        super.fail(e);
+        if (!is_abort(e)) this.schedule(this.due_in());
+    }
+
+    /** @param {number} due seconds */
+    schedule(due) {
         this.cancel_timer();
-        const due = this.again ? 0 : this.due_in();
-        this.again = false;
-        if (due === 0) this.tick();
-        else this.cancel_timer = start_timer(due, this.align || this.every < 1, () => this.tick());
+        this.cancel_timer = start_timer(due, this.align || this.every < 1, this.refresh);
     }
 
     /** Seconds until the next run: an interval after the last, or the next wall-clock multiple. */
     due_in() {
         const t = now(this.align);
-        const every = Math.max(this.every, this.asked);
+        const every = Math.max(this.every, this.server_interval);
         if (!this.align) return Math.max(0, this.last_run + every - t);
         const boundary = Math.floor(t / every) * every;
         return this.last_run < boundary ? 0 : boundary + every - t;
     }
-
-    tick() {
-        this.cancel_timer();
-        const owner = this.running;
-        if (!owner || this.busy) return;
-        this.busy = true;
-        this.last_run = now(this.align);
-        this.asked = 0;
-        const run = new Owner(owner);
-        runs.set(run, this);
-        invoke(run, this.fn)
-            .then(
-                (value) => this.running === owner && this.succeed(value),
-                (e) => this.running === owner && this.fail(e),
-            )
-            .finally(() => {
-                run.dispose();
-                if (this.running !== owner) return;
-                this.busy = false;
-                this.schedule();
-            });
-    }
-
-    /** @param {any} value */
-    succeed(value) {
-        this.set(value);
-        this.error.set(null);
-    }
-
-    /** @param {unknown} e */
-    fail(e) {
-        if (is_abort(e)) return;
-        if (this.error.peek() === null) report(e, 'a poll');
-        this.error.set(e);
-    }
 }
 
-// Each run's owner, to the poll it runs for.
+// Each poll's runner (the owner its runs' calls are made under), to the poll.
 /** @type {WeakMap<Owner, Poll>} */
-const runs = new WeakMap();
+const pollers = new WeakMap();
 
 /**
  * Asks the poll whose run `owner` is to wait at least `interval` seconds between runs: an HTTP
@@ -135,8 +117,8 @@ const runs = new WeakMap();
  * @param {number} interval
  */
 export function stretch_poll(owner, interval) {
-    const poll = runs.get(owner);
-    if (poll) poll.asked = Math.max(poll.asked, interval);
+    const poll = pollers.get(owner);
+    if (poll) poll.server_interval = Math.max(poll.server_interval, interval);
 }
 
 /**
@@ -157,13 +139,13 @@ function start_timer(due, precise, fn) {
 }
 
 /**
- * `bar.poll(every, fn, { init, align })`, or `bar.poll(every, cmd, { init, align, parse, pick })`:
+ * `bar.poll(every, fn, { init, align, linger })`, or `bar.poll(every, cmd, { ..., parse, pick })`:
  * a command's stdout, parsed (`parse`) or reduced by jq (`pick`).
  *
  * @param {number | string} every
  * @param {(() => unknown) | string[]} fn
- * @param {{ init?: any, align?: boolean, parse?: import('./parse.js').Parse,
- *   pick?: string }} [opts]
+ * @param {{ init?: any, align?: boolean, linger?: number | string,
+ *   parse?: import('./parse.js').Parse, pick?: string }} [opts]
  */
 export function poll(every, fn, opts = {}) {
     argument('bar.poll', interval, every, 'the interval');
@@ -175,7 +157,7 @@ export function poll(every, fn, opts = {}) {
     return new Poll(every, fn, check_options('bar.poll', OPTIONS, opts));
 }
 
-const OPTIONS = { init: any, align: boolean };
+const OPTIONS = { init: any, align: boolean, linger: duration };
 const COMMAND_OPTIONS = { ...OPTIONS, parse: parse_check, pick: string };
 
 /** @type {import('./checks.js').Check} */

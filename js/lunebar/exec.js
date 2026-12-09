@@ -1,7 +1,7 @@
 // `bar.exec` (api.md, "Processes, sockets and files"): runs a command to completion and resolves
 // with its output. Built on the stream `bar.process` uses: stdout arrives as lines (a trailing
-// `\r` dropped, no final newline), stderr goes to the bar's log as a child's always has. Ends with
-// its owner, which kills the child.
+// `\r` dropped, no final newline); stderr goes to the bar's log, its end kept for the result. Ends
+// with its owner, which kills the child.
 import { abortable } from './abortable.js';
 import { argument, check_options } from './arguments.js';
 import { boolean, command, duration, string, string_record } from './checks.js';
@@ -16,7 +16,9 @@ const OPTIONS = { env: string_record, timeout: duration, check: boolean, pick: s
 /**
  * @typedef {object} ExecResult
  * @property {string} stdout
- * @property {number} status the exit status, or 128 + the signal that ended it
+ * @property {number} status the exit status, or 128 + the signal that ended it; 127 when the
+ *   program wasn't found
+ * @property {string} stderr its last 4 KB, in whole lines (it's logged too)
  * @property {unknown} [picked] the `pick` program's result
  */
 
@@ -30,6 +32,9 @@ export class ExecError extends Error {
         super(`exec ${cmd[0]}: exited with status ${result.status}`);
         this.name = 'ExecError';
         this.result = result;
+        /** A short text to show: stderr's last line, else the status. */
+        this.reason =
+            result.stderr.trimEnd().split('\n').at(-1) || `Exited with status ${result.status}`;
     }
 }
 
@@ -76,7 +81,10 @@ async function run(cmd, env, limit, owner) {
         stream.on_lines = (text) => batches.push(text);
         stream.on_ended = (error) => {
             if (error) reject(new Error(`exec ${cmd[0]}: ${error}`));
-            else resolve({ stdout: batches.join('\n'), status: stream.status });
+            else {
+                const { status, stderr } = stream;
+                resolve({ stdout: batches.join('\n'), status, stderr });
+            }
         };
     });
     const late = new Error(`exec ${cmd[0]}: timed out after ${limit} s`);

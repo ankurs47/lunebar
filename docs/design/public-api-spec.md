@@ -29,11 +29,9 @@ letters in brackets (`[A]`) point there.
 
 Pending [A], `null` for what doesn't apply [M3], `bar.secret`'s `null` and the writable-field
 convention landed in #209: api.md ("Pending", "Secrets") and services.md ("Conventions") hold
-them. Left for later steps:
+them; polls and async derives waiting on a pending read landed in #210 (api.md, "Pending"). Left
+for later steps:
 
-- **Polls and async derives** catch `PENDING`: a run that reads a pending signal before its first
-  `yield` ends quietly and re-runs when the value arrives, staying pending with no `.error`. Polls
-  don't track their reads yet, so this comes with poll tracking (#210).
 - **`status:`** gives `.pending` (no value yet, no error), `.failed` (no value, last run failed)
   and `.stale` (a value, last run failed) (#211).
 - **A signal child hides** while pending, as L3; a prop with no empty value (a number, a boolean)
@@ -43,43 +41,8 @@ them. Left for later steps:
 
 ## 2. Reactivity
 
-### Async derive [C, item 9]
-
-`bar.derive(fn, { init })` where `fn` may be a generator function. A plain `fn` is today's derive.
-
-**Signature:** `derive<T>(fn: () => Generator<Promise<unknown>, T>, opts?: { init?: T, linger?: duration }): AsyncDerive<T>`.
-`AsyncDerive<T>` is a `Derive<T>` with `.error` (a signal of the last run's error or `null`),
-`.updated` (a signal of the last success's time in ms, pending until one) and `.refresh()`
-(bound).
-
-**Runs**
-
-- Lazy, as derives are: it runs only while something reads it (or `linger` after the last reader
-  goes; default 0), so an unread one starts no work.
-- A run is a task owned by the derive: it starts when the derive gains its first reader, when
-  something it read before its first `yield` changes, or on `refresh()`.
-- Reads before the first `yield` are tracked; reads after are not. A pending read before the first
-  `yield` ends the run quietly (section 1).
-- A new run cancels the one in progress: its pending calls are aborted, its generator is ended with
-  `return()` so `finally` blocks run, and nothing it would have set lands.
-- The value is what the generator returns, compared with `Object.is` as a set is.
-- A thrown error or a rejected `yield`: the value stays, `.error` is set and reported once per run
-  of failures (as polls do); the next success clears `.error` and sets `.updated`.
-- An `AbortError` from the run's own cancellation is neither an error nor reported.
-- A plain `fn` that returns a Promise stays an error, reported at the line that made the derive.
-
-**Tests:** re-runs on a tracked change and not on an untracked one; a change mid-run aborts the old
-run (its `finally` runs, its result is dropped); a failure keeps the value and sets `.error`, a
-success clears it; unread, it starts nothing; `refresh()` re-runs it; freeing drops its task.
-
-### Polls
-
-- **Track reads** like a derive [item 9]: a poll whose function reads `city.get()` re-runs when
-  `city` changes, as well as on its interval.
-- **`.updated`**: a signal of the last successful run's time in ms, or pending [B].
-- **`.refresh` is bound**, so `on_click: report.refresh` works [Q4].
-- **`linger`** keeps a poll's last result and stops its runs that long after its last reader goes,
-  as sources do [G]. Default 0.
+Async derives [C, item 9] and polls that track their reads, with `.updated`, a bound `refresh`
+and `linger` [B, G, Q4], landed in #210: api.md ("Async derives", "Time and polling") holds them.
 
 ### `fields(signal)` [E, item 11]
 
@@ -105,37 +68,7 @@ gives `State<typeof init>`; service fields are typed. Before #95.
 
 ## 3. Actions [L1]
 
-`bar.action(fn)`: a callable that runs `fn` with the arguments it's called with.
-
-**Signature:** `action<A extends unknown[], T>(fn: (...args: A) => Generator<Promise<unknown>, T> | Promise<T> | T): Action<A, T>`.
-`Action` is a function `(...args: A) => Promise<T | undefined>` with `.running` (a boolean signal,
-`false` at first) and `.error` (a signal of the last run's error or `null`).
-
-**Semantics**
-
-- A call starts a run as a task of the owner current when the action was made, not of the caller:
-  a click handler's call belongs to the row or dropdown that made the action.
-- On start: `.error` is set to `null`, `.running` to `true`. On end, `.running` goes `false`; a
-  failure sets `.error` (and logs it at debug level, not as a programming error); success leaves it
-  `null`.
-- The returned Promise resolves with the result, or with `undefined` on failure or abort: it never
-  rejects, so a handler needn't catch.
-- A call while running is ignored and resolves with `undefined` at once.
-- The owner's disposal aborts a running run (an `AbortError`, neither `.error` nor logged).
-- Usable as a handler: `on_click: join` calls it with the handler's arguments (`self` last, J1).
-- An action made inside a dropdown dies with it; one that must outlive its dropdown is made at
-  the top level or in the bar's component.
-- Docs patterns: prefer a service's own busy state for the spinner and the action for its error;
-  a hold made in a `w.show` branch's component lasts while the branch is shown.
-
-**Tests:** `.running` goes `true` then `false`; a failure sets `.error` and the Promise resolves
-`undefined`; a second call while running is ignored; the next call clears `.error`; disposing the
-owner aborts the run without setting `.error`; freeing drops the action.
-
-```js
-const join = action(function* () { yield net.join(); });
-w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join })
-```
+`bar.action` landed in #210: api.md ("Actions") holds it.
 
 ## 4. Concurrency (#204)
 
@@ -148,12 +81,9 @@ part once all finish; an abort still aborts the whole call.
   only widgets and the config [item 1].
 - **Arguments are checked at the call** (functions, signals, commands, element types) and throw
   there with a `bar.<name>:` prefix [items 3, 4]. Operational failures reject.
-- **Error classes are exported:** `HttpError`, `ExecError`, `AbortError`, `PickError`, and host
-  errors are real instances (#193 item 3) [item 5].
-- **`e.reason`**: a short display text beside `message` ("Secrets were required", not
-  `network: AddAndActivateConnection: secrets were required`) [P].
-- **`ExecError`**: `result.stderr` holds the last 4 KB of stderr (still logged); a missing program
-  rejects with `result.status === 127` [R1, R2].
+- Exported error classes with host errors as real instances [item 5], `e.reason` [P] and
+  `ExecError`'s stderr and status 127 [R1, R2] landed in #210: api.md ("Decisions", "Processes,
+  sockets and files") holds them.
 - **Made with no owner after load** (an `async` callback after its first `await`) is warned at the
   user's line once [item 2].
 - `bar.secret(name)` resolves `null` when no keyring item or file exists, and rejects only on real
@@ -167,8 +97,6 @@ part once all finish; an abort still aborts the whole call.
 | `bar.exec.json(cmd, opts)` | New: stdout parsed as JSON [R3] |
 | `bar.read(path, { format, pick })` | New: a one-shot read in `watch.file`'s formats, for `/proc` and `/sys` [S1] |
 | `bar.socket`, `bar.process`, `bar.ws` | `on_message` on all three; `close()` on every handle (`process`'s `kill()` and `on_line` go) [item 7] |
-| `ws.wait(match, { timeout })` | New: the first message `match` accepts, for auth in `on_open` [U1] |
-| `bar.ws(url, { unsubscribe })` | New option: `(id) => msg`, sent when a subscription closes [U2] |
 
 ## 7. Formatting
 
@@ -293,16 +221,13 @@ change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS
 
 | Change | Where | Declaration |
 | --- | --- | --- |
-| Failures carry a display text | Every host error path; host.js gives the class (#193 item 3) | `Failure { name; message; reason: string }` |
-| `ExecError` stderr | The `spawn` stream keeps the last 4 KB of stderr, still logging it | `StreamEnd { error; status; stderr: string }` |
-| A missing program is 127 | `spawn`: a failure to start with `ENOENT` ends with `status: 127`, `stderr: '<program>: not found'`, `error: null` | as above |
 | `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
 | `caps.window_workspaces` | Each compositor backend sets it where `window.workspace` is known | `Caps` gains the flag |
 | `svc.tray` activation fallback | The tray service resolves `activate()` with `false` when the app has no primary action (libappindicator's `UnknownMethod`), so the built-in opens the menu | none |
 
 Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses), `format.time`
 (`format_time`; the JS side reads a `'YYYY-MM-DD'` string as local midnight before calling),
-`ws.wait` and `unsubscribe` (ws.js), `http.json`/`text` and `exec.json`, grids filled by
+`http.json`/`text` and `exec.json`, grids filled by
 `w.each`.
 
 ## 10. Docs
@@ -388,8 +313,8 @@ them.
 1. "No value": pending, `null` for services, `bar.secret`'s `null`, the service conventions
    (#209).
 2. Async: async derive, poll tracking, `bar.action`, error classes and `reason`, `ExecError`,
-   `ws.wait` and `unsubscribe` (#210).
-3. `status:` and `.updated` (#211).
+   `ws.wait` and `unsubscribe`, `.updated` (#210).
+3. `status:` (#211).
 4. Silent mistakes: unknown options everywhere, checks at the call, plain-text tooltips,
    `format` additions, `caps.window_workspaces` (#212).
 5. Consistency: reactive arguments, inputs write back with writable `fields()`, `step`,

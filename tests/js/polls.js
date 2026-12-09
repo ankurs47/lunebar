@@ -1,6 +1,6 @@
 // Timers and polls (api.md, "Time and polling").
 import { Owner } from 'lunebar:/lunebar/owner.js';
-import { after, effect, every, poll, sleep } from 'lunebar';
+import { after, effect, every, poll, sleep, state } from 'lunebar';
 import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness.js';
 
 test('sleep resolves after its time, and rejects when its owner goes first', async () => {
@@ -99,24 +99,101 @@ test('a failure keeps the last value and sets error until a run succeeds', async
     stop();
 });
 
-test('refresh runs now; stopping cancels a waiting run', async () => {
+test('refresh runs now, cancelling a run going on; stopping cancels a waiting run', async () => {
     let runs = 0;
     let finished = 0;
     const p = poll('1h', function* () {
         runs++;
-        yield wait(10);
+        yield sleep('10ms');
         finished++;
         return runs;
     });
     const stop = effect(() => p.get());
     await wait(20);
-    p.refresh();
+    const { refresh } = p;
+    refresh();
     await wait(20);
     assert_eq([runs, p.peek()], [2, 2]);
     p.refresh();
+    await settle();
+    p.refresh();
+    await settle();
     stop();
     await wait(20);
-    assert_eq([runs, finished], [3, 2], 'the third run was cancelled');
+    assert_eq(
+        [runs, finished],
+        [4, 2],
+        'the third run was cancelled by the fourth, and it by the stop',
+    );
+});
+
+test('a poll re-runs when what it read before its first yield changes', async () => {
+    const city = state('Oslo');
+    const later = state(0);
+    /** @type {string[]} */
+    const asked = [];
+    const p = poll('1h', function* () {
+        const c = city.get();
+        asked.push(c);
+        yield sleep('1ms');
+        return `${c} ${later.get()}`;
+    });
+    const stop = effect(() => p.get());
+    await wait(10);
+    later.set(1);
+    await wait(10);
+    city.set('Lima');
+    await wait(10);
+    assert_eq([asked, p.peek()], [['Oslo', 'Lima'], 'Lima 1']);
+    stop();
+});
+
+test('a poll that reads a pending signal waits for it, quietly', async () => {
+    const token = state();
+    let runs = 0;
+    const p = poll('10ms', () => {
+        const t = token.get();
+        runs++;
+        return t;
+    });
+    const stop = effect(() => p.get());
+    await wait(30);
+    assert_eq([runs, p.pending.peek(), p.error.peek()], [0, true, null]);
+    token.set('k');
+    await settle();
+    assert_eq([runs, p.peek()], [1, 'k']);
+    stop();
+});
+
+test('updated is the time of the last success, pending until one', async () => {
+    let fail = false;
+    const p = poll('1h', () => {
+        if (fail) throw new Error('expected in this test');
+        return 1;
+    });
+    assert_eq(p.updated.pending.peek(), true);
+    const stop = effect(() => p.get());
+    await settle();
+    const first = p.updated.peek();
+    assert_eq(Math.abs(Date.now() - first) < 1000, true);
+    fail = true;
+    await wait(2);
+    p.refresh();
+    await settle();
+    assert_eq([p.updated.peek(), p.error.peek() !== null], [first, true], 'a failure keeps it');
+    stop();
+});
+
+test('linger keeps a poll running after its last reader goes', async () => {
+    let runs = 0;
+    const p = poll('15ms', () => ++runs, { linger: '40ms' });
+    effect(() => p.get())();
+    await wait(35);
+    assert_eq(runs >= 2, true, `ran ${runs} times while lingering`);
+    await wait(40);
+    const seen = runs;
+    await wait(40);
+    assert_eq(runs, seen, 'stopped after the linger');
 });
 
 test('align ticks on wall-clock multiples', async () => {
