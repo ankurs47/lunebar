@@ -3,7 +3,7 @@
 // a read outside any computation runs it for one linger period. The readers are counted as a
 // source's are, with source.js's `Readers`.
 import { host } from './host.js';
-import { Cell, with_updates } from './signal.js';
+import { Cell } from './signal.js';
 import { Readers } from './source.js';
 
 export class Feed {
@@ -64,7 +64,11 @@ export class FeedCell extends Cell {
     }
 }
 
-class ServiceField extends FeedCell {
+/**
+ * A writable service field: `set(v)` asks the service, and the signal moves when the daemon
+ * confirms (services.md, "Conventions"). `update` and `toggle` as a State's.
+ */
+export class WritableCell extends FeedCell {
     /**
      * @param {unknown} init
      * @param {Feed | null} feed
@@ -79,10 +83,13 @@ class ServiceField extends FeedCell {
     set(value) {
         this.write_to_service(value);
     }
-}
 
-/**
- * A writable service field: `set(v)` asks the service, and the signal moves when the daemon
- * confirms (services.md, "Conventions").
- */
-export class WritableCell extends with_updates(ServiceField) {}
+    /** @param {(value: any) => unknown} fn */
+    update(fn) {
+        this.set(fn(this.peek()));
+    }
+
+    toggle() {
+        this.set(!this.peek());
+    }
+}

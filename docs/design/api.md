@@ -11,6 +11,21 @@ system. This page writes `bar.x` for the export `x`.
 - **One call shape: `name(content, options)`.** Content is what has no sensible default, in order;
   every other parameter goes in an options object last. No content inside options, no builders,
   setup objects or registration.
+- **Options are checked** at every call that takes them, as `w.*` and the config are: an unknown
+  key or a value of the wrong type throws at the caller's line (`bar.socket: 'on_mesage' is not an
+  option (did you mean 'on_message'?)`). An option left `undefined` counts as not given (#195).
+- **Bad arguments throw at the call; failures of the work reject.** Functions, signals, commands,
+  durations and URLs are checked when the call is made, and the message starts with the call's
+  name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
+  user's line instead of surfacing later inside Lunebar (#195).
+- **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
+  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195).
+- **Signals are typed by their value:** `Signal<T>`, `State<T>`, `Derive<T>` and `Source<T>` in
+  JSDoc, so `bar.state(1)` is a `State<number>` and `.map(fn)` passes `fn` a number. A state that
+  starts `null` and later holds something else names its type (`/** @type {State<X | null>} */`).
+  #95's generated types build on these (#195).
+- **Streams share names:** `bar.socket`, `bar.process` and `bar.ws` deliver with `on_message`, and
+  every handle they return (and `ws.subscribe`'s) stops with `close()` (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
   handles or wire types.
 - **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.
@@ -45,6 +60,16 @@ system. This page writes `bar.x` for the export `x`.
 | Environment | `bar.caps`, `bar.hostname`, `bar.config_dir`, `bar.try_import`, `bar.merge`, `bar.default_config`, `bar.defaults` |
 | Apps | `bar.apps.lookup(app_id)`: Promise of `{ id, name, icon, actions, launch(), launch_action(id) }` or `null` |
 | Logging, errors | `console.*`, `bar.errors`, `bar.errors.clear()` ([diagnostics.md](diagnostics.md)) |
+
+**Planned, not exported yet.** This document also designs calls that don't exist yet; importing
+one fails. Until they land:
+
+| API | Issue |
+| --- | --- |
+| `bar.persist`, `bar.default_config` | #28 |
+| `bar.errors` | #91 |
+| `w.bluetooth` | #93 |
+| `bar.merge`, `bar.defaults`, `bar.css`, `bar.all`, `bar.race`, `bar.service` | none yet |
 
 ## Widget syntax
 
@@ -100,7 +125,9 @@ const counter = ({ output }) => {
 
 Rules:
 
-- **Only effects wait.** Props and derives are synchronous; returning a Promise is an error. Only
+- **Only effects wait.** Props and derives are synchronous: `bar.derive` and `.map` refuse an
+  `async` or generator function, and a derive that returns a Promise is reported at the line that
+  made it and keeps its last value. Only
   reads before an effect's first `yield`/`await` are tracked. A dependency change cancels a waiting
   run (its calls aborted, cleanups run) and starts a fresh one.
 - **Sets come from outside the graph:** handlers, sources, polls, feeds, timers, effects after a
@@ -139,17 +166,20 @@ wait are generators called with `yield*`; generator service members return Promi
 `async` functions are accepted for one wait: after the first `await` the code no longer knows its
 owner, so later calls aren't aborted with the run. JavaScript has no async context, and
 QuickJS-ng's promise hooks don't fire around `await` continuations, so owners can't be restored.
+Once the config has loaded, config code that makes something while no owner is set (the root,
+outside any callback Lunebar runs) is warned at its line, once: `made outside any owner (after an
+await?), so nothing will stop it: use function* and yield where it waits` (#195).
 
 ### Saved state
 
-`bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
+Planned (#28). `bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
 holds the values: read once at startup, handed to each new runtime, written 500 ms after the last
 set and on exit, replaced atomically. Values are JSON (anything else throws at `set`). The saved
 value wins over `init`; keys are global. `lunebar msg persist [clear [key]]` lists or resets them.
 
 ### Generated CSS
 
-`bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
+Planned. `bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
 code, for continuously varying values (not whole stylesheets or animation). Each call is its own
 provider at `USER + 5`, display-wide, re-parsed at most once per flush, removed with its owner. A
 result that doesn't parse keeps the previous CSS and is reported. Don't call it in a per-bar
@@ -175,7 +205,7 @@ and verb shorthands (`get`, `post`, `put`, `patch`, `delete`). Response `{ statu
 headers, text, json, picked }`: header names in lower case, `json` parses `text` lazily, `picked`
 is `pick`'s result on a 2xx body (which then leaves `text` empty). `query` values are encoded;
 arrays repeat the key, `null` is left out. `json` is sent with `Content-Type: application/json`.
-A non-2xx status rejects with `HttpError` (`e.status`, `e.response`; the message leaves out the
+A non-2xx status rejects with `bar.HttpError` (`e.status`, `e.response`; the message leaves out the
 query) unless `check: false`. Timeout 10 s; ends with its owner.
 
 One libsoup session serves the process; its cache (`$XDG_CACHE_HOME/lunebar/http`, 4 MB) makes
@@ -201,9 +231,9 @@ first) and again, with new ids, after each reconnect.
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects (`e.name` `'ExecError'`, `e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects with `bar.ExecError` (`e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
-| `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
+| `bar.process(cmd, { env, framing, on_message, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, close }`; `close()` or its owner kills it; `restart: true` restarts with backoff |
 | `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |
 | `bar.socket(path, { framing, on_open, on_message, on_close })` | Unix socket client, `'lines'` or `'json'`; `{ send, connected, close }`; reconnects |
 | `bar.watch.file(path, { format, pick })` | Signal of a file's contents (`'text'`, `'lines'`, `'json'`), re-read on save; `null` while missing |
@@ -278,7 +308,7 @@ with `secret-tool store application lunebar name <name>` work too. `lunebar --te
 
 `w.each` passes a live item as it is, and a plain object as a set of field signals.
 
-**Custom services:** `bar.service(name, setup)` follows the same lifecycle as built-ins.
+**Custom services** (planned): `bar.service(name, setup)` follows the same lifecycle as built-ins.
 
 ```js
 export default bar.service('weather', ({ available, feed, family }) => {

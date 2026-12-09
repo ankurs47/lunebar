@@ -2,9 +2,11 @@
 // uses (`import { w, svc, state } from 'lunebar'`), or all of it (`import * as bar from 'lunebar'`).
 // Later issues add the rest of the API here.
 import './console.js';
+import { argument, computation } from './arguments.js';
 import { host } from './host.js';
 import { info, resolve } from './paths.js';
 import { Derive, State } from './signal.js';
+import { call_site } from './widgets/site.js';
 
 export { apps } from './apps.js';
 export { dropdowns } from './builtins/dropdowns.js';
@@ -12,10 +14,12 @@ export { caps } from './caps.js';
 export { dbus } from './dbus.js';
 export { dropdown } from './dropdowns.js';
 export { effect } from './effect.js';
-export { exec } from './exec.js';
+export { ExecError, exec } from './exec.js';
 export { follow } from './follow.js';
 export * as format from './format.js';
+export { AbortError, PickError } from './host.js';
 export * as http from './http.js';
+export { HttpError } from './http.js';
 export { icon } from './icons/icon.js';
 export * as ipc from './ipc.js';
 export { levels } from './levels.js';
@@ -63,6 +67,7 @@ export async function try_import(path) {
  *
  * @template T
  * @param {T} init
+ * @returns {State<T>}
  */
 export function state(init) {
     return new State(init);
@@ -71,8 +76,10 @@ export function state(init) {
 /**
  * A read-only signal computed from others, cached; it notifies only when its result changes.
  *
- * @param {() => any} fn synchronous: for work that waits, use `effect` or `poll`
+ * @template T
+ * @param {() => T} fn synchronous: for work that waits, use `effect` or `poll`
+ * @returns {Derive<T>}
  */
 export function derive(fn) {
-    return new Derive(fn);
+    return new Derive(argument('bar.derive', computation, fn), call_site());
 }

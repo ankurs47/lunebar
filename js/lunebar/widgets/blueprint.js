@@ -2,8 +2,8 @@
 // is built into GTK widgets on each mount. Making one checks its options, so a misspelt option is
 // an error at the user's line rather than doing nothing.
 
-import { describe } from '../checks.js';
-import { a, did_you_mean, is_plain_object } from '../config.js';
+import { check_options } from '../arguments.js';
+import { a, is_plain_object } from '../config.js';
 import { IconRef } from '../icons/icon.js';
 import { Signal } from '../signal.js';
 import { is_dynamic } from './props.js';
@@ -97,42 +97,6 @@ function split_arguments(primitive, args, site) {
 }
 
 /**
- * The props that have a value: `undefined` counts as not given, so options can be passed on
- * (`{ visible: opts.visible }`).
- *
- * @param {Record<string, unknown>} props
- */
-function given(props) {
-    return Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined));
-}
-
-/**
- * `options` without the keys left `undefined`, checked: an object, of known keys only, each value
- * passing its check. Throws at `site`, naming `api` (`'w.label'`).
- *
- * @param {string} api
- * @param {Record<string, import('../checks.js').Check>} checks by option
- * @param {unknown} options
- * @param {import('./site.js').Site | null} site
- * @returns {Record<string, unknown>}
- */
-export function check_options(api, checks, options, site) {
-    if (!is_plain_object(options)) {
-        throw error_at(site, `${api}: expected an object of options last, got ${a(options)}`);
-    }
-    const props = given(options);
-    for (const [key, v] of Object.entries(props)) {
-        if (!Object.hasOwn(checks, key)) {
-            const hint = did_you_mean(key, Object.keys(checks));
-            throw error_at(site, `${api}: '${key}' is not an option${hint}`);
-        }
-        const expected = checks[key](v);
-        if (expected) throw error_at(site, mismatch(api, key, expected, v));
-    }
-    return props;
-}
-
-/**
  * Each prop's check as `define` applies it: a reactive prop's signal or function passes, its
  * values are checked as they come.
  *
@@ -193,14 +157,4 @@ export function is_child(c) {
         typeof c === 'number' ||
         typeof c === 'function'
     );
-}
-
-/**
- * @param {string} api `'w.label'`
- * @param {string} key
- * @param {string} expected
- * @param {unknown} got
- */
-export function mismatch(api, key, expected, got) {
-    return `${api}: '${key}': expected ${expected}, got ${describe(got)}`;
 }

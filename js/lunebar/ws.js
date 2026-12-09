@@ -3,6 +3,8 @@
 // `request` and `subscribe` tag what they send with an id under `request_id` and take the replies
 // that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
 import { abortable } from './abortable.js';
+import { argument, check_options } from './arguments.js';
+import { callback, duration, string, string_record, strings } from './checks.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { report } from './report.js';
@@ -11,6 +13,18 @@ import { call } from './task.js';
 import { seconds, within } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
+const OPTIONS = {
+    headers: string_record,
+    protocols: strings,
+    request_id: string,
+    on_open: callback,
+    on_message: callback,
+    on_close: callback,
+};
+
+/** @type {import('./checks.js').Check} */
+const ws_url = (v) =>
+    typeof v === 'string' && /^wss?:\/\//i.test(v) ? null : 'a ws:// or wss:// URL';
 
 /**
  * @typedef {import('./owner.js').Owner} Owner
@@ -59,7 +73,16 @@ const REQUEST_TIMEOUT_S = 10;
  * @returns {WebSocket}
  */
 export function ws(url, opts = {}) {
-    const { headers = {}, protocols = [], request_id = 'id', on_open, on_message, on_close } = opts;
+    argument('bar.ws', ws_url, url, 'the URL');
+    const given = check_options('bar.ws', OPTIONS, opts);
+    const {
+        headers = {},
+        protocols = [],
+        request_id = 'id',
+        on_open,
+        on_message,
+        on_close,
+    } = given;
     return new Connection(url, request_id).start({
         headers,
         protocols,
@@ -90,7 +113,10 @@ class Connection extends Session {
         this.handle = {
             connected: this.up,
             send: (msg) => this.send(msg),
-            request: (msg, { timeout } = {}) => this.request(msg, timeout),
+            request: (msg, opts = {}) => {
+                const { timeout } = check_options('ws.request', { timeout: duration }, opts);
+                return this.request(msg, timeout);
+            },
             subscribe: (msg, fn) => this.subscribe(msg, fn),
             close: () => this.close(),
         };

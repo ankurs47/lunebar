@@ -1,7 +1,9 @@
 // The dropdowns of every bar (dropdowns.md): one open at a time across all outputs, and opening one
 // by its widget's name from config code (`bar.dropdown.open(name, { output })`). Each mounted
 // anchor registers here; the anchor builds and shows the popover itself (widgets/dropdown.js).
+import { check_options } from './arguments.js';
 import { caps } from './caps.js';
+import { string } from './checks.js';
 import { did_you_mean } from './config.js';
 import { report } from './report.js';
 import { Derive, State } from './signal.js';
@@ -165,6 +167,17 @@ function focused_output() {
 export const dropdowns = new Dropdowns(focused_output);
 
 /**
+ * `options` of `bar.dropdown.<call>`, checked.
+ *
+ * @param {string} call
+ * @param {Target} options
+ * @returns {Target}
+ */
+function target(call, options) {
+    return check_options(`bar.dropdown.${call}`, { output: string }, options);
+}
+
+/**
  * `bar.dropdown`: open, close and toggle a dropdown by its widget's name, and `current`, the open
  * one's name. The output defaults to the focused one, else the first bar's that has it.
  */
@@ -173,16 +186,16 @@ export const dropdown = Object.freeze({
      * @param {string} name
      * @param {Target} [options]
      */
-    open: (name, options) => dropdowns.open(name, options),
+    open: (name, options = {}) => dropdowns.open(name, target('open', options)),
     /**
      * @param {string} [name] the open one when not given
      * @param {Target} [options]
      */
-    close: (name, options) => dropdowns.close(name, options),
+    close: (name, options = {}) => dropdowns.close(name, target('close', options)),
     /**
      * @param {string} name
      * @param {Target} [options]
      */
-    toggle: (name, options) => dropdowns.toggle(name, options),
+    toggle: (name, options = {}) => dropdowns.toggle(name, target('toggle', options)),
     current: dropdowns.current,
 });

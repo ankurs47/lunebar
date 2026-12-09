@@ -1,6 +1,8 @@
 // `bar.ipc.on(name, fn)` (ipc.md, "Custom commands"): `lunebar msg call <name> [args...]` runs
 // `fn(...args)` and prints what it returns. The handler belongs to the owner it was registered in;
 // the host waits 10 s for its answer.
+import { argument } from './arguments.js';
+import { callback, string } from './checks.js';
 import { subscribe } from './host.js';
 import { answer } from './ipc_answer.js';
 import { current_owner } from './owner.js';
@@ -14,7 +16,8 @@ import { current_owner } from './owner.js';
  * @param {(...args: any[]) => unknown} fn may be async or a generator
  */
 export function on(name, fn) {
-    if (typeof fn !== 'function') throw new Error('ipc.on: a handler function');
+    argument('bar.ipc.on', string, name, 'the name');
+    argument('bar.ipc.on', callback, fn, 'the handler');
     const owner = current_owner();
     subscribe(owner, 'ipc_on', [name], (_kind, { request, args }) =>
         answer(owner, fn, request, args),

@@ -7,6 +7,8 @@
 // alien-signals disposes when that reader runs again, stops, or (for a derive) loses its own
 // last reader. The count reaching zero stops the source once the callback going on is over, since
 // a re-run disposes its children before it reads again.
+import { argument, check_options, signal as signal_check } from './arguments.js';
+import { any, callback, duration } from './checks.js';
 import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
 import { Cell, untracked } from './signal.js';
@@ -20,9 +22,10 @@ import { effect as alien_effect, getActiveSub } from './vendor/alien-signals/ind
 const READY_TIMEOUT_S = 5;
 
 /**
+ * @template [T=any]
  * @typedef {object} SourceOptions
- * @property {any} [init] the value before the first `set`; `null` by default
- * @property {(set: (value: any) => void) => unknown} start runs under the source's own owner
+ * @property {T} [init] the value before the first `set`; `null` by default
+ * @property {(set: (value: T) => void) => unknown} start runs under the source's own owner
  *   while anything subscribes; may be a generator
  * @property {number | string} [linger] how long it keeps running after the last subscriber goes
  * @property {() => void} [on_stop] called when it stops, for `family`
@@ -77,7 +80,12 @@ export class Readers {
     };
 }
 
-/** A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`. */
+/**
+ * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
+ *
+ * @template [T=any]
+ * @extends {Cell<T>}
+ */
 export class Source extends Cell {
     /** @type {Owner | null} the running start's owner */
     running = null;
@@ -92,16 +100,17 @@ export class Source extends Cell {
     /** @type {Set<() => void>} `ready()` calls waiting for the next set */
     waiters = new Set();
 
-    /** @param {SourceOptions} opts */
-    constructor({ init = null, start, linger = 0, on_stop }) {
-        super(init);
+    /** @param {SourceOptions<T>} opts */
+    constructor({ init, start, linger = 0, on_stop }) {
+        // `null` until the first set when no `init` is given, as api.md says.
+        super(init ?? /** @type {T} */ (/** @type {unknown} */ (null)));
         this.start = start;
         this.linger = seconds(linger);
         this.on_stop = on_stop;
         this.parent = current_owner();
     }
 
-    /** @param {any} value */
+    /** @param {T} value */
     set = (value) => {
         this.fresh = true;
         this.write(value);
@@ -165,11 +174,17 @@ export class Source extends Cell {
 /**
  * `bar.source(start, { init, linger })`.
  *
- * @param {SourceOptions['start']} start
- * @param {{ init?: any, linger?: number | string }} [opts]
+ * @template T
+ * @param {SourceOptions<T>['start']} start
+ * @param {{ init?: T, linger?: number | string }} [opts]
+ * @returns {Source<T>}
  */
 export function source(start, opts = {}) {
-    return new Source({ ...opts, start });
+    argument('bar.source', callback, start);
+    return new Source({
+        ...check_options('bar.source', { init: any, linger: duration }, opts),
+        start,
+    });
 }
 
 /**
@@ -180,7 +195,9 @@ export function source(start, opts = {}) {
  * @param {(...key: any[]) => Signal} make
  * @param {{ linger?: number | string }} [opts]
  */
-export function family(make, { linger = 0 } = {}) {
+export function family(make, opts = {}) {
+    argument('bar.family', callback, make);
+    const { linger = 0 } = check_options('bar.family', { linger: duration }, opts);
     const owner = current_owner();
     /** @type {Map<string, Source>} */
     const signals = new Map();
@@ -213,18 +230,25 @@ function keyed(make, key, linger, forget) {
  * `bar.history(signal, n)`: a signal of the last `n` values of `signal`, oldest first, gathered
  * while it is read.
  *
- * @param {Signal} signal
+ * @template T
+ * @param {import('./signal.js').Signal<T>} signal
  * @param {number} n
+ * @returns {Source<T[]>}
  */
 export function history(signal, n) {
+    argument('bar.history', signal_check, signal, 'the signal');
+    argument('bar.history', count, n, 'n');
     // Typed here: `start` reads `values`, a cycle older tsc can't infer through.
-    /** @type {Source} */
+    /** @type {Source<T[]>} */
     const values = new Source({
-        init: [],
+        init: /** @type {T[]} */ ([]),
         start: (set) => effect(() => copy([...values.peek(), signal.get()].slice(-n), set)),
     });
     return values;
 }
+
+/** @type {import('./checks.js').Check} */
+const count = (v) => (Number.isInteger(v) && Number(v) > 0 ? null : 'a whole number above 0');
 
 /**
  * `set(value)` from inside an effect: a source fed from other signals copies them into its own,

@@ -107,7 +107,9 @@ test('a cycle shows the name of its value, as a class too; hidden while null', a
 });
 
 test('actions list their labels and details; a signal of items updates them', async () => {
-    const items = state([{ label: 'Lock', run: ['true'] }]);
+    /** @type {import('lunebar:/lunebar/widgets/actions.js').Action[]} */
+    const init = [{ label: 'Lock', run: ['true'] }];
+    const items = state(init);
     const tree = mount(w.actions(items));
     assert_eq(texts(tree()), ['Lock']);
     items.set([...items.peek(), { label: 'top', detail: '12%', run: () => {} }]);

@@ -44,13 +44,13 @@ test("exec's pick error points at the calling line", async () => {
 });
 
 test('the named parsers', () => {
-    assert_eq(parser('json', 't')('{"a": 1}'), { a: 1 });
-    assert_eq(parser('lines', 't')('a\n\nb'), ['a', 'b']);
-    assert_eq(parser('number', 't')(' 42\n'), 42);
-    assert_eq(parser(undefined, 't')('x'), 'x');
+    assert_eq(parser('json')('{"a": 1}'), { a: 1 });
+    assert_eq(parser('lines')('a\n\nb'), ['a', 'b']);
+    assert_eq(parser('number')(' 42\n'), 42);
+    assert_eq(parser(undefined)('x'), 'x');
     assert_eq(
-        thrown(() => parser(/** @type {any} */ ('yaml'), 'bar.follow')).message,
-        `bar.follow: parse: expected 'json', 'lines', 'number', 'text' or a function, got the string "yaml"`,
+        thrown(() => follow(['true'], /** @type {any} */ ({ parse: 'yaml' }))).message,
+        `bar.follow: 'parse': expected 'json', 'lines', 'number', 'text' or a function, got the string "yaml"`,
     );
 });
 

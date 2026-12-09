@@ -1,6 +1,8 @@
 // `bar.icon` (icons.md): icon references by name, the level helpers, app icons and glyphs. A
 // reference is resolved when a widget shows it, so the config's `icons` settings, which are read
 // after init.js has run, apply wherever the reference was taken. An unknown name is an error then.
+import { check_options } from '../arguments.js';
+import { boolean } from '../checks.js';
 import { did_you_mean, read_only } from '../config.js';
 import { host } from '../host.js';
 import { CODEPOINTS } from './codepoints.js';
@@ -149,9 +151,10 @@ const helpers = Object.freeze({
      * The battery icon for `percent`, in steps of ten.
      *
      * @param {number} percent
-     * @param {{ charging?: boolean }} [options]
+     * @param {{ charging?: boolean }} [opts]
      */
-    battery(percent, { charging = false } = {}) {
+    battery(percent, opts = {}) {
+        const { charging = false } = check_options('bar.icon.battery', { charging: boolean }, opts);
         if (!Number.isFinite(percent)) return ref('battery_unknown');
         if (!charging && percent < 5) return ref('battery_alert');
         const tens = Math.min(Math.max(Math.round(percent / 10), 1), 10) * 10;
@@ -169,9 +172,10 @@ const helpers = Object.freeze({
      * The Wi-Fi signal for `strength`; with `lock`, the same bars with a lock drawn in (a VPN up).
      *
      * @param {number} strength percent; `NaN` when there's no Wi-Fi
-     * @param {{ lock?: boolean }} [options]
+     * @param {{ lock?: boolean }} [opts]
      */
-    wifi(strength, { lock = false } = {}) {
+    wifi(strength, opts = {}) {
+        const { lock = false } = check_options('bar.icon.wifi', { lock: boolean }, opts);
         if (!Number.isFinite(strength)) return ref('wifi_off');
         const suffix = lock ? '_lock' : '';
         return ref(

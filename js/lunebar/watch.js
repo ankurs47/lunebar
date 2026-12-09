@@ -1,7 +1,8 @@
 // `bar.watch.file` (api.md, "Processes, sockets and files"): a signal of a file's contents, read
 // on the thread pool while something reads the signal, and again after each save. A read that
 // fails keeps the last value and is logged once per run of failures.
-import { expect, one_of } from './checks.js';
+import { argument, argument_error, check_options } from './arguments.js';
+import { one_of, string } from './checks.js';
 import { request, subscribe } from './host.js';
 import { current_owner } from './owner.js';
 import { info, resolve as resolve_path } from './paths.js';
@@ -9,7 +10,7 @@ import { pick_error } from './pick.js';
 import { is_abort, report } from './report.js';
 import { Source } from './source.js';
 
-const FORMAT = one_of('text', 'lines', 'json');
+const OPTIONS = { format: one_of('text', 'lines', 'json'), pick: string };
 
 /**
  * `bar.watch.file(path, { format, pick })`: `null` while the file doesn't exist.
@@ -18,10 +19,11 @@ const FORMAT = one_of('text', 'lines', 'json');
  * @param {{ format?: 'text' | 'lines' | 'json', pick?: string }} [opts] `pick` (a jq program)
  *   needs `format: 'json'`
  */
-export function file(path, { format = 'text', pick } = {}) {
-    expect(FORMAT, format, 'watch.file: format');
+export function file(path, opts = {}) {
+    argument('bar.watch.file', string, path, 'the path');
+    const { format = 'text', pick } = check_options('bar.watch.file', OPTIONS, opts);
     if (pick !== undefined && format !== 'json') {
-        throw new Error("watch.file: pick needs format: 'json'");
+        throw argument_error('bar.watch.file', "pick needs format: 'json'");
     }
     const full = resolve(path);
     const site = new Error();

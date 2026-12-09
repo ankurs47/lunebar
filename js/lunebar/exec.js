@@ -3,13 +3,15 @@
 // `\r` dropped, no final newline), stderr goes to the bar's log as a child's always has. Ends with
 // its owner, which kills the child.
 import { abortable } from './abortable.js';
-import { is_command } from './checks.js';
+import { argument, check_options } from './arguments.js';
+import { boolean, command, duration, string, string_record } from './checks.js';
 import { current_owner } from './owner.js';
 import { reduce } from './pick.js';
 import { HostStream } from './streams.js';
 import { seconds, within } from './time.js';
 
 const DEFAULT_TIMEOUT_S = 10;
+const OPTIONS = { env: string_record, timeout: duration, check: boolean, pick: string };
 
 /**
  * @typedef {object} ExecResult
@@ -41,8 +43,10 @@ export class ExecError extends Error {
  *   pick?: string }} [opts]
  * @returns {Promise<ExecResult>}
  */
-export function exec(cmd, { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true, pick } = {}) {
-    if (!is_command(cmd)) throw new Error("bar.exec: the command as a list of strings, ['ls']");
+export function exec(cmd, opts = {}) {
+    argument('bar.exec', command, cmd);
+    const given = check_options('bar.exec', OPTIONS, opts);
+    const { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true, pick } = given;
     // Taken now: after the first wait, neither the owner nor the caller's line is known.
     const owner = current_owner();
     const site = new Error();

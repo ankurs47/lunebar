@@ -7,7 +7,7 @@ import { serve_commands } from './commands.js';
 import { theme_name } from './config.js';
 import { host } from './host.js';
 import { configure, DEFAULT_CONFIG, load_error_text, load_errors, USER_CONFIG } from './load.js';
-import { root } from './owner.js';
+import { config_loaded, root } from './owner.js';
 import { error_text, log_config } from './report.js';
 import { bind } from './widgets/bind.js';
 
@@ -40,6 +40,7 @@ boot().then(
         new BarProvider(specs).start();
         serve_commands(root);
         host.config_loaded(name);
+        config_loaded();
     },
     (e) => {
         log_config('error', null, 0, `no config loaded: ${error_text(e)}`);

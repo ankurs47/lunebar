@@ -53,6 +53,16 @@ export function record_of(item, expected, key = any) {
 export const numbers = list_of(optional_number, 'a list of numbers');
 
 /** @type {Check} */
+export const strings = list_of(string, 'a list of strings');
+
+/**
+ * Environment variables, headers and the like.
+ *
+ * @type {Check}
+ */
+export const string_record = record_of(string, 'an object of strings');
+
+/** @type {Check} */
 export const duration = (v) => {
     if (typeof v !== 'number' && typeof v !== 'string') return "seconds, or a string like '200ms'";
     try {
@@ -84,7 +94,11 @@ export function is_command(v) {
 }
 
 /** @type {Check} */
-export const command = (v) => (is_command(v) ? null : "a command like ['foot']");
+export const command = (v) => {
+    if (is_command(v)) return null;
+    const bad = Array.isArray(v) ? v.findIndex((a) => typeof a !== 'string') : -1;
+    return bad < 0 ? "a command like ['foot']" : `a command of strings (item ${bad} isn't)`;
+};
 
 /** @type {Check} */
 export const handler = (v) =>

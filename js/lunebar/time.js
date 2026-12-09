@@ -1,5 +1,7 @@
 // Durations and timers (api.md, "Time and polling"). Durations are seconds, as a number (`5`) or a
 // string with a unit (`'500ms'`, `'2m'`); timers stop with the owner they were made in.
+import { argument, interval } from './arguments.js';
+import { callback, duration as duration_check } from './checks.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { call } from './task.js';
@@ -48,7 +50,7 @@ export function within(promise, limit, error) {
  * @returns {Promise<void>}
  */
 export function sleep(duration) {
-    const ms = seconds(duration) * 1000;
+    const ms = seconds(argument('bar.sleep', duration_check, duration)) * 1000;
     const owner = current_owner();
     if (owner.disposed) return Promise.reject(new AbortError());
     return new Promise((resolve, reject) => {
@@ -71,7 +73,8 @@ export function sleep(duration) {
  * @param {() => unknown} fn may be a generator
  */
 export function after(duration, fn) {
-    const ms = seconds(duration) * 1000;
+    const ms = seconds(argument('bar.after', duration_check, duration, 'the delay')) * 1000;
+    argument('bar.after', callback, fn, 'what to run');
     const owner = current_owner();
     const timer = setTimeout(() => {
         forget();
@@ -92,8 +95,8 @@ export function after(duration, fn) {
  * @param {() => unknown} fn may be a generator
  */
 export function every(duration, fn) {
-    const ms = seconds(duration) * 1000;
-    if (ms === 0) throw new Error("every: the interval can't be 0");
+    const ms = seconds(argument('bar.every', interval, duration, 'the interval')) * 1000;
+    argument('bar.every', callback, fn, 'what to run');
     const owner = current_owner();
     const timer = setInterval(() => call(owner, 'a timer', fn), ms);
     const forget = owner.on_cleanup(() => clearInterval(timer));

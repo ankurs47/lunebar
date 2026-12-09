@@ -67,7 +67,9 @@ export const meter = builtin({
             graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
             shown && label_widget(shown, { class: 'value', xalign: 0 }),
         ];
-        const classes = options.levels ? level_classes(percent, options.levels, options) : {};
+        const classes = options.levels
+            ? level_classes(percent, options.levels, { below: options.below })
+            : {};
         return {
             child: row(parts, { class: classes }),
             props: { tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' ') },

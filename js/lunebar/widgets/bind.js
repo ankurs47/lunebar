@@ -1,9 +1,10 @@
 // Reactive props (api.md, "Reactivity"): a plain value is applied once; a signal or a function is
 // read by an effect, and applied again in each flush after
 // what it read changes. A read that throws keeps the last value.
+
+import { mismatch } from '../arguments.js';
 import { Effect } from '../effect.js';
 import { is_thenable, Signal, untracked } from '../signal.js';
-import { mismatch } from './blueprint.js';
 import { is_dynamic } from './props.js';
 import { report_at } from './site.js';
 
@@ -69,7 +70,10 @@ export function bind_prop(bp, key, mount, apply) {
         (v) => {
             const expected = check(v);
             if (!expected) apply(v);
-            else report_at(bp.site, mismatch(`w.${primitive.type}`, key, expected, v), 'a prop');
+            else {
+                const message = `w.${primitive.type}: ${mismatch(`'${key}'`, expected, v)}`;
+                report_at(bp.site, message, 'a prop');
+            }
         },
         `w.${primitive.type} '${key}'`,
     );
