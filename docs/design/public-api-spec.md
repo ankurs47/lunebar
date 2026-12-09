@@ -160,11 +160,15 @@ part once all finish; an abort still aborts the whole call.
 
 - **A signal child whose value is `null`, `false` or `''` hides,** as a static `null` is skipped
   [L3]. `0` shows.
+- **A function child stays a component,** called once per mount, whatever it returns. Text built
+  from several signals is a `derive` child (`derive(() => `${a.get()} / ${b.get()}`)`); one syntax
+  keeps one meaning.
 - **`class` takes a list** of strings, string signals and condition objects [R5].
 - **Tooltips are plain text;** `tooltip_markup` for markup [L2].
 - **`status: signal`** (common prop) on anything with `.error`: `.pending` before the first value,
   `.stale` while the last run failed, and "Update failed 12 min ago: <reason>" appended to the
-  tooltip [B].
+  tooltip [B]. On a dropdown's content it also puts a "Loading…" line at the top while pending
+  and an "Update failed: <reason>" line while stale; both are classed (`.status_line`) for CSS.
 - **Commands may hold signals and functions,** read when run: `on_click: ['xdg-open', q.url]`
   [item 10].
 - **Handlers get the widget last:** `on_click: (self) => self.dropdown.open()`, with
@@ -187,6 +191,13 @@ part once all finish; an abort still aborts the whole call.
 - `w.each` inside `w.grid` places its rows as cells in order; a row may return an array, flattened
   into cells; nested ranges keep positions across inserts and removals. An empty cell is a real
   widget (`w.label('')`).
+- **Facts in a grid come from a derive that leaves out missing ones,** since a hidden cell shifts
+  every cell after it. `w.fact`'s own hiding is for boxes.
+
+  ```js
+  const facts = derive(() => [['TCTL', tctl_text.get()], ['VCORE', vcore_text.get()]].filter(([, v]) => v));
+  w.grid(w.each(facts, ([caption, value]) => [caption, value], { key: ([caption]) => caption }), { columns: 2 })
+  ```
 
 ### Parts [T]
 
@@ -233,7 +244,9 @@ with an allow-list that shrinks as built-ins move and is empty at the end.
 ### Defining a widget with options
 
 `builtin({ type, options, service, render })` becomes public as **`w.define(type, { options,
-render })`**, so users can share widgets with the same checks:
+render })`**, so users can share widgets with the same checks and common-prop handling as the
+built-ins (rather than plain functions calling `bar.check` themselves, which would lose the
+common-prop merge):
 
 - `options` maps each option to a check from **`bar.check`** (`number`, `boolean`, `string`,
   `callback`, `command`, `one_of(...)`, `list_of(check)`, `record_of(check)`); unknown options get
@@ -284,12 +297,3 @@ them.
 
 Each step comes with tests, as AGENTS.md requires; a built-in's port keeps its existing tests and
 its weak-reference and live-count checks.
-
-## Open
-
-- A function child that returns a string: a tracked label, or a component as today? Four widgets
-  needed a `derive` child in its place.
-- `status:` on a dropdown's content: should it add the "Loading…" and "Update failed" lines itself?
-- `w.fact` hiding versus a derive that leaves out missing pairs, for grids of facts.
-- Is `w.define` the right surface for sharing widgets, or do users write plain functions and call
-  `bar.check` themselves?
