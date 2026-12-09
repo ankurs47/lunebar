@@ -801,12 +801,12 @@ window.bar .network.limited image {
   margin: 0 2px;
 }
 
-/* A field's name in the caption's style, in a column wide enough for "Gateway". */
-.network_section .field {
+/* A fact's name in the caption's style, in a column wide enough for "Gateway". */
+.network_section .fact {
   border-spacing: 10px;
 }
 
-.network_section .field .caption {
+.network_section .fact .caption {
   min-width: 6.5em;
   color: var(--text-muted);
 }
@@ -848,25 +848,29 @@ window.bar .network.limited image {
 /* A network row: saved ones in the text colour, others dimmer; the connected one tinted, with an
    accent bar at its start and "Connected" under its name. */
 
-.network_section .network > box {
+.network_section .network > button > box {
   border-spacing: 10px;
 }
 
-.network_section .network {
+.network_section .network > button {
   color: var(--text-dim);
   padding: 6px 8px;
 }
 
-.network_section .network.known {
+.network_section .network.known > button {
   color: var(--text);
 }
 
-.network_section .network.active {
+.network_section .network.active > button {
   background: alpha(var(--level), 0.16);
   box-shadow: inset 3px 0 var(--level);
 }
 
-.network_section .network.active .ssid {
+.network_section .network .title {
+  font-weight: normal;
+}
+
+.network_section .network.active .title {
   font-weight: 700;
 }
 
@@ -874,7 +878,7 @@ window.bar .network.limited image {
   color: var(--level);
 }
 
-.network_section .network .status,
+.network_section .network .subtitle,
 .network_section .vpn .status {
   color: var(--level);
   font-size: smaller;

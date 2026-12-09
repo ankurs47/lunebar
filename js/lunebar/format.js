@@ -9,6 +9,7 @@ import { scaled } from './units.js';
 
 const UNKNOWN = '';
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+const RATE_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
 
 /**
  * `level` as `'40%'`.
@@ -58,6 +59,17 @@ function clock(seconds) {
 export function bytes(count) {
     if (!known('bar.format.bytes', count)) return UNKNOWN;
     return scaled(count, 1024, BYTE_UNITS, 10);
+}
+
+/**
+ * `per_second` bytes a second in decimal units, as network tools show them: `'12 B/s'`,
+ * `'340 KB/s'`, `'1.2 MB/s'` (one decimal below 100).
+ *
+ * @param {number | null} per_second
+ */
+export function rate(per_second) {
+    if (!known('bar.format.rate', per_second)) return UNKNOWN;
+    return scaled(per_second, 1000, RATE_UNITS, 100);
 }
 
 /**

@@ -2,15 +2,10 @@
 // connection and the Wi-Fi switch, then its parts, each in its own file and also exported for a
 // config's own panel (`network_connection`, `vpn_profiles`, `wifi_networks`), then the editor
 // button. Built per open.
-import { icon } from '../icons/icon.js';
-import { column, row } from '../widgets/box.js';
-import { button } from '../widgets/button.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
-import { toggle_switch } from '../widgets/switch.js';
-import { service_of } from './builtin.js';
+import { icon, w } from '../index.js';
 import { carrier, link_icon } from './network.js';
 import { network_connection } from './network_connection.js';
+import { service_of } from './source.js';
 import { vpn_profiles } from './vpn_profiles.js';
 import { wifi_networks } from './wifi_networks.js';
 
@@ -30,7 +25,7 @@ const EDITOR = ['nm-connection-editor'];
  * @param {DetailsOptions} [options]
  */
 export function network_details({ source, editor = EDITOR } = {}) {
-    const n = service_of(source, 'network');
+    const n = /** @type {NetworkService} */ (service_of(source, 'network'));
     const parts = [
         header(n),
         network_connection({ source }),
@@ -38,30 +33,25 @@ export function network_details({ source, editor = EDITOR } = {}) {
         wifi_networks({ source }),
     ];
     if (editor) parts.push(settings_button(editor));
-    return column(parts, { class: 'network_details' });
+    return w.column(parts, { class: 'network_details' });
 }
 
 /**
- * The connection's icon and name, and the Wi-Fi switch.
+ * The connection's icon and name, and the Wi-Fi switch, which writes the radio's field.
  *
  * @param {NetworkService} n
  */
 function header(n) {
     const link = () => carrier(n);
     const off = () => n.has_wifi.get() && !n.wifi_enabled.get();
-    const title = () => link()?.name.get() ?? (off() ? 'Wi-Fi off' : 'Not connected');
-    return row(
-        [
-            icon_widget(() => link_icon(link(), off() && link() === null)),
-            label(title, { class: 'title', xalign: 0, hexpand: true, max_chars: 30 }),
-            toggle_switch(n.wifi_enabled, {
-                valign: 'center',
-                visible: n.has_wifi,
-                tooltip: () => (n.wifi_enabled.get() ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on'),
-            }),
-        ],
-        { class: 'header' },
-    );
+    return w.header(() => link()?.name.get() ?? (off() ? 'Wi-Fi off' : 'Not connected'), {
+        icon: () => link_icon(link(), off() && link() === null),
+        trailing: w.switch(n.wifi_enabled, {
+            valign: 'center',
+            visible: n.has_wifi,
+            tooltip: () => (n.wifi_enabled.get() ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on'),
+        }),
+    });
 }
 
 /**
@@ -70,7 +60,7 @@ function header(n) {
  * @param {string[]} editor
  */
 function settings_button(editor) {
-    return button(row([icon_widget(icon.settings), label('Network settings')]), {
+    return w.button(w.row([w.icon(icon.settings), w.label('Network settings')]), {
         class: 'editor',
         halign: 'end',
         on_click: editor,

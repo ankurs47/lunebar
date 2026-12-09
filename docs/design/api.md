@@ -145,6 +145,7 @@ const counter = ({ output }) => {
 | `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row. One level deep: a nested object is `fields()` again. A field holding a writable signal is writable: `set` goes to the current item's, and does nothing while the item is pending or `null` (`w.switch(fields(svc.media.player).shuffle)`) |
 | `bar.levels(value, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
 | `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one. `null` is `''`; anything but a number throws |
+| `bar.format.rate(bytes_per_s)` | A network rate in decimal units: `'340 KB/s'`, `'1.2 MB/s'`; `null` is `''` |
 | `bar.format.duration(s, { style: 'clock' })` | `'3:45'`, `'1:02:03'`; the default style is `'2 h 10 min'` |
 | `bar.format.ago(ms, now)` | `'just now'`, `'5 min ago'`, `'3 h ago'`, `'2 d ago'`; `now` defaults to `Date.now()` |
 | `bar.format.time(when, strftime, { timezone })` | GLib's strftime, localized (QuickJS has no `Intl`). `when` is ms since the epoch, or `'YYYY-MM-DD'`, that day's local midnight; `timezone` an IANA name for an instant, local time by default |
