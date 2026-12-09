@@ -153,24 +153,6 @@ window.bar .taskbar > button.open {
   border-spacing: 8px;
 }
 
-.app_menu .header {
-  border-spacing: 10px;
-  margin: 0 4px;
-}
-
-.app_menu .header .app_icon {
-  -gtk-icon-size: 22px;
-}
-
-.app_menu .header .title {
-  font-weight: 700;
-}
-
-.app_menu .header .subtitle {
-  color: var(--text-muted);
-  font-size: smaller;
-}
-
 .app_section {
   border-spacing: 2px;
   padding: 4px;
@@ -178,12 +160,7 @@ window.bar .taskbar > button.open {
   background: alpha(var(--surface-raised), 0.45);
 }
 
-.app_section .caption {
-  color: alpha(var(--accent), 0.85);
-  font-size: 0.7em;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
+.app_section > .caption {
   margin: 6px 8px 2px;
 }
 
@@ -203,7 +180,11 @@ window.bar .taskbar > button.open {
   box-shadow: inset 3px 0 var(--accent);
 }
 
-.app_section .window.focused .title {
+.app_section .window .item .title {
+  font-weight: normal;
+}
+
+.app_section .window.focused .item .title {
   font-weight: 700;
 }
 
@@ -215,8 +196,12 @@ window.bar .app_section button {
   transition: background-color 150ms, color 150ms;
 }
 
-window.bar .app_section .window button.title {
+window.bar .app_section .window .item > button {
   padding: 4px 0;
+}
+
+window.bar .app_section .window .item > button:hover {
+  background: none;
 }
 
 .app_section .workspace {
@@ -247,28 +232,20 @@ window.bar .app_section .window button.close:hover {
   color: var(--danger);
 }
 
-window.bar .app_section button.action {
-  padding: 6px 8px;
-}
-
-window.bar .app_section button.action:hover {
-  background: alpha(var(--text), 0.08);
-}
-
-.app_section .action > box {
-  border-spacing: 10px;
+.app_section .action .title {
+  font-weight: normal;
 }
 
 .app_section .action image {
   color: var(--text-dim);
 }
 
-window.bar .app_section button.close_all,
+window.bar .app_section .close_all > button,
 .app_section .close_all image {
   color: var(--danger);
 }
 
-window.bar .app_section button.close_all:hover {
+window.bar .app_section .close_all > button:hover {
   background: alpha(var(--danger), 0.12);
 }
 

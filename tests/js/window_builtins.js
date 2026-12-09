@@ -122,6 +122,13 @@ test('focused window: a source stands in for the compositor; freeing frees it', 
     await assert_frees(() => w.focused_window());
 });
 
+test('freeing a taskbar frees its icons and their app lookups', async () => {
+    send(FOCUSED);
+    await settle();
+    await assert_frees(() => w.taskbar());
+    await assert_frees(() => menu_content());
+});
+
 test('taskbar: an icon per app in order of first appearance, focus and urgency as classes', async () => {
     send([...FOCUSED, win('d', 'foot', '1', 'DP-1')]);
     await settle();
@@ -179,31 +186,27 @@ test('a click focuses the app, then its next window, wrapping round', async () =
     assert_eq(host.compositor_commands(), ['FocusWindow("a")', 'FocusWindow("a")']);
 });
 
-/**
- * The app menu for the firefox windows, built on its own as the dropdown builds it.
- *
- * @param {{ closed: number }} dd
- */
-function menu(dd) {
+/** The app menu for the firefox windows, as the dropdown makes it. */
+function menu_content() {
     const app = new Derive(() => group_windows(svc.compositor.windows.get(), true)[0]);
     const here = new Derive(() => '1');
-    const shared = { compositor: svc.compositor, here, can_move: true };
-    const handle = /** @type {any} */ ({ close: () => dd.closed++ });
-    return opened(() => {
-        const f = fields(app);
-        return app_menu(
-            f,
-            app_entry(() => f.app_id.get()),
-            shared,
-            handle,
-        );
-    }).tree;
+    const f = fields(app);
+    return app_menu(
+        f,
+        app_entry(() => f.app_id.get()),
+        { compositor: svc.compositor, here, can_move: true },
+    );
+}
+
+/** The app menu for the firefox windows, built on its own as the dropdown builds it. */
+function menu() {
+    return opened(menu_content).tree;
 }
 
 test('app menu: name, count, windows with workspaces, actions and close all', async () => {
     send(FOCUSED);
     await settle();
-    const tree = menu({ closed: 0 });
+    const tree = menu();
     await settle();
     assert_eq(texts(tree()), [
         'Firefox',
