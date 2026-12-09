@@ -475,19 +475,22 @@ them.
 
 ## 12. Order
 
-1. "No value": pending, `null` for services, `bar.secret`'s `null`, the service conventions.
+1. "No value": pending, `null` for services, `bar.secret`'s `null`, the service conventions
+   (#209).
 2. Async: async derive, poll tracking, `bar.action`, error classes and `reason`, `ExecError`,
-   `ws.wait` and `unsubscribe`.
-3. `status:` and `.updated`.
+   `ws.wait` and `unsubscribe` (#210).
+3. `status:` and `.updated` (#211).
 4. Silent mistakes: unknown options everywhere, checks at the call, plain-text tooltips,
-   `format.time`, `caps.window_workspaces`.
-5. Consistency: reactive arguments, inputs write back with writable `fields()`, `self.dropdown`,
-   the anchor rule, hiding empty children, class lists, commands with live parts, `w.each` keys.
-6. `w.define` and `bar.check`, then the import-boundary test, then the parts.
-7. Port the built-ins, one PR each, the allow-list shrinking.
-8. Polish: `http.json`/`text`, `exec.json`, `bar.read`, `step`, `linger`, grids, theme spacing,
-   `format` additions, stream naming.
-9. Docs (section 10).
+   `format` additions, `caps.window_workspaces` (#212).
+5. Consistency: reactive arguments, inputs write back with writable `fields()`, `step`,
+   `self.dropdown`, the anchor rule, hiding empty children, class lists, commands with live parts,
+   `w.each` keys (#213).
+6. `w.define` and `bar.check`, then the import-boundary test, then the parts and array rows in
+   grids (#214).
+7. Port the built-ins, one PR each, the allow-list shrinking (#215).
+8. Polish: `http.json`/`text`, `exec.json`, `bar.read`, stream naming, theme spacing, `lunebar
+   secret` reloading (#216).
+9. Docs (section 10), then this file goes (#217).
 
 Each step comes with tests, as AGENTS.md requires; a built-in's port keeps its existing tests and
 its weak-reference and live-count checks.
