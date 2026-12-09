@@ -8,7 +8,7 @@ import { mixer } from './mixer.js';
 import { network_connection } from './network_connection.js';
 import { network_details } from './network_details.js';
 import { peripherals_list } from './peripherals.js';
-import { profile_segments } from './power_profile.js';
+import { profile_choices } from './power_profile.js';
 import { vpn_profiles } from './vpn_profiles.js';
 import { wifi_networks } from './wifi_networks.js';
 
@@ -38,5 +38,5 @@ export const dropdowns = Object.freeze({
     vpn_profiles: checked('vpn_profiles', vpn_profiles, { exclusive: boolean }),
     wifi_networks: checked('wifi_networks', wifi_networks, {}),
     peripherals: checked('peripherals', peripherals_list, { warning: number, critical: number }),
-    power_profiles: checked('power_profiles', profile_segments, {}),
+    power_profiles: checked('power_profiles', profile_choices, {}),
 });

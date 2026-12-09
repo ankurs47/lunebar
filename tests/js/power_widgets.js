@@ -150,12 +150,13 @@ test('bar.dropdowns.power_profiles is the picker, for a panel', async () => {
     const picker = opened(() => dropdowns.power_profiles());
     assert_eq(texts(picker.tree()), ['Power saver', 'Balanced', 'Performance']);
     assert_eq(
-        with_class(picker.tree(), 'segment').map((s) => has(s, 'active')),
+        with_class(picker.tree(), 'choice').map((s) => has(s, 'active')),
         [true, false, false],
     );
     power({ profile: null, profiles: [] });
     await settle();
-    assert_eq(picker.tree().visible, false);
+    // Built on its own, a defined widget's root is in a box.
+    assert_eq(picker.tree().children[0].visible, false);
     picker.dispose();
 });
 
@@ -173,6 +174,21 @@ test('the power profile: its name and class; hidden without the daemon', async (
     power({ profile: null, profiles: [] });
     await settle();
     assert_eq(widget().visible, false);
+});
+
+test('the power profile: a source stands in for the daemon; freeing frees it', async () => {
+    const source = {
+        profile: state('balanced'),
+        profiles: state(PROFILES),
+        degraded: state(null),
+    };
+    const widget = on_bar(w.power_profile({ name: 'q', source }));
+    assert_eq(texts(widget()), ['Bal']);
+    source.profile.set('power-saver');
+    await settle();
+    assert_eq([texts(widget()), has(widget(), 'power-saver')], [['Saver'], true]);
+    await assert_frees(() => w.power_profile({ source }));
+    await assert_frees(() => w.power_profile());
 });
 
 await run();

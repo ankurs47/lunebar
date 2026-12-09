@@ -208,7 +208,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Options:** `label` (`true`), `names`, `source`.
 - **Classes:** `.power-saver`, `.balanced`, `.performance`, `.degraded`.
 - **Actions:** click cycles; scroll moves toward saver or performance. No dropdown;
-  `bar.dropdowns.power_profiles` is the segmented picker for panels.
+  `bar.dropdowns.power_profiles` is the picker for panels, a `w.choices` classed
+  `.power_profiles`.
 
 ### `w.stay_awake`
 
