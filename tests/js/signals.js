@@ -2,7 +2,7 @@
 
 import { flush } from 'lunebar:/lunebar/effect.js';
 import { host } from 'lunebar:/lunebar/host.js';
-import { derive, effect, history, on_cleanup, state } from 'lunebar';
+import { derive, effect, history, on_cleanup, source, state } from 'lunebar';
 import { assert_eq, run, settle, test } from './harness.js';
 
 test('set changes the value at once', () => {
@@ -228,8 +228,15 @@ test('signals carry their value type', () => {
     const big = derive(() => count.get() > 1).peek();
     /** @type {'a' | 'b'} */
     const chosen = count.choose(/** @type {const} */ ('a'), /** @type {const} */ ('b')).get();
+    /** @type {number[]} */
+    const last = history(count, 3).peek();
+    /** @type {string} */
+    const sourced = source((/** @type {(v: string) => void} */ set) => set('x'), {
+        init: '',
+    }).peek();
     // @ts-expect-error: a State<number> takes numbers
     count.set('2');
+    assert_eq([last, sourced], [[], '']);
     assert_eq([n, text, big, chosen], [1, '1', false, 'a']);
 });
 

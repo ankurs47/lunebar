@@ -174,8 +174,10 @@ export class Source extends Cell {
 /**
  * `bar.source(start, { init, linger })`.
  *
- * @param {SourceOptions['start']} start
- * @param {{ init?: any, linger?: number | string }} [opts]
+ * @template T
+ * @param {SourceOptions<T>['start']} start
+ * @param {{ init?: T, linger?: number | string }} [opts]
+ * @returns {Source<T>}
  */
 export function source(start, opts = {}) {
     argument('bar.source', callback, start);
@@ -228,16 +230,18 @@ function keyed(make, key, linger, forget) {
  * `bar.history(signal, n)`: a signal of the last `n` values of `signal`, oldest first, gathered
  * while it is read.
  *
- * @param {Signal} signal
+ * @template T
+ * @param {import('./signal.js').Signal<T>} signal
  * @param {number} n
+ * @returns {Source<T[]>}
  */
 export function history(signal, n) {
     argument('bar.history', signal_check, signal, 'the signal');
     argument('bar.history', count, n, 'n');
     // Typed here: `start` reads `values`, a cycle older tsc can't infer through.
-    /** @type {Source} */
+    /** @type {Source<T[]>} */
     const values = new Source({
-        init: [],
+        init: /** @type {T[]} */ ([]),
         start: (set) => effect(() => copy([...values.peek(), signal.get()].slice(-n), set)),
     });
     return values;
