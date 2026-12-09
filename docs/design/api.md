@@ -57,6 +57,16 @@ system. This page writes `bar.x` for the export `x`.
 | Apps | `bar.apps.lookup(app_id)`: Promise of `{ id, name, icon, actions, launch(), launch_action(id) }` or `null` |
 | Logging, errors | `console.*`, `bar.errors`, `bar.errors.clear()` ([diagnostics.md](diagnostics.md)) |
 
+**Planned, not exported yet.** This document also designs calls that don't exist yet; importing
+one fails. Until they land:
+
+| API | Issue |
+| --- | --- |
+| `bar.persist`, `bar.default_config` | #28 |
+| `bar.errors` | #91 |
+| `w.bluetooth` | #93 |
+| `bar.merge`, `bar.defaults`, `bar.css`, `bar.all`, `bar.race`, `bar.service` | none yet |
+
 ## Widget syntax
 
 ```js
@@ -155,14 +165,14 @@ QuickJS-ng's promise hooks don't fire around `await` continuations, so owners ca
 
 ### Saved state
 
-`bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
+Planned (#28). `bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
 holds the values: read once at startup, handed to each new runtime, written 500 ms after the last
 set and on exit, replaced atomically. Values are JSON (anything else throws at `set`). The saved
 value wins over `init`; keys are global. `lunebar msg persist [clear [key]]` lists or resets them.
 
 ### Generated CSS
 
-`bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
+Planned. `bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
 code, for continuously varying values (not whole stylesheets or animation). Each call is its own
 provider at `USER + 5`, display-wide, re-parsed at most once per flush, removed with its owner. A
 result that doesn't parse keeps the previous CSS and is reported. Don't call it in a per-bar
@@ -291,7 +301,7 @@ with `secret-tool store application lunebar name <name>` work too. `lunebar --te
 
 `w.each` passes a live item as it is, and a plain object as a set of field signals.
 
-**Custom services:** `bar.service(name, setup)` follows the same lifecycle as built-ins.
+**Custom services** (planned): `bar.service(name, setup)` follows the same lifecycle as built-ins.
 
 ```js
 export default bar.service('weather', ({ available, feed, family }) => {

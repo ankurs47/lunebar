@@ -34,7 +34,7 @@ const github = w.button([w.icon(icon.github), notifs.map(n => n.length || '')], 
 });
 
 const left = [w.workspaces(), w.focused_window({ max_chars: 50 })];
-const status = w.group([w.volume(), w.network(), w.bluetooth()]);
+const status = w.group([w.volume(), w.network()]);
 
 /** @type {import('lunebar').Config} */
 export default {
@@ -114,12 +114,13 @@ again when there's room.
 
 Every built-in works with no options and takes one options object, which also accepts the common
 props. `name` tells two instances apart for `collapse`, IPC and CSS; `source` swaps in another
-service. `bar.default_config` is the fallback config and a starting point:
+service. `bar.default_config` (planned, #28) is the fallback config and a starting point:
 `bar.merge(bar.default_config, { bars: { main: { position: 'bottom' } } })`.
 
 ## Splitting files and per-host overrides
 
-Relative imports work; every loaded file is watched. CSS splits with `@import`.
+Relative imports work; every loaded file is watched. CSS splits with `@import`. `merge` is
+planned, not exported yet ([api.md](api.md#overview)).
 
 ```js
 // init.js
