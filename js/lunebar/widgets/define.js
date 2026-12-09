@@ -22,8 +22,9 @@ import { call_site, error_at, report_at } from './site.js';
  * @property {Record<string, Check>} options the widget's own options
  * @property {(string | number)[]} [fixed] the options, by name, and content, by index, read as
  *   they are rather than as a signal or function: a callback, a child, a writable signal
- * @property {(content: any[], options: Record<string, any>, mount: Context) => Child} render
- *   called once per mount, under its owner; returns the widget's one root
+ * @property {(content: any[], options: Record<string, any>, mount: Context) => Child | null} render
+ *   called once per mount, under its owner; returns the widget's one root, or null to build
+ *   nothing (a capability it needs is missing)
  */
 
 /** What each blueprint's content arguments are. */
@@ -70,7 +71,7 @@ export function define_widget(type, spec) {
             const opts = pick(bp.props, own);
             watch_values(bp, given, content_checks, own, mount);
             const root = render(given, opts, mount.context);
-            fill(range, [rooted(type, root, bp, own)], mount);
+            if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };
     return (...args) => blueprint(primitive, content_checks, args);

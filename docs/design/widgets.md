@@ -142,7 +142,8 @@ temp('k10temp', { warn: 90, class: 'cpu' })
 - At the call, a bad value or unknown option (with a suggestion) throws at the caller's line,
   prefixed `w.<type>:`.
 - `render(content, options, { output, bar })` runs once per mount under its owner, so state it
-  makes is per mount and freed with it. It returns one child, the root.
+  makes is per mount and freed with it. It returns one child, the root, or `null` to build nothing
+  at all (a capability the widget needs is missing: `if (!bar.caps.windows) return null`).
 - The common props given replace the root's own, except `class`, which adds; the root gets `type`
   as a class, and `name` defaults to `type`. An option named like a common prop (`w.item`'s
   `on_click`) is the widget's own. A root that takes no common props (text, `w.show`, a component)

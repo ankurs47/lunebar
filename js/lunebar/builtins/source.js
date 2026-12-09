@@ -1,0 +1,29 @@
+// The service a built-in shows (builtins.md, "Common rules"): its `source` option, a fake in tests
+// or a user's own service, else the built-in service, when the compositor has what it needs.
+import { caps, check, svc } from '../index.js';
+
+/**
+ * A `source` check: an object with a signal named `field`.
+ *
+ * @param {string} field
+ * @returns {(v: unknown) => string | null}
+ */
+export const service_with = (field) => (v) =>
+    typeof v === 'object' && v !== null && check.signal(Reflect.get(v, field)) === null
+        ? null
+        : `a service with ${field}`;
+
+/**
+ * `source`, else `svc[name]` when `bar.caps` has each of `needs`; null when it hasn't, and the
+ * built-in builds nothing.
+ *
+ * @template {keyof import('../svc.js').Services} N
+ * @param {import('../svc.js').Services[N] | undefined} source
+ * @param {N} name
+ * @param {(keyof typeof caps)[]} [needs]
+ * @returns {import('../svc.js').Services[N] | null}
+ */
+export function service_of(source, name, needs = []) {
+    if (source !== undefined) return source;
+    return needs.every((c) => caps[c]) ? svc[name] : null;
+}

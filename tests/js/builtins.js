@@ -25,7 +25,6 @@ const { state, svc, w } = await import('lunebar');
 const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
 const { has_seconds } = await import('lunebar:/lunebar/builtins/clock.js');
 const { step } = await import('lunebar:/lunebar/builtins/workspaces.js');
-const { builtin } = await import('lunebar:/lunebar/builtins/builtin.js');
 
 const { all_texts: texts, assert_frees, has, on_bar: build, output } = await import('./tree.js');
 
@@ -55,13 +54,8 @@ test('a time zone that isn’t one, or a format that isn’t a string, is an err
     );
 });
 
-test('a built-in that isn’t available builds nothing at all', () => {
-    const missing = builtin({
-        type: 'missing',
-        options: {},
-        available: () => false,
-        render: () => ({ child: 'never' }),
-    });
+test('a defined widget whose render returns null builds nothing at all', () => {
+    const missing = w.define('missing', { options: {}, render: () => null });
     const [spec] = bar_specs({ main: { center: [missing(), 'after'] } });
     const { widget } = build_content(spec, output);
     const center = host.inspect(widget.id).children[1];

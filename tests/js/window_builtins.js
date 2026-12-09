@@ -62,7 +62,14 @@ const { app_entry, app_menu } = await import('lunebar:/lunebar/builtins/app_menu
 const { windows_by_workspace } = await import('lunebar:/lunebar/builtins/workspaces.js');
 const { fields } = await import('lunebar:/lunebar/widgets/fields.js');
 const { Derive } = await import('lunebar:/lunebar/signal.js');
-const { all_texts: texts, has, on_bar, opened, with_class } = await import('./tree.js');
+const {
+    all_texts: texts,
+    assert_frees,
+    has,
+    on_bar,
+    opened,
+    with_class,
+} = await import('./tree.js');
 
 /** @typedef {import('./tree.js').Tree} Tree */
 
@@ -88,10 +95,31 @@ test('focused window: its icon and title, its states as classes, hidden with non
 test('focused window: format, no icon, and output: own', async () => {
     send([win('c', 'foot', '3', 'HDMI-A-1', { focused: true })]);
     await settle();
-    const format = (/** @type {Record<string, any>} */ x) => `[${x.app_id}]`;
+    const format = (/** @type {Record<string, any>} */ x) => `[${x.app_id.get()}]`;
     const any = on_bar(w.focused_window({ format, icon: false }))();
     assert_eq([texts(any), all(any, 'GtkImage').length], [['[foot]'], 0]);
     assert_eq(on_bar(w.focused_window({ output: 'own' }))().visible, false);
+});
+
+test('focused window: a source stands in for the compositor; freeing frees it', async () => {
+    const window = {
+        id: 'x',
+        title: state('notes'),
+        app_id: state('editor'),
+        output: state(null),
+        focused: state(true),
+        floating: state(false),
+        fullscreen: state(true),
+        close() {},
+    };
+    const source = { windows: state([window]) };
+    const widget = on_bar(w.focused_window({ source, icon: false }));
+    assert_eq([texts(widget()), has(widget(), 'fullscreen')], [['notes'], true]);
+    window.title.set('todo');
+    await settle();
+    assert_eq(texts(widget()), ['todo']);
+    await assert_frees(() => w.focused_window({ source }));
+    await assert_frees(() => w.focused_window());
 });
 
 test('taskbar: an icon per app in order of first appearance, focus and urgency as classes', async () => {

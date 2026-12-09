@@ -80,7 +80,8 @@ bars: { main: {
 ### `w.focused_window`
 
 - **Shows:** the focused window's app icon and title; hidden with no focus.
-- **Options:** `max_chars` (50), `icon` (`true`), `format`, `output` (`'any'` or `'own'`).
+- **Options:** `max_chars` (50), `icon` (`true`), `format` (`win => string`, given the live
+  window: `win => win.app_id.get()`), `output` (`'any'` or `'own'`).
 - **Classes:** `.floating`, `.fullscreen`. **Actions:** middle click closes; tooltip is the title.
 
 ### `w.taskbar`
