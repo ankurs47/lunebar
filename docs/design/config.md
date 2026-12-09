@@ -120,7 +120,7 @@ service. `bar.default_config` (planned, #28) is the fallback config and a starti
 ## Splitting files and per-host overrides
 
 Relative imports work; every loaded file is watched. CSS splits with `@import`. `merge` is
-planned, not exported yet ([api.md](api.md#overview)).
+planned, not exported yet (#201).
 
 ```js
 // init.js
