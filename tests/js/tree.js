@@ -6,6 +6,7 @@ import { bar_specs, build_content } from 'lunebar:/lunebar/bars.js';
 import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { assert_eq, settle } from './harness.js';
 
 /**
  * @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree
@@ -42,6 +43,21 @@ export function opened(make) {
         tree: () => host.inspect(widget.id),
         dispose: () => owner.dispose(),
     };
+}
+
+/**
+ * Builds what `make` returns, then frees it, checking it left no host handle (widget, timer,
+ * subscription) behind.
+ *
+ * @param {() => unknown} make
+ */
+export async function assert_frees(make) {
+    await settle();
+    const before = host.handle_counts();
+    opened(make).dispose();
+    await settle();
+    host.gc();
+    assert_eq(host.handle_counts(), before, 'live handles after freeing');
 }
 
 /**

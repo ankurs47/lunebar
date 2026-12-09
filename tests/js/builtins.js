@@ -27,7 +27,7 @@ const { has_seconds } = await import('lunebar:/lunebar/builtins/clock.js');
 const { step } = await import('lunebar:/lunebar/builtins/workspaces.js');
 const { builtin } = await import('lunebar:/lunebar/builtins/builtin.js');
 
-const { all_texts: texts, has, on_bar: build, output } = await import('./tree.js');
+const { all_texts: texts, assert_frees, has, on_bar: build, output } = await import('./tree.js');
 
 /** @typedef {import('./tree.js').Tree} Tree */
 
@@ -67,6 +67,19 @@ test('a built-in that isn’t available builds nothing at all', () => {
     const center = host.inspect(widget.id).children[1];
     assert_eq(texts(center), ['after']);
     assert_eq(center.children.length, 1);
+});
+
+test('the clock: common props replace its own, class adds, an unknown option suggests', () => {
+    const clock = build(w.clock({ hexpand: true, class: 'big' }))();
+    assert_eq([clock.hexpand, has(clock, 'clock'), has(clock, 'big')], [true, true, true]);
+    assert_eq(
+        thrown(() => w.clock(/** @type {any} */ ({ formt: '%H' }))).message,
+        "w.clock: 'formt' is not an option (did you mean 'format'?)",
+    );
+});
+
+test('freeing a clock frees its tick', async () => {
+    await assert_frees(() => w.clock({ format: '%T' }));
 });
 
 test('the clock ticks on seconds only when the format shows them', () => {
