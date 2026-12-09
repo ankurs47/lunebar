@@ -2,7 +2,7 @@
 // while read, the Wi-Fi radio as a writable field, and the async methods: they resolve when the
 // operation does, reject with its reason, and reject with an AbortError when their owner goes.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, reading, rejection, run, settle, test } from './harness.js';
+import { assert_eq, reading, rejection, run, settle, test, thrown } from './harness.js';
 
 const LINK = {
     id: '/AC/1',
@@ -70,6 +70,14 @@ test('the primary link and networks are live items', () => {
     assert_eq(n.connections.peek()[1].kind.peek(), 'vpn');
 });
 
+test("join's unknown options throw at the call", () => {
+    const [, , neighbour] = n.networks.peek();
+    assert_eq(
+        thrown(() => neighbour.join({ pasword: 'x' })).message,
+        "network.join: 'pasword' is not an option (did you mean 'password'?)",
+    );
+});
+
 test('joining resolves when connected, or rejects with the reason', async () => {
     host.network_requests();
     const [, cafe, neighbour] = n.networks.peek();
@@ -118,7 +126,7 @@ test('the Wi-Fi radio is a writable field', async () => {
     assert_eq(n.wifi_enabled.peek(), false);
 });
 
-test('the tooltip escapes names for markup', async () => {
+test('the tooltip shows names as they are', async () => {
     host.fake_network({
         ...SNAPSHOT,
         links: [
@@ -128,10 +136,7 @@ test('the tooltip escapes names for markup', async () => {
         connectivity: 'portal',
     });
     await settle();
-    assert_eq(
-        summary(n),
-        'Wi-Fi · AT&#38;T &#60;5G&#62; · signal 64% · VPN R&#38;D · sign-in needed',
-    );
+    assert_eq(summary(n), 'Wi-Fi · AT&T <5G> · signal 64% · VPN R&D · sign-in needed');
 });
 
 test('one VPN at a time: the others go off once the new one is up, not before', async () => {

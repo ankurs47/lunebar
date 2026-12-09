@@ -4,7 +4,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { on_cleanup, state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown } from './harness.js';
 
 needs_display();
 
@@ -92,15 +92,24 @@ test('common props: visible, tooltip, sensitive, packing', () => {
     const label = mount(
         w.label('x', {
             visible: false,
-            tooltip: '<b>t</b>',
+            tooltip: 'AT&T <5G>',
             sensitive: false,
             hexpand: true,
             halign: 'end',
         }),
     );
     assert_eq(
-        ['visible', 'tooltip_markup', 'sensitive', 'hexpand', 'halign'].map((p) => label.get(p)),
-        [false, '<b>t</b>', false, true, 'end'],
+        ['visible', 'tooltip_text', 'sensitive', 'hexpand', 'halign'].map((p) => label.get(p)),
+        [false, 'AT&T <5G>', false, true, 'end'],
+    );
+});
+
+test('tooltip is plain text, tooltip_markup markup; not both', () => {
+    const label = mount(w.label('x', { tooltip_markup: '<b>t</b>' }));
+    assert_eq([label.get('tooltip_markup'), label.get('tooltip_text')], ['<b>t</b>', 't']);
+    assert_eq(
+        thrown(() => w.label('x', { tooltip: 'a', tooltip_markup: 'b' })).message,
+        "w.label: 'tooltip' is plain text, 'tooltip_markup' markup: give one",
     );
 });
 

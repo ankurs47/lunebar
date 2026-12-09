@@ -24,7 +24,8 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | `name` | A class, the dropdown's class, and the name IPC uses to open its dropdown |
 | `class`, `id` | Extra classes (`'a b'`, or `{ critical: low, charging }`) and the CSS id |
 | `visible` | Hide but keep built (compare `w.show`) |
-| `tooltip` | Text or Pango markup |
+| `tooltip` | Plain text, shown as it is: a window title or SSID needs no escaping |
+| `tooltip_markup` | Pango markup instead of `tooltip`; giving both throws |
 | `sensitive` | `false` greys out and ignores input |
 | `hexpand`, `vexpand`, `halign`, `valign` | GTK packing; sizes and spacing are CSS |
 | `span` | Columns taken in a `w.grid` |
@@ -98,7 +99,8 @@ an error at the `w.*` call. The widget has one of these classes at a time, or no
 | `.failed` | No value and the last run failed; an action: its last run failed |
 | `.stale` | A value, and the last run failed |
 
-While `.failed` or `.stale`, a line follows the `tooltip` prop's text (or is the tooltip):
+While `.failed` or `.stale`, a line follows the tooltip prop's text (or is the tooltip; escaped
+after a `tooltip_markup`):
 `Update failed 5 min ago: <reason>`, re-rendered each minute; an action's is `Failed: <reason>`.
 The reason is the error's `reason`, else its message. A plain source and `bar.follow` have no
 error, so they are only ever `.pending`.

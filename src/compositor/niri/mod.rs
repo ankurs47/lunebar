@@ -29,6 +29,7 @@ fn caps_from(globals: &Globals) -> Caps {
     let ipc = Caps::of(&[
         Cap::Workspaces,
         Cap::Windows,
+        Cap::WindowWorkspaces,
         Cap::MoveWindows,
         Cap::Urgent,
         Cap::Columns,

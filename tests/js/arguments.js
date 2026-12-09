@@ -80,6 +80,16 @@ const UNKNOWN = [
         'charging',
     ],
     ['bar.icon.wifi', () => bar.icon.wifi(50, /** @type {any} */ ({ lokc: true })), 'lock'],
+    [
+        'bar.dropdowns.mixer',
+        () => bar.dropdowns.mixer(/** @type {any} */ ({ input: false })),
+        'inputs',
+    ],
+    [
+        'bar.format.duration',
+        () => bar.format.duration(5, /** @type {any} */ ({ styl: 'clock' })),
+        'style',
+    ],
 ];
 
 test('an unknown option throws at the caller, with a suggestion', () => {
@@ -134,6 +144,20 @@ const BAD = [
         "bar.follow: expected a command of strings (item 1 isn't), got an array",
     ],
     [() => bar.every(0, () => {}), 'bar.every: the interval: expected an interval above 0, got 0'],
+    [
+        () => bar.icon.app(/** @type {any} */ (5)),
+        "bar.icon.app: expected an app id, such as 'firefox', got 5",
+    ],
+    [
+        () => bar.icon.glyph(0),
+        'bar.icon.glyph: the codepoint: expected a codepoint, such as 0xf0e0, got 0',
+    ],
+    [
+        () => bar.apps.lookup(/** @type {any} */ (null)),
+        'bar.apps.lookup: the app id: expected a string, got null',
+    ],
+    [() => bar.fields(/** @type {any} */ ({})), 'bar.fields: expected a signal, got an object'],
+    [() => bar.try_import(/** @type {any} */ (5)), 'bar.try_import: expected a string, got 5'],
     [
         () => bar.after(1, /** @type {any} */ (null)),
         'bar.after: what to run: expected a function, got null',

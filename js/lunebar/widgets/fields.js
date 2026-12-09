@@ -1,6 +1,7 @@
 // An item's fields as signals (widgets.md, `w.each` and `w.show`): `n.title` instead of
 // `n.map(x => x.title)`. A field that holds a signal (a service's live item) is read through; one
 // that holds a function (a method) stays a function, calling the current item's.
+import { argument, signal as signal_check } from '../arguments.js';
 import { Derive, Signal, value_of } from '../signal.js';
 
 /**
@@ -12,6 +13,7 @@ import { Derive, Signal, value_of } from '../signal.js';
  *   depends on the item, so callers use it as they would the item's own field
  */
 export function fields(signal) {
+    argument('bar.fields', signal_check, signal);
     /** @type {Map<string, Signal | ((...args: unknown[]) => unknown)>} */
     const cache = new Map();
     return new Proxy(Object.create(null), {

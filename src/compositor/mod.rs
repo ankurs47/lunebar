@@ -160,6 +160,7 @@ impl Compositor {
             w.urgent &= caps.has(Cap::Urgent);
             w.fullscreen &= caps.has(Cap::Fullscreen);
             w.column = w.column.filter(|_| caps.has(Cap::Columns));
+            w.workspace = w.workspace.take().filter(|_| caps.has(Cap::WindowWorkspaces));
         }
         windows
     }
@@ -237,12 +238,23 @@ mod tests {
     #[test]
     fn window_fields_are_neutral_without_their_capability() {
         let compositor = Compositor::new("niri", |_| None);
-        let window =
-            Window { urgent: true, fullscreen: true, column: Some(2), ..Window::default() };
+        let window = Window {
+            urgent: true,
+            fullscreen: true,
+            column: Some(2),
+            workspace: Some("1".into()),
+            ..Window::default()
+        };
         compositor.items.set_windows(vec![window.clone()]);
         compositor.caps.set(Caps::of(&[Cap::Windows]));
         assert_eq!(compositor.windows(), [Window::default()]);
-        compositor.caps.set(Caps::of(&[Cap::Windows, Cap::Urgent, Cap::Fullscreen, Cap::Columns]));
+        compositor.caps.set(Caps::of(&[
+            Cap::Windows,
+            Cap::Urgent,
+            Cap::Fullscreen,
+            Cap::Columns,
+            Cap::WindowWorkspaces,
+        ]));
         assert_eq!(compositor.windows(), [window]);
     }
 

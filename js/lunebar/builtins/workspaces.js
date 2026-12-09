@@ -38,7 +38,7 @@ export const workspaces = builtin({
                 .filter((/** @type {Workspace} */ ws) => on_output(ws.output.get(), connector)),
         );
         const shown = output === 'all' ? compositor.workspaces : own;
-        const windows = windows_by_workspace(compositor, caps.windows);
+        const windows = windows_by_workspace(compositor, caps.windows && caps.window_workspaces);
         const slot = (/** @type {Workspace} */ ws) => workspace_button(ws, format, apps, windows);
         const on_scroll = (/** @type {string} */ dir) => step(own.peek(), dir);
         return { child: row([each(shown, slot)]), props: scroll ? { on_scroll } : {} };
@@ -46,25 +46,23 @@ export const workspaces = builtin({
 });
 
 /**
- * Each workspace's windows by its id, or null while that isn't known: without windows, or while
- * there are windows and none has a workspace (the generic backend). A window without one among
- * others that have one (one Niri hasn't placed yet) is left out.
+ * Each workspace's windows by its id, or null when the backend doesn't say which workspace a window
+ * is on (`caps.window_workspaces`). A window not placed yet is left out.
  *
  * @param {Record<string, any>} compositor
- * @param {boolean} has_windows
+ * @param {boolean} known
  * @returns {Derive}
  */
-export function windows_by_workspace(compositor, has_windows) {
+export function windows_by_workspace(compositor, known) {
     return new Derive(() => {
-        if (!has_windows || !compositor.windows) return null;
+        if (!known || !compositor.windows) return null;
         /** @type {Map<string, Window[]>} */
         const by_id = new Map();
-        const list = /** @type {Window[]} */ (compositor.windows.get());
-        for (const win of list) {
+        for (const win of /** @type {Window[]} */ (compositor.windows.get())) {
             const id = win.workspace.get();
             if (id !== null) by_id.set(id, [...(by_id.get(id) ?? []), win]);
         }
-        return list.length > 0 && by_id.size === 0 ? null : by_id;
+        return by_id;
     });
 }
 

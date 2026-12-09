@@ -10,7 +10,7 @@ import { each } from '../widgets/each.js';
 import { fixed } from '../widgets/props.js';
 import { app_entry, app_menu } from './app_menu.js';
 import { builtin } from './builtin.js';
-import { app_icon, escape_markup, on_output } from './windows.js';
+import { app_icon, on_output } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').Window} Window
@@ -116,7 +116,7 @@ function app_button(app, menu) {
     const any = (/** @type {string} */ field) => () =>
         windows.get().some((/** @type {Record<string, any>} */ win) => win[field].get());
     const entry = app_entry(() => app.app_id.get());
-    const name = () => escape_markup(entry.get()?.name ?? app.app_id.get());
+    const name = () => entry.get()?.name ?? app.app_id.get();
     return button(
         app_icon(() => app.app_id.get()),
         {

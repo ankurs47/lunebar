@@ -7,6 +7,7 @@ import { host } from './host.js';
  * @typedef {object} Caps
  * @property {boolean} workspaces `svc.compositor.workspaces`, `focus_workspace()`
  * @property {boolean} windows `windows`, `focused_window`, `window.focus()`, `window.close()`
+ * @property {boolean} window_workspaces windows report `workspace`
  * @property {boolean} move_windows `window.move_to(workspace_id)`
  * @property {boolean} urgent windows and workspaces report `urgent`
  * @property {boolean} fullscreen windows report `fullscreen`, so `hide_on_fullscreen` works

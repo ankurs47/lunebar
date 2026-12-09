@@ -75,10 +75,8 @@ part once all finish; an abort still aborts the whole call.
 
 ## 5. Errors
 
-- **Unknown options are errors with "did you mean"** at every public call taking options, not
-  only widgets and the config [item 1].
-- **Arguments are checked at the call** (functions, signals, commands, element types) and throw
-  there with a `bar.<name>:` prefix [items 3, 4]. Operational failures reject.
+- Unknown options with "did you mean" at every call [item 1] and arguments checked at the call
+  [items 3, 4] landed in #212: api.md ("Decisions") holds them.
 - Exported error classes with host errors as real instances [item 5], `e.reason` [P] and
   `ExecError`'s stderr and status 127 [R1, R2] landed in #210: api.md ("Decisions", "Processes,
   sockets and files") holds them.
@@ -98,9 +96,8 @@ part once all finish; an abort still aborts the whole call.
 
 ## 7. Formatting
 
-- `format.time(when, strftime, { timezone })`: GLib strftime, localized; `when` is JS ms or a
-  `'YYYY-MM-DD'` string read as that local date. QuickJS-ng has no `Intl` [N].
-- `format.duration(s, { style: 'clock' })`: `3:45`, `1:02:03` [N2].
+`format.time` [N] and `format.duration`'s clock style [N2] landed in #212 (api.md, "Reactivity"),
+with plain-text tooltips and `tooltip_markup` (widgets.md, "Common props").
 
 ## 8. Widgets
 
@@ -181,7 +178,7 @@ span on a shared scale) [S4]. Collapse's compact forms are #207.
 ## 9. Dropdowns and capabilities
 
 - An anchor hidden while its own dropdown is open stays shown until the dropdown closes.
-- `caps.window_workspaces`: the backend reports `window.workspace` [K].
+- `caps.window_workspaces` [K] landed in #212 (capabilities.md).
 
 ## Host and Rust changes
 
@@ -191,13 +188,10 @@ change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS
 | Change | Where | Declaration |
 | --- | --- | --- |
 | `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
-| `caps.window_workspaces` | Each compositor backend sets it where `window.workspace` is known | `Caps` gains the flag |
 | `svc.tray` activation fallback | The tray service resolves `activate()` with `false` when the app has no primary action (libappindicator's `UnknownMethod`), so the built-in opens the menu | none |
 
-Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses), `format.time`
-(`format_time`; the JS side reads a `'YYYY-MM-DD'` string as local midnight before calling),
-`http.json`/`text` and `exec.json`, grids filled by
-`w.each`.
+Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses),
+`http.json`/`text` and `exec.json`, grids filled by `w.each`.
 
 ## 10. Docs
 
@@ -260,12 +254,10 @@ replace and `class` adds; the type class and default name; per-mount state in `r
 | Built-in | Internal today | Public replacement |
 | --- | --- | --- |
 | all | `builtin()`, `checks.js`, `props.js::fixed` | `w.define`, `bar.check` |
-| all with names in tooltips | `escape_markup` | plain-text tooltips |
 | `w.tray`, `tray_menu` | `with_opener`; the `Pages` class; a composite `key` field; `report` and `is_abort` for the libappindicator fallback | `self.dropdown.open()`; an async derive per page with `.pending`/`.error`; a key function; the fallback moves into `svc.tray` |
-| `w.workspaces` | `plain`, `scroll_sign`, `on_output`, the window map's "can't tell" `null` | live items to `format`; inline step; `caps.window_workspaces` |
-| `w.focused_window`, `w.urgent` | `plain`, `escape_markup` | `fields(svc.compositor.focused_window)`; plain tooltips |
+| `w.workspaces` | `plain`, `scroll_sign`, `on_output` | live items to `format`; inline step |
+| `w.focused_window`, `w.urgent` | `plain` | `fields(svc.compositor.focused_window)` |
 | `w.taskbar`, `app_menu` | `app_entry` (State + effect + cleanup); `then_close` | async derive with `init: null`; `bar.dropdown.close()`; `w.item`, `w.header` |
-| `w.clock` | `host.format_time`, `host.real_us` | `format.time`, `Date.now()` |
 | calendar (#48) | `w.calendar` over GtkCalendar | `w.grid` + `w.each`, first weekday from the locale |
 | `w.volume`, `mixer` | `stepped`, `peek_of`, `level_row`, `on_change: v => level.set(v)`, `Number.isFinite` guards | `step`; `w.level`; inputs write back; `null` |
 | `w.network`, its parts | `busy`/`errors`/`going` maps; `section`, `caption`, `field`, `error_label`; `reason`, `capitalised`; `on_toggle` setters | `bar.action`; `w.section`, `w.fact`, `w.item`; `e.reason`; inputs write back |

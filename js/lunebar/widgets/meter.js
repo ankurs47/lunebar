@@ -98,5 +98,13 @@ function marks({ levels, below = false, max = 100 }) {
 function formatted(v, percent, format) {
     if (typeof format === 'function') return v.map(format);
     if (format === 'percent') return percent.map(formats.percent);
-    return v.map(/** @type {Record<string, Format>} */ (formats)[format]);
+    // Checked: one of the named formats.
+    return v.map(NAMED[/** @type {keyof typeof NAMED} */ (format)]);
 }
+
+/** The named formats besides `percent`, each a function of the value alone. */
+const NAMED = {
+    bytes: formats.bytes,
+    duration: (/** @type {number | null} */ s) => formats.duration(s),
+    celsius: formats.celsius,
+};

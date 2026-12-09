@@ -15,7 +15,6 @@ import { icon as icon_widget } from '../widgets/icon.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { tray_menu } from './tray_menu.js';
-import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').TrayItem} TrayItem
@@ -111,12 +110,12 @@ export function click(item, open_menu) {
 }
 
 /**
- * The item's tooltip in markup: its own text, else its title, and what the clicks do.
+ * The item's tooltip: its own text, else its title, and what the clicks do.
  *
  * @param {TrayItem} item
  */
 function tooltip_of(item) {
     const text = item.tooltip.get() ?? item.title.get() ?? item.id;
     const hint = item.has_menu.get() ? ' · right-click for its menu' : '';
-    return `${escape_markup(text)}${hint}`;
+    return `${text}${hint}`;
 }

@@ -1,5 +1,5 @@
 // What the compositor built-ins share (builtins.md, "Compositor"): which output an item is on, app
-// icons and window titles in markup.
+// icons and window titles.
 import { icon } from '../icons/icon.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 
@@ -35,10 +35,3 @@ export const app_icon = (app_id) =>
  * @returns {string}
  */
 export const title_of = (win) => win.title.get() || win.app_id.get();
-
-/**
- * `s` with Pango markup's special characters escaped, for a tooltip that shows a window title.
- *
- * @param {string} s
- */
-export const escape_markup = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -6,7 +6,7 @@ import { button } from '../widgets/button.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { builtin } from './builtin.js';
-import { app_icon, escape_markup, title_of } from './windows.js';
+import { app_icon, title_of } from './windows.js';
 
 /** @typedef {import('../svc.js').Window} Window */
 
@@ -24,8 +24,7 @@ export const urgent = builtin({
         const icons = each(windows, (/** @type {Window} */ win) =>
             app_icon(() => win.app_id.get()),
         );
-        const titles = () =>
-            windows.get().map((/** @type {Window} */ w) => escape_markup(title_of(w)));
+        const titles = () => windows.get().map((/** @type {Window} */ w) => title_of(w));
         return {
             // The class on the button itself, so a `class` given adds to it.
             child: button([icon_widget(icon.alert), icons], { class: 'urgent' }),

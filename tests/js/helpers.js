@@ -112,6 +112,38 @@ test('format.ago: just now under a minute, then minutes, hours and days', () => 
     );
 });
 
+test("format.duration's clock style", () => {
+    const clock = (/** @type {number} */ s) => format.duration(s, { style: 'clock' });
+    assert_eq([clock(225), clock(3723), clock(5), clock(0)], ['3:45', '1:02:03', '0:05', '0:00']);
+});
+
+test('format.time: ms in a time zone, or a date as that local day', () => {
+    assert_eq(format.time(90_000, '%Y-%m-%d %H:%M', { timezone: 'UTC' }), '1970-01-01 00:01');
+    assert_eq(format.time(0, '%H:%M', { timezone: 'Asia/Kolkata' }), '05:30');
+    assert_eq(format.time('2026-12-09', '%Y-%m-%d %H:%M'), '2026-12-09 00:00');
+    assert_eq(format.time(null, '%H'), '');
+});
+
+test('format: bad arguments and unknown options throw at the call', () => {
+    const message = (/** @type {() => unknown} */ fn) => thrown(fn).message;
+    assert_eq(
+        [
+            message(() => format.time('2026-02-30', '%d')),
+            message(() => format.time(0, '%d', /** @type {any} */ ({ timzone: 'UTC' }))),
+            message(() => format.time(0, '%d', { timezone: 'Mars/Base' })),
+            message(() => format.percent(/** @type {any} */ ('40'))),
+            message(() => format.duration(5, /** @type {any} */ ({ style: 'digital' }))),
+        ],
+        [
+            `bar.format.time: when: expected ms since the epoch, or a date like '2026-12-09', got the string "2026-02-30"`,
+            "bar.format.time: 'timzone' is not an option (did you mean 'timezone'?)",
+            `bar.format.time: 'timezone': expected an IANA time zone, such as 'Europe/Berlin', got the string "Mars/Base"`,
+            'bar.format.percent: expected a number, got the string "40"',
+            `bar.format.duration: 'style': expected one of 'words', 'clock', got the string "digital"`,
+        ],
+    );
+});
+
 test('setter: the handler given, else a writable signal’s set, else a throw', () => {
     const s = state(1);
     setter(s, undefined, 'w.cycle', 'on_change')(2);

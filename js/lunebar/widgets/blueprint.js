@@ -61,6 +61,12 @@ export function define(primitive) {
         const site = call_site();
         const [options, children] = split_arguments(primitive, args, site);
         const props = check_options(api, checks, options, site);
+        if ('tooltip' in props && 'tooltip_markup' in props) {
+            throw error_at(
+                site,
+                `${api}: 'tooltip' is plain text, 'tooltip_markup' markup: give one`,
+            );
+        }
         return new Blueprint(primitive, props, flatten(primitive, children, site), site);
     };
 }

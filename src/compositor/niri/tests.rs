@@ -115,6 +115,7 @@ fn without_a_socket_it_fails() {
 fn caps_are_niris_with_blur_from_the_globals() {
     let caps = caps_from(&Globals::default());
     assert!(caps.has(Cap::Overview) && caps.has(Cap::Columns) && !caps.has(Cap::Blur));
+    assert!(caps.has(Cap::WindowWorkspaces));
     assert!(!caps.has(Cap::Fullscreen) && !caps.has(Cap::WindowCapture));
     let blur = crate::wayland::Global {
         name: 1,

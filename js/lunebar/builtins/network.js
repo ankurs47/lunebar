@@ -14,7 +14,6 @@ import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { network_details } from './network_details.js';
-import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService
@@ -117,14 +116,13 @@ export function link_icon(link, off, vpn = false) {
 export function summary(n) {
     const link = carrier(n);
     if (!link) return n.has_wifi.get() && !n.wifi_enabled.get() ? 'Wi-Fi off' : 'Offline';
-    // Names are escaped: the tooltip is markup, and an SSID like "AT&T" would break it.
-    const name = escape_markup(link.name.get());
+    const name = link.name.get();
     const parts =
         link.kind.get() === 'wifi'
             ? ['Wi-Fi', name, `signal ${format_percent(link.strength.get())}`]
             : [link.kind.get() === 'ethernet' ? 'Ethernet' : 'Connected', name];
     const vpn = /** @type {NetworkLink[]} */ (n.links.get()).find((l) => l.kind.get() === 'vpn');
-    if (vpn) parts.push(`VPN ${escape_markup(vpn.name.get())}`);
+    if (vpn) parts.push(`VPN ${vpn.name.get()}`);
     const connectivity = n.connectivity.get();
     if (connectivity === 'portal') parts.push('sign-in needed');
     else if (limited(connectivity)) parts.push('no internet');

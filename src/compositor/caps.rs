@@ -7,6 +7,7 @@ use crate::engine::Value;
 pub enum Cap {
     Workspaces,
     Windows,
+    WindowWorkspaces,
     MoveWindows,
     Urgent,
     Fullscreen,
@@ -22,9 +23,10 @@ pub enum Cap {
 }
 
 impl Cap {
-    pub const ALL: [Cap; 14] = [
+    pub const ALL: [Cap; 15] = [
         Cap::Workspaces,
         Cap::Windows,
+        Cap::WindowWorkspaces,
         Cap::MoveWindows,
         Cap::Urgent,
         Cap::Fullscreen,
@@ -44,6 +46,7 @@ impl Cap {
         match self {
             Cap::Workspaces => "workspaces",
             Cap::Windows => "windows",
+            Cap::WindowWorkspaces => "window_workspaces",
             Cap::MoveWindows => "move_windows",
             Cap::Urgent => "urgent",
             Cap::Fullscreen => "fullscreen",

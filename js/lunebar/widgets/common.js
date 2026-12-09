@@ -28,6 +28,9 @@ const SAME_NAMED = Object.freeze({
     valign: 'valign',
 });
 
+/** The tooltip props and the GTK property each sets: `tooltip` is plain text. */
+const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'tooltip_markup' });
+
 /**
  * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner.
  *
@@ -39,7 +42,11 @@ export function apply_common(widget, bp, mount) {
     apply_names(widget, bp, mount);
     bind_props(widget, bp, mount, SAME_NAMED);
     if ('status' in bp.props) apply_status(widget, bp, mount);
-    else bind_prop(bp, 'tooltip', mount, (v) => widget.set('tooltip_markup', v ? String(v) : null));
+    else {
+        for (const [key, property] of Object.entries(TOOLTIPS)) {
+            bind_prop(bp, key, mount, (v) => widget.set(property, v ? String(v) : null));
+        }
+    }
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
     connect_handlers(widget, bp, mount);
 }

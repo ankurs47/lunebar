@@ -7,6 +7,7 @@ import { assert_eq, run, test, thrown } from './harness.js';
 const NAMES = [
     'workspaces',
     'windows',
+    'window_workspaces',
     'move_windows',
     'urgent',
     'fullscreen',

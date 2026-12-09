@@ -29,7 +29,7 @@ const win = (id, app_id, workspace, output, fields = {}) => ({
     ...fields,
 });
 
-const CAPS = ['workspaces', 'windows', 'urgent', 'move_windows'];
+const CAPS = ['workspaces', 'windows', 'window_workspaces', 'urgent', 'move_windows'];
 const WORKSPACES = [
     ws('1', 'DP-1', { active: true, focused: true }),
     ws('2', 'DP-1', { name: 'web' }),
@@ -59,7 +59,7 @@ host.fake_apps([
 const { state, svc, w } = await import('lunebar');
 const { focus_next, group_windows } = await import('lunebar:/lunebar/builtins/taskbar.js');
 const { app_entry, app_menu } = await import('lunebar:/lunebar/builtins/app_menu.js');
-const { escape_markup } = await import('lunebar:/lunebar/builtins/windows.js');
+const { windows_by_workspace } = await import('lunebar:/lunebar/builtins/workspaces.js');
 const { fields } = await import('lunebar:/lunebar/widgets/fields.js');
 const { Derive } = await import('lunebar:/lunebar/signal.js');
 const { all_texts: texts, has, on_bar, opened, with_class } = await import('./tree.js');
@@ -231,14 +231,11 @@ test('workspaces: app icons and .empty, from the windows on each', async () => {
             [true, 0],
         ],
     );
-    // No window with a workspace (the generic backend): emptiness isn't known.
-    send([win('a', 'firefox', null, 'DP-1')]);
-    await settle();
-    assert_eq(with_class(widget(), 'empty').length, 0);
 });
 
-test('window titles in tooltips are escaped', () => {
-    assert_eq(escape_markup(`a <b> & "c"`), 'a &#60;b&#62; &#38; &#34;c&#34;');
+test('workspaces: without caps.window_workspaces, emptiness isn’t known', () => {
+    assert_eq(windows_by_workspace(svc.compositor, false).get(), null);
+    assert_eq(windows_by_workspace(svc.compositor, true).get() instanceof Map, true);
 });
 
 await run();
