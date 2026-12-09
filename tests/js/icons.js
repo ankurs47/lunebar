@@ -80,7 +80,8 @@ test('a glyph no font has falls back', () => {
 
 test('a codepoint must be a Unicode scalar value', () => {
     for (const bad of [0, -1, 0xd800, 0xdfff, 0x110000, 1.5]) {
-        assert_eq(thrown(() => icon.glyph(bad)).name, 'TypeError', `${bad}`);
+        const glyph = thrown(() => icon.glyph(bad)).message;
+        assert_eq(glyph.startsWith('bar.icon.glyph: the codepoint: expected'), true, `${bad}`);
         const { message } = thrown(() => configure_icons({ names: { cpu: { glyph: bad } } }));
         assert_eq(message.startsWith('icons.names.cpu'), true, `${bad}`);
     }

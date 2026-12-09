@@ -11,9 +11,10 @@ system. This page writes `bar.x` for the export `x`.
 - **One call shape: `name(content, options)`.** Content is what has no sensible default, in order;
   every other parameter goes in an options object last. No content inside options, no builders,
   setup objects or registration.
-- **Options are checked** at every call that takes them, as `w.*` and the config are: an unknown
-  key or a value of the wrong type throws at the caller's line (`bar.socket: 'on_mesage' is not an
-  option (did you mean 'on_message'?)`). An option left `undefined` counts as not given (#195).
+- **Options are checked** at every call that takes them, as `w.*` and the config are, including
+  `bar.format.*`, `bar.dropdowns.*` and service methods (`network.join`): an unknown key or a
+  value of the wrong type throws at the caller's line (`bar.socket: 'on_mesage' is not an option
+  (did you mean 'on_message'?)`). An option left `undefined` counts as not given (#195, #212).
 - **Bad arguments throw at the call; failures of the work reject.** Functions, signals, commands,
   durations and URLs are checked when the call is made, and the message starts with the call's
   name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
@@ -134,8 +135,10 @@ const counter = ({ output }) => {
 | `s.toggle()` | Sets a writable boolean signal to its opposite |
 | `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row |
 | `bar.levels(s, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
-| `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one |
+| `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one. `null` is `''`; anything but a number throws |
+| `bar.format.duration(s, { style: 'clock' })` | `'3:45'`, `'1:02:03'`; the default style is `'2 h 10 min'` |
 | `bar.format.ago(ms, now)` | `'just now'`, `'5 min ago'`, `'3 h ago'`, `'2 d ago'`; `now` defaults to `Date.now()` |
+| `bar.format.time(when, strftime, { timezone })` | GLib's strftime, localized (QuickJS has no `Intl`). `when` is ms since the epoch, or `'YYYY-MM-DD'`, that day's local midnight; `timezone` an IANA name for an instant, local time by default |
 
 Rules:
 

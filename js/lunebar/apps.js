@@ -1,5 +1,7 @@
 // `bar.apps` (api.md, "Apps"): installed apps' desktop entries, found from an `app_id` the same way
 // app icons are (icons.md, "Resolving").
+import { argument } from './arguments.js';
+import { string } from './checks.js';
 import { host, request } from './host.js';
 import { current_owner } from './owner.js';
 
@@ -20,8 +22,16 @@ import { current_owner } from './owner.js';
  * @param {string} app_id a window's `app_id`
  * @returns {Promise<App | null>}
  */
-async function lookup(app_id) {
-    if (typeof app_id !== 'string') throw new TypeError('bar.apps.lookup: expected an app id');
+function lookup(app_id) {
+    // Checked here, not in `find`: an `async` function would reject rather than throw.
+    return find(argument('bar.apps.lookup', string, app_id, 'the app id'));
+}
+
+/**
+ * @param {string} app_id
+ * @returns {Promise<App | null>}
+ */
+async function find(app_id) {
     const entry = await request(current_owner(), 'app_lookup', app_id);
     if (!entry) return null;
     return Object.freeze({

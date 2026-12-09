@@ -4,7 +4,7 @@
 import './console.js';
 import { argument, argument_error, check_options, computation } from './arguments.js';
 import { AsyncDerive } from './async_derive.js';
-import { any, duration } from './checks.js';
+import { any, duration, string } from './checks.js';
 import { host } from './host.js';
 import { info, resolve } from './paths.js';
 import { Derive, PENDING, State } from './signal.js';
@@ -59,8 +59,16 @@ export const config_dir = info.config_dir;
  * @param {string} path relative to the config folder, or absolute
  * @returns {Promise<Record<string, any> | null>} the module's namespace object
  */
-export async function try_import(path) {
-    const file = resolve(config_dir, path);
+export function try_import(path) {
+    // Checked here: in an `async` function it would reject rather than throw.
+    return import_if_there(resolve(config_dir, argument('bar.try_import', string, path)));
+}
+
+/**
+ * @param {string} file
+ * @returns {Promise<Record<string, any> | null>}
+ */
+async function import_if_there(file) {
     host.track_module(file);
     if (!host.file_exists(file)) return null;
     return import(file);

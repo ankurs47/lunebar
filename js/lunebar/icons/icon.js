@@ -1,12 +1,18 @@
 // `bar.icon` (icons.md): icon references by name, the level helpers, app icons and glyphs. A
 // reference is resolved when a widget shows it, so the config's `icons` settings, which are read
 // after init.js has run, apply wherever the reference was taken. An unknown name is an error then.
-import { check_options } from '../arguments.js';
-import { boolean } from '../checks.js';
+import { argument, check_options } from '../arguments.js';
+import { boolean, string } from '../checks.js';
 import { did_you_mean, read_only } from '../config.js';
 import { host } from '../host.js';
 import { CODEPOINTS } from './codepoints.js';
 import { icon_settings, is_codepoint } from './settings.js';
+
+/** @type {import('../checks.js').Check} */
+const app_id_check = (v) => (string(v) ? "an app id, such as 'firefox'" : null);
+
+/** @type {import('../checks.js').Check} */
+const codepoint_check = (v) => (is_codepoint(v) ? null : 'a codepoint, such as 0xf0e0');
 
 /** An icon reference: what `bar.icon` hands out, accepted wherever an icon is. */
 export class IconRef {
@@ -196,8 +202,7 @@ const helpers = Object.freeze({
      * @param {string} app_id
      */
     app(app_id) {
-        if (typeof app_id !== 'string') throw new TypeError('bar.icon.app: expected an app id');
-        return new IconRef('app', app_id);
+        return new IconRef('app', argument('bar.icon.app', app_id_check, app_id));
     },
     /**
      * A Nerd Font glyph, or `fallback` where no installed font has it.
@@ -206,9 +211,7 @@ const helpers = Object.freeze({
      * @param {unknown} [fallback] a reference or theme name; nothing by default
      */
     glyph(codepoint, fallback = null) {
-        if (!is_codepoint(codepoint)) {
-            throw new TypeError('bar.icon.glyph: expected a codepoint, such as 0xf0e0');
-        }
+        argument('bar.icon.glyph', codepoint_check, codepoint, 'the codepoint');
         return new IconRef('glyph', codepoint, fallback);
     },
 });

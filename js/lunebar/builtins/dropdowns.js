@@ -31,7 +31,9 @@ function checked(name, make, checks) {
 
 export const dropdowns = Object.freeze({
     mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
-    network: checked('network', network_details, { editor: command }),
+    network: checked('network', network_details, {
+        editor: (v) => (v === null ? null : command(v)),
+    }),
     network_connection: checked('network_connection', network_connection, {}),
     vpn_profiles: checked('vpn_profiles', vpn_profiles, { exclusive: boolean }),
     wifi_networks: checked('wifi_networks', wifi_networks, {}),
