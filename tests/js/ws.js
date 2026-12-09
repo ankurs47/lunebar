@@ -67,6 +67,59 @@ test('a subscription gets its replies, waits for on_open, and is sent again on r
     owner.dispose();
 });
 
+test('wait takes the first message its match accepts, before on_message', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    /** @type {any} */
+    let authed = null;
+    const socket = owner.run(() =>
+        ws(url, {
+            /** @returns {Generator<Promise<unknown>, void, any>} */
+            *on_open(/** @type {import('lunebar:/lunebar/ws.js').WebSocket} */ s) {
+                s.send({ type: 'auth', token: 't' });
+                authed = yield s.wait((/** @type {any} */ m) => m.type === 'auth');
+            },
+            on_message: (/** @type {unknown} */ msg) => got.push(msg),
+        }),
+    );
+    await until(() => authed !== null);
+    assert_eq([authed.token, got.length], ['t', 0]);
+    socket.send({ type: 'other' });
+    await until(() => got.length === 1);
+    owner.dispose();
+});
+
+test('wait times out, and rejects when the connection closes', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url));
+    await until(() => socket.connected.peek());
+    const late = await rejection(owner.run(() => socket.wait(() => false, { timeout: '20ms' })));
+    assert_eq(late.message, `ws ${url}: no matching message in 0.02 s`);
+    const closed = owner.run(() => socket.wait(() => false));
+    host.ws_close(4000);
+    assert_eq((await rejection(closed)).message, `ws ${url}: the connection closed`);
+    owner.dispose();
+});
+
+test('unsubscribe sends its message when a subscription closes', async () => {
+    const owner = new Owner();
+    /** @type {any[]} */
+    const got = [];
+    const socket = owner.run(() =>
+        ws(url, {
+            unsubscribe: (/** @type {number} */ id) => ({ type: 'unsubscribe', subscription: id }),
+            on_message: (/** @type {unknown} */ msg) => got.push(msg),
+        }),
+    );
+    const sub = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    const first = await sub.ready;
+    sub.close();
+    await until(() => got.length === 1);
+    assert_eq(got[0], { type: 'unsubscribe', subscription: first.id });
+    owner.dispose();
+});
+
 test('a pending request rejects when the connection closes', async () => {
     const owner = new Owner();
     const socket = owner.run(() => ws(url));
