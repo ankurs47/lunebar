@@ -41,7 +41,12 @@ const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'toolt
  */
 export function apply_common(widget, bp, mount) {
     apply_names(widget, bp, mount);
-    bind_props(widget, bp, mount, SAME_NAMED);
+    const spec = as_spec(bp.props.dropdown);
+    const anchor = spec ? new Anchor(widget, bp, spec, mount) : null;
+    const { visible, ...packing } = SAME_NAMED;
+    bind_props(widget, bp, mount, packing);
+    // An anchor stays shown while its own dropdown is open (dropdowns.md, "Behaviour").
+    bind_prop(bp, 'visible', mount, (v) => (anchor ? anchor.show(v) : widget.set(visible, v)));
     if ('status' in bp.props) apply_status(widget, bp, mount);
     else {
         for (const [key, property] of Object.entries(TOOLTIPS)) {
@@ -49,7 +54,7 @@ export function apply_common(widget, bp, mount) {
         }
     }
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
-    connect_handlers(widget, bp, mount);
+    connect_handlers(widget, bp, mount, anchor);
 }
 
 /**
@@ -109,16 +114,15 @@ function replace_classes(widget, bp, mount) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {Anchor | null} anchor the widget's dropdown
  */
-function connect_handlers(widget, bp, mount) {
+function connect_handlers(widget, bp, mount, anchor) {
     const { props } = bp;
-    const handler = (/** @type {string} */ key) => handler_of(bp, key, mount);
+    const self = self_of(anchor);
+    const handler = (/** @type {string} */ key) => handler_of(bp, key, mount, self);
     /** @type {[number, () => void][]} */
     let clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [b, handler(key)]);
-    const spec = as_spec(props.dropdown);
-    if (spec) {
-        const anchor = new Anchor(widget, bp, spec, mount);
-        spec.attach?.(anchor);
+    if (anchor) {
         clicks = [
             ...clicks.filter(([b]) => b !== anchor.button),
             [anchor.button, () => anchor.toggle()],
@@ -136,20 +140,38 @@ function connect_handlers(widget, bp, mount) {
 }
 
 /**
+ * What a common handler gets last: the widget, as `self.dropdown.open()`.
+ *
+ * @typedef {{ dropdown: { open: () => void, close: () => void } | null }} Self
+ */
+
+/**
+ * @param {Anchor | null} anchor
+ * @returns {Self}
+ */
+function self_of(anchor) {
+    const dropdown = anchor && { open: () => anchor.open(), close: () => anchor.close() };
+    return Object.freeze({ dropdown: dropdown && Object.freeze(dropdown) });
+}
+
+/**
  * The handler prop `key` of `bp` as a function to call: a command runs as `run_command` does, a
- * function under the mount's owner, its throw reported and a generator run as a task.
+ * function under the mount's owner, its throw reported and a generator run as a task. With
+ * `self`, a function gets it after its own arguments.
  *
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {string} key a prop the blueprint has
  * @param {import('./mount.js').Mount} mount
+ * @param {Self} [self]
  * @returns {(...args: any[]) => unknown}
  */
-export function handler_of(bp, key, mount) {
+export function handler_of(bp, key, mount, self) {
     const given = bp.props[key];
     if (is_command(given)) return () => run_command(given, mount);
     const fn = /** @type {Function} checked by the prop */ (given);
     const what = `w.${bp.primitive.type} ${key}`;
-    return (...args) => call(mount.owner, what, fn, ...args);
+    const last = self ? [self] : [];
+    return (...args) => call(mount.owner, what, fn, ...args, ...last);
 }
 
 /**

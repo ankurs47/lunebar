@@ -13,6 +13,8 @@ import { SCROLLS_PAST_LIMIT, Widget } from './widget.js';
 export class Anchor {
     /** @type {Owner | null} the open dropdown's, null while closed */
     #open = null;
+    /** The `visible` prop's value, applied once the dropdown closes. */
+    #wanted = true;
 
     /**
      * @param {Widget} widget
@@ -45,6 +47,17 @@ export class Anchor {
         return BUTTONS[this.spec.options.button];
     }
 
+    /**
+     * The `visible` prop: hiding waits while the dropdown is open, so turning something off from
+     * its own dropdown doesn't close it under the pointer.
+     *
+     * @param {boolean} visible
+     */
+    show(visible) {
+        this.#wanted = visible;
+        this.widget.set('visible', visible || this.#open !== null);
+    }
+
     toggle() {
         if (this.#open) this.close();
         else this.open();
@@ -73,6 +86,7 @@ export class Anchor {
         owner.dispose();
         this.widget.remove_class('open');
         dropdowns.closed(this.entry);
+        if (!this.#wanted && !this.mount.owner.disposed) this.widget.set('visible', false);
     }
 
     /**

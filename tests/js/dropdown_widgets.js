@@ -151,13 +151,26 @@ test('a content function that closes it or builds nothing leaves it closed', asy
     );
 });
 
-test('the dropdown closes and unregisters when its anchor goes or hides', async () => {
+test('an anchor hidden while its dropdown is open stays until it closes', async () => {
     const shown = state(true);
     const a = await mount(w.button('x', { name: 'gone', visible: shown, dropdown: () => 'in' }));
     dropdown.open('gone');
     shown.set(false);
     await settle();
-    assert_eq([popover(a.tree()), dropdown.current.get()], [undefined, null]);
+    assert_eq([a.tree().visible, popover(a.tree())?.visible], [true, true], 'still open');
+    shown.set(true);
+    await settle();
+    shown.set(false);
+    await settle();
+    dropdown.close();
+    assert_eq([a.tree().visible, dropdown.current.get()], [false, null], 'hidden once closed');
+});
+
+test('the dropdown closes and unregisters when its anchor goes', async () => {
+    const shown = state(true);
+    const a = await mount(w.button('x', { name: 'gone', visible: shown, dropdown: () => 'in' }));
+    shown.set(false);
+    await settle();
     dropdown.open('gone');
     assert_eq(popover(a.tree()), undefined, "a hidden anchor doesn't open");
     shown.set(true);
@@ -191,6 +204,29 @@ test('button: right leaves the left click to on_click', async () => {
     );
     widget.emit('clicked');
     assert_eq([left, popover(tree())], [1, undefined]);
+});
+
+test('a handler gets the widget last, to open and close its dropdown', async () => {
+    /** @type {any[]} */
+    const selves = [];
+    const { widget, tree } = await mount(
+        w.button('x', {
+            on_click: (/** @type {any} */ self) => {
+                selves.push(self);
+                self.dropdown.open();
+            },
+            dropdown: w.dropdown(() => 'menu', { button: 'right' }),
+        }),
+    );
+    widget.emit('clicked');
+    assert_eq([selves.length, popover(tree())?.visible], [1, true]);
+    selves[0].dropdown.close();
+    assert_eq(popover(tree()), undefined);
+    const plain = await mount(
+        w.button('y', { on_click: (/** @type {any} */ s) => selves.push(s) }),
+    );
+    plain.widget.emit('clicked');
+    assert_eq(selves[1].dropdown, null, 'no dropdown');
 });
 
 test('a widget as the dropdown is built afresh on each open', async () => {
