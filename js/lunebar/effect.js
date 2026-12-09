@@ -2,6 +2,8 @@
 // what it read changes; alien-signals tracks the reads and queues it. Like a derive, an effect
 // can't set signals while it's tracked (up to a task's first `yield`), so no effect can queue
 // another and no flush can loop: signals change only from outside the graph.
+import { argument } from './arguments.js';
+import { callback } from './checks.js';
 import { Owner } from './owner.js';
 import { as_observer, untracked } from './signal.js';
 import { call } from './task.js';
@@ -56,6 +58,7 @@ export class Effect extends Owner {
  * @param {() => unknown} fn
  */
 export function effect(fn) {
+    argument('bar.effect', callback, fn);
     const e = new Effect(fn);
     e.execute();
     return () => e.dispose();

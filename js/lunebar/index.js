@@ -2,9 +2,11 @@
 // uses (`import { w, svc, state } from 'lunebar'`), or all of it (`import * as bar from 'lunebar'`).
 // Later issues add the rest of the API here.
 import './console.js';
+import { argument, computation } from './arguments.js';
 import { host } from './host.js';
 import { info, resolve } from './paths.js';
 import { Derive, State } from './signal.js';
+import { call_site } from './widgets/site.js';
 
 export { apps } from './apps.js';
 export { dropdowns } from './builtins/dropdowns.js';
@@ -74,5 +76,5 @@ export function state(init) {
  * @param {() => any} fn synchronous: for work that waits, use `effect` or `poll`
  */
 export function derive(fn) {
-    return new Derive(fn);
+    return new Derive(argument('bar.derive', computation, fn), call_site());
 }

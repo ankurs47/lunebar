@@ -14,6 +14,10 @@ system. This page writes `bar.x` for the export `x`.
 - **Options are checked** at every call that takes them, as `w.*` and the config are: an unknown
   key or a value of the wrong type throws at the caller's line (`bar.socket: 'on_mesage' is not an
   option (did you mean 'on_message'?)`). An option left `undefined` counts as not given (#195).
+- **Bad arguments throw at the call; failures of the work reject.** Functions, signals, commands,
+  durations and URLs are checked when the call is made, and the message starts with the call's
+  name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
+  user's line instead of surfacing later inside Lunebar (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
   handles or wire types.
 - **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.
@@ -103,7 +107,9 @@ const counter = ({ output }) => {
 
 Rules:
 
-- **Only effects wait.** Props and derives are synchronous; returning a Promise is an error. Only
+- **Only effects wait.** Props and derives are synchronous: `bar.derive` and `.map` refuse an
+  `async` or generator function, and a derive that returns a Promise is reported at the line that
+  made it and keeps its last value. Only
   reads before an effect's first `yield`/`await` are tracked. A dependency change cancels a waiting
   run (its calls aborted, cleanups run) and starts a fresh one.
 - **Sets come from outside the graph:** handlers, sources, polls, feeds, timers, effects after a

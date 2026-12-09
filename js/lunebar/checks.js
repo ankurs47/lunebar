@@ -94,7 +94,11 @@ export function is_command(v) {
 }
 
 /** @type {Check} */
-export const command = (v) => (is_command(v) ? null : "a command like ['foot']");
+export const command = (v) => {
+    if (is_command(v)) return null;
+    const bad = Array.isArray(v) ? v.findIndex((a) => typeof a !== 'string') : -1;
+    return bad < 0 ? "a command like ['foot']" : `a command of strings (item ${bad} isn't)`;
+};
 
 /** @type {Check} */
 export const handler = (v) =>

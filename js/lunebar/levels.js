@@ -1,8 +1,10 @@
 // `bar.levels` (api.md, "Reactivity"): threshold classes for `class:`. Levels are exclusive, so
 // CSS styles `.critical` without undoing `.warning`.
-import { check_options } from './arguments.js';
-import { boolean } from './checks.js';
+import { argument, check_options, signal } from './arguments.js';
+import { boolean, number, record_of } from './checks.js';
 import { Signal } from './signal.js';
+
+const THRESHOLDS = record_of(number, 'an object of numbers by level, { warning: 70 }');
 
 /**
  * A class object with one entry per level, true while `value` has reached that level and no more
@@ -14,6 +16,8 @@ import { Signal } from './signal.js';
  * @returns {Record<string, () => boolean>}
  */
 export function levels(value, thresholds, opts = {}) {
+    argument('bar.levels', signal, value, 'the value');
+    argument('bar.levels', THRESHOLDS, thresholds, 'the thresholds');
     const { below = false } = check_options('bar.levels', { below: boolean }, opts);
     const reached = (/** @type {number} */ v, /** @type {number} */ t) => (below ? v <= t : v >= t);
     // Most severe first: the highest threshold, or the lowest with `below`.

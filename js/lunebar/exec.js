@@ -3,8 +3,8 @@
 // `\r` dropped, no final newline), stderr goes to the bar's log as a child's always has. Ends with
 // its owner, which kills the child.
 import { abortable } from './abortable.js';
-import { check_options } from './arguments.js';
-import { boolean, duration, is_command, string, string_record } from './checks.js';
+import { argument, check_options } from './arguments.js';
+import { boolean, command, duration, string, string_record } from './checks.js';
 import { current_owner } from './owner.js';
 import { reduce } from './pick.js';
 import { HostStream } from './streams.js';
@@ -44,7 +44,7 @@ export class ExecError extends Error {
  * @returns {Promise<ExecResult>}
  */
 export function exec(cmd, opts = {}) {
-    if (!is_command(cmd)) throw new Error("bar.exec: the command as a list of strings, ['ls']");
+    argument('bar.exec', command, cmd);
     const given = check_options('bar.exec', OPTIONS, opts);
     const { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true, pick } = given;
     // Taken now: after the first wait, neither the owner nor the caller's line is known.

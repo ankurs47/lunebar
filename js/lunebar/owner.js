@@ -2,6 +2,8 @@
 // owner current when it was made, and disposing an owner disposes everything under it. The current
 // owner is a global, set while Lunebar runs code for an owner; after an `await` it is lost, which
 // is why code that waits more than once is a generator (task.js).
+import { argument } from './arguments.js';
+import { callback } from './checks.js';
 import { host } from './host.js';
 import { report } from './report.js';
 
@@ -116,7 +118,7 @@ export function current_owner() {
  * @param {() => void} fn
  */
 export function on_cleanup(fn) {
-    current_owner().on_cleanup(fn);
+    current_owner().on_cleanup(argument('bar.on_cleanup', callback, fn));
 }
 
 /** @param {() => void} fn */

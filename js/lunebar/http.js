@@ -1,7 +1,7 @@
 // `bar.http` (api.md, "Network"): requests through the process's libsoup session, which caches
 // and revalidates, and holds back a host that answered `429`/`503` with `Retry-After`. Ends with
 // its owner. A poll's run that gets `X-Poll-Interval` waits at least that long before the next.
-import { check_options } from './arguments.js';
+import { argument, argument_error, check_options } from './arguments.js';
 import { any, boolean, duration, record_of, string, string_record } from './checks.js';
 import { request as host_request, parse_json } from './host.js';
 import { current_owner } from './owner.js';
@@ -90,8 +90,30 @@ export class HttpError extends Error {
  * @returns {Promise<HttpResponse>}
  */
 export function request(url, opts = {}) {
-    return send(url, check_options('bar.http.request', OPTIONS, opts));
+    return send(url, checked('bar.http.request', OPTIONS, url, opts));
 }
+
+/**
+ * The options of a call to `api`, checked with `url`.
+ *
+ * @param {string} api
+ * @param {Record<string, import('./checks.js').Check>} checks
+ * @param {unknown} url
+ * @param {unknown} opts
+ * @returns {RequestOptions}
+ */
+function checked(api, checks, url, opts) {
+    argument(api, http_url, url, 'the URL');
+    const given = check_options(api, checks, opts);
+    if (given.body !== undefined && given.json !== undefined) {
+        throw argument_error(api, 'give body or json, not both');
+    }
+    return given;
+}
+
+/** @type {import('./checks.js').Check} */
+const http_url = (v) =>
+    typeof v === 'string' && /^https?:\/\//i.test(v) ? null : 'an http:// or https:// URL';
 
 /**
  * `request` with checked options.
@@ -129,8 +151,6 @@ function send(url, opts) {
  * @param {RequestOptions} opts
  */
 function request_fields(url, method, { query, headers = {}, body, json, timeout, pick }) {
-    if (typeof url !== 'string') throw new Error('http: the URL as a string');
-    if (body !== undefined && json !== undefined) throw new Error('http: give body or json');
     const sent = { ...headers };
     if (json !== undefined && !has_header(sent, 'content-type')) {
         sent['Content-Type'] = 'application/json';
@@ -178,7 +198,7 @@ function with_query(url, query) {
  */
 function verb(method) {
     const api = `bar.http.${method.toLowerCase()}`;
-    return (url, opts = {}) => send(url, { ...check_options(api, VERB_OPTIONS, opts), method });
+    return (url, opts = {}) => send(url, { ...checked(api, VERB_OPTIONS, url, opts), method });
 }
 
 export const get = verb('GET');

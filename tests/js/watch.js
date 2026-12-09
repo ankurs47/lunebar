@@ -80,7 +80,7 @@ test('a read that fails keeps the last value', async () => {
 test('options are checked', () => {
     assert_eq(
         thrown(() => watch.file('x', { pick: '.' })).message,
-        "watch.file: pick needs format: 'json'",
+        "bar.watch.file: pick needs format: 'json'",
     );
     assert_eq(
         // @ts-expect-error: a wrong format, on purpose

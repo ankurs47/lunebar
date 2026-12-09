@@ -1,8 +1,10 @@
 // Checks on what public calls are given (api.md, "Conventions"): a bad argument throws at the
 // caller's line, the message starting with the call's name (`bar.exec:`); unknown options are
 // errors, with a suggestion. Failures of the work itself reject instead.
-import { describe } from './checks.js';
+import { describe, duration } from './checks.js';
 import { a, did_you_mean, is_plain_object } from './config.js';
+import { Signal } from './signal.js';
+import { seconds } from './time.js';
 import { call_site, error_at } from './widgets/site.js';
 
 /** @typedef {import('./checks.js').Check} Check */
@@ -18,20 +20,53 @@ export function argument_error(api, message) {
 }
 
 /**
- * `value`, if it passes `check`; else throws at the caller's line: `api: name: expected …, got …`.
+ * `value`, if it passes `check`; else throws at the caller's line: `api: expected …, got …`, with
+ * `name` before `expected` when given.
  *
  * @template T
  * @param {string} api
- * @param {string} name what the argument is: `'the command'`
  * @param {Check} check
  * @param {T} value
+ * @param {string} [name] which argument, when there are several: `'thresholds'`
  * @returns {T}
  */
-export function argument(api, name, check, value) {
+export function argument(api, check, value, name) {
     const expected = check(value);
-    if (expected) throw argument_error(api, mismatch(name, expected, value));
-    return value;
+    if (!expected) return value;
+    const message = name
+        ? mismatch(name, expected, value)
+        : `expected ${expected}, got ${describe(value)}`;
+    throw argument_error(api, message);
 }
+
+/** @type {Check} */
+export const signal = (v) => (v instanceof Signal ? null : 'a signal');
+
+/**
+ * A function whose result is the value: not `async`, nor a generator, which would give a Promise
+ * or an iterator.
+ *
+ * @type {Check}
+ */
+export const computation = (v) =>
+    typeof v === 'function' && !WAITING.has(v.constructor.name)
+        ? null
+        : 'a function that returns the value (for work that waits, use bar.poll or bar.effect)';
+
+/** Constructor names of the functions that don't return their result as it is. */
+const WAITING = new Set(['AsyncFunction', 'GeneratorFunction', 'AsyncGeneratorFunction']);
+
+/**
+ * A duration above 0.
+ *
+ * @type {Check}
+ */
+export const interval = (v) => {
+    const expected = duration(v);
+    if (expected) return expected;
+    // A duration, as that check just found.
+    return seconds(/** @type {number | string} */ (v)) > 0 ? null : 'an interval above 0';
+};
 
 /**
  * `options` without the keys left `undefined`, checked: an object, of known keys only, each value

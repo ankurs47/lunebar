@@ -62,7 +62,14 @@ test('pick reduces a 2xx body into picked', async () => {
 
 test('body and json together are refused', async () => {
     const { message } = thrown(() => http.post(`${base}/x`, { body: 'a', json: {} }));
-    assert_eq(message, 'http: give body or json');
+    assert_eq(message, 'bar.http.post: give body or json, not both');
+});
+
+test('a URL that is not http(s) throws', () => {
+    assert_eq(
+        thrown(() => http.get('/api')).message,
+        'bar.http.get: the URL: expected an http:// or https:// URL, got the string "/api"',
+    );
 });
 
 test('a request rejects with AbortError when its owner goes, leaving nothing behind', async () => {

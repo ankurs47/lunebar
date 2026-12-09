@@ -3,7 +3,7 @@
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
 
-import { argument_error, check_options } from './arguments.js';
+import { argument, argument_error, check_options, interval } from './arguments.js';
 import { any, boolean, is_command, string } from './checks.js';
 import { exec } from './exec.js';
 import { host, subscribe } from './host.js';
@@ -36,14 +36,13 @@ export class Poll extends Source {
     asked = 0;
 
     /**
-     * @param {number | string} every
+     * @param {number | string} every above 0
      * @param {() => unknown} fn may be a generator or async
      * @param {{ init?: any, align?: boolean }} opts
      */
     constructor(every, fn, { init = null, align = false }) {
         super({ init, start: () => this.begin() });
         this.every = seconds(every);
-        if (this.every === 0) throw new Error("poll: the interval can't be 0");
         this.fn = fn;
         this.align = align;
     }
@@ -163,21 +162,21 @@ function start_timer(due, precise, fn) {
  *   pick?: string }} [opts]
  */
 export function poll(every, fn, opts = {}) {
+    argument('bar.poll', interval, every, 'the interval');
+    argument('bar.poll', work, fn, 'what to run');
     if (is_command(fn)) {
         const given = check_options('bar.poll', COMMAND_OPTIONS, opts);
         return new Poll(every, command_run(fn, given), given);
-    }
-    if (typeof fn !== 'function') {
-        throw argument_error(
-            'bar.poll',
-            "a function, or a command like ['nproc'], to run every interval",
-        );
     }
     return new Poll(every, fn, check_options('bar.poll', OPTIONS, opts));
 }
 
 const OPTIONS = { init: any, align: boolean };
 const COMMAND_OPTIONS = { ...OPTIONS, parse: parse_check, pick: string };
+
+/** @type {import('./checks.js').Check} */
+const work = (v) =>
+    typeof v === 'function' || is_command(v) ? null : "a function, or a command like ['nproc']";
 
 /**
  * A poll's function for a command: its output, picked or parsed.
@@ -187,9 +186,9 @@ const COMMAND_OPTIONS = { ...OPTIONS, parse: parse_check, pick: string };
  */
 function command_run(cmd, { parse, pick }) {
     if (parse !== undefined && pick !== undefined) {
-        throw new Error('poll: give parse or pick, not both');
+        throw argument_error('bar.poll', 'give parse or pick, not both');
     }
-    const read = parser(parse, 'poll');
+    const read = parser(parse);
     // One wait, so `async` keeps the run's owner for the call that matters.
     return async () => {
         const result = await exec(cmd, { pick });

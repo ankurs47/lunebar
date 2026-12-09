@@ -140,7 +140,10 @@ test('intervals of a second or more tick on shared whole-second wakeups', async 
 });
 
 test('a zero interval is an error', () => {
-    assert_eq(thrown(() => poll(0, () => 1)).message, "poll: the interval can't be 0");
+    assert_eq(
+        thrown(() => poll(0, () => 1)).message,
+        'bar.poll: the interval: expected an interval above 0, got 0',
+    );
 });
 
 await run();

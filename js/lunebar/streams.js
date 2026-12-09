@@ -3,8 +3,8 @@
 // one by one. A socket reconnects with backoff, a process restarts with backoff when asked to; both
 // end with their owner. Messages are callbacks, not signals: a signal would drop all but the last
 // of several messages in one flush.
-import { check_options } from './arguments.js';
-import { boolean, callback, command, expect, one_of, string_record } from './checks.js';
+import { argument, check_options } from './arguments.js';
+import { boolean, callback, command, one_of, string, string_record } from './checks.js';
 import { HostHandle, host, open, subscribe } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { is_abort, report } from './report.js';
@@ -278,6 +278,7 @@ function until_ended(stream, owner, session) {
  * @returns {Socket}
  */
 export function socket(path, opts = {}) {
+    argument('bar.socket', string, path, 'the path');
     const given = check_options('bar.socket', SOCKET_OPTIONS, opts);
     const { framing = 'lines', on_open, on_message, on_close } = given;
     const parse = framing_of(framing);
@@ -311,7 +312,7 @@ export function socket(path, opts = {}) {
  * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
  */
 export function spawn(cmd) {
-    expect(command, cmd, 'bar.spawn');
+    argument('bar.spawn', command, cmd);
     host.spawn_detached(cmd);
 }
 
@@ -328,7 +329,7 @@ export function spawn(cmd) {
  * @returns {Process}
  */
 export function process(cmd, opts = {}) {
-    expect(command, cmd, 'process');
+    argument('bar.process', command, cmd);
     const given = check_options('bar.process', PROCESS_OPTIONS, opts);
     const { env = {}, framing = 'lines', on_line, on_exit, restart = false } = given;
     const parse = framing_of(framing);

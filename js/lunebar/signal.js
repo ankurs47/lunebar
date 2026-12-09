@@ -5,9 +5,11 @@
 // the flush (flush.js). A derive is only an alien computed while something reads it; read with
 // nothing subscribing, it runs its function untracked instead, so an unread derive never keeps a
 // source (or a service's feed) running and is never kept alive by what it reads.
+import { argument, computation } from './arguments.js';
 import { open_batch } from './flush.js';
 import { report } from './report.js';
 import { computed, getActiveSub, setActiveSub, signal } from './vendor/alien-signals/index.mjs';
+import { call_site, error_at } from './widgets/site.js';
 
 /** @type {object | null} the derive or effect running now, where setting signals is an error */
 let observer = null;
@@ -40,7 +42,8 @@ export class Signal {
      * @param {(value: any) => any} fn
      */
     map(fn) {
-        return new Derive(() => fn(this.get()));
+        argument('signal.map', computation, fn);
+        return new Derive(() => fn(this.get()), call_site());
     }
 
     /**
@@ -126,12 +129,20 @@ class Settable extends Cell {
 /** A writable signal: `bar.state(init)`. */
 export class State extends with_updates(Settable) {}
 
+const RETURNED_PROMISE =
+    'a derive returned a Promise, which it would hold as its value: for work that waits, use ' +
+    'bar.poll, or bar.effect setting a state';
+
 /** A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`. */
 export class Derive extends Signal {
-    /** @param {() => any} fn */
-    constructor(fn) {
+    /**
+     * @param {() => any} fn
+     * @param {import('./report.js').Site | null} [site] where config code made it, for errors
+     */
+    constructor(fn, site = null) {
         super();
         this.fn = fn;
+        this.site = site;
         this.computed = computed(() => this.compute());
     }
 
@@ -143,7 +154,9 @@ export class Derive extends Signal {
     // effects still queued.
     compute() {
         try {
-            this.value = as_observer(this, this.fn);
+            const value = as_observer(this, this.fn);
+            if (is_thenable(value)) throw error_at(this.site, RETURNED_PROMISE);
+            this.value = value;
         } catch (e) {
             report(e, 'a derive');
         }

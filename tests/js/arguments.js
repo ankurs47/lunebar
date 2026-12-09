@@ -101,6 +101,66 @@ test('an option of the wrong type throws, naming the option', () => {
     );
 });
 
+/**
+ * Calls with a bad function, signal or command, and what they throw.
+ *
+ * @type {[() => unknown, string][]}
+ */
+const BAD = [
+    [() => bar.effect(/** @type {any} */ (5)), 'bar.effect: expected a function, got 5'],
+    [
+        () => bar.derive(/** @type {any} */ (async () => 1)),
+        'bar.derive: expected a function that returns the value (for work that waits, use bar.poll or bar.effect), got a function',
+    ],
+    [
+        () => bar.state(1).map(/** @type {any} */ (5)),
+        'signal.map: expected a function that returns the value (for work that waits, use bar.poll or bar.effect), got 5',
+    ],
+    [
+        () => bar.levels(/** @type {any} */ (5), {}),
+        'bar.levels: the value: expected a signal, got 5',
+    ],
+    [
+        () => bar.levels(bar.state(0), /** @type {any} */ ({ warning: '70' })),
+        'bar.levels: the thresholds: expected an object of numbers by level, { warning: 70 }, got an object',
+    ],
+    [
+        () => bar.exec(/** @type {any} */ ('ls')),
+        `bar.exec: expected a command like ['foot'], got the string "ls"`,
+    ],
+    [
+        () => bar.follow(/** @type {any} */ (['a', 1])),
+        "bar.follow: expected a command of strings (item 1 isn't), got an array",
+    ],
+    [() => bar.every(0, () => {}), 'bar.every: the interval: expected an interval above 0, got 0'],
+    [
+        () => bar.after(1, /** @type {any} */ (null)),
+        'bar.after: what to run: expected a function, got null',
+    ],
+    [() => bar.history(bar.state(0), 0), 'bar.history: n: expected a whole number above 0, got 0'],
+    [
+        () => bar.on_cleanup(/** @type {any} */ ('x')),
+        'bar.on_cleanup: expected a function, got the string "x"',
+    ],
+    [
+        () => bar.ws('http://x'),
+        'bar.ws: the URL: expected a ws:// or wss:// URL, got the string "http://x"',
+    ],
+];
+
+test('a bad function, signal or command throws at the caller', () => {
+    for (const [call, message] of BAD) {
+        const e = thrown(call);
+        assert_eq(e.message, message);
+        assert_eq(location(e).file, HERE);
+    }
+});
+
+test('a derive that returns a Promise keeps its last value', () => {
+    const d = bar.derive(() => /** @type {any} */ (Promise.resolve(1)));
+    assert_eq(d.get(), null);
+});
+
 test('options left undefined count as not given', () => {
     bar.levels(bar.state(0), { low: 1 }, { below: undefined });
 });

@@ -60,7 +60,7 @@ test('process and spawn take a command of strings, framing lines or json', () =>
     const message = (/** @type {() => unknown} */ fn) => thrown(fn).message;
     assert_eq(
         message(() => process(/** @type {any} */ (['echo', 1]))),
-        "process: expected a command like ['foot'], got an array",
+        "bar.process: expected a command of strings (item 1 isn't), got an array",
     );
     assert_eq(
         message(() => spawn(/** @type {any} */ ('foot'))),

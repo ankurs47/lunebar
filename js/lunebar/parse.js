@@ -1,6 +1,5 @@
 // Named parsers (api.md, "Processes, sockets and files"): the `parse` option of `bar.poll` with a
 // command and `bar.follow`. A name for the usual shapes, or a function of the text.
-import { expect } from './checks.js';
 
 /** @typedef {'text' | 'json' | 'lines' | 'number' | ((text: string) => unknown)} Parse */
 
@@ -17,16 +16,14 @@ const NAMED = {
 };
 
 /**
- * The function `parse` names; throws, naming `api`, for an unknown name.
+ * The function `parse` names; it has passed `parse_check`.
  *
  * @param {Parse | undefined} parse
- * @param {string} api for the error: `'bar.follow'`
  * @returns {(text: string) => unknown}
  */
-export function parser(parse, api) {
+export function parser(parse) {
     if (parse === undefined) return NAMED.text;
     if (typeof parse === 'function') return parse;
-    expect(NAME, parse, `${api}: parse`);
     return NAMED[parse];
 }
 
