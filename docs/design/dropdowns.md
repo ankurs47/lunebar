@@ -9,6 +9,9 @@ A dropdown is a popover anchored to a bar widget.
   the function is for state per open or `dd` (#175).
 - **A command handler closes the dropdown it's in** (`on_click: ['systemctl', 'suspend']`).
 - **One dropdown per widget, one open at a time** across all outputs.
+- **Handlers reach their widget's dropdown through `self`,** their last argument:
+  `self.dropdown.open()`; no implicit "current widget" (#213).
+- **An anchor hidden by its own dropdown stays shown until the dropdown closes** (#213).
 - **GtkPopover (xdg_popup with a grab) on every compositor,** Niri included (spike #5). No
   layer-shell overlays.
 - **Keyboard interactivity `none`:** dropdowns are click-only; text entries wait for #70.
@@ -22,7 +25,7 @@ w.button(w.icon(bar.icon.volume_high), {
     name: 'mixer',
     dropdown: dd =>                  // dd.close(), dd.output, dd.bar
         w.column([
-            w.slider(svc.audio.volume, { on_change: v => svc.audio.volume.set(v) }),
+            w.slider(svc.audio.volume),     // a drag sets the writable volume
             w.each(svc.audio.sinks, sink_row),
         ]),
 });
@@ -49,8 +52,13 @@ Built-in widgets bring their dropdown; `dropdown: false` removes it, a function 
 ## Behaviour
 
 - **Closes on:** an outside click (any output); a click on its anchor (the click isn't passed on,
-  so the anchor toggles); `dd.close()`; IPC or config code; Escape where keys arrive; the anchor
-  hidden or disposed; its output removed; a reload.
+  so the anchor toggles); `dd.close()`; `self.dropdown.close()` in the anchor's handlers; IPC or
+  config code; Escape where keys arrive; the anchor disposed; its output removed; a reload.
+- **An anchor hidden by its own dropdown stays until it closes.** Turning Bluetooth off from its
+  dropdown, with the widget hidden while off, would otherwise close the dropdown under the
+  pointer: the anchor's `visible` going false waits for the close, then applies. No user code.
+- **Opening from a handler:** `on_click: (self) => item.menu_only.get() ? self.dropdown.open() :
+  item.activate()`, for a dropdown opened on a condition or from another button.
 - Clicking another bar widget while one is open only closes the open one, as in GTK apps.
 - The anchor gets `.open`; `bar.dropdown.current` is the open dropdown's name or `null`.
 - Only a shown anchor opens (GTK crashes on an unshown one; the host refuses).
