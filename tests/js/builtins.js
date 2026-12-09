@@ -121,6 +121,16 @@ test('output: all, and format given the live workspace', async () => {
     assert_eq(texts(widget()), ['1:y', '3:x']);
 });
 
+test('switching workspace moves .active and .focused', async () => {
+    send([ws('1', 'DP-1', { active: true, focused: true }), ws('2', 'DP-1')]);
+    await settle();
+    const widget = build(w.workspaces());
+    send([ws('1', 'DP-1'), ws('2', 'DP-1', { active: true, focused: true })]);
+    await settle();
+    const [one, two] = buttons(widget());
+    assert_eq([has(one, 'active'), has(two, 'active'), has(two, 'focused')], [false, true, true]);
+});
+
 test('freeing workspaces frees what each button made', async () => {
     await assert_frees(() => w.workspaces({ apps: true }));
 });
