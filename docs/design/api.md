@@ -19,7 +19,10 @@ system. This page writes `bar.x` for the export `x`.
   name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
   user's line instead of surfacing later inside Lunebar (#195).
 - **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
-  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195).
+  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195); a failed
+  host call rejects with a real instance of its class. Each, and every host failure, carries
+  `e.reason`: a short text to show beside the logged `message` (`'Secrets were required'` for
+  `network: join: secrets were required`; stderr's last line for an `ExecError`) (#210).
 - **Signals are typed by their value:** `Signal<T>`, `State<T>`, `Derive<T>` and `Source<T>` in
   JSDoc, so `bar.state(1)` is a `State<number>` and `.map(fn)` passes `fn` a number. A state that
   starts `null` and later holds something else names its type (`/** @type {State<X | null>} */`).
@@ -47,7 +50,7 @@ system. This page writes `bar.x` for the export `x`.
 
 | Area | API |
 | --- | --- |
-| Reactive state | `bar.state`, `.get/peek/set/update/map/ready`, `bar.derive`, `bar.effect`, `bar.on_cleanup`, `bar.source`, `bar.family`, `bar.history`, `bar.persist` |
+| Reactive state | `bar.state`, `.get/peek/set/update/map/ready`, `bar.derive` (plain or async), `bar.action`, `bar.effect`, `bar.on_cleanup`, `bar.source`, `bar.family`, `bar.history`, `bar.persist` |
 | Styles | `bar.css(text \| () => text)` |
 | Time | `bar.poll`, `bar.sleep`, `bar.after`, `bar.every` |
 | Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others cancelled) |
@@ -119,6 +122,8 @@ const counter = ({ output }) => {
 | `s.set(v)`, `s.update(fn)` | Set now; dependents update in the next flush |
 | `s.map(fn)` | `bar.derive(() => fn(s.get()))` |
 | `bar.derive(fn)` | Read-only, cached while subscribed, lazy: an unread derive keeps nothing running |
+| `bar.derive(function* () {…}, { init, linger })` | An [async derive](#async-derives): what the generator returns. `.error`, `.updated`, `.refresh()` |
+| `bar.action(fn)` | A function running `fn` as one [action](#actions) at a time: `.running`, `.error` |
 | `bar.effect(fn)` | Runs now and on change; may wait; returns a stop function |
 | `bar.on_cleanup(fn)` | Runs when the current owner is disposed or the effect re-runs |
 | `bar.source(start, { init, linger })` | `start(set)` runs under its own owner while subscribed, stopped `linger` s (default 0) after |
@@ -133,11 +138,11 @@ const counter = ({ output }) => {
 
 Rules:
 
-- **Only effects wait.** Props and derives are synchronous: `bar.derive` and `.map` refuse an
-  `async` or generator function, and a derive that returns a Promise is reported at the line that
-  made it and keeps its last value. Only
-  reads before an effect's first `yield`/`await` are tracked. A dependency change cancels a waiting
-  run (its calls aborted, cleanups run) and starts a fresh one.
+- **Effects, polls and async derives wait.** Props, `.map` and plain derives are synchronous:
+  they refuse an `async` function, and a plain derive that returns a Promise is reported at the
+  line that made it and keeps its last value. Only reads before the first `yield`/`await` are
+  tracked. A dependency change cancels a waiting run (its calls aborted, cleanups run) and starts
+  a fresh one.
 - **Sets come from outside the graph:** handlers, sources, polls, feeds, timers, effects after a
   `yield`. A set inside a derive, prop or the tracked part of an effect is an error, so data flows
   one way and a flush can't loop.
@@ -180,7 +185,47 @@ The wait works by a read throwing an internal value that these catch; a `try { �
 around a read swallows it, so don't catch everything around reads. `init` gives a value to show
 meanwhile instead: a signal with `init` is never pending. For "Loading…":
 `w.show(report.pending, 'Loading…')`. A poll whose first run fails stays pending and sets
-`.error`. A poll's first run is at once when it starts; `align` shifts only later runs.
+`.error`. A poll's first run is at once when it starts; `align` shifts only later runs. A poll or
+async derive whose run reads a pending signal before its first `yield` ends that run quietly
+(no `.error`) and runs again when the value arrives.
+
+### Async derives
+
+`bar.derive(function* () {…}, { init, linger })` is a signal of what the generator returns, for
+work that waits and depends on other signals (a forecast for `city.get()`):
+
+- **Lazy:** it runs only while something reads it, and `linger` (default 0) after the last reader
+  goes; unread, it starts nothing. Without `init` it's pending until the first run ends.
+- **Runs** start when it gains its first reader, when something it read before its first `yield`
+  changes (reads after aren't tracked), and on `refresh()`, which is bound (`on_click:
+  d.refresh`). A new run cancels the one going on: its calls are aborted, its `finally` blocks
+  run, and nothing it would have set lands.
+- **Its value** is what the generator returns, compared with `Object.is`. A throw or a rejected
+  `yield` keeps the value and sets `.error` (logged once per streak of failures); the next success
+  clears `.error` and sets `.updated` (ms since the epoch, pending until a success). A cancelled
+  run's `AbortError` is neither.
+
+A poll is the same, also re-run every interval: `bar.poll` tracks its reads too, so
+`bar.poll('1h', () => bar.http.get(url_for(city.get())))` refetches when `city` changes.
+
+### Actions
+
+`bar.action(fn)` wraps work the user starts (joining a network, a toggle that calls a daemon):
+
+```js
+const join = bar.action(function* () { yield net.join(); });
+w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join })
+```
+
+- A call runs `fn` with its arguments (a handler's, `self` last) as a task of the owner the action
+  was made in, not the caller's: a run started from a row's click outlives the click.
+- `.running` is `true` for the run; `.error` is set to `null` as it starts and to the failure if
+  it fails (logged at debug level: showing it is the caller's job).
+- The returned Promise resolves with the result, or `undefined` on failure or abort; it never
+  rejects, so a handler needn't catch. A call while running is ignored and resolves `undefined`.
+- Disposing the owner aborts a running run (no `.error`). An action made inside a dropdown dies
+  with it; one that must outlive the dropdown is made at the top level or in the bar's component.
+- Prefer a service's own busy state for a spinner, and the action for its error.
 
 ### Ownership
 
@@ -231,13 +276,15 @@ component.
 
 | API | What it does |
 | --- | --- |
-| `bar.poll(every, fn, { init, align })` | Signal of `fn()`'s latest result. `align: true` ticks on wall-clock multiples. `.refresh()`, `.error` |
-| `bar.poll(every, cmd, { init, parse, pick })` | The same over a command's stdout |
+| `bar.poll(every, fn, { init, align, linger })` | Signal of `fn()`'s latest result, an [async derive](#async-derives) also re-run every interval. `align: true` ticks on wall-clock multiples. `.refresh()` (bound), `.error`, `.updated` |
+| `bar.poll(every, cmd, { init, align, linger, parse, pick })` | The same over a command's stdout |
 | `await bar.sleep(s)` | Aborted with its owner |
 | `bar.after(s, fn)`, `bar.every(s, fn)` | Timers that stop with their owner; return a cancel function |
 
-A poll runs only while read; unread it keeps its last value and runs at once when read again if
-stale. Failures are logged once per streak and set `.error`. Runs never overlap. Unaligned polls of
+A poll runs only while read (and `linger`, default 0, after); unread it keeps its last value and
+runs at once when read again if stale. Failures are logged once per streak and set `.error`. Runs
+never overlap: the next tick waits for a run to end, and a tracked change or `refresh()` cancels
+the run going on before starting another. Unaligned polls of
 a second or more share `timeout_add_seconds` wakeups. HTTP `X-Poll-Interval` stretches `every`.
 
 ## Network
@@ -247,20 +294,25 @@ and verb shorthands (`get`, `post`, `put`, `patch`, `delete`). Response `{ statu
 headers, text, json, picked }`: header names in lower case, `json` parses `text` lazily, `picked`
 is `pick`'s result on a 2xx body (which then leaves `text` empty). `query` values are encoded;
 arrays repeat the key, `null` is left out. `json` is sent with `Content-Type: application/json`.
-A non-2xx status rejects with `bar.HttpError` (`e.status`, `e.response`; the message leaves out the
-query) unless `check: false`. Timeout 10 s; ends with its owner.
+A non-2xx status rejects with `bar.HttpError` (`e.status`, `e.response`, `e.reason` like
+`'404 Not Found'`; the message leaves out the query) unless `check: false`. Timeout 10 s; ends with its owner.
 
 One libsoup session serves the process; its cache (`$XDG_CACHE_HOME/lunebar/http`, 4 MB) makes
 conditional requests automatic. A `429` or `503` with `Retry-After` (a `429` without one: 60 s,
 at most an hour) holds back requests to that host, which reject at once until it passes. In a
 poll's run, `X-Poll-Interval` stretches that poll's interval.
 
-**WebSocket:** `bar.ws(url, { headers, protocols, request_id, on_open, on_message, on_close })`
-reconnects with backoff (as `bar.socket`), pings every 30 s (a pong late by 10 s drops the
-connection), and closes with its owner. Members: `send(msg)` (objects as JSON),
-`await request(msg, { timeout })`, `subscribe(msg, fn)` → `{ ready, close() }`, `connected`
-(signal), `close()`. Messages arrive parsed when they're JSON, else as text; binary frames are
-dropped.
+**WebSocket:** `bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message,
+on_close })` reconnects with backoff (as `bar.socket`), pings every 30 s (a pong late by 10 s drops
+the connection), and closes with its owner. Members: `send(msg)` (objects as JSON),
+`await request(msg, { timeout })`, `subscribe(msg, fn)` → `{ ready, close() }`,
+`await wait(match, { timeout })`, `connected` (signal), `close()`. Messages arrive parsed when
+they're JSON, else as text; binary frames are dropped.
+
+`wait` resolves with the first message `match(msg)` accepts, which then goes nowhere else: for a
+handshake in `on_open` (`s.send(auth); yield s.wait(m => m.type === 'auth_ok')`). It rejects after
+`timeout` (10 s) or when the connection closes, and ends with its owner. `unsubscribe: id => msg`
+gives the message sent when a subscription with that id closes while connected.
 
 `request` and `subscribe` set `msg[request_id]` (`'id'` by default) to a number of their own, and
 a message carrying it is theirs rather than `on_message`'s. `request` resolves with the first such
@@ -273,7 +325,7 @@ first) and again, with new ids, after each reconnect.
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects with `bar.ExecError` (`e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status, stderr }`, stdout without its final newline, stderr its last 4 KB in whole lines (all of it is logged too); `pick`'s result is `picked`. `cmd` is an array (no shell). A missing program is status 127 (stderr `'<program>: not found'`). Non-zero rejects with `bar.ExecError` (`e.result`, `e.reason`) unless `check: false`; timeout 10 s; killed with its owner. `stdin` and `cwd` wait for #94 |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_message, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, close }`; `close()` or its owner kills it; `restart: true` restarts with backoff |
 | `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |
