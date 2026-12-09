@@ -4,8 +4,15 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { parser } from 'lunebar:/lunebar/parse.js';
 import { frames } from 'lunebar:/lunebar/report.js';
-import { effect, exec, follow, poll } from 'lunebar';
+import { ExecError, effect, exec, follow, poll } from 'lunebar';
 import { assert_eq, rejection, run, settle, test, thrown, until, wait } from './harness.js';
+
+/** @param {Promise<unknown>} call */
+async function exec_error(call) {
+    const e = await rejection(call);
+    if (!(e instanceof ExecError)) throw new Error(`expected an ExecError, got ${e}`);
+    return e;
+}
 
 test('exec resolves with stdout and the status', async () => {
     const r = await exec(['sh', '-c', 'printf "a\\nb\\r\\n"; printf c; echo oops >&2']);
@@ -17,6 +24,22 @@ test('exec rejects a non-zero status unless check is false', async () => {
     const e = await rejection(exec(['sh', '-c', 'exit 3']));
     assert_eq([e.name, e.message], ['ExecError', 'exec sh: exited with status 3']);
     assert_eq((await exec(['sh', '-c', 'exit 3'], { check: false })).status, 3);
+});
+
+test("ExecError holds stderr's end, and its last line is the reason", async () => {
+    const e = await exec_error(exec(['sh', '-c', 'echo one >&2; echo two >&2; exit 1']));
+    assert_eq([e.result.stderr, e.reason], ['one\ntwo', 'two']);
+    const quiet = await exec_error(exec(['sh', '-c', 'exit 2']));
+    assert_eq(quiet.reason, 'Exited with status 2');
+    assert_eq((await exec(['sh', '-c', 'echo x >&2'])).stderr, 'x');
+});
+
+test('a missing program rejects with status 127', async () => {
+    const e = await exec_error(exec(['lunebar-no-such-program']));
+    assert_eq(e.result.status, 127);
+    assert_eq(e.reason, 'lunebar-no-such-program: not found');
+    const r = await exec(['lunebar-no-such-program'], { check: false });
+    assert_eq(r.status, 127);
 });
 
 test('exec times out, and ends with its owner', async () => {

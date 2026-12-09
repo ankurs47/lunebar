@@ -78,6 +78,8 @@ export class HttpError extends Error {
         this.name = 'HttpError';
         this.status = response.status;
         this.response = response;
+        /** A short text to show: `'404 Not Found'`. */
+        this.reason = `${response.status} ${response.reason}`;
     }
 }
 
