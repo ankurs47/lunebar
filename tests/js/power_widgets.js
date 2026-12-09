@@ -90,6 +90,24 @@ test('format replaces the percent; hidden without a laptop battery', async () =>
     assert_eq(widget().visible, false, 'a mouse is w.peripherals');
 });
 
+test('peripherals: a source stands in for UPower; freeing frees it', async () => {
+    const device = {
+        id: '/pen',
+        kind: state('tablet'),
+        name: state('Pen'),
+        percent: state(9),
+        state: state('discharging'),
+    };
+    const source = { devices: state([device]) };
+    const widget = on_bar(w.peripherals({ name: 'p', source }));
+    assert_eq([widget().visible, has(widget(), 'critical')], [true, true]);
+    device.state.set('charging');
+    await settle();
+    assert_eq([has(widget(), 'critical'), has(widget(), 'charging')], [false, true]);
+    await assert_frees(() => w.peripherals({ source }));
+    await assert_frees(() => w.peripherals());
+});
+
 test('peripherals: one icon, tinted while any device is low; hidden without any', async () => {
     desktop([MOUSE]);
     await settle();
