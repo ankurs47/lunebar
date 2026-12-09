@@ -5,7 +5,17 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { action, derive, dropdown, follow, on_cleanup, source, state, w } from 'lunebar';
-import { assert_eq, live, needs_display, run, settle, test, thrown, wait } from './harness.js';
+import {
+    assert_eq,
+    live,
+    needs_display,
+    run,
+    settle,
+    test,
+    thrown,
+    until,
+    wait,
+} from './harness.js';
 
 needs_display();
 
@@ -52,6 +62,28 @@ function feed(mode) {
     });
 }
 
+/**
+ * Resolves once `done()` holds and the widgets have caught up: no fixed waits, which a slow CI
+ * runner outlasts.
+ *
+ * @param {() => boolean} done
+ */
+async function settled(done) {
+    await until(done);
+    await settle();
+}
+
+/** @typedef {{ error: import('lunebar:/lunebar/signal.js').State<unknown>, peek: () => unknown }} Feed */
+
+/** @param {Feed} d */
+const failed = (d) => settled(() => d.error.peek() !== null);
+
+/**
+ * @param {Feed} d
+ * @param {unknown} value
+ */
+const succeeded = (d, value) => settled(() => d.error.peek() === null && d.peek() === value);
+
 test('pending, then failed, then no class, then stale: one at a time', async () => {
     const mode = state();
     const d = feed(mode);
@@ -59,13 +91,13 @@ test('pending, then failed, then no class, then stale: one at a time', async () 
     await settle();
     assert_eq(phases(tree()), ['pending']);
     mode.set('fail');
-    await wait(20);
+    await failed(d);
     assert_eq(phases(tree()), ['failed']);
     mode.set('up');
-    await wait(20);
+    await succeeded(d, 'up');
     assert_eq(phases(tree()), []);
     mode.set('fail');
-    await wait(20);
+    await failed(d);
     assert_eq(phases(tree()), ['stale']);
 });
 
@@ -73,11 +105,11 @@ test('the tooltip gets the failure line, after its own text', async () => {
     const mode = state('fail');
     const d = feed(mode);
     const { widget } = await mount(w.label('x', { status: d, tooltip: 'Weather' }));
-    await wait(20);
+    await failed(d);
     const tooltip = () => widget.get('tooltip_markup');
     assert_eq(tooltip(), 'Weather\nUpdate failed just now: 503 &#60;down&#62;');
     mode.set('up');
-    await wait(20);
+    await succeeded(d, 'up');
     assert_eq(tooltip(), 'Weather');
 });
 
@@ -87,7 +119,7 @@ test("without a tooltip, the line is the tooltip; an error's message stands in f
         throw new Error('no route');
     });
     const { widget } = await mount(w.label('x', { status: d }));
-    await wait(20);
+    await failed(d);
     assert_eq(widget.get('tooltip_markup'), 'Update failed just now: no route');
 });
 
@@ -101,11 +133,11 @@ test('an action is pending while it runs, and failed after a failure', async () 
     join();
     await settle();
     assert_eq(phases(tree()), ['pending']);
-    await wait(20);
+    await settled(() => !join.running.peek());
     assert_eq(phases(tree()), []);
     fail = true;
     join();
-    await wait(20);
+    await settled(() => join.error.peek() !== null);
     assert_eq(phases(tree()), ['failed']);
     assert_eq(widget.get('tooltip_markup'), 'Failed: wrong password');
 });
@@ -133,13 +165,13 @@ test("a dropdown's content gets a Loading… line, then the failure, then none",
         ['Loading…', true, ['pending']],
     );
     mode.set('fail');
-    await wait(20);
+    await failed(d);
     assert_eq(
         [line()?.text, phases(/** @type {Tree} */ (line()))],
         ['Update failed: 503 <down>', ['failed']],
     );
     mode.set('up');
-    await wait(20);
+    await succeeded(d, 'up');
     assert_eq(line()?.visible, false);
     dropdown.close();
 });
@@ -163,7 +195,7 @@ test('anything else is an error at the call', () => {
 });
 
 test("unmounting frees the status's bindings and its minute timer", async () => {
-    /** @type {WeakRef<object>[]} */
+    /** @type {WeakRef<import('lunebar:/lunebar/async_derive.js').AsyncDerive>[]} */
     const refs = [];
     const before = live('widgets');
     const { owner } = await (() => {
@@ -171,7 +203,7 @@ test("unmounting frees the status's bindings and its minute timer", async () => 
         refs.push(new WeakRef(d));
         return mount(w.label('x', { status: d, tooltip: 'Weather' }));
     })();
-    await wait(20);
+    await settled(() => (refs[0].deref()?.error.peek() ?? null) !== null);
     owner.dispose();
     await settle();
     host.gc();
