@@ -28,9 +28,8 @@ const NM = {
 const apps = (items) => host.fake_tray({ items, menus: { [STEAM.id]: MENU, [NM.id]: MENU } });
 
 apps([STEAM, NM]);
-const { svc } = await import('lunebar');
+const { action, svc } = await import('lunebar');
 const { click, is_shown } = await import('lunebar:/lunebar/builtins/tray.js');
-const { Pages } = await import('lunebar:/lunebar/builtins/tray_menu.js');
 
 /** @typedef {import('lunebar:/lunebar/svc.js').TrayItem} TrayItem */
 
@@ -75,13 +74,7 @@ test('methods reach the app', async () => {
         `Scroll { item: "${STEAM.id}", delta: 1, vertical: true }`,
         `ClickMenu { item: "${STEAM.id}", entry: 4 }`,
     ]);
-    const error = await item(NM.id)
-        .activate()
-        .then(
-            () => null,
-            (/** @type {Error} */ e) => e.message,
-        );
-    assert_eq(error?.startsWith('tray: activate: '), true, 'no primary action');
+    assert_eq(await item(NM.id).activate(), false, 'no primary action');
 });
 
 test('a menu is read whole, or under an entry', async () => {
@@ -120,48 +113,17 @@ test('a click activates, or opens the menu when the app says so or has no action
     const open = () => {
         opened++;
     };
+    const activate = action(click);
     host.tray_requests();
-    click(item(STEAM.id), open);
-    await settle();
+    await activate(item(STEAM.id), open);
     assert_eq([opened, host.tray_requests().length], [0, 1], 'activated');
-    click(item(NM.id), open);
-    await settle();
+    await activate(item(NM.id), open);
     assert_eq(opened, 1, 'no primary action: the menu');
     apps([{ ...STEAM, menu_only: true }, NM]);
     await settle();
     host.tray_requests();
-    click(item(STEAM.id), open);
+    await activate(item(STEAM.id), open);
     assert_eq([opened, host.tray_requests().length], [2, 0], 'menu only');
-    apps([STEAM, NM]);
-    await settle();
-});
-
-test('menu pages: read on open, submenus in place, Back, a click runs and closes', async () => {
-    let closed = 0;
-    const pages = new Pages(item(STEAM.id), () => {
-        closed++;
-    });
-    const top = () => /** @type {any} */ (pages.top.peek());
-    assert_eq(top().entries, null, 'loading');
-    await settle();
-    assert_eq(top().entries.length, 3);
-    pages.choose(top().entries[2]);
-    assert_eq([pages.pages.length, top().entry.label], [2, 'More']);
-    assert_eq(
-        top().entries.map((/** @type {any} */ e) => e.label),
-        ['Quit'],
-        'known at once',
-    );
-    pages.back();
-    await settle();
-    assert_eq([pages.pages.length, closed], [1, 0], 'a late reply for a left page lands nowhere');
-    host.tray_requests();
-    pages.choose(top().entries[0]);
-    assert_eq([closed, host.tray_requests()], [1, [`ClickMenu { item: "${STEAM.id}", entry: 1 }`]]);
-    host.fake_tray({ items: [STEAM, NM], menus: {} });
-    const failed = new Pages(item(STEAM.id), () => {});
-    await settle();
-    assert_eq(/** @type {any} */ (failed.top.peek()).error, "Couldn't read the menu");
     apps([STEAM, NM]);
     await settle();
 });

@@ -71,11 +71,11 @@ impl Service for TrayService {
         };
         match method {
             "activate_item" => {
-                let outcome = self.backed.backend().send(Request::Activate(id));
+                let outcome = self.backed.backend().activate(&id);
                 Box::pin(async move {
                     outcome
                         .await
-                        .map(|()| Value::Null)
+                        .map(Value::from)
                         .map_err(|e| HostError::action_failed("tray", "activate", e))
                 })
             }
@@ -211,12 +211,11 @@ mod tests {
     }
 
     #[test]
-    fn activating_an_item_without_an_action_rejects() {
+    fn activating_says_whether_the_item_had_an_action() {
         let (service, _) = faked();
-        assert_eq!(settled(service.call_async("activate_item", &["a/x".into()])), Ok(Value::Null));
-        let error =
-            settled(service.call_async("activate_item", &["b/x".into()])).expect_err("inert");
-        assert!(error.message.starts_with("tray: activate: "), "{}", error.message);
+        let activate = |id: &str| settled(service.call_async("activate_item", &[id.into()]));
+        assert_eq!(activate("a/x"), Ok(Value::from(true)));
+        assert_eq!(activate("b/x"), Ok(Value::from(false)), "libappindicator's have none");
     }
 
     #[test]

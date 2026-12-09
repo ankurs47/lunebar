@@ -118,7 +118,6 @@ change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS
 | Change | Where | Declaration |
 | --- | --- | --- |
 | `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
-| `svc.tray` activation fallback | The tray service resolves `activate()` with `false` when the app has no primary action (libappindicator's `UnknownMethod`), so the built-in opens the menu | none |
 
 Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses),
 `http.json`/`text` and `exec.json`, grids filled by `w.each`.

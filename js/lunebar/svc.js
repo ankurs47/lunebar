@@ -185,7 +185,8 @@ import { wrap } from './service.js';
  * @property {Signal} tooltip plain text, or `null`
  * @property {Signal} has_menu
  * @property {Signal} menu_only a click should open the menu rather than activate it
- * @property {() => Promise<void>} activate its primary action; rejects when it has none
+ * @property {() => Promise<boolean>} activate its primary action; `false` when it has none
+ *   (libappindicator's apps), whose click means the menu
  * @property {() => void} secondary_activate
  * @property {(dir: 'up' | 'down' | 'left' | 'right') => void} scroll
  * @property {(parent?: number) => Promise<TrayMenuEntry[]>} menu the entries of its menu, or

@@ -101,6 +101,13 @@ impl ItemProxy {
         bus::call(&self.connection, at, method, Some(args)).await.map(drop)
     }
 
+    /// Calls one of the item's own methods; `Ok(false)` when it hasn't that method.
+    pub async fn call_if_known(&self, method: &str, args: glib::Variant) -> Result<bool, String> {
+        let iface = self.iface.get().unwrap_or(bus::ITEM_IFACES[0]);
+        let at = (self.name.as_str(), self.path.as_str(), iface);
+        bus::call_if_known(&self.connection, at, method, Some(args)).await
+    }
+
     // Any signal from the item's object, whichever interface: re-read soon.
     fn follow_signals(&self) {
         let weak = self.weak.clone();

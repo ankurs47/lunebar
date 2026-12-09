@@ -118,7 +118,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** an icon per item, in registration order; hidden when empty.
 - **Options:** `hidden` (ids, `sni_id`s, titles or RegExps), `passive` (`true`), `source`.
 - **Classes:** `.attention`, `.passive`, `.open`.
-- **Actions:** click `activate()` (the menu for `menu_only` items or when it rejects); right click
+- **Actions:** click `activate()` (the menu for `menu_only` items or when it resolves `false`);
+  right click
   the menu; middle click `secondary_activate()`; scroll `scroll(dir)`.
 - **Menu:** the dbusmenu drawn in the bar's style in a dropdown classed `tray`: app icon and title,
   entries with icons, check/radio marks and separators; submenus open in place with a Back row.

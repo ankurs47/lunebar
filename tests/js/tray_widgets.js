@@ -21,7 +21,7 @@ const apps = (items) => host.fake_tray({ items, menus: { [CHAT.id]: MENU } });
 apps([]);
 const { svc, w } = await import('lunebar');
 const { tray_menu } = await import('lunebar:/lunebar/builtins/tray_menu.js');
-const { on_bar, opened, texts, with_class } = await import('./tree.js');
+const { assert_frees, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 /** @typedef {import('./tree.js').Tree} Tree */
 
@@ -54,8 +54,7 @@ test('the menu: header, check and radio marks, separator, submenu chevron', asyn
     apps([CHAT]);
     await settle();
     const item = svc.tray.items.get()[0];
-    const dd = { close: () => {} };
-    const menu = opened(() => tray_menu(item, /** @type {any} a fake handle */ (dd)));
+    const menu = opened(() => tray_menu(item));
     const { tree } = menu;
     assert_eq(texts(tree()).includes('Loading…'), true);
     await settle();
@@ -73,7 +72,39 @@ test('the menu: header, check and radio marks, separator, submenu chevron', asyn
     assert_eq(with_class(tree(), 'chevron').length, 1);
     menu.dispose();
     const plain = { ...item, has_menu: { peek: () => false } };
-    assert_eq(tray_menu(/** @type {any} */ (plain), /** @type {any} */ (dd)), null, 'no menu');
+    assert_eq(tray_menu(/** @type {any} */ (plain)), null, 'no menu');
+});
+
+test('menu pages: a submenu in place, Back, a click runs the entry; a failed read says so', async () => {
+    apps([CHAT]);
+    await settle();
+    const item = svc.tray.items.get()[0];
+    const menu = opened(() => tray_menu(item));
+    await settle();
+    /** @param {string} text */
+    const click = (text) => {
+        const entry = with_class(menu.tree(), 'entry').find((e) => texts(e).includes(text));
+        if (!entry) throw new Error(`no entry ${text}`);
+        host.emit(/** @type {number} a widget JS made */ (entry?.id), 'clicked', null);
+    };
+    click('More');
+    await settle();
+    assert_eq(texts(menu.tree()), ['Chat', 'More', 'Back', 'Quit']);
+    click('Back');
+    await settle();
+    assert_eq(texts(menu.tree()), ['Chat', 'Mute', 'Away', 'More']);
+    host.tray_requests();
+    click('Mute');
+    assert_eq(host.tray_requests(), [`ClickMenu { item: "${CHAT.id}", entry: 1 }`]);
+    menu.dispose();
+    host.fake_tray({ items: [CHAT], menus: {} });
+    await settle();
+    const failed = opened(() => tray_menu(svc.tray.items.get()[0]));
+    await settle();
+    assert_eq(texts(failed.tree()).includes("Couldn't read the menu"), true);
+    failed.dispose();
+    await assert_frees(() => tray_menu(svc.tray.items.get()[0]));
+    await assert_frees(() => w.tray());
 });
 
 await run();

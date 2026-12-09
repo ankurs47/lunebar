@@ -294,22 +294,8 @@ window.bar box.tray > button.attention {
   border-spacing: 8px;
 }
 
-.tray_menu .header {
-  border-spacing: 10px;
-  margin: 0 4px;
-}
-
-.tray_menu .header .app_icon {
-  -gtk-icon-size: 22px;
-}
-
-.tray_menu .header .title {
-  font-weight: 700;
-}
-
 .tray_menu .header .subtitle {
   color: var(--accent);
-  font-size: smaller;
 }
 
 .tray_section {

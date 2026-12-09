@@ -1,11 +1,11 @@
 // A tray backend for tests and `lunebar --test`: the test sets the items and their menus, and reads
-// back the requests sent. An item set with `activates: false` fails `Activate`, as apps without a
-// primary action do.
+// back the requests sent. An item set with `activates: false` has no primary action, as
+// libappindicator's apps haven't.
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use super::{Backend, Item, MenuEntry, MenuOutcome, Outcome, Request, Snapshot};
+use super::{ActivateOutcome, Backend, Item, MenuEntry, MenuOutcome, Outcome, Request, Snapshot};
 use crate::engine::Value;
 use crate::source::{FakeSource, Source};
 
@@ -58,14 +58,14 @@ impl Source for Fake {
 
 impl Backend for Fake {
     fn send(&self, request: Request) -> Outcome {
-        let result = match &request {
-            Request::Activate(id) if self.inert.borrow().contains(id) => {
-                Err("No such method 'Activate'".to_owned())
-            }
-            _ => Ok(()),
-        };
         self.source.record(request);
-        Box::pin(std::future::ready(result))
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    fn activate(&self, item: &str) -> ActivateOutcome {
+        let has_action = !self.inert.borrow().iter().any(|id| id == item);
+        self.source.record(Request::Activate(item.to_owned()));
+        Box::pin(std::future::ready(Ok(has_action)))
     }
 
     fn menu(&self, item: &str, parent: i32) -> MenuOutcome {
