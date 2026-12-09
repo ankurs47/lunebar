@@ -80,6 +80,7 @@ js_tests!(
     tray_widgets,
     pending,
     pending_widgets,
+    service_values,
     ipc,
     arguments,
     lost_owner

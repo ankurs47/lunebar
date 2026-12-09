@@ -27,104 +27,18 @@ letters in brackets (`[A]`) point there.
 
 ## 1. Values
 
-### Pending [A]
+Pending [A], `null` for what doesn't apply [M3], `bar.secret`'s `null` and the writable-field
+convention landed in #209: api.md ("Pending", "Secrets") and services.md ("Conventions") hold
+them. Left for later steps:
 
-A signal is **pending** while it has no value yet. Pending is a state of the signal, never a
-value a caller sees.
-
-**What starts pending**
-
-- A `bar.state()`, `bar.poll`, `bar.source`, async derive or `bar.follow` made without `init`.
-- A service field, until the service's first snapshot.
-- A derive whose latest computation read a pending signal (below), including `.map` and `fields()`.
-
-A cell (state, source, poll, follow, service field) stops being pending at its first set and never
-returns to it: a refresh, a failure or a stopped feed keeps the last value. A derive is pending
-again whenever its latest computation reads a pending signal (a selected player switching to one
-whose fields haven't arrived); it then holds no value.
-
-**Reading**
-
-| Read | While pending |
-| --- | --- |
-| `s.get()` inside a computation (a derive, a prop or child binding, an effect before its first `yield`, a poll or async derive before its first `yield`) | Throws `PENDING`, an internal non-`Error` object. The read has subscribed first, so the computation re-runs when `s` gets a value |
-| `s.get()` anywhere else (handlers, timers, an effect after a `yield`) | `undefined` |
-| `s.peek()` anywhere | `undefined`: it doesn't subscribe, so throwing would leave a computation pending for good |
-| `s.pending.get()` | `true`; never pending itself |
-| `await s.ready()` | Resolves at the first value (5 s timeout, as today) |
-
-**Who catches `PENDING`**
-
-- **A derive:** ends its computation pending, quietly: no report, no `.error`, the function's
-  remaining code not run. `.map(fn)` thus never calls `fn` with a missing value.
-- **A prop or child binding:** applies the prop's empty value: `''` for text, no icon, no
-  tooltip, the prop's default for others (as if not given). A signal child hides (as L3).
-- **`w.show(when, …)` and `w.match(value, …)`:** show neither branch nor fallback while their
-  signal is pending: the fallback means false, not unknown.
-- **`w.each(items, …)`:** no rows.
-- **An effect, poll or async derive:** a run that hits a pending read before its first `yield`
-  ends quietly and re-runs when the value arrives; a poll or async derive stays pending, with no
-  `.error`.
-- Anything else catching it (user code with `try { … } catch {}` around a read) swallows the
-  wait: docs say not to catch everything around reads.
-
-`PENDING` never reaches alien-signals, `report()`, `w.errors` or the log.
-
-**`.pending`**
-
-Every signal has `.pending`, a boolean derive made on first access: `true` while a read of the
-signal would throw `PENDING`. For "Loading…": `w.show(report.pending, 'Loading…')`.
-
-**With errors and `status:`**
-
-A poll or async derive whose first run fails stays pending and sets `.error`. `status:` gives three
-classes: `.pending` (no value yet, no error), `.failed` (no value, last run failed) and `.stale`
-(a value, last run failed).
-
-**`init`**
-
-`init` gives a starting value instead, for a fallback that should show meanwhile (the taskbar's app
-lookup shows the app id until the name arrives). A signal with `init` is never pending.
-
-**Polls:** the first run is at once when the poll starts; `align` shifts only later runs.
-
-**Writable fields:** setting a field of a pending item through `fields()` is a no-op.
-
-**Implementation notes**
-
-- `Cell` gets a `pending` flag, set when made without `init` and cleared by the first `write`;
-  `Cell.get()` throws `PENDING` when pending and a computation is running (`observer !== null`),
-  after reading `this.cell()` so it subscribes.
-- `Derive.compute()` catches `PENDING` before its error path: it marks the derive pending, clears
-  its value and returns without reporting. `Derive.get()` rethrows `PENDING` to its own readers
-  while pending.
-- `bind()` (widgets/bind.js), `Effect`, and the generator runner (task.js) catch `PENDING`
-  before `report()`.
-- `.pending` is `new Derive(() => { try { this.get(); return false; } catch (e) { if (e === PENDING) return true; throw e; } })`,
-  cached on the signal.
-
-**Tests**
-
-- A derive of a pending state doesn't call its function; it does once the state is set; its
-  `.pending` goes `true` → `false`; nothing is logged.
-- A label bound to a pending signal is `''`, then the value; a `w.show` on a pending signal shows
-  neither branch.
-- `get()` in a handler and `peek()` anywhere give `undefined` while pending.
-- A poll with no `init` whose first run fails has `.pending` true and `.error` set; `status:` gives
-  `.failed`; a later success gives neither.
-- A derive that switches to reading a pending signal becomes pending again and holds no value.
-- Freeing: a pending derive and its `.pending` drop with their owner (weak reference, live counts).
-
-### `null` and `NaN` [M3]
-
-- Service fields that don't apply are `null` (`battery.percent` without a battery, `strength` on a
-  wired link, `time_to_empty` while charging). `NaN` goes from every service and from svc.js.
-- `format.*` returns `''` for `null`; `bar.levels` already treats `null` as reaching no level.
-
-### Service conventions (services.md)
-
-- A writable service field ignores a set to its current value (removes `power_profile.js`'s
-  `changing`; sliders and switches get it free).
+- **Polls and async derives** catch `PENDING`: a run that reads a pending signal before its first
+  `yield` ends quietly and re-runs when the value arrives, staying pending with no `.error`. Polls
+  don't track their reads yet, so this comes with poll tracking (#210).
+- **`status:`** gives `.pending` (no value yet, no error), `.failed` (no value, last run failed)
+  and `.stale` (a value, last run failed) (#211).
+- **A signal child hides** while pending, as L3; a prop with no empty value (a number, a boolean)
+  takes its default rather than keeping what it shows; setting a field of a pending item through
+  `fields()` is a no-op (#213).
 - Sub-objects are live items: `svc.system.memory.percent` is a signal (#44).
 
 ## 2. Reactivity
@@ -382,11 +296,7 @@ change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS
 | Failures carry a display text | Every host error path; host.js gives the class (#193 item 3) | `Failure { name; message; reason: string }` |
 | `ExecError` stderr | The `spawn` stream keeps the last 4 KB of stderr, still logging it | `StreamEnd { error; status; stderr: string }` |
 | A missing program is 127 | `spawn`: a failure to start with `ENOENT` ends with `status: 127`, `stderr: '<program>: not found'`, `error: null` | as above |
-| `bar.secret` gives `null` when unset | The `secret` request: no keyring item and no file is `ok null`; keyring failures and bad permissions stay `err` | `secret: { args: [name: string]; result: string \| null }` |
 | `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
-| Service fields `null`, not `NaN` | The battery, network and audio services' published values (and svc.js docs) | none |
-| Service fields pending until the first snapshot | feed.js makes service sources without `init` | none (JS) |
-| A writable field ignores a set to its current value | feed.js's setter compares before sending | none (JS) |
 | `caps.window_workspaces` | Each compositor backend sets it where `window.workspace` is known | `Caps` gains the flag |
 | `svc.tray` activation fallback | The tray service resolves `activate()` with `false` when the app has no primary action (libappindicator's `UnknownMethod`), so the built-in opens the menu | none |
 

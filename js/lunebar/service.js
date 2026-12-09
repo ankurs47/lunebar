@@ -210,22 +210,33 @@ class List {
  * @returns {Record<string, any>}
  */
 export function wrap(name) {
-    /** @type {Wrapper | null} */
-    let wrapper = null;
-    // One update per snapshot, lists first: an item field may name an item it adds.
-    // Until the service's first snapshot, its fields are pending: that update ends it.
-    const state = host.service_state(name);
-    subscribe(root, 'service_open', [name], (_, u) => {
-        if (!wrapper) return;
+    const { service, apply } = wrapped(name, host.service_state(name));
+    subscribe(root, 'service_open', [name], (_, u) => apply(u));
+    return service;
+}
+
+/**
+ * The service object for `state`, and what applies one snapshot's update to it: lists first,
+ * since an item field may name an item it adds. Until the service's first snapshot its fields are
+ * pending, and that update ends it.
+ *
+ * @param {string} name
+ * @param {import('./host_functions.js').ServiceState} state
+ * @returns {{ service: Record<string, any>,
+ *   apply: (update: { lists: ListChange[], values: Record<string, unknown> }) => void }}
+ */
+export function wrapped(name, state) {
+    const wrapper = new Wrapper(name, state.table, state.ready);
+    const service = Object.freeze(build(wrapper, state.values));
+    const apply = (/** @type {{ lists: ListChange[], values: Record<string, unknown> }} */ u) => {
         const first = !wrapper.ready;
         // Items the snapshot adds have their values: they aren't pending.
         wrapper.ready = true;
         for (const change of u.lists) wrapper.lists.get(change.field)?.apply(change);
         for (const [k, v] of Object.entries(u.values)) wrapper.cells.get(k)?.write(v);
         if (first) wrapper.settle();
-    });
-    wrapper = new Wrapper(name, state.table, state.ready);
-    return Object.freeze(build(wrapper, state.values));
+    };
+    return { service, apply };
 }
 
 /**

@@ -11,7 +11,7 @@ Config code sees them as `bar.caps`.
   nothing.
 - **Booleans named after the feature,** not the protocol: `windows`, not `foreign_toplevel`. A
   capability means "can provide", not "in use now".
-- **Gate whole features and method groups.** A single field a backend can't fill is `null`/`NaN`.
+- **Gate whole features and method groups.** A single field a backend can't fill is `null`.
 - **Unknown names throw** with a suggestion; `bar.caps` is frozen.
 - **Not capabilities:** layer-shell (required), outputs (from GDK), popover dropdowns (work
   everywhere).

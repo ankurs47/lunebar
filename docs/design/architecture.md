@@ -266,7 +266,10 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,
   `remove` by `id`, new `order`) then changed values. The core diffs against what it last
-  published (NaN equals NaN). JS applies lists first, in one reactive batch.
+  published. JS applies lists first, in one reactive batch. Until the first snapshot the values
+  are neutral and JS holds the fields pending; the first publish is always sent, and settles the
+  fields it didn't change to their neutral values. `Backed` publishes on the backend's first
+  change, not when it's made.
 - **Backends** are a `Source` (`listen`, `follow`, `snapshot`) that each domain's `Backend`
   extends with its requests. `Backed` holds one: it follows the service's feeds on it, republishes
   each snapshot, and stops the old one when a test swaps in a fake. The fakes are a `FakeSource`

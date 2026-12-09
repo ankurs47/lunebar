@@ -20,12 +20,18 @@ through the bridge; config code sees them as `svc.<name>`, each field a signal
 
 - Names are `snake_case`; booleans are adjectives (`muted`, not `is_muted`); collections plural.
 - **Writes** go to the daemon; the field changes when it confirms. Writes coalesce (one in flight,
-  newest waiting, equal values dropped). A failed write is logged.
+  newest waiting, equal values dropped). A set to the field's current value is ignored in JS unless
+  a write is outstanding, so a picker or switch needs no check of its own. A failed write is
+  logged.
+- **Pending until the first snapshot:** every field is
+  [pending](api.md#pending) until the service first publishes, after which a field never returns
+  to it (stopped keeps the last values).
 - **Method names say what they act on** where a verb is ambiguous (`connect_device()`).
 - **Units:** levels 0–100, durations in seconds, times Unix seconds, sizes bytes, rates bytes/s,
   temperatures °C.
-- **Unknown:** strings and objects `null`, numbers `NaN` (equal to itself for notifications), never
-  `0` or `-1`.
+- **Doesn't apply, or unknown to the daemon:** `null`, never `NaN`, `0` or `-1`
+  (`battery.percent` without a battery, `strength` on a wired link, `time_to_empty` while
+  charging).
 - **Lists of live items** with a stable unique `id`; an item's changes notify on its own fields.
   Each service documents its order.
 - **Small records** (`memory`, `can`) are frozen objects replaced whole.
@@ -87,7 +93,7 @@ An async call holds its feed while it runs. A method whose capability is missing
 
 ## Missing services
 
-While unavailable: lists empty, strings and objects `null`, numbers `NaN`, booleans `false`;
+While unavailable: lists empty, strings, numbers and objects `null`, booleans `false`;
 methods throw `"<service>: unavailable"`. Availability is live (bus name owner, udev). A missing
 optional source leaves only its fields neutral (no power-profiles-daemon: `profile` is `null`,
 logind actions still work). `bar.caps` is different: fixed at startup, about the compositor.
@@ -163,7 +169,7 @@ Fields: `available` (a present laptop battery), `percent`, `state` (`charging`, 
 `full`, `not_charging`, `empty`, `unknown`), `on_battery`, `time_to_empty`, `time_to_full`, `rate`
 (W), `devices` (every battery but AC, laptop first; listed even without a laptop battery).
 Battery: `id`, `name`, `kind` (`battery`, `mouse`, `keyboard`, `headset`, ...), `percent`,
-`state`, `icon`. UPower's 0 for unknown time or rate becomes `NaN`. No methods.
+`state`, `icon`. UPower's 0 for unknown time or rate becomes `null`. No methods.
 
 ### `svc.power` (logind, power-profiles-daemon, idle inhibit)
 
@@ -202,7 +208,7 @@ Output: `id` (connector), `description`, `focused`, `scale`.
 Workspace: `id` (string), `index` (1-based on its output), `name`, `output`, `active`, `focused`,
 `urgent`.
 Window: `id`, `title`, `app_id`, `workspace`, `output`, `focused`, `urgent`, `floating`,
-`fullscreen`, `column` (scrolling layouts, else `NaN`).
+`fullscreen`, `column` (scrolling layouts, else `null`).
 Methods **s**: `workspace.focus()`, `focus_workspace(id)`, `window.focus()`, `window.close()`,
 `window.move_to(workspace_id)`, `set_keyboard_layout_index(i)`, `next_keyboard_layout()`,
 `toggle_overview()`, `power_off_monitors()`, `quit()`, each gated by its capability. No raw
@@ -211,7 +217,7 @@ command method: use `bar.exec` or the compositor's socket.
 ### `svc.system` (`/proc`, `/sys`, #44)
 
 Fields: `cpu`, `cores`, `memory` and `swap` (`{ total, used, available, percent }`), `load`
-(1/5/15 min), `temperature` (configured sensor, else CPU package, else `NaN`), `sensors` (`id`,
+(1/5/15 min), `temperature` (configured sensor, else CPU package, else `null`), `sensors` (`id`,
 `chip`, `label`, `celsius`), `fans` (`id`, `chip`, `label`, `rpm`), `disks` (`id` = mount point,
 `total`, `used`, `free`), `uptime`. Read every `interval` (2 s). No methods; GPU and processes later.
 
