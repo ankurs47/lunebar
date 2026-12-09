@@ -240,6 +240,7 @@ test('urgent: unfocused urgent windows anywhere, hidden with none', async () => 
     send(FOCUSED.map((x) => ({ ...x, urgent: false })));
     await settle();
     assert_eq(widget().visible, false);
+    await assert_frees(() => w.urgent());
 });
 
 test('workspaces: app icons and .empty, from the windows on each', async () => {
