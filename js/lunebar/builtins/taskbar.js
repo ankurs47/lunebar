@@ -1,15 +1,9 @@
 // `w.taskbar` (builtins.md): an icon per open app, its windows grouped by `app_id` in order of
 // first appearance. A click focuses the app, or its next window when it already has focus; a right
 // click opens the app menu (app_menu.js). Hidden while no app is shown.
-import { boolean, one_of } from '../checks.js';
-import { Derive } from '../signal.js';
-import { row } from '../widgets/box.js';
-import { button } from '../widgets/button.js';
-import { dropdown } from '../widgets/dropdown.js';
-import { each } from '../widgets/each.js';
-import { fixed } from '../widgets/props.js';
+import { caps, check, derive, w } from '../index.js';
 import { app_entry, app_menu } from './app_menu.js';
-import { builtin } from './builtin.js';
+import { service_of, service_with } from './source.js';
 import { app_icon, on_output } from './windows.js';
 
 /**
@@ -20,28 +14,26 @@ import { app_icon, on_output } from './windows.js';
  */
 
 /** `w.taskbar({ group, filter, source })`. */
-export const taskbar = builtin({
-    type: 'taskbar',
+export const taskbar = w.define('taskbar', {
     options: {
-        group: fixed(boolean),
-        filter: fixed(one_of('all', 'output', 'workspace')),
+        group: check.boolean,
+        filter: check.one_of('all', 'output', 'workspace'),
+        source: service_with('windows'),
     },
-    service: { name: 'compositor', field: 'windows', caps: ['windows'] },
-    render({ group = true, filter = 'all', source, caps }, context) {
-        const compositor = source;
+    fixed: ['group', 'filter', 'source'],
+    render(_, { group = true, filter = 'all', source }, context) {
+        const compositor = service_of(source, 'compositor', ['windows']);
+        if (!compositor) return null;
         const connector = context.output?.connector ?? null;
         const here = active_workspace(compositor, connector);
-        const apps = new Derive(() => {
+        const apps = derive(() => {
             const all = /** @type {Window[]} */ (compositor.windows.get());
             const shown = all.filter((win) => is_shown(win, filter, connector, here.get()));
             return group_windows(shown, group);
         });
-        const menu = { compositor, here, can_move: caps.move_windows };
+        const menu = { compositor, here, can_move: source !== undefined || caps.move_windows };
         const icon = (/** @type {Record<string, any>} */ app) => app_button(app, menu);
-        return {
-            child: row([each(apps, icon)]),
-            props: { visible: () => apps.get().length > 0 },
-        };
+        return w.row([w.each(apps, icon)], { visible: () => apps.get().length > 0 });
     },
 });
 
@@ -52,7 +44,7 @@ export const taskbar = builtin({
  * @param {string | null} connector
  */
 export function active_workspace(compositor, connector) {
-    return new Derive(() => {
+    return derive(() => {
         const list = /** @type {Workspace[]} */ (compositor.workspaces?.get() ?? []);
         const ws = list.find((ws) => ws.active.get() && on_output(ws.output.get(), connector));
         return ws?.id ?? null;
@@ -117,13 +109,13 @@ function app_button(app, menu) {
         windows.get().some((/** @type {Record<string, any>} */ win) => win[field].get());
     const entry = app_entry(() => app.app_id.get());
     const name = () => entry.get()?.name ?? app.app_id.get();
-    return button(
+    return w.button(
         app_icon(() => app.app_id.get()),
         {
             class: { focused: any('focused'), urgent: any('urgent') },
             tooltip: () => `${name()} · right-click for its menu`,
             on_click: () => focus_next(windows.peek()),
-            dropdown: dropdown((dd) => app_menu(app, entry, menu, dd), { button: 'right' }),
+            dropdown: w.dropdown(() => app_menu(app, entry, menu), { button: 'right' }),
         },
     );
 }

@@ -62,7 +62,14 @@ const { app_entry, app_menu } = await import('lunebar:/lunebar/builtins/app_menu
 const { windows_by_workspace } = await import('lunebar:/lunebar/builtins/workspaces.js');
 const { fields } = await import('lunebar:/lunebar/widgets/fields.js');
 const { Derive } = await import('lunebar:/lunebar/signal.js');
-const { all_texts: texts, has, on_bar, opened, with_class } = await import('./tree.js');
+const {
+    all_texts: texts,
+    assert_frees,
+    has,
+    on_bar,
+    opened,
+    with_class,
+} = await import('./tree.js');
 
 /** @typedef {import('./tree.js').Tree} Tree */
 
@@ -88,10 +95,38 @@ test('focused window: its icon and title, its states as classes, hidden with non
 test('focused window: format, no icon, and output: own', async () => {
     send([win('c', 'foot', '3', 'HDMI-A-1', { focused: true })]);
     await settle();
-    const format = (/** @type {Record<string, any>} */ x) => `[${x.app_id}]`;
+    const format = (/** @type {Record<string, any>} */ x) => `[${x.app_id.get()}]`;
     const any = on_bar(w.focused_window({ format, icon: false }))();
     assert_eq([texts(any), all(any, 'GtkImage').length], [['[foot]'], 0]);
     assert_eq(on_bar(w.focused_window({ output: 'own' }))().visible, false);
+});
+
+test('focused window: a source stands in for the compositor; freeing frees it', async () => {
+    const window = {
+        id: 'x',
+        title: state('notes'),
+        app_id: state('editor'),
+        output: state(null),
+        focused: state(true),
+        floating: state(false),
+        fullscreen: state(true),
+        close() {},
+    };
+    const source = { windows: state([window]) };
+    const widget = on_bar(w.focused_window({ source, icon: false }));
+    assert_eq([texts(widget()), has(widget(), 'fullscreen')], [['notes'], true]);
+    window.title.set('todo');
+    await settle();
+    assert_eq(texts(widget()), ['todo']);
+    await assert_frees(() => w.focused_window({ source }));
+    await assert_frees(() => w.focused_window());
+});
+
+test('freeing a taskbar frees its icons and their app lookups', async () => {
+    send(FOCUSED);
+    await settle();
+    await assert_frees(() => w.taskbar());
+    await assert_frees(() => menu_content());
 });
 
 test('taskbar: an icon per app in order of first appearance, focus and urgency as classes', async () => {
@@ -151,31 +186,27 @@ test('a click focuses the app, then its next window, wrapping round', async () =
     assert_eq(host.compositor_commands(), ['FocusWindow("a")', 'FocusWindow("a")']);
 });
 
-/**
- * The app menu for the firefox windows, built on its own as the dropdown builds it.
- *
- * @param {{ closed: number }} dd
- */
-function menu(dd) {
+/** The app menu for the firefox windows, as the dropdown makes it. */
+function menu_content() {
     const app = new Derive(() => group_windows(svc.compositor.windows.get(), true)[0]);
     const here = new Derive(() => '1');
-    const shared = { compositor: svc.compositor, here, can_move: true };
-    const handle = /** @type {any} */ ({ close: () => dd.closed++ });
-    return opened(() => {
-        const f = fields(app);
-        return app_menu(
-            f,
-            app_entry(() => f.app_id.get()),
-            shared,
-            handle,
-        );
-    }).tree;
+    const f = fields(app);
+    return app_menu(
+        f,
+        app_entry(() => f.app_id.get()),
+        { compositor: svc.compositor, here, can_move: true },
+    );
+}
+
+/** The app menu for the firefox windows, built on its own as the dropdown builds it. */
+function menu() {
+    return opened(menu_content).tree;
 }
 
 test('app menu: name, count, windows with workspaces, actions and close all', async () => {
     send(FOCUSED);
     await settle();
-    const tree = menu({ closed: 0 });
+    const tree = menu();
     await settle();
     assert_eq(texts(tree()), [
         'Firefox',
@@ -212,6 +243,7 @@ test('urgent: unfocused urgent windows anywhere, hidden with none', async () => 
     send(FOCUSED.map((x) => ({ ...x, urgent: false })));
     await settle();
     assert_eq(widget().visible, false);
+    await assert_frees(() => w.urgent());
 });
 
 test('workspaces: app icons and .empty, from the windows on each', async () => {

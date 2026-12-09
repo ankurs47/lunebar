@@ -40,6 +40,20 @@ pub async fn call(
     call_raw(connection, at, method, args).await.map_err(|e| readable(&e))
 }
 
+/// Calls `method` as `call` does; `Ok(false)` when the object hasn't it.
+pub async fn call_if_known(
+    connection: &gio::DBusConnection,
+    at: (&str, &str, &str),
+    method: &str,
+    args: Option<glib::Variant>,
+) -> Result<bool, String> {
+    match call_raw(connection, at, method, args).await {
+        Ok(_) => Ok(true),
+        Err(e) if e.matches(gio::DBusError::UnknownMethod) => Ok(false),
+        Err(e) => Err(readable(&e)),
+    }
+}
+
 async fn call_raw(
     connection: &gio::DBusConnection,
     (name, path, iface): (&str, &str, &str),

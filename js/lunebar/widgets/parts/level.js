@@ -14,12 +14,19 @@ import { current, text_label } from './text.js';
 /** @type {import('../../checks.js').Check} */
 export const writable = (v) => (is_writable(v) ? null : 'a writable signal');
 
-/** `w.level(value, { icon, name, muted, max, step })`; `max` 100 by default. */
+/** `w.level(value, { icon, name, subtitle, muted, max, step })`; `max` 100 by default. */
 export const level = define_widget('level', {
     content: [writable],
-    options: { icon: icon_check, name: text, muted: boolean, max: number, step: number },
+    options: {
+        icon: icon_check,
+        name: text,
+        subtitle: text,
+        muted: boolean,
+        max: number,
+        step: number,
+    },
     fixed: [0],
-    render([value], { icon, name, muted = false, max = 100, step }) {
+    render([value], { icon, name, subtitle, muted = false, max = 100, step }) {
         const is_muted = () => current(muted) === true;
         const on_click = is_writable(muted) ? () => muted.set(!muted.peek()) : undefined;
         // The value is the percent; `max` only bounds the slider, so a boosted volume reads 150%.
@@ -30,7 +37,7 @@ export const level = define_widget('level', {
         return row(
             [
                 button(icon_widget(icon ?? null), { class: 'mute', on_click, valign: 'center' }),
-                column([text_label(name, 'name'), slider(value, { max, step })], {
+                column([names(name, subtitle), slider(value, { max, step })], {
                     hexpand: true,
                     valign: 'center',
                 }),
@@ -40,3 +47,16 @@ export const level = define_widget('level', {
         );
     },
 });
+
+/**
+ * The name, and the subtitle after it, dimmed: an app's name and what it plays.
+ *
+ * @param {unknown} name
+ * @param {unknown} subtitle
+ */
+function names(name, subtitle) {
+    const cut = { max_chars: 34 };
+    return row([text_label(name, 'name', cut), text_label(subtitle, 'subtitle', cut)], {
+        class: 'names',
+    });
+}

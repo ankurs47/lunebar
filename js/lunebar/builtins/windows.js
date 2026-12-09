@@ -1,7 +1,6 @@
 // What the compositor built-ins share (builtins.md, "Compositor"): which output an item is on, app
 // icons and window titles.
-import { icon } from '../icons/icon.js';
-import { icon as icon_widget } from '../widgets/icon.js';
+import { icon, w } from '../index.js';
 
 /** @typedef {import('../svc.js').Window} Window */
 
@@ -20,7 +19,7 @@ export const on_output = (on, connector) => on === null || connector === null ||
  * @param {() => string | null} app_id
  */
 export const app_icon = (app_id) =>
-    icon_widget(
+    w.icon(
         () => {
             const id = app_id();
             return id === null ? null : icon.app(id);

@@ -32,10 +32,8 @@ const SNAPSHOT = {
 };
 
 host.fake_network(SNAPSHOT);
-const { icon, svc } = await import('lunebar');
+const { format, icon, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/owner.js');
-const { format_rate } = await import('lunebar:/lunebar/builtins/network_connection.js');
-const { reason } = await import('lunebar:/lunebar/builtins/parts.js');
 const { switch_vpn } = await import('lunebar:/lunebar/builtins/vpn_profiles.js');
 const { ordered } = await import('lunebar:/lunebar/builtins/wifi_networks.js');
 const { link_icon, summary } = await import('lunebar:/lunebar/builtins/network.js');
@@ -204,13 +202,19 @@ test('a VPN swaps in the icon with the lock drawn in', () => {
     assert_eq(link_icon(/** @type {any} */ (cable), false, true), icon.ethernet_lock);
 });
 
-test('rates and reasons read well', () => {
-    assert_eq(
-        [format_rate(12), format_rate(1234), format_rate(345_678), format_rate(1_200_000)],
-        ['12 B/s', '1.2 KB/s', '346 KB/s', '1.2 MB/s'],
+test('rates read well, and failures carry a reason to show', async () => {
+    assert_eq([12, 1234, 345_678, 1_200_000, null].map(format.rate), [
+        '12 B/s',
+        '1.2 KB/s',
+        '346 KB/s',
+        '1.2 MB/s',
+        '',
+    ]);
+    const [, , neighbour] = n.networks.peek();
+    const failed = /** @type {Error & { reason?: string }} a host error */ (
+        await rejection(neighbour.join())
     );
-    assert_eq(format_rate(null), '');
-    assert_eq(reason(new Error('network: join: needs a password')), 'needs a password');
+    assert_eq(failed.reason, 'Needs a password');
 });
 
 test('networks list connected, then saved, then the rest, each by strength', () => {

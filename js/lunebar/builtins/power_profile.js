@@ -1,18 +1,10 @@
 // `w.power_profile` (builtins.md): the CPU power profile as an icon and a short name. A click goes
 // to the next profile, round from performance to saver; scrolling steps toward saver or
 // performance and stops at the ends. No dropdown. Hidden without power-profiles-daemon. The
-// picker, `profile_segments`, is `bar.dropdowns.power_profiles` for a config's own panel.
+// picker, `profile_choices`, is `bar.dropdowns.power_profiles` for a config's own panel.
 
-import { boolean, record_of, string } from '../checks.js';
-import { icon } from '../icons/icon.js';
-import { row } from '../widgets/box.js';
-import { button } from '../widgets/button.js';
-import { cycle } from '../widgets/cycle.js';
-import { each } from '../widgets/each.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
-import { fixed } from '../widgets/props.js';
-import { builtin, service_of } from './builtin.js';
+import { check, icon, w } from '../index.js';
+import { service_of, service_with } from './source.js';
 
 /** @typedef {import('../svc.js').PowerService} PowerService */
 
@@ -37,29 +29,24 @@ export function profile_icon(profile) {
 export const profile_title = (profile) =>
     /** @type {Record<string, string>} */ (TITLES)[profile] ?? profile;
 
-/** @type {import('../widgets/props.js').Check} */
-const names_check = record_of(string, "an object of names by profile, such as { balanced: 'Bal' }");
-
 /** `w.power_profile({ label, names, source })`. */
-export const power_profile = builtin({
-    type: 'power_profile',
+export const power_profile = w.define('power_profile', {
     options: {
-        label: fixed(boolean),
-        names: fixed(names_check),
+        label: check.boolean,
+        names: check.record_of(check.string),
+        source: service_with('profile'),
     },
-    service: { name: 'power', field: 'profile' },
-    render({ label: labelled = true, names = {}, source }) {
-        const power = /** @type {PowerService} */ (source);
+    fixed: ['label', 'names', 'source'],
+    render(_, { label: labelled = true, names = {}, source }) {
+        const power = /** @type {PowerService} */ (service_of(source, 'power'));
         // CSS gives the name the width of the longest, so switching doesn't move the bar.
-        return {
-            child: cycle(power.profile, power.profiles, {
-                names: { ...NAMES, ...names },
-                icons: profile_icon,
-                label: labelled,
-                class: { degraded: () => power.degraded.get() !== null },
-            }),
-            props: { tooltip: () => tooltip(power.profile.get(), power.degraded.get()) },
-        };
+        return w.cycle(power.profile, power.profiles, {
+            names: { ...NAMES, ...names },
+            icons: profile_icon,
+            label: labelled,
+            class: { degraded: () => power.degraded.get() !== null },
+            tooltip: () => tooltip(power.profile.get(), power.degraded.get()),
+        });
     },
 });
 
@@ -82,27 +69,21 @@ function held_back(degraded) {
 }
 
 /**
- * The profiles as segments, the current one lit; a click picks one. Hidden while there are none.
- * `bar.dropdowns.power_profiles`.
+ * The profiles as `w.choices`, the current one lit; a click picks one. Hidden while there are
+ * none. `bar.dropdowns.power_profiles`.
  *
  * @param {{ source?: PowerService }} [options] `source`: a service in place of `svc.power`
  */
-export function profile_segments({ source } = {}) {
-    const power = service_of(source, 'power');
-    const segment = (/** @type {string} */ p) =>
-        button(row([icon_widget(profile_icon(p)), label(profile_title(p))]), {
-            class: { segment: true, [p]: true, active: () => power.profile.get() === p },
-            hexpand: true,
-            tooltip: () => {
-                const degraded = /** @type {string | null} */ (power.degraded.get());
-                return power.profile.get() === p && degraded ? held_back(degraded) : null;
-            },
-            // The field ignores a set to the profile it has.
-            on_click: () => power.profile.set(p),
-        });
-    return row([each(power.profiles, segment, { key: (/** @type {string} */ p) => p })], {
-        class: 'segments',
-        homogeneous: true,
+export function profile_choices({ source } = {}) {
+    const power = /** @type {PowerService} */ (service_of(source, 'power'));
+    return w.choices(power.profile, power.profiles, {
+        names: profile_title,
+        icons: profile_icon,
+        class: 'power_profiles',
         visible: () => power.profiles.get().length > 0,
+        tooltip: () => {
+            const degraded = /** @type {string | null} */ (power.degraded.get());
+            return degraded ? held_back(degraded) : null;
+        },
     });
 }

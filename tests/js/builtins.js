@@ -25,9 +25,8 @@ const { state, svc, w } = await import('lunebar');
 const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
 const { has_seconds } = await import('lunebar:/lunebar/builtins/clock.js');
 const { step } = await import('lunebar:/lunebar/builtins/workspaces.js');
-const { builtin } = await import('lunebar:/lunebar/builtins/builtin.js');
 
-const { all_texts: texts, has, on_bar: build, output } = await import('./tree.js');
+const { all_texts: texts, assert_frees, has, on_bar: build, output } = await import('./tree.js');
 
 /** @typedef {import('./tree.js').Tree} Tree */
 
@@ -55,18 +54,26 @@ test('a time zone that isn’t one, or a format that isn’t a string, is an err
     );
 });
 
-test('a built-in that isn’t available builds nothing at all', () => {
-    const missing = builtin({
-        type: 'missing',
-        options: {},
-        available: () => false,
-        render: () => ({ child: 'never' }),
-    });
+test('a defined widget whose render returns null builds nothing at all', () => {
+    const missing = w.define('missing', { options: {}, render: () => null });
     const [spec] = bar_specs({ main: { center: [missing(), 'after'] } });
     const { widget } = build_content(spec, output);
     const center = host.inspect(widget.id).children[1];
     assert_eq(texts(center), ['after']);
     assert_eq(center.children.length, 1);
+});
+
+test('the clock: common props replace its own, class adds, an unknown option suggests', () => {
+    const clock = build(w.clock({ hexpand: true, class: 'big' }))();
+    assert_eq([clock.hexpand, has(clock, 'clock'), has(clock, 'big')], [true, true, true]);
+    assert_eq(
+        thrown(() => w.clock(/** @type {any} */ ({ formt: '%H' }))).message,
+        "w.clock: 'formt' is not an option (did you mean 'format'?)",
+    );
+});
+
+test('freeing a clock frees its tick', async () => {
+    await assert_frees(() => w.clock({ format: '%T' }));
 });
 
 test('the clock ticks on seconds only when the format shows them', () => {
@@ -98,16 +105,34 @@ test('workspaces follow snapshots; one with no output shows on every bar', async
     assert_eq(has(buttons(widget())[0], 'active'), true);
 });
 
-test('output: all, and format given the workspace as plain values', async () => {
+test('output: all, and format given the live workspace', async () => {
     send([ws('1', 'DP-1'), ws('3', 'HDMI-A-1', { name: 'x' })]);
     await settle();
     const widget = build(
         w.workspaces({
             output: 'all',
-            format: (/** @type {Record<string, any>} */ ws) => `${ws.index}:${ws.name ?? '-'}`,
+            format: (/** @type {Record<string, any>} */ ws) =>
+                `${ws.index.get()}:${ws.name.get() ?? '-'}`,
         }),
-    )();
-    assert_eq(texts(widget), ['1:-', '3:x']);
+    );
+    assert_eq(texts(widget()), ['1:-', '3:x']);
+    send([ws('1', 'DP-1', { name: 'y' }), ws('3', 'HDMI-A-1', { name: 'x' })]);
+    await settle();
+    assert_eq(texts(widget()), ['1:y', '3:x']);
+});
+
+test('switching workspace moves .active and .focused', async () => {
+    send([ws('1', 'DP-1', { active: true, focused: true }), ws('2', 'DP-1')]);
+    await settle();
+    const widget = build(w.workspaces());
+    send([ws('1', 'DP-1'), ws('2', 'DP-1', { active: true, focused: true })]);
+    await settle();
+    const [one, two] = buttons(widget());
+    assert_eq([has(one, 'active'), has(two, 'active'), has(two, 'focused')], [false, true, true]);
+});
+
+test('freeing workspaces frees what each button made', async () => {
+    await assert_frees(() => w.workspaces({ apps: true }));
 });
 
 test('scrolling steps to the next or previous workspace, stopping at the ends', async () => {

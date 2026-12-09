@@ -24,8 +24,8 @@ const power = (changes = {}) =>
 
 battery();
 power();
-const { dropdowns, w } = await import('lunebar');
-const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
+const { dropdowns, state, w } = await import('lunebar');
+const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 test('the battery: its percent, and its states as classes', async () => {
     battery();
@@ -46,6 +46,25 @@ test('the battery: its percent, and its states as classes', async () => {
         [false, true, true],
         'low charge only matters on the battery',
     );
+});
+
+test('the battery: a source stands in for UPower; freeing frees it', async () => {
+    const source = {
+        available: state(true),
+        percent: state(40),
+        state: state('charging'),
+        on_battery: state(false),
+        time_to_empty: state(null),
+        time_to_full: state(600),
+        rate: state(null),
+    };
+    const widget = on_bar(w.battery({ name: 'b', source }));
+    assert_eq([texts(widget()), has(widget(), 'charging')], [['40%'], true]);
+    source.state.set('full');
+    await settle();
+    assert_eq([has(widget(), 'charging'), has(widget(), 'full')], [false, true]);
+    await assert_frees(() => w.battery({ source }));
+    await assert_frees(() => w.battery());
 });
 
 test("a class given joins the battery's state classes", async () => {
@@ -69,6 +88,24 @@ test('format replaces the percent; hidden without a laptop battery', async () =>
     desktop([MOUSE]);
     await settle();
     assert_eq(widget().visible, false, 'a mouse is w.peripherals');
+});
+
+test('peripherals: a source stands in for UPower; freeing frees it', async () => {
+    const device = {
+        id: '/pen',
+        kind: state('tablet'),
+        name: state('Pen'),
+        percent: state(9),
+        state: state('discharging'),
+    };
+    const source = { devices: state([device]) };
+    const widget = on_bar(w.peripherals({ name: 'p', source }));
+    assert_eq([widget().visible, has(widget(), 'critical')], [true, true]);
+    device.state.set('charging');
+    await settle();
+    assert_eq([has(widget(), 'critical'), has(widget(), 'charging')], [false, true]);
+    await assert_frees(() => w.peripherals({ source }));
+    await assert_frees(() => w.peripherals());
 });
 
 test('peripherals: one icon, tinted while any device is low; hidden without any', async () => {
@@ -113,12 +150,13 @@ test('bar.dropdowns.power_profiles is the picker, for a panel', async () => {
     const picker = opened(() => dropdowns.power_profiles());
     assert_eq(texts(picker.tree()), ['Power saver', 'Balanced', 'Performance']);
     assert_eq(
-        with_class(picker.tree(), 'segment').map((s) => has(s, 'active')),
+        with_class(picker.tree(), 'choice').map((s) => has(s, 'active')),
         [true, false, false],
     );
     power({ profile: null, profiles: [] });
     await settle();
-    assert_eq(picker.tree().visible, false);
+    // Built on its own, a defined widget's root is in a box.
+    assert_eq(picker.tree().children[0].visible, false);
     picker.dispose();
 });
 
@@ -136,6 +174,21 @@ test('the power profile: its name and class; hidden without the daemon', async (
     power({ profile: null, profiles: [] });
     await settle();
     assert_eq(widget().visible, false);
+});
+
+test('the power profile: a source stands in for the daemon; freeing frees it', async () => {
+    const source = {
+        profile: state('balanced'),
+        profiles: state(PROFILES),
+        degraded: state(null),
+    };
+    const widget = on_bar(w.power_profile({ name: 'q', source }));
+    assert_eq(texts(widget()), ['Bal']);
+    source.profile.set('power-saver');
+    await settle();
+    assert_eq([texts(widget()), has(widget(), 'power-saver')], [['Saver'], true]);
+    await assert_frees(() => w.power_profile({ source }));
+    await assert_frees(() => w.power_profile());
 });
 
 await run();

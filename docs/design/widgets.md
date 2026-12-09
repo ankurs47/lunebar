@@ -85,7 +85,7 @@ low only on battery) passes its own classes from `bar.levels` of a value that is
 | Widget | Call | Behaviour |
 | --- | --- | --- |
 | `w.counter` | `(icon, count, { hide_zero })` | Icon and count; the count hides at 0, `.unread` while above; `hide_zero` hides the whole widget |
-| `w.meter` | `(icon, value, { label, levels, below, max, step, format, graph, progress })` | Icon and value (`format` `'percent'` of `max` by default, or `'bytes'`, `'duration'`, `'celsius'`, a function, or `false` for no text); `levels` (`{ warning: 70, critical: 90 }`, percent of `max`) become exclusive classes, `below: true` when low is bad; `graph: n` adds a history graph, `progress: true` a level bar; `step` scrolls a writable `value` within `0..max`, snapping to multiples of the step (47 → 50); default tooltip |
+| `w.meter` | `(icon, value, { label, levels, below, max, step, format, graph, progress })` | Icon and value (`format` `'percent'` of `max` by default, or `'bytes'`, `'duration'`, `'celsius'`, a function, or `false` for no text); `levels` (`{ warning: 70, critical: 90 }`, percent of `max`) become exclusive classes, `below: true` when low is bad; `graph: n` adds a history graph, `progress: true` a level bar; `step` scrolls a writable `value` within `0..max`, snapping to multiples of the step (47 → 50); `max` may change (a signal or function: a volume's highest level); default tooltip |
 | `w.toggle` | `(active, { icons, label, on_toggle })` | `icons: [off, on]`, `.active`. A click calls `on_toggle(!active)`, default setting a writable `active`; once its Promise settles, a poll's `refresh()` runs |
 | `w.cycle` | `(value, choices, { names, icons, label, on_change })` | Icon and name of `value`, which is also a class; a click picks the next choice (round), scrolling steps and stops at the ends; hidden while `null`. `icons` is an object or a function; `on_change` defaults to setting a writable `value`. `w.power_profile` is one |
 | `w.actions` | `(items)` | A column of `{ label, icon, detail, tooltip, run }` buttons; `items` may be a signal. A click runs `run` (a command or function) and closes the dropdown |
@@ -111,7 +111,7 @@ contract.
 | `w.fact(caption, value)` | row: caption (hexpand), value | `.fact`, `.caption`, `.value`; the row hides while `value` does. In a grid, leave missing facts out of the list instead (below) |
 | `w.stat(caption, value, { subtitle, progress, max, marks, chart, chart_kind })` | column: row(caption, value), subtitle?, `w.progress(progress, { max, marks })`?, `w.graph(chart, { kind })`? | `.stat`, `.caption`, `.value`, `.subtitle`; the level bar and chart only when given |
 | `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle), spinner while busy, trailing?), error line? | `.item`, `.busy` while busy, `.error` on the line. Insensitive while busy unless `sensitive` is given; `error` takes an error (its `reason`) or text: `busy: join.running, error: join.error` |
-| `w.level(value, { icon, name, muted, max, step })` | row: mute button(icon), column(name, `w.slider`), percent | `.level`, `.muted`; the slider sets the writable `value` (a percent, shown as it is), `max` (100) bounds it; the button toggles a writable `muted` |
+| `w.level(value, { icon, name, subtitle, muted, max, step })` | row: mute button(icon), column(row(name, subtitle), `w.slider`), percent | `.level`, `.muted`; the slider sets the writable `value` (a percent, shown as it is), `max` (100) bounds it; the button toggles a writable `muted` |
 | `w.choices(value, options, { names, icons })` | homogeneous row of buttons | `.choices`; `.choice` per button with the option as a class, `.active` on the current; a click sets the writable `value`. `names`, `icons`: objects or functions of the option |
 | `w.list(items, row, { key, empty, status })` | status line?, placeholder?, `w.each(items, row, { key })` | `.list`; `.empty` on the placeholder, shown once there are no items and `status` (if given) has a value; the status line as on a dropdown's content ([Status](#status)) |
 
@@ -142,7 +142,8 @@ temp('k10temp', { warn: 90, class: 'cpu' })
 - At the call, a bad value or unknown option (with a suggestion) throws at the caller's line,
   prefixed `w.<type>:`.
 - `render(content, options, { output, bar })` runs once per mount under its owner, so state it
-  makes is per mount and freed with it. It returns one child, the root.
+  makes is per mount and freed with it. It returns one child, the root, or `null` to build nothing
+  at all (a capability the widget needs is missing: `if (!bar.caps.windows) return null`).
 - The common props given replace the root's own, except `class`, which adds; the root gets `type`
   as a class, and `name` defaults to `type`. An option named like a common prop (`w.item`'s
   `on_click`) is the widget's own. A root that takes no common props (text, `w.show`, a component)

@@ -3,44 +3,38 @@
 // true` or a `format`, and in the tooltip. A click opens the details and the networks around
 // (network_details.js). Hidden while NetworkManager isn't running.
 
-import { boolean, callback, is_command, number } from '../checks.js';
-import { percent as format_percent } from '../format.js';
-import { icon } from '../icons/icon.js';
-import { plain } from '../service.js';
-import { row } from '../widgets/box.js';
-import { dropdown } from '../widgets/dropdown.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
-import { fixed } from '../widgets/props.js';
-import { builtin } from './builtin.js';
+import { check, format, icon, w } from '../index.js';
 import { network_details } from './network_details.js';
+import { service_of, service_with } from './source.js';
 
 /**
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
  */
 
-/** @type {import('../checks.js').Check} */
+/** @param {unknown} v */
 export const command_or_null = (v) =>
-    v === null || is_command(v) ? null : "a command like ['nm-connection-editor'], or null";
+    v === null || check.command(v) === null
+        ? null
+        : "a command like ['nm-connection-editor'], or null";
 
 /** `w.network({ label, max_chars, format, editor, source })`. */
-export const network = builtin({
-    type: 'network',
+export const network = w.define('network', {
     options: {
-        label: fixed(boolean),
-        max_chars: fixed(number),
-        format: fixed(callback),
-        editor: fixed(command_or_null),
+        label: check.boolean,
+        max_chars: check.number,
+        format: check.callback,
+        editor: command_or_null,
+        source: service_with('links'),
     },
-    service: { name: 'network', field: 'links' },
-    render({ label: labelled = false, max_chars = 20, format, editor, source }) {
-        const n = /** @type {NetworkService} */ (source);
+    fixed: ['label', 'max_chars', 'format', 'editor', 'source'],
+    render(_, { label: labelled = false, max_chars = 20, format: text_of, editor, source }) {
+        const n = /** @type {NetworkService} */ (service_of(source, 'network'));
         const link = () => carrier(n);
         const off = () => n.has_wifi.get() && !n.wifi_enabled.get() && link() === null;
         const name = () => {
             const l = link();
-            if (l) return format ? String(format(plain(l))) : l.name.get();
+            if (l) return text_of ? String(text_of(l)) : l.name.get();
             return off() ? 'Wi-Fi off' : 'offline';
         };
         const classes = {
@@ -54,17 +48,15 @@ export const network = builtin({
         };
         // A VPN swaps in an icon with the lock drawn in, so the widget, and a dropdown open under
         // it, keep their width as a VPN comes and goes.
-        const parts = [icon_widget(() => link_icon(link(), off(), has_vpn(n)))];
+        const parts = [w.icon(() => link_icon(link(), off(), has_vpn(n)))];
         // A `format` asks for text, as `w.battery`'s does.
-        if (labelled || format) parts.push(label(name, { class: 'name', max_chars }));
-        return {
-            child: row(parts, { class: classes }),
-            props: {
-                visible: n.available,
-                tooltip: () => summary(n),
-                dropdown: dropdown(() => network_details({ source, editor })),
-            },
-        };
+        if (labelled || text_of) parts.push(w.label(name, { class: 'name', max_chars }));
+        return w.row(parts, {
+            class: classes,
+            visible: n.available,
+            tooltip: () => summary(n),
+            dropdown: w.dropdown(() => network_details({ source, editor })),
+        });
     },
 });
 
@@ -119,7 +111,7 @@ export function summary(n) {
     const name = link.name.get();
     const parts =
         link.kind.get() === 'wifi'
-            ? ['Wi-Fi', name, `signal ${format_percent(link.strength.get())}`]
+            ? ['Wi-Fi', name, `signal ${format.percent(link.strength.get())}`]
             : [link.kind.get() === 'ethernet' ? 'Ethernet' : 'Connected', name];
     const vpn = /** @type {NetworkLink[]} */ (n.links.get()).find((l) => l.kind.get() === 'vpn');
     if (vpn) parts.push(`VPN ${vpn.name.get()}`);

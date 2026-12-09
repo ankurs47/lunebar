@@ -3,26 +3,13 @@
 // percent, and a chevron that unfolds the details in place: "Play on" with the sinks when there
 // are several (and the ports of a device that has several), the input's level and its sources,
 // and a level per app playing. Built per open, so the streams feed runs only while it shows.
-import { percent as format_percent } from '../format.js';
-import { icon } from '../icons/icon.js';
-import { State } from '../signal.js';
-import { column, row } from '../widgets/box.js';
-import { show } from '../widgets/branch.js';
-import { button } from '../widgets/button.js';
-import { each } from '../widgets/each.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
-import { revealer } from '../widgets/revealer.js';
-import { slider } from '../widgets/slider.js';
-import { service_of } from './builtin.js';
-import { mic_icon, section, volume_icon } from './parts.js';
-import { app_icon } from './windows.js';
+import { icon, state, w } from '../index.js';
+import { service_of } from './source.js';
 
 /**
  * @typedef {import('../svc.js').AudioService} AudioService
  * @typedef {import('../svc.js').AudioDevice} AudioDevice
  * @typedef {import('../svc.js').AudioStream} AudioStream
- * @typedef {import('../svc.js').Writable} Writable
  * @typedef {import('../signal.js').Signal} Signal
  *
  * @typedef {object} MixerOptions
@@ -30,20 +17,12 @@ import { app_icon } from './windows.js';
  * @property {boolean} [inputs] the microphone's slider and sources; `true`
  * @property {object} [source] a service in place of `svc.audio`
  *
- * @typedef {object} Level one slider's row
- * @property {Writable} level
- * @property {Writable} muted
- * @property {unknown} chip the mute chip's content: an icon widget
- * @property {() => string} title
- * @property {() => string | null} [subtitle] after the title, dimmed
- * @property {unknown} [trailing] a widget after the percent
- *
  * @typedef {{ id: Signal, name: Signal, available: Signal }} Port a device's port, as `w.each`
  *   hands it over
  */
 
-/** The longest device or app name shown before it's cut short. */
-const NAME_CHARS = 34;
+/** The longest device name shown before it's cut short. */
+const NAME_CHARS = 38;
 
 /**
  * The mixer's content.
@@ -52,8 +31,10 @@ const NAME_CHARS = 34;
  */
 export function mixer({ streams = true, inputs = true, source } = {}) {
     // A source is any object with the fields the mixer reads, a test's fake included.
-    const audio = service_of(/** @type {AudioService | undefined} */ (source), 'audio');
-    const unfolded = new State(false);
+    const audio = /** @type {AudioService} */ (
+        service_of(/** @type {AudioService | undefined} */ (source), 'audio')
+    );
+    const unfolded = state(false);
     const parts = [play_on(audio)];
     if (inputs) parts.push(input_section(audio));
     if (streams) parts.push(streams_section(audio));
@@ -61,10 +42,10 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
         choices(audio.sinks.get()) ||
         (inputs && audio.source.get() !== null) ||
         (streams && audio.streams.get().length > 0);
-    return column(
+    return w.column(
         [
             output_row(audio, chevron(unfolded, details)),
-            revealer(() => unfolded.get() && details(), column(parts, { class: 'details' }), {
+            w.revealer(() => unfolded.get() && details(), w.column(parts, { class: 'details' }), {
                 transition: 'slide_down',
             }),
         ],
@@ -75,16 +56,16 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
 /**
  * The button that unfolds the details, shown while there are any; CSS turns it down.
  *
- * @param {State} unfolded
+ * @param {import('../signal.js').State<boolean>} unfolded
  * @param {() => boolean} details
  */
 function chevron(unfolded, details) {
-    return button(icon_widget(icon.chevron_right), {
+    return w.button(w.icon(icon.chevron_right), {
         class: { chevron: true, unfolded },
         valign: 'center',
         visible: details,
         tooltip: () => (unfolded.get() ? 'Hide details' : 'Show details'),
-        on_click: () => unfolded.toggle(),
+        on_click: () => unfolded.set(!unfolded.peek()),
     });
 }
 
@@ -92,55 +73,62 @@ function chevron(unfolded, details) {
  * A level row's title: the device's short name, or its name from a `source` without one; the
  * details list it by its full name.
  *
- * @param {unknown} device an `AudioDevice` or null
+ * @param {AudioDevice | null} device
  */
 function device_name(device) {
-    const d = /** @type {AudioDevice | null} */ (device);
-    return (d?.short_name ?? d?.name)?.get() ?? null;
+    return (device?.short_name ?? device?.name)?.get() ?? null;
 }
 
 /**
+ * The output's level, and the chevron after it.
+ *
  * @param {AudioService} audio
- * @param {unknown} trailing
+ * @param {unknown} chevron
  */
-function output_row(audio, trailing) {
-    const output = {
-        level: audio.volume,
+function output_row(audio, chevron) {
+    const level = w.level(audio.volume, {
+        icon: () => icon.volume(audio.volume.get(), audio.muted.get()),
+        name: () => device_name(audio.sink.get()) ?? 'No output',
         muted: audio.muted,
-        chip: icon_widget(volume_icon(audio)),
-        title: () => device_name(audio.sink.get()) ?? 'No output',
-        trailing,
-    };
-    return column([level_row(output, max_of(audio))], { class: 'output' });
+        max: max_of(audio),
+        hexpand: true,
+    });
+    return w.row([level, chevron], { class: 'output' });
 }
 
 /** @param {AudioService} audio */
 function play_on(audio) {
-    return section('Play on', 'section sinks', () => choices(audio.sinks.get()), [
-        each(audio.sinks, device_row),
-    ]);
+    return w.section('Play on', [w.each(audio.sinks, device_row)], {
+        class: 'sinks',
+        visible: () => choices(audio.sinks.get()),
+    });
 }
 
 /** @param {AudioService} audio */
 function input_section(audio) {
-    const input = {
-        level: audio.mic_volume,
+    const level = w.level(audio.mic_volume, {
+        icon: () => (audio.mic_muted.get() ? icon.mic_muted : icon.mic),
+        name: () => device_name(audio.source.get()) ?? '',
         muted: audio.mic_muted,
-        chip: icon_widget(mic_icon(audio)),
-        title: () => device_name(audio.source.get()) ?? '',
-    };
-    return section('Input', 'section input', () => audio.source.get() !== null, [
-        level_row(input, max_of(audio)),
-        show(() => choices(audio.sources.get()), column([each(audio.sources, device_row)])),
-    ]);
+        max: max_of(audio),
+    });
+    const sources = w.show(
+        () => choices(audio.sources.get()),
+        w.column([w.each(audio.sources, device_row)]),
+    );
+    return w.section('Input', [level, sources], {
+        class: 'input',
+        visible: () => audio.source.get() !== null,
+    });
 }
 
 /** @param {AudioService} audio */
 function streams_section(audio) {
     const row_of = (/** @type {AudioStream} */ s) => stream_row(s, max_of(audio));
-    return section('Applications', 'section streams', () => audio.streams.get().length > 0, [
-        each(audio.streams, row_of),
-    ]);
+    return w.section('Applications', [w.each(audio.streams, row_of)], {
+        class: 'streams',
+        visible: () => audio.streams.get().length > 0,
+    });
 }
 
 /**
@@ -164,67 +152,21 @@ export function max_of(audio) {
 }
 
 /**
- * A mute chip, the name over the slider, and the percent after; muted, the chip's icon says so.
- *
- * @param {Level} level
- * @param {Signal | number} max
- */
-function level_row({ level, muted, chip, title, subtitle, trailing }, max) {
-    const percent = () => format_percent(level.get());
-    return row(
-        [
-            button(chip, {
-                class: 'mute',
-                valign: 'center',
-                tooltip: () => (muted.get() ? 'Unmute' : 'Mute'),
-                on_click: () => muted.toggle(),
-            }),
-            column([names(title, subtitle), level_slider(level, max)], { hexpand: true }),
-            label(percent, { class: 'percent', xalign: 1 }),
-            ...(trailing ? [trailing] : []),
-        ],
-        { class: { level: true, muted } },
-    );
-}
-
-/**
- * @param {() => string} title
- * @param {(() => string | null) | undefined} subtitle
- */
-function names(title, subtitle) {
-    const shown = [label(title, { class: 'name', xalign: 0, max_chars: NAME_CHARS })];
-    if (subtitle) {
-        const text = () => subtitle() ?? '';
-        const options = { class: 'subtitle', xalign: 0, max_chars: NAME_CHARS, hexpand: true };
-        shown.push(label(text, { ...options, visible: () => text() !== '' }));
-    }
-    return row(shown, { class: 'names' });
-}
-
-/**
- * @param {Writable} level
- * @param {Signal | number} max
- */
-function level_slider(level, max) {
-    return slider(level, { max, hexpand: true });
-}
-
-/**
  * A sink or source to pick: a check while it's the default, and its name; its ports below when it
  * has several.
  *
  * @param {AudioDevice} device
  */
 function device_row(device) {
-    const name = label(() => device.name.get(), { xalign: 0, max_chars: NAME_CHARS + 4 });
-    return column([
-        button(row([icon_widget(() => (device.default.get() ? icon.check : null)), name]), {
+    const name = w.label(() => device.name.get(), { xalign: 0, max_chars: NAME_CHARS });
+    return w.column([
+        w.button(w.row([w.icon(() => (device.default.get() ? icon.check : null)), name]), {
             class: { device: true, current: device.default },
             on_click: () => device.make_default(),
         }),
-        show(
+        w.show(
             () => device.ports.get().length > 1,
-            row([each(device.ports, (/** @type {Port} */ p) => port_button(device, p))], {
+            w.row([w.each(device.ports, (/** @type {Port} */ p) => port_button(device, p))], {
                 class: 'ports',
             }),
         ),
@@ -238,7 +180,7 @@ function device_row(device) {
  * @param {Port} port
  */
 function port_button(device, port) {
-    return button(label(port.name), {
+    return w.button(w.label(port.name), {
         class: { port: true, active: () => device.port.get() === port.id.get() },
         sensitive: port.available,
         on_click: () => device.port.set(port.id.peek()),
@@ -257,8 +199,16 @@ function stream_row(stream, max) {
         const t = stream.title.get();
         return t && t !== app() ? t : null;
     };
-    const level = { level: stream.volume, muted: stream.muted, title: app, subtitle: title };
-    return column([level_row({ ...level, chip: app_icon(() => stream.app_id.get()) }, max)], {
+    const app_icon = () => {
+        const id = stream.app_id.get();
+        return id === null ? null : icon.app(id);
+    };
+    return w.level(stream.volume, {
+        icon: app_icon,
+        name: app,
+        subtitle: title,
+        muted: stream.muted,
+        max,
         class: 'stream',
     });
 }

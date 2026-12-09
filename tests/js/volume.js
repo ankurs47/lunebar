@@ -33,7 +33,7 @@ const send = (changes = {}) => host.fake_audio({ ...BASE, ...changes });
 send();
 const { state, w } = await import('lunebar');
 const { mixer } = await import('lunebar:/lunebar/builtins/mixer.js');
-const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
+const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 /**
  * The mixer, built on its own as its dropdown builds it; its tree, re-read on each call.
@@ -142,6 +142,13 @@ test('a custom source without short names shows the device name', () => {
     };
     const [row] = with_class(mixer_tree({ source })(), 'output');
     assert_eq(texts(row).includes('Custom out'), true);
+});
+
+test('freeing the volume and the mixer frees what they made', async () => {
+    send();
+    await settle();
+    await assert_frees(() => w.volume({ mic: true }));
+    await assert_frees(() => mixer());
 });
 
 await run();

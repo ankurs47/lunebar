@@ -9,11 +9,11 @@ import { host } from './host.js';
 import { info, resolve } from './paths.js';
 import { Derive, PENDING, State } from './signal.js';
 import { is_generator_function } from './task.js';
+import { add_builtins } from './widgets/index.js';
 import { call_site } from './widgets/site.js';
 
 export { action } from './action.js';
 export { apps } from './apps.js';
-export { dropdowns } from './builtins/dropdowns.js';
 export { caps } from './caps.js';
 export { check } from './check.js';
 export { dbus } from './dbus.js';
@@ -125,3 +125,11 @@ export function derive(fn, opts) {
 }
 
 const DERIVE_OPTIONS = { init: any, linger: duration };
+
+// Last: the built-ins are written in the API above, and use it as they load (modules run in the
+// order they're imported).
+import * as builtins from './builtins/all.js';
+
+export { dropdowns } from './builtin_dropdowns.js';
+
+add_builtins(builtins);

@@ -1,16 +1,17 @@
 // `bar.dropdowns` (dropdowns.md, "Built-in dropdowns"): the built-in widgets' dropdown contents,
 // and their parts, for reuse in a quick-settings panel or a custom widget:
 // `dropdown: () => bar.dropdowns.mixer()`. Later built-ins add theirs (calendar, bluetooth, ...).
-// Each checks its options, as any public call does.
-import { check_options } from '../arguments.js';
-import { any, boolean, command, number } from '../checks.js';
-import { mixer } from './mixer.js';
-import { network_connection } from './network_connection.js';
-import { network_details } from './network_details.js';
-import { peripherals_list } from './peripherals.js';
-import { profile_segments } from './power_profile.js';
-import { vpn_profiles } from './vpn_profiles.js';
-import { wifi_networks } from './wifi_networks.js';
+// Each checks its options, as any public call does. Not a built-in itself, but the API's own
+// wrapping of them, so it sits beside index.js; it's imported last, with them.
+import { check_options } from './arguments.js';
+import { mixer } from './builtins/mixer.js';
+import { network_connection } from './builtins/network_connection.js';
+import { network_details } from './builtins/network_details.js';
+import { peripherals_list } from './builtins/peripherals.js';
+import { profile_choices } from './builtins/power_profile.js';
+import { vpn_profiles } from './builtins/vpn_profiles.js';
+import { wifi_networks } from './builtins/wifi_networks.js';
+import { any, boolean, command, number } from './checks.js';
 
 /**
  * `make`, as `bar.dropdowns.<name>(options)`: its options checked first.
@@ -19,7 +20,7 @@ import { wifi_networks } from './wifi_networks.js';
  * @template R
  * @param {string} name
  * @param {(options: O) => R} make
- * @param {Record<string, import('../checks.js').Check>} checks
+ * @param {Record<string, import('./checks.js').Check>} checks
  * @returns {(options?: O) => R}
  */
 function checked(name, make, checks) {
@@ -38,5 +39,5 @@ export const dropdowns = Object.freeze({
     vpn_profiles: checked('vpn_profiles', vpn_profiles, { exclusive: boolean }),
     wifi_networks: checked('wifi_networks', wifi_networks, {}),
     peripherals: checked('peripherals', peripherals_list, { warning: number, critical: number }),
-    power_profiles: checked('power_profiles', profile_segments, {}),
+    power_profiles: checked('power_profiles', profile_choices, {}),
 });

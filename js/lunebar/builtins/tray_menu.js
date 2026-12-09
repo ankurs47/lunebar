@@ -2,121 +2,57 @@
 // classed `tray`. The app's icon and title head it; check and radio entries, icons, separators;
 // a submenu opens in place, with a row back. The entries are read when it opens (apps fill them
 // then), and a submenu's again when it's opened. A click on an entry runs it and closes the menu.
-import { icon } from '../icons/icon.js';
-import { is_abort } from '../report.js';
-import { Derive, State } from '../signal.js';
-import { column, row } from '../widgets/box.js';
-import { show } from '../widgets/branch.js';
-import { button } from '../widgets/button.js';
-import { each } from '../widgets/each.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
-import { separator } from '../widgets/separator.js';
+import { derive, dropdown, icon, state, w } from '../index.js';
 
 /**
  * @typedef {import('../svc.js').TrayItem} TrayItem
  * @typedef {import('../svc.js').TrayMenuEntry} Entry
  * @typedef {import('../signal.js').Signal} Signal
  *
- * @typedef {object} Page a menu or submenu shown
- * @property {Entry | null} entry the submenu's entry; null for the menu itself
- * @property {Entry[] | null} entries null until read
- * @property {string | null} error why they couldn't be read
+ * @typedef {object} Read a page's entries as read: the submenu's entry, null for the menu itself
+ * @property {Entry | null} entry
+ * @property {Entry[]} entries
  */
-
-/** The pages of an open menu, innermost last, and what its clicks do. */
-export class Pages {
-    stack = new State(/** @type {Page[]} */ ([]));
-    top = new Derive(() => /** @type {Page[]} */ (this.stack.get()).at(-1) ?? null);
-
-    /**
-     * @param {TrayItem} item
-     * @param {() => void} close closes the menu
-     */
-    constructor(item, close) {
-        this.item = item;
-        this.close = close;
-        this.open(null);
-    }
-
-    /** @returns {Page[]} */
-    get pages() {
-        return /** @type {Page[]} */ (this.stack.peek());
-    }
-
-    /**
-     * Shows the menu (`entry` null) or a submenu, with the entries known so far, and reads them.
-     *
-     * @param {Entry | null} entry
-     */
-    open(entry) {
-        const known = entry && entry.children.length > 0 ? entry.children : null;
-        /** @type {Page} */
-        const page = { entry, entries: known, error: null };
-        this.stack.set([...this.pages, page]);
-        // Dropped when the page was left (Back) before its entries came.
-        const settle = (/** @type {Partial<Page>} */ change) => {
-            if (!this.pages.includes(page)) return;
-            this.stack.set(this.pages.map((p) => (p === page ? { ...p, ...change } : p)));
-        };
-        this.item.menu(entry?.id ?? 0).then(
-            (entries) => settle({ entries }),
-            (/** @type {unknown} */ e) => {
-                if (is_abort(e)) return;
-                // Keep what was known: an app may fill a submenu without answering for it.
-                if (known === null) settle({ entries: [], error: "Couldn't read the menu" });
-            },
-        );
-    }
-
-    back() {
-        this.stack.set(this.pages.slice(0, -1));
-    }
-
-    /**
-     * An entry's click: into its submenu, or run it and close.
-     *
-     * @param {Entry} entry
-     */
-    choose(entry) {
-        if (entry.submenu) return this.open(entry);
-        this.item.click_menu(entry.id);
-        this.close();
-    }
-}
 
 /**
  * The menu of `item`; nothing when it has none.
  *
  * @param {TrayItem} item
- * @param {import('../widgets/dropdown.js').Handle} dd
  */
-export function tray_menu(item, dd) {
+export function tray_menu(item) {
     if (!item.has_menu.peek()) return null;
-    const pages = new Pages(item, () => dd.close());
-    const rows = new Derive(() => {
-        const page = /** @type {Page | null} */ (pages.top.get());
-        const parent = page?.entry?.id ?? 0;
-        // A row is built for its structure, so a change to it is a new row.
-        const key = (/** @type {Entry} */ e) =>
-            `${parent}/${e.id}/${e.separator}/${e.toggle ?? ''}/${e.submenu}`;
-        return (page?.entries ?? []).map((e) => ({ ...e, key: key(e) }));
-    });
+    // The submenus opened, innermost last.
+    const path = state(/** @type {Entry[]} */ ([]));
+    const top = derive(() => path.get().at(-1) ?? null);
+    const read = read_page(item, top);
+    const entries = derive(() => shown(top.get(), read.get()));
+    const choose = (/** @type {Entry} */ entry) => {
+        if (entry.submenu) return path.set([...path.peek(), entry]);
+        item.click_menu(entry.id);
+        dropdown.close();
+    };
+    // A row is built for its structure, so a change to it is a new row.
+    const key = (/** @type {Entry} */ e) =>
+        [top.peek()?.id ?? 0, e.id, e.separator, e.toggle ?? '', e.submenu].join('/');
     // Without a mark or an icon on any entry, the labels needn't leave room for one.
-    const plain = new Derive(() =>
-        /** @type {Entry[]} */ (rows.get()).every((e) => e.toggle === null && e.icon === null),
-    );
+    const leads = () => !(entries.get() ?? []).every((e) => e.toggle === null && e.icon === null);
     const entry = (/** @type {unknown} */ _, /** @type {Signal} */ e) =>
-        entry_row(e, pages, () => !plain.get());
-    const status = () => status_of(/** @type {Page | null} */ (pages.top.get()));
-    return column(
+        entry_row(e, choose, leads);
+    const status = () => status_of(entries.get(), read.error.get());
+    const back = () => path.set(path.peek().slice(0, -1));
+    return w.column(
         [
-            header(item, pages.top),
-            column(
+            w.header(() => item.title.get() ?? item.id, {
+                subtitle: () => top.get()?.label ?? null,
+                icon: () => item.icon.get() ?? icon.app_generic,
+            }),
+            w.column(
                 [
-                    show(() => pages.stack.get().length > 1, back_row(pages)),
-                    label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
-                    column([each(rows, entry, { key: 'key' })], { class: 'entries' }),
+                    w.show(() => path.get().length > 0, back_row(back)),
+                    w.label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
+                    w.column([w.each(() => entries.get() ?? [], entry, { key })], {
+                        class: 'entries',
+                    }),
                 ],
                 { class: 'tray_section' },
             ),
@@ -126,52 +62,56 @@ export function tray_menu(item, dd) {
 }
 
 /**
- * What the menu says instead of entries: loading, an error, empty, or nothing.
- *
- * @param {Page | null} page
- */
-function status_of(page) {
-    if (page?.error) return page.error;
-    if (page?.entries == null) return 'Loading…';
-    return page.entries.length > 0 ? '' : 'Empty';
-}
-
-/**
- * The app's icon and title, and the open submenu's name under them.
+ * The page on top, read as it changes: an async derive, re-run for each page.
  *
  * @param {TrayItem} item
- * @param {Signal} top
+ * @param {Signal} top the submenu's entry, or null for the menu
  */
-function header(item, top) {
-    const title = () => item.title.get() ?? item.id;
-    const submenu = () => /** @type {Page | null} */ (top.get())?.entry?.label ?? '';
-    return row(
-        [
-            icon_widget(() => item.icon.get() ?? icon.app_generic, { class: 'app_icon' }),
-            column(
-                [
-                    label(title, { class: 'title', xalign: 0, max_chars: 40 }),
-                    label(submenu, {
-                        class: 'subtitle',
-                        xalign: 0,
-                        visible: () => submenu() !== '',
-                    }),
-                ],
-                { valign: 'center' },
-            ),
-        ],
-        { class: 'header' },
+function read_page(item, top) {
+    return derive(
+        function* () {
+            const entry = /** @type {Entry | null} */ (top.get());
+            try {
+                return { entry, entries: /** @type {Entry[]} */ (yield item.menu(entry?.id ?? 0)) };
+            } catch (e) {
+                // Keep what's known: an app may fill a submenu without answering for it.
+                if (entry && entry.children.length > 0) return { entry, entries: entry.children };
+                throw e;
+            }
+        },
+        { init: /** @type {Read | null} */ (null) },
     );
 }
 
-/** @param {Pages} pages */
-function back_row(pages) {
-    return button(
-        [icon_widget(icon.chevron_left, { class: 'lead' }), label('Back', { xalign: 0 })],
-        {
-            class: 'entry back',
-            on_click: () => pages.back(),
-        },
+/**
+ * The entries to show on `top`: as read for it, else the children its entry came with while it's
+ * read; null while there's nothing yet.
+ *
+ * @param {Entry | null} top
+ * @param {Read | null} read
+ * @returns {Entry[] | null}
+ */
+function shown(top, read) {
+    if (read && read.entry === top) return read.entries;
+    return top && top.children.length > 0 ? top.children : null;
+}
+
+/**
+ * What the menu says instead of entries: loading, an error, empty, or nothing.
+ *
+ * @param {Entry[] | null} entries
+ * @param {unknown} error the last read's failure
+ */
+function status_of(entries, error) {
+    if (entries === null) return error ? "Couldn't read the menu" : 'Loading…';
+    return entries.length > 0 ? '' : 'Empty';
+}
+
+/** @param {() => void} back */
+function back_row(back) {
+    return w.button(
+        [w.icon(icon.chevron_left, { class: 'lead' }), w.label('Back', { xalign: 0 })],
+        { class: 'entry back', on_click: back },
     );
 }
 
@@ -180,18 +120,18 @@ function back_row(pages) {
  * for a submenu, a chevron.
  *
  * @param {Signal} signal the entry, as `w.each` gives it
- * @param {Pages} pages
+ * @param {(entry: Entry) => void} choose
  * @param {() => boolean} leads whether the page's rows have a lead column
  */
-function entry_row(signal, pages, leads) {
+function entry_row(signal, choose, leads) {
     const entry = /** @type {Entry} */ (signal.peek());
-    if (entry.separator) return separator({ class: 'entry_separator' });
+    if (entry.separator) return w.separator({ class: 'entry_separator' });
     const now = () => /** @type {Entry} */ (signal.get());
-    return button(
+    return w.button(
         [
             lead(entry, now, leads),
-            label(() => now().label, { xalign: 0, hexpand: true }),
-            ...(entry.submenu ? [icon_widget(icon.chevron_right, { class: 'chevron' })] : []),
+            w.label(() => now().label, { xalign: 0, hexpand: true }),
+            ...(entry.submenu ? [w.icon(icon.chevron_right, { class: 'chevron' })] : []),
         ],
         {
             class: {
@@ -201,7 +141,7 @@ function entry_row(signal, pages, leads) {
                 submenu: entry.submenu,
             },
             sensitive: () => now().enabled,
-            on_click: () => pages.choose(/** @type {Entry} */ (signal.peek())),
+            on_click: () => choose(/** @type {Entry} */ (signal.peek())),
         },
     );
 }
@@ -217,8 +157,8 @@ function entry_row(signal, pages, leads) {
 function lead(entry, now, visible) {
     if (entry.toggle === 'radio') {
         const mark = () => (now().checked ? icon.radio_on : icon.radio_off);
-        return icon_widget(mark, { class: 'lead mark radio', visible });
+        return w.icon(mark, { class: 'lead mark radio', visible });
     }
-    if (entry.toggle === 'check') return icon_widget(icon.check, { class: 'lead mark', visible });
-    return icon_widget(() => now().icon, { class: 'lead entry_icon', visible });
+    if (entry.toggle === 'check') return w.icon(icon.check, { class: 'lead mark', visible });
+    return w.icon(() => now().icon, { class: 'lead entry_icon', visible });
 }

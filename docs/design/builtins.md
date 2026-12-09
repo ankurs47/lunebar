@@ -8,6 +8,15 @@ primitives in [widgets.md](widgets.md).
 
 - Twenty-one built-ins (below). Power and screenshot menus, Niri column dots and the overview
   button are examples; weather, GitHub, Home Assistant and the like are dogfood custom widgets (#53).
+- **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
+  imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
+  `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
+  is added to the API. The built-ins load after the rest of the API and join `w` then (index.js).
+  `bar.dropdowns` wraps their contents with option checks, beside index.js
+  (`builtin_dropdowns.js`).
+- **Built-ins with a service** take `source` (any object with the service's signal for the
+  widget), and go by every capability when given one; without one, a missing capability makes
+  `render` return `null`, which builds nothing.
 - **Called `w.<name>(options)`**, every option optional; the options object also takes common
   props, which replace the widget's own (`on_click`, `dropdown: false`).
 - **Default `name` is the type**, so `lunebar msg toggle clock` and `collapse: ['media']` work.
@@ -70,7 +79,8 @@ bars: { main: {
 ### `w.workspaces`
 
 - **Shows:** a button per workspace on the bar's output, by index, labelled with its name or index.
-- **Options:** `output` (`'own'`, `'all'`); `format` (`ws => string`); `apps` (`false`; window
+- **Options:** `output` (`'own'`, `'all'`); `format` (`ws => string`, given the live workspace:
+  `ws => ws.name.get() ?? '•'`); `apps` (`false`; window
   icons after the label); `scroll` (`true`).
 - **Classes** per button: `.active`, `.focused`, `.urgent`, `.empty` (needs `caps.windows` and
   known `window.workspace`).
@@ -80,7 +90,8 @@ bars: { main: {
 ### `w.focused_window`
 
 - **Shows:** the focused window's app icon and title; hidden with no focus.
-- **Options:** `max_chars` (50), `icon` (`true`), `format`, `output` (`'any'` or `'own'`).
+- **Options:** `max_chars` (50), `icon` (`true`), `format` (`win => string`, given the live
+  window: `win => win.app_id.get()`), `output` (`'any'` or `'own'`).
 - **Classes:** `.floating`, `.fullscreen`. **Actions:** middle click closes; tooltip is the title.
 
 ### `w.taskbar`
@@ -116,7 +127,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** an icon per item, in registration order; hidden when empty.
 - **Options:** `hidden` (ids, `sni_id`s, titles or RegExps), `passive` (`true`), `source`.
 - **Classes:** `.attention`, `.passive`, `.open`.
-- **Actions:** click `activate()` (the menu for `menu_only` items or when it rejects); right click
+- **Actions:** click `activate()` (the menu for `menu_only` items or when it resolves `false`);
+  right click
   the menu; middle click `secondary_activate()`; scroll `scroll(dir)`.
 - **Menu:** the dbusmenu drawn in the bar's style in a dropdown classed `tray`: app icon and title,
   entries with icons, check/radio marks and separators; submenus open in place with a Back row.
@@ -129,7 +141,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** `'%a %d %b  %H:%M'` by default. **Options:** `format` (GLib strftime),
   `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds }`).
 - **`calendar`:** weekday, date and ISO week; the time to the second; month with arrows and
-  "Today"; `w.calendar` with week numbers; scrolling changes month.
+  "Today"; the month a `w.grid` of `w.each` days (#48), week numbers, the first weekday from the
+  locale; scrolling changes month.
 - Ticks on the minute, or the second when the format shows seconds (`%S`, `%T`, `%r`, `%s`, `%c`),
   via `bar.poll(..., { align: true })`. The calendar ticks only while open.
 
@@ -185,7 +198,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** the laptop battery's icon and percent; no dropdown (the tooltip has details).
 - **Options:** `warning` (20), `critical` (10), `percent` (`true`), `format`, `source`.
-- **Classes:** `.charging`, `.full`, `.plugged`; on battery `.warning`, `.critical`. Only the icon
+- **Classes:** the state as it is (`.charging`, `.discharging`, `.full`, `.not_charging`,
+  `.empty`), `.plugged`; on battery `.warning`, `.critical`. Only the icon
   is tinted. A `w.meter` (`.meter`, percent `.value`) given these classes, not `levels`, since
   the low ones apply only on battery.
 - **Tooltip:** "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min", "Battery full".
@@ -205,7 +219,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Options:** `label` (`true`), `names`, `source`.
 - **Classes:** `.power-saver`, `.balanced`, `.performance`, `.degraded`.
 - **Actions:** click cycles; scroll moves toward saver or performance. No dropdown;
-  `bar.dropdowns.power_profiles` is the segmented picker for panels.
+  `bar.dropdowns.power_profiles` is the picker for panels, a `w.choices` classed
+  `.power_profiles`.
 
 ### `w.stay_awake`
 

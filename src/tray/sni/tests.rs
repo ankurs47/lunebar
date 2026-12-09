@@ -8,7 +8,7 @@ use std::rc::Rc;
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
-use super::Sni;
+use super::{Sni, bus};
 use crate::source::Source;
 use crate::testing::{PrivateBus, block_on, connect, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
@@ -165,7 +165,10 @@ fn an_app_on_the_bus_is_hosted_followed_and_driven() {
         assert_eq!(labels, ["Open", "Quit"], "filled on AboutToShow");
         block_on(sni.send(Request::ClickMenu { item: item.id.clone(), entry: 2 }))
             .expect("a click");
-        block_on(sni.send(Request::Activate(item.id.clone()))).expect("activated");
+        assert_eq!(block_on(sni.activate(&item.id)), Ok(true), "activated");
+        let at = (unique.as_str(), ITEM_PATH, "org.kde.StatusNotifierItem");
+        let missing = block_on(bus::call_if_known(&connect(&bus), at, "Missing", None));
+        assert_eq!(missing, Ok(false), "a method the item hasn't");
         let error = block_on(sni.send(Request::SecondaryActivate(item.id.clone())));
         assert!(error.is_err(), "it has neither secondary method");
         let calls = state.borrow().calls.clone();

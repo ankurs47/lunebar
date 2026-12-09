@@ -92,6 +92,8 @@ export class Poll extends AsyncDerive {
     /** @param {number} due seconds */
     schedule(due) {
         this.cancel_timer();
+        // A run can end after the poll stopped (its owner went before its last reader).
+        if (!this.running || this.running.disposed) return;
         this.cancel_timer = start_timer(due, this.align || this.every < 1, this.refresh);
     }
 

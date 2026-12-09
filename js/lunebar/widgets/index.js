@@ -1,16 +1,7 @@
-// The widget primitives and the built-in widgets as `w` (widgets.md, builtins.md).
+// The widget primitives and the built-in widgets as `w` (widgets.md, builtins.md). The built-ins
+// are written in the public API and call `w.define` as they load, so they join `w` last, through
+// `add_builtins` (index.js).
 
-import { battery } from '../builtins/battery.js';
-import { clock } from '../builtins/clock.js';
-import { focused_window } from '../builtins/focused_window.js';
-import { network } from '../builtins/network.js';
-import { peripherals } from '../builtins/peripherals.js';
-import { power_profile } from '../builtins/power_profile.js';
-import { taskbar } from '../builtins/taskbar.js';
-import { tray } from '../builtins/tray.js';
-import { urgent } from '../builtins/urgent.js';
-import { volume } from '../builtins/volume.js';
-import { workspaces } from '../builtins/workspaces.js';
 import { actions, menu } from './actions.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
@@ -48,19 +39,7 @@ import { stack } from './stack.js';
 import { toggle_switch } from './switch.js';
 import { toggle } from './toggle.js';
 
-/** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
-export const w = Object.freeze({
-    clock,
-    workspaces,
-    focused_window,
-    taskbar,
-    tray,
-    urgent,
-    volume,
-    network,
-    battery,
-    peripherals,
-    power_profile,
+const primitives = {
     row,
     column,
     group,
@@ -99,5 +78,26 @@ export const w = Object.freeze({
     level,
     choices,
     list,
-    define: define_widget,
-});
+    /**
+     * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
+     *
+     * @param {string} type
+     * @param {import('./define.js').Spec} spec
+     */
+    define: (type, spec) => define_widget(type, spec),
+};
+
+/** @typedef {typeof import('../builtins/all.js')} Builtins */
+
+/** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
+export const w = /** @type {Readonly<typeof primitives & Builtins>} the built-ins join it in
+    `add_builtins`, before config code can import it */ (/** @type {unknown} */ (primitives));
+
+/**
+ * Adds the built-ins to `w`, and freezes it.
+ *
+ * @param {Builtins} builtins
+ */
+export function add_builtins(builtins) {
+    Object.freeze(Object.assign(primitives, builtins));
+}

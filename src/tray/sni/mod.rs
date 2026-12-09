@@ -17,7 +17,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
-use super::{Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
+use super::{ActivateOutcome, Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
 use crate::dbus::{NameOwner, NameWatch};
 use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
@@ -296,6 +296,13 @@ impl Backend for Sni {
                 }
             }
         })
+    }
+
+    fn activate(&self, item: &str) -> ActivateOutcome {
+        let Some(proxy) = self.proxy(item) else {
+            return Box::pin(std::future::ready(Err("the item is gone".to_owned())));
+        };
+        Box::pin(async move { proxy.call_if_known("Activate", (0i32, 0i32).to_variant()).await })
     }
 
     fn menu(&self, item: &str, parent: i32) -> MenuOutcome {

@@ -79,7 +79,7 @@ impl Default for MenuEntry {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
-    /// The item's primary action; fails when the item has none.
+    /// The item's primary action, as `Backend::activate` sends it.
     Activate(String),
     SecondaryActivate(String),
     /// Steps, positive down or right; `vertical` or not.
@@ -101,8 +101,15 @@ pub type Outcome = LocalBoxFuture<'static, Result<(), String>>;
 /// The entries of a menu, or why there are none.
 pub type MenuOutcome = LocalBoxFuture<'static, Result<Vec<MenuEntry>, String>>;
 
+/// Whether an item ran its primary action: `false` when it has none (libappindicator's items,
+/// whose clicks mean their menu), or why it failed.
+pub type ActivateOutcome = LocalBoxFuture<'static, Result<bool, String>>;
+
 pub trait Backend: Source<Snapshot = Snapshot, Follow = ()> {
     fn send(&self, request: Request) -> Outcome;
+
+    /// Runs `item`'s primary action.
+    fn activate(&self, item: &str) -> ActivateOutcome;
 
     /// The entries under `parent` (0 for the whole menu) of `item`'s menu, after telling the app
     /// it's about to be shown.

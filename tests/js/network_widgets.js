@@ -93,7 +93,7 @@ test('an icon only by default; label: true adds the name, a format its own text'
     // A format shows without `label: true`.
     const formatted = w.network({
         name: 'd',
-        format: (/** @type {{ strength: number }} */ l) => `${l.strength}%`,
+        format: (/** @type {Record<string, any>} */ l) => `${l.strength.get()}%`,
     });
     assert_eq(texts(on_bar(formatted)()), ['64%']);
 });
@@ -162,6 +162,32 @@ test('the parts work on their own', async () => {
     assert_eq(vpn, ['VPN', 'Work']);
     assert_eq(connection[0], 'Connection');
     for (const p of parts) p.dispose();
+});
+
+test('a click joins a network; a failure shows its reason under the row', async () => {
+    const locked = { ssid: 'Locked', strength: 30, security: 'wpa2' };
+    send({ networks: [...BASE.networks, locked] });
+    await settle();
+    const open = opened(() => dropdowns.wifi_networks());
+    /** @param {string} ssid */
+    const row = (ssid) => {
+        const found = with_class(open.tree(), 'network').find((r) => texts(r).includes(ssid));
+        if (!found) throw new Error(`no row for ${ssid}`);
+        return found;
+    };
+    /** @param {string} ssid */
+    const click = (ssid) => {
+        const [button] = row(ssid).children;
+        host.emit(/** @type {number} a widget JS made */ (button.id), 'clicked', null);
+    };
+    click('Locked');
+    await settle();
+    assert_eq(texts(row('Locked')).includes('Needs a password: use the editor'), true);
+    host.network_requests();
+    click('Cafe');
+    await settle();
+    assert_eq(host.network_requests(), ['Join { ssid: "Cafe", password: None }']);
+    open.dispose();
 });
 
 test('editor: null drops the settings button', async () => {

@@ -4,20 +4,8 @@
 // is low; the tooltip lists every level, and the
 // dropdown (`bar.dropdowns.peripherals`) lists the devices with their icons. Hidden without any.
 
-import { number } from '../checks.js';
-import { percent as format_percent } from '../format.js';
-import { icon } from '../icons/icon.js';
-import { levels } from '../levels.js';
-import { Derive } from '../signal.js';
-import { column, row } from '../widgets/box.js';
-import { dropdown } from '../widgets/dropdown.js';
-import { each } from '../widgets/each.js';
-import { icon as icon_widget } from '../widgets/icon.js';
-import { label } from '../widgets/label.js';
-import { meter } from '../widgets/meter.js';
-import { fixed } from '../widgets/props.js';
-import { builtin, service_of } from './builtin.js';
-import { caption } from './parts.js';
+import { check, format, icon, levels, w } from '../index.js';
+import { service_of, service_with } from './source.js';
 
 /**
  * @typedef {import('../svc.js').BatteryService} BatteryService
@@ -25,15 +13,11 @@ import { caption } from './parts.js';
  */
 
 /** `w.peripherals({ warning, critical, source })`. */
-export const peripherals = builtin({
-    type: 'peripherals',
-    options: {
-        warning: fixed(number),
-        critical: fixed(number),
-    },
-    service: { name: 'battery', field: 'devices' },
-    render({ warning = 20, critical = 10, source }) {
-        const b = /** @type {BatteryService} */ (source);
+export const peripherals = w.define('peripherals', {
+    options: { warning: check.number, critical: check.number, source: service_with('devices') },
+    fixed: ['warning', 'critical', 'source'],
+    render(_, { warning = 20, critical = 10, source }) {
+        const b = /** @type {BatteryService} */ (service_of(source, 'battery'));
         // The lowest device not charging sets the tint; with none, nothing is low.
         const lowest = () => {
             const shown = devices_of(b)
@@ -42,19 +26,15 @@ export const peripherals = builtin({
             return shown.length > 0 ? Math.min(...shown) : null;
         };
         const any_charging = () => devices_of(b).some(charging);
-        return {
-            child: meter(icon.devices, lowest, {
-                levels: { warning, critical },
-                below: true,
-                format: false,
-                class: { charging: any_charging },
-            }),
-            props: {
-                visible: () => devices_of(b).length > 0,
-                tooltip: () => devices_of(b).map(device_tooltip).join('\n'),
-                dropdown: dropdown(() => peripherals_list({ source, warning, critical })),
-            },
-        };
+        return w.meter(icon.devices, lowest, {
+            levels: { warning, critical },
+            below: true,
+            format: false,
+            class: { charging: any_charging },
+            visible: () => devices_of(b).length > 0,
+            tooltip: () => devices_of(b).map(device_tooltip).join('\n'),
+            dropdown: w.dropdown(() => peripherals_list({ source, warning, critical })),
+        });
     },
 });
 
@@ -89,7 +69,7 @@ function draining(d) {
  */
 export function device_tooltip(d) {
     const state = charging(d) ? ' · charging' : '';
-    return `${device_name(d)} ${format_percent(d.percent.get())}${state}`;
+    return `${device_name(d)} ${format.percent(d.percent.get())}${state}`;
 }
 
 /**
@@ -100,11 +80,12 @@ export function device_tooltip(d) {
  *   below them, 20 and 10
  */
 export function peripherals_list({ source, warning = 20, critical = 10 } = {}) {
-    const b = service_of(source, 'battery');
+    const b = /** @type {BatteryService} */ (service_of(source, 'battery'));
     const row_of = (/** @type {Battery} */ d) => device_row(d, warning, critical);
-    return column([caption('Devices'), each(() => devices_of(b), row_of)], {
-        class: 'peripherals_list',
-    });
+    return w.column(
+        [w.label('Devices', { class: 'caption', xalign: 0 }), w.each(() => devices_of(b), row_of)],
+        { class: 'peripherals_list' },
+    );
 }
 
 /** Icons for the kinds UPower names, where one fits better than a battery. */
@@ -145,17 +126,22 @@ function device_name(d) {
  * @param {number} critical
  */
 function device_row(d, warning, critical) {
-    return row(
+    return w.row(
         [
-            icon_widget(() => device_icon(d)),
-            label(() => device_name(d), { class: 'name', xalign: 0, hexpand: true, max_chars: 30 }),
-            label(() => format_percent(d.percent.get()), { class: 'percent', xalign: 1 }),
+            w.icon(() => device_icon(d)),
+            w.label(() => device_name(d), {
+                class: 'name',
+                xalign: 0,
+                hexpand: true,
+                max_chars: 30,
+            }),
+            w.label(() => format.percent(d.percent.get()), { class: 'percent', xalign: 1 }),
         ],
         {
             class: {
                 device: true,
                 charging: () => charging(d),
-                ...levels(new Derive(() => draining(d)), { warning, critical }, { below: true }),
+                ...levels(() => draining(d), { warning, critical }, { below: true }),
             },
         },
     );

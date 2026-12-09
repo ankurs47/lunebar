@@ -118,7 +118,6 @@ change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS
 | Change | Where | Declaration |
 | --- | --- | --- |
 | `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
-| `svc.tray` activation fallback | The tray service resolves `activate()` with `false` when the app has no primary action (libappindicator's `UnknownMethod`), so the built-in opens the menu | none |
 
 Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses),
 `http.json`/`text` and `exec.json`, grids filled by `w.each`.
@@ -131,47 +130,6 @@ with their issues.
 api.md and widgets.md gain: shape once, bind fields [F]; "`visible` hides, `w.show` stops" [S2];
 store when, not how long [S3]; `.get()` everywhere, `.peek()` only to read without subscribing in a
 computation [item 13]; the action patterns (section 3); keys and row shape (section 8).
-
-## 11. Porting the built-ins
-
-### The rule and its check
-
-A file in `js/lunebar/builtins/` imports only from `../index.js` (the public API) and other
-built-in files. `tests/builtin_imports.rs` lists each built-in's imports and fails on any other
-(a Rust test: JS can't list a folder); its allow-list shrinks as built-ins move, fails on an
-entry no longer used, and is empty at the end.
-
-### Defining a widget with options
-
-`w.define` and `bar.check` landed in #214: widgets.md ("Defining widgets") holds them. Each
-built-in's port moves from `builtin()` to `w.define`, which `builtin.js` then loses.
-
-- Built-ins take a `source` option (a check `service_with(field)`) for a fake service in tests; it
-  isn't part of `bar.check`.
-
-**Tests:** content and option checks with "did you mean" at the caller's line; common props
-replace and `class` adds; the type class and default name; per-mount state in `render`; a
-`source` fake; freeing a mount drops what `render` made.
-
-### Per built-in
-
-| Built-in | Internal today | Public replacement |
-| --- | --- | --- |
-| all | `builtin()`, `checks.js`, `props.js::fixed` | `w.define`, `bar.check` |
-| `w.tray`, `tray_menu` | the `Pages` class; a composite `key` field; `report` and `is_abort` for the libappindicator fallback | an async derive per page with `.pending`/`.error`; a key function; the fallback moves into `svc.tray` |
-| `w.workspaces` | `plain`, `scroll_sign`, `on_output` | live items to `format`; inline step |
-| `w.focused_window`, `w.urgent` | `plain` | `fields(svc.compositor.focused_window)` |
-| `w.taskbar`, `app_menu` | `app_entry` (State + effect + cleanup); `then_close` | async derive with `init: null`; `bar.dropdown.close()`; `w.item`, `w.header` |
-| calendar (#48) | `w.calendar` over GtkCalendar | `w.grid` + `w.each`, first weekday from the locale |
-| `w.volume`, `mixer` | `stepped` from `w.meter`'s internals, `peek_of`, `level_row`, `Number.isFinite` guards | `step`; `w.level`; `null` |
-| `w.network`, its parts | `busy`/`errors`/`going` maps; `section`, `caption`, `field`, `error_label`; `reason`, `capitalised`; `on_toggle` setters | `bar.action`; `w.section`, `w.fact`, `w.item`; `e.reason`; inputs write back |
-| `w.battery` | `Number.isFinite` guards; state class functions | `null`; a class list with `b.state` |
-| `w.peripherals` | `levels(new Derive(...))` | `levels(() => ...)` |
-| `w.power_profile` | `changing`; `profile_segments` | the service convention; `w.choices` |
-| `w.bluetooth` (#42), `w.media` (#43), `w.system` (#44), `w.brightness` (#45) | not built | written in the public API from the start, using `bar.action`, writable `fields()`, `w.item`, `w.level`, `w.stat` |
-
-`parts.js` goes: its pieces are T's parts, `e.reason` and plain functions in the built-ins that use
-them.
 
 ## 12. Order
 
@@ -187,7 +145,7 @@ them.
    `w.each` keys (#213).
 6. `w.define` and `bar.check`, then the import-boundary test, then the parts and array rows in
    grids (#214).
-7. Port the built-ins, one PR each, the allow-list shrinking (#215).
+7. Port the built-ins (#215): done; builtins.md holds the rule.
 8. Polish: `http.json`/`text`, `exec.json`, `bar.read`, stream naming, theme spacing, `lunebar
    secret` reloading (#216).
 9. Docs (section 10), then this file goes (#217).

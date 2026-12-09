@@ -234,7 +234,8 @@ Fields: `available` (registered as host; runs the watcher if none), `items` (reg
 an app registered twice appears once).
 Item: `id`, `sni_id`, `title`, `icon` (theme name or file path), `status` (`active`, `passive`,
 `attention`), `tooltip` (plain text), `has_menu`, `menu_only`.
-Methods: `activate()` **a** (rejects when the app has no primary action), `secondary_activate()`
+Methods: `activate()` **a** (resolves `false` when the app has no primary action, as
+libappindicator's apps haven't: their click means the menu), `secondary_activate()`
 **s**, `scroll(dir)` **s**, `menu(parent?)` **a** (plain entries `{ id, label, icon, enabled,
 separator, toggle, checked, submenu, children }`), `click_menu(entry_id)` **s**.
 

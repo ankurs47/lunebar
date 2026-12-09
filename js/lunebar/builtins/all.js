@@ -1,0 +1,13 @@
+// The built-in widgets, as `w` has them (builtins.md). Loaded after the rest of the API, which
+// they're written in (index.js).
+export { battery } from './battery.js';
+export { clock } from './clock.js';
+export { focused_window } from './focused_window.js';
+export { network } from './network.js';
+export { peripherals } from './peripherals.js';
+export { power_profile } from './power_profile.js';
+export { taskbar } from './taskbar.js';
+export { tray } from './tray.js';
+export { urgent } from './urgent.js';
+export { volume } from './volume.js';
+export { workspaces } from './workspaces.js';

@@ -1,7 +1,7 @@
 // Timers and polls (api.md, "Time and polling").
 import { Owner } from 'lunebar:/lunebar/owner.js';
 import { after, effect, every, poll, sleep, state } from 'lunebar';
-import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness.js';
+import { assert_eq, live, rejection, run, settle, test, thrown, wait } from './harness.js';
 
 test('sleep resolves after its time, and rejects when its owner goes first', async () => {
     const start = Date.now();
@@ -48,6 +48,20 @@ test('a poll runs only while read, and keeps its value when stopped', async () =
     assert_eq(p.peek(), seen, 'keeps its last value');
 });
 
+test('a run that ends after its owner went schedules no next tick', async () => {
+    await settle();
+    const before = live('timers');
+    const owner = new Owner();
+    const p = owner.run(() => {
+        const p = poll('1h', () => 1);
+        effect(() => p.get());
+        return p;
+    });
+    owner.dispose();
+    await settle();
+    assert_eq([p.peek(), live('timers')], [1, before]);
+});
+
 test('read again, a poll runs at once only when its value is older than the interval', async () => {
     let runs = 0;
     const p = poll('80ms', () => ++runs);
@@ -60,6 +74,19 @@ test('read again, a poll runs at once only when its value is older than the inte
     const stop = effect(() => p.get());
     await settle();
     assert_eq(runs, 2, 'stale value');
+    stop();
+});
+
+test('read again while fresh, a poll still ticks at its interval', async () => {
+    let runs = 0;
+    const p = poll('40ms', () => ++runs);
+    effect(() => p.get())();
+    await settle();
+    const stop = effect(() => p.get());
+    await settle();
+    assert_eq(runs, 1, 'fresh value');
+    await wait(60);
+    assert_eq(runs, 2, 'ticked');
     stop();
 });
 
