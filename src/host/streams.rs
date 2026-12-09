@@ -17,12 +17,17 @@ use super::lines::pump;
 /// back to the processes it starts.
 pub static USER_GTK_THEME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// How much of a child's stderr `Ended` keeps, in bytes: the end, where the error usually is.
+const STDERR_KEPT: usize = 4096;
+
 /// How a stream ended: a read error (`None` at end of input) and, for a child, its exit status
-/// or 128 + the signal that ended it.
+/// or 128 + the signal that ended it (127 when the program wasn't found) and its stderr's last
+/// lines.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ended {
     pub error: Option<String>,
     pub status: Option<i32>,
+    pub stderr: String,
 }
 
 /// An open stream. Dropping it closes it: reading stops, a child gets SIGTERM, and `on_end` is
@@ -53,42 +58,55 @@ impl Stream {
             // The connection stays open while it's read.
             let input = connection.input_stream();
             let result = gio::CancellableFuture::new(pump(input, on_lines), read_cancel).await;
-            finish(&ended, result, None, on_end);
+            finish(&ended, result, None, String::new(), on_end);
         });
         Ok(stream)
     }
 
-    /// Starts `argv` (no shell) in the bar's environment with `env` on top.
+    /// Starts `argv` (no shell) in the bar's environment with `env` on top. Its stderr is logged
+    /// and its end kept for `Ended`; a program that isn't found ends at once with status 127.
     pub fn spawn(
         argv: &[String],
         env: &[(String, String)],
         on_lines: impl FnMut(String) + 'static,
         on_end: impl FnOnce(Ended) + 'static,
     ) -> Result<Self, glib::Error> {
-        let launcher = gio::SubprocessLauncher::new(
-            gio::SubprocessFlags::STDIN_PIPE | gio::SubprocessFlags::STDOUT_PIPE,
-        );
-        if let Some(theme) = USER_GTK_THEME.get() {
-            launcher.setenv("GTK_THEME", theme, true);
-        }
-        for (name, value) in env {
-            launcher.setenv(name, value, true);
-        }
-        let argv: Vec<&OsStr> = argv.iter().map(OsStr::new).collect();
-        let process = launcher.spawn(&argv)?;
-        let input = process.stdout_pipe().expect("spawned with STDOUT_PIPE");
+        let process = match launcher(env).spawn(&argv.iter().map(OsStr::new).collect::<Vec<_>>()) {
+            Ok(process) => process,
+            Err(e) if is_not_found(&e) => {
+                return Ok(Self::not_found(&argv[0], on_end));
+            }
+            Err(e) => return Err(e),
+        };
         let stream = Self::open(
             process.stdin_pipe().expect("spawned with STDIN_PIPE"),
             Some(process.clone()),
         );
         let (ended, cancel) = (stream.ended.clone(), stream.cancel.clone());
+        let program = argv[0].clone();
         glib::spawn_future_local(async move {
-            let read = gio::CancellableFuture::new(pump(input, on_lines), cancel);
-            let (result, waited) = futures_util::join!(read, process.wait_future());
+            let mut stderr = String::new();
+            let output = process.stdout_pipe().expect("spawned with STDOUT_PIPE");
+            let errors = process.stderr_pipe().expect("spawned with STDERR_PIPE");
+            let read = gio::CancellableFuture::new(pump(output, on_lines), cancel.clone());
+            let keep = |batch: String| keep_stderr(&program, &mut stderr, &batch);
+            let read_errors = gio::CancellableFuture::new(pump(errors, keep), cancel);
+            let (result, _, waited) = futures_util::join!(read, read_errors, process.wait_future());
             let status = waited.is_ok().then(|| exit_status(&process));
-            finish(&ended, result, status, on_end);
+            finish(&ended, result, status, stderr, on_end);
         });
         Ok(stream)
+    }
+
+    // A child that never started: it ends once the caller has its handle, as a shell's would.
+    fn not_found(program: &str, on_end: impl FnOnce(Ended) + 'static) -> Self {
+        let ended = Rc::new(Cell::new(false));
+        let stderr = format!("{program}: not found");
+        let end = ended.clone();
+        glib::spawn_future_local(async move {
+            finish(&end, Ok(Ok(())), Some(127), stderr, on_end);
+        });
+        Self { writer: None, cancel: gio::Cancellable::new(), process: None, ended }
     }
 
     fn open(output: gio::OutputStream, process: Option<gio::Subprocess>) -> Self {
@@ -127,6 +145,47 @@ impl Drop for Stream {
     }
 }
 
+// G_SPAWN_ERROR_NOENT, which glib-rs doesn't bind.
+fn is_not_found(e: &glib::Error) -> bool {
+    const SPAWN_ERROR_NOENT: i32 = 8;
+    e.domain() == glib::Quark::from_str("g-exec-error-quark") && e.code() == SPAWN_ERROR_NOENT
+}
+
+fn launcher(env: &[(String, String)]) -> gio::SubprocessLauncher {
+    let launcher = gio::SubprocessLauncher::new(
+        gio::SubprocessFlags::STDIN_PIPE
+            | gio::SubprocessFlags::STDOUT_PIPE
+            | gio::SubprocessFlags::STDERR_PIPE,
+    );
+    if let Some(theme) = USER_GTK_THEME.get() {
+        launcher.setenv("GTK_THEME", theme, true);
+    }
+    for (name, value) in env {
+        launcher.setenv(name, value, true);
+    }
+    launcher
+}
+
+// Logs a batch of a child's stderr lines and adds it to `kept`, which keeps whole lines from the
+// last STDERR_KEPT bytes, or the end of the last line when that alone is longer.
+fn keep_stderr(program: &str, kept: &mut String, batch: &str) {
+    for line in batch.lines() {
+        log::info!(target: "process", "{program}: {line}");
+    }
+    if !kept.is_empty() {
+        kept.push('\n');
+    }
+    kept.push_str(batch);
+    if kept.len() > STDERR_KEPT {
+        let mut cut = kept.len() - STDERR_KEPT;
+        while !kept.is_char_boundary(cut) {
+            cut += 1;
+        }
+        let start = kept[cut..].find('\n').map_or(cut, |i| cut + i + 1);
+        kept.drain(..start);
+    }
+}
+
 fn exit_status(process: &gio::Subprocess) -> i32 {
     if process.has_signaled() { 128 + process.term_sig() } else { process.exit_status() }
 }
@@ -136,6 +195,7 @@ fn finish(
     ended: &Cell<bool>,
     result: Result<Result<(), glib::Error>, gio::Cancelled>,
     status: Option<i32>,
+    stderr: String,
     on_end: impl FnOnce(Ended),
 ) {
     if ended.replace(true) {
@@ -146,7 +206,7 @@ fn finish(
         Ok(Err(e)) => Some(e.message().to_owned()),
         Err(_) => return,
     };
-    on_end(Ended { error, status });
+    on_end(Ended { error, status, stderr });
 }
 
 #[cfg(test)]
@@ -170,7 +230,54 @@ mod tests {
             )
             .unwrap();
             assert!(run_until(|| seen.borrow().len() == 2));
-            assert_eq!(*seen.borrow(), ["a\nb", "Ended { error: None, status: Some(3) }"]);
+            assert_eq!(seen.borrow()[0], "a\nb");
+            assert!(seen.borrow()[1].starts_with("Ended { error: None, status: Some(3)"));
+        });
+    }
+
+    fn ended_of(argv: &[&str]) -> Ended {
+        let seen = Rc::new(RefCell::new(None));
+        let end = seen.clone();
+        let argv: Vec<String> = argv.iter().map(|a| (*a).to_owned()).collect();
+        let _stream =
+            Stream::spawn(&argv, &[], |_| {}, move |ended| *end.borrow_mut() = Some(ended))
+                .unwrap();
+        assert!(run_until(|| seen.borrow().is_some()));
+        seen.take().unwrap()
+    }
+
+    #[test]
+    fn a_child_s_stderr_ends_with_it() {
+        on_main_context(|| {
+            let ended = ended_of(&["sh", "-c", "echo one >&2; echo two >&2; exit 1"]);
+            assert_eq!(ended, Ended { error: None, status: Some(1), stderr: "one\ntwo".into() });
+        });
+    }
+
+    #[test]
+    fn only_the_last_of_a_long_stderr_is_kept() {
+        on_main_context(|| {
+            let ended = ended_of(&["sh", "-c", "seq 1 5000 >&2"]);
+            assert!(ended.stderr.len() <= STDERR_KEPT, "{}", ended.stderr.len());
+            assert!(ended.stderr.ends_with("4999\n5000"));
+        });
+    }
+
+    #[test]
+    fn a_stderr_line_longer_than_what_is_kept_keeps_its_end() {
+        let mut kept = String::new();
+        keep_stderr("x", &mut kept, "short");
+        keep_stderr("x", &mut kept, &format!("é{}end", "a".repeat(STDERR_KEPT)));
+        assert_eq!(kept.len(), STDERR_KEPT);
+        assert!(kept.ends_with("aend"));
+    }
+
+    #[test]
+    fn a_missing_program_ends_with_127() {
+        on_main_context(|| {
+            let ended = ended_of(&["lunebar-no-such-program"]);
+            let stderr = "lunebar-no-such-program: not found".to_owned();
+            assert_eq!(ended, Ended { error: None, status: Some(127), stderr });
         });
     }
 
@@ -203,6 +310,19 @@ mod tests {
                 move |_| c.set(true),
             )
             .unwrap();
+            drop(stream);
+            crate::testing::spin(50);
+            assert!(!called.get());
+        });
+    }
+
+    #[test]
+    fn closing_a_missing_program_ends_without_calling_on_end() {
+        on_main_context(|| {
+            let called = Rc::new(Cell::new(false));
+            let c = called.clone();
+            let argv = ["lunebar-no-such-program"].map(String::from);
+            let stream = Stream::spawn(&argv, &[], |_| {}, move |_| c.set(true)).unwrap();
             drop(stream);
             crate::testing::spin(50);
             assert!(!called.get());

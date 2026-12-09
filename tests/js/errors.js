@@ -4,12 +4,18 @@ import { error_text, is_abort, message_of, unless_aborted } from 'lunebar:/luneb
 import { assert_eq, run, test, thrown } from './harness.js';
 
 test('host errors arrive as the class their name says', () => {
-    const as = (/** @type {string} */ name) => host_error({ name, message: 'm' });
+    const as = (/** @type {string} */ name) => host_error({ name, message: 'm', reason: 'R' });
     assert_eq(as('AbortError') instanceof AbortError, true);
     assert_eq(as('PickError') instanceof PickError, true);
     assert_eq(as('TypeError') instanceof TypeError, true);
     assert_eq([as('Error').constructor, as('Error').message], [Error, 'm']);
     assert_eq(as('toString').constructor, Error, 'only names of ours');
+});
+
+test('host errors carry the host’s reason; ours have their own', () => {
+    assert_eq(host_error({ name: 'Error', message: 'net: join: x', reason: 'X' }).reason, 'X');
+    assert_eq(new AbortError().reason, 'Cancelled');
+    assert_eq(new PickError('jq: bad').reason, 'Unexpected data');
 });
 
 test('a wrong argument throws a TypeError naming the host function', () => {
@@ -21,7 +27,8 @@ test('a wrong argument throws a TypeError naming the host function', () => {
 
 test('ours and the host’s AbortErrors are aborts; other values are not', () => {
     assert_eq(is_abort(new AbortError()), true);
-    assert_eq(is_abort(host_error({ name: 'AbortError', message: 'cancelled' })), true);
+    const cancelled = { name: 'AbortError', message: 'cancelled', reason: 'Cancelled' };
+    assert_eq(is_abort(host_error(cancelled)), true);
     assert_eq(is_abort(new Error('AbortError')), false);
     assert_eq(is_abort({ name: 'AbortError' }), false);
 });

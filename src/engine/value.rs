@@ -265,15 +265,21 @@ pub enum ErrorKind {
 pub struct HostError {
     pub kind: ErrorKind,
     pub message: String,
+    /// A short text to show (api.md, "Errors"); the message, capitalised, when `None`.
+    reason: Option<String>,
 }
 
 impl HostError {
+    fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        Self { kind, message: message.into(), reason: None }
+    }
+
     pub fn invalid(message: impl Into<String>) -> Self {
-        Self { kind: ErrorKind::Invalid, message: message.into() }
+        Self::new(ErrorKind::Invalid, message)
     }
 
     pub fn usage(message: impl Into<String>) -> Self {
-        Self { kind: ErrorKind::Usage, message: message.into() }
+        Self::new(ErrorKind::Usage, message)
     }
 
     /// A service's own wrong-argument errors, which speak to the config (`Usage`).
@@ -285,21 +291,25 @@ impl HostError {
     }
 
     pub fn failed(message: impl Into<String>) -> Self {
-        Self { kind: ErrorKind::Failed, message: message.into() }
+        Self::new(ErrorKind::Failed, message)
     }
 
     pub fn cancelled() -> Self {
-        Self { kind: ErrorKind::Cancelled, message: "cancelled".into() }
+        Self::new(ErrorKind::Cancelled, "cancelled")
     }
 
     pub fn pick(message: impl Into<String>) -> Self {
-        Self { kind: ErrorKind::Pick, message: message.into() }
+        Self::new(ErrorKind::Pick, message)
     }
 
     /// A service operation that failed (architecture.md, "Calls that end with their owner"):
-    /// `"<service>: <action>: <reason>"`.
+    /// `"<service>: <action>: <reason>"`, its reason alone to show.
     pub fn action_failed(service: &str, action: &str, reason: impl std::fmt::Display) -> Self {
-        Self::failed(format!("{service}: {action}: {reason}"))
+        let reason = reason.to_string();
+        Self {
+            reason: Some(capitalised(&reason)),
+            ..Self::failed(format!("{service}: {action}: {reason}"))
+        }
     }
 
     /// As thrown by the host function `function`: a wrong argument names the function it was
@@ -321,10 +331,20 @@ impl HostError {
         }
     }
 
-    /// As the `err` payload of an async call: `{ name, message }`.
+    /// As the `err` payload of an async call: `{ name, message, reason }`.
     pub fn to_value(&self) -> Value {
-        Value::object([("name", self.name().into()), ("message", self.message.clone().into())])
+        let reason = self.reason.clone().unwrap_or_else(|| capitalised(&self.message));
+        Value::object([
+            ("name", self.name().into()),
+            ("message", self.message.clone().into()),
+            ("reason", reason.into()),
+        ])
     }
+}
+
+fn capitalised(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
 impl fmt::Display for HostError {
@@ -387,6 +407,17 @@ mod tests {
         let service = HostError::invalid("audio: no method 'x'").from_service();
         assert_eq!(service.name(), "TypeError");
         assert_eq!(service.from_function("service_call").message, "audio: no method 'x'");
+    }
+
+    #[test]
+    fn failures_carry_a_short_reason() {
+        let action = HostError::action_failed("network", "join", "secrets were required");
+        let value = action.to_value();
+        assert_eq!(value.string("message").unwrap(), "network: join: secrets were required");
+        assert_eq!(value.string("reason").unwrap(), "Secrets were required");
+        let other = HostError::failed("connection refused").to_value();
+        assert_eq!(other.string("reason").unwrap(), "Connection refused");
+        assert_eq!(HostError::cancelled().to_value().string("reason").unwrap(), "Cancelled");
     }
 
     #[test]

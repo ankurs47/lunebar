@@ -32,7 +32,7 @@ test('disposing the owner rejects with AbortError at once and cancels the token'
 });
 
 test('the host’s cancellation becomes an AbortError; other errors pass through', async () => {
-    const cancelled = host_error({ name: 'AbortError', message: 'cancelled' });
+    const cancelled = host_error({ name: 'AbortError', message: 'cancelled', reason: 'Cancelled' });
     assert_eq(
         (await rejection(abortable(() => Promise.reject(cancelled)))) instanceof AbortError,
         true,

@@ -244,15 +244,21 @@ export interface Requests {
 export interface Failure {
     name: string;
     message: string;
+    /** A short text to show: "Secrets were required", not the whole message. */
+    reason: string;
 }
 
 /** How a request or an opening answers, on the callback before any event. */
 export type Answer<T> = ['ok', T] | ['err', Failure];
 
-/** The end of a stream: why, if it failed, and a process's exit status. */
+/**
+ * The end of a stream: why, if it failed, and a process's exit status (127 when its program wasn't
+ * found) and the last 4 KB of its stderr, in whole lines; `''` for a socket.
+ */
 export interface StreamEnd {
     error: string | null;
     status: number | null;
+    stderr: string;
 }
 
 /** A process's or a Unix socket's reports: its output in batches of lines, then its end. */
