@@ -18,6 +18,7 @@ import { button } from './button.js';
 import { calendar } from './calendar.js';
 import { counter } from './counter.js';
 import { cycle } from './cycle.js';
+import { define_widget } from './define.js';
 import { dropdown } from './dropdown.js';
 import { each } from './each.js';
 import { flow } from './flow.js';
@@ -29,6 +30,14 @@ import { image } from './image.js';
 import { label } from './label.js';
 import { meter } from './meter.js';
 import { overlay } from './overlay.js';
+import { choices } from './parts/choices.js';
+import { fact } from './parts/fact.js';
+import { header } from './parts/header.js';
+import { item } from './parts/item.js';
+import { level } from './parts/level.js';
+import { list } from './parts/list.js';
+import { section } from './parts/section.js';
+import { stat } from './parts/stat.js';
 import { progress } from './progress.js';
 import { revealer } from './revealer.js';
 import { scroll } from './scroll.js';
@@ -82,4 +91,13 @@ export const w = Object.freeze({
     cycle,
     actions,
     menu,
+    header,
+    section,
+    fact,
+    stat,
+    item,
+    level,
+    choices,
+    list,
+    define: define_widget,
 });

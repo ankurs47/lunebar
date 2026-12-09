@@ -86,5 +86,7 @@ js_tests!(
     service_values,
     ipc,
     arguments,
-    lost_owner
+    lost_owner,
+    defines,
+    parts
 );

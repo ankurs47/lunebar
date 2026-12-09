@@ -1,0 +1,36 @@
+// `w.list` (widgets.md, "Parts"): `w.each`'s rows under the status lines of the work that fills
+// them, with a placeholder once there is a value and no rows.
+
+import { callback, text } from '../../checks.js';
+import { as_signal } from '../../signal.js';
+import { column } from '../box.js';
+import { define_widget } from '../define.js';
+import { each, key_check, list as list_check } from '../each.js';
+import { label } from '../label.js';
+import { check_status, phase_of } from '../status.js';
+import { status_line } from '../status_line.js';
+import { text_of } from './text.js';
+
+/** `w.list(items, row, { key, empty, status })`. */
+export const list = define_widget('list', {
+    content: [list_check, callback],
+    options: { key: key_check, empty: text, status: check_status },
+    fixed: [1, 'key', 'status'],
+    render([items, row], { key, empty, status }) {
+        const rows = as_signal(items);
+        const phase = status === undefined ? null : phase_of(status);
+        // A value: not pending, nor failed without one.
+        const settled = () => phase === null || phase.get() === null || phase.get() === 'stale';
+        const none = () => !rows.pending.get() && rows.get().length === 0 && settled();
+        const placeholder = text_of(empty);
+        const shown = () =>
+            none() &&
+            (typeof placeholder.shown === 'function' ? placeholder.shown() : placeholder.shown);
+        return column([
+            status !== undefined && status_line(status),
+            empty !== undefined &&
+                label(placeholder.text, { class: 'empty', xalign: 0, visible: shown }),
+            each(items, row, { key }),
+        ]);
+    },
+});

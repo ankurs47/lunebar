@@ -15,7 +15,7 @@ import { Widget } from './widget.js';
 const GTK_OFFSETS = ['low', 'high', 'full'];
 
 /** @type {import('./props.js').Check} */
-const marks_check = record_of(number, 'an object of thresholds by class name', name);
+export const marks_check = record_of(number, 'an object of thresholds by class name', name);
 
 /** `w.progress(value, { min, max, marks, orientation })`; `min` is 0 and `max` 100 by default. */
 export const progress = define({

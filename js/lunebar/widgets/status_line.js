@@ -24,7 +24,7 @@ export function with_status_line(child) {
     return new Blueprint(
         child.primitive,
         child.props,
-        [line(status), ...child.children],
+        [status_line(status), ...child.children],
         child.site,
     );
 }
@@ -34,7 +34,7 @@ export function with_status_line(child) {
  *
  * @param {import('./status.js').Status} status
  */
-function line(status) {
+export function status_line(status) {
     const phase = phase_of(status);
     const text = () => {
         const p = phase.get();

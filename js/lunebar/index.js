@@ -15,6 +15,7 @@ export { action } from './action.js';
 export { apps } from './apps.js';
 export { dropdowns } from './builtins/dropdowns.js';
 export { caps } from './caps.js';
+export { check } from './check.js';
 export { dbus } from './dbus.js';
 export { dropdown } from './dropdowns.js';
 export { effect } from './effect.js';

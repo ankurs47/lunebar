@@ -16,7 +16,10 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   when it's writable (#213).
 - A signal child whose value is `null`, `false` or `''` hides, as a static `null` is skipped (#213).
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
-- `w.list` is dropped: `w.each` in a `w.column` (in a `w.scroll` when long).
+- **Common layouts are parts** (`w.header`, `w.section`, `w.fact`, ...), styled by `base.css`, so
+  a user's dropdown matches the built-ins (#214).
+- **`w.define` makes a widget with options**, checked as a primitive's and taking the common props;
+  the parts are written with it, and users share widgets with it (#214).
 - Animation is CSS plus `w.revealer`/`w.stack` transitions; no JS property animation.
 
 ## Common props
@@ -92,6 +95,60 @@ low only on battery) passes its own classes from `bar.levels` of a value that is
 as a behaviour widget is one widget with both classes (`.cycle.power_profile`); the props a user
 gives still replace the built-in's own, but for `class`, which adds to its state classes.
 
+## Parts
+
+Layouts the built-ins' dropdowns share, exported from `w` and written with `w.define`, so each
+takes the common props too and carries its type as a class. Every content argument and option is
+reactive (a value, a signal or a function) except children, handlers and the writable signals an
+input sets. A text argument hides its label while it is pending, `null`, `false` or `''`, as a
+signal child does. `base.css` styles them with palette tokens; the classes are the styling
+contract.
+
+| Part | Tree | Classes and behaviour |
+| --- | --- | --- |
+| `w.header(title, { subtitle, icon, pill, trailing })` | row: icon?, column(title, subtitle), pill?, trailing? | `.header`; `.title`, `.subtitle`, `.pill`; a signal `pill` also adds its value as a class |
+| `w.section(title, children)` | column: caption, ...children | `.section`, `.caption`; hides while every child is hidden, as `w.group` |
+| `w.fact(caption, value)` | row: caption (hexpand), value | `.fact`, `.caption`, `.value`; the row hides while `value` does. In a grid, leave missing facts out of the list instead (below) |
+| `w.stat(caption, value, { subtitle, progress, max, marks, chart, chart_kind })` | column: row(caption, value), subtitle?, `w.progress(progress, { max, marks })`?, `w.graph(chart, { kind })`? | `.stat`, `.caption`, `.value`, `.subtitle`; the level bar and chart only when given |
+| `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle), spinner while busy, trailing?), error line? | `.item`, `.busy` while busy, `.error` on the line. Insensitive while busy unless `sensitive` is given; `error` takes an error (its `reason`) or text: `busy: join.running, error: join.error` |
+| `w.level(value, { icon, name, muted, max, step })` | row: mute button(icon), column(name, `w.slider`), percent | `.level`, `.muted`; the slider sets the writable `value` (a percent, shown as it is), `max` (100) bounds it; the button toggles a writable `muted` |
+| `w.choices(value, options, { names, icons })` | homogeneous row of buttons | `.choices`; `.choice` per button with the option as a class, `.active` on the current; a click sets the writable `value`. `names`, `icons`: objects or functions of the option |
+| `w.list(items, row, { key, empty, status })` | status line?, placeholder?, `w.each(items, row, { key })` | `.list`; `.empty` on the placeholder, shown once there are no items and `status` (if given) has a value; the status line as on a dropdown's content ([Status](#status)) |
+
+## Defining widgets
+
+`w.define(type, { content, options, fixed, render })` returns the `w.<type>(content..., options)`
+function, with the same checks and common-prop handling as the parts and built-ins:
+
+```js
+const temp = w.define('temp', {
+    content: [bar.check.string],
+    options: { warn: bar.check.number, unit: bar.check.one_of('c', 'f') },
+    render([sensor], { warn = 80, unit = 'c' }, { output }) {
+        const t = bar.poll(5, () => read(sensor));
+        return w.label(() => `${t.get()}°`, { class: { hot: () => t.get() > warn } });
+    },
+});
+temp('k10temp', { warn: 90, class: 'cpu' })
+```
+
+- `content` checks the arguments before the options, in order; `options` the widget's own. A
+  check is `(value) => null | 'what was expected'`; `bar.check` has `any`, `number`, `boolean`,
+  `string`, `callback`, `command`, `icon`, `signal`, `one_of(...)`, `list_of(check)`,
+  `record_of(check)` and `optional(check)`, and a user's own is a plain function.
+- Content and options are reactive unless `fixed` names them (options by name, content by index):
+  callbacks, children and the writable signals an input sets. A reactive one's signal or function
+  passes at the call, and each value it produces is checked, a bad one logged at the call.
+- At the call, a bad value or unknown option (with a suggestion) throws at the caller's line,
+  prefixed `w.<type>:`.
+- `render(content, options, { output, bar })` runs once per mount under its owner, so state it
+  makes is per mount and freed with it. It returns one child, the root.
+- The common props given replace the root's own, except `class`, which adds; the root gets `type`
+  as a class, and `name` defaults to `type`. An option named like a common prop (`w.item`'s
+  `on_click`) is the widget's own. A root that takes no common props (text, `w.show`, a component)
+  is put in a column that hides while what it built is hidden or nothing, so
+  `w.show(svc.x.available, ...)` takes no room while unavailable.
+
 ## Status
 
 `status: s` takes a poll, an async derive, a source, `bar.follow` or an action; anything else is
@@ -127,8 +184,13 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
   `id`; a plain object without one, and a number, by its index, so a reused row updates in place
   (per-core loads `[12, 40, 12]` are no clash); a string by its value. A key function gets
   `(item, index)`. A plain item's fields arrive as signals (updated when the item under that key
-  changes), then the item's signal; a number arrives as a signal; a service's live item and a
-  string as they are. A key covers whatever decides a row's shape (a menu entry that can become a
+  changes), then the item's signal; an array's elements arrive the same way, as a list of signals
+  (`([caption, value]) => ...`); a number arrives as a signal; a service's live item and a string
+  as they are. A row may return an array, which in a `w.grid` is that many cells in order, nested
+  `w.each` ranges included (a week's number, then its days); an empty cell is `w.label('')`. Facts
+  in a grid come from a derive that leaves out missing ones, keyed by caption, since a removed
+  cell moves every cell after it:
+  `w.grid(w.each(facts, ([c, v]) => [c, v], { key: ([c]) => c }), { columns: 2 })`. A key covers whatever decides a row's shape (a menu entry that can become a
   separator keys on its kind too). Duplicate keys are an error (first kept). Structure primitives
   work in any container and nest.
 - **Option errors** throw at the `w.*` call with a suggestion; a reactive value is checked per

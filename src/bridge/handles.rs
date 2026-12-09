@@ -142,6 +142,14 @@ impl Handles {
         })
     }
 
+    /// The id of `widget`'s handle, if JS made it; a search, for tests' inspection.
+    pub fn widget_id(&self, widget: &gtk::Widget) -> Option<u32> {
+        self.items.borrow().iter().find_map(|(id, h)| match h {
+            Handle::Widget(w) if w == widget => Some(*id),
+            _ => None,
+        })
+    }
+
     /// `f` on stream `id`, if it's open.
     pub fn with_stream<R>(&self, id: u32, f: impl FnOnce(&Stream) -> R) -> Option<R> {
         self.with(id, |h| match h {

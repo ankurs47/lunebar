@@ -966,6 +966,170 @@ window.bar .network.limited image {
   color: var(--text);
 }
 
+/* The parts (widgets.md, "Parts"): the built-ins' dropdown language for a config's own panels. A
+   section is a tile with a caption in small capitals; rows inside it are facts, stats, items and
+   levels. Buttons are under window.bar to outrank the bar's button reset. */
+
+.header {
+  border-spacing: 10px;
+  margin: 0 4px;
+}
+
+.header > box > .title,
+.item .title {
+  font-weight: 700;
+}
+
+.header .subtitle,
+.item .subtitle,
+.stat .subtitle {
+  color: var(--text-muted);
+  font-size: smaller;
+}
+
+.header > image {
+  -gtk-icon-size: 22px;
+}
+
+.header .pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: alpha(var(--level, var(--accent)), 0.16);
+  color: var(--level, var(--accent));
+  font-size: smaller;
+}
+
+.section {
+  border-spacing: 4px;
+  padding: 10px 8px 8px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.section > .caption {
+  color: alpha(var(--level, var(--accent)), 0.85);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin: 0 2px;
+}
+
+.fact,
+.stat > box {
+  border-spacing: 10px;
+}
+
+.fact .caption,
+.stat .caption {
+  color: var(--text-muted);
+}
+
+.fact .value,
+.stat .value {
+  font-variant-numeric: tabular-nums;
+}
+
+.stat {
+  border-spacing: 4px;
+}
+
+.item > button > box {
+  border-spacing: 10px;
+}
+
+window.bar .item > button,
+.item > button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  transition: background-color 150ms;
+}
+
+window.bar .item > button:hover,
+.item > button:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+.item.busy .title {
+  color: var(--text-dim);
+}
+
+.item > .error {
+  color: var(--danger);
+  font-size: smaller;
+  margin: 0 8px 4px;
+}
+
+.level {
+  border-spacing: 10px;
+}
+
+.level .percent {
+  min-width: 3em;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.level.muted .name,
+.level.muted .percent {
+  color: var(--text-muted);
+}
+
+window.bar .level button.mute,
+.level button.mute {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius);
+  background: alpha(var(--level, var(--accent)), 0.16);
+  color: var(--level, var(--accent));
+}
+
+window.bar .level.muted button.mute,
+.level.muted button.mute {
+  background: alpha(var(--text-muted), 0.16);
+  color: var(--text-muted);
+}
+
+.choices {
+  border-spacing: 4px;
+}
+
+window.bar .choices button.choice,
+.choices button.choice {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  color: var(--text-dim);
+}
+
+.choices button.choice > box {
+  border-spacing: 6px;
+}
+
+window.bar .choices button.choice:hover,
+.choices button.choice:hover {
+  background: alpha(var(--text), 0.08);
+}
+
+window.bar .choices button.choice.active,
+.choices button.choice.active {
+  background: alpha(var(--level, var(--success)), 0.16);
+  color: var(--level, var(--success));
+}
+
+.list > .empty {
+  color: var(--text-muted);
+  margin: 6px 8px;
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

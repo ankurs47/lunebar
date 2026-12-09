@@ -57,23 +57,26 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "invoke", |b, args| super::methods::invoke(b, &args));
     add(host, weak, "emit", |b, args| emit(b, &args));
     // inspect(widget): its tree as plain values, for tests.
-    add(host, weak, "inspect", |b, args| Ok(inspect(&b.widget(args.u32(0)?)?)));
+    add(host, weak, "inspect", |b, args| Ok(inspect(b, &b.widget(args.u32(0)?)?)));
 }
 
-/// `{ type, classes, visible, text, cell, hexpand, checked, children }` for `widget` and everything under
-/// it; `text` is a label's text, `cell` a grid child's `{ column, row, width }`, else null;
-/// `hexpand` whether it takes spare width, its own or from a child, as GTK computes it.
-fn inspect(widget: &gtk::Widget) -> Value {
+/// `{ id, type, classes, visible, sensitive, text, cell, hexpand, checked, children }` for `widget`
+/// and everything under it; `id` is its handle when JS made it, else null, `text` a label's text,
+/// `cell` a grid child's `{ column, row, width }`, else null; `hexpand` whether it takes spare
+/// width, its own or from a child, as GTK computes it.
+fn inspect(b: &Bridge, widget: &gtk::Widget) -> Value {
     let mut children = Vec::new();
     let mut child = widget.first_child();
     while let Some(c) = child {
-        children.push(inspect(&c));
+        children.push(inspect(b, &c));
         child = c.next_sibling();
     }
     let classes: Vec<String> = widget.css_classes().iter().map(ToString::to_string).collect();
     let text = widget.downcast_ref::<gtk::Label>().map(|l| l.text().to_string());
     Value::object([
+        ("id", b.handles.widget_id(widget).into()),
         ("type", widget.type_().name().into()),
+        ("sensitive", widget.is_sensitive().into()),
         ("classes", classes.into()),
         ("visible", widget.is_visible().into()),
         ("text", text.into()),
