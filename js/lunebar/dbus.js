@@ -29,7 +29,7 @@ class Prop extends Derive {
      */
     set(value) {
         const text = JSON.stringify(value);
-        return request(current_owner(), 'dbus_set', this.proxy.id, this.name, text);
+        return request(current_owner(), 'dbus_set', this.proxy.id, this.name, text).then(() => {});
     }
 }
 
@@ -112,9 +112,8 @@ class Bus {
      */
     proxy(name, { path = `/${name.replaceAll('.', '/')}`, iface = name } = {}) {
         const proxy = new DBusProxy();
-        const args = [this.kind, name, path, iface];
         // Its first `properties` arrive before it's open.
-        return open(current_owner(), 'dbus_proxy', args, (kind, text) =>
+        return open(current_owner(), 'dbus_proxy', [this.kind, name, path, iface], (kind, text) =>
             proxy.event(kind, text),
         ).then((handle) => {
             proxy.id = handle.id;
@@ -148,7 +147,6 @@ class Bus {
      */
     objects(name, path, { pick } = {}) {
         const tree = new State(null);
-        const args = [this.kind, name, path, pick ?? null];
         const what = `objects of ${name}`;
         // A pick that doesn't compile is reported at the config line that passed it.
         const site = new Error();
@@ -156,7 +154,12 @@ class Bus {
             if (kind === 'tree') tree.set(JSON.parse(payload));
             else if (kind === 'failed') report(pick_error(host_error(payload), site), what);
         };
-        open(current_owner(), 'dbus_objects', args, on_event).catch((e) => report(e, what));
+        open(
+            current_owner(),
+            'dbus_objects',
+            [this.kind, name, path, pick ?? null],
+            on_event,
+        ).catch((e) => report(e, what));
         return tree;
     }
 }

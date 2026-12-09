@@ -33,7 +33,7 @@ export class Feed {
     }
 
     acquire() {
-        this.lease = /** @type {number} */ (host.service_acquire(this.service, this.name));
+        this.lease = host.service_acquire(this.service, this.name);
     }
 
     release() {

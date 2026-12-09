@@ -8,8 +8,7 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 
 /**
- * @typedef {{ type: string, classes: string[], visible: boolean, text: string | null,
- *   hexpand?: boolean, children: Tree[] }} Tree
+ * @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree
  *
  * @typedef {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} Blueprint
  */
@@ -26,7 +25,7 @@ export const output = { connector: 'DP-1', make: '', model: '', description: '' 
 export function on_bar(widget) {
     const [spec] = bar_specs({ main: { center: [widget] } });
     const { widget: content } = build_content(spec, output);
-    return () => /** @type {Tree} */ (host.inspect(content.id)).children[1].children[0];
+    return () => host.inspect(content.id).children[1].children[0];
 }
 
 /**
@@ -40,7 +39,7 @@ export function opened(make) {
     const content = /** @type {Blueprint} a dropdown's content */ (owner.run(make));
     const widget = build(content, new Mount({ output, bar: 'main', owner }));
     return {
-        tree: () => /** @type {Tree} */ (host.inspect(widget.id)),
+        tree: () => host.inspect(widget.id),
         dispose: () => owner.dispose(),
     };
 }

@@ -8,7 +8,7 @@ import { assert_eq, needs_display, run, settle, test } from './harness.js';
 
 needs_display();
 
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+/** @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree */
 
 /**
  * `child` built under an owner freed with the test's; returns its tree, re-read on each call.
@@ -19,7 +19,7 @@ needs_display();
 function mount(child) {
     const owner = new Owner(current_owner());
     const column = build(child, new Mount({ owner }));
-    return () => /** @type {Tree} */ (host.inspect(column.id)).children[0];
+    return () => host.inspect(column.id).children[0];
 }
 
 /** @param {Tree} t @returns {string[]} */

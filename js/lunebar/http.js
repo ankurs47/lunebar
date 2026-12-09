@@ -83,7 +83,7 @@ export function request(url, opts = {}) {
     const owner = current_owner();
     const site = new Error();
     return host_request(owner, 'http', fields).then(
-        (/** @type {any} */ r) => {
+        (r) => {
             const response = new HttpResponse(r);
             if (r.picked !== null) response.picked = JSON.parse(r.picked);
             const interval = Number(response.headers['x-poll-interval']);

@@ -80,9 +80,10 @@ export class HostStream {
     }
 
     /**
+     * @template {'socket' | 'websocket'} N
      * @param {Owner} owner
-     * @param {string} name the host's opening
-     * @param {unknown[]} args
+     * @param {N} name the host's opening
+     * @param {import('./host_functions.js').Openings[N]['args']} args
      * @returns {Promise<HostStream>}
      */
     static #open(owner, name, args) {

@@ -11,7 +11,7 @@ import { assert_eq, needs_display, run, settle, test, thrown, wait } from './har
 
 needs_display();
 
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, hexpand: boolean, children: Tree[] }} Tree */
+/** @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree */
 /** @typedef {import('lunebar:/lunebar/widgets/dropdown.js').Handle} Handle */
 
 const output = { connector: 'DP-1', make: '', model: '', description: '' };
@@ -29,7 +29,7 @@ async function mount(child) {
     on_cleanup(() => host.free(window));
     for (let i = 0; i < 100 && !widget.geometry(); i++) await wait(20);
     if (!widget.geometry()) throw new Error('the test window never showed');
-    return { widget, owner, tree: () => /** @type {Tree} */ (host.inspect(widget.id)) };
+    return { widget, owner, tree: () => host.inspect(widget.id) };
 }
 
 /**

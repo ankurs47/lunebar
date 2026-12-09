@@ -2,12 +2,7 @@
 // built-ins are `lunebar:/<path>`. Plain string work, with the config folder from the host.
 import { host } from './host.js';
 
-/**
- * What the bar runs in.
- *
- * @type {{ version: string, config_dir: string, home_dir: string, hostname: string,
- *   test_file: string | null, display: boolean }}
- */
+/** What the bar runs in. */
 export const info = host.info();
 
 /** The prefix of built-in modules' names. */

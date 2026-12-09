@@ -22,8 +22,6 @@ import { current_owner } from './owner.js';
  */
 async function lookup(app_id) {
     if (typeof app_id !== 'string') throw new TypeError('bar.apps.lookup: expected an app id');
-    /** @type {{ id: string, name: string, icon: string | null,
-     *   actions: { id: string, name: string }[] } | null} */
     const entry = await request(current_owner(), 'app_lookup', app_id);
     if (!entry) return null;
     return Object.freeze({

@@ -11,13 +11,7 @@ import { current_owner } from '../owner.js';
  *   | 'spinner' | 'graph' | 'calendar' | 'scale' | 'switch'} WidgetType
  */
 
-/**
- * Where a widget sits in its window, and the sizes around it; `x` is from the window's left edge,
- * and `monitor_height` is null until the window is known to be on a monitor.
- *
- * @typedef {{ x: number, width: number, window_width: number, window_height: number,
- *   monitor_height: number | null }} Geometry
- */
+/** @typedef {import('../host_functions.js').Geometry} Geometry */
 
 /** @typedef {(payload: any) => void} Listener */
 

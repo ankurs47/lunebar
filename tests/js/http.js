@@ -6,12 +6,11 @@ import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness
 
 const base = host.http_server();
 
-/**
- * @returns {{ method: string, path: string, query: string, headers: Record<string, string>,
- *   body: string }}
- */
+/** @returns {import('lunebar:/lunebar/host_functions.js').HttpHit} */
 function last_hit() {
-    return host.http_hits().at(-1);
+    const hit = host.http_hits().at(-1);
+    if (!hit) throw new Error('no request reached the server');
+    return hit;
 }
 
 test('get reads status, headers and a lazily parsed body', async () => {

@@ -1,0 +1,259 @@
+// The host functions Rust installs as `__host` (architecture.md, "The bridge"), declared once so
+// tsc checks every call. Four kinds, as calls.rs registers them:
+// - `Functions` answer at once;
+// - `Requests` are called through host.js's `request` as `name(...args, token, callback)` and
+//   answer once with `result`;
+// - `Openings` are called through `open` the same way and answer with the handle of what they
+//   opened, then report on it;
+// - `Subscriptions` are called through `subscribe` as `name(...args, callback)` and return a handle
+//   at once, then report on it.
+// Values are plain; handles, tokens and callbacks are numbers. A Rust test
+// (`app::host::tests::declares_every_host_function`) checks these names against the registered
+// ones; keep one member per line at four spaces, as it reads them.
+
+/** A handle the host holds for JS: a widget, a stream, a timer, a token. 0 is none. */
+export type HandleId = number;
+/** An owner's cancel token (`token()`); freeing it cancels the calls that took it. */
+export type Token = number;
+/** A callback host.js registered, for the host to report to. */
+export type CallbackId = number;
+
+/** What the bar runs in. */
+export interface Info {
+    version: string;
+    config_dir: string;
+    home_dir: string;
+    hostname: string;
+    test_file: string | null;
+    display: boolean;
+}
+
+/** Where a widget sits on its output; `x` from the window's left edge. */
+export interface Geometry {
+    x: number;
+    width: number;
+    window_width: number;
+    window_height: number;
+    monitor_height: number | null;
+}
+
+/** A widget and everything under it, for tests (`inspect`). */
+export interface Inspected {
+    type: string;
+    classes: string[];
+    visible: boolean;
+    /** A label's text. */
+    text: string | null;
+    /** A grid child's cell. */
+    cell: { column: number; row: number; width: number } | null;
+    hexpand: boolean;
+    checked: boolean;
+    children: Inspected[];
+}
+
+/** A built-in service's shape and current values (service.js). */
+export interface ServiceState {
+    table: unknown;
+    values: Record<string, unknown>;
+}
+
+/** An app's desktop entry. */
+export interface AppEntry {
+    id: string;
+    name: string;
+    icon: string | null;
+    actions: { id: string; name: string }[];
+}
+
+/** What `http` sends. */
+export interface HttpRequest {
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+    body: string | undefined;
+    /** Seconds. */
+    timeout: number;
+    /** A jq program for a 2xx body. */
+    pick: string | undefined;
+}
+
+/** What `http` answers, for any status. */
+export interface HttpAnswer {
+    status: number;
+    reason: string;
+    /** Lower-case names; repeats joined by `, `. */
+    headers: Record<string, string>;
+    text: string;
+    /** The picked body as JSON text, replacing `text`; null when not picked. */
+    picked: string | null;
+}
+
+/** Where `bar.dbus`'s test service is (`dbus_service`). */
+export interface DBusService {
+    name: string;
+    path: string;
+    manager: string;
+}
+
+/** A local HTTP server's request, as the test server saw it. */
+export interface HttpHit {
+    method: string;
+    path: string;
+    query: string;
+    headers: Record<string, string>;
+    body: string;
+}
+
+/** The host functions that answer at once. */
+export interface Functions {
+    // The engine's own (quickjs/host_object.rs).
+    set_dispatch(dispatch: (id: CallbackId, kind: string, payload: unknown) => void): void;
+    gc(): void;
+    // The runtime (core.rs).
+    info(): Info;
+    exit(code: number): void;
+    free(handle: HandleId): void;
+    handle_counts(): Record<string, number>;
+    track_module(path: string): void;
+    log(
+        level: string,
+        source: string,
+        widget: string | null,
+        file: string | null,
+        line: number,
+        message: string,
+    ): void;
+    print(text: string, stderr?: boolean): void;
+    file_exists(path: string): boolean;
+    read_text(path: string): string | null;
+    monotonic_us(): number;
+    real_us(): number;
+    // Time (time.rs).
+    format_time(format: string, unix_us: number, timezone: string | null): string;
+    // I/O (io.rs).
+    token(): Token;
+    spawn_detached(argv: string[]): void;
+    write(stream: HandleId, text: string): void;
+    // Services (services.rs).
+    service_state(name: string): ServiceState;
+    service_call(name: string, method: string, args: unknown[]): unknown;
+    service_acquire(name: string, feed: string): HandleId;
+    service_touch(name: string, feed: string): void;
+    service_write(
+        name: string,
+        list: string | null,
+        id: unknown,
+        field: string,
+        value: unknown,
+    ): void;
+    service_configure(name: string, options: unknown): void;
+    caps(): Record<string, boolean>;
+    // Widgets (widgets.rs, geometry.rs, icons.rs).
+    widget(type: string): HandleId;
+    set(widget: HandleId, property: string, value: unknown): void;
+    get(widget: HandleId, property: string): unknown;
+    classes(widget: HandleId, add: string[], remove: string[]): void;
+    place(parent: HandleId, child: HandleId, after: HandleId): void;
+    remove(parent: HandleId, child: HandleId): void;
+    invoke(widget: HandleId, method: string, ...args: unknown[]): unknown;
+    emit(widget: HandleId, event: string, value: unknown): void;
+    inspect(widget: HandleId): Inspected;
+    geometry(widget: HandleId): Geometry | null;
+    show_icon(image: HandleId, kind: string, value: string | number | null): void;
+    glyph_covered(codepoint: number): boolean;
+    app_launch(id: string, action: string | null): void;
+    // IPC (ipc.rs).
+    ipc_reply(request: number, ok: boolean, value: unknown): void;
+    // The app's (app/host.rs): absent from `lunebar --test` and `lunebar check`.
+    set_bars(placements: unknown[]): void;
+    set_content(key: string, widget: HandleId): void;
+    set_styles(options: { theme: string; base_style: boolean }): void;
+    config_loaded(name: string): void;
+    config_failed(message: string): void;
+    is_reload(): boolean;
+    // Tests' only (testing.rs).
+    temp_dir(): string;
+    write_file(path: string, text: string): void;
+    remove_file(path: string): void;
+    path_exists(path: string): boolean;
+    ipc_names(): string[];
+    fake_compositor(state: unknown): void;
+    compositor_commands(): string[];
+    test_window(widget: HandleId): HandleId;
+    fake_apps(apps: unknown[]): void;
+    icon_shown(image: HandleId): { kind: string; value: string | null } | null;
+    icon_theme_has(name: string): boolean;
+    server_send(server: HandleId, text: string): void;
+    server_drop(server: HandleId): void;
+    fake_audio(snapshot: unknown): void;
+    audio_requests(): string[];
+    audio_following(): { devices: boolean; streams: boolean };
+    fake_battery(snapshot: unknown): void;
+    battery_following(): boolean;
+    fake_power(snapshot: unknown): void;
+    power_requests(): string[];
+    fake_network(snapshot: unknown): void;
+    network_requests(): string[];
+    network_following(): { state: boolean; networks: boolean; rates: boolean };
+    fake_tray(snapshot: unknown): void;
+    tray_requests(): string[];
+    http_server(): string;
+    http_route(path: string, route: { status?: number; headers?: object; body?: string }): void;
+    http_hits(): HttpHit[];
+    ws_push(text: string): void;
+    ws_close(code: number): void;
+    dbus_own(owned: boolean): void;
+    dbus_count(count: number): void;
+}
+
+/** The host functions that answer once: `name(...args, token, callback)`, through `request`. */
+export interface Requests {
+    pick: { args: [program: string, json: string]; result: string };
+    read_file: { args: [path: string, pick: string | null]; result: string | null };
+    secret: { args: [name: string]; result: string };
+    http: { args: [request: HttpRequest]; result: HttpAnswer };
+    dbus_call: { args: [proxy: HandleId, method: string, args: string]; result: string };
+    dbus_set: { args: [proxy: HandleId, property: string, value: string]; result: null };
+    service_call_async: { args: [name: string, method: string, args: unknown[]]; result: unknown };
+    app_lookup: { args: [app_id: string]; result: AppEntry | null };
+    // Tests' only.
+    ipc_call: { args: [name: string, args: unknown[]]; result: unknown };
+    ipc_run: { args: [command: string, args: unknown[]]; result: unknown };
+    dbus_service: { args: []; result: DBusService };
+}
+
+/** The host functions that open something: `name(...args, token, callback)`, through `open`. */
+export interface Openings {
+    socket: { args: [path: string] };
+    websocket: { args: [url: string, headers: Record<string, string>, protocols: string[]] };
+    dbus_proxy: { args: [bus: string, name: string, path: string, iface: string] };
+    dbus_watch_name: { args: [bus: string, name: string] };
+    dbus_objects: { args: [bus: string, name: string, path: string, pick: string | null] };
+}
+
+/** The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`. */
+export interface Subscriptions {
+    timeout: { args: [ms: number] };
+    timeout_seconds: { args: [seconds: number] };
+    idle: { args: [priority: 'before_draw' | 'low'] };
+    watch_file: { args: [path: string] };
+    spawn: { args: [argv: string[], env: Record<string, string>] };
+    connect: { args: [widget: HandleId, event: string] };
+    service_open: { args: [name: string] };
+    ipc_on: { args: [name: string] };
+    ipc_command: { args: [command: string] };
+    // The app's; answers no handle.
+    place_bars: { args: [] };
+    // Tests' only.
+    serve: { args: [path: string] };
+}
+
+type Called<T extends Record<string, { args: unknown[] }>, Tail extends unknown[], Result> = {
+    [N in keyof T]: (...args: [...T[N]['args'], ...Tail]) => Result;
+};
+
+/** The host object, as host.js holds it. */
+export type Host = Functions &
+    Called<Requests, [token: Token, callback: CallbackId], void> &
+    Called<Openings, [token: Token, callback: CallbackId], void> &
+    Called<Subscriptions, [callback: CallbackId], HandleId>;

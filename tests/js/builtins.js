@@ -64,7 +64,7 @@ test('a built-in that isn’t available builds nothing at all', () => {
     });
     const [spec] = bar_specs({ main: { center: [missing(), 'after'] } });
     const { widget } = build_content(spec, output);
-    const center = /** @type {Tree} */ (host.inspect(widget.id)).children[1];
+    const center = host.inspect(widget.id).children[1];
     assert_eq(texts(center), ['after']);
     assert_eq(center.children.length, 1);
 });

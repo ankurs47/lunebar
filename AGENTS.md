@@ -15,7 +15,8 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 
 - JS API: `name(content, options)`, options last; plain values in and out, never handles; names
   `snake_case`; everything cleaned up through its owner. The API is the host functions plus
-  `js/lunebar/`; adding a host function is an API decision.
+  `js/lunebar/`; adding a host function is an API decision, declared in
+  `js/lunebar/host_functions.d.ts`.
 - Only `src/engine/` imports `rquickjs`. The bridge holds no engine value but `dispatch`; widgets,
   handlers and timers are `u32` handles in the bridge's one table, freed by their owner with
   `free(id)`. GTK closures capture ids and a `Weak`, never JS values or an `Rc` of their owner.

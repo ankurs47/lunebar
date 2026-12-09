@@ -76,10 +76,10 @@ test('an app shows its entry icon, else the generic one', () => {
 test('a reactive icon follows its signal', async () => {
     const level = state(10);
     const image = mount(w.icon(() => icon.volume(level.get())));
-    assert_eq(host.icon_shown(image.id).value, 'lunebar-volume_low-symbolic');
+    assert_eq(host.icon_shown(image.id)?.value, 'lunebar-volume_low-symbolic');
     level.set(90);
     await settle();
-    assert_eq(host.icon_shown(image.id).value, 'lunebar-volume_high-symbolic');
+    assert_eq(host.icon_shown(image.id)?.value, 'lunebar-volume_high-symbolic');
 });
 
 await run();

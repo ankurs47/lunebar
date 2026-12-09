@@ -25,7 +25,7 @@ test('connects, sends and gets messages, parsed when JSON', async () => {
     host.ws_push('[1,2]');
     await until(() => got.length === 3);
     assert_eq(JSON.stringify(got), '[{"hello":1},"plain",[1,2]]');
-    assert_eq(host.http_hits().at(-1).headers['x-key'], 'k');
+    assert_eq(host.http_hits().at(-1)?.headers['x-key'], 'k');
     owner.dispose();
 });
 

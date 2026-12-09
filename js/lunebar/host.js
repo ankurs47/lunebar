@@ -6,12 +6,33 @@
 // object.
 
 /**
- * The host functions, by name. Their arguments and results are plain values; handles are numbers.
+ * @typedef {import('./host_functions.js').Host} Host
+ * @typedef {import('./host_functions.js').Requests} Requests
+ * @typedef {import('./host_functions.js').Openings} Openings
+ * @typedef {import('./host_functions.js').Subscriptions} Subscriptions
+ */
+
+/**
+ * The host functions, by name (host_functions.d.ts). Their arguments and results are plain values;
+ * handles are numbers.
  *
- * @type {Record<string, (...args: any[]) => any>}
+ * @type {Host} Rust installed it, so only the declaration says what it is.
  */
 export const host = /** @type {any} */ (globalThis).__host;
 delete (/** @type {any} */ (globalThis).__host);
+
+/**
+ * Calls the host function `name` with `args`. tsc can't match a generic name to its arguments in a
+ * spread call, so the callers check them against host_functions.d.ts and this takes them as is.
+ *
+ * @param {keyof Requests | keyof Openings | keyof Subscriptions} name
+ * @param {unknown[]} args
+ * @returns {unknown}
+ */
+function call(name, args) {
+    const fn = /** @type {(...args: unknown[]) => unknown} */ (host[name]);
+    return fn(...args);
+}
 
 /** @typedef {(kind: string, payload: any) => void} Callback */
 /** @typedef {import('./owner.js').Owner} Owner */
@@ -129,10 +150,11 @@ export class HostHandle {
  * `ok` payload or rejects with the `err` as `host_error`, and rejects with an AbortError as soon as
  * `owner` goes (whose token then cancels the host's side).
  *
+ * @template {keyof Requests} N
  * @param {Owner} owner
- * @param {string} name
- * @param {...unknown} args
- * @returns {Promise<any>}
+ * @param {N} name
+ * @param {Requests[N]['args']} args
+ * @returns {Promise<Requests[N]['result']>}
  */
 export function request(owner, name, ...args) {
     if (owner.disposed) return Promise.reject(new AbortError());
@@ -148,7 +170,7 @@ export function request(owner, name, ...args) {
             else reject(host_error(payload));
         });
         try {
-            host[name](...args, owner.token, id);
+            call(name, [...args, owner.token, id]);
         } catch (e) {
             drop();
             callbacks.delete(id);
@@ -162,9 +184,10 @@ export function request(owner, name, ...args) {
  * rejects as a request does; its reports go to `on_event`, from before it's open until it's closed
  * (with `owner`, at the latest).
  *
+ * @template {keyof Openings} N
  * @param {Owner} owner
- * @param {string} name
- * @param {unknown[]} args
+ * @param {N} name
+ * @param {Openings[N]['args']} args
  * @param {Callback} on_event
  * @returns {Promise<HostHandle>}
  */
@@ -186,7 +209,7 @@ export function open(owner, name, args, on_event) {
                 } else on_event(kind, payload);
             },
             (id) => {
-                host[name](...args, owner.token, id);
+                call(name, [...args, owner.token, id]);
                 return 0;
             },
         );
@@ -197,14 +220,20 @@ export function open(owner, name, args, on_event) {
  * Calls a subscription: `name(...args, callback)` gives its handle at once, and its reports go to
  * `on_event` until it's closed (with `owner`, at the latest) or ends.
  *
+ * @template {keyof Subscriptions} N
  * @param {Owner | null} owner none for a global's
- * @param {string} name
- * @param {unknown[]} args
+ * @param {N} name
+ * @param {Subscriptions[N]['args']} args
  * @param {Callback} on_event
  * @returns {HostHandle}
  */
 export function subscribe(owner, name, args, on_event) {
-    return new HostHandle(owner, on_event, (id) => host[name](...args, id));
+    // A subscription returns its handle (host_functions.d.ts); `place_bars` returns none.
+    return new HostHandle(
+        owner,
+        on_event,
+        (id) => /** @type {number} */ (call(name, [...args, id])) || 0,
+    );
 }
 
 /** @type {Map<number, HostHandle>} timer handle -> its timer */
