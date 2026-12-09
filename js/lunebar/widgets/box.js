@@ -20,12 +20,26 @@ function box(type, orientation) {
         props: { ...COMMON_PROPS, spacing: value(number), homogeneous: value(boolean) },
         build(bp, mount) {
             const widget = new Widget('box', { orientation });
+            widget.add_class(type);
+            mark_own_spacing(widget, bp);
             bind_props(widget, bp, mount, { spacing: 'spacing', homogeneous: 'homogeneous' });
             apply_common(widget, bp, mount);
             fill_box(widget, bp.children, mount);
             return widget;
         },
     });
+}
+
+/**
+ * The theme's spacing comes from `border-spacing` on the box's type class (`row`, `column`,
+ * `group`), and GTK adds the `spacing` property to it; so a box given `spacing` is marked
+ * `own_spacing`, which `base.css` sets to none.
+ *
+ * @param {Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ */
+export function mark_own_spacing(widget, bp) {
+    if (bp.props.spacing !== undefined) widget.add_class('own_spacing');
 }
 
 /** `w.row(children, { spacing })`: children side by side. */

@@ -11,6 +11,13 @@
   --dropdown-opacity: 0.95;
 }
 
+/* Spacing between a w.row's or w.column's children. First and plain, so a widget's own rule below
+   wins: a dropdown is inside window.bar, so a bar-only default would outrank them. */
+.row,
+.column {
+  border-spacing: 6px;
+}
+
 /* The bar */
 
 window.bar {
@@ -32,6 +39,12 @@ window.bar box.center,
 window.bar box.right,
 box.group {
   border-spacing: 4px;
+}
+
+/* A row, column or group given `spacing` takes only that: GTK adds the property to
+   border-spacing. */
+box.own_spacing {
+  border-spacing: 0;
 }
 
 .module {
@@ -104,6 +117,13 @@ window.bar .charging {
 .status_line.failed,
 .status_line.stale {
   color: var(--warning);
+}
+
+/* Workspaces, app icons and tray icons: pills side by side. */
+window.bar .workspaces,
+window.bar .taskbar,
+window.bar box.tray {
+  border-spacing: 0;
 }
 
 /* Under window.bar, to outrank the bar's button reset above. */
@@ -923,6 +943,15 @@ window.bar .network.limited image {
 .stat .subtitle {
   color: var(--text-muted);
   font-size: smaller;
+}
+
+/* Stacks that read as one block. */
+.titles,
+.item,
+.list,
+.level > .column,
+.level .names {
+  border-spacing: 0;
 }
 
 .header > image {

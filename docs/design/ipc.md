@@ -20,7 +20,7 @@ One executable is both the bar and its client.
 | `lunebar [--config <dir>] [--replace] [--log-level <spec>]` | Runs the bar in the foreground. `--config` defaults to `$XDG_CONFIG_HOME/lunebar` |
 | `lunebar check [<dir>]` | Loads a config without bars and prints `file:line:col: message` |
 | `lunebar init [<dir>] [--types]` | Starter config and editor support (#59) |
-| `lunebar secret set\|clear <name>` | Keyring secret for `bar.secret`; `set` reads stdin |
+| `lunebar secret set\|clear <name>` | Keyring secret for `bar.secret`; `set` reads stdin. A running bar then gets `reload`; one that fails to reload is reported, and the command still succeeds |
 | `lunebar msg <command> ...` | One command to the running bar (below) |
 
 `lunebar --test <file.js>` is a hidden entry for the JS test suite.

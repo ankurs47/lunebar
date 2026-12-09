@@ -30,6 +30,7 @@ export * as ipc from './ipc.js';
 export { levels } from './levels.js';
 export { on_cleanup } from './owner.js';
 export { poll } from './poll.js';
+export { read } from './read.js';
 export { secret } from './secret.js';
 export { family, history, source } from './source.js';
 export { process, socket, spawn } from './streams.js';

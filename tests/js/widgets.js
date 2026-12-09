@@ -139,6 +139,15 @@ test('tooltip is plain text, tooltip_markup markup; not both', () => {
     );
 });
 
+test("boxes take the theme's spacing by class, unless given spacing", () => {
+    const classes = (/** @type {any} */ child) => tree(mount(child)).classes;
+    assert_eq(classes(w.row([])).includes('row'), true);
+    assert_eq(classes(w.column([])).includes('column'), true);
+    assert_eq(classes(w.row([])).includes('own_spacing'), false);
+    assert_eq(classes(w.column([], { spacing: state(2) })).includes('own_spacing'), true);
+    assert_eq(classes(w.group([w.label('x')], { spacing: 0 })).includes('own_spacing'), true);
+});
+
 test('a reactive value of the wrong type is not applied; the last one stays', async () => {
     const s = state(4);
     const row = mount(w.row([], { spacing: s }));

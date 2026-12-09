@@ -69,16 +69,14 @@ part once all finish; an abort still aborts the whole call.
 - **Made with no owner after load** (an `async` callback after its first `await`) is warned at the
   user's line once [item 2].
 - `bar.secret(name)` resolves `null` when no keyring item or file exists, and rejects only on real
-  failures [R4]. `lunebar secret set` and `clear` reload the running bar [U3].
+  failures [R4]. `lunebar secret set` and `clear` reloading the running bar [U3] landed in #216:
+  api.md ("Secrets") and ipc.md ("Commands") hold it.
 
 ## 6. Network, processes, files
 
-| Call | Change |
-| --- | --- |
-| `bar.http.json(url, opts)`, `bar.http.text(url, opts)` | New: the parsed body or text; reject on non-2xx; `opts` as `request` [D] |
-| `bar.exec.json(cmd, opts)` | New: stdout parsed as JSON [R3] |
-| `bar.read(path, { format, pick })` | New: a one-shot read in `watch.file`'s formats, for `/proc` and `/sys` [S1] |
-| `bar.socket`, `bar.process`, `bar.ws` | `on_message` on all three; `close()` on every handle (`process`'s `kill()` and `on_line` go) [item 7] |
+`bar.http.json`/`text` [D], `bar.exec.json` [R3] and `bar.read` [S1] landed in #216: api.md
+("Network", "Processes, sockets and files") holds them. The streams already shared their names
+[item 7]: `on_message` on `bar.socket`, `bar.process` and `bar.ws`, `close()` on every handle.
 
 ## 7. Formatting
 
@@ -93,12 +91,8 @@ commands with live parts [item 10], handlers getting `self` [J1], inputs writing
 `live: false` and `step` [M1, M2] and `w.each`'s index keys [Q1, J2] landed in #213: widgets.md
 and api.md ("Widget syntax") hold them. `w.entry` (#70) will write back the same way. Array rows
 in grids [I] and the parts [T] landed in #214: widgets.md ("Parts", and `w.each` in "Notes") holds
-them.
-
-### Children and props
-
-- **Box spacing defaults from the theme** (`border-spacing` in `base.css`); `spacing` overrides
-  [Q2].
+them. Box spacing from the theme [Q2] landed in #216: theming.md ("Classes and the node tree")
+holds it.
 
 ### Later
 
@@ -109,18 +103,6 @@ span on a shared scale) [S4]. Collapse's compact forms are #207.
 
 An anchor hidden by its own dropdown staying until it closes landed in #213 (dropdowns.md), and
 `caps.window_workspaces` [K] in #212 (capabilities.md).
-
-## Host and Rust changes
-
-Most of the spec is JS (`js/lunebar/`). These need the host, the services or the CLI; each host
-change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS.md requires.
-
-| Change | Where | Declaration |
-| --- | --- | --- |
-| `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
-
-Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses),
-`http.json`/`text` and `exec.json`, grids filled by `w.each`.
 
 ## 10. Docs
 
@@ -147,7 +129,7 @@ computation [item 13]; the action patterns (section 3); keys and row shape (sect
    grids (#214).
 7. Port the built-ins (#215): done; builtins.md holds the rule.
 8. Polish: `http.json`/`text`, `exec.json`, `bar.read`, stream naming, theme spacing, `lunebar
-   secret` reloading (#216).
+   secret` reloading (#216): done.
 9. Docs (section 10), then this file goes (#217).
 
 Each step comes with tests, as AGENTS.md requires; a built-in's port keeps its existing tests and

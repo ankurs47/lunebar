@@ -58,6 +58,30 @@ test('pick reduces a 2xx body into picked', async () => {
     assert_eq(r.text, '');
 });
 
+test('json and text resolve with the body, and reject outside 2xx', async () => {
+    host.http_route('/body', { body: '{"rows":[{"id":1},{"id":2}]}' });
+    assert_eq(await http.json(`${base}/body`), { rows: [{ id: 1 }, { id: 2 }] });
+    assert_eq(await http.json(`${base}/body`, { pick: '.rows | map(.id)' }), [1, 2]);
+    assert_eq(await http.text(`${base}/body`, { query: { a: 1 } }), '{"rows":[{"id":1},{"id":2}]}');
+    assert_eq(last_hit().query, 'a=1');
+    await http.json(`${base}/body`, { method: 'post', json: {} });
+    assert_eq(last_hit().method, 'POST');
+    host.http_route('/gone', { status: 404, body: '' });
+    assert_eq((await rejection(http.json(`${base}/gone`))) instanceof HttpError, true);
+    assert_eq((await rejection(http.text(`${base}/gone`))) instanceof HttpError, true);
+});
+
+test('json and text always check, and only json picks', () => {
+    // @ts-expect-error: not an option of http.json, on purpose
+    const check = thrown(() => http.json(`${base}/x`, { check: false })).message;
+    // @ts-expect-error: not an option of http.text, on purpose
+    const pick = thrown(() => http.text(`${base}/x`, { pick: '.' })).message;
+    assert_eq(
+        [check.startsWith('bar.http.json:'), pick.startsWith('bar.http.text:')],
+        [true, true],
+    );
+});
+
 test('body and json together are refused', async () => {
     const { message } = thrown(() => http.post(`${base}/x`, { body: 'a', json: {} }));
     assert_eq(message, 'bar.http.post: give body or json, not both');

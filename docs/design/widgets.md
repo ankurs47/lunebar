@@ -48,7 +48,7 @@ menu-only item's menu on a left click.
 
 | Primitive | GTK widget | Call |
 | --- | --- | --- |
-| `w.row`, `w.column` | `GtkBox` | `(children, { spacing, homogeneous })` |
+| `w.row`, `w.column` | `GtkBox.row`, `GtkBox.column` | `(children, { spacing, homogeneous })`; spacing from the theme unless given ([theming.md](theming.md#classes-and-the-node-tree)) |
 | `w.group` | `GtkBox.group` | `(children, { spacing })`; hides while no child is visible |
 | `w.grid` | `GtkGrid` | `(children, { columns })`, default 2 columns; `span` on children |
 | `w.flow` | `GtkFlowBox` | `(children, { max_per_line, spacing })`; wrapping chips |

@@ -5,6 +5,7 @@
 import { number } from '../checks.js';
 import { bind_prop, bind_props } from './bind.js';
 import { Blueprint, define } from './blueprint.js';
+import { mark_own_spacing } from './box.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { box_host, fill } from './mount.js';
@@ -47,6 +48,7 @@ export const group = define({
     build(bp, mount) {
         const widget = new Widget('box', { visible: false });
         widget.add_class('group');
+        mark_own_spacing(widget, bp);
         groups.add(widget);
         bind_props(widget, bp, mount, { spacing: 'spacing' });
         const shown = new Visibility(widget);
