@@ -41,22 +41,27 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
                 b.follow();
             }
         });
-        backed.use_backend(backend);
+        // Not published: the fields stay pending until the backend's first change.
+        backed.attach(&backend);
         backed
     }
 
-    /// Swaps the backend: tests fake the daemon with it.
+    /// Swaps the backend and publishes its snapshot: tests fake the daemon with it.
     pub fn use_backend(self: &Rc<Self>, backend: Rc<B>) {
+        let old = self.backend.replace(backend.clone());
+        old.follow(B::Follow::default());
+        self.attach(&backend);
+        self.republish();
+    }
+
+    fn attach(self: &Rc<Self>, backend: &Rc<B>) {
         let weak = Rc::downgrade(self);
         backend.listen(Rc::new(move || {
             if let Some(b) = weak.upgrade() {
                 b.republish();
             }
         }));
-        let old = self.backend.replace(backend);
-        old.follow(B::Follow::default());
         self.follow();
-        self.republish();
     }
 
     pub fn backend(&self) -> Rc<B> {

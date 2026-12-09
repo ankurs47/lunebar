@@ -32,7 +32,7 @@ export const each = define({
     props: { items: value(list), key: fixed(key_check), row: fixed(callback) },
     build(bp, mount, range) {
         const rows = new Rows(bp, mount, built_into(range));
-        bind_prop(bp, 'items', mount, (items) => rows.update(items));
+        bind_prop(bp, 'items', mount, (items) => rows.update(items), []);
     },
 });
 

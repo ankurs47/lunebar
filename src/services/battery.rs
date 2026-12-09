@@ -56,7 +56,7 @@ impl Service for BatteryService {
 // are neutral; the devices are listed whenever UPower runs.
 fn values(s: &Snapshot) -> Vec<Value> {
     let laptop = s.display.as_ref().filter(|d| d.kind == "battery" && d.present);
-    let number = |f: fn(&Device) -> f64| laptop.map_or(f64::NAN, f).into();
+    let number = |f: fn(&Device) -> Option<f64>| laptop.and_then(f).into();
     vec![
         laptop.is_some().into(),
         number(|d| d.percent),
@@ -106,7 +106,7 @@ mod tests {
             kind,
             present: true,
             name: Some(name.into()),
-            percent: 50.0,
+            percent: Some(50.0),
             ..Device::default()
         }
     }
@@ -114,8 +114,8 @@ mod tests {
     fn snapshot() -> Snapshot {
         let display = Device {
             state: "discharging",
-            time_to_empty: 3600.0,
-            rate: 8.0,
+            time_to_empty: Some(3600.0),
+            rate: Some(8.0),
             ..dev("/display", "battery", "")
         };
         Snapshot {
@@ -133,9 +133,9 @@ mod tests {
 
     fn faked() -> (Rc<BatteryService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
-        fake.set(snapshot());
         let service = BatteryService::new(fake.clone());
         service.backed.feeds().set_linger(std::time::Duration::ZERO);
+        fake.set(snapshot());
         (service, fake)
     }
 
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(*values.get("available"), Value::from(false));
         assert_eq!(*values.get("state"), Value::Null);
         assert_eq!(*values.get("on_battery"), Value::from(false));
-        assert!(values.get("percent").as_f64().is_some_and(f64::is_nan));
+        assert_eq!(*values.get("percent"), Value::Null);
         assert_eq!(ids(&values).len(), 3);
         fake.set(Snapshot::default());
         assert!(ids(&service.backed.published().values()).is_empty(), "UPower gone");

@@ -23,8 +23,8 @@ pub struct Link {
     pub name: String,
     /// Its interface, such as `wlp5s0`.
     pub device: Option<String>,
-    /// Wi-Fi only; `NaN` otherwise.
-    pub strength: f64,
+    /// Wi-Fi only.
+    pub strength: Option<f64>,
     /// CIDRs, such as `192.168.1.20/24`.
     pub addresses: Vec<String>,
     pub gateway: Option<String>,
@@ -36,7 +36,7 @@ pub struct Link {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Network {
     pub ssid: String,
-    pub strength: f64,
+    pub strength: Option<f64>,
     /// `"open"`, `"wep"`, `"wpa2"`, `"wpa3"` or `"enterprise"`.
     pub security: &'static str,
     /// `"2.4"`, `"5"` or `"6"` (GHz).
@@ -76,9 +76,9 @@ pub struct Snapshot {
     pub networks: Vec<Network>,
     /// By name.
     pub connections: Vec<Profile>,
-    /// The primary link's bytes per second; `NaN` until counted.
-    pub rx_rate: f64,
-    pub tx_rate: f64,
+    /// The primary link's bytes per second; `None` until counted.
+    pub rx_rate: Option<f64>,
+    pub tx_rate: Option<f64>,
 }
 
 impl Default for Snapshot {
@@ -93,8 +93,8 @@ impl Default for Snapshot {
             wifi_enabled: false,
             networks: Vec::new(),
             connections: Vec::new(),
-            rx_rate: f64::NAN,
-            tx_rate: f64::NAN,
+            rx_rate: None,
+            tx_rate: None,
         }
     }
 }

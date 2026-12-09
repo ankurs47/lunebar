@@ -43,7 +43,7 @@ fn device_of(v: &Value) -> Device {
         name,
         id,
         icon: v.string("icon"),
-        volume: v.get("volume").as_f64().unwrap_or(f64::NAN),
+        volume: v.get("volume").as_f64(),
         muted: v.get("muted").as_bool().unwrap_or(false),
         ports: v.get("ports").items().iter().map(port).collect(),
         port: v.string("port"),
@@ -57,7 +57,7 @@ fn stream_of(v: &Value) -> Stream {
         app: v.string("app"),
         app_id: v.string("app_id"),
         title: v.string("title"),
-        volume: v.get("volume").as_f64().unwrap_or(f64::NAN),
+        volume: v.get("volume").as_f64(),
         muted: v.get("muted").as_bool().unwrap_or(false),
         device: v.string("device"),
     }
@@ -66,8 +66,8 @@ fn stream_of(v: &Value) -> Stream {
 fn apply(s: &mut Snapshot, request: Request) {
     match request {
         Request::Volume(target, v) => {
-            with_device(s, &target, |d| d.volume = v);
-            with_stream(s, &target, |st| st.volume = v);
+            with_device(s, &target, |d| d.volume = Some(v));
+            with_stream(s, &target, |st| st.volume = Some(v));
         }
         Request::Mute(target, m) => {
             with_device(s, &target, |d| d.muted = m);

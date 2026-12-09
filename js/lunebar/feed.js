@@ -66,9 +66,14 @@ export class FeedCell extends Cell {
 
 /**
  * A writable service field: `set(v)` asks the service, and the signal moves when the daemon
- * confirms (services.md, "Conventions"). `update` and `toggle` as a State's.
+ * confirms (services.md, "Conventions"). A set to the value it has is ignored unless a write is
+ * outstanding, which the service coalesces (a slider dragged back while one is in flight).
+ * `update` and `toggle` as a State's.
  */
 export class WritableCell extends FeedCell {
+    /** Whether a value was asked for since the daemon's latest change. */
+    #asked = false;
+
     /**
      * @param {unknown} init
      * @param {Feed | null} feed
@@ -81,7 +86,15 @@ export class WritableCell extends FeedCell {
 
     /** @param {unknown} value */
     set(value) {
+        if (!this.#asked && Object.is(value, this.peek())) return;
+        this.#asked = true;
         this.write_to_service(value);
+    }
+
+    /** @param {unknown} value the daemon's */
+    write(value) {
+        this.#asked = false;
+        super.write(value);
     }
 
     /** @param {(value: any) => unknown} fn */

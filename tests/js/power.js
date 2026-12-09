@@ -57,7 +57,7 @@ test('the battery is the display device; devices leave out the AC adapter', () =
         [true, 54, 'discharging', true],
     );
     assert_eq([b.time_to_empty.peek(), b.rate.peek()], [7800, 9.5]);
-    assert_eq(Number.isNaN(b.time_to_full.peek()), true);
+    assert_eq(b.time_to_full.peek(), null);
     const ids = b.devices.peek().map((/** @type {{ id: string }} */ d) => d.id);
     assert_eq(ids, ['/bat0', '/mouse']);
 });
@@ -88,8 +88,8 @@ test('the tooltip summary', () => {
         state: 'discharging',
         on_battery: true,
         time_to_empty: 7800,
-        time_to_full: Number.NaN,
-        rate: Number.NaN,
+        time_to_full: null,
+        rate: null,
     };
     assert_eq(summary(charge), 'Battery 54% · 2 h 10 min left');
     assert_eq(summary({ ...charge, rate: 9 }), 'Battery 54% · 2 h 10 min left · 9.0 W');
@@ -102,7 +102,7 @@ test('the tooltip summary', () => {
         summary({ ...charge, state: 'unknown', on_battery: false }),
         'Battery 54% · plugged in',
     );
-    assert_eq(summary({ ...charge, time_to_empty: Number.NaN }), 'Battery 54% · on battery');
+    assert_eq(summary({ ...charge, time_to_empty: null }), 'Battery 54% · on battery');
 });
 
 test("a peripheral's tooltip escapes its model for markup", () => {

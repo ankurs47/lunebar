@@ -4,11 +4,12 @@
 // Disposing the owner ends the task with `return()`: nothing after the pending `yield` runs.
 import { AbortError } from './host.js';
 import { report } from './report.js';
-import { is_thenable } from './signal.js';
+import { is_thenable, PENDING } from './signal.js';
 
 /**
  * Calls `fn(...args)` under `owner`, as Lunebar calls every callback: a generator it returns runs
- * as a task of `owner`, and a throw or rejection is reported as `what`'s. Returns what `fn`
+ * as a task of `owner`, and a throw or rejection is reported as `what`'s. A pending read (before a
+ * task's first `yield`) ends the run quietly: what it read re-runs it. Returns what `fn`
  * returned, or a Promise of the task's result.
  *
  * @param {import('./owner.js').Owner} owner
@@ -22,10 +23,10 @@ export function call(owner, what, fn, ...args) {
         result = owner.run(() => fn(...args));
         if (is_generator(result)) result = run_task(result, owner);
     } catch (e) {
-        report(e, what);
+        if (e !== PENDING) report(e, what);
         return undefined;
     }
-    if (is_thenable(result)) result.then(undefined, (e) => report(e, what));
+    if (is_thenable(result)) result.then(undefined, (e) => e !== PENDING && report(e, what));
     return result;
 }
 

@@ -42,11 +42,9 @@ fn changed_fields(before: &Value, after: &Value) -> Option<Value> {
     Some(Value::Object(std::iter::once(id).chain(changed).collect()))
 }
 
-/// Equal, with NaN equal to itself at any depth: a window's `column` is NaN outside a scrolling
-/// layout, and a temperature is NaN without a sensor.
+/// Equal at any depth, with a whole float equal to the same integer.
 pub fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Float(x), Value::Float(y)) => x == y || (x.is_nan() && y.is_nan()),
         // JS sends whole numbers as integers: 50 from a slider is the level 50.0.
         (Value::Int(i), Value::Float(f)) | (Value::Float(f), Value::Int(i)) => *i as f64 == *f,
         (Value::Array(x), Value::Array(y)) => {
@@ -64,7 +62,7 @@ mod tests {
     use super::*;
 
     fn item(id: &str, name: &str) -> Value {
-        Value::object([("id", id.into()), ("name", name.into()), ("n", Value::Float(f64::NAN))])
+        Value::object([("id", id.into()), ("name", name.into()), ("n", Value::Float(0.5))])
     }
 
     fn ids(values: &[&str]) -> Value {
@@ -99,10 +97,10 @@ mod tests {
     }
 
     #[test]
-    fn nan_is_the_same_at_any_depth() {
+    fn values_compare_at_any_depth() {
         let nested = |v: f64| Value::object([("a", Value::Array(vec![Value::Float(v)]))]);
-        assert!(same(&nested(f64::NAN), &nested(f64::NAN)));
-        assert!(!same(&nested(f64::NAN), &nested(1.0)));
+        assert!(same(&nested(1.0), &nested(1.0)));
+        assert!(!same(&nested(0.5), &nested(1.0)));
         assert!(!same(&Value::Array(vec![]), &Value::Array(vec![Value::Null])));
         assert!(same(&Value::Int(50), &Value::Float(50.0)));
         assert!(!same(&Value::Int(50), &Value::Float(50.5)));

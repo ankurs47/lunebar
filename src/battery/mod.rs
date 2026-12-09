@@ -19,14 +19,14 @@ pub struct Device {
     pub present: bool,
     /// Its model, if it says.
     pub name: Option<String>,
-    pub percent: f64,
+    pub percent: Option<f64>,
     /// `"charging"`, `"discharging"`, `"full"`, `"not_charging"`, `"empty"` or `"unknown"`.
     pub state: &'static str,
-    /// Seconds; `NaN` when UPower doesn't know.
-    pub time_to_empty: f64,
-    pub time_to_full: f64,
-    /// Watts; `NaN` when unknown.
-    pub rate: f64,
+    /// Seconds; `None` when UPower doesn't know.
+    pub time_to_empty: Option<f64>,
+    pub time_to_full: Option<f64>,
+    /// Watts; `None` when unknown.
+    pub rate: Option<f64>,
     pub icon: Option<String>,
 }
 
@@ -37,11 +37,11 @@ impl Default for Device {
             kind: "unknown",
             present: false,
             name: None,
-            percent: f64::NAN,
+            percent: None,
             state: "unknown",
-            time_to_empty: f64::NAN,
-            time_to_full: f64::NAN,
-            rate: f64::NAN,
+            time_to_empty: None,
+            time_to_full: None,
+            rate: None,
             icon: None,
         }
     }

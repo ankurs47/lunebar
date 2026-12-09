@@ -138,7 +138,7 @@ test('setting a signal in a derive is an error', () => {
         t.set(s.get());
         return 'set';
     });
-    assert_eq(sets.get(), null, 'the set threw, so no result');
+    assert_eq(sets.get(), undefined, 'the set threw, so no result');
     assert_eq(t.peek(), 0);
 });
 

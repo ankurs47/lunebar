@@ -111,7 +111,7 @@ mod tests {
         Snapshot {
             default_sink: Some("speakers".into()),
             sinks: vec![port],
-            recordings: vec![Stream { id: 3, volume: 20.0, ..Stream::default() }],
+            recordings: vec![Stream { id: 3, volume: Some(20.0), ..Stream::default() }],
             ..Snapshot::default()
         }
     }

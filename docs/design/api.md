@@ -33,6 +33,9 @@ system. This page writes `bar.x` for the export `x`.
 - **Named exports, no default export.** `import * as bar from 'lunebar'` gives the whole API.
 - **`w.*` returns blueprints**, built per mount. JSX and tagged templates were rejected.
 - **Fine-grained signals** (alien-signals underneath): nothing is rebuilt or diffed.
+- **"No value" has one representation per meaning:** not known yet is *pending*, a state of the
+  signal; doesn't apply, or unset (a secret, a missing file), is `null`. `NaN` is never a value
+  (#209).
 - **Code that waits more than once is a generator** (#90).
 - Durations are seconds: a number or a string with a unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
 - **A command is a plain array** wherever work is expected: `on_*` handlers spawn it, `bar.poll`
@@ -110,15 +113,16 @@ const counter = ({ output }) => {
 
 | API | What it does |
 | --- | --- |
-| `bar.state(init)` | Writable signal |
+| `bar.state(init)` | Writable signal; without `init`, pending until set |
 | `s.get()` / `s.peek()` | Value, subscribing / not subscribing the running computation |
+| `s.pending` | Signal of whether `s` is [pending](#pending); never pending itself |
 | `s.set(v)`, `s.update(fn)` | Set now; dependents update in the next flush |
 | `s.map(fn)` | `bar.derive(() => fn(s.get()))` |
 | `bar.derive(fn)` | Read-only, cached while subscribed, lazy: an unread derive keeps nothing running |
 | `bar.effect(fn)` | Runs now and on change; may wait; returns a stop function |
 | `bar.on_cleanup(fn)` | Runs when the current owner is disposed or the effect re-runs |
 | `bar.source(start, { init, linger })` | `start(set)` runs under its own owner while subscribed, stopped `linger` s (default 0) after |
-| `await s.ready()` | A fresh value: at once if running, else starts the feed (5 s timeout) |
+| `await s.ready()` | A fresh value: at once if running, else starts the feed; a pending signal's first value (5 s timeout) |
 | `bar.family(make, { linger })` | One shared signal per key, dropped when unread |
 | `bar.history(signal, n)` | Signal of the last `n` values |
 | `s.choose(a, b)` | `a` while a boolean signal is true, else `b` |
@@ -143,6 +147,40 @@ Rules:
   `w.each` keys rows, so a replaced list builds only new keys.
 - **Errors:** a throwing computation is logged with `file:line` (and shown in `w.errors` for a
   programming error); a prop keeps its last value.
+
+### Pending
+
+A signal is **pending** while it has no value yet: a `bar.state()`, `bar.poll`, `bar.source` or
+`bar.follow` made without `init`, until its first set; a service field until the service's first
+snapshot; a derive whose latest computation read a pending signal, including `.map` and
+`bar.fields`. A cell (all but derives) stops being pending at its first set and never returns to
+it: a refresh, a failure or a stopped feed keeps the last value. A derive is pending again
+whenever its latest computation reads a pending signal, and then holds no value. A derive whose
+first computation throws has no value either, so it is pending too.
+
+| Read | While pending |
+| --- | --- |
+| `s.get()` inside a computation (a derive, a prop or child binding, an effect before its first `yield`) | Waits: the computation ends quietly and re-runs when `s` gets a value |
+| `s.get()` anywhere else (handlers, timers, an effect after a `yield`) | `undefined` |
+| `s.peek()` | `undefined` |
+| `s.pending.get()` | `true` |
+
+What waits, and what it shows meanwhile:
+
+- **A derive** ends pending, quietly: no log, the rest of its function not run, so `.map(fn)`
+  never calls `fn` without a value.
+- **A prop or child binding** applies the prop's empty value: `''` for text, no icon or tooltip, no
+  class from `class: { name: signal }`; a prop with no empty value (a number, a boolean) keeps what
+  it shows.
+- **`w.show` and `w.match`** show neither branch nor fallback: the fallback means false, not
+  unknown. **`w.each`** has no rows.
+- **An effect** ends that run quietly; it re-runs when the value arrives.
+
+The wait works by a read throwing an internal value that these catch; a `try { … } catch {}`
+around a read swallows it, so don't catch everything around reads. `init` gives a value to show
+meanwhile instead: a signal with `init` is never pending. For "Loading…":
+`w.show(report.pending, 'Loading…')`. A poll whose first run fails stays pending and sets
+`.error`. A poll's first run is at once when it starts; `align` shifts only later runs.
 
 ### Ownership
 
@@ -294,9 +332,10 @@ const devices = bar.dbus.system.objects('org.bluez', '/', {
 
 `await bar.secret(name)` reads the keyring (`{ application: 'lunebar', name }`), then the config
 folder's `secrets/<name>`, without its last line break; a file group or others can access is
-refused. A name is one path component. Never logged, and never in an error. The keyring lookup
-waits up to 2 minutes, for an unlock prompt; a keyring that fails or isn't running falls through
-to the file. `lunebar secret set <name>` stores one from stdin, `clear` removes it; items stored
+refused. It resolves `null` when neither has it. A name is one path component. Never logged, and
+never in an error. The keyring lookup waits up to 2 minutes, for an unlock prompt; a keyring that
+fails or isn't running falls through to the file, and with no file it rejects (the secret may be
+in the keyring). `lunebar secret set <name>` stores one from stdin, `clear` removes it; items stored
 with `secret-tool store application lunebar name <name>` work too. `lunebar --test` and
 `lunebar check` read only files.
 

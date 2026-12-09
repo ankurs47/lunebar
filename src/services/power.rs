@@ -105,14 +105,14 @@ mod tests {
 
     fn faked() -> (Rc<PowerService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
+        let service = PowerService::new(fake.clone());
+        service.backed.feeds().set_linger(std::time::Duration::ZERO);
         fake.set(Snapshot {
             logind: true,
             profile: Some("balanced".into()),
             profiles: vec!["power-saver".into(), "balanced".into()],
             degraded: None,
         });
-        let service = PowerService::new(fake.clone());
-        service.backed.feeds().set_linger(std::time::Duration::ZERO);
         (service, fake)
     }
 

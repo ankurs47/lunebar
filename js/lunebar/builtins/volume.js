@@ -124,13 +124,13 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
 /**
  * The level one scroll step from `level`: up and right raise. Null while the level is unknown.
  *
- * @param {number} level
+ * @param {number | null | undefined} level
  * @param {string} dir
  * @param {number} step
  * @param {number} max
  */
 export function stepped(level, dir, step, max) {
-    if (!Number.isFinite(level)) return null;
+    if (level == null) return null;
     const raised = scroll_sign(dir) > 0;
     // Back onto the step grid, so 47 goes to 50 and 45.
     const next = raised

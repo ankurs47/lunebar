@@ -56,18 +56,11 @@ test('levels are exclusive; the most severe reached wins', () => {
     assert_eq(seen, [[], ['warning'], ['warning'], ['critical'], ['critical']]);
 });
 
-test('an unknown value reaches no level, above or below', () => {
+test('a value that does not apply reaches no level, above or below', () => {
     const v = state(/** @type {number | null} */ (null));
     const above = levels(v, { warning: 70, critical: 90 });
     const below = levels(v, { warning: 20, critical: 10 }, { below: true });
-    const seen = [null, Number.NaN].map((x) => {
-        v.set(x);
-        return [lit(above), lit(below)];
-    });
-    assert_eq(seen, [
-        [[], []],
-        [[], []],
-    ]);
+    assert_eq([lit(above), lit(below)], [[], []]);
 });
 
 test('levels below: a low value is the severe one', () => {
@@ -97,17 +90,17 @@ test('a choose nothing reads is freed', async () => {
     );
 });
 
-test('format: percent, duration, bytes, celsius; unknown is a dash', () => {
-    assert_eq([format.percent(39.6), format.percent(Number.NaN)], ['40%', '—']);
+test('format: percent, duration, bytes, celsius; null is empty', () => {
+    assert_eq([format.percent(39.6), format.percent(null), format.percent(0)], ['40%', '', '0%']);
     assert_eq(
         [format.duration(7800), format.duration(2400), format.duration(3600), format.duration(5)],
         ['2 h 10 min', '40 min', '1 h', '1 min'],
     );
     assert_eq(
         [format.bytes(512), format.bytes(1536), format.bytes(12 * 2 ** 30), format.bytes(null)],
-        ['512 B', '1.5 KiB', '12 GiB', '—'],
+        ['512 B', '1.5 KiB', '12 GiB', ''],
     );
-    assert_eq([format.celsius(45.4), format.celsius(Number.NaN)], ['45°C', '—']);
+    assert_eq([format.celsius(45.4), format.celsius(null)], ['45°C', '']);
 });
 
 test('setter: the handler given, else a writable signal’s set, else a throw', () => {

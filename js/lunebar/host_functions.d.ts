@@ -65,7 +65,10 @@ export interface Inspected {
 /** A built-in service's shape and current values (service.js). */
 export interface ServiceState {
     table: import('./service.js').Table;
+    /** Neutral values until `ready`. */
     values: Record<string, unknown>;
+    /** Whether the service published a snapshot; until then its fields are pending. */
+    ready: boolean;
 }
 
 /** An app's desktop entry. */
@@ -221,7 +224,7 @@ export interface Functions {
 export interface Requests {
     pick: { args: [program: string, json: string]; result: JsonText };
     read_file: { args: [path: string, pick: string | null]; result: string | null };
-    secret: { args: [name: string]; result: string };
+    secret: { args: [name: string]; result: string | null };
     http: { args: [request: HttpRequest]; result: HttpAnswer };
     /** `args` as JSON text of a list; the values it answered. */
     dbus_call: {

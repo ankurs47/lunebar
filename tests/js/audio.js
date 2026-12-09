@@ -133,7 +133,7 @@ test('scroll steps land on the step grid, within the maximum', () => {
     assert_eq([stepped(47, 'up', 5, 100), stepped(47, 'down', 5, 100)], [50, 45]);
     assert_eq([stepped(50, 'up', 5, 100), stepped(50, 'left', 5, 100)], [55, 45]);
     assert_eq([stepped(98, 'up', 5, 100), stepped(2, 'down', 5, 100)], [100, 0]);
-    assert_eq([stepped(100, 'up', 5, 150), stepped(Number.NaN, 'up', 5, 100)], [105, null]);
+    assert_eq([stepped(100, 'up', 5, 150), stepped(null, 'up', 5, 100)], [105, null]);
 });
 
 await run();

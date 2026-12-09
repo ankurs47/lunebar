@@ -1,6 +1,7 @@
 // NetworkManager's objects as the snapshot: a `Model` holds each object's properties as gio cached
 // them, by D-Bus path, and the functions here read it. Pure, so the D-Bus side only fills the
 // model, and `wanted` says which objects it should follow next.
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use gtk::glib::{self, variant::ObjectPath};
@@ -120,14 +121,14 @@ fn link(m: &Model, id: &str) -> Option<Link> {
     let strength = access_point
         .and_then(|ap| m.access_points.get(&ap))
         .and_then(|ap| ap.value::<u8>("Strength"))
-        .map_or(f64::NAN, f64::from);
+        .map(f64::from);
     let kind = kind(&active.value::<String>("Type").unwrap_or_default());
     Some(Link {
         id: id.to_owned(),
         kind,
         name: active.value("Id").unwrap_or_default(),
         device: device.and_then(|d| d.text("Interface")),
-        strength: if kind == "wifi" { strength } else { f64::NAN },
+        strength: strength.filter(|_| kind == "wifi"),
         addresses: ip4.map(addresses).unwrap_or_default(),
         gateway: ip4.and_then(|c| c.text("Gateway")),
         dns: ip4.map(nameservers).unwrap_or_default(),
@@ -168,7 +169,8 @@ fn networks(m: &Model) -> Vec<Network> {
     }
     let mut list: Vec<Network> = by_ssid.into_values().collect();
     list.sort_by(|a, b| {
-        b.active.cmp(&a.active).then(b.strength.total_cmp(&a.strength)).then(a.ssid.cmp(&b.ssid))
+        let by_strength = b.strength.partial_cmp(&a.strength).unwrap_or(Ordering::Equal);
+        b.active.cmp(&a.active).then(by_strength).then(a.ssid.cmp(&b.ssid))
     });
     list
 }
@@ -176,7 +178,7 @@ fn networks(m: &Model) -> Vec<Network> {
 fn network(ap: &Props, active: bool, known: &BTreeSet<&str>) -> Option<Network> {
     let ssid = ssid(&ap.value::<Vec<u8>>("Ssid")?)?;
     Some(Network {
-        strength: ap.value::<u8>("Strength").map_or(f64::NAN, f64::from),
+        strength: ap.value::<u8>("Strength").map(f64::from),
         security: security(
             ap.value("Flags").unwrap_or(0),
             ap.value("WpaFlags").unwrap_or(0),

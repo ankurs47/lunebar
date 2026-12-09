@@ -54,13 +54,16 @@ test('a meter shows a percent of max, with exclusive level classes', async () =>
     );
 });
 
-test('a meter of an unknown value shows a dash and reaches no level', () => {
-    const v = state(/** @type {number | null} */ (null));
-    const tree = mount(w.meter(null, v, { levels: { warning: 20, critical: 10 }, below: true }));
-    assert_eq(
-        [texts(tree()), has(tree(), 'warning'), has(tree(), 'critical')],
-        [['—'], false, false],
-    );
+test('a meter of a null or pending value shows no text and reaches no level', () => {
+    for (const v of [state(/** @type {number | null} */ (null)), state()]) {
+        const tree = mount(
+            w.meter(null, v, { levels: { warning: 20, critical: 10 }, below: true }),
+        );
+        assert_eq(
+            [texts(tree()), has(tree(), 'warning'), has(tree(), 'critical')],
+            [[], false, false],
+        );
+    }
 });
 
 test('format: false leaves a meter its icon and levels, without the text', () => {

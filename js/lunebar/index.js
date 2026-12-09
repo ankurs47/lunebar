@@ -5,7 +5,7 @@ import './console.js';
 import { argument, computation } from './arguments.js';
 import { host } from './host.js';
 import { info, resolve } from './paths.js';
-import { Derive, State } from './signal.js';
+import { Derive, PENDING, State } from './signal.js';
 import { call_site } from './widgets/site.js';
 
 export { apps } from './apps.js';
@@ -63,14 +63,16 @@ export async function try_import(path) {
 }
 
 /**
- * A writable signal.
+ * A writable signal; without `init`, pending until its first set.
  *
  * @template T
- * @param {T} init
+ * @param {T} [init]
  * @returns {State<T>}
  */
 export function state(init) {
-    return new State(init);
+    return new State(
+        init === undefined ? /** @type {T} */ (/** @type {unknown} */ (PENDING)) : init,
+    );
 }
 
 /**

@@ -40,6 +40,11 @@ impl TrayService {
     pub fn use_backend(&self, backend: Rc<dyn Backend>) {
         self.backed.use_backend(backend);
     }
+
+    /// Publishes the backend's snapshot as it is: a fake's, given before the service was made.
+    pub fn republish(&self) {
+        self.backed.republish();
+    }
 }
 
 impl Service for TrayService {
@@ -172,6 +177,7 @@ mod tests {
 
     fn faked() -> (Rc<TrayService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
+        let service = TrayService::new(fake.clone());
         let item = |id: &str| Value::object([("id", id.into()), ("has_menu", true.into())]);
         let menu = Value::Array(vec![Value::object([
             ("id", 1i64.into()),
@@ -191,7 +197,7 @@ mod tests {
             ),
             ("menus", Value::object([("a/x", menu)])),
         ]));
-        (TrayService::new(fake.clone()), fake)
+        (service, fake)
     }
 
     #[test]

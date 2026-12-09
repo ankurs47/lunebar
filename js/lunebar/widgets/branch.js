@@ -49,7 +49,8 @@ export const match = define({
 
 /**
  * Fills `range` with the branch `choose` picks for `key_of(input)`, rebuilt only when that key
- * changes. The branch is built under the binding's run, so the next change disposes it.
+ * changes; empty while `input` is pending. The branch is built under the binding's run, so the
+ * next change disposes it.
  *
  * @param {import('./mount.js').Mount} mount
  * @param {import('./range.js').Range} range
@@ -76,5 +77,6 @@ function branch(mount, range, input, key_of, choose, what) {
             fill(range, as_children(made, `${what} branch`), mount.with_owner(owner));
         },
         what,
+        () => range.clear(),
     );
 }
