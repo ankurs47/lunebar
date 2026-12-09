@@ -28,6 +28,8 @@ export class AsyncDerive extends Source {
      * @type {State<number>}
      */
     updated = new State(/** @type {number} */ (/** @type {unknown} */ (PENDING)));
+    /** When the last run failed, in ms since the epoch, for `status:`'s tooltip; 0 before one. */
+    failed_at = 0;
     /** Bumped to ask for a run: the effect reads it. */
     asked = new State(0);
     /** Counts runs, so only the latest one's result lands. */
@@ -104,6 +106,7 @@ export class AsyncDerive extends Source {
     fail(e) {
         if (is_abort(e)) return;
         if (this.error.peek() === null) report(e, this.what);
+        this.failed_at = Date.now();
         this.error.set(e);
     }
 }

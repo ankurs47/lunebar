@@ -87,6 +87,8 @@ tooltip                                        (its own surface)
 | `clickable` | Widgets with click, scroll or dropdown | Always |
 | `open` | Anchor, tray item, taskbar icon | While its dropdown is open |
 | `error` | A widget whose callback threw | Until it next succeeds |
+| `pending`, `failed`, `stale` | A widget with `status:` | As its source stands ([widgets.md](widgets.md#status)) |
+| `status_line` | The line `status:` puts above a dropdown's content | Always |
 | `dropdown`, name, `class` | Popover | Always |
 
 **State vocabulary** for custom widgets too: `.active`, `.focused`, `.urgent`, `.empty`, `.muted`,

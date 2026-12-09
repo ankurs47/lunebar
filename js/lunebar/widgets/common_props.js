@@ -5,6 +5,7 @@
 import { boolean, callback, classes, handler, name, number, one_of, text } from '../checks.js';
 import { check_dropdown } from './dropdown.js';
 import { fixed, value } from './props.js';
+import { check_status } from './status.js';
 
 const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
 
@@ -27,4 +28,5 @@ export const COMMON_PROPS = {
     on_scroll: fixed(callback),
     on_hover: fixed(callback),
     dropdown: fixed(check_dropdown),
+    status: fixed(check_status),
 };

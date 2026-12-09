@@ -32,8 +32,6 @@ convention landed in #209: api.md ("Pending", "Secrets") and services.md ("Conve
 them; polls and async derives waiting on a pending read landed in #210 (api.md, "Pending"). Left
 for later steps:
 
-- **`status:`** gives `.pending` (no value yet, no error), `.failed` (no value, last run failed)
-  and `.stale` (a value, last run failed) (#211).
 - **A signal child hides** while pending, as L3; a prop with no empty value (a number, a boolean)
   takes its default rather than keeping what it shows; setting a field of a pending item through
   `fields()` is a no-op (#213).
@@ -103,9 +101,10 @@ part once all finish; an abort still aborts the whole call.
 - `format.time(when, strftime, { timezone })`: GLib strftime, localized; `when` is JS ms or a
   `'YYYY-MM-DD'` string read as that local date. QuickJS-ng has no `Intl` [N].
 - `format.duration(s, { style: 'clock' })`: `3:45`, `1:02:03` [N2].
-- `format.ago(ms, now)`: "3 h ago" [R6].
 
 ## 8. Widgets
+
+`status:` [B] and `format.ago` [R6] landed in #211: widgets.md ("Status") and api.md hold them.
 
 ### Children and props
 
@@ -115,44 +114,14 @@ part once all finish; an abort still aborts the whole call.
   from several signals is a `derive` child (`derive(() => `${a.get()} / ${b.get()}`)`); one syntax
   keeps one meaning.
 - **`class` takes a list** of strings, string signals and condition objects [R5].
-- **Tooltips are plain text;** `tooltip_markup` for markup [L2].
-- **`status: signal`** (common prop) [B], specified below.
+- **Tooltips are plain text;** `tooltip_markup` for markup [L2]. `status:`'s line is escaped
+  until then (widgets/status.js).
 - **Commands may hold signals and functions,** read when run: `on_click: ['xdg-open', q.url]`
   [item 10].
 - **Handlers get the widget last:** `on_click: (self) => self.dropdown.open()`, with
   `self.dropdown.open()` and `.close()`; replaces the internal `with_opener` [J1].
 - **Box spacing defaults from the theme** (`border-spacing` in `base.css`); `spacing` overrides
   [Q2].
-
-### `status:` [B]
-
-**Accepts** a signal with `.error` and `.pending`: a poll, an async derive, a source, `bar.follow`,
-or an action (where `.running` stands for pending). Anything else is an error at the call.
-
-**Classes** on the widget, exactly one at a time or none:
-
-| Class | When |
-| --- | --- |
-| `.pending` | No value yet and no error (an action: running) |
-| `.failed` | No value and the last run failed |
-| `.stale` | A value, and the last run failed |
-
-**Tooltip:** while `.failed` or `.stale`, a line is appended after the widget's own tooltip (or
-is the tooltip, without one): `Update failed <ago>: <reason>`, where `<ago>` is
-`format.ago(failed_at, now)` (re-rendered each minute while shown) and `<reason>` is the error's
-`reason` (P), else its `message`. An action's line has no `<ago>`: `Failed: <reason>`.
-
-**On a dropdown's content** (the widget passed as `dropdown`, or the root of what a dropdown
-function returns), `status:` also inserts, as the first children, a `w.label` with class
-`.status_line` and `.pending` ("Loading…") while pending, or with `.status_line` and `.failed` or
-`.stale` ("Update failed: <reason>") while either. Only on a container (`w.column`, `w.row`,
-`w.list`); elsewhere it gives classes and the tooltip only.
-
-**`w.list(items, row, { status })`** inserts the same lines above its rows, and its `empty` text
-shows only when `status` has a value and `items` is empty.
-
-**Tests:** each class at the right time and never two; the tooltip line and its reason; the
-dropdown's lines appear and go; `w.list`'s empty text doesn't show while pending.
 
 ### Inputs [M1, M2]
 
@@ -195,7 +164,7 @@ the styling contract.
 | `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle?), spinner while `busy`, trailing?), error label? | `.item`; `.busy` while busy; `.error` on the error label. Insensitive while `busy` unless `sensitive` is given. `error` takes an error (shows its `reason`) or text |
 | `w.level(value, { icon, name, muted, max, step })` | row: mute button(icon), column(name, `w.slider(value, { max })`), percent label | `.level`, `.muted` while muted. The mute button toggles a writable `muted`; the slider writes `value` (M1); `step` as M2; `max` default 100 |
 | `w.choices(value, options, { names, icons })` | row (homogeneous) of buttons, one per option | `.choices`; `.choice` per button, `.active` on the current; the option's value as a class. A click sets a writable `value`; `names` and `icons` are objects or functions of the option |
-| `w.list(items, row, { key, empty, status })` | status lines?, empty label?, `w.each(items, row, { key })` | `.list`; `.empty` on the placeholder; status lines as `status:` (above) |
+| `w.list(items, row, { key, empty, status })` | status lines?, empty label?, `w.each(items, row, { key })` | `.list`; `.empty` on the placeholder, shown only when `status` has a value and `items` is empty; status lines as `status:`'s on a dropdown (widgets.md, "Status") |
 
 Names: `title`, `caption`, `subtitle` are text; `icon` is an icon reference or a theme name;
 `trailing` is any child.

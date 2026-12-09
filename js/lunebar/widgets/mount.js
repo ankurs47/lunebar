@@ -176,7 +176,7 @@ function build_component(range, component, mount) {
  *
  * @param {unknown} result
  * @param {string} what for the log
- * @returns {unknown[]}
+ * @returns {import('./blueprint.js').Child[]}
  */
 export function as_children(result, what) {
     if (is_thenable(result)) {
