@@ -5,7 +5,7 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { activator } from 'lunebar:/lunebar/widgets/actions.js';
 import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { flip } from 'lunebar:/lunebar/widgets/toggle.js';
-import { sleep, state, w } from 'lunebar';
+import { exec, sleep, state, w } from 'lunebar';
 import { assert_eq, run, test, thrown, wait } from './harness.js';
 
 test('a toggle sets a writable signal to its opposite', () => {
@@ -40,6 +40,17 @@ test('an action runs a function or a command, then closes its dropdown', () => {
     activate({ label: 'Nothing', run: ['true'] });
     assert_eq([ran, closed], [1, 2]);
     owner.dispose();
+});
+
+test("a command's signals and functions are read when it runs", async () => {
+    const path = `/tmp/lunebar-command-${Math.random().toString(36).slice(2)}`;
+    const word = state('old');
+    const activate = activator(new Mount({ owner: new Owner(current_owner()) }));
+    word.set('new');
+    activate({ label: 'Write', run: ['sh', '-c', 'echo "$1" > "$0"', () => path, word] });
+    await wait(300);
+    assert_eq((await exec(['cat', path])).stdout, 'new');
+    await exec(['rm', path]);
 });
 
 test('an action that waits outlives the dropdown it was clicked in', async () => {

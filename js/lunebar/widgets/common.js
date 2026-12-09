@@ -2,9 +2,10 @@
 // widget; their descriptors are in common_props.js.
 
 import { mismatch } from '../arguments.js';
-import { classes, is_command } from '../checks.js';
-import { is_plain_object } from '../config.js';
-import { is_writable } from '../signal.js';
+import { classes, is_live_command } from '../checks.js';
+import { a, is_plain_object } from '../config.js';
+import { report } from '../report.js';
+import { is_writable, peek_of } from '../signal.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { Anchor } from './anchor.js';
@@ -182,7 +183,7 @@ function self_of(anchor) {
  */
 export function handler_of(bp, key, mount, self) {
     const given = bp.props[key];
-    if (is_command(given)) return () => run_command(given, mount);
+    if (is_live_command(given)) return () => run_command(given, mount);
     const fn = /** @type {Function} checked by the prop */ (given);
     const what = `w.${bp.primitive.type} ${key}`;
     const last = self ? [self] : [];
@@ -223,14 +224,19 @@ export function needs_input(key, handler) {
 }
 
 /**
- * A command handler: spawns `cmd`, then closes the dropdown the widget is in, as a click on a
- * menu item does.
+ * A command handler: spawns `cmd` with its signals and functions read now, then closes the
+ * dropdown the widget is in, as a click on a menu item does. A part that isn't text then is
+ * reported, and nothing runs.
  *
- * @param {string[]} cmd
+ * @param {unknown[]} cmd checked by `is_live_command`
  * @param {import('./mount.js').Mount} mount
  */
 export function run_command(cmd, mount) {
-    spawn(cmd);
+    const argv = cmd.map((p) => (typeof p === 'function' ? p() : peek_of(p)));
+    const bad = argv.findIndex((a) => typeof a !== 'string' && typeof a !== 'number');
+    if (bad >= 0) {
+        report(new Error(`a command's item ${bad} is ${a(argv[bad])}, not text`), 'a command');
+    } else spawn(argv.map(String));
     mount.dropdown?.close();
 }
 
