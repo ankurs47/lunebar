@@ -110,6 +110,20 @@ import { wrap } from './service.js';
  * @property {Signal} devices of `Battery[]`: laptop batteries first, then by kind; listed while
  *   UPower runs, laptop battery or not
  *
+ * @typedef {object} BrightnessDisplay a live item of `svc.brightness.displays`
+ * @property {string} id `'backlight:<name>'` or `'ddc:<bus>'`
+ * @property {Signal} name `'Built-in display'`, or the monitor's model
+ * @property {Signal} kind `'backlight'` or `'ddc'`
+ * @property {Writable} level 0–100; `null` until a monitor's first read
+ * @property {Signal} output the connector it shows on, or `null`
+ *
+ * @typedef {object} BrightnessService
+ * @property {Signal} available there is a display to set
+ * @property {Writable} level the first display's: the backlight, else the first monitor
+ * @property {Signal} displays of `BrightnessDisplay[]`: backlights first, then monitors by bus
+ * @property {(intent: 'live') => void} hold reads DDC/CI monitors every 2 s rather than 30 s
+ *   until the current owner goes
+ *
  * @typedef {object} PowerService
  * @property {Signal} available logind runs
  * @property {Writable} profile `'power-saver'`, `'balanced'`, `'performance'`; `null` without
@@ -198,10 +212,11 @@ import { wrap } from './service.js';
  * @property {Signal} items of `TrayItem[]`, in order of registration
  *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
- *   power: PowerService, network: NetworkService, tray: TrayService }} Services
+ *   brightness: BrightnessService, power: PowerService, network: NetworkService,
+ *   tray: TrayService }} Services
  */
 
-const NAMES = ['compositor', 'audio', 'battery', 'power', 'network', 'tray'];
+const NAMES = ['compositor', 'audio', 'battery', 'brightness', 'power', 'network', 'tray'];
 
 /** @type {Map<string, Record<string, any>>} */
 const wrapped = new Map();

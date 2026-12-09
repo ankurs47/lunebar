@@ -64,6 +64,9 @@ pub struct Table {
     /// async"), through `Service::call_async`.
     pub async_methods: &'static [&'static str],
     pub async_item_methods: &'static [ItemMethod],
+    /// Intents no read implies, each a feed with no fields that runs while JS holds it
+    /// (`svc.brightness.hold('live')`, services.md, "Lifecycle").
+    pub holds: &'static [&'static str],
 }
 
 impl Table {
@@ -76,11 +79,12 @@ impl Table {
         item_writes: &[],
         async_methods: &[],
         async_item_methods: &[],
+        holds: &[],
     };
 
     /// The table as the JS wrapper reads it: `{ fields: [{ name, kind, list, feed, writable }],
     /// methods, item_methods: [{ list, name, method }], item_writes: [{ list, name }],
-    /// async_methods, async_item_methods }`.
+    /// async_methods, async_item_methods, holds }`.
     pub fn to_value(&self) -> Value {
         let names = |list: &[&str]| Value::Array(list.iter().map(|&m| m.into()).collect());
         let item_methods = |list: &[ItemMethod]| {
@@ -102,6 +106,7 @@ impl Table {
             ("item_writes", Value::Array(self.item_writes.iter().map(item_write).collect())),
             ("async_methods", names(self.async_methods)),
             ("async_item_methods", item_methods(self.async_item_methods)),
+            ("holds", names(self.holds)),
         ])
     }
 
@@ -109,10 +114,11 @@ impl Table {
         self.fields.iter().find(|f| f.name == name)
     }
 
-    /// The feeds the fields name, each once, in table order.
+    /// The feeds the fields name, each once, in table order, then the holds.
     pub fn feeds(&self) -> Vec<&'static str> {
         let mut feeds = Vec::new();
-        for feed in self.fields.iter().filter_map(|f| f.feed) {
+        let named = self.fields.iter().filter_map(|f| f.feed);
+        for feed in named.chain(self.holds.iter().copied()) {
             if !feeds.contains(&feed) {
                 feeds.push(feed);
             }
@@ -152,12 +158,14 @@ mod tests {
         item_writes: &[ItemField { list: "items", name: "level" }],
         async_methods: &["scan"],
         async_item_methods: &[ItemMethod { list: "items", name: "join", method: "join_item" }],
+        holds: &["live"],
         ..Table::NONE
     };
 
     #[test]
-    fn feeds_are_listed_once_in_order() {
-        assert_eq!(TABLE.feeds(), ["a", "b"]);
+    fn feeds_are_listed_once_in_order_then_holds() {
+        assert_eq!(TABLE.feeds(), ["a", "b", "live"]);
+        assert_eq!(*TABLE.to_value().get("holds"), Value::Array(vec!["live".into()]));
     }
 
     #[test]

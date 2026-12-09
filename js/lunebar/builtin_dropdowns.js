@@ -4,6 +4,7 @@
 // Each checks its options, as any public call does. Not a built-in itself, but the API's own
 // wrapping of them, so it sits beside index.js; it's imported last, with them.
 import { check_options } from './arguments.js';
+import { brightness_list } from './builtins/brightness.js';
 import { mixer } from './builtins/mixer.js';
 import { network_connection } from './builtins/network_connection.js';
 import { network_details } from './builtins/network_details.js';
@@ -11,7 +12,7 @@ import { peripherals_list } from './builtins/peripherals.js';
 import { profile_choices } from './builtins/power_profile.js';
 import { vpn_profiles } from './builtins/vpn_profiles.js';
 import { wifi_networks } from './builtins/wifi_networks.js';
-import { any, boolean, command, number } from './checks.js';
+import { any, boolean, command, list_of, number } from './checks.js';
 
 /**
  * `make`, as `bar.dropdowns.<name>(options)`: its options checked first.
@@ -31,6 +32,9 @@ function checked(name, make, checks) {
 }
 
 export const dropdowns = Object.freeze({
+    brightness: checked('brightness', brightness_list, {
+        presets: list_of(number, 'a list of levels'),
+    }),
     mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
     network: checked('network', network_details, {
         editor: (v) => (v === null ? null : command(v)),

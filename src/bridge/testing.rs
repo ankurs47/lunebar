@@ -12,6 +12,7 @@ use gtk4_layer_shell::{Edge, LayerShell};
 use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
+use crate::brightness::fake::{Fake as BrightnessFake, snapshot_of as brightness_snapshot};
 use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
@@ -161,9 +162,32 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
     });
     register_network_fake(host, weak);
+    register_brightness_fake(host, weak);
     let tray = Rc::new(TrayFake::default());
     add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
     host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
+}
+
+// brightness_requests(): `[id, level]` pairs, `['ddc', 0 or 1]` for the option.
+fn register_brightness_fake(host: &Host, weak: &Weak<Bridge>) {
+    let brightness = Rc::new(BrightnessFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_brightness",
+        &brightness,
+        |f, v| f.set(brightness_snapshot(v)),
+        |b, f| b.options.services.brightness().use_backend(f),
+    );
+    let requests = brightness.clone();
+    host.add("brightness_requests", move |_| {
+        let pair = |(id, level): (String, u32)| Value::Array(vec![id.into(), level.into()]);
+        Ok(Value::Array(requests.take_requests().into_iter().map(pair).collect()))
+    });
+    host.add("brightness_following", move |_| {
+        let f = brightness.following();
+        Ok(Value::object([("levels", f.levels.into()), ("live", f.live.into())]))
+    });
 }
 
 fn register_network_fake(host: &Host, weak: &Weak<Bridge>) {

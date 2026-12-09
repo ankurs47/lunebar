@@ -207,6 +207,9 @@ export interface Functions {
     audio_following(): { devices: boolean; streams: boolean };
     fake_battery(snapshot: unknown): void;
     battery_following(): boolean;
+    fake_brightness(snapshot: unknown): void;
+    brightness_requests(): [string, number][];
+    brightness_following(): { levels: boolean; live: boolean };
     fake_power(snapshot: unknown): void;
     power_requests(): string[];
     fake_network(snapshot: unknown): void;

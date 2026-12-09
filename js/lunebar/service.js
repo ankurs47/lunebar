@@ -18,7 +18,7 @@ import { Cell, Derive, PENDING, value_of } from './signal.js';
  * @typedef {{ list: string, name: string }} ItemWriteSpec
  * @typedef {{ fields: FieldSpec[], methods: string[], item_methods: ItemMethodSpec[],
  *   item_writes: ItemWriteSpec[], async_methods: string[],
- *   async_item_methods: ItemMethodSpec[] }} Table
+ *   async_item_methods: ItemMethodSpec[], holds: string[] }} Table
  * @typedef {{ writes: string[], methods: ItemMethodSpec[], async_methods: ItemMethodSpec[] }}
  *   ListSpecs what a list's items have: writable fields, and methods
  * @typedef {{ field: string, add: Record<string, unknown>[], update: Record<string, unknown>[],
@@ -272,7 +272,25 @@ function build(wrapper, values) {
     add_methods(service, by_name(table.async_methods), (method, args) =>
         wrapper.call_async(method, args),
     );
+    if (table.holds.length > 0) service.hold = holder(wrapper.name, table.holds);
     return service;
+}
+
+/**
+ * `hold(intent)` (services.md, "Lifecycle"): runs the intent's feed until the current owner goes.
+ *
+ * @param {string} name
+ * @param {string[]} holds
+ */
+function holder(name, holds) {
+    return (/** @type {unknown} */ intent) => {
+        if (typeof intent !== 'string' || !holds.includes(intent)) {
+            const offered = holds.map((h) => `'${h}'`).join(', ');
+            throw new TypeError(`svc.${name}.hold: one of ${offered}`);
+        }
+        const lease = host.service_acquire(name, intent);
+        current_owner().on_cleanup(() => host.free(lease));
+    };
 }
 
 /**

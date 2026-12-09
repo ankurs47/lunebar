@@ -29,6 +29,7 @@ const TABLE = {
     item_writes: [],
     async_methods: [],
     async_item_methods: [],
+    holds: [],
 };
 
 const NEUTRAL = { version: '1', level: null, name: null, items: [], current: null };
