@@ -7,9 +7,8 @@ import { boolean, number } from '../checks.js';
 import { percent as format_percent } from '../format.js';
 import { peek_of } from '../signal.js';
 import { row } from '../widgets/box.js';
-import { scroll_sign } from '../widgets/common.js';
 import { dropdown } from '../widgets/dropdown.js';
-import { meter } from '../widgets/meter.js';
+import { meter, stepped } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
 import { max_of, mixer } from './mixer.js';
@@ -119,22 +118,4 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent) 
             if (next !== null) level.set(next);
         },
     });
-}
-
-/**
- * The level one scroll step from `level`: up and right raise. Null while the level is unknown.
- *
- * @param {number | null | undefined} level
- * @param {string} dir
- * @param {number} step
- * @param {number} max
- */
-export function stepped(level, dir, step, max) {
-    if (level == null) return null;
-    const raised = scroll_sign(dir) > 0;
-    // Back onto the step grid, so 47 goes to 50 and 45.
-    const next = raised
-        ? Math.floor(level / step + 1e-9) * step + step
-        : Math.ceil(level / step - 1e-9) * step - step;
-    return Math.min(Math.max(next, 0), Math.max(max, 0));
 }

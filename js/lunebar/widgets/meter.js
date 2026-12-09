@@ -6,9 +6,10 @@ import { builtin } from '../builtins/builtin.js';
 import { any, boolean, number, one_of, record_of, text } from '../checks.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
-import { as_signal, Derive } from '../signal.js';
+import { as_signal, Derive, is_writable } from '../signal.js';
 import { history } from '../source.js';
 import { row } from './box.js';
+import { scroll_sign } from './common.js';
 import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
@@ -34,7 +35,10 @@ const levels_check = record_of(
 const graph_check = (v) =>
     Number.isInteger(v) && /** @type {number} */ (v) > 1 ? null : 'a number of values above 1';
 
-/** `w.meter(icon, value, { label, levels, below, max, format, graph, progress })`. */
+/** @type {import('./props.js').Check} */
+const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
+
+/** `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress })`. */
 export const meter = builtin({
     type: 'meter',
     content: ['icon', 'value'],
@@ -45,12 +49,17 @@ export const meter = builtin({
         levels: fixed(levels_check),
         below: fixed(boolean),
         max: fixed(number),
+        step: fixed(step_check),
         format: fixed(format_check),
         graph: fixed(graph_check),
         progress: fixed(boolean),
     },
+    check: (props) =>
+        'step' in props && !is_writable(props.value)
+            ? "'step' scrolls the value: give a writable signal"
+            : null,
     render(options) {
-        const { icon, label, max = 100, graph, progress } = options;
+        const { icon, label, max = 100, step, graph, progress } = options;
         const v = as_signal(options.value);
         // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
         const percent = new Derive(() => {
@@ -70,12 +79,44 @@ export const meter = builtin({
         const classes = options.levels
             ? level_classes(percent, options.levels, { below: options.below })
             : {};
-        return {
-            child: row(parts, { class: classes }),
-            props: { tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' ') },
-        };
+        /** @type {Record<string, unknown>} */
+        const props = { tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' ') };
+        if (step) props.on_scroll = scroll_by(options.value, step, max);
+        return { child: row(parts, { class: classes }), props };
     },
 });
+
+/**
+ * A scroll handler stepping `value` within `0..max`.
+ *
+ * @param {{ peek: () => number | null | undefined, set: (v: number) => unknown }} value
+ * @param {number} step
+ * @param {number} max
+ */
+export function scroll_by(value, step, max) {
+    return (/** @type {string} */ dir) => {
+        const next = stepped(value.peek(), dir, step, max);
+        if (next !== null) value.set(next);
+    };
+}
+
+/**
+ * The level one scroll step from `level`: up and right raise. Null while the level is unknown.
+ *
+ * @param {number | null | undefined} level
+ * @param {string} dir
+ * @param {number} step
+ * @param {number} max
+ */
+export function stepped(level, dir, step, max) {
+    if (level == null) return null;
+    const raised = scroll_sign(dir) > 0;
+    // Back onto the step grid, so 47 goes to 50 and 45.
+    const next = raised
+        ? Math.floor(level / step + 1e-9) * step + step
+        : Math.ceil(level / step - 1e-9) * step - step;
+    return Math.min(Math.max(next, 0), Math.max(max, 0));
+}
 
 /**
  * The level bar's marks: `levels` in the value's units. A bar's bands lie above each mark, so

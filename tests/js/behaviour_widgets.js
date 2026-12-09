@@ -2,9 +2,10 @@
 // classes it sets. Needs a display, so it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { scroll_by } from 'lunebar:/lunebar/widgets/meter.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown } from './harness.js';
 
 needs_display();
 
@@ -51,6 +52,22 @@ test('a meter shows a percent of max, with exclusive level classes', async () =>
     assert_eq(
         [texts(tree()), has(tree(), 'warning'), has(tree(), 'critical')],
         [['95%'], false, true],
+    );
+});
+
+test('a meter with step scrolls its writable value within 0..max', () => {
+    const level = state(/** @type {number | null} */ (47));
+    const scroll = scroll_by(level, 5, 60);
+    scroll('up');
+    assert_eq(level.peek(), 50, 'back onto the step grid');
+    for (const _ of [1, 2, 3]) scroll('up');
+    assert_eq(level.peek(), 60, 'stops at max');
+    level.set(null);
+    scroll('down');
+    assert_eq(level.peek(), null, 'nothing to step');
+    assert_eq(
+        thrown(() => w.meter(null, () => 5, { step: 5 })).message,
+        "w.meter: 'step' scrolls the value: give a writable signal",
     );
 });
 
