@@ -1,7 +1,8 @@
 // The common props every widget primitive takes (widgets.md), applied by one function to any
 // widget; their descriptors are in common_props.js.
 
-import { is_command } from '../checks.js';
+import { mismatch } from '../arguments.js';
+import { classes, is_command } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { is_writable } from '../signal.js';
 import { spawn } from '../streams.js';
@@ -10,6 +11,7 @@ import { Anchor } from './anchor.js';
 import { bind, bind_prop, bind_props } from './bind.js';
 import { as_spec } from './dropdown.js';
 import { class_list } from './props.js';
+import { report_at } from './site.js';
 import { set_span } from './span.js';
 import { apply_status } from './status.js';
 
@@ -68,8 +70,12 @@ function apply_names(widget, bp, mount) {
     const { props } = bp;
     if (typeof props.name === 'string') widget.add_class(props.name);
     if (typeof props.id === 'string') widget.set('name', props.id);
-    if (is_plain_object(props.class)) toggle_classes(widget, bp, mount);
-    else replace_classes(widget, bp, mount);
+    // `['card', q.trend, { problem }]`: each part on its own.
+    const parts = Array.isArray(props.class) ? props.class : [props.class];
+    for (const part of parts) {
+        if (is_plain_object(part)) toggle_classes(widget, bp, mount, part);
+        else replace_classes(widget, bp, mount, part);
+    }
 }
 
 /**
@@ -79,10 +85,11 @@ function apply_names(widget, bp, mount) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {Record<string, unknown>} conditions
  */
-function toggle_classes(widget, bp, mount) {
+function toggle_classes(widget, bp, mount, conditions) {
     const what = `w.${bp.primitive.type} 'class'`;
-    for (const [c, on] of Object.entries(/** @type {object} */ (bp.props.class))) {
+    for (const [c, on] of Object.entries(conditions)) {
         const apply = (/** @type {unknown} */ v) =>
             v ? widget.add_class(c) : widget.remove_class(c);
         bind(mount.owner, on, apply, `${what} '${c}'`, () => widget.remove_class(c));
@@ -96,15 +103,23 @@ function toggle_classes(widget, bp, mount) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {unknown} given
  */
-function replace_classes(widget, bp, mount) {
+function replace_classes(widget, bp, mount, given) {
+    const what = `w.${bp.primitive.type} 'class'`;
     /** @type {string[]} */
     let added = [];
-    bind_prop(bp, 'class', mount, (v) => {
+    const apply = (/** @type {unknown} */ v) => {
+        const expected = classes(v);
+        if (expected) {
+            report_at(bp.site, `w.${bp.primitive.type}: ${mismatch("'class'", expected, v)}`, what);
+            return;
+        }
         widget.remove_class(...added);
         added = class_list(v).filter((c) => !widget.has_class(c));
         widget.add_class(...added);
-    });
+    };
+    bind(mount.owner, given, apply, what, () => apply(null));
 }
 
 /**

@@ -44,13 +44,16 @@ export function is_dynamic(v) {
 }
 
 /**
- * `'a b'`, `{ a: true, b: false }` or null, as a list of class names.
+ * `'a b'`, `{ a: true, b: false }`, null or a list of them, as a list of class names.
  *
- * @param {string | Record<string, unknown> | null | undefined} v
+ * @param {unknown} v checked by `classes`
  * @returns {string[]}
  */
 export function class_list(v) {
     if (v == null) return [];
+    if (Array.isArray(v)) return v.flatMap(class_list);
     if (is_plain_object(v)) return Object.keys(v).filter((c) => v[c]);
-    return v.split(/\s+/).filter((c) => c !== '');
+    return String(v)
+        .split(/\s+/)
+        .filter((c) => c !== '');
 }

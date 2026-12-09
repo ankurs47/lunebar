@@ -4,7 +4,7 @@
 import { IconRef } from '../icons/icon.js';
 import { Owner } from '../owner.js';
 import { report } from '../report.js';
-import { is_thenable } from '../signal.js';
+import { is_thenable, Signal } from '../signal.js';
 import { call } from '../task.js';
 import { Blueprint, flat_children } from './blueprint.js';
 import { icon } from './icon.js';
@@ -70,6 +70,7 @@ export class Mount {
  */
 export function build(child, mount) {
     if (child instanceof IconRef) return build(icon(child), mount);
+    if (child instanceof Signal) return build(signal_label(child), mount);
     if (!(child instanceof Blueprint) && typeof child !== 'function') {
         return build(label(child), mount);
     }
@@ -77,6 +78,23 @@ export function build(child, mount) {
         return mount.owner.run(() => child.primitive.build(child, mount));
     }
     return box_of([child], mount, 'vertical');
+}
+
+/**
+ * A signal child's label, hidden while it's pending, `null`, `false` or `''`, as a static `null`
+ * is skipped; `0` shows.
+ *
+ * @param {Signal} signal
+ */
+function signal_label(signal) {
+    const empty = (/** @type {unknown} */ v) => v == null || v === false || v === '';
+    return label(
+        () => {
+            const v = signal.get();
+            return v === false ? null : v;
+        },
+        { visible: () => !signal.pending.get() && !empty(signal.get()) },
+    );
 }
 
 /**

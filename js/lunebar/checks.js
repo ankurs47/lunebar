@@ -110,11 +110,24 @@ export const name = (v) =>
         ? null
         : 'a name of letters, digits, _ and -';
 
+/**
+ * Classes, `'a b'` or `{ a: on }`, or a list of them; with `part`, a list may also hold what
+ * `part` passes (a widget's signals and functions).
+ *
+ * @param {(v: unknown) => boolean} [part]
+ * @returns {Check}
+ */
+export function classes_of(part = () => false) {
+    const one = (/** @type {unknown} */ v) =>
+        v == null || typeof v === 'string' || is_plain_object(v);
+    return (v) =>
+        one(v) || (Array.isArray(v) && v.every((p) => one(p) || part(p)))
+            ? null
+            : "class names ('a b'), an object of conditions by class, or a list of them";
+}
+
 /** @type {Check} */
-export const classes = (v) =>
-    v == null || typeof v === 'string' || is_plain_object(v)
-        ? null
-        : "class names ('a b') or an object of conditions by class";
+export const classes = classes_of();
 
 /**
  * @param {...string} choices

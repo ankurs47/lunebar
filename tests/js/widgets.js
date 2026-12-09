@@ -62,6 +62,32 @@ test('children: strings, numbers and signals become labels', async () => {
     assert_eq(texts(row), ['x', '2', '5']);
 });
 
+test("a signal child hides while pending, null, false or ''; 0 shows", async () => {
+    const s = state();
+    const row = mount(w.row([s]));
+    const shown = () => tree(row).children[0].visible;
+    /** @type {unknown[]} */
+    const seen = [shown()];
+    for (const v of [null, false, '', 0, 'x']) {
+        s.set(v);
+        await settle();
+        seen.push(shown());
+    }
+    assert_eq(seen, [false, false, false, false, true, true]);
+    assert_eq(texts(row), ['x']);
+});
+
+test('class takes a list of strings, signals, functions and conditions', async () => {
+    const trend = state('up');
+    const problem = state(false);
+    const label = mount(w.label('x', { class: ['card', trend, () => 'live', { problem }] }));
+    assert_eq(tree(label).classes.sort(), ['card', 'live', 'up']);
+    trend.set('down');
+    problem.set(true);
+    await settle();
+    assert_eq(tree(label).classes.sort(), ['card', 'down', 'live', 'problem']);
+});
+
 test('class, name and id: reactive classes replace the ones they added', async () => {
     const c = state('warning');
     const label = mount(w.label('x', { name: 'cpu', id: 'main', class: c }));

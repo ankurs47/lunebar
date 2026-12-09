@@ -2,9 +2,9 @@
 // leaf module: primitives spread these into their own props at load, so it imports nothing that
 // leads back to them.
 
-import { boolean, callback, classes, handler, name, number, one_of, text } from '../checks.js';
+import { boolean, callback, classes_of, handler, name, number, one_of, text } from '../checks.js';
 import { check_dropdown } from './dropdown.js';
-import { fixed, value } from './props.js';
+import { fixed, is_dynamic, value } from './props.js';
 import { check_status } from './status.js';
 
 const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
@@ -12,7 +12,8 @@ const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
 /** The props every primitive takes, by name. */
 export const COMMON_PROPS = {
     name: fixed(name),
-    class: value(classes),
+    // A list may hold string signals and functions: `['card', q.trend, { problem }]`.
+    class: value(classes_of(is_dynamic)),
     id: fixed(name),
     visible: value(boolean),
     tooltip: value(text),
