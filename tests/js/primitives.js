@@ -285,6 +285,41 @@ test('each: a plain item keeps its methods callable', async () => {
     assert_eq([first.name.get(), called], ['A', ['a', 'a2']], "the current item's method");
 });
 
+test('each: numbers and plain objects without an id are kept by index', async () => {
+    const loads = state([12, 40, 12]);
+    let built = 0;
+    const counted = (/** @type {any} */ row) => {
+        built++;
+        return row;
+    };
+    const col = mount(w.column([w.each(loads, (/** @type {any} */ load) => counted(load))]));
+    const texts = () => host.inspect(col.id).children.map((c) => c.text);
+    assert_eq([texts(), built], [['12', '40', '12'], 3], 'equal readings are no clash');
+    loads.set([5, 6, 7, 8]);
+    await settle();
+    assert_eq([texts(), built], [['5', '6', '7', '8'], 4], 'rows reused in place');
+    const days = state([{ day: 'Mon' }, { day: 'Tue' }]);
+    built = 0;
+    const list = mount(w.column([w.each(days, (/** @type {any} */ d) => counted(d.day))]));
+    days.set([{ day: 'Wed' }, { day: 'Thu' }]);
+    await settle();
+    assert_eq([host.inspect(list.id).children.map((c) => c.text), built], [['Wed', 'Thu'], 2]);
+});
+
+test('each: a key function gets the item and its index', async () => {
+    /** @type {unknown[][]} */
+    const seen = [];
+    const key = (/** @type {string} */ item, /** @type {number} */ i) => {
+        seen.push([item, i]);
+        return i;
+    };
+    mount(w.column([w.each(['a', 'b'], (/** @type {string} */ s) => s, { key })]));
+    assert_eq(seen, [
+        ['a', 0],
+        ['b', 1],
+    ]);
+});
+
 test('calendar: shows its date, on_select only for the user, marks in the shown month', async () => {
     const date = state('2026-03-14');
     /** @type {string[]} */

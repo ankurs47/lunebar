@@ -1,8 +1,8 @@
 // `w.each` (widgets.md): one row per list item, matched by key, so a replaced list builds only rows
 // whose key is new, drops those whose key is gone and moves the rest. A plain object item reaches
 // its row as its fields (`n.title`, a signal updated when the item under its key changes), with
-// the item's signal second; a live item (a service's GObject, whose fields are already signals)
-// and a string or number are passed as they are.
+// the item's signal second; a number as its signal; a live item (a service's GObject, whose fields
+// are already signals) and a string as they are.
 
 import { callback } from '../checks.js';
 import { is_plain_object } from '../config.js';
@@ -65,8 +65,8 @@ class Rows {
     update(items) {
         /** @type {Map<unknown, Row>} */
         const next = new Map();
-        for (const item of items) {
-            const key = this.key_of(item);
+        for (const [index, item] of items.entries()) {
+            const key = this.key_of(item, index);
             if (next.has(key)) {
                 report_at(this.bp.site, `w.each: two items have the key ${String(key)}`, 'w.each');
                 continue;
@@ -96,30 +96,37 @@ class Rows {
      */
     make(item) {
         const owner = new Owner(this.owner);
-        const signal = is_plain_object(item) ? owner.run(() => new State(item)) : null;
+        // Kept by index, a number's row is reused for the next value at its place.
+        const plain = is_plain_object(item);
+        const signal = plain || typeof item === 'number' ? owner.run(() => new State(item)) : null;
         const range = new Range(this.range.host);
         const row = /** @type {Function} */ (this.bp.props.row);
-        const args = signal ? [fields(signal), signal] : [item];
+        const args = !signal ? [item] : plain ? [fields(signal), signal] : [signal];
         const result = call(owner, 'w.each row', row, ...args);
         fill(range, as_children(result, 'w.each row'), this.mount.with_owner(owner));
         return { owner, range, item: signal };
     }
 
     /**
-     * The item's key: its `key` field (`id` by default) or what the `key` function returns. A
-     * string or number is its own key.
+     * The item's key: what the `key` function returns, or its `key` field (`id` by default). A
+     * string is its own key; a number, or a plain object without an `id`, is keyed by its index,
+     * so a reused row updates in place.
      *
      * @param {unknown} item
+     * @param {number} index
      */
-    key_of(item) {
-        const key = /** @type {string | ((item: unknown) => unknown)} */ (
-            this.bp.props.key ?? 'id'
-        );
-        if (typeof key === 'function') return key(item);
+    key_of(item, index) {
+        const key =
+            /** @type {string | ((item: unknown, index: number) => unknown) | undefined} */ (
+                this.bp.props.key
+            );
+        if (typeof key === 'function') return key(item, index);
+        if (typeof item === 'number') return Symbol.for(`w.each index ${index}`);
         if (item === null || typeof item !== 'object') return item;
-        const k = /** @type {Record<string, unknown>} */ (item)[key];
+        const k = /** @type {Record<string, unknown>} */ (item)[key ?? 'id'];
         if (k !== undefined) return k;
-        this.warn_missing_key(key);
+        if (key === undefined && is_plain_object(item)) return Symbol.for(`w.each index ${index}`);
+        this.warn_missing_key(key ?? 'id');
         return item;
     }
 
