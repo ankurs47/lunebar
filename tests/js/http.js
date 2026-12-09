@@ -1,7 +1,7 @@
 // bar.http (api.md, "Network") against the local test server.
 import { callback_count, host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
-import { effect, http, poll } from 'lunebar';
+import { effect, HttpError, http, poll } from 'lunebar';
 import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness.js';
 
 const base = host.http_server();
@@ -42,10 +42,8 @@ test('json is sent as JSON with its content type', async () => {
 
 test('a status outside 2xx rejects with HttpError, unless check is false', async () => {
     host.http_route('/secret', { status: 403, body: 'no' });
-    const e = /** @type {any} an HttpError, checked by name */ (
-        await rejection(http.get(`${base}/secret?key=hidden`))
-    );
-    assert_eq(e.name, 'HttpError');
+    const e = await rejection(http.get(`${base}/secret?key=hidden`));
+    if (!(e instanceof HttpError)) throw new Error(`expected an HttpError, got ${e}`);
     assert_eq(e.status, 403);
     assert_eq(e.response.text, 'no');
     assert_eq(e.message.includes('hidden'), false, 'the query stays out of the message');

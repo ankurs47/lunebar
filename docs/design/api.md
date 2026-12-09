@@ -18,6 +18,8 @@ system. This page writes `bar.x` for the export `x`.
   durations and URLs are checked when the call is made, and the message starts with the call's
   name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
   user's line instead of surfacing later inside Lunebar (#195).
+- **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
+  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
   handles or wire types.
 - **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.
@@ -184,7 +186,7 @@ and verb shorthands (`get`, `post`, `put`, `patch`, `delete`). Response `{ statu
 headers, text, json, picked }`: header names in lower case, `json` parses `text` lazily, `picked`
 is `pick`'s result on a 2xx body (which then leaves `text` empty). `query` values are encoded;
 arrays repeat the key, `null` is left out. `json` is sent with `Content-Type: application/json`.
-A non-2xx status rejects with `HttpError` (`e.status`, `e.response`; the message leaves out the
+A non-2xx status rejects with `bar.HttpError` (`e.status`, `e.response`; the message leaves out the
 query) unless `check: false`. Timeout 10 s; ends with its owner.
 
 One libsoup session serves the process; its cache (`$XDG_CACHE_HOME/lunebar/http`, 4 MB) makes
@@ -210,7 +212,7 @@ first) and again, with new ids, after each reconnect.
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects (`e.name` `'ExecError'`, `e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects with `bar.ExecError` (`e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
 | `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |

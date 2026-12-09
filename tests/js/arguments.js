@@ -1,9 +1,10 @@
 // What public calls do with bad arguments (api.md, "Conventions"): they throw at the caller's
 // line, with the call's name first.
 
+import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { location } from 'lunebar:/lunebar/report.js';
 import * as bar from 'lunebar';
-import { assert_eq, run, test, thrown } from './harness.js';
+import { assert_eq, rejection, run, test, thrown } from './harness.js';
 
 const HERE = location(new Error()).file;
 
@@ -159,6 +160,17 @@ test('a bad function, signal or command throws at the caller', () => {
 test('a derive that returns a Promise keeps its last value', () => {
     const d = bar.derive(() => /** @type {any} */ (Promise.resolve(1)));
     assert_eq(d.get(), null);
+});
+
+test('failures are instances of the exported error classes', async () => {
+    const exec_error = await rejection(bar.exec(['false']));
+    assert_eq(exec_error instanceof bar.ExecError, true);
+    const owner = new Owner(current_owner());
+    const pending = owner.run(() => bar.sleep(10));
+    owner.dispose();
+    assert_eq((await rejection(pending)) instanceof bar.AbortError, true);
+    const pick_error = await rejection(bar.exec(['echo', '{}'], { pick: '.[' }));
+    assert_eq(pick_error instanceof bar.PickError, true);
 });
 
 test('options left undefined count as not given', () => {
