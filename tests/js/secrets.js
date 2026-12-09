@@ -6,10 +6,8 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { secret } from 'lunebar';
 import { assert_eq, rejection, run, settle, test, thrown } from './harness.js';
 
-test('a missing secret rejects, naming where it looked', async () => {
-    const e = await rejection(secret('no_such_secret'));
-    assert_eq(e.message.includes('"no_such_secret"'), true, e.message);
-    assert_eq(e.message.includes('tests/js/secrets/no_such_secret'), true, e.message);
+test('a secret set nowhere resolves null', async () => {
+    assert_eq(await secret('no_such_secret'), null);
 });
 
 test('a name that is not one path component throws', () => {

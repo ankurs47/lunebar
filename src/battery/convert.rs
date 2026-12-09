@@ -1,5 +1,5 @@
 // UPower's device properties (org.freedesktop.UPower.Device) as a `Device`: its numbered types and
-// states named, and zero times and rates, which UPower uses for "unknown", as NaN.
+// states named, and zero times and rates, which UPower uses for "unknown", as `None`.
 use super::Device;
 use crate::dbus::Properties;
 
@@ -8,8 +8,7 @@ use crate::dbus::Properties;
 pub fn device(id: &str, p: impl Properties) -> Option<Device> {
     let kind = p.value::<u32>("Type")?;
     let state = state(p.value("State").unwrap_or(0));
-    let seconds =
-        |name: &str| p.value::<i64>(name).filter(|s| *s > 0).map_or(f64::NAN, |s| s as f64);
+    let seconds = |name: &str| p.value::<i64>(name).filter(|s| *s > 0).map(|s| s as f64);
     let rate = p.value::<f64>("EnergyRate").unwrap_or(0.0);
     // A battery charging or discharging at 0 W is one whose rate UPower doesn't know.
     let moving = matches!(state, "charging" | "discharging");
@@ -18,11 +17,11 @@ pub fn device(id: &str, p: impl Properties) -> Option<Device> {
         kind: kind_name(kind),
         present: p.value("IsPresent").unwrap_or(false),
         name: p.text("Model"),
-        percent: p.value("Percentage").unwrap_or(f64::NAN),
+        percent: p.value("Percentage"),
         state,
         time_to_empty: seconds("TimeToEmpty"),
         time_to_full: seconds("TimeToFull"),
-        rate: if rate == 0.0 && moving { f64::NAN } else { rate },
+        rate: Some(rate).filter(|r| *r != 0.0 || !moving),
         icon: p.text("IconName"),
     })
 }
@@ -100,16 +99,16 @@ mod tests {
     fn numbers_are_named_and_zeros_are_unknown() {
         let d = laptop(2, 9.5).expect("a device");
         assert_eq!((d.kind, d.state, d.present), ("battery", "discharging", true));
-        assert_eq!((d.percent, d.time_to_empty, d.rate), (54.0, 7800.0, 9.5));
-        assert!(d.time_to_full.is_nan());
+        assert_eq!((d.percent, d.time_to_empty, d.rate), (Some(54.0), Some(7800.0), Some(9.5)));
+        assert_eq!(d.time_to_full, None);
         assert_eq!(d.name, None, "an empty model is unknown");
         assert_eq!(d.icon.as_deref(), Some("battery-good-symbolic"));
     }
 
     #[test]
     fn a_zero_rate_is_unknown_only_while_charging_or_discharging() {
-        assert!(laptop(1, 0.0).expect("a device").rate.is_nan());
-        assert_eq!(laptop(4, 0.0).expect("a device").rate, 0.0, "full draws nothing");
+        assert_eq!(laptop(1, 0.0).expect("a device").rate, None);
+        assert_eq!(laptop(4, 0.0).expect("a device").rate, Some(0.0), "full draws nothing");
         assert_eq!(laptop(5, 0.0).expect("a device").state, "not_charging");
     }
 
@@ -119,6 +118,6 @@ mod tests {
         let p = props(&[("Type", 99u32.to_variant()), ("State", 42u32.to_variant())]);
         let d = device("/x", p).expect("a device");
         assert_eq!((d.kind, d.state), ("unknown", "unknown"));
-        assert!(d.percent.is_nan());
+        assert_eq!(d.percent, None);
     }
 }

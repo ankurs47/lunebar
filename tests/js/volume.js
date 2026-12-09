@@ -136,7 +136,7 @@ test('a custom source without short names shows the device name', () => {
         source: state(null),
         volume: state(30),
         muted: state(false),
-        mic_volume: state(Number.NaN),
+        mic_volume: state(null),
         mic_muted: state(false),
         streams: state([]),
     };

@@ -78,6 +78,8 @@ js_tests!(
     network_widgets,
     tray,
     tray_widgets,
+    pending,
+    pending_widgets,
     ipc,
     arguments,
     lost_owner

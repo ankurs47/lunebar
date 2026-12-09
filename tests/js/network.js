@@ -204,7 +204,7 @@ test('rates and reasons read well', () => {
         [format_rate(12), format_rate(1234), format_rate(345_678), format_rate(1_200_000)],
         ['12 B/s', '1.2 KB/s', '346 KB/s', '1.2 MB/s'],
     );
-    assert_eq(format_rate(Number.NaN), '—');
+    assert_eq(format_rate(null), '');
     assert_eq(reason(new Error('network: join: needs a password')), 'needs a password');
 });
 

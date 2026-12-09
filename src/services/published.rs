@@ -16,21 +16,37 @@ pub struct Published {
     current: RefCell<Vec<Value>>,
     subscribers: RefCell<Vec<(u64, Subscriber)>>,
     next_id: Cell<u64>,
+    /// Whether a snapshot was published: until then the values are neutral, and JS holds the
+    /// fields pending (api.md, "Pending").
+    ready: Cell<bool>,
 }
 
 impl Published {
-    /// `values` has one value per field of `table`, in order.
+    /// `values` has one value per field of `table`, in order: neutral ones, until the first
+    /// `publish`.
     pub fn new(table: &'static Table, values: Vec<Value>) -> Rc<Self> {
         Rc::new(Self {
             table,
             current: RefCell::new(values),
             subscribers: RefCell::default(),
             next_id: Cell::new(0),
+            ready: Cell::new(false),
         })
+    }
+
+    /// As `new`, with `values` already a snapshot.
+    pub fn ready(table: &'static Table, values: Vec<Value>) -> Rc<Self> {
+        let published = Self::new(table, values);
+        published.ready.set(true);
+        published
     }
 
     pub fn table(&self) -> &'static Table {
         self.table
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.ready.get()
     }
 
     /// Every field's current value, by name.
@@ -41,10 +57,13 @@ impl Published {
         )
     }
 
-    /// Takes `values` as current and sends each subscriber what changed.
+    /// Takes `values` as current and sends each subscriber what changed. The first is always
+    /// sent, empty if nothing changed, since it ends the fields' pending.
     pub fn publish(&self, values: Vec<Value>) {
+        let first = !self.ready.replace(true);
         let old = self.current.replace(values);
-        let Some(update) = update(self.table, &old, &self.current.borrow()) else { return };
+        let changed = update(self.table, &old, &self.current.borrow());
+        let Some(update) = changed.or_else(|| first.then(empty_update)) else { return };
         // Called outside the borrow: a subscriber's runtime may unsubscribe while it handles one.
         let subscribers: Vec<Subscriber> =
             self.subscribers.borrow().iter().map(|(_, s)| s.clone()).collect();
@@ -106,6 +125,10 @@ fn update(table: &Table, old: &[Value], new: &[Value]) -> Option<Value> {
     Some(Value::object([("lists", Value::Array(lists)), ("values", Value::object(values))]))
 }
 
+fn empty_update() -> Value {
+    Value::object([("lists", Value::Array(Vec::new())), ("values", Value::Object(Vec::new()))])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,7 +159,7 @@ mod tests {
 
     #[test]
     fn a_snapshot_is_one_update_with_only_what_changed() {
-        let published = Published::new(&TABLE, values("a", 1, &["1"], Value::Null));
+        let published = Published::ready(&TABLE, values("a", 1, &["1"], Value::Null));
         let (_subscription, log) = recorded(&published);
         published.publish(values("b", 1, &["1"], Value::Null));
         assert!(log.borrow().is_empty(), "constants and equal values send nothing");
@@ -153,8 +176,22 @@ mod tests {
     }
 
     #[test]
-    fn dropping_the_subscription_unsubscribes() {
+    fn the_first_snapshot_is_sent_even_when_nothing_changed() {
         let published = Published::new(&TABLE, values("a", 1, &[], Value::Null));
+        let (_subscription, log) = recorded(&published);
+        assert!(!published.is_ready());
+        published.publish(values("a", 1, &[], Value::Null));
+        published.publish(values("a", 1, &[], Value::Null));
+        assert!(published.is_ready());
+        let log = log.borrow();
+        assert_eq!(log.len(), 1, "only the first");
+        assert_eq!(*log[0].get("lists"), Value::Array(Vec::new()));
+        assert_eq!(*log[0].get("values"), Value::Object(Vec::new()));
+    }
+
+    #[test]
+    fn dropping_the_subscription_unsubscribes() {
+        let published = Published::ready(&TABLE, values("a", 1, &[], Value::Null));
         let (subscription, log) = recorded(&published);
         assert_eq!(published.subscriber_count(), 1);
         drop(subscription);

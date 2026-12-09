@@ -112,7 +112,7 @@ fn the_state_and_the_links_primary_first_loopback_left_out() {
         (wifi.kind, wifi.name.as_str(), wifi.device.as_deref()),
         ("wifi", "Home", Some("wlp5s0"))
     );
-    assert_eq!(wifi.strength, 70.0, "the device's active access point's");
+    assert_eq!(wifi.strength, Some(70.0), "the device's active access point's");
     assert_eq!(wifi.addresses, ["192.168.1.20/24"]);
     assert_eq!(
         (wifi.gateway.as_deref(), wifi.dns.clone()),
@@ -121,7 +121,7 @@ fn the_state_and_the_links_primary_first_loopback_left_out() {
     assert_eq!(wifi.hw_address.as_deref(), Some("AA:BB"));
     let vpn = &s.links[1];
     assert_eq!((vpn.kind, vpn.device.clone()), ("vpn", None));
-    assert!(vpn.strength.is_nan() && vpn.addresses.is_empty());
+    assert!(vpn.strength.is_none() && vpn.addresses.is_empty());
 }
 
 #[test]
@@ -135,8 +135,8 @@ fn networks_are_one_per_ssid_active_first_hidden_left_out() {
     assert_eq!(
         shown,
         [
-            ("Home", 70.0, "wpa2", Some("5"), true, true),
-            ("Cafe", 90.0, "wep", Some("2.4"), false, false)
+            ("Home", Some(70.0), "wpa2", Some("5"), true, true),
+            ("Cafe", Some(90.0), "wep", Some("2.4"), false, false)
         ]
     );
 }
@@ -180,7 +180,7 @@ fn without_networkmanager_everything_is_neutral() {
     let s = snapshot(&Model { available: false, ..model() });
     assert_eq!((s.available, s.state, s.connectivity), (false, "disconnected", "unknown"));
     assert!(s.links.is_empty() && s.networks.is_empty() && s.connections.is_empty());
-    assert!(s.primary.is_none() && !s.has_wifi && !s.wifi_enabled && s.rx_rate.is_nan());
+    assert!(s.primary.is_none() && !s.has_wifi && !s.wifi_enabled && s.rx_rate.is_none());
 }
 
 #[test]

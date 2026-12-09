@@ -1,6 +1,7 @@
 // `svc` (services.md): the built-in services, each wrapped on first access and kept for the
 // runtime. Reading a name that isn't a service throws, with a suggestion. Later issues add the
-// rest (network, Bluetooth, ...).
+// rest (network, Bluetooth, ...). Every field is pending until the service's first snapshot; a
+// value that doesn't apply is `null`.
 import { did_you_mean, read_only } from './config.js';
 import { wrap } from './service.js';
 
@@ -27,7 +28,7 @@ import { wrap } from './service.js';
  * @property {Signal} urgent
  * @property {Signal} floating
  * @property {Signal} fullscreen
- * @property {Signal} column
+ * @property {Signal} column in a scrolling layout, else `null`
  * @property {() => void} focus
  * @property {() => void} close
  * @property {(workspace_id: string) => void} move_to
@@ -58,7 +59,7 @@ import { wrap } from './service.js';
  * @property {Signal} [short_name] the server's nickname for it, else `name`; a custom `source`
  *   may leave it out
  * @property {Signal} icon an icon name, or `null`
- * @property {Writable} volume percent; `NaN` when unknown
+ * @property {Writable} volume percent; `null` without channels
  * @property {Writable} muted
  * @property {Signal} default
  * @property {Signal} ports `{ id, name, available }[]`
@@ -100,12 +101,12 @@ import { wrap } from './service.js';
  *
  * @typedef {object} BatteryService
  * @property {Signal} available UPower's display device is a present laptop battery
- * @property {Signal} percent `NaN` without one
+ * @property {Signal} percent `null` without one
  * @property {Signal} state as a `Battery`'s; `null` without one
  * @property {Signal} on_battery running on the battery, AC unplugged
- * @property {Signal} time_to_empty seconds; `NaN` when unknown
- * @property {Signal} time_to_full seconds; `NaN` when unknown
- * @property {Signal} rate watts; `NaN` when unknown
+ * @property {Signal} time_to_empty seconds; `null` when UPower doesn't know
+ * @property {Signal} time_to_full seconds; `null` when UPower doesn't know
+ * @property {Signal} rate watts; `null` when UPower doesn't know
  * @property {Signal} devices of `Battery[]`: laptop batteries first, then by kind; listed while
  *   UPower runs, laptop battery or not
  *
@@ -121,7 +122,7 @@ import { wrap } from './service.js';
  * @property {Signal} kind `'wifi'`, `'ethernet'`, `'vpn'` or `'other'`
  * @property {Signal} name the profile's name (for Wi-Fi, usually the SSID)
  * @property {Signal} device its interface, or `null`
- * @property {Signal} strength Wi-Fi signal percent; `NaN` otherwise
+ * @property {Signal} strength Wi-Fi signal percent; `null` otherwise
  * @property {Signal} addresses CIDRs, `string[]`
  * @property {Signal} gateway or `null`
  * @property {Signal} dns `string[]`
@@ -158,8 +159,8 @@ import { wrap } from './service.js';
  * @property {Signal} networks of `WifiNetwork[]`, scanned while read: active first, then by
  *   strength
  * @property {Signal} connections of `NetworkProfile[]`, the saved profiles, by name
- * @property {Signal} rx_rate the primary link's bytes per second, counted while read; `NaN`
- *   until known
+ * @property {Signal} rx_rate the primary link's bytes per second, counted while read; `null`
+ *   until counted
  * @property {Signal} tx_rate
  * @property {() => Promise<void>} scan resolves when the results are in
  *

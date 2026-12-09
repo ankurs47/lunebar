@@ -200,7 +200,7 @@ impl UPower {
             display: self.display.borrow().as_ref().and_then(|p| device_of(DISPLAY, p)),
             devices: self.devices.borrow().iter().filter_map(|(id, p)| device_of(id, p)).collect(),
         };
-        // Published values are compared NaN-aware there, so an unchanged snapshot sends nothing.
+        // Published values are compared there, so an unchanged snapshot sends nothing.
         self.snapshot.replace(snapshot);
         self.notifier.notify();
     }

@@ -8,7 +8,7 @@ pub(super) fn values(s: &Snapshot, max_volume: f64) -> Vec<Value> {
         id.as_ref().and_then(|id| list.iter().find(|d| &d.id == id)).cloned()
     };
     let (sink, source) = (find(&s.sinks, &s.default_sink), find(&s.sources, &s.default_source));
-    let level = |d: &Option<Device>| d.as_ref().map_or(f64::NAN, |d| d.volume);
+    let level = |d: &Option<Device>| d.as_ref().and_then(|d| d.volume);
     let muted = |d: &Option<Device>| d.as_ref().is_some_and(|d| d.muted);
     let id = |d: &Option<Device>| Value::from(d.as_ref().map(|d| d.id.as_str()));
     let devices = |list: &[Device], default: &Option<Device>| {
@@ -76,7 +76,7 @@ mod tests {
         };
         let v = values(&s, 100.0);
         assert_eq!(v[3], Value::Null, "sink");
-        assert!(v[5].as_f64().is_some_and(f64::is_nan), "volume");
+        assert_eq!(v[5], Value::Null, "volume");
         let Value::Array(sinks) = &v[1] else { panic!("sinks") };
         assert_eq!(*sinks[0].get("default"), Value::from(false));
     }

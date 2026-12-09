@@ -5,7 +5,6 @@
 
 import { boolean, record_of, string } from '../checks.js';
 import { icon } from '../icons/icon.js';
-import { changing } from '../signal.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
 import { cycle } from '../widgets/cycle.js';
@@ -90,7 +89,6 @@ function held_back(degraded) {
  */
 export function profile_segments({ source } = {}) {
     const power = service_of(source, 'power');
-    const choose = changing(power.profile, (p) => power.profile.set(p));
     const segment = (/** @type {string} */ p) =>
         button(row([icon_widget(profile_icon(p)), label(profile_title(p))]), {
             class: { segment: true, [p]: true, active: () => power.profile.get() === p },
@@ -99,7 +97,8 @@ export function profile_segments({ source } = {}) {
                 const degraded = /** @type {string | null} */ (power.degraded.get());
                 return power.profile.get() === p && degraded ? held_back(degraded) : null;
             },
-            on_click: () => choose(p),
+            // The field ignores a set to the profile it has.
+            on_click: () => power.profile.set(p),
         });
     return row([each(power.profiles, segment, { key: (/** @type {string} */ p) => p })], {
         class: 'segments',

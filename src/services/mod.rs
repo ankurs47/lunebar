@@ -172,7 +172,9 @@ impl Services {
         match self.tray.get() {
             Some(tray) => tray.use_backend(backend),
             None => {
-                let _ = self.tray.set(TrayService::new(backend));
+                let tray = TrayService::new(backend);
+                tray.republish();
+                let _ = self.tray.set(tray);
             }
         }
     }

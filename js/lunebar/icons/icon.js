@@ -150,33 +150,33 @@ const helpers = Object.freeze({
     /**
      * The battery icon for `percent`, in steps of ten.
      *
-     * @param {number} percent
+     * @param {number | null} percent `null` without a battery
      * @param {{ charging?: boolean }} [opts]
      */
     battery(percent, opts = {}) {
         const { charging = false } = check_options('bar.icon.battery', { charging: boolean }, opts);
-        if (!Number.isFinite(percent)) return ref('battery_unknown');
+        if (percent == null) return ref('battery_unknown');
         if (!charging && percent < 5) return ref('battery_alert');
         const tens = Math.min(Math.max(Math.round(percent / 10), 1), 10) * 10;
         return ref(charging ? `battery_charging_${tens}` : `battery_${tens}`);
     },
     /**
-     * @param {number} level percent
+     * @param {number | null} level percent
      * @param {boolean} [muted]
      */
     volume(level, muted = false) {
-        if (muted || !(level > 0)) return ref('volume_muted');
+        if (muted || level == null || level <= 0) return ref('volume_muted');
         return ref(step(level, ['volume_low', 'volume_medium', 'volume_high']));
     },
     /**
      * The Wi-Fi signal for `strength`; with `lock`, the same bars with a lock drawn in (a VPN up).
      *
-     * @param {number} strength percent; `NaN` when there's no Wi-Fi
+     * @param {number | null} strength percent; `null` when there's no Wi-Fi
      * @param {{ lock?: boolean }} [opts]
      */
     wifi(strength, opts = {}) {
         const { lock = false } = check_options('bar.icon.wifi', { lock: boolean }, opts);
-        if (!Number.isFinite(strength)) return ref('wifi_off');
+        if (strength == null) return ref('wifi_off');
         const suffix = lock ? '_lock' : '';
         return ref(
             step(
@@ -185,9 +185,9 @@ const helpers = Object.freeze({
             ),
         );
     },
-    /** @param {number} level percent */
+    /** @param {number | null} level percent */
     brightness(level) {
-        if (!Number.isFinite(level)) return ref('brightness_medium');
+        if (level == null) return ref('brightness_medium');
         return ref(step(level, ['brightness_low', 'brightness_medium', 'brightness_high']));
     },
     /**

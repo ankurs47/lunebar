@@ -16,12 +16,12 @@ import { builtin } from './builtin.js';
  * @typedef {import('../svc.js').BatteryService} BatteryService
  *
  * @typedef {object} Charge the battery's current values, as `format` gets them
- * @property {number} percent
+ * @property {number | null} percent
  * @property {string | null} state
  * @property {boolean} on_battery
- * @property {number} time_to_empty
- * @property {number} time_to_full
- * @property {number} rate
+ * @property {number | null} time_to_empty
+ * @property {number | null} time_to_full
+ * @property {number | null} rate
  */
 
 /** `w.battery({ warning, critical, percent, format, source })`. */
@@ -79,7 +79,7 @@ function charge(b) {
  */
 export function summary(c) {
     if (c.state === 'full') return 'Battery full';
-    const rate = Number.isFinite(c.rate) && c.rate > 0 ? ` · ${c.rate.toFixed(1)} W` : '';
+    const rate = c.rate !== null && c.rate > 0 ? ` · ${c.rate.toFixed(1)} W` : '';
     return `Battery ${format_percent(c.percent)} · ${state_text(c)}${rate}`;
 }
 
@@ -91,7 +91,7 @@ export function summary(c) {
 function state_text(c) {
     switch (c.state) {
         case 'charging':
-            return Number.isFinite(c.time_to_full)
+            return c.time_to_full !== null
                 ? `full in ${format_duration(c.time_to_full)}`
                 : 'charging';
         case 'not_charging':
@@ -99,7 +99,7 @@ function state_text(c) {
         case 'empty':
             return 'empty';
         case 'discharging':
-            return Number.isFinite(c.time_to_empty)
+            return c.time_to_empty !== null
                 ? `${format_duration(c.time_to_empty)} left`
                 : 'on battery';
         default:

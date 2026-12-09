@@ -61,14 +61,14 @@ pub fn scaled(mut volumes: ChannelVolumes, percent: f64) -> ChannelVolumes {
     volumes
 }
 
-/// `NaN` for a stream with no volume of its own (no channels, or invalid ones).
-pub fn percent(volumes: &ChannelVolumes) -> f64 {
+/// `None` for a stream with no volume of its own (no channels, or invalid ones).
+pub fn percent(volumes: &ChannelVolumes) -> Option<f64> {
     if volumes.len() == 0 || !volumes.is_valid() {
-        return f64::NAN;
+        return None;
     }
     let raw = f64::from(volumes.max().0) / f64::from(Volume::NORMAL.0) * 100.0;
     // Two decimals: the server's steps are finer than anything shown.
-    (raw * 100.0).round() / 100.0
+    Some((raw * 100.0).round() / 100.0)
 }
 
 fn device(
@@ -170,16 +170,16 @@ mod tests {
 
     #[test]
     fn no_channels_is_an_unknown_level() {
-        assert!(percent(&ChannelVolumes::default()).is_nan());
+        assert_eq!(percent(&ChannelVolumes::default()), None);
     }
 
     #[test]
     fn a_level_is_the_loudest_channel_and_scaling_keeps_the_balance() {
         let normal = Volume::NORMAL.0;
         let v = stereo(normal / 2, normal);
-        assert_eq!(percent(&v), 100.0);
+        assert_eq!(percent(&v), Some(100.0));
         let half = scaled(v, 50.0);
-        assert_eq!(percent(&half), 50.0);
+        assert_eq!(percent(&half), Some(50.0));
         assert!(half.get()[0].0 < half.get()[1].0, "left stays quieter");
     }
 }

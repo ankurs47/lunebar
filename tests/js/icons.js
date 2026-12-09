@@ -106,18 +106,19 @@ test('level helpers pick the step', () => {
     assert_eq(name_of(icon.battery(100, { charging: true })), 'battery_charging_100');
     assert_eq(name_of(icon.battery(2)), 'battery_alert');
     assert_eq(name_of(icon.battery(2, { charging: true })), 'battery_charging_10');
-    assert_eq(name_of(icon.battery(Number.NaN)), 'battery_unknown');
+    assert_eq(name_of(icon.battery(null)), 'battery_unknown');
     assert_eq(name_of(icon.volume(0)), 'volume_muted');
     assert_eq(name_of(icon.volume(80, true)), 'volume_muted');
     assert_eq(name_of(icon.volume(20)), 'volume_low');
     assert_eq(name_of(icon.volume(150)), 'volume_high');
-    assert_eq(name_of(icon.wifi(Number.NaN)), 'wifi_off');
+    assert_eq(name_of(icon.wifi(null)), 'wifi_off');
     assert_eq(name_of(icon.wifi(0)), 'wifi_strength_0');
     assert_eq(name_of(icon.wifi(100)), 'wifi_strength_4');
     assert_eq(name_of(icon.wifi(100, { lock: true })), 'wifi_strength_4_lock');
-    assert_eq(name_of(icon.wifi(Number.NaN, { lock: true })), 'wifi_off', 'no signal, no lock');
+    assert_eq(name_of(icon.wifi(null, { lock: true })), 'wifi_off', 'no signal, no lock');
     assert_eq(name_of(icon.brightness(50)), 'brightness_medium');
-    assert_eq(name_of(icon.brightness(Number.NaN)), 'brightness_medium');
+    assert_eq(name_of(icon.brightness(null)), 'brightness_medium');
+    assert_eq(name_of(icon.volume(null)), 'volume_muted');
     // Every name a helper hands out is embedded.
     for (const n of [0, 5, 15, 33, 50, 67, 99, 100]) {
         for (const ref of [icon.battery(n), icon.battery(n, { charging: true }), icon.volume(n)]) {

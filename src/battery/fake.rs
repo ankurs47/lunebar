@@ -17,7 +17,7 @@ pub fn snapshot_of(v: &Value) -> Snapshot {
 }
 
 fn device_of(v: &Value) -> Device {
-    let number = |key| v.get(key).as_f64().unwrap_or(f64::NAN);
+    let number = |key| v.get(key).as_f64();
     Device {
         id: v.string("id").unwrap_or_default(),
         kind: v.known("kind", KINDS, "battery"),

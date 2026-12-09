@@ -11,7 +11,7 @@ import { argument, check_options, signal as signal_check } from './arguments.js'
 import { any, callback, duration } from './checks.js';
 import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
-import { Cell, untracked } from './signal.js';
+import { Cell, PENDING, untracked } from './signal.js';
 
 /** @typedef {import('./signal.js').Signal} Signal */
 import { call } from './task.js';
@@ -24,7 +24,7 @@ const READY_TIMEOUT_S = 5;
 /**
  * @template [T=any]
  * @typedef {object} SourceOptions
- * @property {T} [init] the value before the first `set`; `null` by default
+ * @property {T} [init] the value before the first `set`; without it, pending until then
  * @property {(set: (value: T) => void) => unknown} start runs under the source's own owner
  *   while anything subscribes; may be a generator
  * @property {number | string} [linger] how long it keeps running after the last subscriber goes
@@ -102,8 +102,8 @@ export class Source extends Cell {
 
     /** @param {SourceOptions<T>} opts */
     constructor({ init, start, linger = 0, on_stop }) {
-        // `null` until the first set when no `init` is given, as api.md says.
-        super(init ?? /** @type {T} */ (/** @type {unknown} */ (null)));
+        // Pending until the first set when no `init` is given, as api.md says.
+        super(init === undefined ? /** @type {T} */ (/** @type {unknown} */ (PENDING)) : init);
         this.start = start;
         this.linger = seconds(linger);
         this.on_stop = on_stop;

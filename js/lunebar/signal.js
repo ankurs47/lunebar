@@ -8,11 +8,41 @@
 import { argument, computation } from './arguments.js';
 import { open_batch } from './flush.js';
 import { report } from './report.js';
-import { computed, getActiveSub, setActiveSub, signal } from './vendor/alien-signals/index.mjs';
+import { within } from './time.js';
+import {
+    effect as alien_effect,
+    computed,
+    getActiveSub,
+    setActiveSub,
+    signal,
+} from './vendor/alien-signals/index.mjs';
 import { call_site, error_at } from './widgets/site.js';
 
 /** @type {object | null} the derive or effect running now, where setting signals is an error */
 let observer = null;
+
+// How long `ready()` waits for a pending signal's first value (api.md).
+const READY_TIMEOUT_S = 5;
+
+/**
+ * What a read of a pending signal throws inside a computation, and what a pending signal holds
+ * (api.md, "Pending"). Not an Error: the derive, binding, effect or task running catches it and
+ * waits, quietly.
+ */
+export const PENDING = Object.freeze({ pending: true });
+
+/**
+ * `value`, or a throw of PENDING inside a computation (undefined outside one) when it's PENDING.
+ *
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+function read(value) {
+    if (value !== PENDING) return value;
+    if (observer !== null) throw PENDING;
+    return /** @type {T} */ (/** @type {unknown} */ (undefined));
+}
 
 /**
  * A reactive value (api.md, "Reactivity"): `get()` reads it and subscribes the computation running
@@ -21,8 +51,10 @@ let observer = null;
  * @template [T=any]
  */
 export class Signal {
-    /** @type {T} set by each subclass's constructor */
-    value = /** @type {T} */ (/** @type {unknown} */ (null));
+    /** @type {T} set by each subclass's constructor; PENDING while pending */
+    value = /** @type {T} */ (/** @type {unknown} */ (PENDING));
+    /** @type {Derive<boolean> | null} */
+    #pending = null;
 
     /**
      * The current value; subscribes the running derive or effect.
@@ -30,16 +62,35 @@ export class Signal {
      * @returns {T}
      */
     get() {
-        return this.value;
+        return read(this.value);
     }
 
     /**
-     * The current value, without subscribing.
+     * The current value, without subscribing; undefined while pending.
      *
      * @returns {T}
      */
     peek() {
         return untracked(() => this.get());
+    }
+
+    /**
+     * A signal of whether this one is pending: a read of it would throw PENDING. Made on first
+     * access.
+     *
+     * @returns {Derive<boolean>}
+     */
+    get pending() {
+        this.#pending ??= new Derive(() => {
+            try {
+                this.get();
+                return false;
+            } catch (e) {
+                if (e === PENDING) return true;
+                throw e;
+            }
+        });
+        return this.#pending;
     }
 
     /**
@@ -67,12 +118,23 @@ export class Signal {
     }
 
     /**
-     * Resolves with a fresh value; plain signals always have one.
+     * Resolves with the value: at once unless pending, else at the first value, rejecting after
+     * READY_TIMEOUT_S.
      *
      * @returns {Promise<T>}
      */
     ready() {
-        return Promise.resolve(this.peek());
+        if (!this.pending.peek()) return Promise.resolve(this.peek());
+        let stop = () => {};
+        const set = new Promise((resolve) => {
+            stop = untracked(() =>
+                alien_effect(() => {
+                    if (!this.pending.get()) resolve(this.peek());
+                }),
+            );
+        });
+        const late = new Error(`no value within ${READY_TIMEOUT_S} s`);
+        return within(set, READY_TIMEOUT_S, late).finally(() => stop());
     }
 }
 
@@ -83,7 +145,7 @@ export class Signal {
  * @extends {Signal<T>}
  */
 export class Cell extends Signal {
-    /** @param {T} init */
+    /** @param {T} init PENDING for a cell pending until its first write */
     constructor(init) {
         super();
         this.value = init;
@@ -92,16 +154,19 @@ export class Cell extends Signal {
 
     /** @returns {T} */
     get() {
-        return this.cell();
+        return read(this.cell());
     }
 
     /** @returns {T} */
     peek() {
-        return this.value;
+        return this.value === PENDING
+            ? /** @type {T} */ (/** @type {unknown} */ (undefined))
+            : this.value;
     }
 
     /**
-     * Sets the value and marks what depends on it, unless it's `Object.is` the old one.
+     * Sets the value and marks what depends on it, unless it's `Object.is` the old one. A pending
+     * cell stops being pending.
      *
      * @param {T} value
      */
@@ -168,11 +233,11 @@ export class Derive extends Signal {
 
     /** @returns {T} */
     get() {
-        return getActiveSub() === undefined ? this.compute() : this.computed();
+        return read(getActiveSub() === undefined ? this.compute() : this.computed());
     }
 
-    // A throw keeps the last value. It must not reach alien-signals, whose flush would drop the
-    // effects still queued.
+    // A throw keeps the last value, and a pending read leaves the derive pending: neither may
+    // reach alien-signals, whose flush would drop the effects still queued.
     compute() {
         try {
             const value = as_observer(this, this.fn);
@@ -181,7 +246,8 @@ export class Derive extends Signal {
             /** @type {Signal<T>} */ (this).value = value;
             return value;
         } catch (e) {
-            report(e, 'a derive');
+            if (e === PENDING) /** @type {Signal<unknown>} */ (this).value = PENDING;
+            else report(e, 'a derive');
             return this.value;
         }
     }

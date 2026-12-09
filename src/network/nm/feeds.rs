@@ -70,13 +70,12 @@ fn count_rates(weak: &Weak<NetworkManager>) {
 }
 
 fn set_rates(nm: &NetworkManager, rates: Option<(f64, f64)>) {
-    let (rx, tx) = rates.unwrap_or((f64::NAN, f64::NAN));
     {
         let mut s = nm.snapshot.borrow_mut();
-        if rates.is_none() && s.rx_rate.is_nan() && s.tx_rate.is_nan() {
+        if rates.is_none() && s.rx_rate.is_none() && s.tx_rate.is_none() {
             return;
         }
-        (s.rx_rate, s.tx_rate) = (rx, tx);
+        (s.rx_rate, s.tx_rate) = (rates.map(|r| r.0), rates.map(|r| r.1));
     }
     nm.notifier.notify();
 }

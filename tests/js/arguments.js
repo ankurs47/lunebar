@@ -157,9 +157,10 @@ test('a bad function, signal or command throws at the caller', () => {
     }
 });
 
-test('a derive that returns a Promise keeps its last value', () => {
+test('a derive that returns a Promise keeps its last value, none at first', () => {
     const d = bar.derive(() => /** @type {any} */ (Promise.resolve(1)));
-    assert_eq(d.get(), null);
+    assert_eq(d.get(), undefined);
+    assert_eq(d.pending.get(), true);
 });
 
 test('failures are instances of the exported error classes', async () => {

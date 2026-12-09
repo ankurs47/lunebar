@@ -24,7 +24,7 @@ fn write_secret(dir: &Path, name: &str, text: &str, mode: u32) {
     fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
 }
 
-fn look_up(keyring: Option<FakeKeyring>, dir: &Path, name: &str) -> Result<String, String> {
+fn look_up(keyring: Option<FakeKeyring>, dir: &Path, name: &str) -> Result<Option<String>, String> {
     let (dir, name) = (dir.to_owned(), name.to_owned());
     on_main_context(move || {
         let keyring = keyring.map(|k| Rc::new(k) as Rc<dyn Keyring>);
@@ -37,7 +37,7 @@ fn the_keyring_comes_first() {
     let dir = temp_dir();
     write_secret(dir.path(), "token", "from-file", 0o600);
     let found = look_up(Some(FakeKeyring(Ok(Some("from-keyring")))), dir.path(), "token");
-    assert_eq!(found.unwrap(), "from-keyring");
+    assert_eq!(found.unwrap().as_deref(), Some("from-keyring"));
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn the_file_when_the_keyring_has_none_or_fails() {
     let dir = temp_dir();
     write_secret(dir.path(), "token", "from-file\n", 0o600);
     for keyring in [None, Some(FakeKeyring(Ok(None))), Some(FakeKeyring(Err("no service")))] {
-        assert_eq!(look_up(keyring, dir.path(), "token").unwrap(), "from-file");
+        assert_eq!(look_up(keyring, dir.path(), "token").unwrap().as_deref(), Some("from-file"));
     }
 }
 
@@ -59,10 +59,18 @@ fn a_file_others_can_read_is_refused_without_its_value() {
 }
 
 #[test]
-fn a_missing_secret_names_where_it_looked() {
+fn an_unset_secret_is_none() {
     let dir = temp_dir();
-    let error = look_up(None, dir.path(), "token").unwrap_err();
-    assert!(error.contains("\"token\"") && error.contains("secrets/token"), "{error}");
+    for keyring in [None, Some(FakeKeyring(Ok(None)))] {
+        assert_eq!(look_up(keyring, dir.path(), "token"), Ok(None));
+    }
+}
+
+#[test]
+fn a_failed_keyring_without_a_file_is_an_error() {
+    let dir = temp_dir();
+    let error = look_up(Some(FakeKeyring(Err("no service"))), dir.path(), "token").unwrap_err();
+    assert!(error.contains("no service"), "{error}");
 }
 
 #[test]

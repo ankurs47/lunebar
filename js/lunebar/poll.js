@@ -44,7 +44,7 @@ export class Poll extends Source {
      * @param {() => unknown} fn may be a generator or async
      * @param {{ init?: any, align?: boolean }} opts
      */
-    constructor(every, fn, { init = null, align = false }) {
+    constructor(every, fn, { init, align = false }) {
         super({ init, start: () => this.begin() });
         this.every = seconds(every);
         this.fn = fn;

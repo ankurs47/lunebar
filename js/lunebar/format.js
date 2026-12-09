@@ -1,10 +1,10 @@
 // `bar.format` (api.md, "Reactivity"): the text built-ins show for common values, so a custom
-// widget reads the same as a built-in. Each is a plain function of a number; an unknown value
-// (`NaN`, `null`) is `'—'`.
+// widget reads the same as a built-in. Each is a plain function of a number; `null` (a value that
+// doesn't apply) is `''`.
 
 import { scaled } from './units.js';
 
-const UNKNOWN = '—';
+const UNKNOWN = '';
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
 
 /**
@@ -53,5 +53,5 @@ export function celsius(degrees) {
  * @returns {v is number}
  */
 function known(v) {
-    return typeof v === 'number' && Number.isFinite(v);
+    return v !== null && v !== undefined;
 }

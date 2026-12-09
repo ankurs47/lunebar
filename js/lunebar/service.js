@@ -7,7 +7,7 @@
 import { Feed, FeedCell, WritableCell } from './feed.js';
 import { host, request, subscribe } from './host.js';
 import { current_owner, root } from './owner.js';
-import { Cell, Derive, value_of } from './signal.js';
+import { Cell, Derive, PENDING, value_of } from './signal.js';
 
 /**
  * @typedef {{ name: string, kind: 'constant' | 'value' | 'list' | 'item', list: string | null,
@@ -63,14 +63,30 @@ class Wrapper {
     feeds = new Map();
     /** @type {Map<string, ListSpecs>} */
     lists_specs = new Map();
+    /** @type {[Cell, unknown][]} the cells made pending, with their neutral values */
+    unsettled = [];
 
     /**
      * @param {string} name
      * @param {Table} table
+     * @param {boolean} ready whether the service published a snapshot yet
      */
-    constructor(name, table) {
+    constructor(name, table, ready) {
         this.name = name;
         this.table = table;
+        this.ready = ready;
+    }
+
+    /**
+     * Ends the pending of the fields the first snapshot didn't change: they take their neutral
+     * values.
+     */
+    settle() {
+        this.ready = true;
+        for (const [cell, neutral] of this.unsettled) {
+            if (cell.value === PENDING) cell.write(neutral);
+        }
+        this.unsettled = [];
     }
 
     /**
@@ -95,6 +111,7 @@ class Wrapper {
 
     /**
      * A field's signal: a plain cell without a feed, else one that reads it, writable if `write`.
+     * Pending until the first snapshot, if the service hasn't published one.
      *
      * @param {unknown} init
      * @param {string | null} feed
@@ -102,13 +119,26 @@ class Wrapper {
      * @returns {Cell}
      */
     signal(init, feed, write) {
-        if (feed === null && !write) return new Cell(init);
+        const value = this.ready ? init : PENDING;
+        const cell = this.cell(value, feed, write);
+        if (!this.ready) this.unsettled.push([cell, init]);
+        return cell;
+    }
+
+    /**
+     * @param {unknown} value
+     * @param {string | null} feed
+     * @param {((value: unknown) => void) | null} write
+     * @returns {Cell}
+     */
+    cell(value, feed, write) {
+        if (feed === null && !write) return new Cell(value);
         let f = feed === null ? null : this.feeds.get(feed);
         if (feed !== null && !f) {
             f = new Feed(this.name, feed);
             this.feeds.set(feed, f);
         }
-        return write ? new WritableCell(init, f ?? null, write) : new FeedCell(init, f ?? null);
+        return write ? new WritableCell(value, f ?? null, write) : new FeedCell(value, f ?? null);
     }
 
     /**
@@ -183,13 +213,18 @@ export function wrap(name) {
     /** @type {Wrapper | null} */
     let wrapper = null;
     // One update per snapshot, lists first: an item field may name an item it adds.
+    // Until the service's first snapshot, its fields are pending: that update ends it.
     const state = host.service_state(name);
     subscribe(root, 'service_open', [name], (_, u) => {
         if (!wrapper) return;
+        const first = !wrapper.ready;
+        // Items the snapshot adds have their values: they aren't pending.
+        wrapper.ready = true;
         for (const change of u.lists) wrapper.lists.get(change.field)?.apply(change);
         for (const [k, v] of Object.entries(u.values)) wrapper.cells.get(k)?.write(v);
+        if (first) wrapper.settle();
     });
-    wrapper = new Wrapper(name, state.table);
+    wrapper = new Wrapper(name, state.table, state.ready);
     return Object.freeze(build(wrapper, state.values));
 }
 

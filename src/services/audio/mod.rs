@@ -190,7 +190,7 @@ mod tests {
     use crate::testing::on_main_context;
 
     fn dev(id: &str, volume: f64) -> Device {
-        Device { id: id.into(), name: id.to_uppercase(), volume, ..Device::default() }
+        Device { id: id.into(), name: id.to_uppercase(), volume: Some(volume), ..Device::default() }
     }
 
     fn snapshot() -> Snapshot {
@@ -200,16 +200,16 @@ mod tests {
             default_source: Some("mic".into()),
             sinks: vec![dev("headphones", 30.0), dev("speakers", 40.0)],
             sources: vec![dev("mic", 70.0)],
-            streams: vec![Stream { id: 5, volume: 80.0, ..Stream::default() }],
+            streams: vec![Stream { id: 5, volume: Some(80.0), ..Stream::default() }],
             recordings: vec![],
         }
     }
 
     fn faked() -> (Rc<AudioService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
-        fake.set(snapshot());
         let service = AudioService::new(fake.clone());
         service.backed.feeds().set_linger(std::time::Duration::ZERO);
+        fake.set(snapshot());
         (service, fake)
     }
 

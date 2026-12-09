@@ -23,8 +23,8 @@ export function levels(value, thresholds, opts = {}) {
     // Most severe first: the highest threshold, or the lowest with `below`.
     const order = Object.entries(thresholds).sort(([, a], [, b]) => (below ? a - b : b - a));
     const current = value.map((/** @type {unknown} */ v) => {
-        // An unknown reading (null, NaN) reaches no level: `null <= 10` is true in JS.
-        if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+        // A reading that doesn't apply reaches no level: `null <= 10` is true in JS.
+        if (typeof v !== 'number') return null;
         const hit = order.find(([, t]) => reached(v, t));
         return hit ? hit[0] : null;
     });

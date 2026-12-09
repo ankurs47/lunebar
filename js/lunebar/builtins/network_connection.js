@@ -94,11 +94,11 @@ function rates(n, link) {
 }
 
 /**
- * Bytes per second as "1.2 MB/s", "340 KB/s", "12 B/s"; "—" while unknown.
+ * Bytes per second as "1.2 MB/s", "340 KB/s", "12 B/s"; "" while not counted.
  *
- * @param {number} bytes
+ * @param {number | null | undefined} bytes
  */
 export function format_rate(bytes) {
-    if (!Number.isFinite(bytes)) return '—';
+    if (bytes == null) return '';
     return scaled(bytes, 1000, ['B/s', 'KB/s', 'MB/s', 'GB/s'], 100);
 }

@@ -215,7 +215,7 @@ mod tests {
     fn snapshot() -> Snapshot {
         let network = |ssid: &str, security, known, active| Network {
             ssid: ssid.into(),
-            strength: 60.0,
+            strength: Some(60.0),
             security,
             band: Some("5"),
             active,
@@ -230,7 +230,7 @@ mod tests {
                 kind: "wifi",
                 name: "Home".into(),
                 device: Some("wlan0".into()),
-                strength: 60.0,
+                strength: Some(60.0),
                 addresses: vec![],
                 gateway: None,
                 dns: vec![],
@@ -248,9 +248,9 @@ mod tests {
 
     fn faked() -> (Rc<NetworkService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
-        fake.set(snapshot());
         let service = NetworkService::new(fake.clone());
         service.backed.feeds().set_linger(std::time::Duration::ZERO);
+        fake.set(snapshot());
         (service, fake)
     }
 

@@ -48,7 +48,7 @@ pub struct CompositorService {
 
 impl CompositorService {
     pub fn new(compositor: Rc<Compositor>) -> Rc<Self> {
-        let published = Published::new(&TABLE, values(&compositor));
+        let published = Published::ready(&TABLE, values(&compositor));
         let service = Rc::new(Self { compositor, published });
         let weak = Rc::downgrade(&service);
         service.compositor.listen(move || {
@@ -116,7 +116,7 @@ fn window(w: &Window) -> Value {
         ("urgent", w.urgent.into()),
         ("floating", w.floating.into()),
         ("fullscreen", w.fullscreen.into()),
-        ("column", w.column.map_or(Value::Float(f64::NAN), Value::from)),
+        ("column", w.column.into()),
     ])
 }
 

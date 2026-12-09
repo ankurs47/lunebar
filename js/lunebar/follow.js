@@ -22,7 +22,7 @@ const OPTIONS = { init: any, parse: parse_check, linger: duration };
  */
 export function follow(cmd, opts = {}) {
     argument('bar.follow', command, cmd);
-    const { init = null, parse, linger = 0 } = check_options('bar.follow', OPTIONS, opts);
+    const { init, parse, linger = 0 } = check_options('bar.follow', OPTIONS, opts);
     const read = parser(parse);
     const what = `bar.follow ${cmd[0]}`;
     return source(

@@ -70,7 +70,7 @@ function toggle_classes(widget, bp, mount) {
     for (const [c, on] of Object.entries(/** @type {object} */ (bp.props.class))) {
         const apply = (/** @type {unknown} */ v) =>
             v ? widget.add_class(c) : widget.remove_class(c);
-        bind(mount.owner, on, apply, `${what} '${c}'`);
+        bind(mount.owner, on, apply, `${what} '${c}'`, () => widget.remove_class(c));
     }
 }
 

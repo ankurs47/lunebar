@@ -70,8 +70,8 @@ pub fn snapshot_of(v: &Value) -> Snapshot {
         wifi_enabled: v.get("wifi_enabled").as_bool().unwrap_or(true),
         networks: list("networks").map(network_of).collect(),
         connections: list("connections").map(profile_of).collect(),
-        rx_rate: v.get("rx_rate").as_f64().unwrap_or(f64::NAN),
-        tx_rate: v.get("tx_rate").as_f64().unwrap_or(f64::NAN),
+        rx_rate: v.get("rx_rate").as_f64(),
+        tx_rate: v.get("tx_rate").as_f64(),
     }
 }
 
@@ -83,7 +83,7 @@ fn link_of(v: &Value) -> Link {
         kind: v.known("kind", KINDS, "other"),
         name: v.string("name").unwrap_or_default(),
         device: v.string("device"),
-        strength: v.get("strength").as_f64().unwrap_or(f64::NAN),
+        strength: v.get("strength").as_f64(),
         addresses: v.strings("addresses"),
         gateway: v.string("gateway"),
         dns: v.strings("dns"),
@@ -94,7 +94,7 @@ fn link_of(v: &Value) -> Link {
 fn network_of(v: &Value) -> Network {
     Network {
         ssid: v.string("ssid").unwrap_or_default(),
-        strength: v.get("strength").as_f64().unwrap_or(f64::NAN),
+        strength: v.get("strength").as_f64(),
         security: v.known("security", &["open", "wep", "wpa2", "wpa3", "enterprise"], "open"),
         band: (!v.get("band").is_null()).then(|| v.known("band", &["2.4", "5", "6"], "5")),
         active: v.get("active").as_bool().unwrap_or(false),

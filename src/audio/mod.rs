@@ -35,7 +35,7 @@ pub struct Device {
     /// The server's nickname for it (PipeWire's `node.nick`), else `name`.
     pub short_name: String,
     pub icon: Option<String>,
-    pub volume: f64,
+    pub volume: Option<f64>,
     pub muted: bool,
     pub ports: Vec<Port>,
     pub port: Option<String>,
@@ -49,7 +49,8 @@ pub struct Stream {
     pub app: Option<String>,
     pub app_id: Option<String>,
     pub title: Option<String>,
-    pub volume: f64,
+    /// `None` for a stream with no volume of its own.
+    pub volume: Option<f64>,
     pub muted: bool,
     /// The sink or source it plays on or records from, by id.
     pub device: Option<String>,

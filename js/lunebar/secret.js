@@ -5,10 +5,11 @@ import { request } from './host.js';
 import { current_owner } from './owner.js';
 
 /**
- * `name`'s secret; rejects when neither the keyring nor `secrets/<name>` has it.
+ * `name`'s secret; `null` when neither the keyring nor `secrets/<name>` has it. Rejects when the
+ * keyring fails with no file to fall back on, or the file is readable by others.
  *
  * @param {string} name one path component, such as `'gh_token'`
- * @returns {Promise<string>}
+ * @returns {Promise<string | null>}
  */
 export function secret(name) {
     argument('bar.secret', SECRET_NAME, name);
