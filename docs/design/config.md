@@ -16,21 +16,24 @@
 ## Example
 
 ```js
-import { w, poll, http, secret, icon, spawn } from 'lunebar';
+import { w, poll, http, secret, icon } from 'lunebar';
 
 // Top-level signals are shared by every bar; a poll runs only while something reads it.
 const notifs = poll('2m', function* () {
     const token = yield secret('gh_token');
-    return (yield http.get('https://api.github.com/notifications',
-        { headers: { Authorization: `Bearer ${token}` } })).json;
+    return yield http.json('https://api.github.com/notifications',
+        { headers: { Authorization: `Bearer ${token}` } });
 }, { init: [] });
+// Shape once; rows only bind fields.
+const items = notifs.map(list => list.map(n => ({ id: n.id, title: n.subject.title, url: n.subject.url })));
 
-const github = w.button([w.icon(icon.github), notifs.map(n => n.length || '')], {
+const github = w.button([w.icon(icon.github), items.map(n => n.length || '')], {
     name: 'github',
-    class: { alert: () => notifs.get().length > 0 },
-    dropdown: dd => w.each(notifs, n =>
-        w.button(w.label(n.subject.map(s => s.title), { max_chars: 60 }),
-            { on_click: () => { spawn(['xdg-open', n.url.peek()]); dd.close(); } })),
+    status: notifs,
+    class: { alert: () => items.get().length > 0 },
+    // A command closes the dropdown it's in.
+    dropdown: () => w.column(w.each(items, n =>
+        w.button(w.label(n.title, { max_chars: 60 }), { on_click: ['xdg-open', n.url] }))),
 });
 
 const left = [w.workspaces(), w.focused_window({ max_chars: 50 })];

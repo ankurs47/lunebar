@@ -71,7 +71,8 @@ menu-only item's menu on a left click.
 | `w.show` | none | `(when, child, fallback)` |
 | `w.match` | none | `(value, { [v]: child }, fallback)` |
 
-Later: `w.entry` (#70), `w.canvas`, `w.select`, widget tooltips, virtualized lists.
+Later: `w.entry` (#70), `w.canvas` (shapes the primitives can't draw: a split bar, a range with a
+dot, a pace tick, a span on a shared scale), `w.select`, widget tooltips, virtualized lists.
 
 Children also take `bar.icon` references, which become `w.icon` the way strings become labels.
 
@@ -178,8 +179,9 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
 
 ## Notes
 
-- **`visible` vs `w.show`.** `visible` keeps the widget built. `w.show` and `w.match` build a
-  branch only when chosen and dispose it after. A branch is a child, or a function given the
+- **`visible` hides; `w.show` stops.** `visible` keeps the widget built, its props subscribed and
+  its polls running. `w.show` and `w.match` build a branch only when chosen and dispose it after
+  ([api.md](api.md#patterns)). A branch is a child, or a function given the
   value's fields when it makes state of its own.
 - **`w.each`** keeps rows whose key is unchanged; `row` is called once per key. Items are keyed by
   `id`; a plain object without one, and a number, by its index, so a reused row updates in place

@@ -27,7 +27,7 @@ system. This page writes `bar.x` for the export `x`.
 - **Signals are typed by their value:** `Signal<T>`, `State<T>`, `Derive<T>` and `Source<T>` in
   JSDoc, so `bar.state(1)` is a `State<number>` and `.map(fn)` passes `fn` a number. A state that
   starts `null` and later holds something else names its type (`/** @type {State<X | null>} */`).
-  #95's generated types build on these (#195).
+  #95's generated types build on these, and type `bar.fields(s)` from `s`'s value type (#195).
 - **Streams share names:** `bar.socket`, `bar.process` and `bar.ws` deliver with `on_message`, and
   every handle they return (and `ws.subscribe`'s) stops with `close()` (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
@@ -57,7 +57,7 @@ system. This page writes `bar.x` for the export `x`.
 | Reactive state | `bar.state`, `.get/peek/set/update/map/ready`, `bar.derive` (plain or async), `bar.action`, `bar.effect`, `bar.on_cleanup`, `bar.source`, `bar.family`, `bar.history`, `bar.persist` |
 | Styles | `bar.css(text \| () => text)` |
 | Time | `bar.poll`, `bar.sleep`, `bar.after`, `bar.every` |
-| Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others cancelled) |
+| Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others cancelled), `bar.all_settled(...)` (`{ value }` or `{ error }` per part once all finish; an abort still aborts the whole call) |
 | Network | `bar.http.request/get/post/put/patch/delete`, `bar.http.json/text`, `bar.ws` |
 | Processes and files | `bar.exec`, `bar.exec.json`, `bar.spawn`, `bar.process`, `bar.socket`, `bar.watch.file`, `bar.read` |
 | D-Bus | `bar.dbus.system/session.proxy`, `p.prop`, `p.call`, `p.on`, `bus.watch_name`, `bus.objects` |
@@ -82,7 +82,7 @@ one fails. Until they land:
 | `bar.merge` | #201 |
 | `bar.defaults` | #202 |
 | `bar.css` | #203 |
-| `bar.all`, `bar.race` | #204 |
+| `bar.all`, `bar.race`, `bar.all_settled` | #204 |
 | `bar.service` | #205 |
 
 ## Widget syntax
@@ -190,7 +190,7 @@ What waits, and what it shows meanwhile:
   never calls `fn` without a value.
 - **A prop binding** applies the prop's empty value: `''` for text, no icon or tooltip, no
   class from `class: { name: signal }`; a prop with no empty value (a number, a boolean) keeps what
-  it shows. **A signal child** hides, as it does for `null`, `false` and `''`.
+  it shows (planned: it takes its default instead, #195). **A signal child** hides, as it does for `null`, `false` and `''`.
 - **`w.show` and `w.match`** show neither branch nor fallback: the fallback means false, not
   unknown. **`w.each`** has no rows.
 - **An effect** ends that run quietly; it re-runs when the value arrives.
@@ -240,6 +240,41 @@ w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join 
 - Disposing the owner aborts a running run (no `.error`). An action made inside a dropdown dies
   with it; one that must outlive the dropdown is made at the top level or in the bar's component.
 - Prefer a service's own busy state for a spinner, and the action for its error.
+
+### Patterns
+
+**Shape once, bind fields.** A provider's quirks (`[0]`, numbers as strings, nested descriptions,
+parallel daily arrays) go in one `map` that returns what's displayed; widgets only bind fields:
+
+```js
+const weather = bar.poll('10m', () => bar.http.json(url));
+const now = bar.fields(weather.map(r => ({ temp: Math.round(Number(r.current.temp)), sky: r.current.weather[0].main })));
+w.row([now.sky, now.temp.map(t => `${t}°`)], { status: weather })
+```
+
+**Keep the poll, `fields()` its value.** `bar.fields(bar.poll(...))` loses the poll's `.error`,
+`.pending`, `.updated` and `.refresh`, so name the poll for `status:` and a Refresh button, and
+take the fields separately, as above.
+
+**`.get()` everywhere; `.peek()` only to read without subscribing** inside a computation (a
+derive, a prop, an effect's tracked part). Outside one (handlers, timers) `.get()` subscribes
+nothing anyway; on a service, both touch the feed ([services.md](services.md#lifecycle)).
+
+**Store when, not how long.** Shape a countdown into an instant (`resumes_at`, ms since the epoch)
+and show it against a 1 s poll made in the component that shows it, so it ticks only while shown
+and needs no timer state (`blocking` is the `fields()` of a DNS blocker's shaped status):
+
+```js
+const left = () => {
+    const now = bar.poll(1, () => Date.now());
+    return bar.derive(() => bar.format.duration((blocking.resumes_at.get() - now.get()) / 1000, { style: 'clock' }));
+};
+```
+
+**`visible` hides; `w.show` stops.** A widget hidden with `visible: false` is still built, so its
+props stay subscribed and its polls keep running (and failing). `w.show(at_home, button)` disposes
+the branch, stopping them; a hold made in a branch is released with it
+(`w.show(scanning, () => { svc.bluetooth.hold('discovery'); return list; })`).
 
 ### Ownership
 
@@ -300,6 +335,7 @@ runs at once when read again if stale. Failures are logged once per streak and s
 never overlap: the next tick waits for a run to end, and a tracked change or `refresh()` cancels
 the run going on before starting another. Unaligned polls of
 a second or more share `timeout_add_seconds` wakeups. HTTP `X-Poll-Interval` stretches `every`.
+A widget hidden with `visible` still reads its polls; `w.show` stops them ([Patterns](#patterns)).
 
 ## Network
 

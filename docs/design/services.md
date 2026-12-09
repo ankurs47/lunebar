@@ -220,6 +220,7 @@ Fields: `cpu`, `cores`, `memory` and `swap` (`{ total, used, available, percent 
 (1/5/15 min), `temperature` (configured sensor, else CPU package, else `null`), `sensors` (`id`,
 `chip`, `label`, `celsius`), `fans` (`id`, `chip`, `label`, `rpm`), `disks` (`id` = mount point,
 `total`, `used`, `free`), `uptime`. Read every `interval` (2 s). No methods; GPU and processes later.
+Planned: `memory` and `swap` become live items, so `svc.system.memory.percent` is a signal.
 
 ### `svc.brightness` (backlight, DDC/CI, #45)
 
