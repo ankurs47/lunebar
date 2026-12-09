@@ -29,7 +29,7 @@ export function follow(cmd, opts = {}) {
         (set) => {
             process(cmd, {
                 restart: true,
-                on_line: (/** @type {string} */ line) => {
+                on_message: (/** @type {string} */ line) => {
                     try {
                         set(read(line));
                     } catch (e) {

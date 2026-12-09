@@ -22,7 +22,7 @@ const SOCKET_OPTIONS = {
 const PROCESS_OPTIONS = {
     env: string_record,
     framing: FRAMING,
-    on_line: callback,
+    on_message: callback,
     on_exit: callback,
     restart: boolean,
 };
@@ -264,7 +264,7 @@ function until_ended(stream, owner, session) {
  * @typedef {object} Process
  * @property {State} running
  * @property {(text: string) => void} write to its stdin, as it is
- * @property {() => void} kill
+ * @property {() => void} close kills it (SIGTERM) and stops any restart
  */
 
 /**
@@ -317,13 +317,14 @@ export function spawn(cmd) {
 }
 
 /**
- * `bar.process(cmd, { env, framing, on_line, on_exit, restart })`: a long-running child whose
- * stdout arrives line by line; killed (SIGTERM) with its owner. `restart: true` starts it again
- * with backoff when it exits.
+ * `bar.process(cmd, { env, framing, on_message, on_exit, restart })`: a long-running child whose
+ * stdout arrives line by line; killed (SIGTERM) by `close()` or with its owner. `restart: true`
+ * starts it again with backoff when it exits.
  *
  * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
  * @param {{ env?: Record<string, string>, framing?: 'lines' | 'json',
- *   on_line?: (line: any, p: Process) => unknown, on_exit?: (status: number, p: Process) => unknown,
+ *   on_message?: (msg: any, p: Process) => unknown,
+ *   on_exit?: (status: number, p: Process) => unknown,
  *   restart?: boolean }} [opts] the callbacks may be generators; `on_exit` gets the exit status
  *   (128 + the signal when killed by one)
  * @returns {Process}
@@ -331,7 +332,7 @@ export function spawn(cmd) {
 export function process(cmd, opts = {}) {
     argument('bar.process', command, cmd);
     const given = check_options('bar.process', PROCESS_OPTIONS, opts);
-    const { env = {}, framing = 'lines', on_line, on_exit, restart = false } = given;
+    const { env = {}, framing = 'lines', on_message, on_exit, restart = false } = given;
     const parse = framing_of(framing);
     const session = new Session(`process ${cmd[0]}`);
     const handle = {
@@ -340,11 +341,11 @@ export function process(cmd, opts = {}) {
         write(text) {
             session.current('not running').write(text);
         },
-        kill: () => session.close(),
+        close: () => session.close(),
     };
     session.keep_open({
         open: async (owner) => HostStream.spawn(cmd, env, owner),
-        line: (line, live) => deliver(parse, line, live, on_line, handle, 'on_line'),
+        line: (line, live) => deliver(parse, line, live, on_message, handle, 'on_message'),
         down: (c, error) => {
             if (error) report(new Error(error), session.what);
             if (on_exit) call(session.owner, 'on_exit', on_exit, c.status, handle);

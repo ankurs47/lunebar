@@ -11,7 +11,7 @@ test('process: lines in order, then the exit status', async () => {
     const lines = [];
     let status = -1;
     process(['sh', '-c', 'printf "a\\nb\\r\\n"; printf "c"; exit 3'], {
-        on_line: (line) => lines.push(line),
+        on_message: (line) => lines.push(line),
         on_exit: (s) => {
             status = s;
         },
@@ -27,32 +27,32 @@ test('process: env, json framing, writes to stdin and running', async () => {
     const p = process(['sh', '-c', 'echo "{\\"v\\": \\"$V\\"}"; cat'], {
         env: { V: 'set' },
         framing: 'json',
-        on_line: (msg) => got.push(msg),
+        on_message: (msg) => got.push(msg),
     });
     await until(() => got.length === 1);
     assert_eq(p.running.peek(), true);
     p.write('{"echoed": 1}\n');
     await until(() => got.length === 2);
     assert_eq(got, [{ v: 'set' }, { echoed: 1 }]);
-    p.kill();
+    p.close();
     assert_eq(p.running.peek(), false);
 });
 
 test('process: killed with its owner', async () => {
     let pid = 0;
     const p = process(['sh', '-c', 'echo $$; exec sleep 30'], {
-        on_line: (line) => {
+        on_message: (line) => {
             pid = Number(line);
         },
     });
     await until(() => pid > 0);
-    p.kill();
+    p.close();
     await until(() => !host.path_exists(`/proc/${pid}`));
 });
 
 test('process: restart starts it again with backoff', async () => {
     let starts = 0;
-    process(['sh', '-c', 'echo started'], { restart: true, on_line: () => starts++ });
+    process(['sh', '-c', 'echo started'], { restart: true, on_message: () => starts++ });
     await until(() => starts === 2, 3000);
 });
 

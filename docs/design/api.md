@@ -20,6 +20,8 @@ system. This page writes `bar.x` for the export `x`.
   user's line instead of surfacing later inside Lunebar (#195).
 - **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
   `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195).
+- **Streams share names:** `bar.socket`, `bar.process` and `bar.ws` deliver with `on_message`, and
+  every handle they return (and `ws.subscribe`'s) stops with `close()` (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
   handles or wire types.
 - **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.
@@ -214,7 +216,7 @@ first) and again, with new ids, after each reconnect.
 | --- | --- |
 | `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status }`, stdout without its final newline; `pick`'s result is `picked`. `cmd` is an array (no shell). Non-zero rejects with `bar.ExecError` (`e.result`) unless `check: false`; timeout 10 s; killed with its owner. stderr goes to the bar's log; `stdin` and `cwd` wait for #94 |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
-| `bar.process(cmd, { env, framing, on_line, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, kill }`; killed with its owner; `restart: true` restarts with backoff |
+| `bar.process(cmd, { env, framing, on_message, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, close }`; `close()` or its owner kills it; `restart: true` restarts with backoff |
 | `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |
 | `bar.socket(path, { framing, on_open, on_message, on_close })` | Unix socket client, `'lines'` or `'json'`; `{ send, connected, close }`; reconnects |
 | `bar.watch.file(path, { format, pick })` | Signal of a file's contents (`'text'`, `'lines'`, `'json'`), re-read on save; `null` while missing |
