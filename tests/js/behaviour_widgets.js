@@ -57,11 +57,15 @@ test('a meter shows a percent of max, with exclusive level classes', async () =>
 
 test('a meter with step scrolls its writable value within 0..max', () => {
     const level = state(/** @type {number | null} */ (47));
-    const scroll = scroll_by(level, 5, 60);
+    let max = 60;
+    const scroll = scroll_by(level, 5, () => max);
     scroll('up');
     assert_eq(level.peek(), 50, 'back onto the step grid');
     for (const _ of [1, 2, 3]) scroll('up');
     assert_eq(level.peek(), 60, 'stops at max');
+    max = 65;
+    scroll('up');
+    assert_eq(level.peek(), 65, 'as max is now');
     level.set(null);
     scroll('down');
     assert_eq(level.peek(), null, 'nothing to step');
@@ -69,6 +73,15 @@ test('a meter with step scrolls its writable value within 0..max', () => {
         thrown(() => w.meter(null, () => 5, { step: 5 })).message,
         "w.meter: 'step' scrolls the value: give a writable signal",
     );
+});
+
+test("a meter's max may change: its percent follows", async () => {
+    const max = state(100);
+    const tree = mount(w.meter(null, 50, { max }));
+    assert_eq(texts(tree()), ['50%']);
+    max.set(200);
+    await settle();
+    assert_eq(texts(tree()), ['25%']);
 });
 
 test('a meter of a null or pending value shows no text and reaches no level', () => {

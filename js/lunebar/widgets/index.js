@@ -78,7 +78,13 @@ const primitives = {
     level,
     choices,
     list,
-    define: define_widget,
+    /**
+     * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
+     *
+     * @param {string} type
+     * @param {import('./define.js').Spec} spec
+     */
+    define: (type, spec) => define_widget(type, spec),
 };
 
 /** @typedef {typeof import('../builtins/all.js')} Builtins */

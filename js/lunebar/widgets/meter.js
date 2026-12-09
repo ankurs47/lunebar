@@ -2,7 +2,6 @@
 // compare the value's percent of `max` and become exclusive classes; `graph: n` adds a graph of
 // the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
 // The tooltip says the label and the value.
-import { builtin } from '../builtins/builtin.js';
 import { any, boolean, number, one_of, record_of, text } from '../checks.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
@@ -10,11 +9,12 @@ import { as_signal, Derive, is_writable } from '../signal.js';
 import { history } from '../source.js';
 import { row } from './box.js';
 import { scroll_sign } from './common.js';
+import { define_widget } from './define.js';
 import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
+import { current } from './parts/text.js';
 import { progress as progress_widget } from './progress.js';
-import { fixed, value } from './props.js';
 
 /** @typedef {(v: number) => string} Format */
 
@@ -38,64 +38,79 @@ const graph_check = (v) =>
 /** @type {import('./props.js').Check} */
 const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
 
-/** `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress })`. */
-export const meter = builtin({
-    type: 'meter',
-    content: ['icon', 'value'],
-    options: {
-        icon: value(icon_check),
-        value: value(any),
-        label: fixed(text),
-        levels: fixed(levels_check),
-        below: fixed(boolean),
-        max: fixed(number),
-        step: fixed(step_check),
-        format: fixed(format_check),
-        graph: fixed(graph_check),
-        progress: fixed(boolean),
+/**
+ * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress })`; `max` may
+ * change (a volume's highest level).
+ */
+export const meter = define_widget(
+    'meter',
+    {
+        content: [icon_check, any],
+        options: {
+            label: text,
+            levels: levels_check,
+            below: boolean,
+            max: number,
+            step: step_check,
+            format: format_check,
+            graph: graph_check,
+            progress: boolean,
+        },
+        fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress'],
+        render([icon, value], options) {
+            const { label, step, graph, progress } = options;
+            const v = as_signal(value);
+            const max = new Derive(() => current(options.max ?? 100));
+            // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
+            const percent = new Derive(() => {
+                const n = v.get();
+                return typeof n === 'number' ? (100 * n) / max.get() : null;
+            });
+            const format = options.format ?? 'percent';
+            const shown = format === false ? null : formatted(v, percent, format);
+            // Left-aligned in the width CSS gives it, so the widget keeps its place as it changes.
+            const parts = [
+                icon != null && icon_widget(icon),
+                label != null &&
+                    label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
+                progress &&
+                    progress_widget(v, {
+                        max,
+                        marks: () => marks(options, max.get()),
+                        hexpand: true,
+                    }),
+                graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
+                shown && label_widget(shown, { class: 'value', xalign: 0 }),
+            ];
+            const classes = options.levels
+                ? level_classes(percent, options.levels, { below: options.below })
+                : {};
+            return row(parts, {
+                class: classes,
+                tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' '),
+                // Checked at the call: with a step, the value is writable.
+                ...(step ? { on_scroll: scroll_by(value, step, () => max.peek()) } : {}),
+            });
+        },
     },
-    check: (props) =>
-        'step' in props && !is_writable(props.value)
-            ? "'step' scrolls the value: give a writable signal"
-            : null,
-    render(options) {
-        const { icon, label, max = 100, step, graph, progress } = options;
-        const v = as_signal(options.value);
-        // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
-        const percent = new Derive(() => {
-            const n = v.get();
-            return typeof n === 'number' ? (100 * n) / max : null;
-        });
-        const format = options.format ?? 'percent';
-        const shown = format === false ? null : formatted(v, percent, format);
-        // Left-aligned in the width CSS gives it, so the widget keeps its place as it changes.
-        const parts = [
-            icon != null && icon_widget(icon),
-            label != null && label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
-            progress && progress_widget(v, { max, marks: marks(options), hexpand: true }),
-            graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
-            shown && label_widget(shown, { class: 'value', xalign: 0 }),
-        ];
-        const classes = options.levels
-            ? level_classes(percent, options.levels, { below: options.below })
-            : {};
-        /** @type {Record<string, unknown>} */
-        const props = { tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' ') };
-        if (step) props.on_scroll = scroll_by(options.value, step, max);
-        return { child: row(parts, { class: classes }), props };
+    {
+        check: ([, value], { step }) =>
+            step !== undefined && !is_writable(value)
+                ? "'step' scrolls the value: give a writable signal"
+                : null,
     },
-});
+);
 
 /**
- * A scroll handler stepping `value` within `0..max`.
+ * A scroll handler stepping `value` within `0..max()`.
  *
  * @param {{ peek: () => number | null | undefined, set: (v: number) => unknown }} value
  * @param {number} step
- * @param {number} max
+ * @param {() => number} max
  */
 export function scroll_by(value, step, max) {
     return (/** @type {string} */ dir) => {
-        const next = stepped(value.peek(), dir, step, max);
+        const next = stepped(value.peek(), dir, step, max());
         if (next !== null) value.set(next);
     };
 }
@@ -122,9 +137,10 @@ export function stepped(level, dir, step, max) {
  * The level bar's marks: `levels` in the value's units. A bar's bands lie above each mark, so
  * `below` levels have none.
  *
- * @param {{ levels?: Record<string, number>, below?: boolean, max?: number }} options
+ * @param {{ levels?: Record<string, number>, below?: boolean }} options
+ * @param {number} max
  */
-function marks({ levels, below = false, max = 100 }) {
+function marks({ levels, below = false }, max) {
     if (!levels || below) return undefined;
     return Object.fromEntries(Object.entries(levels).map(([k, t]) => [k, (t * max) / 100]));
 }

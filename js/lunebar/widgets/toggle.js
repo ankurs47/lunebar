@@ -2,14 +2,13 @@
 // signal, `icons: [off, on]` and `.active`; a click asks for the other state through
 // `on_toggle(next)`, or sets a writable signal itself. When `on_toggle`'s Promise settles, a
 // poll's `refresh()` is called, so the widget shows the outcome without waiting for the next tick.
-import { builtin } from '../builtins/builtin.js';
 import { any, callback, list_of, text } from '../checks.js';
 import { as_signal, is_thenable, Signal, setter } from '../signal.js';
 import { is_generator } from '../task.js';
 import { row } from './box.js';
+import { define_widget } from './define.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
-import { fixed, value } from './props.js';
 
 /** @type {import('./props.js').Check} */
 const icon_list = list_of(icon_check, 'two icons, [off, on]');
@@ -19,26 +18,21 @@ const icons_check = (v) =>
     Array.isArray(v) && v.length === 2 ? icon_list(v) : 'two icons, [off, on]';
 
 /** `w.toggle(active, { icons, label, on_toggle })`. */
-export const toggle = builtin({
-    type: 'toggle',
-    content: ['active'],
-    options: {
-        active: value(any),
-        icons: fixed(icons_check),
-        label: fixed(text),
-        on_toggle: fixed(callback),
-    },
-    render({ active, icons, label, on_toggle }) {
+export const toggle = define_widget('toggle', {
+    content: [any],
+    options: { icons: icons_check, label: text, on_toggle: callback },
+    fixed: ['icons', 'label', 'on_toggle'],
+    render([active], { icons, label, on_toggle }) {
         const on = as_signal(active);
         setter(on, on_toggle, 'w.toggle', 'on_toggle');
         const parts = [
             icons && icon_widget(on.choose(icons[1], icons[0])),
             label != null && label_widget(label, { xalign: 0 }),
         ];
-        return {
-            child: row(parts, { class: { active: () => Boolean(on.get()) } }),
-            props: { on_click: () => flip(on, on_toggle) },
-        };
+        return row(parts, {
+            class: { active: () => Boolean(on.get()) },
+            on_click: () => flip(on, on_toggle),
+        });
     },
 });
 

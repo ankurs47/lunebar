@@ -22,9 +22,14 @@ import { call_site, error_at, report_at } from './site.js';
  * @property {Record<string, Check>} options the widget's own options
  * @property {(string | number)[]} [fixed] the options, by name, and content, by index, read as
  *   they are rather than as a signal or function: a callback, a child, a writable signal
- * @property {(content: any[], options: Record<string, any>, mount: Context) => Child | null} render
- *   called once per mount, under its owner; returns the widget's one root, or null to build
- *   nothing (a capability it needs is missing)
+ * @property {(content: any[], options: Record<string, any>, context: Context,
+ *   mount: import('./mount.js').Mount) => Child | null} render called once per mount, under its
+ *   owner; returns the widget's one root, or null to build nothing (a capability it needs is
+ *   missing). The mount is for Lunebar's own widgets: `w.actions` closes its dropdown.
+ *
+ * @typedef {object} Internal what only Lunebar's own widgets give
+ * @property {(content: unknown[], options: Record<string, unknown>) => string | null} [check]
+ *   what the content and options together must be, else what's wrong; thrown at the call
  */
 
 /** What each blueprint's content arguments are. */
@@ -53,9 +58,10 @@ const SPEC = {
  *
  * @param {string} type `'fact'`, as in `w.fact`: its class and default `name`
  * @param {Spec} spec
+ * @param {Internal} [internal]
  * @returns {(...args: unknown[]) => Blueprint}
  */
-export function define_widget(type, spec) {
+export function define_widget(type, spec, { check } = {}) {
     const { content = [], options, fixed: kept = [], render } = checked(type, spec);
     const own = Object.keys(options);
     const content_checks = content.map((check, i) => as_prop(check, kept.includes(i)));
@@ -70,11 +76,11 @@ export function define_widget(type, spec) {
             const given = contents.get(bp) ?? [];
             const opts = pick(bp.props, own);
             watch_values(bp, given, content_checks, own, mount);
-            const root = render(given, opts, mount.context);
+            const root = render(given, opts, mount.context, mount);
             if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };
-    return (...args) => blueprint(primitive, content_checks, args);
+    return (...args) => blueprint(primitive, content_checks, args, check);
 }
 
 /**
@@ -125,8 +131,9 @@ function as_prop(check, is_fixed) {
  * @param {import('./blueprint.js').Primitive} primitive
  * @param {import('./props.js').Prop[]} content_checks
  * @param {unknown[]} args
+ * @param {Internal['check']} together
  */
-function blueprint(primitive, content_checks, args) {
+function blueprint(primitive, content_checks, args, together) {
     const site = call_site();
     const api = `w.${primitive.type}`;
     const n = content_checks.length;
@@ -146,6 +153,8 @@ function blueprint(primitive, content_checks, args) {
     if ('tooltip' in props && 'tooltip_markup' in props) {
         throw error_at(site, `${api}: 'tooltip' is plain text, 'tooltip_markup' markup: give one`);
     }
+    const wrong = together?.(given, props);
+    if (wrong) throw error_at(site, `${api}: ${wrong}`);
     const bp = new Blueprint(primitive, props, [], site);
     contents.set(bp, given);
     return bp;

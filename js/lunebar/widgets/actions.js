@@ -2,7 +2,6 @@
 // power menu. Each item is `{ label, icon, detail, tooltip, run }`; a click runs `run` (a command
 // or a function) and closes the dropdown the list is in. `w.menu` is a button whose dropdown is
 // the list.
-import { builtin } from '../builtins/builtin.js';
 import { handler, is_live_command, list_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { peek_of } from '../signal.js';
@@ -10,10 +9,10 @@ import { call } from '../task.js';
 import { column, row } from './box.js';
 import { button } from './button.js';
 import { run_command } from './common.js';
+import { define_widget } from './define.js';
 import { each } from './each.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { value } from './props.js';
 
 /**
  * @typedef {object} Action
@@ -32,19 +31,16 @@ const items_check = list_of(
 );
 
 /** `w.actions(items)`. */
-export const actions = builtin({
-    type: 'actions',
-    content: ['items'],
-    options: { items: value(items_check) },
-    render({ items }, _context, mount) {
+export const actions = define_widget('actions', {
+    content: [items_check],
+    options: {},
+    render([items], _options, _context, mount) {
         const activate = activator(mount);
-        return {
-            child: column([
-                each(items, (/** @type {Record<string, any>} */ f) => action_button(f, activate), {
-                    key: (/** @type {Action} */ i) => i.id ?? i.label,
-                }),
-            ]),
-        };
+        return column([
+            each(items, (/** @type {Record<string, any>} */ f) => action_button(f, activate), {
+                key: (/** @type {Action} */ i) => i.id ?? i.label,
+            }),
+        ]);
     },
 });
 
@@ -91,11 +87,10 @@ function action_button(f, activate) {
 }
 
 /** `w.menu(icon, items, options)`. */
-export const menu = builtin({
-    type: 'menu',
-    content: ['icon', 'items'],
-    options: { icon: value(icon_check), items: value(items_check) },
-    render({ icon, items }) {
-        return { child: icon_widget(icon), props: { dropdown: actions(items) } };
+export const menu = define_widget('menu', {
+    content: [icon_check, items_check],
+    options: {},
+    render([icon, items]) {
+        return icon_widget(icon, { dropdown: actions(items) });
     },
 });

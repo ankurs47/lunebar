@@ -85,11 +85,11 @@ test('options are checked where the widget is made', () => {
     );
     assert_eq(
         thrown(() => w.actions(/** @type {any} */ ([{ run: ['x'] }]))).message,
-        "w.actions: 'items': expected a list of { label, run } items, got an array",
+        'w.actions: argument 1: expected a list of { label, run } items, got an array',
     );
     assert_eq(
         thrown(() => w.menu('x', /** @type {any} */ ([{ label: 'No run' }]))).message,
-        "w.menu: 'items': expected a list of { label, run } items, got an array",
+        'w.menu: argument 2: expected a list of { label, run } items, got an array',
     );
     assert_eq(
         thrown(() => w.counter('bell', 0, { hide_zeros: true })).message,

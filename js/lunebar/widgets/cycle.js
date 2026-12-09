@@ -2,15 +2,14 @@
 // profile. A click picks the next (round from the last to the first); scrolling up or right steps
 // toward the last and stops at the ends. Hidden while the value is null. The current choice is a
 // class, so CSS can colour each.
-import { builtin } from '../builtins/builtin.js';
 import { any, boolean, callback, record_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { as_signal, changing, Signal, setter } from '../signal.js';
 import { row } from './box.js';
 import { scroll_sign } from './common.js';
+import { define_widget } from './define.js';
 import { icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { fixed, value } from './props.js';
 
 /** @type {import('./props.js').Check} */
 const by_choice = record_of(any, 'an object by choice');
@@ -20,18 +19,11 @@ const icons_check = (v) =>
     is_plain_object(v) || typeof v === 'function' ? null : 'an object by choice, or a function';
 
 /** `w.cycle(value, choices, { names, icons, label, on_change })`. */
-export const cycle = builtin({
-    type: 'cycle',
-    content: ['value', 'choices'],
-    options: {
-        value: value(any),
-        choices: value(any),
-        names: fixed(by_choice),
-        icons: fixed(icons_check),
-        label: fixed(boolean),
-        on_change: fixed(callback),
-    },
-    render({ value: given, choices, names = {}, icons, label: labelled = true, on_change }) {
+export const cycle = define_widget('cycle', {
+    content: [any, any],
+    options: { names: by_choice, icons: icons_check, label: boolean, on_change: callback },
+    fixed: ['names', 'icons', 'label', 'on_change'],
+    render([given, choices], { names = {}, icons, label: labelled = true, on_change }) {
         const current = as_signal(given);
         const list = as_signal(choices);
         const choose = chooser(current, on_change);
@@ -41,15 +33,13 @@ export const cycle = builtin({
             icons && icon_widget(() => icon_of(current.get()) ?? null),
             labelled && label(() => names[key()] ?? key(), { class: 'name', xalign: 0 }),
         ];
-        return {
-            child: row(parts, { class: key }),
-            props: {
-                visible: () => current.get() != null,
-                on_click: () => choose(next(list.peek(), current.peek())),
-                on_scroll: (/** @type {string} */ dir) =>
-                    choose(stepped(list.peek(), current.peek(), dir)),
-            },
-        };
+        return row(parts, {
+            class: key,
+            visible: () => current.get() != null,
+            on_click: () => choose(next(list.peek(), current.peek())),
+            on_scroll: (/** @type {string} */ dir) =>
+                choose(stepped(list.peek(), current.peek(), dir)),
+        });
     },
 });
 
