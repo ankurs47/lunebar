@@ -16,6 +16,7 @@ export const COMMON_PROPS = {
     id: fixed(name),
     visible: value(boolean),
     tooltip: value(text),
+    tooltip_markup: value(text),
     sensitive: value(boolean),
     hexpand: value(boolean),
     vexpand: value(boolean),

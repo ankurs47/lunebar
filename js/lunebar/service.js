@@ -4,6 +4,8 @@
 // methods are forwarded. A field the table marks writable is a writable signal. A field with a
 // feed reads it (feed.js), so the service works only while something reads what it fills. The
 // subscription lives as long as the runtime.
+import { check_options } from './arguments.js';
+import { string } from './checks.js';
 import { Feed, FeedCell, WritableCell } from './feed.js';
 import { host, request, subscribe } from './host.js';
 import { current_owner, root } from './owner.js';
@@ -323,9 +325,23 @@ function make_item({ id, ...fields }, list, feed, wrapper) {
  */
 function add_methods(target, methods, call) {
     for (const { name, method } of methods) {
-        target[name] = (/** @type {unknown[]} */ ...args) => call(method, args);
+        const options = METHOD_OPTIONS[method];
+        target[name] = (/** @type {unknown[]} */ ...args) => {
+            if (options) check_options(options.api, options.checks, args.at(-1) ?? {});
+            return call(method, args);
+        };
     }
 }
+
+/**
+ * The methods that take options last, by the service's name for them: what each is called in
+ * messages, and its options.
+ *
+ * @type {Record<string, { api: string, checks: Record<string, import('./checks.js').Check> }>}
+ */
+const METHOD_OPTIONS = {
+    join_network: { api: 'network.join', checks: { password: string } },
+};
 
 /**
  * Service methods under their own names.

@@ -106,11 +106,21 @@ test('the tooltip gets the failure line, after its own text', async () => {
     const d = feed(mode);
     const { widget } = await mount(w.label('x', { status: d, tooltip: 'Weather' }));
     await failed(d);
-    const tooltip = () => widget.get('tooltip_markup');
-    assert_eq(tooltip(), 'Weather\nUpdate failed just now: 503 &#60;down&#62;');
+    const tooltip = () => widget.get('tooltip_text');
+    assert_eq(tooltip(), 'Weather\nUpdate failed just now: 503 <down>');
     mode.set('up');
     await succeeded(d, 'up');
     assert_eq(tooltip(), 'Weather');
+});
+
+test('after a tooltip_markup, the failure line is escaped', async () => {
+    const d = feed(state('fail'));
+    const { widget } = await mount(w.label('x', { status: d, tooltip_markup: '<b>Weather</b>' }));
+    await failed(d);
+    assert_eq(
+        widget.get('tooltip_markup'),
+        '<b>Weather</b>\nUpdate failed just now: 503 &#60;down&#62;',
+    );
 });
 
 test("without a tooltip, the line is the tooltip; an error's message stands in for a reason", async () => {
@@ -120,7 +130,7 @@ test("without a tooltip, the line is the tooltip; an error's message stands in f
     });
     const { widget } = await mount(w.label('x', { status: d }));
     await failed(d);
-    assert_eq(widget.get('tooltip_markup'), 'Update failed just now: no route');
+    assert_eq(widget.get('tooltip_text'), 'Update failed just now: no route');
 });
 
 test('an action is pending while it runs, and failed after a failure', async () => {
@@ -139,7 +149,7 @@ test('an action is pending while it runs, and failed after a failure', async () 
     join();
     await settled(() => join.error.peek() !== null);
     assert_eq(phases(tree()), ['failed']);
-    assert_eq(widget.get('tooltip_markup'), 'Failed: wrong password');
+    assert_eq(widget.get('tooltip_text'), 'Failed: wrong password');
 });
 
 test('a plain source and bar.follow are pending until their first value', async () => {

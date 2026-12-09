@@ -58,12 +58,16 @@ export function apply_status(widget, bp, mount) {
         if (p === 'failed' || p === 'stale') every(60, () => minutes.set(minutes.peek() + 1));
     };
     bind(mount.owner, phase, apply_phase, what);
+    const markup = 'tooltip_markup' in bp.props;
+    const key = markup ? 'tooltip_markup' : 'tooltip';
     const tooltip = () => {
         minutes.get();
-        const lines = [own_tooltip(bp), failure_line(status, phase.get())];
+        const failure = failure_line(status, phase.get());
+        const lines = [own_tooltip(bp, key), markup && failure ? escape_markup(failure) : failure];
         return lines.filter((l) => l).join('\n') || null;
     };
-    bind(mount.owner, tooltip, (v) => widget.set('tooltip_markup', v), what);
+    const property = markup ? 'tooltip_markup' : 'tooltip_text';
+    bind(mount.owner, tooltip, (v) => widget.set(property, v), what);
 }
 
 /**
@@ -99,13 +103,14 @@ export function error_of(status) {
 }
 
 /**
- * The `tooltip` prop's text, null while pending; a value that isn't text is reported.
+ * The tooltip prop's text, null while pending; a value that isn't text is reported.
  *
  * @param {import('./blueprint.js').Blueprint} bp
+ * @param {'tooltip' | 'tooltip_markup'} key
  * @returns {string | null}
  */
-function own_tooltip(bp) {
-    const given = bp.props.tooltip;
+function own_tooltip(bp, key) {
+    const given = bp.props[key];
     let v;
     try {
         v = given instanceof Signal ? given.get() : typeof given === 'function' ? given() : given;
@@ -113,15 +118,15 @@ function own_tooltip(bp) {
         if (e === PENDING) return null;
         throw e;
     }
-    const expected = bp.primitive.props.tooltip.check(v);
+    const expected = bp.primitive.props[key].check(v);
     if (expected)
-        report_at(bp.site, `w.${bp.primitive.type}: 'tooltip': expected ${expected}`, 'a prop');
+        report_at(bp.site, `w.${bp.primitive.type}: '${key}': expected ${expected}`, 'a prop');
     return v == null || expected ? null : String(v);
 }
 
 /**
  * The tooltip's line while failed or stale: `Update failed 5 min ago: <reason>`, or for an action
- * `Failed: <reason>`, escaped for markup.
+ * `Failed: <reason>`.
  *
  * @param {Status} status
  * @param {Phase | null} phase
@@ -129,7 +134,7 @@ function own_tooltip(bp) {
  */
 function failure_line(status, phase) {
     if (phase !== 'failed' && phase !== 'stale') return null;
-    const reason = escape_markup(reason_of(error_of(status)));
+    const reason = reason_of(error_of(status));
     if (!(status instanceof AsyncDerive)) return `Failed: ${reason}`;
     return `Update failed ${ago(status.failed_at, Date.now())}: ${reason}`;
 }
@@ -149,7 +154,7 @@ export function reason_of(e) {
 }
 
 /**
- * Tooltips are markup until they become plain text (#212), so the reason is escaped.
+ * `s` as Pango markup showing it as it is, for the line after a `tooltip_markup`.
  *
  * @param {string} s
  */

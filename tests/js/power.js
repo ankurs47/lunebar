@@ -105,7 +105,7 @@ test('the tooltip summary', () => {
     assert_eq(summary({ ...charge, time_to_empty: null }), 'Battery 54% · on battery');
 });
 
-test("a peripheral's tooltip escapes its model for markup", () => {
+test("a peripheral's tooltip shows its model as it is", () => {
     const headset = {
         id: '/hs',
         kind: 'headset',
@@ -114,7 +114,7 @@ test("a peripheral's tooltip escapes its model for markup", () => {
         state: 'charging',
     };
     host.fake_battery({ on_battery: false, display: null, devices: [headset] });
-    assert_eq(device_tooltip(svc.battery.devices.peek()[0]), 'B&#38;O &#60;H9&#62; 40% · charging');
+    assert_eq(device_tooltip(svc.battery.devices.peek()[0]), 'B&O <H9> 40% · charging');
 });
 
 test('a click cycles round; scrolling stops at the ends', () => {

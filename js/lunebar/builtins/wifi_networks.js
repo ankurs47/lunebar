@@ -14,7 +14,6 @@ import { label } from '../widgets/label.js';
 import { spinner } from '../widgets/spinner.js';
 import { service_of } from './builtin.js';
 import { capitalised, error_label, reason, section } from './parts.js';
-import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').WifiNetwork} WifiNetwork
@@ -83,8 +82,7 @@ function network_row(w, joining) {
             ]),
             {
                 class: { network: true, active: w.active, known: w.known },
-                tooltip: () =>
-                    w.active.get() ? null : `Connect to ${escape_markup(w.ssid.get())}`,
+                tooltip: () => (w.active.get() ? null : `Connect to ${w.ssid.get()}`),
                 on_click: () => join(w, joining),
             },
         ),

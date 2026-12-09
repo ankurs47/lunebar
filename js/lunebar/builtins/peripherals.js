@@ -18,7 +18,6 @@ import { meter } from '../widgets/meter.js';
 import { fixed } from '../widgets/props.js';
 import { builtin, service_of } from './builtin.js';
 import { caption } from './parts.js';
-import { escape_markup } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').BatteryService} BatteryService
@@ -84,13 +83,13 @@ function draining(d) {
 }
 
 /**
- * "Logitech G305 100%", "· charging", as tooltip markup: models are escaped ("B&O").
+ * "Logitech G305 100%", "· charging".
  *
  * @param {Battery} d
  */
 export function device_tooltip(d) {
     const state = charging(d) ? ' · charging' : '';
-    return `${escape_markup(device_name(d))} ${format_percent(d.percent.get())}${state}`;
+    return `${device_name(d)} ${format_percent(d.percent.get())}${state}`;
 }
 
 /**

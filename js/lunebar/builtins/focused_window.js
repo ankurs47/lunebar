@@ -7,7 +7,7 @@ import { row } from '../widgets/box.js';
 import { label } from '../widgets/label.js';
 import { fixed } from '../widgets/props.js';
 import { builtin } from './builtin.js';
-import { app_icon, escape_markup, on_output, title_of } from './windows.js';
+import { app_icon, on_output, title_of } from './windows.js';
 
 /** @typedef {import('../svc.js').Window} Window */
 
@@ -40,7 +40,7 @@ export const focused_window = builtin({
             floating: read((win) => win.floating.get()),
             fullscreen: read((win) => win.fullscreen.get()),
         };
-        const tooltip = read((win) => `${escape_markup(title_of(win))} · middle-click to close it`);
+        const tooltip = read((win) => `${title_of(win)} · middle-click to close it`);
         return {
             child: row(parts, { class: states }),
             props: {

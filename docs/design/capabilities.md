@@ -22,7 +22,8 @@ Config code sees them as `bar.caps`.
 | Capability | Means | Hyprland | Niri | Sway | Generic |
 | --- | --- | --- | --- | --- | --- |
 | `workspaces` | Workspaces, `focus_workspace()` | IPC | IPC | IPC | ext-workspace-v1 |
-| `windows` | Windows, focus, close | IPC | IPC | IPC | wlr-foreign-toplevel (no `window.workspace`) |
+| `windows` | Windows, focus, close | IPC | IPC | IPC | wlr-foreign-toplevel |
+| `window_workspaces` | `workspace` on windows | IPC | IPC | IPC | no |
 | `move_windows` | `window.move_to()` | IPC | IPC | IPC | no |
 | `urgent` | `urgent` on windows | IPC | IPC | IPC | no |
 | `fullscreen` | `fullscreen` on windows; `hide_on_fullscreen` | IPC | no (#52) | IPC | foreign-toplevel |
@@ -51,9 +52,9 @@ Config code sees them as `bar.caps`.
 
 | Feature | Needs | Uses if present | Without it |
 | --- | --- | --- | --- |
-| `w.workspaces` | `workspaces` | `windows` (app icons, `.empty`), `urgent` | Hidden; or numbers only / no `.urgent` |
+| `w.workspaces` | `workspaces` | `windows` and `window_workspaces` (app icons, `.empty`), `urgent` | Hidden; or numbers only / no `.urgent` |
 | `w.focused_window` | `windows` | | Hidden |
-| `w.taskbar` | `windows` | `move_windows`, `urgent` | Hidden; or no "bring here" |
+| `w.taskbar` | `windows` | `move_windows` and `window_workspaces` ("bring here", `filter: 'workspace'`), `urgent` | Hidden; or no "bring here", and every window on the output |
 | `w.urgent` | `windows`, `urgent` | | Hidden |
 | `w.keyboard_layout` | `keyboard_layout` | | Hidden |
 | `w.mode` | `modes` | | Hidden |
