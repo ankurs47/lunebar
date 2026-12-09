@@ -29,17 +29,91 @@ letters in brackets (`[A]`) point there.
 
 ### Pending [A]
 
-A poll, async derive or source made without `init` is **pending** until its first value.
+A signal is **pending** while it has no value yet. Pending is a state of the signal, never a
+value a caller sees.
 
-- `.map`, `bar.derive` and `fields()` of a pending signal are pending; their function isn't run.
-- A label, icon or prop whose value is pending shows nothing (an empty label, no icon, the prop's
-  default).
-- Every signal has `.pending`, a boolean signal: "Loading…" is a widget (`w.show(s.pending,
-  'Loading…')`), since GTK CSS can't insert text.
-- `init` gives a starting value instead, for a fallback that should show meanwhile (the taskbar's
-  app lookup shows the app id until the name arrives).
-- A poll's first run is at once when it starts; `align` shifts only later runs.
-- Service fields are pending until the service's first snapshot.
+**What starts pending**
+
+- A `bar.state()`, `bar.poll`, `bar.source`, async derive or `bar.follow` made without `init`.
+- A service field, until the service's first snapshot.
+- A derive whose latest computation read a pending signal (below), including `.map` and `fields()`.
+
+A cell (state, source, poll, follow, service field) stops being pending at its first set and never
+returns to it: a refresh, a failure or a stopped feed keeps the last value. A derive is pending
+again whenever its latest computation reads a pending signal (a selected player switching to one
+whose fields haven't arrived); it then holds no value.
+
+**Reading**
+
+| Read | While pending |
+| --- | --- |
+| `s.get()` inside a computation (a derive, a prop or child binding, an effect before its first `yield`, a poll or async derive before its first `yield`) | Throws `PENDING`, an internal non-`Error` object. The read has subscribed first, so the computation re-runs when `s` gets a value |
+| `s.get()` anywhere else (handlers, timers, an effect after a `yield`) | `undefined` |
+| `s.peek()` anywhere | `undefined`: it doesn't subscribe, so throwing would leave a computation pending for good |
+| `s.pending.get()` | `true`; never pending itself |
+| `await s.ready()` | Resolves at the first value (5 s timeout, as today) |
+
+**Who catches `PENDING`**
+
+- **A derive:** ends its computation pending, quietly: no report, no `.error`, the function's
+  remaining code not run. `.map(fn)` thus never calls `fn` with a missing value.
+- **A prop or child binding:** applies the prop's empty value: `''` for text, no icon, no
+  tooltip, the prop's default for others (as if not given). A signal child hides (as L3).
+- **`w.show(when, …)` and `w.match(value, …)`:** show neither branch nor fallback while their
+  signal is pending: the fallback means false, not unknown.
+- **`w.each(items, …)`:** no rows.
+- **An effect, poll or async derive:** a run that hits a pending read before its first `yield`
+  ends quietly and re-runs when the value arrives; a poll or async derive stays pending, with no
+  `.error`.
+- Anything else catching it (user code with `try { … } catch {}` around a read) swallows the
+  wait: docs say not to catch everything around reads.
+
+`PENDING` never reaches alien-signals, `report()`, `w.errors` or the log.
+
+**`.pending`**
+
+Every signal has `.pending`, a boolean derive made on first access: `true` while a read of the
+signal would throw `PENDING`. For "Loading…": `w.show(report.pending, 'Loading…')`.
+
+**With errors and `status:`**
+
+A poll or async derive whose first run fails stays pending and sets `.error`. `status:` gives three
+classes: `.pending` (no value yet, no error), `.failed` (no value, last run failed) and `.stale`
+(a value, last run failed).
+
+**`init`**
+
+`init` gives a starting value instead, for a fallback that should show meanwhile (the taskbar's app
+lookup shows the app id until the name arrives). A signal with `init` is never pending.
+
+**Polls:** the first run is at once when the poll starts; `align` shifts only later runs.
+
+**Writable fields:** setting a field of a pending item through `fields()` is a no-op.
+
+**Implementation notes**
+
+- `Cell` gets a `pending` flag, set when made without `init` and cleared by the first `write`;
+  `Cell.get()` throws `PENDING` when pending and a computation is running (`observer !== null`),
+  after reading `this.cell()` so it subscribes.
+- `Derive.compute()` catches `PENDING` before its error path: it marks the derive pending, clears
+  its value and returns without reporting. `Derive.get()` rethrows `PENDING` to its own readers
+  while pending.
+- `bind()` (widgets/bind.js), `Effect`, and the generator runner (task.js) catch `PENDING`
+  before `report()`.
+- `.pending` is `new Derive(() => { try { this.get(); return false; } catch (e) { if (e === PENDING) return true; throw e; } })`,
+  cached on the signal.
+
+**Tests**
+
+- A derive of a pending state doesn't call its function; it does once the state is set; its
+  `.pending` goes `true` → `false`; nothing is logged.
+- A label bound to a pending signal is `''`, then the value; a `w.show` on a pending signal shows
+  neither branch.
+- `get()` in a handler and `peek()` anywhere give `undefined` while pending.
+- A poll with no `init` whose first run fails has `.pending` true and `.error` set; `status:` gives
+  `.failed`; a later success gives neither.
+- A derive that switches to reading a pending signal becomes pending again and holds no value.
+- Freeing: a pending derive and its `.pending` drop with their owner (weak reference, live counts).
 
 ### `null` and `NaN` [M3]
 
@@ -57,14 +131,32 @@ A poll, async derive or source made without `init` is **pending** until its firs
 
 ### Async derive [C, item 9]
 
-`bar.derive(fn, { init })` where `fn` may be a generator:
+`bar.derive(fn, { init })` where `fn` may be a generator function. A plain `fn` is today's derive.
 
-- Tracks what it reads before its first `yield`; a change cancels the running run (calls aborted,
-  `finally` runs) and starts a fresh one.
-- Its value is the generator's return. A failure keeps the last value and sets `.error`; the next
-  success clears it.
-- Has `.pending`, `.error` and `.updated` as polls do.
-- A non-generator `fn` returning a Promise stays an error, reported at the line that made it.
+**Signature:** `derive<T>(fn: () => Generator<Promise<unknown>, T>, opts?: { init?: T, linger?: duration }): AsyncDerive<T>`.
+`AsyncDerive<T>` is a `Derive<T>` with `.error` (a signal of the last run's error or `null`),
+`.updated` (a signal of the last success's time in ms, pending until one) and `.refresh()`
+(bound).
+
+**Runs**
+
+- Lazy, as derives are: it runs only while something reads it (or `linger` after the last reader
+  goes; default 0), so an unread one starts no work.
+- A run is a task owned by the derive: it starts when the derive gains its first reader, when
+  something it read before its first `yield` changes, or on `refresh()`.
+- Reads before the first `yield` are tracked; reads after are not. A pending read before the first
+  `yield` ends the run quietly (section 1).
+- A new run cancels the one in progress: its pending calls are aborted, its generator is ended with
+  `return()` so `finally` blocks run, and nothing it would have set lands.
+- The value is what the generator returns, compared with `Object.is` as a set is.
+- A thrown error or a rejected `yield`: the value stays, `.error` is set and reported once per run
+  of failures (as polls do); the next success clears `.error` and sets `.updated`.
+- An `AbortError` from the run's own cancellation is neither an error nor reported.
+- A plain `fn` that returns a Promise stays an error, reported at the line that made the derive.
+
+**Tests:** re-runs on a tracked change and not on an untracked one; a change mid-run aborts the old
+run (its `finally` runs, its result is dropped); a failure keeps the value and sets `.error`, a
+success clears it; unread, it starts nothing; `refresh()` re-runs it; freeing drops its task.
 
 ### Polls
 
@@ -99,15 +191,32 @@ gives `State<typeof init>`; service fields are typed. Before #95.
 
 ## 3. Actions [L1]
 
-`bar.action(fn)`: a callable that runs `fn` (a generator or Promise-returning function) with the
-arguments it's called with.
+`bar.action(fn)`: a callable that runs `fn` with the arguments it's called with.
 
-- `.running` (boolean signal) and `.error` (the last run's error, or `null`).
-- A call while running is ignored; a new call clears `.error`.
-- Owned where it's made: made in a `w.each` row, its state is per row; closing the dropdown it was
-  made in aborts it. One that must outlive its dropdown is made at the top level.
+**Signature:** `action<A extends unknown[], T>(fn: (...args: A) => Generator<Promise<unknown>, T> | Promise<T> | T): Action<A, T>`.
+`Action` is a function `(...args: A) => Promise<T | undefined>` with `.running` (a boolean signal,
+`false` at first) and `.error` (a signal of the last run's error or `null`).
+
+**Semantics**
+
+- A call starts a run as a task of the owner current when the action was made, not of the caller:
+  a click handler's call belongs to the row or dropdown that made the action.
+- On start: `.error` is set to `null`, `.running` to `true`. On end, `.running` goes `false`; a
+  failure sets `.error` (and logs it at debug level, not as a programming error); success leaves it
+  `null`.
+- The returned Promise resolves with the result, or with `undefined` on failure or abort: it never
+  rejects, so a handler needn't catch.
+- A call while running is ignored and resolves with `undefined` at once.
+- The owner's disposal aborts a running run (an `AbortError`, neither `.error` nor logged).
+- Usable as a handler: `on_click: join` calls it with the handler's arguments (`self` last, J1).
+- An action made inside a dropdown dies with it; one that must outlive its dropdown is made at
+  the top level or in the bar's component.
 - Docs patterns: prefer a service's own busy state for the spinner and the action for its error;
   a hold made in a `w.show` branch's component lasts while the branch is shown.
+
+**Tests:** `.running` goes `true` then `false`; a failure sets `.error` and the Promise resolves
+`undefined`; a second call while running is ignored; the next call clears `.error`; disposing the
+owner aborts the run without setting `.error`; freeing drops the action.
 
 ```js
 const join = action(function* () { yield net.join(); });
@@ -165,16 +274,43 @@ part once all finish; an abort still aborts the whole call.
   keeps one meaning.
 - **`class` takes a list** of strings, string signals and condition objects [R5].
 - **Tooltips are plain text;** `tooltip_markup` for markup [L2].
-- **`status: signal`** (common prop) on anything with `.error`: `.pending` before the first value,
-  `.stale` while the last run failed, and "Update failed 12 min ago: <reason>" appended to the
-  tooltip [B]. On a dropdown's content it also puts a "Loading…" line at the top while pending
-  and an "Update failed: <reason>" line while stale; both are classed (`.status_line`) for CSS.
+- **`status: signal`** (common prop) [B], specified below.
 - **Commands may hold signals and functions,** read when run: `on_click: ['xdg-open', q.url]`
   [item 10].
 - **Handlers get the widget last:** `on_click: (self) => self.dropdown.open()`, with
   `self.dropdown.open()` and `.close()`; replaces the internal `with_opener` [J1].
 - **Box spacing defaults from the theme** (`border-spacing` in `base.css`); `spacing` overrides
   [Q2].
+
+### `status:` [B]
+
+**Accepts** a signal with `.error` and `.pending`: a poll, an async derive, a source, `bar.follow`,
+or an action (where `.running` stands for pending). Anything else is an error at the call.
+
+**Classes** on the widget, exactly one at a time or none:
+
+| Class | When |
+| --- | --- |
+| `.pending` | No value yet and no error (an action: running) |
+| `.failed` | No value and the last run failed |
+| `.stale` | A value, and the last run failed |
+
+**Tooltip:** while `.failed` or `.stale`, a line is appended after the widget's own tooltip (or
+is the tooltip, without one): `Update failed <ago>: <reason>`, where `<ago>` is
+`format.ago(failed_at, now)` (re-rendered each minute while shown) and `<reason>` is the error's
+`reason` (P), else its `message`. An action's line has no `<ago>`: `Failed: <reason>`.
+
+**On a dropdown's content** (the widget passed as `dropdown`, or the root of what a dropdown
+function returns), `status:` also inserts, as the first children, a `w.label` with class
+`.status_line` and `.pending` ("Loading…") while pending, or with `.status_line` and `.failed` or
+`.stale` ("Update failed: <reason>") while either. Only on a container (`w.column`, `w.row`,
+`w.list`); elsewhere it gives classes and the tooltip only.
+
+**`w.list(items, row, { status })`** inserts the same lines above its rows, and its `empty` text
+shows only when `status` has a value and `items` is empty.
+
+**Tests:** each class at the right time and never two; the tooltip line and its reason; the
+dropdown's lines appear and go; `w.list`'s empty text doesn't show while pending.
 
 ### Inputs [M1, M2]
 
@@ -188,9 +324,10 @@ part once all finish; an abort still aborts the whole call.
 
 - `w.each` keys by `id`; plain objects without one, and numbers, by index; strings by value. A
   key function gets `(item, index)`. widgets.md: a key covers whatever decides a row's shape.
-- `w.each` inside `w.grid` places its rows as cells in order; a row may return an array, flattened
-  into cells; nested ranges keep positions across inserts and removals. An empty cell is a real
-  widget (`w.label('')`).
+- `w.each` inside `w.grid` already places its rows as cells in order and lays the cells out again
+  on each change (grid.js `Cells` is a range host). New: a row may return an array, flattened into
+  cells, including nested `w.each` ranges (a calendar week: its number plus seven days). An empty
+  cell is a real widget (`w.label('')`).
 - **Facts in a grid come from a derive that leaves out missing ones,** since a hidden cell shifts
   every cell after it. `w.fact`'s own hiding is for boxes.
 
@@ -201,18 +338,29 @@ part once all finish; an abort still aborts the whole call.
 
 ### Parts [T]
 
-Exported from `w`, built from primitives, styled once in `base.css`:
+Exported from `w`, each written with `w.define` (section 11) from primitives, so each takes the
+common props too and carries its type as a class. Every content argument and option is reactive
+(a value, a signal or a function) unless marked fixed. Text arguments follow L3: one that hides
+hides its label. `base.css` styles them with palette tokens (theming.md); the classes below are
+the styling contract.
 
-| Part | What it is |
-| --- | --- |
-| `w.header(title, { subtitle, pill, icon, trailing })` | A dropdown's title row |
-| `w.section(title, children)` | A captioned tile |
-| `w.fact(caption, value)` | A labelled line; hides whole when `value` hides |
-| `w.stat(caption, value, { progress, chart, subtitle })` | A headline value with a bar or sparkline |
-| `w.item({ icon, title, subtitle, trailing, busy, error, on_click })` | A list row with a spinner while busy and an error line |
-| `w.level(value, { icon, name, muted, max })` | Mute chip, name over slider, percent |
-| `w.choices(value, options, { names, icons })` | A segmented picker setting a writable value |
-| `w.list(items, row, { empty, status })` | `w.each` with an empty placeholder and loading and error lines |
+| Part | Tree | Classes |
+| --- | --- | --- |
+| `w.header(title, { subtitle, icon, pill, trailing })` | row: icon?, column(title label, subtitle label), pill label?, trailing? | `.header`; `.title`, `.subtitle`, `.pill` (a string-signal `pill` also adds its value as a class) |
+| `w.section(title, children)` | column: caption label, ...children | `.section`, `.caption`; hides while every child is hidden, as `w.group` |
+| `w.fact(caption, value)` | row: caption label (hexpand), value label | `.fact`, `.caption`, `.value`; the whole row hides while `value` hides |
+| `w.stat(caption, value, { subtitle, progress, max, marks, chart, chart_kind })` | column: row(caption, value), subtitle?, `w.progress(progress, { max, marks })`?, `w.graph(chart, { kind: chart_kind })`? | `.stat`, `.caption`, `.value`, `.subtitle`; `progress` and `chart` are omitted when not given |
+| `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle?), spinner while `busy`, trailing?), error label? | `.item`; `.busy` while busy; `.error` on the error label. Insensitive while `busy` unless `sensitive` is given. `error` takes an error (shows its `reason`) or text |
+| `w.level(value, { icon, name, muted, max, step })` | row: mute button(icon), column(name, `w.slider(value, { max })`), percent label | `.level`, `.muted` while muted. The mute button toggles a writable `muted`; the slider writes `value` (M1); `step` as M2; `max` default 100 |
+| `w.choices(value, options, { names, icons })` | row (homogeneous) of buttons, one per option | `.choices`; `.choice` per button, `.active` on the current; the option's value as a class. A click sets a writable `value`; `names` and `icons` are objects or functions of the option |
+| `w.list(items, row, { key, empty, status })` | status lines?, empty label?, `w.each(items, row, { key })` | `.list`; `.empty` on the placeholder; status lines as `status:` (above) |
+
+Names: `title`, `caption`, `subtitle` are text; `icon` is an icon reference or a theme name;
+`trailing` is any child.
+
+**Tests** per part: its tree and classes; hiding (a `w.fact` with a hidden value, a `w.section`
+with every child hidden); `w.item`'s spinner, insensitivity and error line; `w.level` and
+`w.choices` writing back; `w.list`'s placeholder and status lines; freeing.
 
 ### Later
 
@@ -223,6 +371,29 @@ span on a shared scale) [S4]. Collapse's compact forms are #207.
 
 - An anchor hidden while its own dropdown is open stays shown until the dropdown closes.
 - `caps.window_workspaces`: the backend reports `window.workspace` [K].
+
+## Host and Rust changes
+
+Most of the spec is JS (`js/lunebar/`). These need the host, the services or the CLI; each host
+change is declared in `js/lunebar/host_functions.d.ts` in the same PR, as AGENTS.md requires.
+
+| Change | Where | Declaration |
+| --- | --- | --- |
+| Failures carry a display text | Every host error path; host.js gives the class (#193 item 3) | `Failure { name; message; reason: string }` |
+| `ExecError` stderr | The `spawn` stream keeps the last 4 KB of stderr, still logging it | `StreamEnd { error; status; stderr: string }` |
+| A missing program is 127 | `spawn`: a failure to start with `ENOENT` ends with `status: 127`, `stderr: '<program>: not found'`, `error: null` | as above |
+| `bar.secret` gives `null` when unset | The `secret` request: no keyring item and no file is `ok null`; keyring failures and bad permissions stay `err` | `secret: { args: [name: string]; result: string \| null }` |
+| `lunebar secret set`/`clear` reload | The CLI asks a running bar to reload over the IPC socket after storing (ipc.md) | none |
+| Service fields `null`, not `NaN` | The battery, network and audio services' published values (and svc.js docs) | none |
+| Service fields pending until the first snapshot | feed.js makes service sources without `init` | none (JS) |
+| A writable field ignores a set to its current value | feed.js's setter compares before sending | none (JS) |
+| `caps.window_workspaces` | Each compositor backend sets it where `window.workspace` is known | `Caps` gains the flag |
+| `svc.tray` activation fallback | The tray service resolves `activate()` with `false` when the app has no primary action (libappindicator's `UnknownMethod`), so the built-in opens the menu | none |
+
+Already there, so JS only: `bar.read` (the `read_file` request `watch.file` uses), `format.time`
+(`format_time`; the JS side reads a `'YYYY-MM-DD'` string as local midnight before calling),
+`ws.wait` and `unsubscribe` (ws.js), `http.json`/`text` and `exec.json`, grids filled by
+`w.each`.
 
 ## 10. Docs
 
@@ -248,14 +419,37 @@ render })`**, so users can share widgets with the same checks and common-prop ha
 built-ins (rather than plain functions calling `bar.check` themselves, which would lose the
 common-prop merge):
 
-- `options` maps each option to a check from **`bar.check`** (`number`, `boolean`, `string`,
-  `callback`, `command`, `one_of(...)`, `list_of(check)`, `record_of(check)`); unknown options get
-  "did you mean".
-- The result is `(options) => blueprint` taking its options and the common props; a common prop
-  given replaces the widget's own, `class` adds; the type is its class and default `name`.
-- `render(options, { output, bar })` returns a blueprint. Availability (`service`, `caps`) is the
-  render's own `w.show`, not a field.
-- Built-ins keep a `source` option to take a fake service in tests.
+**Signature**
+
+```ts
+w.define<C, O>(type: string, spec: {
+    content?: Check[];                       // checks for positional content arguments, in order
+    options: Record<keyof O, Check>;         // the widget's own options
+    fixed?: (keyof O)[];                     // options that must be plain values, not reactive
+    render(content: C, options: O, mount: { output, bar }): Blueprint;
+}): (...args: [...C, (O & CommonProps)?]) => Blueprint
+```
+
+- Follows `name(content, options)`: `w.battery({ warning })` has no content, `w.fact('CPU', cpu)`
+  has two; the options object is always last and optional.
+- `bar.check` is the check vocabulary: `number`, `boolean`, `string`, `callback`, `command`,
+  `icon`, `signal`, `any`, `one_of(...values)`, `list_of(check)`, `record_of(check)`,
+  `optional(check)`. A check is `(value) => null | 'what was expected'`, so user checks are plain
+  functions.
+- At the call: content and options are checked, unknown options get "did you mean", and errors
+  point at the caller's line (`site.js::error_at`), prefixed `w.<type>:`. Reactive options are
+  checked when they produce a value, as config.md says.
+- Common props: given ones are applied to the rendered root, replacing the root's own, except
+  `class`, which adds. The root gets `type` as a class; `name` defaults to `type`.
+- `render` runs once per mount under the mount's owner, so it may make per-mount state; it returns
+  one blueprint. Availability is part of the render (`w.show(svc.battery.available, …)`), so a
+  widget whose service is missing builds nothing.
+- Built-ins take a `source` option (a check `service_with(field)`) for a fake service in tests; it
+  isn't part of `bar.check`.
+
+**Tests:** content and option checks with "did you mean" at the caller's line; common props
+replace and `class` adds; the type class and default name; per-mount state in `render`; a
+`source` fake; freeing a mount drops what `render` made.
 
 ### Per built-in
 
