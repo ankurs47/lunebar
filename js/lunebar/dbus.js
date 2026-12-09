@@ -2,7 +2,7 @@
 // session bus, each closed with the owner it was made under. The host introspects an object on
 // its first call, so calls take plain values; D-Bus values cross as JSON text. A proxy never
 // starts a daemon: its properties are empty while the name has no owner.
-import { host_error, open, request } from './host.js';
+import { host_error, open, parse_json, request } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
@@ -59,12 +59,10 @@ class DBusProxy {
      */
     call(method, ...args) {
         const sent = JSON.stringify(args);
-        return request(current_owner(), 'dbus_call', this.id, method, sent).then(
-            (/** @type {string} */ text) => {
-                const values = JSON.parse(text);
-                return values.length > 1 ? values : values[0];
-            },
-        );
+        return request(current_owner(), 'dbus_call', this.id, method, sent).then((text) => {
+            const values = parse_json(text);
+            return values.length > 1 ? values : values[0];
+        });
     }
 
     /**
@@ -83,9 +81,9 @@ class DBusProxy {
 
     /** @param {import('./host_functions.js').Openings['dbus_proxy']['events']} event */
     event([kind, text]) {
-        if (kind === 'properties') this.properties.set(JSON.parse(text));
-        else if (kind === 'signal') {
-            const [name, args] = JSON.parse(text);
+        if (kind === 'properties') this.properties.set(parse_json(text));
+        else {
+            const [name, args] = parse_json(text);
             for (const { fn, owner } of this.handlers.get(name) ?? []) {
                 call(owner, `the ${name} handler`, fn, ...args);
             }
@@ -152,7 +150,7 @@ class Bus {
             'dbus_objects',
             [this.kind, name, path, pick ?? null],
             (kind, payload) => {
-                if (kind === 'tree') tree.set(JSON.parse(payload));
+                if (kind === 'tree') tree.set(parse_json(payload));
                 else report(pick_error(host_error(payload), site), what);
             },
         ).catch((e) => report(e, what));

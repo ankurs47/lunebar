@@ -18,6 +18,17 @@ export type Token = number;
 /** A callback host.js registered, for the host to report to. */
 export type CallbackId = number;
 
+declare const json: unique symbol;
+
+/**
+ * JSON text of a `T`, as D-Bus values and picked output cross (parsing in QuickJS is cheaper than
+ * building large trees through the engine). Not a string to tsc: read it with host.js's
+ * `parse_json`.
+ */
+export interface JsonText<T = unknown> {
+    readonly [json]: T;
+}
+
 /** What the bar runs in. */
 export interface Info {
     version: string;
@@ -84,8 +95,8 @@ export interface HttpAnswer {
     /** Lower-case names; repeats joined by `, `. */
     headers: Record<string, string>;
     text: string;
-    /** The picked body as JSON text, replacing `text`; null when not picked. */
-    picked: string | null;
+    /** The picked body, replacing `text`; null when not picked. */
+    picked: JsonText | null;
 }
 
 /** Where `bar.dbus`'s test service is (`dbus_service`). */
@@ -208,11 +219,15 @@ export interface Functions {
 
 /** The host functions that answer once: `name(...args, token, callback)`, through `request`. */
 export interface Requests {
-    pick: { args: [program: string, json: string]; result: string };
+    pick: { args: [program: string, json: string]; result: JsonText };
     read_file: { args: [path: string, pick: string | null]; result: string | null };
     secret: { args: [name: string]; result: string };
     http: { args: [request: HttpRequest]; result: HttpAnswer };
-    dbus_call: { args: [proxy: HandleId, method: string, args: string]; result: string };
+    /** `args` as JSON text of a list; the values it answered. */
+    dbus_call: {
+        args: [proxy: HandleId, method: string, args: string];
+        result: JsonText<unknown[]>;
+    };
     dbus_set: { args: [proxy: HandleId, property: string, value: string]; result: null };
     service_call_async: { args: [name: string, method: string, args: unknown[]]; result: unknown };
     app_lookup: { args: [app_id: string]; result: AppEntry | null };
@@ -273,17 +288,19 @@ export interface Openings {
         args: [url: string, headers: Record<string, string>, protocols: string[]];
         events: WebSocketEvent;
     };
-    /** Properties as JSON text, all of them each time; a signal as `[name, args]` JSON text. */
+    /** All the properties each time; a signal's name and arguments. */
     dbus_proxy: {
         args: [bus: string, name: string, path: string, iface: string];
-        events: ['properties', string] | ['signal', string];
+        events:
+            | ['properties', JsonText<Record<string, unknown>>]
+            | ['signal', JsonText<[string, unknown[]]>];
     };
     /** Whether the name has an owner, first when known. */
     dbus_watch_name: { args: [bus: string, name: string]; events: ['owner', boolean] };
-    /** The tree as JSON text, picked; or why the pick failed. */
+    /** The tree, picked; or why the pick failed. */
     dbus_objects: {
         args: [bus: string, name: string, path: string, pick: string | null];
-        events: ['tree', string] | ['failed', Failure];
+        events: ['tree', JsonText] | ['failed', Failure];
     };
 }
 

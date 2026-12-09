@@ -70,6 +70,18 @@ function callback(fn) {
     return id;
 }
 
+/**
+ * The value JSON text from the host holds.
+ *
+ * @template T
+ * @param {import('./host_functions.js').JsonText<T>} text
+ * @returns {T}
+ */
+export function parse_json(text) {
+    // It's a string the host declared as JSON text of a `T`.
+    return JSON.parse(/** @type {string} */ (/** @type {unknown} */ (text)));
+}
+
 /** How many callbacks are registered, for leak tests. */
 export function callback_count() {
     return callbacks.size;

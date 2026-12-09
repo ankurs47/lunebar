@@ -1,7 +1,7 @@
 // `bar.http` (api.md, "Network"): requests through the process's libsoup session, which caches
 // and revalidates, and holds back a host that answered `429`/`503` with `Retry-After`. Ends with
 // its owner. A poll's run that gets `X-Poll-Interval` waits at least that long before the next.
-import { request as host_request } from './host.js';
+import { request as host_request, parse_json } from './host.js';
 import { current_owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { stretch_poll } from './poll.js';
@@ -85,7 +85,7 @@ export function request(url, opts = {}) {
     return host_request(owner, 'http', fields).then(
         (r) => {
             const response = new HttpResponse(r);
-            if (r.picked !== null) response.picked = JSON.parse(r.picked);
+            if (r.picked !== null) response.picked = parse_json(r.picked);
             const interval = Number(response.headers['x-poll-interval']);
             if (interval > 0) stretch_poll(owner, interval);
             if (check && !response.ok) throw new HttpError(method, fields.url, response);
