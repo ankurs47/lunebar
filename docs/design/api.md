@@ -69,7 +69,11 @@ one fails. Until they land:
 | `bar.persist`, `bar.default_config` | #28 |
 | `bar.errors` | #91 |
 | `w.bluetooth` | #93 |
-| `bar.merge`, `bar.defaults`, `bar.css`, `bar.all`, `bar.race`, `bar.service` | none yet |
+| `bar.merge` | #201 |
+| `bar.defaults` | #202 |
+| `bar.css` | #203 |
+| `bar.all`, `bar.race` | #204 |
+| `bar.service` | #205 |
 
 ## Widget syntax
 
@@ -179,7 +183,7 @@ value wins over `init`; keys are global. `lunebar msg persist [clear [key]]` lis
 
 ### Generated CSS
 
-Planned. `bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
+Planned (#203). `bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
 code, for continuously varying values (not whole stylesheets or animation). Each call is its own
 provider at `USER + 5`, display-wide, re-parsed at most once per flush, removed with its owner. A
 result that doesn't parse keeps the previous CSS and is reported. Don't call it in a per-bar
@@ -308,7 +312,7 @@ with `secret-tool store application lunebar name <name>` work too. `lunebar --te
 
 `w.each` passes a live item as it is, and a plain object as a set of field signals.
 
-**Custom services** (planned): `bar.service(name, setup)` follows the same lifecycle as built-ins.
+**Custom services** (planned, #205): `bar.service(name, setup)` follows the same lifecycle as built-ins.
 
 ```js
 export default bar.service('weather', ({ available, feed, family }) => {
