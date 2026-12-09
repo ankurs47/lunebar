@@ -8,7 +8,9 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - One form: `w.x(content, options)` ([api.md](api.md#widget-syntax)).
 - **Behaviour widgets** (`w.counter`, `w.meter`, `w.toggle`, `w.cycle`, `w.menu`, `w.actions`)
   package the shapes most widgets share (#175).
-- Every prop except `name`, `id`, `dropdown` and `on_*` may be a signal or function.
+- Every prop except `name`, `id`, `dropdown`, `status` and `on_*` may be a signal or function.
+- **`status:` shows async state the same way everywhere:** a class, a tooltip line and, on a
+  dropdown's content, a line above it (#211).
 - State is expressed as classes; looks are CSS.
 - Inputs are controlled: sliders and switches show their signal, not their own state.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
@@ -30,6 +32,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | `on_scroll(dir)` | `up`, `down`, `left`, `right`; touchpad accumulated into steps |
 | `on_hover(inside)` | Pointer enters or leaves |
 | `dropdown` | A content function, `w.dropdown(fn, options)`, or `false` ([dropdowns.md](dropdowns.md)) |
+| `status` | A poll, async derive, source, `bar.follow` or `bar.action` whose state the widget shows ([below](#status)) |
 
 Handlers may wait (generators or `async`).
 
@@ -83,6 +86,31 @@ low only on battery) passes its own classes from `bar.levels` of a value that is
 `w.toggle` is a bar button; `w.switch` stays GTK's switch for dropdown rows. A built-in rendered
 as a behaviour widget is one widget with both classes (`.cycle.power_profile`); the props a user
 gives still replace the built-in's own, but for `class`, which adds to its state classes.
+
+## Status
+
+`status: s` takes a poll, an async derive, a source, `bar.follow` or an action; anything else is
+an error at the `w.*` call. The widget has one of these classes at a time, or none:
+
+| Class | When |
+| --- | --- |
+| `.pending` | No value yet and no error; an action: running |
+| `.failed` | No value and the last run failed; an action: its last run failed |
+| `.stale` | A value, and the last run failed |
+
+While `.failed` or `.stale`, a line follows the `tooltip` prop's text (or is the tooltip):
+`Update failed 5 min ago: <reason>`, re-rendered each minute; an action's is `Failed: <reason>`.
+The reason is the error's `reason`, else its message. A plain source and `bar.follow` have no
+error, so they are only ever `.pending`.
+
+On a dropdown's content (the `w.column` or `w.row` the content is), `status` also puts a label
+with `.status_line` first: "Loading…" with `.pending`, or "Update failed: <reason>" with `.failed`
+or `.stale`; hidden otherwise. Other content gets the classes and the tooltip only.
+
+```js
+const weather = bar.poll('10m', () => bar.http.json(url));
+w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.column(rows, { status: weather }) })
+```
 
 ## Notes
 

@@ -88,6 +88,24 @@ window.bar .charging {
   color: var(--success);
 }
 
+/* `status:` (widgets.md): a widget with no value yet or a failed update dims; the line above a
+   dropdown's content says why. */
+.pending,
+.failed {
+  opacity: 0.6;
+}
+
+.status_line {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  margin: 2px 8px;
+}
+
+.status_line.failed,
+.status_line.stale {
+  color: var(--warning);
+}
+
 /* Under window.bar, to outrank the bar's button reset above. */
 window.bar .workspaces button {
   padding: 0 8px;

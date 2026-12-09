@@ -82,6 +82,7 @@ js_tests!(
     tray_widgets,
     pending,
     pending_widgets,
+    status_widgets,
     service_values,
     ipc,
     arguments,

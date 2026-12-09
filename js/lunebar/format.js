@@ -49,6 +49,22 @@ export function celsius(degrees) {
 }
 
 /**
+ * How long before `now` the time `ms` was: `'just now'` under a minute, then `'5 min ago'`,
+ * `'3 h ago'`, `'2 d ago'`. Both are ms since the epoch.
+ *
+ * @param {number | null} ms
+ * @param {number} [now]
+ */
+export function ago(ms, now = Date.now()) {
+    if (!known(ms)) return UNKNOWN;
+    const minutes = Math.floor(Math.max(0, now - ms) / 60_000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
+}
+
+/**
  * @param {number | null} v
  * @returns {v is number}
  */

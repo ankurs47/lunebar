@@ -7,6 +7,7 @@ import { call } from '../task.js';
 import { auto_align, BUTTONS, height_cap } from './dropdown.js';
 import { as_children, box_of, build } from './mount.js';
 import { class_list } from './props.js';
+import { with_status_line } from './status_line.js';
 import { SCROLLS_PAST_LIMIT, Widget } from './widget.js';
 
 export class Anchor {
@@ -87,7 +88,7 @@ export class Anchor {
         const what = this.name ? `the '${this.name}' dropdown` : 'a dropdown';
         const children = as_children(call(owner, what, this.spec.content, dd), what);
         if (children.length === 0) return null;
-        if (children.length === 1) return build(/** @type {any} */ (children[0]), mount);
+        if (children.length === 1) return build(with_status_line(children[0]), mount);
         return box_of(children, mount, 'vertical');
     }
 

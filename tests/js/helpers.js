@@ -103,6 +103,15 @@ test('format: percent, duration, bytes, celsius; null is empty', () => {
     assert_eq([format.celsius(45.4), format.celsius(null)], ['45°C', '']);
 });
 
+test('format.ago: just now under a minute, then minutes, hours and days', () => {
+    const now = 1_000_000_000_000;
+    const ago = (/** @type {number} */ s) => format.ago(now - s * 1000, now);
+    assert_eq(
+        [ago(30), ago(300), ago(3 * 3600 + 59 * 60), ago(2 * 86400), format.ago(null, now)],
+        ['just now', '5 min ago', '3 h ago', '2 d ago', ''],
+    );
+});
+
 test('setter: the handler given, else a writable signal’s set, else a throw', () => {
     const s = state(1);
     setter(s, undefined, 'w.cycle', 'on_change')(2);

@@ -135,6 +135,7 @@ const counter = ({ output }) => {
 | `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row |
 | `bar.levels(s, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
 | `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one |
+| `bar.format.ago(ms, now)` | `'just now'`, `'5 min ago'`, `'3 h ago'`, `'2 d ago'`; `now` defaults to `Date.now()` |
 
 Rules:
 
