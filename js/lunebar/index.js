@@ -11,6 +11,7 @@ import { Derive, PENDING, State } from './signal.js';
 import { is_generator_function } from './task.js';
 import { call_site } from './widgets/site.js';
 
+export { action } from './action.js';
 export { apps } from './apps.js';
 export { dropdowns } from './builtins/dropdowns.js';
 export { caps } from './caps.js';
