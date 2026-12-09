@@ -76,7 +76,7 @@ test("disposing the action's owner aborts its run, without an error", async () =
 test("a run belongs to the action's owner, not the caller's", async () => {
     const maker = new Owner(current_owner());
     const caller = new Owner(current_owner());
-    const act = maker.run(() => action(() => sleep(20)));
+    const act = maker.run(() => action(() => sleep('20ms')));
     const result = caller.run(() => act());
     caller.dispose();
     await result;
@@ -89,11 +89,11 @@ test('a freed action is collected', async () => {
     const refs = [];
     const owner = new Owner(current_owner());
     owner.run(() => {
-        const act = action(() => sleep(1));
+        const act = action(() => sleep('1ms'));
         act();
         refs.push(new WeakRef(act));
     });
-    await sleep(10);
+    await sleep('10ms');
     owner.dispose();
     await settle();
     host.gc();
