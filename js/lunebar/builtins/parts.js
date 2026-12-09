@@ -1,6 +1,5 @@
 // What the built-ins' dropdown parts share: a section with its caption, an error line, a failed
-// network call's reason as a row shows it, and the volume and microphone icons.
-import { icon } from '../icons/icon.js';
+// network call's reason as a row shows it.
 import { message_of } from '../report.js';
 import { column } from '../widgets/box.js';
 import { label } from '../widgets/label.js';
@@ -8,8 +7,6 @@ import { label } from '../widgets/label.js';
 /**
  * @typedef {{ source?: import('../svc.js').NetworkService }} PartOptions `source`: a service in
  *   place of `svc.network`
- *
- * @typedef {import('../svc.js').AudioService} AudioService
  */
 
 /**
@@ -46,22 +43,4 @@ export function reason(e) {
 /** @param {string} text */
 export function capitalised(text) {
     return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/**
- * The output's icon, by its volume and whether it's muted.
- *
- * @param {AudioService} audio
- */
-export function volume_icon(audio) {
-    return () => icon.volume(audio.volume.get(), audio.muted.get());
-}
-
-/**
- * The microphone's icon, crossed out while muted.
- *
- * @param {AudioService} audio
- */
-export function mic_icon(audio) {
-    return () => (audio.mic_muted.get() ? icon.mic_muted : icon.mic);
 }
