@@ -2,46 +2,41 @@
 // else its index, optionally followed by its windows' app icons; a click focuses it, scrolling
 // steps through the output's workspaces. Each button keeps its identity by workspace id, so CSS
 // transitions on `.active` run.
-import { boolean, callback, one_of } from '../checks.js';
-import { plain } from '../service.js';
-import { Derive } from '../signal.js';
-import { row } from '../widgets/box.js';
-import { button } from '../widgets/button.js';
-import { scroll_sign } from '../widgets/common.js';
-import { each } from '../widgets/each.js';
-import { label } from '../widgets/label.js';
-import { fixed } from '../widgets/props.js';
-import { builtin } from './builtin.js';
+import { caps, check, derive, w } from '../index.js';
+import { service_of, service_with } from './source.js';
 import { app_icon, on_output } from './windows.js';
 
 /**
  * @typedef {import('../svc.js').Workspace} Workspace
  * @typedef {import('../svc.js').Window} Window
+ * @typedef {import('../signal.js').Signal<Map<string, Window[]> | null>} ByWorkspace
  */
 
 /** `w.workspaces({ output, format, apps, scroll, source })`. */
-export const workspaces = builtin({
-    type: 'workspaces',
+export const workspaces = w.define('workspaces', {
     options: {
-        output: fixed(one_of('own', 'all')),
-        format: fixed(callback),
-        apps: fixed(boolean),
-        scroll: fixed(boolean),
+        output: check.one_of('own', 'all'),
+        format: check.callback,
+        apps: check.boolean,
+        scroll: check.boolean,
+        source: service_with('workspaces'),
     },
-    service: { name: 'compositor', field: 'workspaces', caps: ['workspaces'] },
-    render({ output = 'own', format, apps = false, scroll = true, source, caps }, context) {
-        const compositor = source;
+    fixed: ['output', 'format', 'apps', 'scroll', 'source'],
+    render(_, { output = 'own', format, apps = false, scroll = true, source }, context) {
+        const compositor = service_of(source, 'compositor', ['workspaces']);
+        if (!compositor) return null;
         const connector = context.output?.connector ?? null;
-        const own = new Derive(() =>
-            compositor.workspaces
-                .get()
-                .filter((/** @type {Workspace} */ ws) => on_output(ws.output.get(), connector)),
+        const own = derive(() =>
+            /** @type {Workspace[]} */ (compositor.workspaces.get()).filter((ws) =>
+                on_output(ws.output.get(), connector),
+            ),
         );
         const shown = output === 'all' ? compositor.workspaces : own;
-        const windows = windows_by_workspace(compositor, caps.windows && caps.window_workspaces);
+        const known = source !== undefined || (caps.windows && caps.window_workspaces);
+        const windows = windows_by_workspace(compositor, known);
         const slot = (/** @type {Workspace} */ ws) => workspace_button(ws, format, apps, windows);
         const on_scroll = (/** @type {string} */ dir) => step(own.peek(), dir);
-        return { child: row([each(shown, slot)]), props: scroll ? { on_scroll } : {} };
+        return w.row([w.each(shown, slot)], scroll ? { on_scroll } : {});
     },
 });
 
@@ -51,10 +46,10 @@ export const workspaces = builtin({
  *
  * @param {Record<string, any>} compositor
  * @param {boolean} known
- * @returns {Derive}
+ * @returns {ByWorkspace}
  */
 export function windows_by_workspace(compositor, known) {
-    return new Derive(() => {
+    return derive(() => {
         if (!known || !compositor.windows) return null;
         /** @type {Map<string, Window[]>} */
         const by_id = new Map();
@@ -70,15 +65,15 @@ export function windows_by_workspace(compositor, known) {
  * One workspace's button.
  *
  * @param {Workspace} ws
- * @param {((ws: Record<string, any>) => unknown) | undefined} format
+ * @param {((ws: Workspace) => unknown) | undefined} format given the live workspace
  * @param {boolean} apps whether its windows' app icons follow the label
- * @param {Derive} windows by workspace id, or null
+ * @param {ByWorkspace} windows by workspace id, or null
  */
 function workspace_button(ws, format, apps, windows) {
-    const text = format ? () => format(plain(ws)) : () => ws.name.get() ?? String(ws.index.get());
-    const mine = new Derive(() => windows.get()?.get(ws.id) ?? []);
+    const text = format ? () => format(ws) : () => ws.name.get() ?? String(ws.index.get());
+    const mine = derive(() => windows.get()?.get(ws.id) ?? []);
     const icon = (/** @type {Window} */ win) => app_icon(() => win.app_id.get());
-    return button([label(text), ...(apps ? [each(mine, icon)] : [])], {
+    return w.button([w.label(text), ...(apps ? [w.each(mine, icon)] : [])], {
         class: {
             active: ws.active,
             focused: ws.focused,
@@ -99,6 +94,6 @@ function workspace_button(ws, format, apps, windows) {
 export function step(list, dir) {
     const active = list.findIndex((ws) => ws.active.peek());
     if (active < 0) return;
-    const next = list[active + scroll_sign(dir, true)];
+    const next = list[active + (dir === 'down' || dir === 'right' ? 1 : -1)];
     next?.focus();
 }

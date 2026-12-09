@@ -70,7 +70,8 @@ bars: { main: {
 ### `w.workspaces`
 
 - **Shows:** a button per workspace on the bar's output, by index, labelled with its name or index.
-- **Options:** `output` (`'own'`, `'all'`); `format` (`ws => string`); `apps` (`false`; window
+- **Options:** `output` (`'own'`, `'all'`); `format` (`ws => string`, given the live workspace:
+  `ws => ws.name.get() ?? '•'`); `apps` (`false`; window
   icons after the label); `scroll` (`true`).
 - **Classes** per button: `.active`, `.focused`, `.urgent`, `.empty` (needs `caps.windows` and
   known `window.workspace`).

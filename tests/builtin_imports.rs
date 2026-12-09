@@ -141,15 +141,6 @@ const ALLOWED: &[(&str, &str)] = &[
     ("wifi_networks.js", "../widgets/icon.js"),
     ("wifi_networks.js", "../widgets/label.js"),
     ("wifi_networks.js", "../widgets/spinner.js"),
-    ("workspaces.js", "../checks.js"),
-    ("workspaces.js", "../service.js"),
-    ("workspaces.js", "../signal.js"),
-    ("workspaces.js", "../widgets/box.js"),
-    ("workspaces.js", "../widgets/button.js"),
-    ("workspaces.js", "../widgets/common.js"),
-    ("workspaces.js", "../widgets/each.js"),
-    ("workspaces.js", "../widgets/label.js"),
-    ("workspaces.js", "../widgets/props.js"),
 ];
 
 /// The modules a file's `import ... from '...'` and `export ... from '...'` statements name.

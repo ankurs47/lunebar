@@ -105,16 +105,24 @@ test('workspaces follow snapshots; one with no output shows on every bar', async
     assert_eq(has(buttons(widget())[0], 'active'), true);
 });
 
-test('output: all, and format given the workspace as plain values', async () => {
+test('output: all, and format given the live workspace', async () => {
     send([ws('1', 'DP-1'), ws('3', 'HDMI-A-1', { name: 'x' })]);
     await settle();
     const widget = build(
         w.workspaces({
             output: 'all',
-            format: (/** @type {Record<string, any>} */ ws) => `${ws.index}:${ws.name ?? '-'}`,
+            format: (/** @type {Record<string, any>} */ ws) =>
+                `${ws.index.get()}:${ws.name.get() ?? '-'}`,
         }),
-    )();
-    assert_eq(texts(widget), ['1:-', '3:x']);
+    );
+    assert_eq(texts(widget()), ['1:-', '3:x']);
+    send([ws('1', 'DP-1', { name: 'y' }), ws('3', 'HDMI-A-1', { name: 'x' })]);
+    await settle();
+    assert_eq(texts(widget()), ['1:y', '3:x']);
+});
+
+test('freeing workspaces frees what each button made', async () => {
+    await assert_frees(() => w.workspaces({ apps: true }));
 });
 
 test('scrolling steps to the next or previous workspace, stopping at the ends', async () => {
