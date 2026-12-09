@@ -43,6 +43,42 @@ const UNKNOWN = [
         () => bar.levels(bar.state(0), {}, /** @type {any} */ ({ bellow: true })),
         'below',
     ],
+    [
+        'bar.dbus.session.proxy',
+        () => bar.dbus.session.proxy('org.x', /** @type {any} */ ({ ifce: 'org.x' })),
+        'iface',
+    ],
+    [
+        'bar.dbus.system.objects',
+        () => bar.dbus.system.objects('org.x', '/', /** @type {any} */ ({ pik: '.' })),
+        'pick',
+    ],
+    [
+        'ws.request',
+        () => bar.ws('ws://x').request({}, /** @type {any} */ ({ timout: 1 })),
+        'timeout',
+    ],
+    [
+        'bar.dropdown.open',
+        () => bar.dropdown.open('x', /** @type {any} */ ({ ouput: 'a' })),
+        'output',
+    ],
+    [
+        'bar.dropdown.close',
+        () => bar.dropdown.close('x', /** @type {any} */ ({ ouput: 'a' })),
+        'output',
+    ],
+    [
+        'bar.dropdown.toggle',
+        () => bar.dropdown.toggle('x', /** @type {any} */ ({ ouput: 'a' })),
+        'output',
+    ],
+    [
+        'bar.icon.battery',
+        () => bar.icon.battery(50, /** @type {any} */ ({ chargng: true })),
+        'charging',
+    ],
+    ['bar.icon.wifi', () => bar.icon.wifi(50, /** @type {any} */ ({ lokc: true })), 'lock'],
 ];
 
 test('an unknown option throws at the caller, with a suggestion', () => {

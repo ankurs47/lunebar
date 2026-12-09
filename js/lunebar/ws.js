@@ -4,7 +4,7 @@
 // that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
 import { abortable } from './abortable.js';
 import { check_options } from './arguments.js';
-import { callback, string, string_record, strings } from './checks.js';
+import { callback, duration, string, string_record, strings } from './checks.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { report } from './report.js';
@@ -108,7 +108,10 @@ class Connection extends Session {
         this.handle = {
             connected: this.up,
             send: (msg) => this.send(msg),
-            request: (msg, { timeout } = {}) => this.request(msg, timeout),
+            request: (msg, opts = {}) => {
+                const { timeout } = check_options('ws.request', { timeout: duration }, opts);
+                return this.request(msg, timeout);
+            },
             subscribe: (msg, fn) => this.subscribe(msg, fn),
             close: () => this.close(),
         };

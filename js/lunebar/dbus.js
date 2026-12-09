@@ -2,6 +2,8 @@
 // session bus, each closed with the owner it was made under. The host introspects an object on
 // its first call, so calls take plain values; D-Bus values cross as JSON text. A proxy never
 // starts a daemon: its properties are empty while the name has no owner.
+import { check_options } from './arguments.js';
+import { string } from './checks.js';
 import { host_error, open, parse_json, request } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
@@ -105,7 +107,10 @@ class Bus {
      * @param {{ path?: string, iface?: string }} [opts]
      * @returns {Promise<DBusProxy>}
      */
-    proxy(name, { path = `/${name.replaceAll('.', '/')}`, iface = name } = {}) {
+    proxy(name, opts = {}) {
+        const api = `bar.dbus.${this.kind}.proxy`;
+        const given = check_options(api, { path: string, iface: string }, opts);
+        const { path = `/${name.replaceAll('.', '/')}`, iface = name } = given;
         const proxy = new DBusProxy();
         // Its first `properties` arrive before it's open.
         return open(current_owner(), 'dbus_proxy', [this.kind, name, path, iface], (...event) =>
@@ -140,7 +145,8 @@ class Bus {
      * @param {{ pick?: string }} [opts]
      * @returns {State}
      */
-    objects(name, path, { pick } = {}) {
+    objects(name, path, opts = {}) {
+        const { pick } = check_options(`bar.dbus.${this.kind}.objects`, { pick: string }, opts);
         const tree = new State(null);
         const what = `objects of ${name}`;
         // A pick that doesn't compile is reported at the config line that passed it.
