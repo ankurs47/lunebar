@@ -35,3 +35,10 @@ const NAME = (v) =>
     typeof v === 'string' && Object.hasOwn(NAMED, v)
         ? null
         : "'json', 'lines', 'number', 'text' or a function";
+
+/**
+ * A `parse` option: a parser's name or a function.
+ *
+ * @type {import('./checks.js').Check}
+ */
+export const parse_check = (v) => (typeof v === 'function' ? null : NAME(v));

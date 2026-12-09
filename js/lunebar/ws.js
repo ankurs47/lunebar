@@ -3,6 +3,8 @@
 // `request` and `subscribe` tag what they send with an id under `request_id` and take the replies
 // that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
 import { abortable } from './abortable.js';
+import { check_options } from './arguments.js';
+import { callback, string, string_record, strings } from './checks.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { report } from './report.js';
@@ -11,6 +13,14 @@ import { call } from './task.js';
 import { seconds, within } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
+const OPTIONS = {
+    headers: string_record,
+    protocols: strings,
+    request_id: string,
+    on_open: callback,
+    on_message: callback,
+    on_close: callback,
+};
 
 /**
  * @typedef {import('./owner.js').Owner} Owner
@@ -59,7 +69,15 @@ const REQUEST_TIMEOUT_S = 10;
  * @returns {WebSocket}
  */
 export function ws(url, opts = {}) {
-    const { headers = {}, protocols = [], request_id = 'id', on_open, on_message, on_close } = opts;
+    const given = check_options('bar.ws', OPTIONS, opts);
+    const {
+        headers = {},
+        protocols = [],
+        request_id = 'id',
+        on_open,
+        on_message,
+        on_close,
+    } = given;
     return new Connection(url, request_id).start({
         headers,
         protocols,

@@ -7,6 +7,8 @@
 // alien-signals disposes when that reader runs again, stops, or (for a derive) loses its own
 // last reader. The count reaching zero stops the source once the callback going on is over, since
 // a re-run disposes its children before it reads again.
+import { check_options } from './arguments.js';
+import { any, duration } from './checks.js';
 import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
 import { Cell, untracked } from './signal.js';
@@ -169,7 +171,10 @@ export class Source extends Cell {
  * @param {{ init?: any, linger?: number | string }} [opts]
  */
 export function source(start, opts = {}) {
-    return new Source({ ...opts, start });
+    return new Source({
+        ...check_options('bar.source', { init: any, linger: duration }, opts),
+        start,
+    });
 }
 
 /**
@@ -180,7 +185,8 @@ export function source(start, opts = {}) {
  * @param {(...key: any[]) => Signal} make
  * @param {{ linger?: number | string }} [opts]
  */
-export function family(make, { linger = 0 } = {}) {
+export function family(make, opts = {}) {
+    const { linger = 0 } = check_options('bar.family', { linger: duration }, opts);
     const owner = current_owner();
     /** @type {Map<string, Source>} */
     const signals = new Map();

@@ -2,9 +2,10 @@
 // `w.dropdown(content, options)`, checked when the blueprint is made; and the placement decisions
 // the anchor (anchor.js) takes on each open. Imports nothing that leads back to the primitives.
 
+import { check_options } from '../arguments.js';
 import { boolean, classes, one_of } from '../checks.js';
 import { a } from '../config.js';
-import { Blueprint, check_options } from './blueprint.js';
+import { Blueprint } from './blueprint.js';
 import { call_site, error_at } from './site.js';
 
 /** The mouse button numbers, by the `button` option's names. */

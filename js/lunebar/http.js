@@ -1,6 +1,8 @@
 // `bar.http` (api.md, "Network"): requests through the process's libsoup session, which caches
 // and revalidates, and holds back a host that answered `429`/`503` with `Retry-After`. Ends with
 // its owner. A poll's run that gets `X-Poll-Interval` waits at least that long before the next.
+import { check_options } from './arguments.js';
+import { any, boolean, duration, record_of, string, string_record } from './checks.js';
 import { request as host_request, parse_json } from './host.js';
 import { current_owner } from './owner.js';
 import { pick_error } from './pick.js';
@@ -8,6 +10,17 @@ import { stretch_poll } from './poll.js';
 import { seconds } from './time.js';
 
 const DEFAULT_TIMEOUT_S = 10;
+/** The options of a verb's shorthand, which sets the method itself. */
+const VERB_OPTIONS = {
+    query: record_of(any, 'an object of query parameters'),
+    headers: string_record,
+    body: string,
+    json: any,
+    timeout: duration,
+    check: boolean,
+    pick: string,
+};
+const OPTIONS = { ...VERB_OPTIONS, method: string };
 
 /**
  * @typedef {object} RequestOptions
@@ -77,6 +90,17 @@ export class HttpError extends Error {
  * @returns {Promise<HttpResponse>}
  */
 export function request(url, opts = {}) {
+    return send(url, check_options('bar.http.request', OPTIONS, opts));
+}
+
+/**
+ * `request` with checked options.
+ *
+ * @param {string} url
+ * @param {RequestOptions} opts
+ * @returns {Promise<HttpResponse>}
+ */
+function send(url, opts) {
     const { method = 'GET', check = true } = opts;
     const fields = request_fields(url, method, opts);
     // Taken now: after the first wait, neither the owner nor the caller's line is known.
@@ -153,7 +177,8 @@ function with_query(url, query) {
  * @returns {(url: string, opts?: RequestOptions) => Promise<HttpResponse>}
  */
 function verb(method) {
-    return (url, opts = {}) => request(url, { ...opts, method });
+    const api = `bar.http.${method.toLowerCase()}`;
+    return (url, opts = {}) => send(url, { ...check_options(api, VERB_OPTIONS, opts), method });
 }
 
 export const get = verb('GET');

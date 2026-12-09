@@ -11,6 +11,9 @@ system. This page writes `bar.x` for the export `x`.
 - **One call shape: `name(content, options)`.** Content is what has no sensible default, in order;
   every other parameter goes in an options object last. No content inside options, no builders,
   setup objects or registration.
+- **Options are checked** at every call that takes them, as `w.*` and the config are: an unknown
+  key or a value of the wrong type throws at the caller's line (`bar.socket: 'on_mesage' is not an
+  option (did you mean 'on_message'?)`). An option left `undefined` counts as not given (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
   handles or wire types.
 - **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.

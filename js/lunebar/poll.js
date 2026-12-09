@@ -3,11 +3,12 @@
 // is older than the interval, it runs at once. Runs never overlap, and a failure keeps the last
 // value, is logged once per run of failures, and is the `error` signal until a run succeeds.
 
-import { is_command } from './checks.js';
+import { argument_error, check_options } from './arguments.js';
+import { any, boolean, is_command, string } from './checks.js';
 import { exec } from './exec.js';
 import { host, subscribe } from './host.js';
 import { Owner, on_cleanup } from './owner.js';
-import { parser } from './parse.js';
+import { parse_check, parser } from './parse.js';
 import { is_abort, report } from './report.js';
 import { State } from './signal.js';
 import { Source } from './source.js';
@@ -162,12 +163,21 @@ function start_timer(due, precise, fn) {
  *   pick?: string }} [opts]
  */
 export function poll(every, fn, opts = {}) {
-    if (is_command(fn)) return new Poll(every, command_run(fn, opts), opts);
-    if (typeof fn !== 'function') {
-        throw new Error("poll: a function, or a command like ['nproc'], to run every interval");
+    if (is_command(fn)) {
+        const given = check_options('bar.poll', COMMAND_OPTIONS, opts);
+        return new Poll(every, command_run(fn, given), given);
     }
-    return new Poll(every, fn, opts);
+    if (typeof fn !== 'function') {
+        throw argument_error(
+            'bar.poll',
+            "a function, or a command like ['nproc'], to run every interval",
+        );
+    }
+    return new Poll(every, fn, check_options('bar.poll', OPTIONS, opts));
 }
+
+const OPTIONS = { init: any, align: boolean };
+const COMMAND_OPTIONS = { ...OPTIONS, parse: parse_check, pick: string };
 
 /**
  * A poll's function for a command: its output, picked or parsed.

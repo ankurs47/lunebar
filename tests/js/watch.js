@@ -85,7 +85,7 @@ test('options are checked', () => {
     assert_eq(
         // @ts-expect-error: a wrong format, on purpose
         thrown(() => watch.file('x', { format: 'yaml' })).message,
-        `watch.file: format: expected one of 'text', 'lines', 'json', got the string "yaml"`,
+        `bar.watch.file: 'format': expected one of 'text', 'lines', 'json', got the string "yaml"`,
     );
 });
 

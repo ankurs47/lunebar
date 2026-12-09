@@ -3,7 +3,8 @@
 // one by one. A socket reconnects with backoff, a process restarts with backoff when asked to; both
 // end with their owner. Messages are callbacks, not signals: a signal would drop all but the last
 // of several messages in one flush.
-import { command, expect, one_of } from './checks.js';
+import { check_options } from './arguments.js';
+import { boolean, callback, command, expect, one_of, string_record } from './checks.js';
 import { HostHandle, host, open, subscribe } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { is_abort, report } from './report.js';
@@ -12,6 +13,19 @@ import { call, run_task } from './task.js';
 import { sleep } from './time.js';
 
 const FRAMING = one_of('lines', 'json');
+const SOCKET_OPTIONS = {
+    framing: FRAMING,
+    on_open: callback,
+    on_message: callback,
+    on_close: callback,
+};
+const PROCESS_OPTIONS = {
+    env: string_record,
+    framing: FRAMING,
+    on_line: callback,
+    on_exit: callback,
+    restart: boolean,
+};
 
 // Backoff between attempts: doubling from the first, up to the last; a connection that stayed up
 // this long starts again from the first.
@@ -263,8 +277,10 @@ function until_ended(stream, owner, session) {
  *   [opts] the callbacks may be generators
  * @returns {Socket}
  */
-export function socket(path, { framing = 'lines', on_open, on_message, on_close } = {}) {
-    const parse = framing_of(framing, 'socket');
+export function socket(path, opts = {}) {
+    const given = check_options('bar.socket', SOCKET_OPTIONS, opts);
+    const { framing = 'lines', on_open, on_message, on_close } = given;
+    const parse = framing_of(framing);
     const session = new Session(`socket ${path}`);
     const handle = {
         connected: session.up,
@@ -311,12 +327,11 @@ export function spawn(cmd) {
  *   (128 + the signal when killed by one)
  * @returns {Process}
  */
-export function process(
-    cmd,
-    { env = {}, framing = 'lines', on_line, on_exit, restart = false } = {},
-) {
+export function process(cmd, opts = {}) {
     expect(command, cmd, 'process');
-    const parse = framing_of(framing, 'process');
+    const given = check_options('bar.process', PROCESS_OPTIONS, opts);
+    const { env = {}, framing = 'lines', on_line, on_exit, restart = false } = given;
+    const parse = framing_of(framing);
     const session = new Session(`process ${cmd[0]}`);
     const handle = {
         running: session.up,
@@ -339,14 +354,12 @@ export function process(
 }
 
 /**
- * The line parser for `framing`.
+ * The line parser for `framing`, already checked.
  *
  * @param {string} framing
- * @param {string} api
  * @returns {(line: string) => unknown}
  */
-function framing_of(framing, api) {
-    expect(FRAMING, framing, `${api}: framing`);
+function framing_of(framing) {
     return framing === 'json' ? (line) => JSON.parse(line) : (line) => line;
 }
 

@@ -68,7 +68,11 @@ test('process and spawn take a command of strings, framing lines or json', () =>
     );
     assert_eq(
         message(() => process(['true'], /** @type {any} */ ({ framing: 'csv' }))),
-        `process: framing: expected one of 'lines', 'json', got the string "csv"`,
+        `bar.process: 'framing': expected one of 'lines', 'json', got the string "csv"`,
+    );
+    assert_eq(
+        message(() => socket('/x', /** @type {any} */ ({ on_mesage: () => {} }))),
+        "bar.socket: 'on_mesage' is not an option (did you mean 'on_message'?)",
     );
 });
 
