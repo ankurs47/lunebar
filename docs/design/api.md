@@ -63,7 +63,7 @@ system. This page writes `bar.x` for the export `x`.
 | D-Bus | `bar.dbus.system/session.proxy`, `p.prop`, `p.call`, `p.on`, `bus.watch_name`, `bus.objects` |
 | Secrets | `bar.secret(name)` |
 | Services | `svc.<name>`, `bar.service(name, setup)` |
-| Widgets | `w.*` ([widgets.md](widgets.md), [builtins.md](builtins.md)) |
+| Widgets | `w.*`, `w.define`, `bar.check` ([widgets.md](widgets.md), [builtins.md](builtins.md)) |
 | Dropdowns | `dropdown:` prop, `w.dropdown`, `bar.dropdown.open/close/toggle/current`, `bar.dropdowns.*` ([dropdowns.md](dropdowns.md)) |
 | Icons | `bar.icon.<name>`, level helpers ([icons.md](icons.md)) |
 | IPC | `bar.ipc.on(name, fn)` ([ipc.md](ipc.md#custom-commands)) |

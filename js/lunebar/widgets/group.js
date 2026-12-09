@@ -60,7 +60,7 @@ export const group = define({
 });
 
 /** Shows a group while it's wanted and at least one of its children is visible. */
-class Visibility {
+export class Visibility {
     wanted = true;
     /** @type {Map<Widget, () => void>} each child's `notify::visible` listener, by child */
     listeners = new Map();

@@ -18,11 +18,23 @@ import { built_into, Range } from './range.js';
 import { report_at } from './site.js';
 
 /** @type {import('./props.js').Check} */
-const list = (v) => (Array.isArray(v) ? null : 'a list');
+export const list = (v) => (Array.isArray(v) ? null : 'a list');
 
 /** @type {import('./props.js').Check} */
-const key_check = (v) =>
+export const key_check = (v) =>
     typeof v === 'string' || typeof v === 'function' ? null : 'a field name or a function';
+
+/**
+ * A plain item's fields as signals; an array's elements as a list of them, so a row can take it
+ * apart (`([caption, value]) => ...`) and still follow the item under its key.
+ *
+ * @param {State} signal
+ * @param {unknown} item
+ */
+function fields_of(signal, item) {
+    const all = fields(signal);
+    return Array.isArray(item) ? item.map((_, i) => all[String(i)]) : all;
+}
 
 /** `w.each(items, row, { key })`. */
 export const each = define({
@@ -73,9 +85,12 @@ class Rows {
             }
             next.set(key, this.keep_or_make(key, item));
         }
-        for (const [key, row] of this.rows) if (!next.has(key)) row.owner.dispose();
+        const gone = [...this.rows].filter(([key]) => !next.has(key)).map(([, row]) => row);
         this.rows = next;
+        // Out of the container before freed: a grid lays its cells out again on each removal, and
+        // a row of several cells would have the others freed under it.
         this.range.set_parts([...next.values()].map((r) => r.range));
+        for (const row of gone) row.owner.dispose();
     }
 
     /**
@@ -98,10 +113,16 @@ class Rows {
         const owner = new Owner(this.owner);
         // Kept by index, a number's row is reused for the next value at its place.
         const plain = is_plain_object(item);
-        const signal = plain || typeof item === 'number' ? owner.run(() => new State(item)) : null;
+        const tuple = Array.isArray(item);
+        const signal =
+            plain || tuple || typeof item === 'number' ? owner.run(() => new State(item)) : null;
         const range = new Range(this.range.host);
         const row = /** @type {Function} */ (this.bp.props.row);
-        const args = !signal ? [item] : plain ? [fields(signal), signal] : [signal];
+        const args = !signal
+            ? [item]
+            : plain || tuple
+              ? [fields_of(signal, item), signal]
+              : [signal];
         const result = call(owner, 'w.each row', row, ...args);
         fill(range, as_children(result, 'w.each row'), this.mount.with_owner(owner));
         return { owner, range, item: signal };
@@ -125,7 +146,8 @@ class Rows {
         if (item === null || typeof item !== 'object') return item;
         const k = /** @type {Record<string, unknown>} */ (item)[key ?? 'id'];
         if (k !== undefined) return k;
-        if (key === undefined && is_plain_object(item)) return Symbol.for(`w.each index ${index}`);
+        if (key === undefined && (is_plain_object(item) || Array.isArray(item)))
+            return Symbol.for(`w.each index ${index}`);
         this.warn_missing_key(key ?? 'id');
         return item;
     }

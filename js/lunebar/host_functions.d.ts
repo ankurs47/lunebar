@@ -50,9 +50,12 @@ export interface Geometry {
 
 /** A widget and everything under it, for tests (`inspect`). */
 export interface Inspected {
+    /** Its handle, when JS made it: what `emit` takes. */
+    id: HandleId | null;
     type: string;
     classes: string[];
     visible: boolean;
+    sensitive: boolean;
     /** A label's text. */
     text: string | null;
     /** A grid child's cell. */

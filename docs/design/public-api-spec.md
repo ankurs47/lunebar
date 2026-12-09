@@ -91,52 +91,14 @@ with plain-text tooltips and `tooltip_markup` (widgets.md, "Common props").
 Hiding empty signal children [L3], function children staying components, `class` lists [R5],
 commands with live parts [item 10], handlers getting `self` [J1], inputs writing back with
 `live: false` and `step` [M1, M2] and `w.each`'s index keys [Q1, J2] landed in #213: widgets.md
-and api.md ("Widget syntax") hold them. `w.entry` (#70) will write back the same way.
+and api.md ("Widget syntax") hold them. `w.entry` (#70) will write back the same way. Array rows
+in grids [I] and the parts [T] landed in #214: widgets.md ("Parts", and `w.each` in "Notes") holds
+them.
 
 ### Children and props
 
 - **Box spacing defaults from the theme** (`border-spacing` in `base.css`); `spacing` overrides
   [Q2].
-
-### Lists and grids [I]
-
-- `w.each` inside `w.grid` already places its rows as cells in order and lays the cells out again
-  on each change (grid.js `Cells` is a range host). New: a row may return an array, flattened into
-  cells, including nested `w.each` ranges (a calendar week: its number plus seven days). An empty
-  cell is a real widget (`w.label('')`).
-- **Facts in a grid come from a derive that leaves out missing ones,** since a hidden cell shifts
-  every cell after it. `w.fact`'s own hiding is for boxes.
-
-  ```js
-  const facts = derive(() => [['TCTL', tctl_text.get()], ['VCORE', vcore_text.get()]].filter(([, v]) => v));
-  w.grid(w.each(facts, ([caption, value]) => [caption, value], { key: ([caption]) => caption }), { columns: 2 })
-  ```
-
-### Parts [T]
-
-Exported from `w`, each written with `w.define` (section 11) from primitives, so each takes the
-common props too and carries its type as a class. Every content argument and option is reactive
-(a value, a signal or a function) unless marked fixed. Text arguments follow L3: one that hides
-hides its label. `base.css` styles them with palette tokens (theming.md); the classes below are
-the styling contract.
-
-| Part | Tree | Classes |
-| --- | --- | --- |
-| `w.header(title, { subtitle, icon, pill, trailing })` | row: icon?, column(title label, subtitle label), pill label?, trailing? | `.header`; `.title`, `.subtitle`, `.pill` (a string-signal `pill` also adds its value as a class) |
-| `w.section(title, children)` | column: caption label, ...children | `.section`, `.caption`; hides while every child is hidden, as `w.group` |
-| `w.fact(caption, value)` | row: caption label (hexpand), value label | `.fact`, `.caption`, `.value`; the whole row hides while `value` hides |
-| `w.stat(caption, value, { subtitle, progress, max, marks, chart, chart_kind })` | column: row(caption, value), subtitle?, `w.progress(progress, { max, marks })`?, `w.graph(chart, { kind: chart_kind })`? | `.stat`, `.caption`, `.value`, `.subtitle`; `progress` and `chart` are omitted when not given |
-| `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle?), spinner while `busy`, trailing?), error label? | `.item`; `.busy` while busy; `.error` on the error label. Insensitive while `busy` unless `sensitive` is given. `error` takes an error (shows its `reason`) or text |
-| `w.level(value, { icon, name, muted, max, step })` | row: mute button(icon), column(name, `w.slider(value, { max })`), percent label | `.level`, `.muted` while muted. The mute button toggles a writable `muted`; the slider writes `value` (M1); `step` as M2; `max` default 100 |
-| `w.choices(value, options, { names, icons })` | row (homogeneous) of buttons, one per option | `.choices`; `.choice` per button, `.active` on the current; the option's value as a class. A click sets a writable `value`; `names` and `icons` are objects or functions of the option |
-| `w.list(items, row, { key, empty, status })` | status lines?, empty label?, `w.each(items, row, { key })` | `.list`; `.empty` on the placeholder, shown only when `status` has a value and `items` is empty; status lines as `status:`'s on a dropdown (widgets.md, "Status") |
-
-Names: `title`, `caption`, `subtitle` are text; `icon` is an icon reference or a theme name;
-`trailing` is any child.
-
-**Tests** per part: its tree and classes; hiding (a `w.fact` with a hidden value, a `w.section`
-with every child hidden); `w.item`'s spinner, insensitivity and error line; `w.level` and
-`w.choices` writing back; `w.list`'s placeholder and status lines; freeing.
 
 ### Later
 
@@ -175,41 +137,15 @@ computation [item 13]; the action patterns (section 3); keys and row shape (sect
 ### The rule and its check
 
 A file in `js/lunebar/builtins/` imports only from `../index.js` (the public API) and other
-built-in files. A JS test lists each built-in's imports and fails on any other; it lands first,
-with an allow-list that shrinks as built-ins move and is empty at the end.
+built-in files. `tests/builtin_imports.rs` lists each built-in's imports and fails on any other
+(a Rust test: JS can't list a folder); its allow-list shrinks as built-ins move, fails on an
+entry no longer used, and is empty at the end.
 
 ### Defining a widget with options
 
-`builtin({ type, options, service, render })` becomes public as **`w.define(type, { options,
-render })`**, so users can share widgets with the same checks and common-prop handling as the
-built-ins (rather than plain functions calling `bar.check` themselves, which would lose the
-common-prop merge):
+`w.define` and `bar.check` landed in #214: widgets.md ("Defining widgets") holds them. Each
+built-in's port moves from `builtin()` to `w.define`, which `builtin.js` then loses.
 
-**Signature**
-
-```ts
-w.define<C, O>(type: string, spec: {
-    content?: Check[];                       // checks for positional content arguments, in order
-    options: Record<keyof O, Check>;         // the widget's own options
-    fixed?: (keyof O)[];                     // options that must be plain values, not reactive
-    render(content: C, options: O, mount: { output, bar }): Blueprint;
-}): (...args: [...C, (O & CommonProps)?]) => Blueprint
-```
-
-- Follows `name(content, options)`: `w.battery({ warning })` has no content, `w.fact('CPU', cpu)`
-  has two; the options object is always last and optional.
-- `bar.check` is the check vocabulary: `number`, `boolean`, `string`, `callback`, `command`,
-  `icon`, `signal`, `any`, `one_of(...values)`, `list_of(check)`, `record_of(check)`,
-  `optional(check)`. A check is `(value) => null | 'what was expected'`, so user checks are plain
-  functions.
-- At the call: content and options are checked, unknown options get "did you mean", and errors
-  point at the caller's line (`site.js::error_at`), prefixed `w.<type>:`. Reactive options are
-  checked when they produce a value, as config.md says.
-- Common props: given ones are applied to the rendered root, replacing the root's own, except
-  `class`, which adds. The root gets `type` as a class; `name` defaults to `type`.
-- `render` runs once per mount under the mount's owner, so it may make per-mount state; it returns
-  one blueprint. Availability is part of the render (`w.show(svc.battery.available, …)`), so a
-  widget whose service is missing builds nothing.
 - Built-ins take a `source` option (a check `service_with(field)`) for a fake service in tests; it
   isn't part of `bar.check`.
 
