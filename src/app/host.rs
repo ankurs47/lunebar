@@ -71,3 +71,51 @@ fn on(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>, name: &'static str, f
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::ModuleLoader;
+
+    const DECLARATION: &str = include_str!("../../js/lunebar/host_functions.d.ts");
+    const KINDS: [&str; 4] = ["Functions", "Requests", "Openings", "Subscriptions"];
+    /// The engine's own (engine/quickjs/host_object.rs).
+    const ENGINE_FUNCTIONS: [&str; 2] = ["set_dispatch", "gc"];
+
+    #[test]
+    fn declares_every_host_function() {
+        let host = Host::new(ModuleLoader::new(&[]), |_, _| {});
+        crate::bridge::register_functions(&host, &Weak::new(), true);
+        register(&host, &Weak::new(), &Weak::new());
+        let mut registered: Vec<&str> = host.functions().iter().map(|(name, _)| *name).collect();
+        registered.extend(ENGINE_FUNCTIONS);
+        registered.sort_unstable();
+        let mut declared = declared();
+        declared.sort_unstable();
+        assert_eq!(registered, declared);
+    }
+
+    // The members of host_functions.d.ts's four interfaces.
+    fn declared() -> Vec<&'static str> {
+        let mut names = Vec::new();
+        let mut inside = false;
+        for line in DECLARATION.lines() {
+            if KINDS.iter().any(|kind| line == format!("export interface {kind} {{")) {
+                inside = true;
+            } else if line == "}" {
+                inside = false;
+            } else if let Some(name) = member(line).filter(|_| inside) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
+    // `name` from a member's first line, `    name(` or `    name: {`.
+    fn member(line: &str) -> Option<&str> {
+        let rest = line.strip_prefix("    ")?;
+        let end = rest.find(|c: char| !(c.is_ascii_lowercase() || c == '_'))?;
+        let starts_member = matches!(rest[end..].chars().next(), Some('(' | ':'));
+        (end > 0 && starts_member).then(|| &rest[..end])
+    }
+}

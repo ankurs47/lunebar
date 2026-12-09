@@ -10,7 +10,7 @@ needs_display();
 
 const output = { connector: 'DP-1', make: '', model: '', description: '' };
 
-/** @typedef {{ type: string, classes: string[], visible: boolean, text: string | null, children: Tree[] }} Tree */
+/** @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree */
 
 /**
  * One bar's content for `output`, as a tree: the centre box's start, center and end children.
@@ -20,7 +20,7 @@ const output = { connector: 'DP-1', make: '', model: '', description: '' };
 function build(options) {
     const [spec] = bar_specs({ main: options });
     const { widget } = build_content(spec, output);
-    return () => /** @type {Tree} */ (host.inspect(widget.id));
+    return () => host.inspect(widget.id);
 }
 
 /** @param {Tree} t */

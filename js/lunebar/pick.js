@@ -2,7 +2,7 @@
 // thread pool. The I/O wrappers (`bar.http`, `bar.exec`, `bar.watch.file`, `bus.objects`) pass the
 // program to the host, which runs it in the same pool job as the I/O; `pick_error` places a failure
 // at the user's line, and `reduce` serves payloads that are already in hand.
-import { PickError, request } from './host.js';
+import { PickError, parse_json, request } from './host.js';
 import { current_owner } from './owner.js';
 import { LAYER, user_frame } from './report.js';
 
@@ -17,7 +17,7 @@ import { LAYER, user_frame } from './report.js';
  */
 export function reduce(program, json, { owner = current_owner(), site = new Error() } = {}) {
     return request(owner, 'pick', program, json).then(
-        (text) => JSON.parse(text),
+        (text) => parse_json(text),
         (e) => {
             throw pick_error(e, site);
         },

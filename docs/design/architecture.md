@@ -192,6 +192,17 @@ only be an unfreed handle, which `handle_counts` shows.
   `host.js` its callback. JS holds both as a `HostHandle`, closed with its owner or by `close()`,
   which frees the handle and forgets the callback once. Only `host.js` registers and forgets
   callbacks.
+- **Declaration:** `js/lunebar/host_functions.d.ts` declares every host function once, by kind
+  (`Functions`, `Requests`, `Openings`, `Subscriptions`): its arguments, its result, and the
+  events it reports as a union of `[kind, payload]` tuples (`StreamEvent = ['lines', string] |
+  ['ended', StreamEnd]`). `host` is typed from it, and `request`, `open` and `subscribe` take a
+  name of their kind, its arguments and a handler for its events, so `tsc` checks every call, its
+  result, and narrows the payload on `kind` in the handler. D-Bus values and picked output cross
+  as JSON text (parsing it in QuickJS is cheaper than building large trees through the engine),
+  declared as `JsonText<T>`, which tsc doesn't take as a string: `host.js`'s `parse_json` reads
+  it, so a missing parse is a type error. A Rust test (`app/host.rs`) checks the declared names
+  against those registered (the bridge's, the tests', the app's and the engine's own), so adding
+  or renaming a host function means declaring it.
 - **Errors:** a `HostError`'s kind is the JS error's class. A wrong argument (`Invalid`, a
   `TypeError`) is prefixed with the host function's name where the engine throws it, so handlers
   don't write it; a wrong use of a service or API by the config (`Usage`, also a `TypeError`) and

@@ -76,18 +76,7 @@ impl Bridge {
         let register = options.register.take();
         let bridge = Rc::new_cyclic(|weak: &Weak<Bridge>| {
             let host = Host::new(ModuleLoader::new(embedded::FILES), report_uncaught);
-            core::register(&host, weak);
-            time::register(&host, weak);
-            io::register(&host, weak);
-            dbus::register(&host, weak);
-            services::register(&host, weak);
-            widgets::register(&host, weak);
-            geometry::register(&host, weak);
-            icons::register(&host, weak);
-            ipc::register(&host, weak);
-            if options.test_file.is_some() {
-                testing::register(&host, weak);
-            }
+            register_functions(&host, weak, options.test_file.is_some());
             if let Some(register) = register {
                 register(&host, weak);
             }
@@ -150,6 +139,22 @@ impl Bridge {
             }
         }
         files
+    }
+}
+
+/// Adds Lunebar's host functions, and with `testing` those for `lunebar --test`.
+pub(crate) fn register_functions(host: &Host, weak: &Weak<Bridge>, testing: bool) {
+    core::register(host, weak);
+    time::register(host, weak);
+    io::register(host, weak);
+    dbus::register(host, weak);
+    services::register(host, weak);
+    widgets::register(host, weak);
+    geometry::register(host, weak);
+    icons::register(host, weak);
+    ipc::register(host, weak);
+    if testing {
+        testing::register(host, weak);
     }
 }
 

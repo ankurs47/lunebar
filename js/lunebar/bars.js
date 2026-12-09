@@ -178,20 +178,15 @@ export class BarProvider {
 
     /** Hands the bars to the host, which asks for placements from now on. */
     start() {
-        subscribe(root, 'place_bars', [], (kind, payload) =>
-            root.run(() => this.#event(kind, payload)),
-        );
+        subscribe(root, 'place_bars', [], (...event) => root.run(() => this.#event(event)));
     }
 
-    /**
-     * @param {string} kind
-     * @param {any} payload
-     */
-    #event(kind, payload) {
+    /** @param {import('./host_functions.js').BarsEvent} event */
+    #event([kind, payload]) {
         try {
             if (kind === 'outputs') host.set_bars(this.placements(payload));
             else if (kind === 'build') this.#build(payload.key, payload.bar, payload.output);
-            else if (kind === 'unbuild') this.#unbuild(payload.key);
+            else this.#unbuild(payload.key);
         } catch (e) {
             report(e, `the bars (${kind})`);
         }

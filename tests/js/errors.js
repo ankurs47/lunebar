@@ -13,6 +13,7 @@ test('host errors arrive as the class their name says', () => {
 });
 
 test('a wrong argument throws a TypeError naming the host function', () => {
+    // @ts-expect-error: the wrong argument under test
     const e = thrown(() => host.format_time(1, 0, null));
     assert_eq(e instanceof TypeError, true);
     assert_eq(e.message, 'format_time: argument 1: expected a string, got a number');
