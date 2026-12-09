@@ -11,7 +11,8 @@ import { HostStream } from './streams.js';
 import { seconds, within } from './time.js';
 
 const DEFAULT_TIMEOUT_S = 10;
-const OPTIONS = { env: string_record, timeout: duration, check: boolean, pick: string };
+const JSON_OPTIONS = { env: string_record, timeout: duration, pick: string };
+const OPTIONS = { ...JSON_OPTIONS, check: boolean };
 
 /**
  * @typedef {object} ExecResult
@@ -50,7 +51,34 @@ export class ExecError extends Error {
  */
 export function exec(cmd, opts = {}) {
     argument('bar.exec', command, cmd);
-    const given = check_options('bar.exec', OPTIONS, opts);
+    return completed(cmd, check_options('bar.exec', OPTIONS, opts));
+}
+
+/**
+ * `bar.exec.json(cmd, { env, timeout, pick })`: stdout parsed as JSON, or `pick`'s result. Rejects
+ * as `bar.exec` does with `check`, and when stdout isn't JSON.
+ *
+ * @param {string[]} cmd
+ * @param {{ env?: Record<string, string>, timeout?: number | string, pick?: string }} [opts]
+ * @returns {Promise<unknown>}
+ */
+exec.json = (cmd, opts = {}) => {
+    argument('bar.exec.json', command, cmd);
+    const given = check_options('bar.exec.json', JSON_OPTIONS, opts);
+    return completed(cmd, given).then((r) =>
+        given.pick === undefined ? JSON.parse(r.stdout) : r.picked,
+    );
+};
+
+/**
+ * `bar.exec` with checked options.
+ *
+ * @param {string[]} cmd
+ * @param {{ env?: Record<string, string>, timeout?: number | string, check?: boolean,
+ *   pick?: string }} given
+ * @returns {Promise<ExecResult>}
+ */
+function completed(cmd, given) {
     const { env = {}, timeout = DEFAULT_TIMEOUT_S, check = true, pick } = given;
     // Taken now: after the first wait, neither the owner nor the caller's line is known.
     const owner = current_owner();

@@ -14,6 +14,7 @@ export const header = define_widget('header', {
     fixed: ['trailing'],
     render([title], { subtitle, icon, pill, trailing }) {
         const titles = column([text_label(title, 'title'), text_label(subtitle, 'subtitle')], {
+            class: 'titles',
             hexpand: true,
             valign: 'center',
         });

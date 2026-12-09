@@ -58,8 +58,8 @@ system. This page writes `bar.x` for the export `x`.
 | Styles | `bar.css(text \| () => text)` |
 | Time | `bar.poll`, `bar.sleep`, `bar.after`, `bar.every` |
 | Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others cancelled) |
-| Network | `bar.http.request/get/post/put/patch/delete`, `bar.ws` |
-| Processes and files | `bar.exec`, `bar.spawn`, `bar.process`, `bar.socket`, `bar.watch.file` |
+| Network | `bar.http.request/get/post/put/patch/delete`, `bar.http.json/text`, `bar.ws` |
+| Processes and files | `bar.exec`, `bar.exec.json`, `bar.spawn`, `bar.process`, `bar.socket`, `bar.watch.file`, `bar.read` |
 | D-Bus | `bar.dbus.system/session.proxy`, `p.prop`, `p.call`, `p.on`, `bus.watch_name`, `bus.objects` |
 | Secrets | `bar.secret(name)` |
 | Services | `svc.<name>`, `bar.service(name, setup)` |
@@ -255,8 +255,8 @@ handlers, `bar.all`/`bar.race`) may be a generator that `yield`s where `async` w
 
 ```js
 bar.effect(function* () {
-    const r = yield bar.http.get(forecast_url(city.get()));   // tracked: read before a yield
-    alerts.set((yield bar.http.get(r.json.alerts)).json);     // still owned by this run
+    const r = yield bar.http.json(forecast_url(city.get()));  // tracked: read before a yield
+    alerts.set(yield bar.http.json(r.alerts));                // still owned by this run
 });
 ```
 
@@ -311,6 +311,11 @@ arrays repeat the key, `null` is left out. `json` is sent with `Content-Type: ap
 A non-2xx status rejects with `bar.HttpError` (`e.status`, `e.response`, `e.reason` like
 `'404 Not Found'`; the message leaves out the query) unless `check: false`. Timeout 10 s; ends with its owner.
 
+`await bar.http.json(url, opts)` is the body parsed as JSON (or `pick`'s result), `await
+bar.http.text(url, opts)` the body as text: `request`'s options, without `check` (a non-2xx status
+always rejects) and, for `text`, `pick`. A fetch is one line:
+`bar.poll('10m', () => bar.http.json(url))`.
+
 One libsoup session serves the process; its cache (`$XDG_CACHE_HOME/lunebar/http`, 4 MB) makes
 conditional requests automatic. A `429` or `503` with `Retry-After` (a `429` without one: 60 s,
 at most an hour) holds back requests to that host, which reject at once until it passes. In a
@@ -340,11 +345,13 @@ first) and again, with new ids, after each reconnect.
 | API | What it does |
 | --- | --- |
 | `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status, stderr }`, stdout without its final newline, stderr its last 4 KB in whole lines (all of it is logged too); `pick`'s result is `picked`. `cmd` is an array (no shell). A missing program is status 127 (stderr `'<program>: not found'`). Non-zero rejects with `bar.ExecError` (`e.result`, `e.reason`) unless `check: false`; timeout 10 s; killed with its owner. `stdin` and `cwd` wait for #94 |
+| `await bar.exec.json(cmd, { env, timeout, pick })` | stdout parsed as JSON, or `pick`'s result; non-zero always rejects with `bar.ExecError` |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_message, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, close }`; `close()` or its owner kills it; `restart: true` restarts with backoff |
 | `bar.follow(cmd, { init, parse, linger })` | Signal of a long-running child's latest line, parsed; runs only while read (and `linger` s after), restarts with backoff |
 | `bar.socket(path, { framing, on_open, on_message, on_close })` | Unix socket client, `'lines'` or `'json'`; `{ send, connected, close }`; reconnects |
 | `bar.watch.file(path, { format, pick })` | Signal of a file's contents (`'text'`, `'lines'`, `'json'`), re-read on save; `null` while missing |
+| `await bar.read(path, { format, pick })` | A file's contents once, in `watch.file`'s formats, read on the pool; `null` when missing. For `/proc` and `/sys`, which never signal a save |
 
 `parse` is `'text'` (the default), `'json'`, `'lines'` (non-empty ones), `'number'` or a function
 of the text; a poll takes `parse` or `pick`, not both. A line `bar.follow` can't parse is logged
@@ -358,11 +365,12 @@ after 10 s up.
 
 `pick` is a jq program (`jaq`) run on the pool on the parsed payload, so only the small result
 reaches JS (a 4.8 MB response takes 25 ms to `JSON.parse` on the main thread). Taken by `bar.http`,
-`bar.exec`, `bar.watch.file` with `'json'`, and `bus.objects`; not by streams. It must produce
-exactly one output. Use it only when it shrinks the data.
+`bar.exec`, `bar.watch.file` and `bar.read` with `'json'`, and `bus.objects`; not by streams. It
+must produce exactly one output. Use it only when it shrinks the data. `http.json` and `exec.json`
+resolve with its result.
 
 ```js
-const rows = (yield bar.http.get(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' })).picked;
+const rows = yield bar.http.json(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' });
 ```
 
 ## D-Bus
@@ -401,7 +409,8 @@ folder's `secrets/<name>`, without its last line break; a file group or others c
 refused. It resolves `null` when neither has it. A name is one path component. Never logged, and
 never in an error. The keyring lookup waits up to 2 minutes, for an unlock prompt; a keyring that
 fails or isn't running falls through to the file, and with no file it rejects (the secret may be
-in the keyring). `lunebar secret set <name>` stores one from stdin, `clear` removes it; items stored
+in the keyring). `lunebar secret set <name>` stores one from stdin, `clear` removes it, and a
+running bar then reloads to read it again; items stored
 with `secret-tool store application lunebar name <name>` work too. `lunebar --test` and
 `lunebar check` read only files.
 
@@ -421,7 +430,7 @@ with `secret-tool store application lunebar name <name>` work too. `lunebar --te
 
 ```js
 export default bar.service('weather', ({ available, feed, family }) => {
-    const current = bar.poll('10m', async () => (await bar.http.get(NOW_URL)).json);
+    const current = bar.poll('10m', () => bar.http.json(NOW_URL));
     const live = feed('alerts', ({ ready }) => {
         bar.ws(ALERTS_URL, { on_message: msg => {
             for (const a of msg.new) issued.emit(a);   // happened: an event
@@ -431,8 +440,8 @@ export default bar.service('weather', ({ available, feed, family }) => {
     });
     const alerts = live.state([]);
     const issued = live.event('issued');
-    const forecast = family(city => bar.poll('1h', async () =>
-        (await bar.http.get(FORECAST_URL, { query: { city } })).json));
+    const forecast = family(city => bar.poll('1h', () =>
+        bar.http.json(FORECAST_URL, { query: { city } })));
     return { current, alerts, forecast, refresh: () => current.refresh() };
 });
 ```

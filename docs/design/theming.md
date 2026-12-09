@@ -83,6 +83,8 @@ tooltip                                        (its own surface)
 | `blur` | Bar window | Blur is on |
 | `module` | Each section or group child | Always |
 | `group` | `w.group` | Always |
+| `row`, `column` | `w.row`, `w.column` | Always |
+| `own_spacing` | `w.row`, `w.column`, `w.group` given `spacing` | Always |
 | type and `name` | Built-ins; `name` on any widget | Always |
 | `clickable` | Widgets with click, scroll or dropdown | Always |
 | `open` | Anchor, tray item, taskbar icon | While its dropdown is open |
@@ -94,6 +96,13 @@ tooltip                                        (its own surface)
 **State vocabulary** for custom widgets too: `.active`, `.focused`, `.urgent`, `.empty`, `.muted`,
 `.off`, `.warning`, `.critical`, `.charging`, `.connected`, `.playing`. The base colours them from
 the palette.
+
+**Spacing** between a box's children is the theme's: `base.css` gives `.row` and `.column` a
+`border-spacing` (6px) that a widget's own rule overrides (`.section`, `.volume`), and so does a
+theme or `style.css`. The `spacing` prop replaces it for one box: GTK adds the property to
+`border-spacing`, so such a box is `.own_spacing`, which `base.css` sets to none. The default rule
+comes first and has one class, so any rule naming a widget wins; it can't be bar-only, as a
+dropdown sits inside `window.bar` and `window.bar .row` would outrank the dropdown's own rules.
 
 The bar uses the system font with `tabular-nums`. Dropdowns inherit from their anchors; tooltips
 are separate surfaces.
@@ -117,7 +126,7 @@ matugen rewriting `colors.css` restyles at once. Ways to change the look at runt
 | Not in GTK CSS | Instead |
 | --- | --- |
 | `display: flex`, `grid`, `order`, `position` | Config layout: sections, `w.row`, `w.column`, `w.grid` |
-| `gap` | `border-spacing`, or the `spacing` prop |
+| `gap` | `border-spacing` (the default for rows and columns), or the `spacing` prop |
 | `width`, `height`, `max-width` | `min-width`, `min-height`; dropdown `max_height` |
 | `:has()`, `:is()`, `:where()`, `:not(a, b)` | State classes; `:not()` takes one selector |
 | Attribute selectors | Classes |

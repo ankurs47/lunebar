@@ -56,6 +56,18 @@ test('exec picks from JSON output', async () => {
     assert_eq(r.picked, 3);
 });
 
+test('exec.json resolves with stdout parsed, or what pick makes of it', async () => {
+    assert_eq(await exec.json(['echo', '{"items": [1, 2]}']), { items: [1, 2] });
+    assert_eq(await exec.json(['echo', '{"items": [1, 2]}'], { pick: '.items[1]' }), 2);
+    assert_eq((await exec_error(exec.json(['sh', '-c', 'exit 4']))).result.status, 4);
+    assert_eq((await rejection(exec.json(['echo', 'nope']))).name, 'SyntaxError');
+    assert_eq(
+        // @ts-expect-error: check isn't an option of exec.json, on purpose
+        thrown(() => exec.json(['true'], { check: false })).message.startsWith('bar.exec.json:'),
+        true,
+    );
+});
+
 test("exec's pick error points at the calling line", async () => {
     const call = exec(['echo', '[]'], { pick: '[.[] | ' });
     const line = frames(new Error().stack)[0].line - 1;

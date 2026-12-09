@@ -10,17 +10,19 @@ import { stretch_poll } from './poll.js';
 import { seconds } from './time.js';
 
 const DEFAULT_TIMEOUT_S = 10;
-/** The options of a verb's shorthand, which sets the method itself. */
-const VERB_OPTIONS = {
+const SENT = {
     query: record_of(any, 'an object of query parameters'),
     headers: string_record,
     body: string,
     json: any,
     timeout: duration,
-    check: boolean,
-    pick: string,
 };
+/** The options of a verb's shorthand, which sets the method itself. */
+const VERB_OPTIONS = { ...SENT, check: boolean, pick: string };
 const OPTIONS = { ...VERB_OPTIONS, method: string };
+// A body's shorthands always check the status; only `json` has a `pick`.
+const TEXT_OPTIONS = { ...SENT, method: string };
+const JSON_OPTIONS = { ...TEXT_OPTIONS, pick: string };
 
 /**
  * @typedef {object} RequestOptions
@@ -93,6 +95,30 @@ export class HttpError extends Error {
  */
 export function request(url, opts = {}) {
     return send(url, checked('bar.http.request', OPTIONS, url, opts));
+}
+
+/**
+ * `bar.http.json(url, options)`: the body parsed as JSON, or `pick`'s result. Rejects as
+ * `request` does with `check`, and when the body isn't JSON.
+ *
+ * @param {string} url
+ * @param {Omit<RequestOptions, 'check'>} [opts]
+ * @returns {Promise<unknown>}
+ */
+export function json(url, opts = {}) {
+    const given = checked('bar.http.json', JSON_OPTIONS, url, opts);
+    return send(url, given).then((r) => (given.pick === undefined ? r.json : r.picked));
+}
+
+/**
+ * `bar.http.text(url, options)`: the body as text. Rejects as `request` does with `check`.
+ *
+ * @param {string} url
+ * @param {Omit<RequestOptions, 'check' | 'pick'>} [opts]
+ * @returns {Promise<string>}
+ */
+export function text(url, opts = {}) {
+    return send(url, checked('bar.http.text', TEXT_OPTIONS, url, opts)).then((r) => r.text);
 }
 
 /**

@@ -122,8 +122,16 @@ fn send(request: &Request, json: bool) -> ExitCode {
 }
 
 // `lunebar secret set|clear <name>`: 0 when the keyring did it, 1 otherwise. `set` reads the
-// secret from stdin, without its last line break.
+// secret from stdin, without its last line break. A running bar then reloads, to read it again.
 fn secret(action: SecretAction, name: &str) -> i32 {
+    let code = store_secret(action, name);
+    if code == 0 {
+        reload_running_bar();
+    }
+    code
+}
+
+fn store_secret(action: SecretAction, name: &str) -> i32 {
     if let Err(e) = secrets::check_name(name) {
         eprintln!("lunebar: {}", e.message);
         return USAGE.into();
@@ -141,6 +149,14 @@ fn secret(action: SecretAction, name: &str) -> i32 {
             eprintln!("lunebar: secret {name}: {e}");
             1
         }
+    }
+}
+
+// The secret is stored either way: a reload that fails is reported, not an error of the command.
+fn reload_running_bar() {
+    let Ok(paths) = Paths::resolve(env_var) else { return };
+    if let Err(e) = client::reload_if_running(&paths.socket) {
+        eprintln!("lunebar: the running bar didn't reload: {e}");
     }
 }
 

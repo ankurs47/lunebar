@@ -29,6 +29,7 @@ export const item = define_widget('item', {
     render(_, { icon, title, subtitle, trailing, busy = false, error, on_click, sensitive }) {
         const is_busy = () => current(busy) === true;
         const titles = column([text_label(title, 'title'), text_label(subtitle, 'subtitle')], {
+            class: 'titles',
             hexpand: true,
             valign: 'center',
         });

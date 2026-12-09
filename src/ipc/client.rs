@@ -28,6 +28,16 @@ pub fn send(socket: &Path, request: &Request) -> Result<Reply, Failure> {
     exchange(stream, request).map_err(|e| Failure::Broken(format!("talking to the bar: {e}")))
 }
 
+/// Asks the bar listening on `socket`, if any, to reload: after `lunebar secret` changes a secret
+/// its config read. `Ok(false)` when no bar is running.
+pub fn reload_if_running(socket: &Path) -> Result<bool, String> {
+    match send(socket, &Request::new("reload", vec![])) {
+        Ok(Ok(_)) => Ok(true),
+        Err(Failure::NoBar(_)) => Ok(false),
+        Ok(Err(e)) | Err(Failure::Broken(e)) => Err(e),
+    }
+}
+
 fn exchange(mut stream: UnixStream, request: &Request) -> std::io::Result<Reply> {
     stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
     stream.set_read_timeout(Some(REPLY_TIMEOUT))?;
@@ -138,6 +148,7 @@ fn table(header: &[&str], rows: impl Iterator<Item = Vec<String>>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ipc::protocol::reply_line;
     use serde_json::json;
 
     fn request(command: &str, args: &[&str]) -> Request {
@@ -195,5 +206,38 @@ mod tests {
             "SERVICE     FEED        STATE    READERS  SUBSCRIBERS\n\
              compositor  workspaces  running  1        2"
         );
+    }
+
+    // A bar that answers one request with `reply`; joins to the request it got.
+    fn fake_bar(socket: &Path, reply: Reply) -> std::thread::JoinHandle<String> {
+        let listener = std::os::unix::net::UnixListener::bind(socket).expect("bind");
+        std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept");
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).expect("read");
+            (&stream).write_all(reply_line(&reply).as_bytes()).expect("write");
+            line
+        })
+    }
+
+    #[test]
+    fn reload_if_running_asks_a_running_bar_and_passes_its_error_on() {
+        let dir = crate::testing::temp_dir();
+        let socket = dir.path().join("ok.sock");
+        let bar = fake_bar(&socket, Ok(Json::Null));
+        assert_eq!(reload_if_running(&socket), Ok(true));
+        let sent = Request::parse(&bar.join().expect("the bar")).expect("a request");
+        assert_eq!((sent.command.as_str(), sent.args.len()), ("reload", 0));
+
+        let socket = dir.path().join("bad.sock");
+        let bar = fake_bar(&socket, Err("init.js: SyntaxError".into()));
+        assert_eq!(reload_if_running(&socket), Err("init.js: SyntaxError".into()));
+        bar.join().expect("the bar");
+    }
+
+    #[test]
+    fn reload_if_running_is_nothing_without_a_bar() {
+        let dir = crate::testing::temp_dir();
+        assert_eq!(reload_if_running(&dir.path().join("none.sock")), Ok(false));
     }
 }
