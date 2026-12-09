@@ -8,6 +8,15 @@ primitives in [widgets.md](widgets.md).
 
 - Twenty-one built-ins (below). Power and screenshot menus, Niri column dots and the overview
   button are examples; weather, GitHub, Home Assistant and the like are dogfood custom widgets (#53).
+- **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
+  imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
+  `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
+  is added to the API. The built-ins load after the rest of the API and join `w` then (index.js).
+  `bar.dropdowns` wraps their contents with option checks, beside index.js
+  (`builtin_dropdowns.js`).
+- **Built-ins with a service** take `source` (any object with the service's signal for the
+  widget), and go by every capability when given one; without one, a missing capability makes
+  `render` return `null`, which builds nothing.
 - **Called `w.<name>(options)`**, every option optional; the options object also takes common
   props, which replace the widget's own (`on_click`, `dropdown: false`).
 - **Default `name` is the type**, so `lunebar msg toggle clock` and `collapse: ['media']` work.
@@ -132,7 +141,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** `'%a %d %b  %H:%M'` by default. **Options:** `format` (GLib strftime),
   `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds }`).
 - **`calendar`:** weekday, date and ISO week; the time to the second; month with arrows and
-  "Today"; `w.calendar` with week numbers; scrolling changes month.
+  "Today"; the month a `w.grid` of `w.each` days (#48), week numbers, the first weekday from the
+  locale; scrolling changes month.
 - Ticks on the minute, or the second when the format shows seconds (`%S`, `%T`, `%r`, `%s`, `%c`),
   via `bar.poll(..., { align: true })`. The calendar ticks only while open.
 

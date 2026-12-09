@@ -130,6 +130,6 @@ const DERIVE_OPTIONS = { init: any, linger: duration };
 // order they're imported).
 import * as builtins from './builtins/all.js';
 
-export { dropdowns } from './builtins/dropdowns.js';
+export { dropdowns } from './builtin_dropdowns.js';
 
 add_builtins(builtins);
