@@ -22,6 +22,8 @@ import { call_site, error_at } from './site.js';
  *   primitive (`w.each`) fills `range`
  * @property {boolean} [structure] it inserts children into its parent instead of being a widget
  * @property {string[]} [required] the content that must be given: `w.stack`'s pages
+ * @property {(props: Record<string, unknown>) => string | null} [check] what the props together
+ *   must be, else what's wrong: an input with nothing to set
  */
 
 /**
@@ -67,6 +69,8 @@ export function define(primitive) {
                 `${api}: 'tooltip' is plain text, 'tooltip_markup' markup: give one`,
             );
         }
+        const wrong = primitive.check?.(props);
+        if (wrong) throw error_at(site, `${api}: ${wrong}`);
         return new Blueprint(primitive, props, flatten(primitive, children, site), site);
     };
 }

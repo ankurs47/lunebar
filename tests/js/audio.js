@@ -33,7 +33,7 @@ const SNAPSHOT = {
 
 host.fake_audio(SNAPSHOT);
 const { svc } = await import('lunebar');
-const { stepped } = await import('lunebar:/lunebar/builtins/volume.js');
+const { stepped } = await import('lunebar:/lunebar/widgets/meter.js');
 const audio = svc.audio;
 // Feeds stop as soon as nothing reads them, so the tests see each release.
 host.service_configure('audio', { linger: 0 });

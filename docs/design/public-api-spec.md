@@ -29,35 +29,21 @@ letters in brackets (`[A]`) point there.
 
 Pending [A], `null` for what doesn't apply [M3], `bar.secret`'s `null` and the writable-field
 convention landed in #209: api.md ("Pending", "Secrets") and services.md ("Conventions") hold
-them; polls and async derives waiting on a pending read landed in #210 (api.md, "Pending"). Left
-for later steps:
+them; polls and async derives waiting on a pending read landed in #210 (api.md, "Pending"); a
+signal child hiding while pending and `fields()` sets while pending in #213. Left for later steps:
 
-- **A signal child hides** while pending, as L3; a prop with no empty value (a number, a boolean)
-  takes its default rather than keeping what it shows; setting a field of a pending item through
-  `fields()` is a no-op (#213).
+- A prop with no empty value (a number, a boolean) takes its default rather than keeping what it
+  shows.
 - Sub-objects are live items: `svc.system.memory.percent` is a signal (#44).
 
 ## 2. Reactivity
 
 Async derives [C, item 9] and polls that track their reads, with `.updated`, a bound `refresh`
 and `linger` [B, G, Q4], landed in #210: api.md ("Async derives", "Time and polling") holds them.
-
-### `fields(signal)` [E, item 11]
-
-- Explicit and one level deep; nested values are `fields()` again. No automatic field signals on
-  signals (they'd clash with `map`, `get`, `error`, `pending`). This replaces item 11's lazily
-  nested row fields: `n.subject` in a `w.each` row is a signal, so `n.subject.title` would clash
-  the same way; it's `fields(n.subject).title`.
-- A field of a pending signal is pending.
-- **A field holding a writable signal is writable:** `set` goes to the current item's signal, and
-  is a no-op while the item is `null`. `fields(svc.media.player).shuffle` binds to a toggle.
-- Typed from the signal's value type (with item 6), so editors know `weather.feels`.
-- Docs: keep the poll, `fields()` its value (`fields(poll(...))` drops `.error` and `.refresh`).
-
-### Reactive arguments [O]
-
-`bar.levels`, `bar.history`, `bar.fields` and every other helper that takes a signal also take a
-function (made into a derive) or a plain value, as props do.
+`fields()` with writable fields [E, item 11] and reactive arguments [O] landed in #213 (api.md,
+"Reactivity"). Left: `fields()` typed from the signal's value type (with item 6), and the docs
+note to keep the poll and `fields()` its value (`fields(poll(...))` drops `.error` and
+`.refresh`).
 
 ### Types [item 6]
 
@@ -102,36 +88,18 @@ with plain-text tooltips and `tooltip_markup` (widgets.md, "Common props").
 ## 8. Widgets
 
 `status:` [B] and `format.ago` [R6] landed in #211: widgets.md ("Status") and api.md hold them.
+Hiding empty signal children [L3], function children staying components, `class` lists [R5],
+commands with live parts [item 10], handlers getting `self` [J1], inputs writing back with
+`live: false` and `step` [M1, M2] and `w.each`'s index keys [Q1, J2] landed in #213: widgets.md
+and api.md ("Widget syntax") hold them. `w.entry` (#70) will write back the same way.
 
 ### Children and props
 
-- **A signal child whose value is `null`, `false` or `''` hides,** as a static `null` is skipped
-  [L3]. `0` shows.
-- **A function child stays a component,** called once per mount, whatever it returns. Text built
-  from several signals is a `derive` child (`derive(() => `${a.get()} / ${b.get()}`)`); one syntax
-  keeps one meaning.
-- **`class` takes a list** of strings, string signals and condition objects [R5].
-- **Tooltips are plain text;** `tooltip_markup` for markup [L2]. `status:`'s line is escaped
-  until then (widgets/status.js).
-- **Commands may hold signals and functions,** read when run: `on_click: ['xdg-open', q.url]`
-  [item 10].
-- **Handlers get the widget last:** `on_click: (self) => self.dropdown.open()`, with
-  `self.dropdown.open()` and `.close()`; replaces the internal `with_opener` [J1].
 - **Box spacing defaults from the theme** (`border-spacing` in `base.css`); `spacing` overrides
   [Q2].
 
-### Inputs [M1, M2]
+### Lists and grids [I]
 
-- `w.slider`, `w.switch` (and later `w.entry`) set a writable value by default, as `w.toggle` and
-  `w.cycle` do.
-- A slider ignores updates to its value while dragged; `live: false` sets once on release.
-- `step` on `w.meter` and `w.slider`: scrolling steps a writable value within `0..max`, snapping to
-  multiples of the step.
-
-### Lists and grids [Q1, J2, I]
-
-- `w.each` keys by `id`; plain objects without one, and numbers, by index; strings by value. A
-  key function gets `(item, index)`. widgets.md: a key covers whatever decides a row's shape.
 - `w.each` inside `w.grid` already places its rows as cells in order and lays the cells out again
   on each change (grid.js `Cells` is a range host). New: a row may return an array, flattened into
   cells, including nested `w.each` ranges (a calendar week: its number plus seven days). An empty
@@ -177,8 +145,8 @@ span on a shared scale) [S4]. Collapse's compact forms are #207.
 
 ## 9. Dropdowns and capabilities
 
-- An anchor hidden while its own dropdown is open stays shown until the dropdown closes.
-- `caps.window_workspaces` [K] landed in #212 (capabilities.md).
+An anchor hidden by its own dropdown staying until it closes landed in #213 (dropdowns.md), and
+`caps.window_workspaces` [K] in #212 (capabilities.md).
 
 ## Host and Rust changes
 
@@ -254,12 +222,12 @@ replace and `class` adds; the type class and default name; per-mount state in `r
 | Built-in | Internal today | Public replacement |
 | --- | --- | --- |
 | all | `builtin()`, `checks.js`, `props.js::fixed` | `w.define`, `bar.check` |
-| `w.tray`, `tray_menu` | `with_opener`; the `Pages` class; a composite `key` field; `report` and `is_abort` for the libappindicator fallback | `self.dropdown.open()`; an async derive per page with `.pending`/`.error`; a key function; the fallback moves into `svc.tray` |
+| `w.tray`, `tray_menu` | the `Pages` class; a composite `key` field; `report` and `is_abort` for the libappindicator fallback | an async derive per page with `.pending`/`.error`; a key function; the fallback moves into `svc.tray` |
 | `w.workspaces` | `plain`, `scroll_sign`, `on_output` | live items to `format`; inline step |
 | `w.focused_window`, `w.urgent` | `plain` | `fields(svc.compositor.focused_window)` |
 | `w.taskbar`, `app_menu` | `app_entry` (State + effect + cleanup); `then_close` | async derive with `init: null`; `bar.dropdown.close()`; `w.item`, `w.header` |
 | calendar (#48) | `w.calendar` over GtkCalendar | `w.grid` + `w.each`, first weekday from the locale |
-| `w.volume`, `mixer` | `stepped`, `peek_of`, `level_row`, `on_change: v => level.set(v)`, `Number.isFinite` guards | `step`; `w.level`; inputs write back; `null` |
+| `w.volume`, `mixer` | `stepped` from `w.meter`'s internals, `peek_of`, `level_row`, `Number.isFinite` guards | `step`; `w.level`; `null` |
 | `w.network`, its parts | `busy`/`errors`/`going` maps; `section`, `caption`, `field`, `error_label`; `reason`, `capitalised`; `on_toggle` setters | `bar.action`; `w.section`, `w.fact`, `w.item`; `e.reason`; inputs write back |
 | `w.battery` | `Number.isFinite` guards; state class functions | `null`; a class list with `b.state` |
 | `w.peripherals` | `levels(new Derive(...))` | `levels(() => ...)` |

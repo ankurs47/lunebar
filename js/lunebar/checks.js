@@ -2,6 +2,7 @@
 // type). A check returns what was expected, or null when the value passes; `expect` turns that
 // into a ConfigError at a config path.
 import { a, ConfigError, is_plain_object } from './config.js';
+import { Signal } from './signal.js';
 import { seconds } from './time.js';
 
 /** @typedef {(value: unknown) => string | null} Check */
@@ -100,9 +101,22 @@ export const command = (v) => {
     return bad < 0 ? "a command like ['foot']" : `a command of strings (item ${bad} isn't)`;
 };
 
+/**
+ * A handler's command: a non-empty list of strings, signals and functions, read when it runs
+ * (`['xdg-open', q.url]`).
+ *
+ * @param {unknown} v
+ * @returns {v is unknown[]}
+ */
+export function is_live_command(v) {
+    const part = (/** @type {unknown} */ a) =>
+        typeof a === 'string' || typeof a === 'function' || a instanceof Signal;
+    return Array.isArray(v) && v.length > 0 && v.every(part);
+}
+
 /** @type {Check} */
 export const handler = (v) =>
-    typeof v === 'function' || is_command(v) ? null : "a function, or a command like ['foot']";
+    typeof v === 'function' || is_live_command(v) ? null : "a function, or a command like ['foot']";
 
 /** @type {Check} */
 export const name = (v) =>
@@ -110,11 +124,24 @@ export const name = (v) =>
         ? null
         : 'a name of letters, digits, _ and -';
 
+/**
+ * Classes, `'a b'` or `{ a: on }`, or a list of them; with `part`, a list may also hold what
+ * `part` passes (a widget's signals and functions).
+ *
+ * @param {(v: unknown) => boolean} [part]
+ * @returns {Check}
+ */
+export function classes_of(part = () => false) {
+    const one = (/** @type {unknown} */ v) =>
+        v == null || typeof v === 'string' || is_plain_object(v);
+    return (v) =>
+        one(v) || (Array.isArray(v) && v.every((p) => one(p) || part(p)))
+            ? null
+            : "class names ('a b'), an object of conditions by class, or a list of them";
+}
+
 /** @type {Check} */
-export const classes = (v) =>
-    v == null || typeof v === 'string' || is_plain_object(v)
-        ? null
-        : "class names ('a b') or an object of conditions by class";
+export const classes = classes_of();
 
 /**
  * @param {...string} choices

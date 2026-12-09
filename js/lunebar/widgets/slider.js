@@ -1,33 +1,39 @@
 // `w.slider`: a draggable value, as a GtkScale (widgets.md, "Inputs are controlled"). It shows its
-// `value` signal; moving it calls `on_change` with the value snapped to `step`, at most every 50 ms,
-// and it follows the signal once the service confirms. While the pointer holds it, incoming values
-// are ignored so it doesn't jump under the pointer.
+// `value` signal; moving it sets a writable value or calls `on_change`, with the value snapped to
+// `step`, at most every 50 ms, or with `live: false` once on release; it follows the signal once
+// the service confirms. While the pointer holds it, incoming values are ignored so it doesn't jump
+// under the pointer.
 
-import { callback, number, orientation } from '../checks.js';
+import { boolean, callback, number, optional_number, orientation } from '../checks.js';
 import { current_owner } from '../owner.js';
 import { bind_prop, bind_props } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
-import { apply_common, handler_of } from './common.js';
+import { apply_common, input_of, needs_input } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 const THROTTLE_MS = 50;
 
-/** `w.slider(value, { min, max, step, orientation, on_change })`; 0 to 100 in steps of 1 by default. */
+/**
+ * `w.slider(value, { min, max, step, orientation, live, on_change })`; 0 to 100 in steps of 1 by
+ * default.
+ */
 export const slider = define({
     type: 'slider',
     content: ['value'],
     props: {
         ...COMMON_PROPS,
-        value: value(number),
+        value: value(optional_number),
         min: value(number),
         max: value(number),
         step: value(number),
         orientation: value(orientation),
+        live: fixed(boolean),
         on_change: fixed(callback),
     },
+    check: needs_input('value', 'on_change'),
     build(bp, mount) {
         const widget = new Widget('scale', {
             'adjustment.step_increment': 1,
@@ -41,23 +47,64 @@ export const slider = define({
         };
         bind_range(bounds, bp, mount, show);
         bind_prop(bp, 'value', mount, (v) => {
-            wanted = v;
+            // A level that doesn't apply (`null`) shows as the lower end.
+            wanted = v ?? -Infinity;
             show();
         });
         bind_props(widget, bp, mount, { orientation: 'orientation' });
+        const set = input_of(bp, 'value', 'on_change', mount);
+        const changes = bp.props.live === false ? on_release(set) : live(set);
         // Let go, it shows the signal again: what changed meanwhile, or the drag undone if refused.
         widget.on('hold', (down) => {
             held = down;
+            changes.hold(down);
             show();
         });
-        if (typeof bp.props.on_change === 'function') {
-            const changed = throttle(handler_of(bp, 'on_change', mount));
-            widget.on('change', (v) => changed(snap(v, widget)));
-        }
+        widget.on('change', (v) => changes.move(snap(v, widget), held));
         apply_common(widget, bp, mount);
         return widget;
     },
 });
+
+/**
+ * What the user's moves set.
+ *
+ * @typedef {{ move: (v: number, held: boolean) => void, hold: (down: boolean) => void }} Changes
+ */
+
+/**
+ * Each move, throttled.
+ *
+ * @param {(v: number) => unknown} set
+ * @returns {Changes}
+ */
+function live(set) {
+    const changed = throttle(set);
+    return { move: (v) => changed(v), hold: () => {} };
+}
+
+/**
+ * The last move of a drag, once the pointer lets go; a move with nothing held (a scroll, a key)
+ * at once.
+ *
+ * @param {(v: number) => unknown} set
+ * @returns {Changes}
+ */
+export function on_release(set) {
+    /** @type {{ v: number } | null} */
+    let last = null;
+    return {
+        move(v, held) {
+            if (held) last = { v };
+            else set(v);
+        },
+        hold(down) {
+            if (down || !last) return;
+            set(last.v);
+            last = null;
+        },
+    };
+}
 
 /**
  * `min`, `max` and `step` onto the scale's adjustment, then `show()`, since GTK clamps the value

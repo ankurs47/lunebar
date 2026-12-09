@@ -3,7 +3,7 @@
 // or a function) and closes the dropdown the list is in. `w.menu` is a button whose dropdown is
 // the list.
 import { builtin } from '../builtins/builtin.js';
-import { handler, is_command, list_of } from '../checks.js';
+import { handler, is_live_command, list_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { peek_of } from '../signal.js';
 import { call } from '../task.js';
@@ -21,7 +21,7 @@ import { value } from './props.js';
  * @property {unknown} [icon]
  * @property {string} [detail] shown after the label, such as `'12%'`
  * @property {string} [tooltip]
- * @property {string[] | (() => unknown)} run
+ * @property {unknown[] | (() => unknown)} run a command (its parts read when run) or a function
  * @property {unknown} [id] the key a list kept as a signal matches rows by; else `label`
  */
 
@@ -58,7 +58,7 @@ export const actions = builtin({
 export function activator(mount) {
     const owner = mount.dropdown?.anchor_owner ?? mount.owner;
     return (/** @type {Action} */ item) => {
-        if (is_command(item.run)) return run_command(item.run, mount);
+        if (is_live_command(item.run)) return run_command(item.run, mount);
         call(owner, `w.actions '${item.label}'`, item.run);
         mount.dropdown?.close();
     };

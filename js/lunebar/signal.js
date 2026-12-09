@@ -338,10 +338,20 @@ export function peek_of(v) {
  */
 export function setter(signal, fn, api, option) {
     if (fn) return fn;
-    // Writable signals (a State, a service's writable field) have `set`; a Derive hasn't.
-    const { set } = /** @type {{ set?: (v: unknown) => unknown }} */ (signal);
-    if (!set) throw new Error(`${api}: give ${option}, or a writable signal to set`);
-    return (v) => set.call(signal, v);
+    if (!is_writable(signal))
+        throw new Error(`${api}: give ${option}, or a writable signal to set`);
+    return (v) => signal.set(v);
+}
+
+/**
+ * Whether `v` is a writable signal: a State, a service's writable field or a `fields()` field have
+ * `set`; a Derive hasn't.
+ *
+ * @param {unknown} v
+ * @returns {v is Signal & { set: (value: unknown) => unknown }}
+ */
+export function is_writable(v) {
+    return v instanceof Signal && typeof (/** @type {{ set?: unknown }} */ (v).set) === 'function';
 }
 
 /**

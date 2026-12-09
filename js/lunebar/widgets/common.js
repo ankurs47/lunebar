@@ -1,14 +1,18 @@
 // The common props every widget primitive takes (widgets.md), applied by one function to any
 // widget; their descriptors are in common_props.js.
 
-import { is_command } from '../checks.js';
-import { is_plain_object } from '../config.js';
+import { mismatch } from '../arguments.js';
+import { classes, is_live_command } from '../checks.js';
+import { a, is_plain_object } from '../config.js';
+import { report } from '../report.js';
+import { is_writable, peek_of } from '../signal.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
 import { Anchor } from './anchor.js';
 import { bind, bind_prop, bind_props } from './bind.js';
 import { as_spec } from './dropdown.js';
 import { class_list } from './props.js';
+import { report_at } from './site.js';
 import { set_span } from './span.js';
 import { apply_status } from './status.js';
 
@@ -40,7 +44,12 @@ const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'toolt
  */
 export function apply_common(widget, bp, mount) {
     apply_names(widget, bp, mount);
-    bind_props(widget, bp, mount, SAME_NAMED);
+    const spec = as_spec(bp.props.dropdown);
+    const anchor = spec ? new Anchor(widget, bp, spec, mount) : null;
+    const { visible, ...packing } = SAME_NAMED;
+    bind_props(widget, bp, mount, packing);
+    // An anchor stays shown while its own dropdown is open (dropdowns.md, "Behaviour").
+    bind_prop(bp, 'visible', mount, (v) => (anchor ? anchor.show(v) : widget.set(visible, v)));
     if ('status' in bp.props) apply_status(widget, bp, mount);
     else {
         for (const [key, property] of Object.entries(TOOLTIPS)) {
@@ -48,7 +57,7 @@ export function apply_common(widget, bp, mount) {
         }
     }
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
-    connect_handlers(widget, bp, mount);
+    connect_handlers(widget, bp, mount, anchor);
 }
 
 /**
@@ -62,8 +71,12 @@ function apply_names(widget, bp, mount) {
     const { props } = bp;
     if (typeof props.name === 'string') widget.add_class(props.name);
     if (typeof props.id === 'string') widget.set('name', props.id);
-    if (is_plain_object(props.class)) toggle_classes(widget, bp, mount);
-    else replace_classes(widget, bp, mount);
+    // `['card', q.trend, { problem }]`: each part on its own.
+    const parts = Array.isArray(props.class) ? props.class : [props.class];
+    for (const part of parts) {
+        if (is_plain_object(part)) toggle_classes(widget, bp, mount, part);
+        else replace_classes(widget, bp, mount, part);
+    }
 }
 
 /**
@@ -73,10 +86,11 @@ function apply_names(widget, bp, mount) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {Record<string, unknown>} conditions
  */
-function toggle_classes(widget, bp, mount) {
+function toggle_classes(widget, bp, mount, conditions) {
     const what = `w.${bp.primitive.type} 'class'`;
-    for (const [c, on] of Object.entries(/** @type {object} */ (bp.props.class))) {
+    for (const [c, on] of Object.entries(conditions)) {
         const apply = (/** @type {unknown} */ v) =>
             v ? widget.add_class(c) : widget.remove_class(c);
         bind(mount.owner, on, apply, `${what} '${c}'`, () => widget.remove_class(c));
@@ -90,15 +104,23 @@ function toggle_classes(widget, bp, mount) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {unknown} given
  */
-function replace_classes(widget, bp, mount) {
+function replace_classes(widget, bp, mount, given) {
+    const what = `w.${bp.primitive.type} 'class'`;
     /** @type {string[]} */
     let added = [];
-    bind_prop(bp, 'class', mount, (v) => {
+    const apply = (/** @type {unknown} */ v) => {
+        const expected = classes(v);
+        if (expected) {
+            report_at(bp.site, `w.${bp.primitive.type}: ${mismatch("'class'", expected, v)}`, what);
+            return;
+        }
         widget.remove_class(...added);
         added = class_list(v).filter((c) => !widget.has_class(c));
         widget.add_class(...added);
-    });
+    };
+    bind(mount.owner, given, apply, what, () => apply(null));
 }
 
 /**
@@ -108,16 +130,15 @@ function replace_classes(widget, bp, mount) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {Anchor | null} anchor the widget's dropdown
  */
-function connect_handlers(widget, bp, mount) {
+function connect_handlers(widget, bp, mount, anchor) {
     const { props } = bp;
-    const handler = (/** @type {string} */ key) => handler_of(bp, key, mount);
+    const self = self_of(anchor);
+    const handler = (/** @type {string} */ key) => handler_of(bp, key, mount, self);
     /** @type {[number, () => void][]} */
     let clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [b, handler(key)]);
-    const spec = as_spec(props.dropdown);
-    if (spec) {
-        const anchor = new Anchor(widget, bp, spec, mount);
-        spec.attach?.(anchor);
+    if (anchor) {
         clicks = [
             ...clicks.filter(([b]) => b !== anchor.button),
             [anchor.button, () => anchor.toggle()],
@@ -135,31 +156,87 @@ function connect_handlers(widget, bp, mount) {
 }
 
 /**
+ * What a common handler gets last: the widget, as `self.dropdown.open()`.
+ *
+ * @typedef {{ dropdown: { open: () => void, close: () => void } | null }} Self
+ */
+
+/**
+ * @param {Anchor | null} anchor
+ * @returns {Self}
+ */
+function self_of(anchor) {
+    const dropdown = anchor && { open: () => anchor.open(), close: () => anchor.close() };
+    return Object.freeze({ dropdown: dropdown && Object.freeze(dropdown) });
+}
+
+/**
  * The handler prop `key` of `bp` as a function to call: a command runs as `run_command` does, a
- * function under the mount's owner, its throw reported and a generator run as a task.
+ * function under the mount's owner, its throw reported and a generator run as a task. With
+ * `self`, a function gets it after its own arguments.
  *
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {string} key a prop the blueprint has
  * @param {import('./mount.js').Mount} mount
+ * @param {Self} [self]
  * @returns {(...args: any[]) => unknown}
  */
-export function handler_of(bp, key, mount) {
+export function handler_of(bp, key, mount, self) {
     const given = bp.props[key];
-    if (is_command(given)) return () => run_command(given, mount);
+    if (is_live_command(given)) return () => run_command(given, mount);
     const fn = /** @type {Function} checked by the prop */ (given);
     const what = `w.${bp.primitive.type} ${key}`;
-    return (...args) => call(mount.owner, what, fn, ...args);
+    const last = self ? [self] : [];
+    return (...args) => call(mount.owner, what, fn, ...args, ...last);
 }
 
 /**
- * A command handler: spawns `cmd`, then closes the dropdown the widget is in, as a click on a
- * menu item does.
+ * What an input (`w.slider`, `w.switch`) calls with the value the user asks for: its handler prop
+ * `handler` when given, else `set` of its writable value, the prop `key`.
  *
- * @param {string[]} cmd
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {string} key
+ * @param {string} handler
+ * @param {import('./mount.js').Mount} mount
+ * @returns {(v: unknown) => unknown}
+ */
+export function input_of(bp, key, handler, mount) {
+    if (handler in bp.props) return handler_of(bp, handler, mount);
+    const value = bp.props[key];
+    // Checked at the call (`needs_input`).
+    if (!is_writable(value)) throw new Error(`w.${bp.primitive.type}: nothing to set`);
+    const what = `w.${bp.primitive.type} '${key}'`;
+    return (v) => call(mount.owner, what, () => value.set(v));
+}
+
+/**
+ * An input's `check` (blueprint.js): it needs `handler`, or a writable value as the prop `key`.
+ *
+ * @param {string} key
+ * @param {string} handler
+ * @returns {(props: Record<string, unknown>) => string | null}
+ */
+export function needs_input(key, handler) {
+    return (props) =>
+        handler in props || is_writable(props[key])
+            ? null
+            : `give ${handler}, or a writable signal to set`;
+}
+
+/**
+ * A command handler: spawns `cmd` with its signals and functions read now, then closes the
+ * dropdown the widget is in, as a click on a menu item does. A part that isn't text then is
+ * reported, and nothing runs.
+ *
+ * @param {unknown[]} cmd checked by `is_live_command`
  * @param {import('./mount.js').Mount} mount
  */
 export function run_command(cmd, mount) {
-    spawn(cmd);
+    const argv = cmd.map((p) => (typeof p === 'function' ? p() : peek_of(p)));
+    const bad = argv.findIndex((a) => typeof a !== 'string' && typeof a !== 'number');
+    if (bad >= 0) {
+        report(new Error(`a command's item ${bad} is ${a(argv[bad])}, not text`), 'a command');
+    } else spawn(argv.map(String));
     mount.dropdown?.close();
 }
 

@@ -9,7 +9,7 @@ import { is_abort, report } from '../report.js';
 import { Derive } from '../signal.js';
 import { row } from '../widgets/box.js';
 import { button } from '../widgets/button.js';
-import { dropdown, with_opener } from '../widgets/dropdown.js';
+import { dropdown } from '../widgets/dropdown.js';
 import { each } from '../widgets/each.js';
 import { icon as icon_widget } from '../widgets/icon.js';
 import { fixed } from '../widgets/props.js';
@@ -72,9 +72,6 @@ export function is_shown(item, hidden, passive) {
  * @param {TrayItem} item
  */
 function item_button(item) {
-    /** @type {import('../widgets/dropdown.js').Opener | null} */
-    let menu = null;
-    const spec = dropdown((dd) => tray_menu(item, dd), { button: 'right', class: 'tray' });
     return button(
         icon_widget(() => item.icon.get() ?? icon.app_generic, { class: 'item_icon' }),
         {
@@ -83,12 +80,11 @@ function item_button(item) {
                 passive: () => item.status.get() === 'passive',
             },
             tooltip: () => tooltip_of(item),
-            on_click: () => click(item, () => menu?.open()),
+            on_click: (/** @type {import('../widgets/common.js').Self} */ self) =>
+                click(item, () => self.dropdown?.open()),
             on_middle_click: () => item.secondary_activate(),
             on_scroll: (/** @type {'up' | 'down' | 'left' | 'right'} */ dir) => item.scroll(dir),
-            dropdown: with_opener(spec, (anchor) => {
-                menu = anchor;
-            }),
+            dropdown: dropdown((dd) => tray_menu(item, dd), { button: 'right', class: 'tray' }),
         },
     );
 }

@@ -56,6 +56,7 @@ export function service_of(source, name) {
  *   of them for a given source. Without one, it builds only with every capability in `caps`.
  * @property {(options: Record<string, any>) => boolean} [available] `false` builds nothing
  *   (builtins.md, "Hidden, not broken"): a capability it needs is missing
+ * @property {(props: Record<string, unknown>) => string | null} [check] as a primitive's
  * @property {(options: Record<string, any>,
  *   context: Partial<import('../widgets/mount.js').Context>,
  *   mount: import('../widgets/mount.js').Mount) => Rendered} render
@@ -80,6 +81,7 @@ export function builtin(given) {
         content,
         structure: true,
         props: { ...COMMON_PROPS, ...options },
+        check: given.check,
         /**
          * @param {Blueprint} bp
          * @param {import('../widgets/mount.js').Mount} mount

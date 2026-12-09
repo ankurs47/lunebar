@@ -43,7 +43,10 @@ system. This page writes `bar.x` for the export `x`.
 - **Code that waits more than once is a generator** (#90).
 - Durations are seconds: a number or a string with a unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
 - **A command is a plain array** wherever work is expected: `on_*` handlers spawn it, `bar.poll`
-  and `bar.follow` run it, an action's `run` spawns it (#175).
+  and `bar.follow` run it, an action's `run` spawns it (#175). A handler's command may hold
+  signals and functions, read when it runs: `on_click: ['xdg-open', q.url]` (#213).
+- **Anything reactive takes a value, a signal or a function** (made into a derive): props,
+  children, and helpers' arguments (`bar.levels(() => …)`, `bar.history`, `bar.fields`) (#213).
 - **Common shapes get a call:** behaviour widgets ([widgets.md](widgets.md#behaviour-widgets)),
   `s.choose`/`s.toggle`, `bar.fields`, `bar.levels`, `bar.format`, named parsers (#175).
 
@@ -96,8 +99,14 @@ w.row([
 - Any prop may be a value, a signal, or a function re-run when what it reads changes (except
   `name`, `id`, `dropdown`, `on_*`).
 - Children: widgets; strings, numbers and signals (labels); `bar.icon` references (icons);
-  `null`/`false`/`undefined` (skipped);
-  nested arrays (flattened); functions (components).
+  `null`/`false`/`undefined` (skipped); nested arrays (flattened); functions (components). A
+  signal child hides while its value is pending, `null`, `false` or `''`, so an error line is one
+  expression (`join.error.map(e => e && e.reason)`); `0` shows. A function child stays a
+  component, called once per mount, whatever it returns: text built from several signals is a
+  `derive` child.
+- Handlers (`on_click`, `on_scroll`, `on_hover`, …) get the widget last:
+  `on_click: (self) => self.dropdown.open()`. `self.dropdown` has `open()` and `close()`, and is
+  `null` without a dropdown.
 
 **Blueprints.** `w.*` returns a frozen description that is built into GTK widgets on each mount:
 per bar, per dropdown open, per `w.each` row. One config thus serves every output and hotplug, and
@@ -130,11 +139,11 @@ const counter = ({ output }) => {
 | `bar.source(start, { init, linger })` | `start(set)` runs under its own owner while subscribed, stopped `linger` s (default 0) after |
 | `await s.ready()` | A fresh value: at once if running, else starts the feed; a pending signal's first value (5 s timeout) |
 | `bar.family(make, { linger })` | One shared signal per key, dropped when unread |
-| `bar.history(signal, n)` | Signal of the last `n` values |
+| `bar.history(value, n)` | Signal of the last `n` values |
 | `s.choose(a, b)` | `a` while a boolean signal is true, else `b` |
 | `s.toggle()` | Sets a writable boolean signal to its opposite |
-| `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row |
-| `bar.levels(s, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
+| `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row. One level deep: a nested object is `fields()` again. A field holding a writable signal is writable: `set` goes to the current item's, and does nothing while the item is pending or `null` (`w.switch(fields(svc.media.player).shuffle)`) |
+| `bar.levels(value, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
 | `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one. `null` is `''`; anything but a number throws |
 | `bar.format.duration(s, { style: 'clock' })` | `'3:45'`, `'1:02:03'`; the default style is `'2 h 10 min'` |
 | `bar.format.ago(ms, now)` | `'just now'`, `'5 min ago'`, `'3 h ago'`, `'2 d ago'`; `now` defaults to `Date.now()` |
@@ -178,9 +187,9 @@ What waits, and what it shows meanwhile:
 
 - **A derive** ends pending, quietly: no log, the rest of its function not run, so `.map(fn)`
   never calls `fn` without a value.
-- **A prop or child binding** applies the prop's empty value: `''` for text, no icon or tooltip, no
+- **A prop binding** applies the prop's empty value: `''` for text, no icon or tooltip, no
   class from `class: { name: signal }`; a prop with no empty value (a number, a boolean) keeps what
-  it shows.
+  it shows. **A signal child** hides, as it does for `null`, `false` and `''`.
 - **`w.show` and `w.match`** show neither branch nor fallback: the fallback means false, not
   unknown. **`w.each`** has no rows.
 - **An effect** ends that run quietly; it re-runs when the value arrives.
