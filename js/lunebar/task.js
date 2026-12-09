@@ -144,3 +144,13 @@ class Task {
 export function is_generator(value) {
     return Object.prototype.toString.call(value) === '[object Generator]';
 }
+
+/**
+ * Whether `fn` is a `function*`.
+ *
+ * @param {unknown} fn
+ * @returns {fn is () => Generator}
+ */
+export function is_generator_function(fn) {
+    return typeof fn === 'function' && fn.constructor.name === 'GeneratorFunction';
+}

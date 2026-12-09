@@ -2,10 +2,13 @@
 // uses (`import { w, svc, state } from 'lunebar'`), or all of it (`import * as bar from 'lunebar'`).
 // Later issues add the rest of the API here.
 import './console.js';
-import { argument, computation } from './arguments.js';
+import { argument, argument_error, check_options, computation } from './arguments.js';
+import { AsyncDerive } from './async_derive.js';
+import { any, duration } from './checks.js';
 import { host } from './host.js';
 import { info, resolve } from './paths.js';
 import { Derive, PENDING, State } from './signal.js';
+import { is_generator_function } from './task.js';
 import { call_site } from './widgets/site.js';
 
 export { apps } from './apps.js';
@@ -76,12 +79,39 @@ export function state(init) {
 }
 
 /**
- * A read-only signal computed from others, cached; it notifies only when its result changes.
+ * A read-only signal computed from others, cached; it notifies only when its result changes. With
+ * a generator function, an async derive: what the generator returns, re-run as its reads before
+ * the first `yield` change, with `error`, `updated` and `refresh()` (api.md, "Async derives").
  *
  * @template T
- * @param {() => T} fn synchronous: for work that waits, use `effect` or `poll`
+ * @overload
+ * @param {() => Generator<unknown, T, any>} fn
+ * @param {{ init?: T, linger?: number | string }} [opts]
+ * @returns {AsyncDerive<T>}
+ */
+/**
+ * @template T
+ * @overload
+ * @param {() => T} fn
  * @returns {Derive<T>}
  */
-export function derive(fn) {
-    return new Derive(argument('bar.derive', computation, fn), call_site());
+/**
+ * @param {Function} fn
+ * @param {object} [opts]
+ * @returns {Derive | AsyncDerive}
+ */
+export function derive(fn, opts) {
+    if (is_generator_function(fn)) {
+        return new AsyncDerive(fn, check_options('bar.derive', DERIVE_OPTIONS, opts ?? {}));
+    }
+    if (opts !== undefined) {
+        throw argument_error('bar.derive', 'options are for a generator function (function*)');
+    }
+    // Checked: a computation returns its value.
+    return new Derive(
+        argument('bar.derive', computation, /** @type {() => unknown} */ (fn)),
+        call_site(),
+    );
 }
+
+const DERIVE_OPTIONS = { init: any, linger: duration };
