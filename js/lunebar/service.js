@@ -183,17 +183,13 @@ export function wrap(name) {
     /** @type {Wrapper | null} */
     let wrapper = null;
     // One update per snapshot, lists first: an item field may name an item it adds.
-    const update = (
-        /** @type {string} */ _,
-        /** @type {{ lists: ListChange[], values: Record<string, unknown> }} */ u,
-    ) => {
+    const state = host.service_state(name);
+    subscribe(root, 'service_open', [name], (_, u) => {
         if (!wrapper) return;
         for (const change of u.lists) wrapper.lists.get(change.field)?.apply(change);
         for (const [k, v] of Object.entries(u.values)) wrapper.cells.get(k)?.write(v);
-    };
-    const state = host.service_state(name);
-    subscribe(root, 'service_open', [name], update);
-    wrapper = new Wrapper(name, /** @type {Table} */ (state.table));
+    });
+    wrapper = new Wrapper(name, state.table);
     return Object.freeze(build(wrapper, state.values));
 }
 

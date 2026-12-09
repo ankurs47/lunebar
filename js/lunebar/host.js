@@ -34,27 +34,39 @@ function call(name, args) {
     return fn(...args);
 }
 
-/** @typedef {(kind: string, payload: any) => void} Callback */
-/** @typedef {import('./owner.js').Owner} Owner */
+/**
+ * @typedef {import('./host_functions.js').Failure} Failure
+ * @typedef {import('./host_functions.js').HandleId} HandleId
+ * @typedef {import('./owner.js').Owner} Owner
+ */
+/**
+ * @template T
+ * @typedef {import('./host_functions.js').Answer<T>} Answer
+ */
+/**
+ * A callback for one host function's reports: `kind` and `payload` as its `events` declare.
+ *
+ * @template {[string, unknown]} E
+ * @typedef {(...event: E) => void} Callback
+ */
 
-/** @type {Map<number, Callback>} */
+/** @type {Map<number, (kind: string, payload: unknown) => void>} */
 const callbacks = new Map();
 let next_callback = 1;
 
-host.set_dispatch(
-    /** @type {(id: number, kind: string, payload: unknown) => void} */
-    (id, kind, payload) => callbacks.get(id)?.(kind, payload),
-);
+host.set_dispatch((id, kind, payload) => callbacks.get(id)?.(kind, payload));
 
 /**
  * Registers `fn` for Rust to call; returns its id, for a host function's callback argument.
  *
- * @param {Callback} fn
+ * @template {[string, unknown]} E
+ * @param {Callback<E>} fn
  * @returns {number}
  */
 function callback(fn) {
     const id = next_callback++;
-    callbacks.set(id, fn);
+    // The host reports to a callback only what its host function declares.
+    callbacks.set(id, /** @type {(kind: string, payload: unknown) => void} */ (fn));
     return id;
 }
 
@@ -87,7 +99,7 @@ const ERRORS = { AbortError, PickError, TypeError };
  * The Error a failed host call rejects with, of the class its `name` says; a plain `Error` for a
  * name without one.
  *
- * @param {{ name: string, message: string }} failure
+ * @param {Failure} failure
  * @returns {Error}
  */
 export function host_error({ name, message }) {
@@ -99,6 +111,8 @@ export function host_error({ name, message }) {
  * Something the host holds for JS (a stream, a proxy, a timer), and the callback its reports
  * arrive on. Closed with its owner, or by `close()`; when it reports `ended`, the host has let it
  * go already.
+ *
+ * @template {[string, unknown]} [E=[string, unknown]]
  */
 export class HostHandle {
     /** The host's handle; 0 until it's open. */
@@ -108,15 +122,19 @@ export class HostHandle {
 
     /**
      * @param {Owner | null} owner it's closed with; none for a global's
-     * @param {Callback} on_event
+     * @param {Callback<E>} on_event
      * @param {(callback: number) => number} start asks the host, given the callback's id; the
      *   handle, or 0 until it's open
      */
     constructor(owner, on_event, start) {
-        this.#callback = callback((kind, payload) => {
-            if (kind === 'ended') this.#forget();
-            on_event(kind, payload);
-        });
+        this.#callback = callback(
+            /** @type {Callback<E>} */ (
+                (...event) => {
+                    if (event[0] === 'ended') this.#forget();
+                    on_event(...event);
+                }
+            ),
+        );
         if (owner) this.#drop_cleanup = owner.on_cleanup(() => this.close());
         try {
             this.id = start(this.#callback);
@@ -163,12 +181,14 @@ export function request(owner, name, ...args) {
             callbacks.delete(id);
             reject(new AbortError());
         });
-        const id = callback((kind, payload) => {
+        /** @type {Callback<Answer<Requests[N]['result']>>} */
+        const on_answer = (kind, payload) => {
             drop();
             callbacks.delete(id);
             if (kind === 'ok') resolve(payload);
             else reject(host_error(payload));
-        });
+        };
+        const id = callback(on_answer);
         try {
             call(name, [...args, owner.token, id]);
         } catch (e) {
@@ -188,31 +208,29 @@ export function request(owner, name, ...args) {
  * @param {Owner} owner
  * @param {N} name
  * @param {Openings[N]['args']} args
- * @param {Callback} on_event
+ * @param {Callback<Openings[N]['events']>} on_event
  * @returns {Promise<HostHandle>}
  */
 export function open(owner, name, args, on_event) {
     if (owner.disposed) return Promise.reject(new AbortError());
     return new Promise((resolve, reject) => {
         const drop = owner.on_cleanup(() => reject(new AbortError()));
-        const handle = new HostHandle(
-            owner,
-            (kind, payload) => {
-                if (kind === 'ok') {
-                    drop();
-                    handle.id = payload;
-                    resolve(handle);
-                } else if (kind === 'err') {
-                    drop();
-                    handle.close();
-                    reject(host_error(payload));
-                } else on_event(kind, payload);
-            },
-            (id) => {
-                call(name, [...args, owner.token, id]);
-                return 0;
-            },
-        );
+        /** @type {Callback<Answer<HandleId> | Openings[N]['events']>} */
+        const on_report = (...report) => {
+            if (report[0] === 'ok') {
+                drop();
+                handle.id = report[1];
+                resolve(handle);
+            } else if (report[0] === 'err') {
+                drop();
+                handle.close();
+                reject(host_error(report[1]));
+            } else on_event(...report);
+        };
+        const handle = new HostHandle(owner, on_report, (id) => {
+            call(name, [...args, owner.token, id]);
+            return 0;
+        });
     });
 }
 
@@ -224,7 +242,7 @@ export function open(owner, name, args, on_event) {
  * @param {Owner | null} owner none for a global's
  * @param {N} name
  * @param {Subscriptions[N]['args']} args
- * @param {Callback} on_event
+ * @param {Callback<Subscriptions[N]['events']>} on_event
  * @returns {HostHandle}
  */
 export function subscribe(owner, name, args, on_event) {

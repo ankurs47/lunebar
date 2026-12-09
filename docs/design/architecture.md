@@ -193,9 +193,11 @@ only be an unfreed handle, which `handle_counts` shows.
   which frees the handle and forgets the callback once. Only `host.js` registers and forgets
   callbacks.
 - **Declaration:** `js/lunebar/host_functions.d.ts` declares every host function once, by kind
-  (`Functions`, `Requests`, `Openings`, `Subscriptions`): its arguments and result. `host` is typed
-  from it, and `request`, `open` and `subscribe` take a name of their kind and its arguments, so
-  `tsc` checks every call and its result. A Rust test (`app/host.rs`) checks the declared names
+  (`Functions`, `Requests`, `Openings`, `Subscriptions`): its arguments, its result, and the
+  events it reports as a union of `[kind, payload]` tuples (`StreamEvent = ['lines', string] |
+  ['ended', StreamEnd]`). `host` is typed from it, and `request`, `open` and `subscribe` take a
+  name of their kind, its arguments and a handler for its events, so `tsc` checks every call, its
+  result, and narrows the payload on `kind` in the handler. A Rust test (`app/host.rs`) checks the declared names
   against those registered (the bridge's, the tests', the app's and the engine's own), so adding
   or renaming a host function means declaring it.
 - **Errors:** a `HostError`'s kind is the JS error's class. A wrong argument (`Invalid`, a

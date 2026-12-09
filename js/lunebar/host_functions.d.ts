@@ -53,7 +53,7 @@ export interface Inspected {
 
 /** A built-in service's shape and current values (service.js). */
 export interface ServiceState {
-    table: unknown;
+    table: import('./service.js').Table;
     values: Record<string, unknown>;
 }
 
@@ -222,30 +222,97 @@ export interface Requests {
     dbus_service: { args: []; result: DBusService };
 }
 
-/** The host functions that open something: `name(...args, token, callback)`, through `open`. */
-export interface Openings {
-    socket: { args: [path: string] };
-    websocket: { args: [url: string, headers: Record<string, string>, protocols: string[]] };
-    dbus_proxy: { args: [bus: string, name: string, path: string, iface: string] };
-    dbus_watch_name: { args: [bus: string, name: string] };
-    dbus_objects: { args: [bus: string, name: string, path: string, pick: string | null] };
+/** A failed call, as an `err` answer or a `failed` event carries it; host.js gives it its class. */
+export interface Failure {
+    name: string;
+    message: string;
 }
 
-/** The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`. */
+/** How a request or an opening answers, on the callback before any event. */
+export type Answer<T> = ['ok', T] | ['err', Failure];
+
+/** The end of a stream: why, if it failed, and a process's exit status. */
+export interface StreamEnd {
+    error: string | null;
+    status: number | null;
+}
+
+/** A process's or a Unix socket's reports: its output in batches of lines, then its end. */
+export type StreamEvent = ['lines', string] | ['ended', StreamEnd];
+
+/** A WebSocket's reports: each message's text, then its end. */
+export type WebSocketEvent = ['message', string] | ['ended', { error: string | null }];
+
+/** A timer's one report, as it fires. */
+export type TimerEvent = ['ended', null];
+
+/** A request to an IPC handler or command, answered with `ipc_reply(request, ...)`. */
+export type IpcEvent = ['call', { request: number; args: unknown[] }];
+
+/** An output, as the app describes it; one that's gone has only its connector. */
+export interface Output {
+    connector: string;
+    make: string;
+    model: string;
+    description: string;
+}
+
+/** What the app asks of the bars (app/bars.rs). */
+export type BarsEvent =
+    | ['outputs', Output[]]
+    | ['build', { key: string; bar: string; output: Output }]
+    | ['unbuild', { key: string }];
+
+/**
+ * The host functions that open something: `name(...args, token, callback)`, through `open`. Each
+ * reports `events` once it has answered (a proxy's first `properties` come before).
+ */
+export interface Openings {
+    socket: { args: [path: string]; events: StreamEvent };
+    websocket: {
+        args: [url: string, headers: Record<string, string>, protocols: string[]];
+        events: WebSocketEvent;
+    };
+    /** Properties as JSON text, all of them each time; a signal as `[name, args]` JSON text. */
+    dbus_proxy: {
+        args: [bus: string, name: string, path: string, iface: string];
+        events: ['properties', string] | ['signal', string];
+    };
+    /** Whether the name has an owner, first when known. */
+    dbus_watch_name: { args: [bus: string, name: string]; events: ['owner', boolean] };
+    /** The tree as JSON text, picked; or why the pick failed. */
+    dbus_objects: {
+        args: [bus: string, name: string, path: string, pick: string | null];
+        events: ['tree', string] | ['failed', Failure];
+    };
+}
+
+/**
+ * The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`.
+ * Each reports `events`.
+ */
 export interface Subscriptions {
-    timeout: { args: [ms: number] };
-    timeout_seconds: { args: [seconds: number] };
-    idle: { args: [priority: 'before_draw' | 'low'] };
-    watch_file: { args: [path: string] };
-    spawn: { args: [argv: string[], env: Record<string, string>] };
-    connect: { args: [widget: HandleId, event: string] };
-    service_open: { args: [name: string] };
-    ipc_on: { args: [name: string] };
-    ipc_command: { args: [command: string] };
+    timeout: { args: [ms: number]; events: TimerEvent };
+    timeout_seconds: { args: [seconds: number]; events: TimerEvent };
+    idle: { args: [priority: 'before_draw' | 'low']; events: TimerEvent };
+    watch_file: { args: [path: string]; events: ['changed', null] };
+    spawn: { args: [argv: string[], env: Record<string, string>]; events: StreamEvent };
+    /** The event's payload, which depends on the event (events.rs). */
+    connect: { args: [widget: HandleId, event: string]; events: ['event', unknown] };
+    /** Each snapshot's changes, lists first. */
+    service_open: {
+        args: [name: string];
+        events: [
+            'update',
+            { lists: import('./service.js').ListChange[]; values: Record<string, unknown> },
+        ];
+    };
+    ipc_on: { args: [name: string]; events: IpcEvent };
+    ipc_command: { args: [command: string]; events: IpcEvent };
     // The app's; answers no handle.
-    place_bars: { args: [] };
+    place_bars: { args: []; events: BarsEvent };
     // Tests' only.
-    serve: { args: [path: string] };
+    serve: { args: [path: string]; events: ['line', string] };
 }
 
 type Called<T extends Record<string, { args: unknown[] }>, Tail extends unknown[], Result> = {

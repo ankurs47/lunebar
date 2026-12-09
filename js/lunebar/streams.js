@@ -42,14 +42,14 @@ export class HostStream {
     handle = null;
 
     /**
-     * @param {string} kind
-     * @param {any} payload
+     * @param {import('./host_functions.js').StreamEvent
+     *   | import('./host_functions.js').WebSocketEvent} event
      */
-    event(kind, payload) {
+    event([kind, payload]) {
         if (kind === 'lines') this.on_lines?.(payload);
         else if (kind === 'message') this.on_message?.(payload);
-        else if (kind === 'ended') {
-            this.status = payload.status ?? -1;
+        else {
+            this.status = 'status' in payload ? (payload.status ?? -1) : -1;
             this.on_ended?.(payload.error);
         }
     }
@@ -88,12 +88,10 @@ export class HostStream {
      */
     static #open(owner, name, args) {
         const stream = new HostStream();
-        return open(owner, name, args, (kind, payload) => stream.event(kind, payload)).then(
-            (handle) => {
-                stream.handle = handle;
-                return stream;
-            },
-        );
+        return open(owner, name, args, (...event) => stream.event(event)).then((handle) => {
+            stream.handle = handle;
+            return stream;
+        });
     }
 
     /**
@@ -105,9 +103,7 @@ export class HostStream {
      */
     static spawn(argv, env, owner) {
         const stream = new HostStream();
-        stream.handle = subscribe(owner, 'spawn', [argv, env], (kind, payload) =>
-            stream.event(kind, payload),
-        );
+        stream.handle = subscribe(owner, 'spawn', [argv, env], (...event) => stream.event(event));
         return stream;
     }
 
