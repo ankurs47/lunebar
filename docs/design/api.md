@@ -20,6 +20,10 @@ system. This page writes `bar.x` for the export `x`.
   user's line instead of surfacing later inside Lunebar (#195).
 - **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
   `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195).
+- **Signals are typed by their value:** `Signal<T>`, `State<T>`, `Derive<T>` and `Source<T>` in
+  JSDoc, so `bar.state(1)` is a `State<number>` and `.map(fn)` passes `fn` a number. A state that
+  starts `null` and later holds something else names its type (`/** @type {State<X | null>} */`).
+  #95's generated types build on these (#195).
 - **Streams share names:** `bar.socket`, `bar.process` and `bar.ws` deliver with `on_message`, and
   every handle they return (and `ws.subscribe`'s) stops with `close()` (#195).
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never

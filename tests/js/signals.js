@@ -217,4 +217,20 @@ test('unread derives and stopped effects are freed', async () => {
     );
 });
 
+// Checked by tsc: the value type flows through state, derive, map and choose.
+test('signals carry their value type', () => {
+    const count = state(1);
+    /** @type {number} */
+    const n = count.get();
+    /** @type {string} */
+    const text = count.map((c) => c.toFixed(0)).get();
+    /** @type {boolean} */
+    const big = derive(() => count.get() > 1).peek();
+    /** @type {'a' | 'b'} */
+    const chosen = count.choose(/** @type {const} */ ('a'), /** @type {const} */ ('b')).get();
+    // @ts-expect-error: a State<number> takes numbers
+    count.set('2');
+    assert_eq([n, text, big, chosen], [1, '1', false, 'a']);
+});
+
 await run();

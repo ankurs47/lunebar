@@ -17,21 +17,27 @@ let observer = null;
 /**
  * A reactive value (api.md, "Reactivity"): `get()` reads it and subscribes the computation running
  * now, `peek()` reads it without subscribing. `State`, `Derive` and sources are signals.
+ *
+ * @template [T=any]
  */
 export class Signal {
-    /** @type {any} */
-    value = null;
+    /** @type {T} set by each subclass's constructor */
+    value = /** @type {T} */ (/** @type {unknown} */ (null));
 
     /**
      * The current value; subscribes the running derive or effect.
      *
-     * @returns {any}
+     * @returns {T}
      */
     get() {
         return this.value;
     }
 
-    /** The current value, without subscribing. */
+    /**
+     * The current value, without subscribing.
+     *
+     * @returns {T}
+     */
     peek() {
         return untracked(() => this.get());
     }
@@ -39,7 +45,9 @@ export class Signal {
     /**
      * A signal of `fn(value)`: `bar.derive(() => fn(s.get()))`.
      *
-     * @param {(value: any) => any} fn
+     * @template U
+     * @param {(value: T) => U} fn
+     * @returns {Derive<U>}
      */
     map(fn) {
         argument('signal.map', computation, fn);
@@ -49,32 +57,45 @@ export class Signal {
     /**
      * A signal of `a` while this one is truthy, else `b`.
      *
-     * @param {unknown} a
-     * @param {unknown} b
+     * @template A, B
+     * @param {A} a
+     * @param {B} b
+     * @returns {Derive<A | B>}
      */
     choose(a, b) {
         return new Derive(() => (this.get() ? a : b));
     }
 
-    /** Resolves with a fresh value; plain signals always have one. */
+    /**
+     * Resolves with a fresh value; plain signals always have one.
+     *
+     * @returns {Promise<T>}
+     */
     ready() {
         return Promise.resolve(this.peek());
     }
 }
 
-/** A signal that holds what was set: a state, or a source's latest value. */
+/**
+ * A signal that holds what was set: a state, or a source's latest value.
+ *
+ * @template [T=any]
+ * @extends {Signal<T>}
+ */
 export class Cell extends Signal {
-    /** @param {any} init */
+    /** @param {T} init */
     constructor(init) {
         super();
         this.value = init;
         this.cell = signal(init);
     }
 
+    /** @returns {T} */
     get() {
         return this.cell();
     }
 
+    /** @returns {T} */
     peek() {
         return this.value;
     }
@@ -82,7 +103,7 @@ export class Cell extends Signal {
     /**
      * Sets the value and marks what depends on it, unless it's `Object.is` the old one.
      *
-     * @param {any} value
+     * @param {T} value
      */
     write(value) {
         if (observer !== null) {
@@ -99,44 +120,43 @@ export class Cell extends Signal {
 }
 
 /**
- * `Base` with `update` and `toggle`, which go through its `set` and `peek`: a State's, and a
- * service's writable field's (feed.js).
+ * A writable signal: `bar.state(init)`. A service's writable field has the same `set`, `update`
+ * and `toggle` (feed.js).
  *
- * @template {new (...args: any[]) => { set(value: any): unknown, peek(): any }} B
- * @param {B} Base
+ * @template [T=any]
+ * @extends {Cell<T>}
  */
-export function with_updates(Base) {
-    return class extends Base {
-        /** @param {(value: any) => any} fn */
-        update(fn) {
-            this.set(fn(this.peek()));
-        }
-
-        /** Sets a boolean to its opposite. */
-        toggle() {
-            this.set(!this.peek());
-        }
-    };
-}
-
-class Settable extends Cell {
-    /** @param {any} value */
+export class State extends Cell {
+    /** @param {T} value */
     set(value) {
         this.write(value);
     }
-}
 
-/** A writable signal: `bar.state(init)`. */
-export class State extends with_updates(Settable) {}
+    /** @param {(value: T) => T} fn */
+    update(fn) {
+        this.set(fn(this.peek()));
+    }
+
+    /** Sets a boolean to its opposite. */
+    toggle() {
+        // A boolean state: toggle is for those.
+        this.set(/** @type {T} */ (!this.peek()));
+    }
+}
 
 const RETURNED_PROMISE =
     'a derive returned a Promise, which it would hold as its value: for work that waits, use ' +
     'bar.poll, or bar.effect setting a state';
 
-/** A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`. */
+/**
+ * A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`.
+ *
+ * @template [T=any]
+ * @extends {Signal<T>}
+ */
 export class Derive extends Signal {
     /**
-     * @param {() => any} fn
+     * @param {() => T} fn
      * @param {import('./report.js').Site | null} [site] where config code made it, for errors
      */
     constructor(fn, site = null) {
@@ -146,6 +166,7 @@ export class Derive extends Signal {
         this.computed = computed(() => this.compute());
     }
 
+    /** @returns {T} */
     get() {
         return getActiveSub() === undefined ? this.compute() : this.computed();
     }
@@ -156,11 +177,13 @@ export class Derive extends Signal {
         try {
             const value = as_observer(this, this.fn);
             if (is_thenable(value)) throw error_at(this.site, RETURNED_PROMISE);
-            this.value = value;
+            // Through the base type: assigned here, `value` would read in JS as Derive's own field.
+            /** @type {Signal<T>} */ (this).value = value;
+            return value;
         } catch (e) {
             report(e, 'a derive');
+            return this.value;
         }
-        return this.value;
     }
 }
 

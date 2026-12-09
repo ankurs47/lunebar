@@ -67,6 +67,7 @@ export async function try_import(path) {
  *
  * @template T
  * @param {T} init
+ * @returns {State<T>}
  */
 export function state(init) {
     return new State(init);
@@ -75,7 +76,9 @@ export function state(init) {
 /**
  * A read-only signal computed from others, cached; it notifies only when its result changes.
  *
- * @param {() => any} fn synchronous: for work that waits, use `effect` or `poll`
+ * @template T
+ * @param {() => T} fn synchronous: for work that waits, use `effect` or `poll`
+ * @returns {Derive<T>}
  */
 export function derive(fn) {
     return new Derive(argument('bar.derive', computation, fn), call_site());

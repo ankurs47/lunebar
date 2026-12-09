@@ -37,7 +37,11 @@ class Prop extends Derive {
 
 /** What `bus.proxy` resolves with. */
 class DBusProxy {
-    /** Every property by name, all at once. */
+    /**
+     * Every property by name, all at once.
+     *
+     * @type {State<Record<string, unknown>>}
+     */
     properties = new State({});
     /** @type {Map<string, Prop>} */
     props = new Map();
@@ -147,7 +151,7 @@ class Bus {
      */
     objects(name, path, opts = {}) {
         const { pick } = check_options(`bar.dbus.${this.kind}.objects`, { pick: string }, opts);
-        const tree = new State(null);
+        const tree = new State(/** @type {unknown} */ (null));
         const what = `objects of ${name}`;
         // A pick that doesn't compile is reported at the config line that passed it.
         const site = new Error();

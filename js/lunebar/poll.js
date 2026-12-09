@@ -22,7 +22,11 @@ function now(/** @type {boolean} */ align) {
 
 /** The signal `bar.poll` returns: a source re-run every interval while read, with its `error`. */
 export class Poll extends Source {
-    /** The last failure, or `null` since the last success. */
+    /**
+     * The last failure, or `null` since the last success.
+     *
+     * @type {State<any>} an Error usually, but anything can be thrown
+     */
     error = new State(null);
     /** When the last run started, by `now(this.align)`. */
     last_run = -Infinity;

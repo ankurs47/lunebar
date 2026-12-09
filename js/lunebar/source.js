@@ -22,9 +22,10 @@ import { effect as alien_effect, getActiveSub } from './vendor/alien-signals/ind
 const READY_TIMEOUT_S = 5;
 
 /**
+ * @template [T=any]
  * @typedef {object} SourceOptions
- * @property {any} [init] the value before the first `set`; `null` by default
- * @property {(set: (value: any) => void) => unknown} start runs under the source's own owner
+ * @property {T} [init] the value before the first `set`; `null` by default
+ * @property {(set: (value: T) => void) => unknown} start runs under the source's own owner
  *   while anything subscribes; may be a generator
  * @property {number | string} [linger] how long it keeps running after the last subscriber goes
  * @property {() => void} [on_stop] called when it stops, for `family`
@@ -79,7 +80,12 @@ export class Readers {
     };
 }
 
-/** A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`. */
+/**
+ * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
+ *
+ * @template [T=any]
+ * @extends {Cell<T>}
+ */
 export class Source extends Cell {
     /** @type {Owner | null} the running start's owner */
     running = null;
@@ -94,16 +100,17 @@ export class Source extends Cell {
     /** @type {Set<() => void>} `ready()` calls waiting for the next set */
     waiters = new Set();
 
-    /** @param {SourceOptions} opts */
-    constructor({ init = null, start, linger = 0, on_stop }) {
-        super(init);
+    /** @param {SourceOptions<T>} opts */
+    constructor({ init, start, linger = 0, on_stop }) {
+        // `null` until the first set when no `init` is given, as api.md says.
+        super(init ?? /** @type {T} */ (/** @type {unknown} */ (null)));
         this.start = start;
         this.linger = seconds(linger);
         this.on_stop = on_stop;
         this.parent = current_owner();
     }
 
-    /** @param {any} value */
+    /** @param {T} value */
     set = (value) => {
         this.fresh = true;
         this.write(value);
