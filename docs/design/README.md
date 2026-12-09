@@ -8,6 +8,7 @@ The source of truth for decisions; follow-ups live in GitHub issues. Each file o
 | [architecture.md](architecture.md) | Process and threads, the JS engine and bridge, reload, dependencies, source layout, service base, tests |
 | [config.md](config.md) | `init.js`, bars and outputs, sections and collapse, per-host overrides, validation, editor support |
 | [api.md](api.md) | The JS API: widget syntax, reactivity, polling, network, processes, D-Bus, secrets, services in JS |
+| [public-api-spec.md](public-api-spec.md) | Proposed: the public API's next shape (#195 Part 2) and porting the built-ins to it |
 | [services.md](services.md) | Service conventions, lifecycle and feeds, each built-in service, custom services |
 | [capabilities.md](capabilities.md) | Compositor capabilities: the set per backend, fallbacks, blur |
 | [widgets.md](widgets.md) | Widget primitives and common props |
