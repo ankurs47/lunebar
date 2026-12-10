@@ -91,8 +91,9 @@ impl State {
         Workspace {
             id: w.id.to_string(),
             index,
-            // Hyprland names a workspace by its number unless it's given a name.
-            name: Some(w.name.clone()).filter(|n| *n != w.id.to_string()),
+            // Its number unless it's given a name: what Hyprland users know it by, where the index
+            // is only its place among the output's current workspaces.
+            name: Some(w.name.clone()),
             output: Some(w.monitor.clone()),
             active,
             focused: active && monitor.is_some_and(|m| m.focused),
@@ -155,7 +156,8 @@ mod tests {
         let list = state().workspaces();
         let names: Vec<_> =
             list.iter().map(|w| (w.id.as_str(), w.index, w.name.as_deref())).collect();
-        assert_eq!(names, [("1", 1, None), ("3", 2, None), ("-1337", 3, Some("web"))]);
+        // Hyprland's names, so workspace 3 reads "3" though it's second on its output.
+        assert_eq!(names, [("1", 1, Some("1")), ("3", 2, Some("3")), ("-1337", 3, Some("web"))]);
         assert_eq!(ids(&list, |w| (&w.id, w.active)), ["1"]);
         assert_eq!(ids(&list, |w| (&w.id, w.focused)), ["1"]);
     }
