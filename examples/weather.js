@@ -52,6 +52,13 @@ import { AbortError, check, derive, exec, format, http, poll, state, svc, w } fr
  * @property {number} rain the day's highest chance, percent
  * @property {number} sunrise ms since the epoch
  * @property {number} sunset ms since the epoch
+ * @property {number} uv the day's highest UV index
+ */
+
+/**
+ * @typedef {object} Quarter 15 minutes' precipitation
+ * @property {number} at its start, ms since the epoch
+ * @property {number} mm
  */
 
 /**
@@ -64,9 +71,10 @@ import { AbortError, check, derive, exec, format, http, poll, state, svc, w } fr
  * @property {'C' | 'F'} unit
  * @property {string} speed_unit
  * @property {{ code: number, temp: number, feels_like: number, humidity: number,
- *   wind: string, uv: number, night: boolean }} now
+ *   wind: string, gusts: number, night: boolean }} now
  * @property {Day[]} days
  * @property {Hour[]} hours
+ * @property {Quarter[]} quarters the next six hours' precipitation
  */
 
 /**
@@ -86,6 +94,9 @@ export const OPEN_METEO = Object.freeze({
 /** How far a location moves before the forecast follows it. */
 const MOVE_KM = 3;
 const HOUR_MS = 3_600_000;
+const QUARTER_MS = HOUR_MS / 4;
+/** 15 minutes' precipitation that counts as wet: the smallest amount reported. */
+const WET_MM = 0.1;
 /** Rounded, without `-0`. @param {number} x */
 const round = (x) => Math.round(x) || 0;
 const WARNING = '\u{F0026}';
@@ -367,11 +378,13 @@ export function forecast_query(p, units) {
         forecast_days: 3,
         current:
             'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,' +
-            'wind_speed_10m,wind_direction_10m,uv_index',
+            'wind_speed_10m,wind_direction_10m,wind_gusts_10m',
         hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
         daily:
             'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,' +
-            'sunrise,sunset',
+            'sunrise,sunset,uv_index_max',
+        minutely_15: 'precipitation',
+        forecast_minutely_15: 24,
         temperature_unit: units === 'imperial' ? 'fahrenheit' : null,
         wind_speed_unit: units === 'imperial' ? 'mph' : null,
     };
@@ -383,6 +396,7 @@ export function forecast_query(p, units) {
  * @property {Record<string, number>} current
  * @property {Record<string, number[]>} hourly
  * @property {Record<string, number[]>} daily
+ * @property {{ time: number[], precipitation: number[] }} [minutely_15]
  */
 
 /**
@@ -404,6 +418,7 @@ export function shape(reply, place, units) {
         now: shape_now(reply.current, imperial ? 'mph' : 'km/h'),
         days: shape_days(reply.daily),
         hours: shape_hours(reply.hourly),
+        quarters: shape_quarters(reply.minutely_15),
     };
 }
 
@@ -418,7 +433,7 @@ function shape_now(c, speed_unit) {
         feels_like: round(c.apparent_temperature),
         humidity: round(c.relative_humidity_2m),
         wind: `${compass(c.wind_direction_10m)} ${round(c.wind_speed_10m)} ${speed_unit}`,
-        uv: round(c.uv_index),
+        gusts: round(c.wind_gusts_10m),
         night: c.is_day === 0,
     };
 }
@@ -433,7 +448,13 @@ function shape_days(d) {
         rain: d.precipitation_probability_max[i] ?? 0,
         sunrise: d.sunrise[i] * 1000,
         sunset: d.sunset[i] * 1000,
+        uv: round(d.uv_index_max[i] ?? 0),
     }));
+}
+
+/** @param {Reply['minutely_15']} m @returns {Quarter[]} */
+function shape_quarters(m) {
+    return (m?.time ?? []).map((t, i) => ({ at: t * 1000, mm: m?.precipitation[i] ?? 0 }));
 }
 
 /** @param {Record<string, number[]>} h @returns {Hour[]} */
@@ -501,6 +522,60 @@ export function next_sun(f, night, now) {
     const field = night ? 'sunrise' : 'sunset';
     const day = f.days.find((d) => d[field] > now);
     return day ? { name: night ? 'Sunrise' : 'Sunset', at: day[field] } : null;
+}
+
+/**
+ * The highest UV index of today's daylight, or tomorrow's once today's sun has set.
+ *
+ * @param {Forecast} f
+ * @param {number} now
+ */
+export function uv_max(f, now) {
+    return f.days.find((d) => d.sunset > now)?.uv ?? null;
+}
+
+/**
+ * When precipitation starts or stops within the next six hours, from 15-minute amounts:
+ * `Rain from 5:15 PM`, `Snow until 7:45 PM`, `Dry for the next 6 h`; `null` without them.
+ *
+ * @param {Forecast} f
+ * @param {number} now
+ */
+export function rain_outlook(f, now) {
+    const quarters = f.quarters.filter((q) => q.at + QUARTER_MS > now);
+    const first = quarters[0];
+    const last = quarters.at(-1);
+    if (!first || !last) return null;
+    const wet = first.mm >= WET_MM;
+    const change = quarters.find((q) => q.mm >= WET_MM !== wet);
+    const what = precipitation_word(f, wet ? first.at : (change ?? first).at);
+    if (!change) {
+        const hours = Math.round((last.at + QUARTER_MS - now) / HOUR_MS);
+        return `${wet ? what : 'Dry'} for the next ${hours} h`;
+    }
+    const time = clock_time(change.at, f.timezone);
+    return wet ? `${what} until ${time}` : `${what} from ${time}`;
+}
+
+/**
+ * `Snow` when the hour at `at` snows, else `Rain`.
+ *
+ * @param {Forecast} f
+ * @param {number} at
+ */
+function precipitation_word(f, at) {
+    const hour = f.hours.find((h) => h.at <= at && at < h.at + HOUR_MS);
+    return hour && condition(hour.code, false).kind === 'snow' ? 'Snow' : 'Rain';
+}
+
+/**
+ * A time of day in the place's time zone: `5:15 PM`.
+ *
+ * @param {number} at
+ * @param {string} timezone
+ */
+function clock_time(at, timezone) {
+    return format.time(at, '%-l:%M %p', { timezone }).trim();
 }
 
 // WMO codes
@@ -582,7 +657,11 @@ const weather_widget = w.define('weather', {
                 class: condition_classes(shown),
                 status: data,
                 tooltip: () =>
-                    shown() ? tooltip_of(f()) : failed() ? 'Weather' : 'Weather: loading',
+                    shown()
+                        ? tooltip_of(f(), wx.clock.get())
+                        : failed()
+                          ? 'Weather'
+                          : 'Weather: loading',
                 dropdown: w.dropdown(() => forecast_view(wx), { class: 'weather' }),
             },
         );
@@ -605,13 +684,16 @@ function glyph_text(shown, failed) {
 }
 
 /**
- * `Berlin, State of Berlin: Partly cloudy, 12°C, feels like 9°`.
+ * `Berlin, State of Berlin: Partly cloudy, 12°C, feels like 9°`, over the rain outlook.
  *
  * @param {Forecast} f
+ * @param {number} now
  */
-export function tooltip_of(f) {
+export function tooltip_of(f, now) {
     const { text } = condition(f.now.code, false);
-    return `${f.place}: ${text}, ${f.now.temp}°${f.unit}, feels like ${f.now.feels_like}°`;
+    const line = `${f.place}: ${text}, ${f.now.temp}°${f.unit}, feels like ${f.now.feels_like}°`;
+    const outlook = rain_outlook(f, now);
+    return outlook ? `${line}\n${outlook}` : line;
 }
 
 // The dropdown
@@ -698,6 +780,7 @@ export function place_title(f) {
  */
 function now_tile(wx, f) {
     const code = () => ({ code: f().now.code, night: wx.night.get() });
+    const outlook = derive(() => rain_outlook(f(), wx.clock.get()));
     return w.section('Now', [
         w.row(
             [
@@ -723,6 +806,11 @@ function now_tile(wx, f) {
             ],
             { class: { now: true, ...condition_classes(code) } },
         ),
+        w.label(() => `\u{F0597}  ${outlook.get()}`, {
+            class: { outlook: true, dry: () => outlook.get()?.startsWith('Dry') ?? false },
+            visible: () => outlook.get() !== null,
+            xalign: 0,
+        }),
     ]);
 }
 
@@ -736,13 +824,19 @@ function details(wx, f) {
     const sun = () => next_sun(f(), wx.night.get(), wx.clock.get());
     const sun_time = () => {
         const s = sun();
-        return s ? format.time(s.at, '%-l:%M %p', { timezone: f().timezone }).trim() : '—';
+        return s ? clock_time(s.at, f().timezone) : '—';
     };
     return w.row(
         [
             detail('\u{F058E}', 'Humidity', () => `${f().now.humidity}%`, 'humidity'),
-            detail('\u{F059D}', 'Wind', () => f().now.wind, 'wind'),
-            detail('\u{F0599}', 'UV', () => `${f().now.uv}`, 'uv'),
+            detail(
+                '\u{F059D}',
+                'Wind',
+                () => f().now.wind,
+                'wind',
+                () => `Gusts ${f().now.gusts}`,
+            ),
+            detail('\u{F0599}', 'UV max', () => `${uv_max(f(), wx.clock.get()) ?? '—'}`, 'uv'),
             detail(
                 () => (wx.night.get() ? '\u{F059C}' : '\u{F059B}'),
                 () => sun()?.name ?? 'Sunset',
@@ -759,13 +853,15 @@ function details(wx, f) {
  * @param {string | (() => string)} caption
  * @param {() => string} value
  * @param {string} name
+ * @param {() => string} [note] a line under the value
  */
-function detail(glyph, caption, value, name) {
+function detail(glyph, caption, value, name, note) {
     return w.column(
         [
             w.label(glyph, { class: 'glyph' }),
             w.label(caption, { class: 'caption' }),
             w.label(value, { class: 'value' }),
+            note && w.label(note, { class: 'note' }),
         ],
         { class: ['detail', name] },
     );

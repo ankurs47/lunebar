@@ -631,6 +631,18 @@ window.bar .forecast .refresh:hover,
   font-variant-numeric: tabular-nums;
 }
 
+/* When rain starts or stops: blue while any is due, dim once it's dry for the next hours. */
+.forecast .outlook {
+  margin: 0 4px 2px;
+  color: var(--info);
+  font-weight: 700;
+}
+
+.forecast .outlook.dry {
+  color: var(--text-dim);
+  font-weight: normal;
+}
+
 /* Detail and hour tiles: one block each, in the section's tint. */
 .forecast .details,
 .forecast .hours {
@@ -680,6 +692,7 @@ window.bar .forecast .refresh:hover,
 }
 
 .forecast .hour_tile > .hour,
+.forecast .detail > .note,
 .forecast .chance {
   color: var(--text-muted);
   font-size: smaller;

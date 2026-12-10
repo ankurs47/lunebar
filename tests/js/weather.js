@@ -33,16 +33,17 @@ const at = (h) => metric.days[0].date + h * 3_600_000;
 
 test('a reply is shaped once: rounded, in ms, with the wind as a compass point', () => {
     assert_eq([metric.place, metric.unit, metric.timezone], ['Berlin', 'C', ZONE]);
-    const { code, temp, feels_like, humidity, wind, uv } = metric.now;
-    assert_eq([code, temp, feels_like, humidity, wind, uv], [61, 8, 4, 92, 'SSW 14 km/h', 0]);
+    const { code, temp, feels_like, humidity, wind, gusts } = metric.now;
+    assert_eq([code, temp, feels_like, humidity, wind, gusts], [61, 8, 4, 92, 'SSW 16 km/h', 34]);
     assert_eq(
-        metric.days.map((d) => [d.high, d.low, d.rain]),
+        metric.days.map((d) => [d.high, d.low, d.rain, d.uv]),
         [
-            [9, 4, 100],
-            [4, 0, 83],
-            [1, 0, 41],
+            [9, 4, 100, 1],
+            [4, 0, 90, 1],
+            [1, 0, 70, 1],
         ],
     );
+    assert_eq([metric.quarters.length, metric.quarters[0].mm], [24, 0.4]);
     assert_eq(Object.is(metric.days[2].low, 0), true, 'no -0');
     assert_eq(format.time(metric.days[0].date, '%H:%M %d', { timezone: ZONE }), '00:00 10');
     assert_eq(metric.hours.length, 72);
@@ -50,8 +51,14 @@ test('a reply is shaped once: rounded, in ms, with the wind as a compass point',
 
 test('imperial units: Fahrenheit and mph', () => {
     const f = wx.shape(reply('forecast_berlin_imperial'), /** @type {any} */ (BERLIN), 'imperial');
-    assert_eq([f.unit, f.speed_unit, f.now.temp, f.now.wind], ['F', 'mph', 45, 'SSW 9 mph']);
-    assert_eq(wx.tooltip_of(f), 'Berlin: Light rain, 45°F, feels like 40°');
+    assert_eq(
+        [f.unit, f.speed_unit, f.now.temp, f.now.wind, f.now.gusts],
+        ['F', 'mph', 46, 'SSW 10 mph', 21],
+    );
+    assert_eq(
+        wx.tooltip_of(f, f.quarters[0].at),
+        'Berlin: Light rain, 46°F, feels like 40°\nRain until 9:45 PM',
+    );
     const q = wx.forecast_query(/** @type {any} */ (BERLIN), 'imperial');
     assert_eq([q.temperature_unit, q.wind_speed_unit], ['fahrenheit', 'mph']);
     const m = wx.forecast_query(/** @type {any} */ (BERLIN), 'metric');
@@ -86,6 +93,30 @@ test('night turns at sunrise and sunset, with its glyphs', () => {
     );
     assert_eq(wx.condition(2, true), { text: 'Partly cloudy', kind: 'cloudy', glyph: '\u{E37E}' });
     assert_eq(wx.condition(95, false).kind, 'storm');
+});
+
+test('the rain outlook: when it starts or stops, within six hours', () => {
+    const start = metric.quarters[0].at;
+    assert_eq(wx.rain_outlook(metric, start + 60_000), 'Rain until 9:45 PM', 'from the recording');
+    /** @param {number[]} mm @param {number} [code] */
+    const with_quarters = (mm, code = 61) => ({
+        ...metric,
+        quarters: mm.map((v, i) => ({ at: start + i * 900_000, mm: v })),
+        hours: metric.hours.map((h) => ({ ...h, code })),
+    });
+    const dry = Array(24).fill(0);
+    assert_eq(wx.rain_outlook(with_quarters(dry), start), 'Dry for the next 6 h');
+    assert_eq(wx.rain_outlook(with_quarters([0, 0, 0.3, 0.5]), start), 'Rain from 5:00 PM');
+    assert_eq(wx.rain_outlook(with_quarters([0.2, 0.2], 71), start), 'Snow for the next 1 h');
+    assert_eq(wx.rain_outlook(with_quarters([]), start), null);
+    assert_eq(wx.rain_outlook(with_quarters(dry), start + 7 * 3_600_000), null, 'past the data');
+});
+
+test("the UV index: today's highest, tomorrow's after sunset", () => {
+    const f = { ...metric, days: metric.days.map((d, i) => ({ ...d, uv: i + 3 })) };
+    assert_eq(wx.uv_max(f, f.days[0].sunset - 1), 3);
+    assert_eq(wx.uv_max(f, f.days[0].sunset), 4);
+    assert_eq(wx.uv_max(f, f.days[2].sunset), null);
 });
 
 test('the days: names, and a scale all ranges share', () => {
