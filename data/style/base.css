@@ -577,8 +577,13 @@ window.bar .calendar .month_bar button:hover,
 }
 
 .forecast {
-  min-width: 400px;
-  border-spacing: 8px;
+  min-width: 380px;
+  border-spacing: 6px;
+}
+
+.forecast .section {
+  padding: 8px;
+  border-spacing: 4px;
 }
 
 .forecast > .row:first-child > .glyph {
@@ -601,12 +606,12 @@ window.bar .forecast .refresh:hover,
 
 .forecast .now {
   border-spacing: 12px;
-  margin: 2px 4px 4px;
+  padding: 6px 12px;
 }
 
 .forecast .now > .glyph,
 .forecast .now > .temp {
-  font-size: 2.6em;
+  font-size: 2.2em;
 }
 
 .forecast .now > .temp {
@@ -615,7 +620,7 @@ window.bar .forecast .refresh:hover,
 }
 
 .forecast .now > .column {
-  border-spacing: 2px;
+  border-spacing: 1px;
 }
 
 .forecast .now .description {
@@ -626,14 +631,8 @@ window.bar .forecast .refresh:hover,
   color: var(--text-dim);
 }
 
-.forecast .now .range {
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 /* When rain starts or stops: blue while any is due, dim once it's dry for the next hours. */
 .forecast .outlook {
-  margin: 0 4px 2px;
   color: var(--info);
   font-weight: 700;
 }
@@ -651,8 +650,8 @@ window.bar .forecast .refresh:hover,
 
 .forecast .detail,
 .forecast .hour_tile {
-  border-spacing: 3px;
-  padding: 10px 4px 8px;
+  border-spacing: 1px;
+  padding: 6px 4px;
   border-radius: var(--radius);
   background: alpha(var(--surface-raised), 0.45);
 }
@@ -667,7 +666,7 @@ window.bar .forecast .refresh:hover,
 
 .forecast .detail > .caption {
   color: var(--text-muted);
-  font-size: 0.7em;
+  font-size: 0.65em;
   font-weight: 800;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -692,7 +691,6 @@ window.bar .forecast .refresh:hover,
 }
 
 .forecast .hour_tile > .hour,
-.forecast .detail > .note,
 .forecast .chance {
   color: var(--text-muted);
   font-size: smaller;
@@ -701,16 +699,16 @@ window.bar .forecast .refresh:hover,
 
 .forecast .hour_tile > .glyph,
 .forecast .days > .glyph {
-  font-size: 1.3em;
+  font-size: 1.2em;
 }
 
 .forecast .days {
-  border-spacing: 12px 8px;
-  margin: 2px 2px 0;
+  border-spacing: 10px 4px;
+  margin: 0 2px;
 }
 
 .forecast .days > .day {
-  min-width: 80px;
+  min-width: 72px;
   font-weight: 700;
 }
 
@@ -722,8 +720,9 @@ window.bar .forecast .refresh:hover,
 
 /* The day's condition and total, the column that takes the room. */
 .forecast .days > .summary {
-  min-width: 140px;
+  min-width: 130px;
   color: var(--text-dim);
+  font-size: smaller;
 }
 
 .forecast .attribution {

@@ -820,7 +820,8 @@ export function origin_note(f) {
 }
 
 /**
- * A large glyph and temperature; the description, "Feels like", and today's high and low.
+ * A large glyph and temperature beside the description, "Feels like" and the rain outlook, in a
+ * section without a caption. Today's high and low are in the days below.
  *
  * @param {Weather} wx
  * @param {() => Forecast} f
@@ -828,37 +829,30 @@ export function origin_note(f) {
 function now_tile(wx, f) {
     const code = () => ({ code: f().now.code, night: wx.night.get() });
     const outlook = derive(() => rain_outlook(f(), wx.clock.get()));
-    return w.section('Now', [
-        w.row(
-            [
-                w.label(() => condition(code().code, code().night).glyph, { class: 'glyph' }),
-                w.label(() => `${f().now.temp}°`, { class: 'temp' }),
-                w.column(
-                    [
-                        w.label(() => condition(f().now.code, false).text, {
-                            xalign: 0,
-                            class: 'description',
-                        }),
-                        w.label(() => `Feels like ${f().now.feels_like}°`, {
-                            xalign: 0,
-                            class: 'feels_like',
-                        }),
-                        w.label(() => `H ${f().days[0]?.high}°  L ${f().days[0]?.low}°`, {
-                            xalign: 0,
-                            class: 'range',
-                        }),
-                    ],
-                    { valign: 'center' },
-                ),
-            ],
-            { class: { now: true, ...condition_classes(code) } },
-        ),
-        w.label(() => `\u{F0597}  ${outlook.get()}`, {
-            class: { outlook: true, dry: () => outlook.get()?.startsWith('Dry') ?? false },
-            visible: () => outlook.get() !== null,
-            xalign: 0,
-        }),
-    ]);
+    const line = (/** @type {() => string} */ text, /** @type {string} */ cls) =>
+        w.label(text, { xalign: 0, class: cls });
+    return w.row(
+        [
+            w.label(() => condition(code().code, code().night).glyph, { class: 'glyph' }),
+            w.label(() => `${f().now.temp}°`, { class: 'temp' }),
+            w.column(
+                [
+                    line(() => condition(f().now.code, false).text, 'description'),
+                    line(() => `Feels like ${f().now.feels_like}°`, 'feels_like'),
+                    w.label(() => outlook.get() ?? '', {
+                        xalign: 0,
+                        class: {
+                            outlook: true,
+                            dry: () => outlook.get()?.startsWith('Dry') ?? false,
+                        },
+                        visible: () => outlook.get() !== null,
+                    }),
+                ],
+                { valign: 'center' },
+            ),
+        ],
+        { class: { section: true, now: true, ...condition_classes(code) } },
+    );
 }
 
 /**
@@ -878,10 +872,9 @@ function details(wx, f) {
             detail('\u{F058E}', 'Humidity', () => `${f().now.humidity}%`, 'humidity'),
             detail(
                 '\u{F059D}',
-                'Wind',
+                () => `Wind · gusts ${f().now.gusts}`,
                 () => f().now.wind,
                 'wind',
-                () => `Gusts ${f().now.gusts}`,
             ),
             detail('\u{F0599}', 'UV max', () => `${uv_max(f(), wx.clock.get()) ?? '—'}`, 'uv'),
             detail(
@@ -900,15 +893,13 @@ function details(wx, f) {
  * @param {string | (() => string)} caption
  * @param {() => string} value
  * @param {string} name
- * @param {() => string} [note] a line under the value
  */
-function detail(glyph, caption, value, name, note) {
+function detail(glyph, caption, value, name) {
     return w.column(
         [
             w.label(glyph, { class: 'glyph' }),
-            w.label(caption, { class: 'caption' }),
             w.label(value, { class: 'value' }),
-            note && w.label(note, { class: 'note' }),
+            w.label(caption, { class: 'caption' }),
         ],
         { class: ['detail', name] },
     );
