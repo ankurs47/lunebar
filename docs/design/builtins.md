@@ -181,15 +181,17 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **One forecast per call, shared by every bar:** `w.weather`'s `setup` makes it, and each bar's
   `render` shows it (#237).
 - **`weather` dropdown** (also `bar.dropdowns.weather`, with its own forecast while open): a
-  header (the condition as its icon, the place, "Updated 4 min ago", " · from your time zone" for a time-zone
+  header (the place, "Updated 4 min ago", " · from your time zone" for a time-zone
   guess, and a "Try again" button only while the last update failed); "Now" (icon, temperature,
   condition, feels like, and when rain starts or stops in the next six hours from 15-minute
   amounts); four tiles (humidity, wind with gusts, the day's highest UV index, the next sunrise or
   sunset); six hourly tiles across midnight with their chance of rain; three days, each with its
   condition and rain or snow total (`Light showers · 12 mm`), low, high and highest chance.
-- **Icons** are embedded MDI weather icons (`bar.icon.weather_*`, `humidity`, `wind`, `sunrise`,
-  `sunset`, `refresh`), picked from one WMO code table in the file, so no font is needed; the
-  glyph style ([icons.md](icons.md)) shows their Nerd Font glyphs.
+- **Icons** are embedded MDI weather icons (`bar.icon.weather_*`, `humidity`, `wind`, `uv`,
+  `sunrise`, `sunset`, `umbrella` for a chance of rain, `refresh`), conditions picked from one WMO
+  code table in the file, so no font is needed; the glyph style ([icons.md](icons.md)) shows their
+  Nerd Font glyphs. Each icon means one thing: the condition shows once, in "Now", not in the
+  header too.
 
 ## Audio, network, Bluetooth
 

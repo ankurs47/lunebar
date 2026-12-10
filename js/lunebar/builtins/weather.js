@@ -799,7 +799,7 @@ export function forecast_view(wx) {
 }
 
 /**
- * The icon, the place, when it was updated (and a time-zone guess flagged), and a refresh button.
+ * The place, when it was updated (and a time-zone guess flagged), and a refresh button.
  *
  * @param {Weather} wx
  * @param {() => Forecast} f
@@ -813,7 +813,6 @@ function header(wx, f) {
         return `Updated ${ago}${origin_note(f())}`;
     };
     return w.header(() => (ready() ? f().place : 'Weather'), {
-        icon: () => (ready() ? condition(f().now.code, wx.night.get()).icon : null),
         subtitle: updated,
         // Only while the last update failed: otherwise the next poll is soon enough.
         trailing: w.button(w.icon(icon.refresh), {
@@ -822,9 +821,6 @@ function header(wx, f) {
             visible: () => data.error.get() !== null,
             on_click: data.refresh,
         }),
-        class: condition_classes(() =>
-            ready() ? { code: f().now.code, night: wx.night.get() } : null,
-        ),
     });
 }
 
@@ -894,12 +890,7 @@ function details(wx, f) {
                 () => f().now.wind,
                 'wind',
             ),
-            detail(
-                icon.weather_clear,
-                'UV max',
-                () => `${uv_max(f(), wx.clock.get()) ?? '—'}`,
-                'uv',
-            ),
+            detail(icon.uv, 'UV max', () => `${uv_max(f(), wx.clock.get()) ?? '—'}`, 'uv'),
             detail(
                 () => (wx.night.get() ? icon.sunrise : icon.sunset),
                 () => sun()?.name ?? 'Sunset',
@@ -1020,7 +1011,7 @@ function day_row(d) {
  * @param {{ halign: 'center' | 'end' }} options
  */
 function chance(percent, likely, { halign }) {
-    return w.row([w.icon(icon.weather_rain), w.label(() => `${percent()}%`)], {
+    return w.row([w.icon(icon.umbrella), w.label(() => `${percent()}%`)], {
         class: { chance: true, likely: () => percent() >= likely },
         halign,
     });

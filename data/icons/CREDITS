@@ -90,6 +90,8 @@ sunset mdi:weather-sunset-down
 swap mdi:swap-horizontal
 temperature mdi:thermometer
 tv mdi:television
+umbrella mdi:umbrella
+uv mdi:sun-wireless
 volume_high mdi:volume-high
 volume_low mdi:volume-low
 volume_medium mdi:volume-medium
