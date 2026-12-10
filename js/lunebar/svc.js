@@ -35,13 +35,15 @@ import { wrap } from './service.js';
  *
  * @typedef {object} CompositorService
  * @property {true} available
- * @property {string} name `'niri'`, `'generic'`, ...: for compositor-specific commands only
+ * @property {string} name `'hyprland'`, `'niri'`, `'generic'`, ...: for compositor-specific
+ *   commands only
  * @property {Signal} workspaces of `Workspace[]`, by output, then index
  * @property {Signal} windows of `Window[]`
  * @property {Signal} focused_workspace a `Workspace` or `null`
  * @property {Signal} focused_window a window or `null`
  * @property {Signal} keyboard_layout
  * @property {Signal} keyboard_layouts
+ * @property {Signal} mode the binding mode or submap's name, `null` in the default one
  * @property {Signal} overview
  * @property {(id: string) => void} focus_workspace
  * @property {(index: number) => void} set_keyboard_layout_index

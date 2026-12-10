@@ -35,6 +35,7 @@ test('constants are plain, the rest signals', () => {
     assert_eq(compositor.focused_workspace.get(), one);
     assert_eq(compositor.focused_window.get().title.get(), 'term');
     assert_eq(compositor.keyboard_layouts.get(), []);
+    assert_eq(compositor.mode.get(), null);
 });
 
 test('a snapshot updates items in place, adds and removes them', async () => {

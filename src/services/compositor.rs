@@ -1,6 +1,6 @@
 // `svc.compositor` (services.md): the compositor's lists as service fields, republished whenever
-// the backend sends a snapshot, and its commands as methods. Outputs and `mode` come with the
-// backends that report them.
+// the backend sends a snapshot, and its commands as methods. Outputs come with the backends that
+// report them.
 use std::rc::Rc;
 
 use super::published::Published;
@@ -22,6 +22,7 @@ static TABLE: Table = Table {
         Field::new("focused_window", Kind::Item("windows")),
         Field::new("keyboard_layout", Kind::Value),
         Field::new("keyboard_layouts", Kind::Value),
+        Field::new("mode", Kind::Value),
         Field::new("overview", Kind::Value),
     ],
     methods: &[
@@ -89,6 +90,7 @@ fn values(c: &Compositor) -> Vec<Value> {
         focused_id(windows.iter().find(|w| w.focused).map(|w| &w.id)),
         layouts.current_name().into(),
         Value::Array(layouts.names.iter().map(|n| n.as_str().into()).collect()),
+        Value::from(c.mode().as_deref()),
         c.overview().into(),
     ]
 }
