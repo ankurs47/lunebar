@@ -139,10 +139,18 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 ### `w.clock`
 
 - **Shows:** `'%a %d %b  %H:%M'` by default. **Options:** `format` (GLib strftime),
-  `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds }`).
-- **`calendar`:** weekday, date and ISO week; the time to the second; month with arrows and
-  "Today"; the month a `w.grid` of `w.each` days (#48), week numbers, the first weekday from the
-  locale; scrolling changes month.
+  `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds,
+  first_weekday }`).
+- **`calendar`:** weekday, date and ISO week; the time, to the second unless `seconds: false`;
+  month with arrows and "Today"; scrolling changes month. Also `bar.dropdowns.calendar`.
+- **The month is a 7-column `w.grid` of `w.each` days** (8 with `week_numbers`), six weeks keyed
+  by position, so changing month rebuilds nothing. Days are labels classed `.today`, `.other`
+  (the months around) and `.weekend`; week numbers `.week` (ISO, of the row's Thursday-most day).
+  No `GtkCalendar`: it can't be styled per day nor hold extra content (#48).
+- **First weekday:** `first_weekday` (1 Monday ... 7 Sunday), else the locale's. QuickJS has no
+  `Intl` and GLib no call for it, and glibc's `nl_langinfo(_NL_TIME_FIRST_WEEKDAY)` needs `unsafe`
+  and a constant the `libc` crate lacks; so the clock runs `locale week-1stday first_weekday` once
+  when built, Monday until it answers or if it fails.
 - Ticks on the minute, or the second when the format shows seconds (`%S`, `%T`, `%r`, `%s`, `%c`),
   via `bar.poll(..., { align: true })`. The calendar ticks only while open.
 
