@@ -164,10 +164,10 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 ### `w.weather`
 
-- **Shows:** the condition's Nerd Font glyph (night variant between sunset and sunrise, on a
-  minute clock, not the next fetch) and the temperature, `8°C`. Classes `.clear`, `.cloudy`,
-  `.fog`, `.rain`, `.snow`, `.storm` and `.night` tint the glyph; `status:` gives `.pending`,
-  `.stale` and `.failed`, a warning glyph and "—" with no data after a failure. Tooltip:
+- **Shows:** the condition's icon (night variant between sunset and sunrise, on a minute clock,
+  not the next fetch) and the temperature, `8°C`. Classes `.clear`, `.cloudy`, `.fog`, `.rain`,
+  `.snow`, `.storm` and `.night` tint the icon; `status:` gives `.pending`, `.stale` and
+  `.failed`, the `alert` icon and "—" with no data after a failure. Tooltip:
   `Berlin, State of Berlin: Light rain, 8°C, feels like 4°` over the rain outlook.
 - **Options:** `location` (a place name, geocoded once, or `{ latitude, longitude, name }`;
   default `svc.location`, hidden while it knows none), `units` (`'metric'`, `'imperial'`; default
@@ -181,15 +181,17 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **One forecast per call, shared by every bar:** `w.weather`'s `setup` makes it, and each bar's
   `render` shows it (#237).
 - **`weather` dropdown** (also `bar.dropdowns.weather`, with its own forecast while open): a
-  header (the glyph, the place, "Updated 4 min ago", " · from your time zone" for a time-zone
-  guess, and a "Try again" button only while the last update failed); "Now" (glyph, temperature,
+  header (the place, "Updated 4 min ago", " · from your time zone" for a time-zone
+  guess, and a "Try again" button only while the last update failed); "Now" (icon, temperature,
   condition, feels like, and when rain starts or stops in the next six hours from 15-minute
   amounts); four tiles (humidity, wind with gusts, the day's highest UV index, the next sunrise or
   sunset); six hourly tiles across midnight with their chance of rain; three days, each with its
   condition and rain or snow total (`Light showers · 12 mm`), low, high and highest chance.
-- **Glyphs** are Nerd Font weather glyphs from one WMO code table in the file; Lunebar ships no
-  `icon.weather` (#195). The header's glyph sits beside `w.header`, whose `icon` takes no text
-  (#238).
+- **Icons** are embedded MDI weather icons (`bar.icon.weather_*`, `humidity`, `wind`, `uv`,
+  `sunrise`, `sunset`, `umbrella` for a chance of rain, `refresh`), conditions picked from one WMO
+  code table in the file, so no font is needed; the glyph style ([icons.md](icons.md)) shows their
+  Nerd Font glyphs. Each icon means one thing: the condition shows once, in "Now", not in the
+  header too.
 
 ## Audio, network, Bluetooth
 
