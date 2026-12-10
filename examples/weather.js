@@ -795,9 +795,11 @@ function header(wx, f) {
             w.header(() => (ready() ? f().place : 'Weather'), {
                 subtitle: updated,
                 hexpand: true,
+                // Only while the last update failed: otherwise the next poll is soon enough.
                 trailing: w.button('\u{F0450}', {
                     class: 'refresh',
-                    tooltip: 'Refresh',
+                    tooltip: 'Try again',
+                    visible: () => data.error.get() !== null,
                     on_click: data.refresh,
                 }),
             }),

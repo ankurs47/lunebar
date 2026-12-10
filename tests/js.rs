@@ -90,5 +90,6 @@ js_tests!(
     lost_owner,
     defines,
     parts,
-    weather
+    weather,
+    weather_widgets
 );
