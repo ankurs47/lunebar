@@ -5,6 +5,7 @@
 import { abortable } from './abortable.js';
 import { argument, check_options } from './arguments.js';
 import { boolean, command, duration, string, string_record } from './checks.js';
+import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { reduce } from './pick.js';
 import { HostStream } from './streams.js';
@@ -115,11 +116,20 @@ async function run(cmd, env, limit, owner) {
             }
         };
     });
+    // A stream closed with its owner never ends, so the owner going ends the wait, and its timer.
+    /** @type {() => void} */
+    let forget = () => {};
+    /** @type {Promise<never>} */
+    const gone = new Promise((_, reject) => {
+        forget = owner.on_cleanup(() => reject(new AbortError()));
+    });
     const late = new Error(`exec ${cmd[0]}: timed out after ${limit} s`);
     try {
-        return await within(ended, limit, late);
+        return await within(Promise.race([ended, gone]), limit, late);
     } catch (e) {
         if (e === late) stream.close();
         throw e;
+    } finally {
+        forget();
     }
 }

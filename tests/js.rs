@@ -48,6 +48,7 @@ js_tests!(
     checks,
     sources,
     abortable,
+    arming,
     blueprints,
     pick,
     bars,

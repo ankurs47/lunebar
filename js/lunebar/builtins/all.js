@@ -6,6 +6,7 @@ export { clock } from './clock.js';
 export { focused_window } from './focused_window.js';
 export { network } from './network.js';
 export { peripherals } from './peripherals.js';
+export { power_menu } from './power_menu.js';
 export { power_profile } from './power_profile.js';
 export { taskbar } from './taskbar.js';
 export { tray } from './tray.js';

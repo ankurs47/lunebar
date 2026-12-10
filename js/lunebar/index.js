@@ -14,6 +14,7 @@ import { call_site } from './widgets/site.js';
 
 export { action } from './action.js';
 export { apps } from './apps.js';
+export { arming } from './arming.js';
 export { caps } from './caps.js';
 export { check } from './check.js';
 export { dbus } from './dbus.js';

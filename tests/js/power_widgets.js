@@ -1,8 +1,10 @@
-// w.battery, w.peripherals and w.power_profile (builtins.md), and their dropdowns, over fake
+// w.battery, w.peripherals, w.power_profile and w.power_menu (builtins.md), and their dropdowns, over fake
 // daemons: the states as classes, the text, hidden while their service can't fill them.
 // Needs a display, so it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, needs_display, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown } from './harness.js';
+
+/** @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree */
 
 needs_display();
 
@@ -24,7 +26,7 @@ const power = (changes = {}) =>
 
 battery();
 power();
-const { dropdowns, state, w } = await import('lunebar');
+const { caps, dropdowns, state, w } = await import('lunebar');
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 test('the battery: its percent, and its states as classes', async () => {
@@ -174,6 +176,68 @@ test('the power profile: its name and class; hidden without the daemon', async (
     power({ profile: null, profiles: [] });
     await settle();
     assert_eq(widget().visible, false);
+});
+
+/** @param {Tree} t @returns {Tree | undefined} */
+const button_in = (t) => (t.type === 'GtkButton' ? t : t.children.map(button_in).find(Boolean));
+
+/** @param {Tree} t */
+const click = (t) => host.emit(Number(button_in(t)?.id), 'clicked', null);
+
+/** @param {{ tree: () => Tree }} menu */
+const shown_actions = (menu) =>
+    with_class(menu.tree(), 'power_action')
+        .filter((r) => r.visible)
+        .map((r) => ['lock', 'suspend', 'logout', 'reboot', 'power_off'].find((k) => has(r, k)));
+
+test('the power menu offers what logind allows, or what has a command', async () => {
+    power({ can: { suspend: false } });
+    await settle();
+    const logout = caps.quit ? ['logout'] : [];
+    const menu = opened(() => dropdowns.power_menu());
+    assert_eq(shown_actions(menu), ['lock', ...logout, 'reboot', 'power_off']);
+    menu.dispose();
+    const own = opened(() =>
+        dropdowns.power_menu({ commands: { suspend: ['true'], logout: ['true'] } }),
+    );
+    assert_eq(shown_actions(own), ['lock', 'suspend', 'logout', 'reboot', 'power_off']);
+    own.dispose();
+    power({ logind: false });
+    await settle();
+    const none = opened(() => dropdowns.power_menu());
+    assert_eq(shown_actions(none), logout, "without logind, only the compositor's log out");
+    none.dispose();
+});
+
+test('the power menu locks at once; restart needs a second click', async () => {
+    power();
+    await settle();
+    host.power_requests();
+    const menu = opened(() => dropdowns.power_menu());
+    const row = (/** @type {string} */ key) => with_class(menu.tree(), key)[0];
+    click(row('lock'));
+    await settle();
+    assert_eq(host.power_requests(), ['lock']);
+    click(row('reboot'));
+    await settle();
+    assert_eq(host.power_requests(), [], 'armed, not run');
+    assert_eq(has(row('reboot'), 'armed'), true);
+    assert_eq(texts(row('reboot')).includes('Click again to restart'), true);
+    click(row('power_off'));
+    await settle();
+    assert_eq([has(row('reboot'), 'armed'), has(row('power_off'), 'armed')], [false, true]);
+    click(row('power_off'));
+    await settle();
+    assert_eq(host.power_requests(), ['power_off']);
+    assert_eq(has(row('power_off'), 'armed'), false);
+    menu.dispose();
+});
+
+test('the power menu: options are checked; the button and its menu free', async () => {
+    const { message } = thrown(() => w.power_menu({ commands: { nap: ['true'] } }));
+    assert_eq(message.includes('commands'), true, message);
+    await assert_frees(() => w.power_menu());
+    await assert_frees(() => dropdowns.power_menu());
 });
 
 test('the power profile: a source stands in for the daemon; freeing frees it', async () => {
