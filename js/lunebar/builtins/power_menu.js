@@ -14,6 +14,7 @@ import {
     exec,
     hostname,
     icon,
+    poll,
     read,
     spawn,
     svc,
@@ -22,6 +23,7 @@ import {
 import { service_of, service_with } from './source.js';
 
 /** @typedef {import('../svc.js').PowerService} PowerService */
+/** @typedef {import('../async_derive.js').AsyncDerive} AsyncDerive */
 /** @typedef {'lock' | 'suspend' | 'logout' | 'reboot' | 'power_off'} Key */
 /** @typedef {Partial<Record<Key, string[]>>} Commands */
 
@@ -55,52 +57,72 @@ export const OPTIONS = { commands: commands_check, source: service_with('can') }
 export const power_menu = w.define('power_menu', {
     options: OPTIONS,
     fixed: Object.keys(OPTIONS),
-    render(_, options) {
+    // The button's tooltip reads them, so the dropdown opens with them known and doesn't grow
+    // under the pointer as they arrive.
+    setup: () => session(),
+    render(_, options, _context, /** @type {Session} */ who) {
         return w.icon(icon.power, {
-            tooltip: 'Power',
-            dropdown: w.dropdown(() => power_actions(options), { class: 'power_menu' }),
+            tooltip: () =>
+                [known(who.user), hostname, known(who.uptime)].filter(Boolean).join(' · '),
+            dropdown: w.dropdown(() => power_actions(options, who), { class: 'power_menu' }),
         });
     },
 });
 
 /**
+ * @typedef {object} Session
+ * @property {AsyncDerive} user the user's full name
+ * @property {AsyncDerive} uptime `up 3d 4h`, each minute
+ */
+
+/** @returns {Session} */
+function session() {
+    const user = derive(function* () {
+        const line = yield exec(['sh', '-c', 'getent passwd "$(id -u)"'], { check: false });
+        return full_name(/** @type {{ stdout: string }} */ (line).stdout);
+    });
+    const uptime = poll(60, function* () {
+        return uptime_text(/** @type {string | null} */ (yield read('/proc/uptime')));
+    });
+    return { user, uptime };
+}
+
+/**
+ * A derive's text; `null` while pending or failing.
+ *
+ * @param {AsyncDerive} d
+ * @returns {string | null}
+ */
+function known(d) {
+    return d.pending.get() || d.error.get() !== null
+        ? null
+        : /** @type {string | null} */ (d.get());
+}
+
+/**
  * The dropdown's content: who and where over the actions this session may take. Made per open, so
- * it reads the uptime and starts disarmed each time.
+ * it starts disarmed each time.
  *
  * @param {{ commands?: Commands, source?: PowerService }} [options]
+ * @param {Session} [who] the bar button's, else its own
  */
-export function power_actions({ commands = {}, source } = {}) {
+export function power_actions({ commands = {}, source } = {}, who = session()) {
     const power = /** @type {PowerService} */ (service_of(source, 'power'));
     const armed = arming();
     /** @param {Key} key */
     const row = (key) => action_row(key, armed, commands, power);
     return w.column(
         [
-            header(),
+            w.header(() => known(who.user) ?? hostname, {
+                subtitle: () => (known(who.user) ? hostname : ''),
+                icon: icon.power,
+                pill: () => known(who.uptime) ?? '',
+            }),
             w.section('Session', [row('lock'), row('suspend')]),
             w.section('System', [row('logout'), row('reboot'), row('power_off')]),
         ],
         { class: 'power_actions' },
     );
-}
-
-/** The user's name over the host, and how long it's been up. */
-function header() {
-    const user = derive(function* () {
-        const line = yield exec(['sh', '-c', 'getent passwd "$(id -u)"'], { check: false });
-        return full_name(/** @type {{ stdout: string }} */ (line).stdout);
-    });
-    const uptime = derive(function* () {
-        return uptime_text(/** @type {string | null} */ (yield read('/proc/uptime')));
-    });
-    /** @param {import('../async_derive.js').AsyncDerive} d */
-    const known = (d) =>
-        d.pending.get() || d.error.get() !== null ? null : /** @type {string | null} */ (d.get());
-    return w.header(() => known(user) ?? hostname, {
-        subtitle: () => (known(user) ? hostname : ''),
-        icon: icon.power,
-        pill: () => known(uptime) ?? '',
-    });
 }
 
 /**
