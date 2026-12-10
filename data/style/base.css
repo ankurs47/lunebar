@@ -535,10 +535,9 @@ window.bar .calendar .month_bar button:hover,
   font-weight: 700;
 }
 
-/* The weather example (examples/weather.js): the condition's glyph tinted by its class (sun warm,
-   wet and night cool, storms red, cloud and fog dim), the temperature in tabular figures. The
-   dropdown (.forecast): a header, a "Now" tile, four detail tiles, six hour tiles, and the days
-   with their ranges on one scale. */
+/* w.weather: the condition's glyph tinted by its class (sun warm, wet and night cool, storms red,
+   cloud and fog dim), the temperature in tabular figures. The dropdown (.forecast): a header, a
+   "Now" tile, four detail tiles, six hour tiles, and the days with their condition and total. */
 
 .weather .glyph {
   color: var(--text-dim);

@@ -60,7 +60,7 @@ repos:
         language: node
         additional_dependencies: ["typescript@7.0.2"]
         entry: tsc -p tsconfig.json
-        files: ^(js/|examples/|tests/js/|types/|tsconfig\.json$)
+        files: ^(js/|tests/js/|types/|tsconfig\.json$)
         pass_filenames: false
       - id: no-push-to-main
         name: refuse pushes to main (open a PR instead)

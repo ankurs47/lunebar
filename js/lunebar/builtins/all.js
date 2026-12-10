@@ -11,4 +11,5 @@ export { taskbar } from './taskbar.js';
 export { tray } from './tray.js';
 export { urgent } from './urgent.js';
 export { volume } from './volume.js';
+export { weather } from './weather.js';
 export { workspaces } from './workspaces.js';

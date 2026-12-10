@@ -1,18 +1,15 @@
-// A weather widget with a forecast dropdown, on Open-Meteo (#233): a dogfood custom widget (#53)
-// written in the public API only. The bar shows the condition's glyph and the temperature; the
-// dropdown the place, now, its details, the next six hours and three days. Without a `location`
-// it follows `svc.location`, naming a GeoClue fix through OpenStreetMap's Nominatim (once per
-// move) and a time-zone guess by the zone's city. Styled in base.css.
-//
-//     import { weather } from './weather.js';
-//     right: [weather({ location: 'Berlin' })]
+// `w.weather` (builtins.md): the condition's glyph and the temperature from Open-Meteo, and a
+// forecast dropdown (`bar.dropdowns.weather`): the place, now, its details, the next six hours and
+// three days. Without a `location` it follows `svc.location`, naming a GeoClue fix through
+// OpenStreetMap's Nominatim (once per move) and a time-zone guess by the zone's city; hidden
+// without a location.
 
-import { AbortError, check, derive, exec, format, http, poll, state, svc, w } from 'lunebar';
+import { AbortError, check, derive, exec, format, http, poll, state, svc, w } from '../index.js';
 
 /**
- * @template T @typedef {import('lunebar:/lunebar/signal.js').Signal<T>} Signal
+ * @template T @typedef {import('../signal.js').Signal<T>} Signal
  */
-/** @typedef {import('lunebar:/lunebar/async_derive.js').AsyncDerive} AsyncDerive */
+/** @typedef {import('../async_derive.js').AsyncDerive} AsyncDerive */
 /** @typedef {'metric' | 'imperial'} Units */
 /** @typedef {'pinned' | 'geoclue' | 'time_zone'} Origin */
 /** @typedef {'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm'} Kind */
@@ -83,6 +80,7 @@ import { AbortError, check, derive, exec, format, http, poll, state, svc, w } fr
  * @property {AsyncDerive} forecast a poll of the `Forecast`
  * @property {Signal<boolean>} night whether it's night at the place, turning at sunrise and sunset
  * @property {Signal<number>} clock now, by the minute
+ * @property {Signal<boolean>} located `false` while no source knows where the machine is
  */
 
 /** @type {Api} */
@@ -102,8 +100,12 @@ const WET_MM = 0.1;
 const round = (x) => Math.round(x) || 0;
 const WARNING = '\u{F0026}';
 
-/** @type {Record<string, import('lunebar:/lunebar/checks.js').Check>} */
-const OPTIONS = {
+/**
+ * `w.weather`'s and `bar.dropdowns.weather`'s own options.
+ *
+ * @type {Record<string, import('../checks.js').Check>}
+ */
+export const OPTIONS = {
     location: check.optional(location_check),
     units: check.optional(check.one_of('metric', 'imperial')),
     refresh: check.optional(duration_check),
@@ -111,27 +113,32 @@ const OPTIONS = {
 };
 
 /**
- * `weather({ location, units, refresh, api, ...common props })`: the bar widget. Its forecast is
- * made here, at the config's top level, so every bar shares one.
+ * @typedef {{ location?: string | { latitude: number, longitude: number, name?: string },
+ *   units?: Units, refresh?: number | string, api?: Partial<Api> }} WeatherOptions
+ */
+
+/**
+ * `w.weather({ location, units, refresh, api, ...common props })`. Its forecast is made here, at
+ * the call (the config's top level), so every bar shares one; `w.define`'s `render` runs per
+ * mount (#237).
  *
- * @param {{ location?: string | { latitude: number, longitude: number, name?: string },
- *   units?: Units, refresh?: number | string, api?: Partial<Api>, [prop: string]: unknown }} [options]
+ * @param {WeatherOptions & { [prop: string]: unknown }} [options]
  */
 export function weather(options = {}) {
     const { location, units, refresh, api, ...props } = options;
-    return weather_widget(forecast({ location, units, refresh, api }), props);
+    const own = { location, units, refresh, api };
+    checked('w.weather', own);
+    return weather_widget(forecast(own), props);
 }
 
 /**
  * The forecast for `location` (a place name, coordinates, or `svc.location`), refetched every
- * `refresh` and when the place moves.
+ * `refresh` and when the place moves. Its options are checked by its callers.
  *
- * @param {{ location?: string | { latitude: number, longitude: number, name?: string },
- *   units?: Units, refresh?: number | string, api?: Partial<Api> }} [options]
+ * @param {WeatherOptions} [options]
  * @returns {Weather}
  */
 export function forecast(options = {}) {
-    checked('forecast', options);
     const api = { ...OPEN_METEO, ...options.api };
     const place = place_of(options.location, api);
     const units = options.units ? state(options.units) : locale_units();
@@ -143,7 +150,8 @@ export function forecast(options = {}) {
     });
     const clock = poll(60, () => Date.now(), { align: true, init: Date.now() });
     const night = derive(() => is_night(/** @type {Forecast} */ (data.get()), clock.get()));
-    return { forecast: data, night, clock };
+    const located = derive(() => place.get() !== null);
+    return { forecast: data, night, clock, located };
 }
 
 /** @param {string} what @param {Record<string, unknown>} options */
@@ -342,7 +350,7 @@ function describe(e) {
  * @returns {Signal<Units>}
  */
 function locale_units() {
-    /** @type {import('lunebar:/lunebar/signal.js').State<Units>} */
+    /** @type {import('../signal.js').State<Units>} */
     const units = state();
     exec(['locale', 'measurement'], { timeout: 5 }).then(
         (r) => units.set(units_of(r.stdout)),
@@ -703,6 +711,7 @@ const weather_widget = w.define('weather', {
             ],
             {
                 class: condition_classes(shown),
+                visible: wx.located,
                 status: data,
                 tooltip: () =>
                     shown()

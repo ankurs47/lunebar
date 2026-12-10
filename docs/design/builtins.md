@@ -6,10 +6,10 @@ primitives in [widgets.md](widgets.md).
 
 ## Decisions
 
-- Twenty-one built-ins (below). Power and screenshot menus, Niri column dots and the overview
-  button are examples; weather, GitHub, Home Assistant and the like are dogfood custom widgets (#53)
-  in `examples/`, each a module a config imports, styled in `base.css` like the built-ins, and
-  type-checked and tested (`tests/js/`) like the API.
+- Twenty-two built-ins (below). Power and screenshot menus, Niri column dots and the overview
+  button are examples; GitHub, Home Assistant and the like are dogfood custom widgets (#53).
+  Weather started as one (#233) and became a built-in: it needs no account or key, and every
+  desktop wants it.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
@@ -48,6 +48,7 @@ primitives in [widgets.md](widgets.md).
 | `w.mode` | Binding mode or submap | `modes` | |
 | `w.tray` | StatusNotifierItems | `svc.tray` | each item's menu |
 | `w.clock` | Date and time | | `calendar` |
+| `w.weather` | Condition and temperature | network; `svc.location` unless pinned | `weather` |
 | `w.volume` | Output (and mic) level | `svc.audio` | `mixer` |
 | `w.network` | Connection and signal | `svc.network` | `network` |
 | `w.bluetooth` | Adapter and connected devices | `svc.bluetooth` | `bluetooth` |
@@ -160,6 +161,35 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   when built, Monday until it answers or if it fails.
 - Ticks on the minute, or the second when the format shows seconds (`%S`, `%T`, `%r`, `%s`, `%c`),
   via `bar.poll(..., { align: true })`. The calendar ticks only while open.
+
+### `w.weather`
+
+- **Shows:** the condition's Nerd Font glyph (night variant between sunset and sunrise, on a
+  minute clock, not the next fetch) and the temperature, `8°C`. Classes `.clear`, `.cloudy`,
+  `.fog`, `.rain`, `.snow`, `.storm` and `.night` tint the glyph; `status:` gives `.pending`,
+  `.stale` and `.failed`, a warning glyph and "—" with no data after a failure. Tooltip:
+  `Berlin, State of Berlin: Light rain, 8°C, feels like 4°` over the rain outlook.
+- **Options:** `location` (a place name, geocoded once, or `{ latitude, longitude, name }`;
+  default `svc.location`, hidden while it knows none), `units` (`'metric'`, `'imperial'`; default
+  the locale's measurement system, `locale measurement`, so travel doesn't flip it), `refresh`
+  (`'10m'`), `api` (the endpoints, for a self-hosted Open-Meteo).
+- **Data: Open-Meteo** (#233): no key, free for non-commercial use (CC BY 4.0; the dropdown
+  credits it), one request per refresh with current, hourly, 15-minute and daily fields in the
+  place's time zone. wttr.in was rejected (one volunteer host, 3-hourly slots, strings). The
+  forecast follows `svc.location` only past 3 km. A GeoClue fix is named through OpenStreetMap's
+  Nominatim `reverse` once per move; a time-zone guess, or a failed lookup, by the zone's city.
+- **One forecast per call, shared by every bar:** `w.weather(options)` makes it at the call and
+  hands it to a `w.define`d widget, since `render` runs per mount (#237).
+- **`weather` dropdown** (also `bar.dropdowns.weather`, with its own forecast while open): a
+  header (the glyph, the place, "Updated 4 min ago", " · from your time zone" for a time-zone
+  guess, and a "Try again" button only while the last update failed); "Now" (glyph, temperature,
+  condition, feels like, and when rain starts or stops in the next six hours from 15-minute
+  amounts); four tiles (humidity, wind with gusts, the day's highest UV index, the next sunrise or
+  sunset); six hourly tiles across midnight with their chance of rain; three days, each with its
+  condition and rain or snow total (`Light showers · 12 mm`), low, high and highest chance.
+- **Glyphs** are Nerd Font weather glyphs from one WMO code table in the file; Lunebar ships no
+  `icon.weather` (#195). The header's glyph sits beside `w.header`, whose `icon` takes no text
+  (#238).
 
 ## Audio, network, Bluetooth
 

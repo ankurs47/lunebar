@@ -1,4 +1,4 @@
-// The weather example (examples/weather.js, #233) against recorded Open-Meteo and Nominatim
+// w.weather (builtins.md, #233) against recorded Open-Meteo and Nominatim
 // replies (fixtures/weather/, Berlin on 10 December 2026, 15:30 local): shaping, the next hours
 // across midnight, imperial units, night glyphs, and the forecast over the test server, which
 // keeps its last value when a refresh fails and follows svc.location.
@@ -6,8 +6,8 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { assert_eq, reading, run, settle, test, thrown, until } from './harness.js';
 
 host.fake_location({ latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
-const { format, read } = await import('lunebar');
-const wx = await import('../../examples/weather.js');
+const { dropdowns, format, read, w } = await import('lunebar');
+const wx = await import('lunebar:/lunebar/builtins/weather.js');
 host.service_configure('location', { linger: 0 });
 
 /** @type {Record<string, string>} */
@@ -155,19 +155,15 @@ test('places: geocoded, reverse-geocoded, a zone city, and where they came from'
     assert_eq(Math.round(wx.km_between(BERLIN, { latitude: 52.52, longitude: 13.45 })), 3);
 });
 
-test('options are checked', () => {
-    assert_eq(
-        thrown(() => wx.forecast({ units: /** @type {any} */ ('kelvin') })).message.includes(
-            'units',
-        ),
-        true,
-    );
-    assert_eq(
-        thrown(() => wx.forecast(/** @type {any} */ ({ locaton: 'x' }))).message.includes(
-            'locaton',
-        ),
-        true,
-    );
+test('w.weather and bar.dropdowns.weather check their options', () => {
+    const units = thrown(() => w.weather({ units: /** @type {any} */ ('kelvin') })).message;
+    assert_eq(units.startsWith('w.weather:') && units.includes('units'), true, units);
+    const unknown = thrown(() => w.weather(/** @type {any} */ ({ locaton: 'x' }))).message;
+    assert_eq(unknown.includes('locaton'), true, unknown);
+    const dropdown = thrown(() =>
+        dropdowns.weather({ refresh: /** @type {any} */ (true) }),
+    ).message;
+    assert_eq(dropdown.startsWith('bar.dropdowns.weather:'), true, dropdown);
 });
 
 const base = host.http_server();
@@ -179,7 +175,7 @@ const api = {
 /** @param {string} path */
 const hits = (path) => host.http_hits().filter((h) => h.path === path);
 
-/** @param {import('../../examples/weather.js').Weather} w */
+/** @param {import('lunebar:/lunebar/builtins/weather.js').Weather} w */
 async function loaded(w) {
     const stop = reading(() => w.forecast.get());
     await until(() => !w.forecast.pending.peek());
@@ -191,7 +187,9 @@ test('a place name is geocoded once; a failed refresh keeps the last forecast', 
     host.http_route('/forecast', { body: fixture('forecast_berlin') });
     const w = wx.forecast({ location: 'Berlin', units: 'metric', api });
     const stop = await loaded(w);
-    const f = /** @type {import('../../examples/weather.js').Forecast} */ (w.forecast.peek());
+    const f = /** @type {import('lunebar:/lunebar/builtins/weather.js').Forecast} */ (
+        w.forecast.peek()
+    );
     assert_eq([f.place, f.now.temp], ['Berlin, State of Berlin', 8]);
     assert_eq(hits('/forecast').at(-1)?.query.includes('latitude=52.52437'), true);
     host.http_route('/forecast', { status: 500, body: 'down' });
@@ -208,7 +206,9 @@ test('without a location: the time zone, then a GeoClue fix named by Nominatim',
     const w = wx.forecast({ units: 'metric', api });
     const stop = await loaded(w);
     const place = () => {
-        const f = /** @type {import('../../examples/weather.js').Forecast} */ (w.forecast.peek());
+        const f = /** @type {import('lunebar:/lunebar/builtins/weather.js').Forecast} */ (
+            w.forecast.peek()
+        );
         return [f.place, f.origin];
     };
     assert_eq(place(), ['Berlin', 'time_zone']);
