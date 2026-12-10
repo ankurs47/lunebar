@@ -63,7 +63,6 @@ menu-only item's menu on a left click.
 | `w.progress` | `GtkLevelBar` | `(value, { min, max, marks, orientation })`; `marks: { warning: 70 }` become block classes |
 | `w.spinner` | `GtkSpinner` | `(spinning)` |
 | `w.graph` | Own, `GskPath` | `(values, { kind, min, max, reference, smooth })`; `line`, `area`, `bars` |
-| `w.calendar` | `GtkCalendar` | `(date, { week_numbers, marked })`; `on_select(date)` |
 | `w.button` | `GtkButton` | `(content, { on_click })` |
 | `w.slider` | `GtkScale` | `(value, { min, max, step, orientation, live })`; sets a writable `value`, or `on_change(v)` |
 | `w.switch` | `GtkSwitch` | `(active)`; sets a writable `active`, or `on_toggle(active)` |

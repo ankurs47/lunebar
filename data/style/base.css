@@ -423,6 +423,118 @@ window.bar .volume.recording .mic {
   color: var(--danger);
 }
 
+/* The calendar: a header (the weekday over the date, the ISO week as a pill), the time in a "Now"
+   tile, then the month in a tile of its own. Its cells are plain labels, so a theme styles them by
+   class: .today, .other, .weekend, .weekday, .week. */
+
+.calendar {
+  min-width: 300px;
+  border-spacing: 8px;
+}
+
+.calendar .now {
+  border-spacing: 2px;
+}
+
+.calendar .time {
+  font-size: 2.4em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar .seconds {
+  margin-bottom: 6px;
+  font-size: 1.3em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar .day_of_year {
+  margin-bottom: 8px;
+  color: var(--text-dim);
+}
+
+/* Shaped as a section, without a caption. */
+.calendar .month_tile {
+  border-spacing: 2px;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.calendar .month_bar {
+  margin-bottom: 4px;
+}
+
+.calendar .month_bar .month {
+  font-weight: 700;
+}
+
+window.bar .calendar .month_bar button,
+.calendar .month_bar button {
+  padding: 4px 7px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+}
+
+window.bar .calendar .month_bar button:hover,
+.calendar .month_bar button:hover {
+  background: alpha(var(--text), 0.1);
+}
+
+.calendar .month_bar .go_today {
+  color: var(--accent);
+}
+
+.calendar .month_grid {
+  border-spacing: 2px;
+}
+
+.calendar .month_grid > label {
+  min-width: 2.3em;
+  min-height: 2.1em;
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 150ms;
+}
+
+.calendar .month_grid > .day:hover {
+  background: var(--surface-raised);
+}
+
+.calendar .month_grid > .weekday {
+  font-size: 0.85em;
+  color: var(--text-dim);
+}
+
+.calendar .month_grid > .weekday.weekend {
+  color: var(--text-muted);
+}
+
+.calendar .month_grid > .week {
+  min-width: 1.8em;
+  font-size: 0.75em;
+  color: alpha(var(--text-muted), 0.6);
+}
+
+.calendar .month_grid > .day.weekend {
+  color: var(--text-dim);
+}
+
+.calendar .month_grid > .other,
+.calendar .month_grid > .other.weekend {
+  color: alpha(var(--text-muted), 0.6);
+}
+
+.calendar .month_grid > .today,
+.calendar .month_grid > .today:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
 /* The mixer */
 
 /* One row for the output: a chip tinted in its colour (--level), the name over the slider, the
@@ -1241,21 +1353,6 @@ checkbutton check:checked,
 checkbutton radio:checked {
   background: var(--accent);
   color: var(--on-accent);
-}
-
-calendar {
-  background: none;
-  color: var(--text);
-}
-
-calendar > grid > label.today {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: var(--radius-sm);
-}
-
-calendar > grid > label.other-month {
-  color: var(--text-muted);
 }
 
 spinner {

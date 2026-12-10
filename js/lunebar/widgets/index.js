@@ -6,7 +6,6 @@ import { actions, menu } from './actions.js';
 import { column, row } from './box.js';
 import { match, show } from './branch.js';
 import { button } from './button.js';
-import { calendar } from './calendar.js';
 import { counter } from './counter.js';
 import { cycle } from './cycle.js';
 import { define_widget } from './define.js';
@@ -56,7 +55,6 @@ const primitives = {
     progress,
     spinner,
     graph,
-    calendar,
     button,
     slider,
     switch: toggle_switch,

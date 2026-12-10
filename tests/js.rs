@@ -66,6 +66,7 @@ js_tests!(
     audio,
     volume,
     builtins,
+    calendar,
     dropdowns,
     dropdown_widgets,
     primitives,

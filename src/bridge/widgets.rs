@@ -124,7 +124,6 @@ fn make(kind: &str) -> Result<gtk::Widget, HostError> {
         "level_bar" => gtk::LevelBar::new().upcast(),
         "spinner" => gtk::Spinner::new().upcast(),
         "graph" => Graph::new().upcast(),
-        "calendar" => gtk::Calendar::new().upcast(),
         "scale" => gtk::Scale::new(gtk::Orientation::Horizontal, None::<&gtk::Adjustment>).upcast(),
         "switch" => gtk::Switch::new().upcast(),
         other => return Err(HostError::invalid(format!("no widget type '{other}'"))),

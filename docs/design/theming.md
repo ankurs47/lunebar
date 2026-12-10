@@ -33,7 +33,7 @@ Lowest first; a higher priority wins whatever the specificity.
 | `bar.css` calls ([api.md](api.md#generated-css)) | `USER + 5` |
 
 The base stylesheet recolours every primitive GTK's theme hardcodes (sliders, switches, level bars,
-check buttons, calendar, spinner). It sets no font and no bar `min-height` (which would override a
+check buttons, spinner). It sets no font and no bar `min-height` (which would override a
 bar's `height`).
 
 ## Themes

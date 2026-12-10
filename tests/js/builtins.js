@@ -21,12 +21,20 @@ send([
     ws('2', 'DP-1', { name: 'web', urgent: true }),
     ws('3', 'HDMI-A-1', { active: true }),
 ]);
-const { state, svc, w } = await import('lunebar');
+const { dropdowns, state, svc, w } = await import('lunebar');
 const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
 const { has_seconds } = await import('lunebar:/lunebar/builtins/clock.js');
 const { step } = await import('lunebar:/lunebar/builtins/workspaces.js');
 
-const { all_texts: texts, assert_frees, has, on_bar: build, output } = await import('./tree.js');
+const {
+    all_texts: texts,
+    assert_frees,
+    has,
+    on_bar: build,
+    opened,
+    output,
+    with_class,
+} = await import('./tree.js');
 
 /** @typedef {import('./tree.js').Tree} Tree */
 
@@ -64,7 +72,8 @@ test('a defined widget whose render returns null builds nothing at all', () => {
 });
 
 test('the clock: common props replace its own, class adds, an unknown option suggests', () => {
-    const clock = build(w.clock({ hexpand: true, class: 'big' }))();
+    // No calendar: a second dropdown named 'clock' on the bar would be an error.
+    const clock = build(w.clock({ hexpand: true, class: 'big', calendar: false }))();
     assert_eq([clock.hexpand, has(clock, 'clock'), has(clock, 'big')], [true, true, true]);
     assert_eq(
         thrown(() => w.clock(/** @type {any} */ ({ formt: '%H' }))).message,
@@ -73,7 +82,43 @@ test('the clock: common props replace its own, class adds, an unknown option sug
 });
 
 test('freeing a clock frees its tick', async () => {
-    await assert_frees(() => w.clock({ format: '%T' }));
+    await assert_frees(() => w.clock({ format: '%T', name: 'freed_clock' }));
+});
+
+test('the calendar: today over the month; the arrows and Today move it, rebuilding no cell', async () => {
+    const options = { timezone: 'UTC', first_weekday: 1 };
+    const view = opened(() => dropdowns.calendar(options)).tree;
+    const month = () => with_class(view(), 'month')[0].text;
+    const today_shown = () => with_class(view(), 'go_today')[0].visible;
+    assert_eq(
+        texts(with_class(view(), 'header')[0]).at(-1),
+        `Week ${host.format_time('%V', host.real_us(), 'UTC')}`,
+    );
+    assert_eq(today_shown(), false, 'no Today on this month');
+    const days = () => with_class(view(), 'day');
+    const todays = () => days().filter((d) => has(d, 'today'));
+    const this_month = month();
+    assert_eq(this_month, host.format_time('%B %Y', host.real_us(), 'UTC'));
+    assert_eq([days().length, with_class(view(), 'week').length], [42, 6]);
+    assert_eq(todays().length, 1);
+    const ids = days().map((d) => d.id);
+    const click = (/** @type {string} */ c) =>
+        host.emit(Number(with_class(view(), c)[0].id), 'clicked', null);
+    click('next');
+    await settle();
+    assert_eq([month() !== this_month, todays().length, today_shown()], [true, 0, true]);
+    assert_eq(
+        days().map((d) => d.id),
+        ids,
+        'the same cells',
+    );
+    click('go_today');
+    await settle();
+    assert_eq([month(), todays().length], [this_month, 1]);
+});
+
+test('freeing the calendar frees its tick and cells', async () => {
+    await assert_frees(() => dropdowns.calendar({ first_weekday: 7 }));
 });
 
 test('the clock ticks on seconds only when the format shows them', () => {

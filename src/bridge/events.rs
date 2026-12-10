@@ -18,7 +18,6 @@ use crate::engine::{Args, HostError, Value};
 // - `hold`: `true` as a button or touch goes down on the widget, `false` as it comes up;
 // - `change`: a scale moved by the user, with its new value;
 // - `toggle`: a switch flipped by the user, with the state asked for (not applied: JS follows);
-// - `select`: a day picked on a calendar, as `'YYYY-MM-DD'`;
 // - `notify::<prop>`: the property changed (dotted names reach into object properties).
 pub(super) fn connect(
     widget: &gtk::Widget,
@@ -81,10 +80,6 @@ fn connect_signal(
                 glib::Propagation::Stop
             })
         }
-        "select" => {
-            let calendar = widget_as::<gtk::Calendar>(widget, "calendar", event)?;
-            calendar.connect_day_selected(move |c| send(date_text(&c.date()).into()))
-        }
         _ => return Ok(None),
     };
     Ok(Some(Handle::Signal(widget.clone().upcast(), id)))
@@ -143,12 +138,8 @@ fn hold(send: Send) -> gtk::EventController {
     legacy.upcast()
 }
 
-pub(super) fn date_text(date: &glib::DateTime) -> String {
-    format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day_of_month())
-}
-
 // emit(widget, event, value): what a user would do, for tests: `clicked` on a button, `toggle` on a
-// switch, `change` to `value` on a scale, `select` the day `value` on a calendar.
+// switch, `change` to `value` on a scale.
 pub(super) fn emit(b: &Bridge, args: &Args) -> Result<Value, HostError> {
     let widget = b.widget(args.u32(0)?)?;
     let event = args.string(1)?;
@@ -162,10 +153,6 @@ pub(super) fn emit(b: &Bridge, args: &Args) -> Result<Value, HostError> {
             let scale = widget_as::<gtk::Range>(&widget, "scale", &event)?;
             let value = args.f64(2)?;
             scale.emit_by_name::<bool>("change-value", &[&gtk::ScrollType::Jump, &value]);
-        }
-        "select" => {
-            let calendar = widget_as::<gtk::Calendar>(&widget, "calendar", &event)?;
-            calendar.set_date(&super::methods::parse_date(&args.string(2)?)?);
         }
         other => return Err(HostError::invalid(format!("can't emit '{other}'"))),
     }
