@@ -14,7 +14,8 @@ through the bridge; config code sees them as `svc.<name>`, each field a signal
 - **State is fields; actions are methods.** Setters are writable fields, not `set_x()` methods.
 - **Data, not presentation:** no icons from thresholds, colours or formatted strings.
 - **Missing is `available: false`** with neutral values, never an error per update.
-- D-Bus proxies never auto-start a daemon and time out after 5 s.
+- D-Bus proxies never auto-start a daemon and time out after 5 s. GeoClue is the one exception
+  (#234): a system service made to be started on demand, which exits when unused.
 
 ## Conventions
 
@@ -91,6 +92,7 @@ An async call holds its feed while it runs. A method whose capability is missing
 | | `details` | `cores`, `sensors`, `fans`, `disks` | With totals; disks every 30 s |
 | `brightness` | `levels` | all | Backlight sysfs each second; DDC/CI every 30 s |
 | | `live` (a hold) | none | DDC/CI every 2 s |
+| `location` | `location` | all | A GeoClue client; `/etc/localtime` watched |
 | `tray`, `compositor` | always on | all | SNI host; compositor IPC or protocols |
 
 ## Missing services
@@ -247,6 +249,50 @@ one takes the connected eDP/LVDS/DSI panel).
   with its owner, then lingers like any feed.
 - Writes coalesce per display (one in flight, the newest waiting) and are clamped to `min`–100.
   Options: `ddc` (default `true`) and `min` (default `1`, so a slider never blanks a panel).
+
+### `svc.location` (GeoClue, the time zone, #234)
+
+Where the machine is, for widgets that depend on it (weather; later sunrise and sunset), following
+a laptop as it travels with no config edits.
+
+Fields: `available` (`false`: no source knows), `latitude`, `longitude` (degrees), `accuracy`
+(metres; `null` for the time zone), `source` (`'geoclue'`, `'time_zone'`). Pending until the first
+answer, so a widget can tell "not yet known" (pending) from "no location" (`available: false`)
+and from a coarse one (`source: 'time_zone'`). No methods.
+
+Sources, best first:
+
+1. **GeoClue** (`org.freedesktop.GeoClue2`): the desktop's location service, which finds the
+   location from Wi-Fi, GPS or the IP address, and which the user can switch off or limit
+   system-wide. Lunebar asks for city-level accuracy as desktop id `lunebar`, follows
+   `LocationUpdated`, and calls `Stop` when the feed stops. It may be started by D-Bus activation
+   (the exception in Decisions).
+2. **The system time zone**, when GeoClue is missing, refuses, fails, or gives no fix within
+   10 s: the coordinates of the zone's principal city from tzdata's `zone1970.tab` in `$TZDIR`
+   (default `/usr/share/zoneinfo`; `Europe/Berlin` gives Berlin), a link (`Asia/Calcutta`) resolved
+   through `tzdata.zi`. The zone is `TZ` when set, else the system's (`/etc/localtime`, read with
+   the `iana-time-zone` crate). Offline and private; right after a flight once the zone is changed
+   by hand or by automatic tools, blind to travel within one zone. `/etc/localtime` is watched
+   while the feed runs. A zone without a city (`UTC`) means no location.
+
+A GeoClue fix that comes after the fallback replaces it. No third-party IP lookup: it sends the IP
+elsewhere, is wrong behind a VPN, and GeoClue already uses the IP as its last resort.
+
+**Setup without an agent.** On Hyprland, Niri and Sway no GeoClue agent asks the user, so GeoClue
+refuses apps its config doesn't allow, and Lunebar uses the time zone. To allow it, as root
+(packages ship this file, #146):
+
+```ini
+# /etc/geoclue/conf.d/90-lunebar.conf
+[lunebar]
+allowed=true
+system=false
+users=
+```
+
+Wi-Fi lookups also need GeoClue's location provider: Mozilla's ended in 2024, and current GeoClue
+builds default to beaconDB (`[wifi] url=` in `geoclue.conf`). Without one GeoClue falls back to
+the IP address, at city accuracy at best.
 
 ### `svc.tray` (StatusNotifierItem, #47)
 
