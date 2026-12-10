@@ -78,7 +78,7 @@ test('the next hours: six from the current hour, across midnight', () => {
     );
 });
 
-test('night turns at sunrise and sunset, with its glyphs', () => {
+test('night turns at sunrise and sunset, with its icons', () => {
     const { sunrise, sunset } = metric.days[0];
     assert_eq(
         [sunrise - 1, sunrise, sunset - 1, sunset].map((t) => wx.is_night(metric, t)),
@@ -88,10 +88,12 @@ test('night turns at sunrise and sunset, with its glyphs', () => {
     assert_eq(wx.next_sun(metric, true, sunset), { name: 'Sunrise', at: metric.days[1].sunrise });
     assert_eq(wx.is_night(metric, at(24 * 4)), metric.now.night, "past the days, the reply's own");
     assert_eq(
-        [wx.condition(0, false).glyph, wx.condition(0, true).glyph],
-        ['\u{E30D}', '\u{E32B}'],
+        [wx.condition(0, false).icon.value, wx.condition(0, true).icon.value],
+        ['weather_clear', 'weather_clear_night'],
     );
-    assert_eq(wx.condition(2, true), { text: 'Partly cloudy', kind: 'cloudy', glyph: '\u{E37E}' });
+    const { text, kind, icon } = wx.condition(2, true);
+    assert_eq([text, kind, icon.value], ['Partly cloudy', 'cloudy', 'weather_partly_cloudy_night']);
+    assert_eq(wx.condition(-1, false).icon.value, 'weather_unknown');
     assert_eq(wx.condition(95, false).kind, 'storm');
 });
 

@@ -1,15 +1,28 @@
-// `w.weather` (builtins.md): the condition's glyph and the temperature from Open-Meteo, and a
+// `w.weather` (builtins.md): the condition's icon and the temperature from Open-Meteo, and a
 // forecast dropdown (`bar.dropdowns.weather`): the place, now, its details, the next six hours and
 // three days. Without a `location` it follows `svc.location`, naming a GeoClue fix through
 // OpenStreetMap's Nominatim (once per move) and a time-zone guess by the zone's city; hidden
 // without a location.
 
-import { AbortError, check, derive, exec, format, http, poll, state, svc, w } from '../index.js';
+import {
+    AbortError,
+    check,
+    derive,
+    exec,
+    format,
+    http,
+    icon,
+    poll,
+    state,
+    svc,
+    w,
+} from '../index.js';
 
 /**
  * @template T @typedef {import('../signal.js').Signal<T>} Signal
  */
 /** @typedef {import('../async_derive.js').AsyncDerive} AsyncDerive */
+/** @typedef {import('../icons/icon.js').IconRef} IconRef */
 /** @typedef {'metric' | 'imperial'} Units */
 /** @typedef {'pinned' | 'geoclue' | 'time_zone'} Origin */
 /** @typedef {'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm'} Kind */
@@ -98,7 +111,6 @@ const QUARTER_MS = HOUR_MS / 4;
 const WET_MM = 0.1;
 /** Rounded, without `-0`. @param {number} x */
 const round = (x) => Math.round(x) || 0;
-const WARNING = '\u{F0026}';
 
 /**
  * `w.weather`'s and `bar.dropdowns.weather`'s own options.
@@ -612,39 +624,69 @@ function clock_time(at, timezone) {
 
 // WMO codes
 
-/** @type {[codes: number[], text: string[], kind: Kind, day: number, night: number][]} */
+/** @type {[codes: number[], text: string[], kind: Kind, day: IconRef, night: IconRef][]} */
 const CONDITIONS = [
-    [[0], ['Clear sky'], 'clear', 0xe30d, 0xe32b],
-    [[1], ['Mainly clear'], 'clear', 0xe30c, 0xe379],
-    [[2], ['Partly cloudy'], 'cloudy', 0xe302, 0xe37e],
-    [[3], ['Overcast'], 'cloudy', 0xe312, 0xe312],
-    [[45, 48], ['Fog', 'Rime fog'], 'fog', 0xe313, 0xe313],
-    [[51, 53, 55], ['Light drizzle', 'Drizzle', 'Dense drizzle'], 'rain', 0xe31b, 0xe31b],
-    [[56, 57], ['Freezing drizzle', 'Dense freezing drizzle'], 'rain', 0xe3ad, 0xe3ad],
-    [[61, 63, 65], ['Light rain', 'Rain', 'Heavy rain'], 'rain', 0xe318, 0xe318],
-    [[66, 67], ['Freezing rain', 'Heavy freezing rain'], 'rain', 0xe3ad, 0xe3ad],
-    [[71, 73, 75], ['Light snow', 'Snow', 'Heavy snow'], 'snow', 0xe31a, 0xe31a],
-    [[77], ['Snow grains'], 'snow', 0xe31a, 0xe31a],
-    [[80, 81, 82], ['Light showers', 'Showers', 'Violent showers'], 'rain', 0xe319, 0xe319],
-    [[85, 86], ['Snow showers', 'Heavy snow showers'], 'snow', 0xe31a, 0xe31a],
-    [[95], ['Thunderstorm'], 'storm', 0xe31d, 0xe31d],
-    [[96, 99], ['Thunderstorm with hail', 'Thunderstorm with heavy hail'], 'storm', 0xe31d, 0xe31d],
+    [[0], ['Clear sky'], 'clear', icon.weather_clear, icon.weather_clear_night],
+    [[1], ['Mainly clear'], 'clear', icon.weather_clear, icon.weather_clear_night],
+    [
+        [2],
+        ['Partly cloudy'],
+        'cloudy',
+        icon.weather_partly_cloudy,
+        icon.weather_partly_cloudy_night,
+    ],
+    [[3], ['Overcast'], 'cloudy', icon.weather_cloudy, icon.weather_cloudy],
+    [[45, 48], ['Fog', 'Rime fog'], 'fog', icon.weather_fog, icon.weather_fog],
+    [
+        [51, 53, 55],
+        ['Light drizzle', 'Drizzle', 'Dense drizzle'],
+        'rain',
+        ...both(icon.weather_rain),
+    ],
+    [[56, 57], ['Freezing drizzle', 'Dense freezing drizzle'], 'rain', ...both(icon.weather_sleet)],
+    [[61, 63, 65], ['Light rain', 'Rain', 'Heavy rain'], 'rain', ...both(icon.weather_pouring)],
+    [[66, 67], ['Freezing rain', 'Heavy freezing rain'], 'rain', ...both(icon.weather_sleet)],
+    [[71, 73, 75], ['Light snow', 'Snow', 'Heavy snow'], 'snow', ...both(icon.weather_snow)],
+    [[77], ['Snow grains'], 'snow', ...both(icon.weather_snow)],
+    [
+        [80, 81, 82],
+        ['Light showers', 'Showers', 'Violent showers'],
+        'rain',
+        ...both(icon.weather_rain),
+    ],
+    [[85, 86], ['Snow showers', 'Heavy snow showers'], 'snow', ...both(icon.weather_snow)],
+    [[95], ['Thunderstorm'], 'storm', ...both(icon.weather_storm)],
+    [
+        [96, 99],
+        ['Thunderstorm with hail', 'Thunderstorm with heavy hail'],
+        'storm',
+        ...both(icon.weather_hail),
+    ],
 ];
 
 /**
- * A WMO code's text, kind (a CSS class) and Nerd Font glyph, by day or night.
+ * One icon by day and by night.
+ *
+ * @param {IconRef} i
+ * @returns {[IconRef, IconRef]}
+ */
+function both(i) {
+    return [i, i];
+}
+
+/**
+ * A WMO code's text, kind (a CSS class) and icon, by day or night.
  *
  * @param {number} code
  * @param {boolean} night
- * @returns {{ text: string, kind: Kind, glyph: string }}
+ * @returns {{ text: string, kind: Kind, icon: IconRef }}
  */
 export function condition(code, night) {
     for (const [codes, texts, kind, day, by_night] of CONDITIONS) {
         const i = codes.indexOf(code);
-        if (i >= 0)
-            return { text: texts[i], kind, glyph: String.fromCodePoint(night ? by_night : day) };
+        if (i >= 0) return { text: texts[i], kind, icon: night ? by_night : day };
     }
-    return { text: 'Unknown', kind: 'cloudy', glyph: String.fromCodePoint(0xe374) };
+    return { text: 'Unknown', kind: 'cloudy', icon: icon.weather_unknown };
 }
 
 const KINDS = /** @type {Kind[]} */ (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm']);
@@ -684,7 +726,7 @@ export const weather = w.define('weather', {
         const failed = () => data.pending.get() && data.error.get() !== null;
         return w.row(
             [
-                w.label(() => glyph_text(shown(), failed()), { class: 'glyph' }),
+                w.icon(() => icon_of(shown(), failed())),
                 w.label(() => (shown() ? `${f().now.temp}°${f().unit}` : failed() ? '—' : '…'), {
                     class: 'temp',
                 }),
@@ -709,9 +751,9 @@ export const weather = w.define('weather', {
  * @param {{ code: number, night: boolean } | null} shown
  * @param {boolean} failed
  */
-function glyph_text(shown, failed) {
-    if (shown) return condition(shown.code, shown.night).glyph;
-    return failed ? WARNING : '';
+function icon_of(shown, failed) {
+    if (shown) return condition(shown.code, shown.night).icon;
+    return failed ? icon.alert : null;
 }
 
 /**
@@ -757,7 +799,7 @@ export function forecast_view(wx) {
 }
 
 /**
- * The glyph, the place, when it was updated (and a time-zone guess flagged), and a refresh button.
+ * The icon, the place, when it was updated (and a time-zone guess flagged), and a refresh button.
  *
  * @param {Weather} wx
  * @param {() => Forecast} f
@@ -771,10 +813,10 @@ function header(wx, f) {
         return `Updated ${ago}${origin_note(f())}`;
     };
     return w.header(() => (ready() ? f().place : 'Weather'), {
-        glyph: () => (ready() ? condition(f().now.code, wx.night.get()).glyph : ''),
+        icon: () => (ready() ? condition(f().now.code, wx.night.get()).icon : null),
         subtitle: updated,
         // Only while the last update failed: otherwise the next poll is soon enough.
-        trailing: w.button('\u{F0450}', {
+        trailing: w.button(w.icon(icon.refresh), {
             class: 'refresh',
             tooltip: 'Try again',
             visible: () => data.error.get() !== null,
@@ -796,7 +838,7 @@ export function origin_note(f) {
 }
 
 /**
- * A large glyph and temperature beside the description, "Feels like" and the rain outlook, in a
+ * A large icon and temperature beside the description, "Feels like" and the rain outlook, in a
  * section without a caption. Today's high and low are in the days below.
  *
  * @param {Weather} wx
@@ -809,7 +851,7 @@ function now_tile(wx, f) {
         w.label(text, { xalign: 0, class: cls });
     return w.row(
         [
-            w.label(() => condition(code().code, code().night).glyph, { class: 'glyph' }),
+            w.icon(() => condition(code().code, code().night).icon),
             w.label(() => `${f().now.temp}°`, { class: 'temp' }),
             w.column(
                 [
@@ -845,16 +887,21 @@ function details(wx, f) {
     };
     return w.row(
         [
-            detail('\u{F058E}', 'Humidity', () => `${f().now.humidity}%`, 'humidity'),
+            detail(icon.humidity, 'Humidity', () => `${f().now.humidity}%`, 'humidity'),
             detail(
-                '\u{F059D}',
+                icon.wind,
                 () => `Wind · gusts ${f().now.gusts}`,
                 () => f().now.wind,
                 'wind',
             ),
-            detail('\u{F0599}', 'UV max', () => `${uv_max(f(), wx.clock.get()) ?? '—'}`, 'uv'),
             detail(
-                () => (wx.night.get() ? '\u{F059C}' : '\u{F059B}'),
+                icon.weather_clear,
+                'UV max',
+                () => `${uv_max(f(), wx.clock.get()) ?? '—'}`,
+                'uv',
+            ),
+            detail(
+                () => (wx.night.get() ? icon.sunrise : icon.sunset),
                 () => sun()?.name ?? 'Sunset',
                 sun_time,
                 'sun',
@@ -865,18 +912,14 @@ function details(wx, f) {
 }
 
 /**
- * @param {string | (() => string)} glyph
+ * @param {IconRef | (() => IconRef)} image
  * @param {string | (() => string)} caption
  * @param {() => string} value
  * @param {string} name
  */
-function detail(glyph, caption, value, name) {
+function detail(image, caption, value, name) {
     return w.column(
-        [
-            w.label(glyph, { class: 'glyph' }),
-            w.label(value, { class: 'value' }),
-            w.label(caption, { class: 'caption' }),
-        ],
+        [w.icon(image), w.label(value, { class: 'value' }), w.label(caption, { class: 'caption' })],
         { class: ['detail', name] },
     );
 }
@@ -899,7 +942,7 @@ function hours_tile(wx, f) {
 }
 
 /**
- * The hour (`3pm`), its glyph by its own day or night, temperature, and chance of rain,
+ * The hour (`3pm`), its icon by its own day or night, temperature, and chance of rain,
  * `.likely` from 10%.
  *
  * @param {{ [K in keyof Hour]: Signal<Hour[K]> }} h
@@ -911,20 +954,18 @@ function hour_tile(h, timezone) {
     return w.column(
         [
             w.label(hour_label, { class: 'hour' }),
-            w.label(() => condition(h.code.get(), h.night.get()).glyph, {
-                class: { glyph: true, ...condition_classes(which) },
+            w.icon(() => condition(h.code.get(), h.night.get()).icon, {
+                class: condition_classes(which),
             }),
             w.label(() => `${h.temp.get()}°`, { class: 'temp' }),
-            w.label(() => `\u{F0597} ${h.rain.get()}%`, {
-                class: { chance: true, likely: () => h.rain.get() >= 10 },
-            }),
+            chance(() => h.rain.get(), 10, { halign: 'center' }),
         ],
         { class: 'hour_tile' },
     );
 }
 
 /**
- * Three days in a grid: name, glyph, the condition and its total, low, high, and the day's
+ * Three days in a grid: name, icon, the condition and its total, low, high, and the day's
  * highest chance of rain.
  *
  * @param {() => Forecast} f
@@ -963,15 +1004,24 @@ function day_row(d) {
     const which = () => ({ code: d.code.get(), night: false });
     return [
         w.label(d.name, { class: 'day', xalign: 0 }),
-        w.label(() => condition(d.code.get(), false).glyph, {
-            class: { glyph: true, ...condition_classes(which) },
-        }),
+        w.icon(() => condition(d.code.get(), false).icon, { class: condition_classes(which) }),
         w.label(d.summary, { class: 'summary', hexpand: true, xalign: 0 }),
         w.label(() => `${d.low.get()}°`, { class: 'low', xalign: 1 }),
         w.label(() => `${d.high.get()}°`, { class: 'high', xalign: 1 }),
-        w.label(() => `\u{F0597} ${d.rain.get()}%`, {
-            class: { chance: true, likely: () => d.rain.get() > 0 },
-            xalign: 1,
-        }),
+        chance(() => d.rain.get(), 1, { halign: 'end' }),
     ];
+}
+
+/**
+ * The chance of rain after a rain icon: `.chance`, and `.likely` from `likely` percent.
+ *
+ * @param {() => number} percent
+ * @param {number} likely
+ * @param {{ halign: 'center' | 'end' }} options
+ */
+function chance(percent, likely, { halign }) {
+    return w.row([w.icon(icon.weather_rain), w.label(() => `${percent()}%`)], {
+        class: { chance: true, likely: () => percent() >= likely },
+        halign,
+    });
 }

@@ -535,35 +535,35 @@ window.bar .calendar .month_bar button:hover,
   font-weight: 700;
 }
 
-/* w.weather: the condition's glyph tinted by its class (sun warm, wet and night cool, storms red,
+/* w.weather: the condition's icon tinted by its class (sun warm, wet and night cool, storms red,
    cloud and fog dim), the temperature in tabular figures. The dropdown (.forecast): a header, a
    "Now" tile, four detail tiles, six hour tiles, and the days with their condition and total. */
 
-.weather .glyph {
+.weather > image {
   color: var(--text-dim);
 }
 
-.weather.clear .glyph,
-.forecast .clear > .glyph,
-.forecast .glyph.clear {
+.weather.clear > image,
+.forecast .clear > image,
+.forecast image.clear {
   color: var(--warning);
 }
 
-.weather.clear.night .glyph,
-.forecast .clear.night > .glyph,
-.forecast .glyph.clear.night,
-.weather.rain .glyph,
-.forecast .rain > .glyph,
-.forecast .glyph.rain,
-.weather.snow .glyph,
-.forecast .snow > .glyph,
-.forecast .glyph.snow {
+.weather.clear.night > image,
+.forecast .clear.night > image,
+.forecast image.clear.night,
+.weather.rain > image,
+.forecast .rain > image,
+.forecast image.rain,
+.weather.snow > image,
+.forecast .snow > image,
+.forecast image.snow {
   color: var(--info);
 }
 
-.weather.storm .glyph,
-.forecast .storm > .glyph,
-.forecast .glyph.storm {
+.weather.storm > image,
+.forecast .storm > image,
+.forecast image.storm {
   color: var(--danger);
 }
 
@@ -571,7 +571,7 @@ window.bar .calendar .month_bar button:hover,
   font-variant-numeric: tabular-nums;
 }
 
-.weather.failed .glyph {
+.weather.failed > image {
   color: var(--warning);
 }
 
@@ -603,7 +603,10 @@ window.bar .forecast .refresh:hover,
   padding: 6px 12px;
 }
 
-.forecast .now > .glyph,
+.forecast .now > image {
+  -gtk-icon-size: 40px;
+}
+
 .forecast .now > .temp {
   font-size: 2.2em;
 }
@@ -654,8 +657,10 @@ window.bar .forecast .refresh:hover,
   background: alpha(var(--surface-sunken), 0.7);
 }
 
-.forecast .detail > .glyph {
-  font-size: 1.2em;
+.forecast .detail > image,
+.forecast .hour_tile > image,
+.forecast .days > image {
+  -gtk-icon-size: 20px;
 }
 
 .forecast .detail > .caption {
@@ -672,14 +677,14 @@ window.bar .forecast .refresh:hover,
   font-variant-numeric: tabular-nums;
 }
 
-.forecast .humidity > .glyph,
+.forecast .humidity > image,
 .forecast .chance.likely,
 .forecast .days > .low {
   color: var(--info);
 }
 
-.forecast .uv > .glyph,
-.forecast .sun > .glyph,
+.forecast .uv > image,
+.forecast .sun > image,
 .forecast .days > .high {
   color: var(--warning);
 }
@@ -691,9 +696,9 @@ window.bar .forecast .refresh:hover,
   font-variant-numeric: tabular-nums;
 }
 
-.forecast .hour_tile > .glyph,
-.forecast .days > .glyph {
-  font-size: 1.2em;
+.forecast .chance {
+  border-spacing: 2px;
+  -gtk-icon-size: 12px;
 }
 
 .forecast .days {
@@ -1279,11 +1284,6 @@ window.bar .network.limited image {
 .header > image {
   -gtk-icon-size: 22px;
 }
-
-.header > .glyph {
-  font-size: 1.7em;
-}
-
 .header .pill {
   padding: 2px 8px;
   border-radius: 999px;
