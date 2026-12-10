@@ -21,7 +21,7 @@ CSS, and write custom widgets and services in JavaScript that run inside the bar
 
 | Compositor | Support |
 |---|---|
-| Hyprland | First target |
+| Hyprland | First target, through its IPC sockets |
 | Niri | Second, with fallbacks where protocols are missing |
 | Sway | Third, through i3 IPC. Headless Sway is also the CI compositor. |
 | Others | A generic backend through `ext-workspace` and `foreign-toplevel` |
