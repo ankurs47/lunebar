@@ -5,7 +5,7 @@
 // wrapping of them, so it sits beside index.js; it's imported last, with them.
 import { check_options } from './arguments.js';
 import { brightness_list } from './builtins/brightness.js';
-import { device_icon_option, mixer } from './builtins/mixer.js';
+import { mixer } from './builtins/mixer.js';
 import { network_connection } from './builtins/network_connection.js';
 import { network_details } from './builtins/network_details.js';
 import { peripherals_list } from './builtins/peripherals.js';
@@ -33,11 +33,7 @@ function checked(name, make, checks) {
 
 export const dropdowns = Object.freeze({
     brightness: checked('brightness', brightness_list, {}),
-    mixer: checked('mixer', mixer, {
-        streams: boolean,
-        inputs: boolean,
-        device_icon: device_icon_option,
-    }),
+    mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
     network: checked('network', network_details, {
         editor: (v) => (v === null ? null : command(v)),
     }),

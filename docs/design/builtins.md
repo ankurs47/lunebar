@@ -150,23 +150,22 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 ### `w.volume`
 
-- **Shows:** the output level as icon and percent, the icon saying what plays (headphones,
-  speaker, ...) where known; the mic beside it per `mic`.
+- **Shows:** the output level as icon and percent; the mic beside it per `mic`.
 - **Options:** `scroll_step` (5), `mic` (`'recording'`: only while an app records; `true`;
-  `false`), `percent` (`true`), `device_icon` (`'replace'`: the kind in place of the level icon;
-  `'beside'`: its own `.device` icon before the level; `false`), `streams`, `inputs`, `source`.
+  `false`), `percent` (`true`), `streams`, `inputs`, `source`.
 - **Classes:** `.muted`, `.mic_muted`, `.recording`; parts `.output` and `.mic`, each a `w.meter`
   (its percent is `.value`).
 - **Actions:** click opens the mixer; middle click mutes the part clicked; scroll changes it.
 - **`mixer`:** an output row (mute chip, name over slider, percent, chevron unfolding "Play on"
   with sinks and ports); the input row and its sources; "Applications", a row per stream.
-  Sliders reach `max_volume`. Takes `device_icon` too: `'replace'` puts the kind in the output's
-  chip; unless `false`, device rows show theirs (`.kind`) after the check.
+  Sliders reach `max_volume`. Each device row shows the check (default), then its kind (`.kind`),
+  then its name.
 - **Kind:** from the device's `icon` (`audio-headphones-bluetooth`), else its `form_factor`, else
-  the active port's `kind`; `hdmi`, `tv` and displays show `tv`. Unknown keeps the level icon;
-  muted (or 0) always shows `volume_muted`.
+  the active port's `kind`; `hdmi`, `tv` and displays show `tv`; unknown shows a blank. The bar's
+  icon and the output row's chip stay the level icon: the kind goes only in the device rows
+  (#149, decided against replacing the level).
 - **Icons:** `bar.icon.volume(level, muted)`; `mic`, `mic_muted`; kinds `headphones`, `headset`,
-  `speaker`, `tv`.
+  `speaker`, `tv`, `mic`.
 
 ### `w.network`
 

@@ -4,13 +4,12 @@
 // the audio server doesn't answer.
 
 import { check, format, icon, w } from '../index.js';
-import { device_icon_option, kind_icon, max_of, mixer, output_icon } from './mixer.js';
+import { max_of, mixer } from './mixer.js';
 import { service_of, service_with } from './source.js';
 
 /**
  * @typedef {import('../svc.js').AudioService} AudioService
  * @typedef {import('../svc.js').Writable} Writable
- * @typedef {import('./mixer.js').DeviceIcon} DeviceIcon
  *
  * @typedef {object} Part one of the widget's two halves
  * @property {'output' | 'mic'} kind its class
@@ -24,25 +23,22 @@ import { service_of, service_with } from './source.js';
 const mic_option = (v) =>
     v === 'recording' || typeof v === 'boolean' ? null : "'recording', true or false";
 
-/** `w.volume({ scroll_step, mic, percent, device_icon, streams, inputs, source })`. */
+/** `w.volume({ scroll_step, mic, percent, streams, inputs, source })`. */
 export const volume = w.define('volume', {
     options: {
         scroll_step: check.number,
         mic: mic_option,
         percent: check.boolean,
-        device_icon: device_icon_option,
         streams: check.boolean,
         inputs: check.boolean,
         source: service_with('volume'),
     },
-    fixed: ['scroll_step', 'mic', 'percent', 'device_icon', 'streams', 'inputs', 'source'],
-    render(_, options) {
-        const { scroll_step = 5, mic = 'recording', percent = true, source } = options;
-        const { device_icon = 'replace', streams, inputs } = options;
+    fixed: ['scroll_step', 'mic', 'percent', 'streams', 'inputs', 'source'],
+    render(_, { scroll_step = 5, mic = 'recording', percent = true, streams, inputs, source }) {
         const audio = /** @type {AudioService} */ (service_of(source, 'audio'));
         // Read only where the mic shows, so `mic: false` never runs the streams feed.
         const recording = () => audio.recordings.get().length > 0;
-        const parts = [output(audio, device_icon)];
+        const parts = [output(audio)];
         if (mic !== false) parts.push(microphone(audio, mic === true ? () => true : recording));
         const states = {
             muted: audio.muted,
@@ -50,33 +46,24 @@ export const volume = w.define('volume', {
             recording: mic !== false ? recording : false,
         };
         const max = max_of(audio);
-        const shown = parts.map((p) => level_part(p, max, scroll_step, percent));
-        return w.row(device_icon === 'beside' ? [kind_part(audio), ...shown] : shown, {
-            class: states,
-            visible: audio.available,
-            dropdown: w.dropdown(() => mixer({ streams, inputs, device_icon, source })),
-        });
+        return w.row(
+            parts.map((p) => level_part(p, max, scroll_step, percent)),
+            {
+                class: states,
+                visible: audio.available,
+                dropdown: w.dropdown(() => mixer({ streams, inputs, source })),
+            },
+        );
     },
 });
 
 /**
  * @param {AudioService} audio
- * @param {DeviceIcon} device_icon
  * @returns {Part}
  */
-function output(audio, device_icon) {
-    const shown = () => output_icon(audio, device_icon);
+function output(audio) {
+    const shown = () => icon.volume(audio.volume.get(), audio.muted.get());
     return { kind: 'output', shown, level: audio.volume, muted: audio.muted };
-}
-
-/**
- * The output's kind (headphones, speaker, ...) on its own, before its level; hidden where unknown.
- *
- * @param {AudioService} audio
- */
-function kind_part(audio) {
-    const kind = () => kind_icon(audio.sink.get());
-    return w.icon(kind, { class: 'device', visible: () => kind() !== null });
 }
 
 /**

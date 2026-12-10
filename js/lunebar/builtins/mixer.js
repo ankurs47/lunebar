@@ -15,11 +15,7 @@ import { service_of } from './source.js';
  * @typedef {object} MixerOptions
  * @property {boolean} [streams] the apps' sliders; `true`
  * @property {boolean} [inputs] the microphone's slider and sources; `true`
- * @property {DeviceIcon} [device_icon] where the devices' kind shows; `'replace'`
  * @property {object} [source] a service in place of `svc.audio`
- *
- * @typedef {'replace' | 'beside' | false} DeviceIcon where an output's kind (headphones,
- *   speaker, ...) shows: in place of the level icon, beside it, or nowhere
  *
  * @typedef {{ id: Signal, name: Signal, available: Signal }} Port a device's port, as `w.each`
  *   hands it over
@@ -27,23 +23,19 @@ import { service_of } from './source.js';
  * @typedef {{ id: string, kind?: string | null }} PortValue a device's port, as its `ports` hold it
  */
 
-/** @param {unknown} v */
-export const device_icon_option = (v) =>
-    v === 'replace' || v === 'beside' || v === false ? null : "'replace', 'beside' or false";
-
 /**
  * The mixer's content.
  *
  * @param {MixerOptions} [options]
  */
-export function mixer({ streams = true, inputs = true, device_icon = 'replace', source } = {}) {
+export function mixer({ streams = true, inputs = true, source } = {}) {
     // A source is any object with the fields the mixer reads, a test's fake included.
     const audio = /** @type {AudioService} */ (
         service_of(/** @type {AudioService | undefined} */ (source), 'audio')
     );
     const unfolded = state(false);
-    const parts = [play_on(audio, device_icon !== false)];
-    if (inputs) parts.push(input_section(audio, device_icon !== false));
+    const parts = [play_on(audio)];
+    if (inputs) parts.push(input_section(audio));
     if (streams) parts.push(streams_section(audio));
     const details = () =>
         choices(audio.sinks.get()) ||
@@ -51,7 +43,7 @@ export function mixer({ streams = true, inputs = true, device_icon = 'replace', 
         (streams && audio.streams.get().length > 0);
     return w.column(
         [
-            output_row(audio, device_icon, chevron(unfolded, details)),
+            output_row(audio, chevron(unfolded, details)),
             w.revealer(() => unfolded.get() && details(), w.column(parts, { class: 'details' }), {
                 transition: 'slide_down',
             }),
@@ -86,66 +78,15 @@ function device_name(device) {
     return (device?.short_name ?? device?.name)?.get() ?? null;
 }
 
-/** The embedded icon for each word an output's icon name, form factor or port type uses. */
-const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
-    headphones: 'headphones',
-    headphone: 'headphones',
-    headset: 'headset',
-    handsfree: 'headset',
-    'hands-free': 'headset',
-    speaker: 'speaker',
-    speakers: 'speaker',
-    hifi: 'speaker',
-    portable: 'speaker',
-    hdmi: 'tv',
-    tv: 'tv',
-    display: 'tv',
-});
-
-/**
- * The icon for what a device is (headphones, speaker, ...): from its icon name (such as
- * `audio-headphones-bluetooth`), else its form factor, else its active port's type; `null` where
- * none says.
- *
- * @param {AudioDevice | null} device
- */
-export function kind_icon(device) {
-    if (!device) return null;
-    // A signal's value is untyped; `ports` holds the service's port objects.
-    const active = /** @type {PortValue[]} */ (device.ports.get()).find(
-        (p) => p.id === device.port.get(),
-    );
-    const words = [
-        ...String(device.icon?.get() ?? '').split('-'),
-        device.form_factor?.get(),
-        active?.kind,
-    ];
-    const name = words.map((word) => KIND_ICONS[String(word)]).find(Boolean);
-    return name ? icon[name] : null;
-}
-
-/**
- * The output's icon: its level, or with `'replace'` its kind where known; muted shows muted.
- *
- * @param {AudioService} audio
- * @param {DeviceIcon} device_icon
- */
-export function output_icon(audio, device_icon) {
-    const level = icon.volume(audio.volume.get(), audio.muted.get());
-    if (device_icon !== 'replace' || level === icon.volume_muted) return level;
-    return kind_icon(audio.sink.get()) ?? level;
-}
-
 /**
  * The output's level, and the chevron after it.
  *
  * @param {AudioService} audio
- * @param {DeviceIcon} device_icon
  * @param {unknown} chevron
  */
-function output_row(audio, device_icon, chevron) {
+function output_row(audio, chevron) {
     const level = w.level(audio.volume, {
-        icon: () => output_icon(audio, device_icon),
+        icon: () => icon.volume(audio.volume.get(), audio.muted.get()),
         name: () => device_name(audio.sink.get()) ?? 'No output',
         muted: audio.muted,
         max: max_of(audio),
@@ -154,24 +95,16 @@ function output_row(audio, device_icon, chevron) {
     return w.row([level, chevron], { class: 'output' });
 }
 
-/**
- * @param {AudioService} audio
- * @param {boolean} kinds each device's kind icon beside its name
- */
-function play_on(audio, kinds) {
-    const row_of = (/** @type {AudioDevice} */ d) => device_row(d, kinds);
-    return w.section('Play on', [w.each(audio.sinks, row_of)], {
+/** @param {AudioService} audio */
+function play_on(audio) {
+    return w.section('Play on', [w.each(audio.sinks, device_row)], {
         class: 'sinks',
         visible: () => choices(audio.sinks.get()),
     });
 }
 
-/**
- * @param {AudioService} audio
- * @param {boolean} kinds each source's kind icon beside its name
- */
-function input_section(audio, kinds) {
-    const row_of = (/** @type {AudioDevice} */ d) => device_row(d, kinds);
+/** @param {AudioService} audio */
+function input_section(audio) {
     const level = w.level(audio.mic_volume, {
         icon: () => (audio.mic_muted.get() ? icon.mic_muted : icon.mic),
         name: () => device_name(audio.source.get()) ?? '',
@@ -180,7 +113,7 @@ function input_section(audio, kinds) {
     });
     const sources = w.show(
         () => choices(audio.sources.get()),
-        w.column([w.each(audio.sources, row_of)]),
+        w.column([w.each(audio.sources, device_row)]),
     );
     return w.section('Input', [level, sources], {
         class: 'input',
@@ -217,23 +150,57 @@ export function max_of(audio) {
     return audio.max_volume ?? 100;
 }
 
+/** The embedded icon for each word a device's icon name, form factor or port type uses. */
+const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
+    headphones: 'headphones',
+    headphone: 'headphones',
+    headset: 'headset',
+    handsfree: 'headset',
+    'hands-free': 'headset',
+    speaker: 'speaker',
+    speakers: 'speaker',
+    hifi: 'speaker',
+    portable: 'speaker',
+    hdmi: 'tv',
+    tv: 'tv',
+    display: 'tv',
+    microphone: 'mic',
+    mic: 'mic',
+});
+
 /**
- * A sink or source to pick: a check while it's the default, its kind's icon with `kinds`, and its
+ * The icon for what a device is (headphones, speaker, ...): from its icon name (such as
+ * `audio-headphones-bluetooth`), else its form factor, else its active port's type; nothing where
+ * none says, as a blank the width of an icon, so the names stay aligned.
+ *
+ * @param {AudioDevice} device
+ */
+function kind_icon(device) {
+    // A signal's value is untyped; `ports` holds the service's port objects.
+    const ports = /** @type {PortValue[]} */ (device.ports.get());
+    const active = ports.find((p) => p.id === device.port.get());
+    const words = [
+        ...String(device.icon?.get() ?? '').split('-'),
+        device.form_factor?.get(),
+        active?.kind,
+    ];
+    const name = words.map((word) => KIND_ICONS[String(word)]).find(Boolean);
+    return name ? icon[name] : null;
+}
+
+/**
+ * A sink or source to pick: a check while it's the default, what kind of device it is, and its
  * name; its ports below when it has several.
  *
  * @param {AudioDevice} device
- * @param {boolean} kinds
  */
-function device_row(device, kinds) {
+function device_row(device) {
     // Fills the row and ellipsizes, never widening the mixer (see w.level's names).
     const name = w.label(() => device.name.get(), { xalign: 0, max_chars: 1, hexpand: true });
     const check = w.icon(() => (device.default.get() ? icon.check : null));
-    const kind = () => kind_icon(device);
-    const parts = kinds
-        ? [check, w.icon(kind, { class: 'kind', visible: () => !!kind() }), name]
-        : [check, name];
+    const kind = w.icon(() => kind_icon(device), { class: 'kind' });
     return w.column([
-        w.button(w.row(parts), {
+        w.button(w.row([check, kind, name]), {
             class: { device: true, current: device.default },
             on_click: () => device.make_default(),
         }),
