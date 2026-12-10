@@ -12,6 +12,7 @@ import { network_details } from './builtins/network_details.js';
 import { peripherals_list } from './builtins/peripherals.js';
 import { profile_choices } from './builtins/power_profile.js';
 import { vpn_profiles } from './builtins/vpn_profiles.js';
+import { forecast, forecast_view, OPTIONS as weather_options } from './builtins/weather.js';
 import { wifi_networks } from './builtins/wifi_networks.js';
 import { any, boolean, command, number } from './checks.js';
 import { time_zone } from './format.js';
@@ -50,4 +51,6 @@ export const dropdowns = Object.freeze({
     wifi_networks: checked('wifi_networks', wifi_networks, {}),
     peripherals: checked('peripherals', peripherals_list, { warning: number, critical: number }),
     power_profiles: checked('power_profiles', profile_choices, {}),
+    // Its own forecast, fetched while it's open; `w.weather`'s dropdown shares the bar's.
+    weather: checked('weather', (options) => forecast_view(forecast(options)), weather_options),
 });

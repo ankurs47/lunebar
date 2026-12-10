@@ -1,4 +1,4 @@
-// The weather example's dropdown (examples/weather.js) over the test server: the refresh button
+// w.weather's dropdown (builtins.md) over the test server: the refresh button
 // shows only while the last update failed, and a click fetches again. Needs a display, so it
 // skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
@@ -6,9 +6,12 @@ import { assert_eq, needs_display, run, test, until } from './harness.js';
 
 needs_display();
 
-const { read } = await import('lunebar');
-const wx = await import('../../examples/weather.js');
-const { opened, with_class } = await import('./tree.js');
+host.fake_location({ latitude: 52.52, longitude: 13.41, source: 'time_zone' });
+const bar = await import('lunebar');
+const { read } = bar;
+const wx = await import('lunebar:/lunebar/builtins/weather.js');
+const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
+host.service_configure('location', { linger: 0 });
 
 const base = host.http_server();
 const forecast_reply = /** @type {string} */ (await read('fixtures/weather/forecast_berlin.json'));
@@ -34,6 +37,22 @@ test('the refresh button: hidden while updates work, shown after a failure, and 
     await until(() => !button().visible);
     assert_eq(hits(), before + 1, 'the click fetched again');
     open.dispose();
+});
+
+test('w.weather on a bar: the temperature, a condition class, and hidden without a location', async () => {
+    host.http_route('/forecast', { body: forecast_reply });
+    const api = { forecast: `${base}/forecast` };
+    const pinned = on_bar(
+        bar.w.weather({ location: { latitude: 52.52, longitude: 13.41 }, units: 'metric', api }),
+    );
+    await until(() => texts(pinned()).includes('8°C'));
+    assert_eq(
+        [has(pinned(), 'weather'), has(pinned(), 'rain'), pinned().visible],
+        [true, true, true],
+    );
+    host.fake_location(null);
+    const automatic = on_bar(bar.w.weather({ name: 'nowhere', units: 'metric', api }));
+    await until(() => automatic().visible === false);
 });
 
 await run();
