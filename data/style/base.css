@@ -585,11 +585,6 @@ window.bar .calendar .month_bar button:hover,
   border-spacing: 4px;
 }
 
-.forecast > .row:first-child > .glyph {
-  margin-left: 6px;
-  font-size: 1.7em;
-}
-
 window.bar .forecast .refresh,
 .forecast .refresh {
   padding: 4px 8px;
@@ -1283,6 +1278,10 @@ window.bar .network.limited image {
 
 .header > image {
   -gtk-icon-size: 22px;
+}
+
+.header > .glyph {
+  font-size: 1.7em;
 }
 
 .header .pill {

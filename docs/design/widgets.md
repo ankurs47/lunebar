@@ -107,7 +107,7 @@ contract.
 
 | Part | Tree | Classes and behaviour |
 | --- | --- | --- |
-| `w.header(title, { subtitle, icon, pill, trailing })` | row: icon?, column(title, subtitle), pill?, trailing? | `.header`; `.title`, `.subtitle`, `.pill`; a signal `pill` also adds its value as a class |
+| `w.header(title, { subtitle, icon, glyph, pill, trailing })` | row: icon?, glyph?, column(title, subtitle), pill?, trailing? | `.header`; `.glyph`, `.title`, `.subtitle`, `.pill`; `glyph` is text (a Nerd Font glyph) for a header with no icon to show; a signal `pill` also adds its value as a class |
 | `w.section(title, children)` | column: caption, ...children | `.section`, `.caption`; hides while every child is hidden, as `w.group` |
 | `w.fact(caption, value)` | row: caption (hexpand), value | `.fact`, `.caption`, `.value`; the row hides while `value` does. In a grid, leave missing facts out of the list instead (below) |
 | `w.stat(caption, value, { subtitle, progress, max, marks, chart, chart_kind })` | column: row(caption, value), subtitle?, `w.progress(progress, { max, marks })`?, `w.graph(chart, { kind })`? | `.stat`, `.caption`, `.value`, `.subtitle`; the level bar and chart only when given |

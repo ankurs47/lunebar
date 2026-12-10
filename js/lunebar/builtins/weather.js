@@ -770,29 +770,20 @@ function header(wx, f) {
         const ago = format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get());
         return `Updated ${ago}${origin_note(f())}`;
     };
-    return w.row(
-        [
-            w.label(() => (ready() ? condition(f().now.code, wx.night.get()).glyph : ''), {
-                class: 'glyph',
-            }),
-            w.header(() => (ready() ? f().place : 'Weather'), {
-                subtitle: updated,
-                hexpand: true,
-                // Only while the last update failed: otherwise the next poll is soon enough.
-                trailing: w.button('\u{F0450}', {
-                    class: 'refresh',
-                    tooltip: 'Try again',
-                    visible: () => data.error.get() !== null,
-                    on_click: data.refresh,
-                }),
-            }),
-        ],
-        {
-            class: condition_classes(() =>
-                ready() ? { code: f().now.code, night: wx.night.get() } : null,
-            ),
-        },
-    );
+    return w.header(() => (ready() ? f().place : 'Weather'), {
+        glyph: () => (ready() ? condition(f().now.code, wx.night.get()).glyph : ''),
+        subtitle: updated,
+        // Only while the last update failed: otherwise the next poll is soon enough.
+        trailing: w.button('\u{F0450}', {
+            class: 'refresh',
+            tooltip: 'Try again',
+            visible: () => data.error.get() !== null,
+            on_click: data.refresh,
+        }),
+        class: condition_classes(() =>
+            ready() ? { code: f().now.code, night: wx.night.get() } : null,
+        ),
+    });
 }
 
 /**

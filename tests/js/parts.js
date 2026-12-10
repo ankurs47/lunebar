@@ -164,6 +164,16 @@ test('header: icon, title over subtitle, a pill with its value as a class, trail
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
 });
 
+test('header: a text glyph leads, hidden while empty', async () => {
+    const glyph = state('\u{E30D}');
+    const tree = mount(w.header('Berlin', { glyph }));
+    const g = find(tree(), 'glyph');
+    assert_eq([texts(tree()), g && g.visible], [['\u{E30D}', 'Berlin'], true]);
+    glyph.set('');
+    await settle();
+    assert_eq(texts(tree()), ['Berlin'], 'an empty glyph hides');
+});
+
 test('fact hides with its value; section hides while every child is hidden', async () => {
     const value = state(/** @type {string | null} */ ('40 °C'));
     const tree = mount(w.section('Sensors', [w.fact('CPU', value)]));

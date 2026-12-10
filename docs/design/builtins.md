@@ -188,8 +188,7 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   sunset); six hourly tiles across midnight with their chance of rain; three days, each with its
   condition and rain or snow total (`Light showers · 12 mm`), low, high and highest chance.
 - **Glyphs** are Nerd Font weather glyphs from one WMO code table in the file; Lunebar ships no
-  `icon.weather` (#195). The header's glyph sits beside `w.header`, whose `icon` takes no text
-  (#238).
+  `icon.weather` (#195); the header shows its glyph through `w.header`'s `glyph`.
 
 ## Audio, network, Bluetooth
 
