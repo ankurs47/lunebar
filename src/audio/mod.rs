@@ -15,6 +15,8 @@ pub struct Port {
     pub id: String,
     pub name: String,
     pub available: bool,
+    /// What it is (`headphones`, `speaker`, `hdmi`, ...), where the server knows.
+    pub kind: Option<String>,
 }
 
 /// Whether something is plugged into a device, as far as its ports tell. A device without ports
@@ -35,6 +37,8 @@ pub struct Device {
     /// The server's nickname for it (PipeWire's `node.nick`), else `name`.
     pub short_name: String,
     pub icon: Option<String>,
+    /// Its `device.form_factor`: `headphone`, `headset`, `speaker`, `tv`, ...
+    pub form_factor: Option<String>,
     pub volume: Option<f64>,
     pub muted: bool,
     pub ports: Vec<Port>,

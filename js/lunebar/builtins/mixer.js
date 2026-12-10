@@ -19,6 +19,8 @@ import { service_of } from './source.js';
  *
  * @typedef {{ id: Signal, name: Signal, available: Signal }} Port a device's port, as `w.each`
  *   hands it over
+ *
+ * @typedef {{ id: string, kind?: string | null }} PortValue a device's port, as its `ports` hold it
  */
 
 /**
@@ -148,17 +150,57 @@ export function max_of(audio) {
     return audio.max_volume ?? 100;
 }
 
+/** The embedded icon for each word a device's icon name, form factor or port type uses. */
+const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
+    headphones: 'headphones',
+    headphone: 'headphones',
+    headset: 'headset',
+    handsfree: 'headset',
+    'hands-free': 'headset',
+    speaker: 'speaker',
+    speakers: 'speaker',
+    hifi: 'speaker',
+    portable: 'speaker',
+    hdmi: 'tv',
+    tv: 'tv',
+    display: 'tv',
+    microphone: 'mic',
+    mic: 'mic',
+});
+
 /**
- * A sink or source to pick: a check while it's the default, and its name; its ports below when it
- * has several.
+ * The icon for what a device is (headphones, speaker, ...): from its icon name (such as
+ * `audio-headphones-bluetooth`), else its form factor, else its active port's type; nothing where
+ * none says, as a blank the width of an icon, so the names stay aligned.
+ *
+ * @param {AudioDevice} device
+ */
+function kind_icon(device) {
+    // A signal's value is untyped; `ports` holds the service's port objects.
+    const ports = /** @type {PortValue[]} */ (device.ports.get());
+    const active = ports.find((p) => p.id === device.port.get());
+    const words = [
+        ...String(device.icon?.get() ?? '').split('-'),
+        device.form_factor?.get(),
+        active?.kind,
+    ];
+    const name = words.map((word) => KIND_ICONS[String(word)]).find(Boolean);
+    return name ? icon[name] : null;
+}
+
+/**
+ * A sink or source to pick: a check while it's the default, what kind of device it is, and its
+ * name; its ports below when it has several.
  *
  * @param {AudioDevice} device
  */
 function device_row(device) {
     // Fills the row and ellipsizes, never widening the mixer (see w.level's names).
     const name = w.label(() => device.name.get(), { xalign: 0, max_chars: 1, hexpand: true });
+    const check = w.icon(() => (device.default.get() ? icon.check : null));
+    const kind = w.icon(() => kind_icon(device), { class: 'kind' });
     return w.column([
-        w.button(w.row([w.icon(() => (device.default.get() ? icon.check : null)), name]), {
+        w.button(w.row([check, kind, name]), {
             class: { device: true, current: device.default },
             on_click: () => device.make_default(),
         }),

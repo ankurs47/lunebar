@@ -61,10 +61,13 @@ import { wrap } from './service.js';
  * @property {Signal} [short_name] the server's nickname for it, else `name`; a custom `source`
  *   may leave it out
  * @property {Signal} icon an icon name, or `null`
+ * @property {Signal} [form_factor] `'headphone'`, `'headset'`, `'speaker'`, `'tv'`, ..., or
+ *   `null`; a custom `source` may leave it out
  * @property {Writable} volume percent; `null` without channels
  * @property {Writable} muted
  * @property {Signal} default
- * @property {Signal} ports `{ id, name, available }[]`
+ * @property {Signal} ports `{ id, name, available, kind }[]`; `kind` is the port's type
+ *   (`'headphones'`, `'speaker'`, `'hdmi'`, ...) or `null`
  * @property {Writable} port the active port's id, or `null`
  * @property {() => void} make_default
  *

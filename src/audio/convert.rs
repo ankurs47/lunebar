@@ -3,7 +3,7 @@
 use libpulse_binding::context::introspect::{
     SinkInfo, SinkInputInfo, SinkPortInfo, SourceInfo, SourceOutputInfo, SourcePortInfo,
 };
-use libpulse_binding::def::PortAvailable;
+use libpulse_binding::def::{DevicePortType, PortAvailable};
 use libpulse_binding::proplist::{Proplist, properties};
 use libpulse_binding::volume::{ChannelVolumes, Volume};
 
@@ -88,6 +88,7 @@ fn device(
         name,
         id,
         icon: props.get_str(properties::DEVICE_ICON_NAME),
+        form_factor: props.get_str(properties::DEVICE_FORM_FACTOR).filter(|f| !f.is_empty()),
         volume: percent(&volumes),
         muted,
         ports: Vec::new(),
@@ -123,11 +124,11 @@ fn app_id(props: &Proplist) -> Option<String> {
 }
 
 fn sink_port(p: &SinkPortInfo) -> Port {
-    port(&p.name, &p.description, p.available)
+    Port { kind: port_kind(p.r#type), ..port(&p.name, &p.description, p.available) }
 }
 
 fn source_port(p: &SourcePortInfo) -> Port {
-    port(&p.name, &p.description, p.available)
+    Port { kind: port_kind(p.r#type), ..port(&p.name, &p.description, p.available) }
 }
 
 fn port(
@@ -140,7 +141,39 @@ fn port(
         name: text(description).unwrap_or_else(|| id.clone()),
         id,
         available: available != PortAvailable::No,
+        kind: None,
     }
+}
+
+/// A port's type in snake_case; `None` where the server doesn't know.
+fn port_kind(kind: DevicePortType) -> Option<String> {
+    use DevicePortType as T;
+    let name = match kind {
+        T::Unknown => return None,
+        T::Aux => "aux",
+        T::Speaker => "speaker",
+        T::Headphones => "headphones",
+        T::Line => "line",
+        T::Mic => "mic",
+        T::Headset => "headset",
+        T::Handset => "handset",
+        T::Earpiece => "earpiece",
+        T::SPDIF => "spdif",
+        T::HDMI => "hdmi",
+        T::TV => "tv",
+        T::Radio => "radio",
+        T::Video => "video",
+        T::USB => "usb",
+        T::Bluetooth => "bluetooth",
+        T::Portable => "portable",
+        T::Handsfree => "handsfree",
+        T::Car => "car",
+        T::HiFi => "hifi",
+        T::Phone => "phone",
+        T::Network => "network",
+        T::Analog => "analog",
+    };
+    Some(name.to_owned())
 }
 
 fn text(s: &Option<std::borrow::Cow<str>>) -> Option<String> {
@@ -166,6 +199,13 @@ mod tests {
         assert_eq!(plugged([No, Yes, Unknown].into_iter()), Plugged::Yes);
         assert_eq!(plugged([No, Unknown].into_iter()), Plugged::Unknown);
         assert_eq!(plugged([No, No, No].into_iter()), Plugged::No);
+    }
+
+    #[test]
+    fn a_port_kind_is_its_type_and_unknown_is_none() {
+        assert_eq!(port_kind(DevicePortType::Headphones).as_deref(), Some("headphones"));
+        assert_eq!(port_kind(DevicePortType::HDMI).as_deref(), Some("hdmi"));
+        assert_eq!(port_kind(DevicePortType::Unknown), None);
     }
 
     #[test]

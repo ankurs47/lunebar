@@ -130,9 +130,11 @@ retries every 2 s.
 | `streams`, `recordings` | streams | Apps playing; apps recording (monitor recordings left out) |
 | `max_volume` | number | From options; writes clamp to it |
 
-Device: `id`, `name`, `short_name`, `icon`, `volume` (**w**, loudest channel; writes keep balance),
-`muted` (**w**), `default`, `ports` (`{ id, name, available }`), `port` (**w**). Methods:
-`make_default()` **s**.
+Device: `id`, `name`, `short_name`, `icon`, `form_factor` (`device.form_factor`: `headphone`,
+`headset`, `speaker`, `tv`, ...; or `null`), `volume` (**w**, loudest channel; writes keep
+balance), `muted` (**w**), `default`, `ports` (`{ id, name, available, kind }`, `kind` the port
+type in snake_case, `headphones`, `speaker`, `hdmi`, ..., or `null`; libpulse ≥ 14), `port`
+(**w**). Methods: `make_default()` **s**.
 Stream: `id`, `app`, `app_id`, `title`, `volume` (**w**), `muted` (**w**), `device`. Methods:
 `move_to(device_id)` **s**.
 

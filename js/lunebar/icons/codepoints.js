@@ -82,6 +82,7 @@ export const CODEPOINTS = Object.freeze({
     stay_awake_on: 0xf0208,
     swap: 0xf04e1,
     temperature: 0xf050f,
+    tv: 0xf0502,
     volume_high: 0xf057e,
     volume_low: 0xf057f,
     volume_medium: 0xf0580,

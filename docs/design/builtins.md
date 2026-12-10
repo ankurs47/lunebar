@@ -158,8 +158,14 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Actions:** click opens the mixer; middle click mutes the part clicked; scroll changes it.
 - **`mixer`:** an output row (mute chip, name over slider, percent, chevron unfolding "Play on"
   with sinks and ports); the input row and its sources; "Applications", a row per stream.
-  Sliders reach `max_volume`.
-- **Icons:** `bar.icon.volume(level, muted)`; `mic`, `mic_muted`.
+  Sliders reach `max_volume`. Each device row shows the check (default), then its kind (`.kind`),
+  then its name.
+- **Kind:** from the device's `icon` (`audio-headphones-bluetooth`), else its `form_factor`, else
+  the active port's `kind`; `hdmi`, `tv` and displays show `tv`; unknown shows a blank. The bar's
+  icon and the output row's chip stay the level icon: the kind goes only in the device rows
+  (#149, decided against replacing the level).
+- **Icons:** `bar.icon.volume(level, muted)`; `mic`, `mic_muted`; kinds `headphones`, `headset`,
+  `speaker`, `tv`, `mic`.
 
 ### `w.network`
 

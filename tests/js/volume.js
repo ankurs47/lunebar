@@ -144,6 +144,46 @@ test('a custom source without short names shows the device name', () => {
     assert_eq(texts(row).includes('Custom out'), true);
 });
 
+/**
+ * The `bar.icon` names of the embedded icons shown under `t`, in order.
+ *
+ * @param {import('./tree.js').Tree} t
+ * @returns {string[]}
+ */
+const icons = (t) => {
+    if (!t.visible) return [];
+    const shown = t.type === 'GtkImage' && t.id !== null ? host.icon_shown(t.id)?.value : null;
+    const own = shown?.match(/^lunebar-(.+)-symbolic$/)?.[1];
+    return [...(own ? [own] : []), ...t.children.flatMap(icons)];
+};
+
+test('each device in the mixer shows its kind: icon name, form factor, then port type', async () => {
+    send({
+        sinks: [
+            dev('bt', 40, { icon: 'audio-headphones-bluetooth' }),
+            dev('hdmi', 40, { icon: 'audio-card-analog-pci', form_factor: 'tv' }),
+            dev('laptop', 40, {
+                ports: [PORTS[0], { ...PORTS[1], kind: 'headphones' }],
+                port: 'headphones',
+            }),
+            dev('usb', 40, { icon: 'audio-card-analog-usb' }),
+        ],
+        default_sink: 'bt',
+    });
+    await settle();
+    const view = mixer_tree();
+    const rows = with_class(view(), 'device').map(icons);
+    // The check marks the default; the kind follows; an unknown one shows nothing.
+    assert_eq(rows.slice(0, 4), [['check', 'headphones'], ['tv'], ['headphones'], []]);
+});
+
+test("the bar's and the output row's icon stay the level", async () => {
+    send({ sinks: [dev('speakers', 40, { icon: 'audio-headphones' })] });
+    await settle();
+    assert_eq(icons(on_bar(w.volume({ name: 'f' }))()), ['volume_medium']);
+    assert_eq(icons(with_class(mixer_tree()(), 'mute')[0]), ['volume_medium']);
+});
+
 test('freeing the volume and the mixer frees what they made', async () => {
     send();
     await settle();
