@@ -8,7 +8,7 @@ import { exec, format, icon, poll, state, w } from '../index.js';
 
 /**
  * @typedef {object} CalendarOptions
- * @property {boolean} [week_numbers] a column of ISO week numbers; `false`
+ * @property {boolean} [week_numbers] a column of ISO week numbers; `true`
  * @property {boolean} [seconds] the time to the second; `true`
  * @property {number} [first_weekday] 1 Monday ... 7 Sunday; the locale's
  * @property {string} [timezone] an IANA name; local time
@@ -56,28 +56,54 @@ export function calendar_option(v) {
  * @param {CalendarOptions} [options]
  */
 export function calendar(options = {}) {
-    const { week_numbers = false, seconds = true, first_weekday, timezone } = options;
+    const { week_numbers = true, seconds = true, first_weekday, timezone } = options;
     const now = poll(seconds ? 1 : 60, () => Date.now(), { align: true, init: Date.now() });
     const at = (/** @type {string} */ f) => () => format.time(now.get(), f, { timezone });
     const today = () => day_of(format.time(now.get(), '%Y-%m-%d', { timezone }));
-    const shown = state(month_of(today()));
+    const current = () => month_of(today());
+    const shown = state(current());
     const weekday = first_weekday === undefined ? locale_weekday() : () => first_weekday;
     const cells = () => month_cells(shown.get(), today(), weekday(), week_numbers);
     return w.column(
         [
-            w.label(at('%A %d %B %Y'), { class: 'date' }),
-            w.row([w.label(at(seconds ? '%H:%M:%S' : '%H:%M')), w.label(at('Week %V'))], {
-                class: 'now',
+            w.header(at('%A'), {
+                icon: icon.calendar,
+                subtitle: at('%-d %B %Y'),
+                pill: at('Week %V'),
             }),
-            month_bar(shown, () => month_of(today())),
-            month_grid(shown, cells, week_numbers),
+            w.section('Now', [time_row(at, seconds)]),
+            w.column([month_bar(shown, current), month_grid(shown, cells, week_numbers)], {
+                class: 'month_tile',
+            }),
         ],
         { class: 'calendar' },
     );
 }
 
 /**
- * The shown month's name between its arrows, and "Today".
+ * The time large, its seconds smaller beside it, and the day of the year.
+ *
+ * @param {(format: string) => () => string} at
+ * @param {boolean} seconds
+ */
+function time_row(at, seconds) {
+    return w.row(
+        [
+            w.label(at('%H:%M'), { class: 'time' }),
+            seconds && w.label(at(':%S'), { class: 'seconds', valign: 'end' }),
+            w.label(at('Day %-j'), {
+                class: 'day_of_year',
+                hexpand: true,
+                xalign: 1,
+                valign: 'end',
+            }),
+        ],
+        { class: 'now' },
+    );
+}
+
+/**
+ * The shown month's name between its arrows, and "Today" while another month shows.
  *
  * @param {import('../signal.js').State<number>} shown
  * @param {() => number} current today's month
@@ -86,13 +112,25 @@ function month_bar(shown, current) {
     const step = (/** @type {number} */ by) => () => shown.update((m) => m + by);
     return w.row(
         [
-            w.button(w.icon(icon.chevron_left), { class: 'previous', on_click: step(-1) }),
+            w.button(w.icon(icon.chevron_left), {
+                class: 'previous',
+                tooltip: 'Previous month',
+                on_click: step(-1),
+            }),
             w.label(() => format.time(date_text(first_day(shown.get())), '%B %Y'), {
                 class: 'month',
                 hexpand: true,
             }),
-            w.button('Today', { class: 'go_today', on_click: () => shown.set(current()) }),
-            w.button(w.icon(icon.chevron_right), { class: 'next', on_click: step(1) }),
+            w.button('Today', {
+                class: 'go_today',
+                visible: () => shown.get() !== current(),
+                on_click: () => shown.set(current()),
+            }),
+            w.button(w.icon(icon.chevron_right), {
+                class: 'next',
+                tooltip: 'Next month',
+                on_click: step(1),
+            }),
         ],
         { class: 'month_bar' },
     );
@@ -140,7 +178,8 @@ export function month_cells(month, today, first_weekday, week_numbers) {
     const plain = { today: false, other: false, weekend: false };
     if (week_numbers) cells.push({ kind: 'corner', text: '', ...plain });
     for (let i = 0; i < 7; i++) {
-        const text = format.time(date_text(start + i), '%a');
+        // Two letters, as a month view shows them: 'Mo', 'Tu'.
+        const text = [...format.time(date_text(start + i), '%a')].slice(0, 2).join('');
         cells.push({ kind: 'weekday', text, ...plain, weekend: weekday_of(start + i) > 5 });
     }
     for (let row = start; row < start + WEEKS * 7; row += 7) {

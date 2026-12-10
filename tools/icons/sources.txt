@@ -37,6 +37,7 @@ bring_here mdi:application-import
 brightness_high mdi:brightness-7
 brightness_low mdi:brightness-5
 brightness_medium mdi:brightness-6
+calendar mdi:calendar
 check mdi:check
 chevron_down mdi:chevron-down
 chevron_left mdi:chevron-left

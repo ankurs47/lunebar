@@ -86,9 +86,15 @@ test('freeing a clock frees its tick', async () => {
 });
 
 test('the calendar: today over the month; the arrows and Today move it, rebuilding no cell', async () => {
-    const options = { timezone: 'UTC', first_weekday: 1, week_numbers: true };
+    const options = { timezone: 'UTC', first_weekday: 1 };
     const view = opened(() => dropdowns.calendar(options)).tree;
     const month = () => with_class(view(), 'month')[0].text;
+    const today_shown = () => with_class(view(), 'go_today')[0].visible;
+    assert_eq(
+        texts(with_class(view(), 'header')[0]).at(-1),
+        `Week ${host.format_time('%V', host.real_us(), 'UTC')}`,
+    );
+    assert_eq(today_shown(), false, 'no Today on this month');
     const days = () => with_class(view(), 'day');
     const todays = () => days().filter((d) => has(d, 'today'));
     const this_month = month();
@@ -100,7 +106,7 @@ test('the calendar: today over the month; the arrows and Today move it, rebuildi
         host.emit(Number(with_class(view(), c)[0].id), 'clicked', null);
     click('next');
     await settle();
-    assert_eq([month() !== this_month, todays().length], [true, 0]);
+    assert_eq([month() !== this_month, todays().length, today_shown()], [true, 0, true]);
     assert_eq(
         days().map((d) => d.id),
         ids,

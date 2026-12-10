@@ -11,6 +11,9 @@ const { calendar_option, day_of, first_weekday_of, iso_week, month_cells } = awa
 const DECEMBER_2026 = 2026 * 12 + 11;
 const TODAY = day_of('2026-12-10');
 
+/** A weekday's short name cut to two letters, as the headings show it. @param {string} date */
+const two_letters = (date) => [...format.time(date, '%a')].slice(0, 2).join('');
+
 /** @param {import('lunebar:/lunebar/builtins/calendar.js').Cell[]} cells */
 const days = (cells) => cells.filter((c) => c.kind === 'day');
 
@@ -22,7 +25,7 @@ test('a month from Monday: six weeks from the Monday on or before the 1st', () =
         cells.map((_, i) => i),
     );
     const headings = cells.slice(0, 7);
-    assert_eq(headings[0].text, format.time('2026-11-30', '%a'), 'Monday first');
+    assert_eq(headings[0].text, two_letters('2026-11-30'), 'Monday first');
     assert_eq(
         headings.map((c) => c.weekend),
         [false, false, false, false, false, true, true],
@@ -42,7 +45,7 @@ test('a month from Monday: six weeks from the Monday on or before the 1st', () =
 
 test('a month from Sunday starts on the Sunday before', () => {
     const cells = month_cells(DECEMBER_2026, TODAY, 7, false);
-    assert_eq(cells[0].text, format.time('2026-11-29', '%a'));
+    assert_eq(cells[0].text, two_letters('2026-11-29'));
     assert_eq([cells[0].weekend, cells[6].weekend], [true, true]);
     assert_eq(days(cells)[0].text, '29');
 });

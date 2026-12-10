@@ -35,6 +35,7 @@ export const CODEPOINTS = Object.freeze({
     brightness_high: 0xf00e0,
     brightness_low: 0xf00de,
     brightness_medium: 0xf00df,
+    calendar: 0xf00ed,
     check: 0xf012c,
     chevron_down: 0xf0140,
     chevron_left: 0xf0141,
