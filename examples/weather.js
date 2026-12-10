@@ -2,7 +2,7 @@
 // written in the public API only. The bar shows the condition's glyph and the temperature; the
 // dropdown the place, now, its details, the next six hours and three days. Without a `location`
 // it follows `svc.location`, naming a GeoClue fix through OpenStreetMap's Nominatim (once per
-// move) and a time-zone guess by the zone's city. Styles: examples/weather.css.
+// move) and a time-zone guess by the zone's city. Styled in base.css.
 //
 //     import { weather } from './weather.js';
 //     right: [weather({ location: 'Berlin' })]
@@ -878,7 +878,11 @@ function day_row(d, scale) {
             class: { glyph: true, ...condition_classes(which) },
         }),
         w.label(() => `${d.low.get()}°`, { class: 'low', xalign: 1 }),
-        w.overlay([bar(d.high, 'span'), bar(d.low, 'below')], { class: 'range', hexpand: true }),
+        w.overlay([bar(d.high, 'span'), bar(d.low, 'below')], {
+            class: 'range',
+            hexpand: true,
+            valign: 'center',
+        }),
         w.label(() => `${d.high.get()}°`, { class: 'high', xalign: 0 }),
         w.label(() => `\u{F0597} ${d.rain.get()}%`, {
             class: { chance: true, likely: () => d.rain.get() > 0 },

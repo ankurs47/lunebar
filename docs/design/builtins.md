@@ -8,8 +8,8 @@ primitives in [widgets.md](widgets.md).
 
 - Twenty-one built-ins (below). Power and screenshot menus, Niri column dots and the overview
   button are examples; weather, GitHub, Home Assistant and the like are dogfood custom widgets (#53)
-  in `examples/`, each a module a config imports with its CSS beside it, type-checked and tested
-  (`tests/js/`) like the API.
+  in `examples/`, each a module a config imports, styled in `base.css` like the built-ins, and
+  type-checked and tested (`tests/js/`) like the API.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks

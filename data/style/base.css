@@ -535,6 +535,216 @@ window.bar .calendar .month_bar button:hover,
   font-weight: 700;
 }
 
+/* The weather example (examples/weather.js): the condition's glyph tinted by its class (sun warm,
+   wet and night cool, storms red, cloud and fog dim), the temperature in tabular figures. The
+   dropdown (.forecast): a header, a "Now" tile, four detail tiles, six hour tiles, and the days
+   with their ranges on one scale. */
+
+.weather .glyph {
+  color: var(--text-dim);
+}
+
+.weather.clear .glyph,
+.forecast .clear > .glyph,
+.forecast .glyph.clear {
+  color: var(--warning);
+}
+
+.weather.clear.night .glyph,
+.forecast .clear.night > .glyph,
+.forecast .glyph.clear.night,
+.weather.rain .glyph,
+.forecast .rain > .glyph,
+.forecast .glyph.rain,
+.weather.snow .glyph,
+.forecast .snow > .glyph,
+.forecast .glyph.snow {
+  color: var(--info);
+}
+
+.weather.storm .glyph,
+.forecast .storm > .glyph,
+.forecast .glyph.storm {
+  color: var(--danger);
+}
+
+.weather .temp {
+  font-variant-numeric: tabular-nums;
+}
+
+.weather.failed .glyph {
+  color: var(--warning);
+}
+
+.forecast {
+  min-width: 400px;
+  border-spacing: 8px;
+}
+
+.forecast > .row:first-child > .glyph {
+  margin-left: 6px;
+  font-size: 1.7em;
+}
+
+window.bar .forecast .refresh,
+.forecast .refresh {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+}
+
+window.bar .forecast .refresh:hover,
+.forecast .refresh:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.forecast .now {
+  border-spacing: 12px;
+  margin: 2px 4px 4px;
+}
+
+.forecast .now > .glyph,
+.forecast .now > .temp {
+  font-size: 2.6em;
+}
+
+.forecast .now > .temp {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast .now > .column {
+  border-spacing: 2px;
+}
+
+.forecast .now .description {
+  font-weight: 700;
+}
+
+.forecast .now .feels_like {
+  color: var(--text-dim);
+}
+
+.forecast .now .range {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Detail and hour tiles: one block each, in the section's tint. */
+.forecast .details,
+.forecast .hours {
+  border-spacing: 6px;
+}
+
+.forecast .detail,
+.forecast .hour_tile {
+  border-spacing: 3px;
+  padding: 10px 4px 8px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.forecast .hour_tile {
+  background: alpha(var(--surface-sunken), 0.7);
+}
+
+.forecast .detail > .glyph {
+  font-size: 1.2em;
+}
+
+.forecast .detail > .caption {
+  color: var(--text-muted);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.forecast .detail > .value,
+.forecast .hour_tile > .temp {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast .humidity > .glyph,
+.forecast .chance.likely,
+.forecast .days > .low {
+  color: var(--info);
+}
+
+.forecast .uv > .glyph,
+.forecast .sun > .glyph,
+.forecast .days > .high {
+  color: var(--warning);
+}
+
+.forecast .hour_tile > .hour,
+.forecast .chance {
+  color: var(--text-muted);
+  font-size: smaller;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast .hour_tile > .glyph,
+.forecast .days > .glyph {
+  font-size: 1.3em;
+}
+
+.forecast .days {
+  border-spacing: 12px 8px;
+  margin: 2px 2px 0;
+}
+
+.forecast .days > .day {
+  min-width: 80px;
+  font-weight: 700;
+}
+
+.forecast .days > .low,
+.forecast .days > .high {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A day's range: two level bars overlaid. The lower one, filled to the low in the track's colour,
+   leaves the span from low to high showing on the one beneath, on a scale all days share. */
+.forecast .range {
+  min-width: 120px;
+}
+
+.forecast .range levelbar trough,
+.forecast .range levelbar block {
+  min-height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+.forecast .range levelbar.span block.empty {
+  background: none;
+}
+
+.forecast .range levelbar.span block.filled {
+  background-image: linear-gradient(to right, var(--info), var(--warning));
+}
+
+.forecast .range levelbar.below trough,
+.forecast .range levelbar.below block.empty {
+  background: none;
+}
+
+.forecast .range levelbar.below block.filled {
+  background: var(--surface-sunken);
+}
+
+.forecast .attribution {
+  margin: 0 6px;
+  color: var(--text-muted);
+  font-size: 0.75em;
+}
+
 /* The mixer */
 
 /* One row for the output: a chip tinted in its colour (--level), the name over the slider, the
