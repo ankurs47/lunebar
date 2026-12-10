@@ -130,26 +130,31 @@ impl Locator {
                 l.fixed(fix);
             }
         };
+        // Each step checks the start is still current: a client for an older one is dropped,
+        // unstarted or stopped, and never kept.
         glib::spawn_future_local(async move {
-            let started = match connect(bus).await {
-                Ok(c) => geoclue::start(&c, on_fix).await,
+            let client = match connect(bus).await {
+                Ok(c) => geoclue::client(&c, on_fix).await,
                 Err(e) => Err(e),
             };
-            // A session for an older start is dropped here, which stops it.
+            let Some(session) = Self::current(&weak, generation)
+                .and_then(|l| client.map_err(|e| l.geoclue_failed(&e)).ok())
+            else {
+                return;
+            };
+            let started = session.start().await;
             if let Some(l) = Self::current(&weak, generation) {
-                l.geoclue_started(started);
+                match started {
+                    Ok(()) => drop(l.session.replace(Some(session))),
+                    Err(e) => l.geoclue_failed(&e),
+                }
             }
         });
     }
 
-    fn geoclue_started(&self, started: Result<geoclue::Session, String>) {
-        match started {
-            Ok(session) => drop(self.session.replace(Some(session))),
-            Err(e) => {
-                log::info!(target: "location", "GeoClue: {e}; using the time zone");
-                self.give_up();
-            }
-        }
+    fn geoclue_failed(&self, e: &str) {
+        log::info!(target: "location", "GeoClue: {e}; using the time zone");
+        self.give_up();
     }
 
     fn fixed(&self, fix: Fix) {

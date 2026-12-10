@@ -46,6 +46,7 @@ struct State {
     location: Cell<(f64, f64, f64)>,
     desktop_id: RefCell<String>,
     accuracy_level: Cell<u32>,
+    starts: Cell<u32>,
     stops: Cell<u32>,
     held: RefCell<Vec<gio::DBusMethodInvocation>>,
 }
@@ -91,6 +92,10 @@ impl FakeGeoClue {
 
     pub fn accuracy_level(&self) -> u32 {
         self.state.accuracy_level.get()
+    }
+
+    pub fn starts(&self) -> u32 {
+        self.state.starts.get()
     }
 
     pub fn stops(&self) -> u32 {
@@ -158,6 +163,9 @@ fn client_call(
     method: &str,
     invocation: gio::DBusMethodInvocation,
 ) {
+    if method == "Start" {
+        state.starts.set(state.starts.get() + 1);
+    }
     match (method, answer) {
         ("Stop", _) => {
             state.stops.set(state.stops.get() + 1);

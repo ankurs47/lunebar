@@ -120,13 +120,14 @@ fn a_new_time_zone_moves_the_fallback_and_one_without_a_city_is_no_location() {
 }
 
 #[test]
-fn a_start_that_finishes_after_stopping_is_stopped_and_the_locator_is_freed() {
+fn stopping_while_starting_never_starts_the_client_and_the_locator_is_freed() {
     on_main_context(|| {
         let Some(s) = setup(Some(Answer::Fix(1.0, 2.0, 10.0)), LONG) else { return };
         s.locator.follow(true);
         s.locator.follow(false);
         let geoclue = s.geoclue.as_ref().expect("a fake GeoClue");
-        assert!(run_until(|| geoclue.stops() == 1), "the late client was stopped");
+        assert!(run_until(|| geoclue.stops() == 1), "the client was released");
+        assert_eq!(geoclue.starts(), 0, "not started after the feed stopped");
         assert_eq!(s.notified.get(), 0, "nothing from the old start");
         let weak = Rc::downgrade(&s.locator);
         let Setup { locator, .. } = s;

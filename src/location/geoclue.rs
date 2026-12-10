@@ -20,16 +20,16 @@ const LOCATION: &str = "org.freedesktop.GeoClue2.Location";
 /// `GCLUE_ACCURACY_LEVEL_CITY`.
 const CITY: u32 = 4;
 
-/// A started client, stopped when dropped; its fixes go to the callback `start` was given.
+/// A client, stopped when dropped; once started, its fixes go to the callback `client` was given.
 pub struct Session {
     connection: gio::DBusConnection,
     path: String,
     _updates: gio::SignalSubscription,
 }
 
-/// Starts a client on `connection`; `on_fix` gets each location from then on. The error is
-/// GeoClue's (refused, not installed) or the bus's.
-pub async fn start(
+/// A client on `connection`, not yet started; `on_fix` gets each location once it is. The error
+/// is GeoClue's (not installed) or the bus's.
+pub async fn client(
     connection: &gio::DBusConnection,
     on_fix: impl Fn(Fix) + 'static,
 ) -> Result<Session, String> {
@@ -40,13 +40,18 @@ pub async fn start(
     let path = path.as_str().to_owned();
     set(connection, &path, "DesktopId", "lunebar".to_variant()).await?;
     set(connection, &path, "RequestedAccuracyLevel", CITY.to_variant()).await?;
-    let session = Session {
+    Ok(Session {
         _updates: follow(connection, &path, on_fix),
         connection: connection.clone(),
         path,
-    };
-    call(connection, &session.path, CLIENT, "Start", None).await?;
-    Ok(session)
+    })
+}
+
+impl Session {
+    /// Starts locating; the error is GeoClue's (refused) or the bus's.
+    pub async fn start(&self) -> Result<(), String> {
+        call(&self.connection, &self.path, CLIENT, "Start", None).await.map(drop)
+    }
 }
 
 impl Drop for Session {
