@@ -535,6 +535,202 @@ window.bar .calendar .month_bar button:hover,
   font-weight: 700;
 }
 
+/* The weather example (examples/weather.js): the condition's glyph tinted by its class (sun warm,
+   wet and night cool, storms red, cloud and fog dim), the temperature in tabular figures. The
+   dropdown (.forecast): a header, a "Now" tile, four detail tiles, six hour tiles, and the days
+   with their ranges on one scale. */
+
+.weather .glyph {
+  color: var(--text-dim);
+}
+
+.weather.clear .glyph,
+.forecast .clear > .glyph,
+.forecast .glyph.clear {
+  color: var(--warning);
+}
+
+.weather.clear.night .glyph,
+.forecast .clear.night > .glyph,
+.forecast .glyph.clear.night,
+.weather.rain .glyph,
+.forecast .rain > .glyph,
+.forecast .glyph.rain,
+.weather.snow .glyph,
+.forecast .snow > .glyph,
+.forecast .glyph.snow {
+  color: var(--info);
+}
+
+.weather.storm .glyph,
+.forecast .storm > .glyph,
+.forecast .glyph.storm {
+  color: var(--danger);
+}
+
+.weather .temp {
+  font-variant-numeric: tabular-nums;
+}
+
+.weather.failed .glyph {
+  color: var(--warning);
+}
+
+.forecast {
+  min-width: 380px;
+  border-spacing: 6px;
+}
+
+.forecast .section {
+  padding: 8px;
+  border-spacing: 4px;
+}
+
+.forecast > .row:first-child > .glyph {
+  margin-left: 6px;
+  font-size: 1.7em;
+}
+
+window.bar .forecast .refresh,
+.forecast .refresh {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+}
+
+window.bar .forecast .refresh:hover,
+.forecast .refresh:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.forecast .now {
+  border-spacing: 12px;
+  padding: 6px 12px;
+}
+
+.forecast .now > .glyph,
+.forecast .now > .temp {
+  font-size: 2.2em;
+}
+
+.forecast .now > .temp {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast .now > .column {
+  border-spacing: 1px;
+}
+
+.forecast .now .description {
+  font-weight: 700;
+}
+
+.forecast .now .feels_like {
+  color: var(--text-dim);
+}
+
+/* When rain starts or stops: blue while any is due, dim once it's dry for the next hours. */
+.forecast .outlook {
+  color: var(--info);
+  font-weight: 700;
+}
+
+.forecast .outlook.dry {
+  color: var(--text-dim);
+  font-weight: normal;
+}
+
+/* Detail and hour tiles: one block each, in the section's tint. */
+.forecast .details,
+.forecast .hours {
+  border-spacing: 6px;
+}
+
+.forecast .detail,
+.forecast .hour_tile {
+  border-spacing: 1px;
+  padding: 6px 4px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.forecast .hour_tile {
+  background: alpha(var(--surface-sunken), 0.7);
+}
+
+.forecast .detail > .glyph {
+  font-size: 1.2em;
+}
+
+.forecast .detail > .caption {
+  color: var(--text-muted);
+  font-size: 0.65em;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.forecast .detail > .value,
+.forecast .hour_tile > .temp {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast .humidity > .glyph,
+.forecast .chance.likely,
+.forecast .days > .low {
+  color: var(--info);
+}
+
+.forecast .uv > .glyph,
+.forecast .sun > .glyph,
+.forecast .days > .high {
+  color: var(--warning);
+}
+
+.forecast .hour_tile > .hour,
+.forecast .chance {
+  color: var(--text-muted);
+  font-size: smaller;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast .hour_tile > .glyph,
+.forecast .days > .glyph {
+  font-size: 1.2em;
+}
+
+.forecast .days {
+  border-spacing: 10px 4px;
+  margin: 0 2px;
+}
+
+.forecast .days > .day {
+  min-width: 72px;
+  font-weight: 700;
+}
+
+.forecast .days > .low,
+.forecast .days > .high {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The day's condition and total, the column that takes the room. */
+.forecast .days > .summary {
+  min-width: 130px;
+  color: var(--text-dim);
+  font-size: smaller;
+}
+
+.forecast .attribution {
+  margin: 0 6px;
+  color: var(--text-muted);
+  font-size: 0.75em;
+}
+
 /* The mixer */
 
 /* One row for the output: a chip tinted in its colour (--level), the name over the slider, the

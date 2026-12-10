@@ -15,6 +15,6 @@
       "lunebar:/*": ["./js/*"]
     }
   },
-  "include": ["js/**/*.js", "tests/js/**/*.js", "types/globals.d.ts"],
+  "include": ["js/**/*.js", "examples/**/*.js", "tests/js/**/*.js", "types/globals.d.ts"],
   "exclude": ["js/lunebar/vendor"]
 }

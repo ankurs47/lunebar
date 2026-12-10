@@ -1,5 +1,5 @@
 // A GeoClue client (services.md, `svc.location`): asks the manager for a client, names itself
-// `lunebar` at city accuracy, starts it, and reads each location `LocationUpdated` points at.
+// `lunebar` at city accuracy with a 1 km distance threshold, starts it, and reads each location `LocationUpdated` points at.
 // Calls may start GeoClue by D-Bus activation, the one service that may be started.
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -19,6 +19,8 @@ const CLIENT: &str = "org.freedesktop.GeoClue2.Client";
 const LOCATION: &str = "org.freedesktop.GeoClue2.Location";
 /// `GCLUE_ACCURACY_LEVEL_CITY`.
 const CITY: u32 = 4;
+/// Metres a fix must move before GeoClue reports it, so Wi-Fi drift doesn't refetch a forecast.
+const DISTANCE_THRESHOLD: u32 = 1000;
 
 /// A client, stopped when dropped; once started, its fixes go to the callback `client` was given.
 pub struct Session {
@@ -40,6 +42,7 @@ pub async fn client(
     let path = path.as_str().to_owned();
     set(connection, &path, "DesktopId", "lunebar".to_variant()).await?;
     set(connection, &path, "RequestedAccuracyLevel", CITY.to_variant()).await?;
+    set(connection, &path, "DistanceThreshold", DISTANCE_THRESHOLD.to_variant()).await?;
     Ok(Session {
         _updates: follow(connection, &path, on_fix),
         connection: connection.clone(),

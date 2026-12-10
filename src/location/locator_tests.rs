@@ -65,6 +65,7 @@ fn a_geoclue_fix_is_published_and_followed_and_stopping_stops_the_client() {
         assert_eq!((fix.latitude, fix.longitude, fix.accuracy), (48.1, 11.6, Some(3000.0)));
         assert_eq!(fix.origin, Origin::GeoClue);
         assert_eq!((geoclue.desktop_id().as_str(), geoclue.accuracy_level()), ("lunebar", 4));
+        assert_eq!(geoclue.distance_threshold(), 1000, "small drifts aren't moves");
         geoclue.move_to(35.0, 139.0, 500.0);
         assert!(run_until(|| latitude(&s) == Some(35.0)), "the move was followed");
         s.locator.follow(false);
