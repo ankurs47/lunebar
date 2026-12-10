@@ -22,10 +22,13 @@ import { call_site, error_at, report_at } from './site.js';
  * @property {Record<string, Check>} options the widget's own options
  * @property {(string | number)[]} [fixed] the options, by name, and content, by index, read as
  *   they are rather than as a signal or function: a callback, a child, a writable signal
- * @property {(content: any[], options: Record<string, any>, context: Context,
+ * @property {(content: any[], options: Record<string, any>) => unknown} [setup] called once per
+ *   call, under the caller's owner, after the checks: what every mount of it shares (a poll)
+ * @property {(content: any[], options: Record<string, any>, context: Context, shared: any,
  *   mount: import('./mount.js').Mount) => Child | null} render called once per mount, under its
- *   owner; returns the widget's one root, or null to build nothing (a capability it needs is
- *   missing). The mount is for Lunebar's own widgets: `w.actions` closes its dropdown.
+ *   owner, with what `setup` returned; returns the widget's one root, or null to build nothing
+ *   (a capability it needs is missing). The mount is for Lunebar's own widgets: `w.actions`
+ *   closes its dropdown.
  *
  * @typedef {object} Internal what only Lunebar's own widgets give
  * @property {(content: unknown[], options: Record<string, unknown>) => string | null} [check]
@@ -34,6 +37,9 @@ import { call_site, error_at, report_at } from './site.js';
 
 /** What each blueprint's content arguments are. */
 const contents = /** @type {WeakMap<Blueprint, unknown[]>} */ (new WeakMap());
+
+/** What each blueprint's `setup` returned. */
+const shared_of = /** @type {WeakMap<Blueprint, unknown>} */ (new WeakMap());
 
 const COMMON_KEYS = Object.keys(COMMON_PROPS);
 
@@ -50,6 +56,7 @@ const SPEC = {
         (v) => (typeof v === 'string' || typeof v === 'number' ? null : 'a name'),
         'a list of option names and content indexes',
     ),
+    setup: callback,
     render: callback,
 };
 
@@ -62,7 +69,7 @@ const SPEC = {
  * @returns {(...args: unknown[]) => Blueprint}
  */
 export function define_widget(type, spec, { check } = {}) {
-    const { content = [], options, fixed: kept = [], render } = checked(type, spec);
+    const { content = [], options, fixed: kept = [], setup, render } = checked(type, spec);
     const own = Object.keys(options);
     const content_checks = content.map((check, i) => as_prop(check, kept.includes(i)));
     /** @type {import('./blueprint.js').Primitive} */
@@ -76,11 +83,15 @@ export function define_widget(type, spec, { check } = {}) {
             const given = contents.get(bp) ?? [];
             const opts = pick(bp.props, own);
             watch_values(bp, given, content_checks, own, mount);
-            const root = render(given, opts, mount.context, mount);
+            const root = render(given, opts, mount.context, shared_of.get(bp), mount);
             if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };
-    return (...args) => blueprint(primitive, content_checks, args, check);
+    return (...args) => {
+        const bp = blueprint(primitive, content_checks, args, check);
+        if (setup) shared_of.set(bp, setup(contents.get(bp) ?? [], pick(bp.props, own)));
+        return bp;
+    };
 }
 
 /**
@@ -240,6 +251,7 @@ function rooted(type, root, bp, own) {
     const merged = new Blueprint(base.primitive, props, base.children, base.site);
     const content = contents.get(base);
     if (content) contents.set(merged, content);
+    if (shared_of.has(base)) shared_of.set(merged, shared_of.get(base));
     return merged;
 }
 

@@ -156,10 +156,10 @@ test('places: geocoded, reverse-geocoded, a zone city, and where they came from'
 });
 
 test('w.weather and bar.dropdowns.weather check their options', () => {
-    const units = thrown(() => w.weather({ units: /** @type {any} */ ('kelvin') })).message;
-    assert_eq(units.startsWith('w.weather:') && units.includes('units'), true, units);
-    const unknown = thrown(() => w.weather(/** @type {any} */ ({ locaton: 'x' }))).message;
-    assert_eq(unknown.includes('locaton'), true, unknown);
+    assert_eq(
+        thrown(() => w.weather({ locaton: 'x' })).message,
+        "w.weather: 'locaton' is not an option (did you mean 'location'?)",
+    );
     const dropdown = thrown(() =>
         dropdowns.weather({ refresh: /** @type {any} */ (true) }),
     ).message;

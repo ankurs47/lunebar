@@ -33,6 +33,20 @@ test('reactive content and options pass at the call; common props are taken', ()
     );
 });
 
+test('setup runs once per call, after the checks, with the content and own options', () => {
+    /** @type {unknown[][]} */
+    const calls = [];
+    const shared = w.define('shared', {
+        content: [check.string],
+        options: { every: check.number },
+        setup: (content, options) => calls.push([content, options]),
+        render: () => '',
+    });
+    shared('a', { every: 5, class: 'x' });
+    thrown(() => shared('b', { every: 'often' }));
+    assert_eq(calls, [[['a'], { every: 5 }]]);
+});
+
 test('a bad spec throws at w.define', () => {
     assert_eq(
         thrown(() => w.define('a b', { options: {}, render: () => '' })).message,

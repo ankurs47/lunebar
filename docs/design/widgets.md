@@ -19,7 +19,8 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - **Common layouts are parts** (`w.header`, `w.section`, `w.fact`, ...), styled by `base.css`, so
   a user's dropdown matches the built-ins (#214).
 - **`w.define` makes a widget with options**, checked as a primitive's and taking the common props;
-  the parts are written with it, and users share widgets with it (#214).
+  the parts are written with it, and users share widgets with it (#214). Its `setup` makes what
+  every mount of one call shares, such as a poll, so two bars don't fetch twice (#237).
 - Animation is CSS plus `w.revealer`/`w.stack` transitions; no JS property animation.
 
 ## Common props
@@ -117,7 +118,7 @@ contract.
 
 ## Defining widgets
 
-`w.define(type, { content, options, fixed, render })` returns the `w.<type>(content..., options)`
+`w.define(type, { content, options, fixed, setup, render })` returns the `w.<type>(content..., options)`
 function, with the same checks and common-prop handling as the parts and built-ins:
 
 ```js
@@ -141,8 +142,12 @@ temp('k10temp', { warn: 90, class: 'cpu' })
   passes at the call, and each value it produces is checked, a bad one logged at the call.
 - At the call, a bad value or unknown option (with a suggestion) throws at the caller's line,
   prefixed `w.<type>:`.
-- `render(content, options, { output, bar })` runs once per mount under its owner, so state it
-  makes is per mount and freed with it. It returns one child, the root, or `null` to build nothing
+- `setup(content, options)`, if given, runs once per call, after the checks and under the
+  caller's owner (the config's, at the top level), with the content and the widget's own options
+  as given. What it returns is shared by every mount of that call, and freed with the caller's
+  owner: one poll for every bar, where `render` would make one per bar.
+- `render(content, options, { output, bar }, shared)` runs once per mount under its owner, so
+  state it makes is per mount and freed with it; `shared` is what `setup` returned. It returns one child, the root, or `null` to build nothing
   at all (a capability the widget needs is missing: `if (!bar.caps.windows) return null`).
 - The common props given replace the root's own, except `class`, which adds; the root gets `type`
   as a class, and `name` defaults to `type`. An option named like a common prop (`w.item`'s
