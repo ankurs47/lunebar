@@ -79,7 +79,7 @@ impl Live {
     }
 
     // Fetches a snapshot, or another after the one running.
-    fn refresh(self: &Rc<Self>) {
+    pub fn refresh(self: &Rc<Self>) {
         if self.fetching.replace(true) {
             return self.stale.set(true);
         }
@@ -97,7 +97,8 @@ impl Live {
     }
 }
 
-// Fetches until no event came during the last fetch; a failed fetch waits for the next event.
+// Fetches until no event came during the last fetch, failed or not. A failure with no event since
+// waits for the next one, so a Hyprland that keeps failing isn't asked in a loop.
 async fn refetch(live: Weak<Live>) {
     loop {
         let Some(path) = live.upgrade().map(|l| {
@@ -108,7 +109,6 @@ async fn refetch(live: Weak<Live>) {
         };
         let snapshot = fetch(&path).await;
         let Some(live) = live.upgrade() else { return };
-        let snapshot_failed = snapshot.is_err();
         match snapshot {
             Ok(snapshot) => {
                 live.state.borrow_mut().set(snapshot);
@@ -116,7 +116,7 @@ async fn refetch(live: Weak<Live>) {
             }
             Err(e) => log::warn!(target: "compositor", "hyprland: {e}"),
         }
-        if snapshot_failed || !live.stale.get() {
+        if !live.stale.get() {
             return live.fetching.set(false);
         }
     }

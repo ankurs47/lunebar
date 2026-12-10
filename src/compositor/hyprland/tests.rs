@@ -89,6 +89,16 @@ impl FakeHyprland {
         self.replies.lock().expect("the replies").insert(query.into(), reply.into());
     }
 
+    // How many times `query` was asked, once `n` have come.
+    fn asked(&self, query: &str, n: usize) -> usize {
+        let mut count = 0;
+        run_until(|| {
+            count += self.requests.try_iter().filter(|r| r == query).count();
+            count >= n
+        });
+        count
+    }
+
     // Requests that aren't snapshot queries, waiting for `n` of them.
     fn commands(&self, n: usize) -> Vec<String> {
         let mut seen = Vec::new();
@@ -100,7 +110,8 @@ impl FakeHyprland {
     }
 }
 
-// Answers each connection's one request, then closes it.
+// Answers each connection's one request, then closes it. The request is recorded before the
+// answer, and a reply starting `slow:` comes after a pause, so a test can act while it's awaited.
 fn answer(
     listener: UnixListener,
     replies: Arc<Mutex<HashMap<String, String>>>,
@@ -112,8 +123,13 @@ fn answer(
             let n = connection.read(&mut request).unwrap_or_default();
             let request = String::from_utf8_lossy(&request[..n]).into_owned();
             let reply = replies.lock().expect("the replies").get(&request).cloned();
-            let _ = connection.write_all(reply.unwrap_or_else(|| "ok".into()).as_bytes());
             let _ = sent.send(request);
+            let reply = reply.unwrap_or_else(|| "ok".into());
+            let reply = reply.strip_prefix("slow:").map_or(reply.as_str(), |rest| {
+                std::thread::sleep(Duration::from_millis(200));
+                rest
+            });
+            let _ = connection.write_all(reply.as_bytes());
         }
     });
 }
@@ -170,6 +186,21 @@ fn events_apply_in_place_or_fetch_a_new_snapshot() {
 }
 
 #[test]
+fn an_event_during_a_failed_fetch_fetches_again() {
+    on_main_context(|| {
+        let fake = FakeHyprland::start("{}");
+        let (_hyprland, (_events, live), _stream) = connected(&fake, &Rc::default());
+        fake.asked("j/clients", 1);
+        fake.reply("j/clients", "slow:unknown request");
+        live.refresh();
+        // The second comes while the first fetch, bound to fail, awaits its answer.
+        fake.asked("j/clients", 1);
+        live.refresh();
+        assert_eq!(fake.asked("j/clients", 1), 1, "fetched again");
+    });
+}
+
+#[test]
 fn commands_use_the_configs_syntax_and_a_connection_each() {
     on_main_context(|| {
         let fake = FakeHyprland::start(r#"{"configProvider": "hyprlang"}"#);
@@ -178,7 +209,7 @@ fn commands_use_the_configs_syntax_and_a_connection_each() {
         hyprland.run(Command::NextKeyboardLayout);
         let mut commands = fake.commands(2);
         commands.sort();
-        assert_eq!(commands, ["dispatch workspace 3", "switchxkblayout main next"]);
+        assert_eq!(commands, ["dispatch workspace 3", "switchxkblayout current next"]);
     });
 }
 

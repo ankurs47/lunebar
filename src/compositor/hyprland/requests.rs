@@ -13,9 +13,9 @@ pub enum Syntax {
 /// The request for `command`, or why there is none (an id that isn't Hyprland's).
 pub fn request(command: &Command, syntax: Syntax) -> Result<String, String> {
     match command {
-        // Not a dispatcher: the same whatever the config.
-        Command::SetKeyboardLayout(index) => Ok(format!("switchxkblayout main {index}")),
-        Command::NextKeyboardLayout => Ok("switchxkblayout main next".to_owned()),
+        // Not a dispatcher: the same whatever the config. `current` is the main keyboard.
+        Command::SetKeyboardLayout(index) => Ok(format!("switchxkblayout current {index}")),
+        Command::NextKeyboardLayout => Ok("switchxkblayout current next".to_owned()),
         Command::ToggleOverview => Err("Hyprland has no overview".to_owned()),
         _ if syntax == Syntax::Lua => Ok(format!("dispatch hl.dsp.{}", lua(command)?)),
         _ => Ok(format!("dispatch {}", hyprlang(command)?)),
@@ -96,9 +96,9 @@ mod tests {
         let (lua, hyprlang) = both(Command::SetKeyboardLayout(1));
         assert_eq!(
             (lua.as_str(), hyprlang.as_str()),
-            ("switchxkblayout main 1", "switchxkblayout main 1")
+            ("switchxkblayout current 1", "switchxkblayout current 1")
         );
-        assert_eq!(both(Command::NextKeyboardLayout).0, "switchxkblayout main next");
+        assert_eq!(both(Command::NextKeyboardLayout).0, "switchxkblayout current next");
     }
 
     #[test]
