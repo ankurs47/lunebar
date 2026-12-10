@@ -119,12 +119,27 @@ test("the UV index: today's highest, tomorrow's after sunset", () => {
     assert_eq(wx.uv_max(f, f.days[2].sunset), null);
 });
 
-test('the days: names, and a scale all ranges share', () => {
+test('the days: names, and the condition with its total', () => {
     assert_eq(
         metric.days.map((d, i) => wx.day_name(d, i, ZONE)),
         ['Today', 'Tomorrow', format.time(metric.days[2].date, '%A', { timezone: ZONE })],
     );
-    assert_eq(wx.day_scale(metric.days), { min: 0, max: 9 });
+    assert_eq(
+        metric.days.map((d) => d.summary),
+        ['Light showers · 12 mm', 'Light showers · 5 mm', 'Light snow · 0.5 cm'],
+        'snow as snow only on a snowy day',
+    );
+    const imperial = wx.shape(
+        reply('forecast_berlin_imperial'),
+        /** @type {any} */ (BERLIN),
+        'imperial',
+    );
+    assert_eq(
+        imperial.days.map((d) => d.summary),
+        ['Light showers · 0.45 in', 'Light showers · 0.19 in', 'Light snow · 0.19 in'],
+    );
+    assert_eq(wx.day_summary(0, 0.05, 0, false), 'Clear sky', 'a trace is dry');
+    assert_eq(wx.day_summary(65, 23.4, 0, false), 'Heavy rain · 23 mm');
 });
 
 test('places: geocoded, reverse-geocoded, a zone city, and where they came from', () => {

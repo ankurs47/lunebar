@@ -53,6 +53,7 @@ import { AbortError, check, derive, exec, format, http, poll, state, svc, w } fr
  * @property {number} sunrise ms since the epoch
  * @property {number} sunset ms since the epoch
  * @property {number} uv the day's highest UV index
+ * @property {string} summary the condition and its total: `Light showers · 12 mm`
  */
 
 /**
@@ -382,11 +383,12 @@ export function forecast_query(p, units) {
         hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
         daily:
             'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,' +
-            'sunrise,sunset,uv_index_max',
+            'sunrise,sunset,uv_index_max,precipitation_sum,snowfall_sum',
         minutely_15: 'precipitation',
         forecast_minutely_15: 24,
         temperature_unit: units === 'imperial' ? 'fahrenheit' : null,
         wind_speed_unit: units === 'imperial' ? 'mph' : null,
+        precipitation_unit: units === 'imperial' ? 'inch' : null,
     };
 }
 
@@ -416,9 +418,9 @@ export function shape(reply, place, units) {
         unit: imperial ? 'F' : 'C',
         speed_unit: imperial ? 'mph' : 'km/h',
         now: shape_now(reply.current, imperial ? 'mph' : 'km/h'),
-        days: shape_days(reply.daily),
+        days: shape_days(reply.daily, imperial),
         hours: shape_hours(reply.hourly),
-        quarters: shape_quarters(reply.minutely_15),
+        quarters: shape_quarters(reply.minutely_15, imperial ? 25.4 : 1),
     };
 }
 
@@ -438,8 +440,8 @@ function shape_now(c, speed_unit) {
     };
 }
 
-/** @param {Record<string, number[]>} d @returns {Day[]} */
-function shape_days(d) {
+/** @param {Record<string, number[]>} d @param {boolean} imperial @returns {Day[]} */
+function shape_days(d, imperial) {
     return d.time.map((t, i) => ({
         date: t * 1000,
         code: d.weather_code[i],
@@ -449,12 +451,58 @@ function shape_days(d) {
         sunrise: d.sunrise[i] * 1000,
         sunset: d.sunset[i] * 1000,
         uv: round(d.uv_index_max[i] ?? 0),
+        summary: day_summary(
+            d.weather_code[i],
+            d.precipitation_sum?.[i] ?? 0,
+            d.snowfall_sum?.[i] ?? 0,
+            imperial,
+        ),
     }));
 }
 
-/** @param {Reply['minutely_15']} m @returns {Quarter[]} */
-function shape_quarters(m) {
-    return (m?.time ?? []).map((t, i) => ({ at: t * 1000, mm: m?.precipitation[i] ?? 0 }));
+/**
+ * 15-minute amounts in mm, whatever unit the reply used.
+ *
+ * @param {Reply['minutely_15']} m
+ * @param {number} to_mm
+ * @returns {Quarter[]}
+ */
+function shape_quarters(m, to_mm) {
+    return (m?.time ?? []).map((t, i) => ({
+        at: t * 1000,
+        mm: (m?.precipitation[i] ?? 0) * to_mm,
+    }));
+}
+
+/**
+ * A day's condition and its total: `Light showers · 12 mm`, `Light snow · 0.5 cm`; snow as
+ * snow on a snowy day, else what falls in all. Amounts in mm and cm, or inches.
+ *
+ * @param {number} code
+ * @param {number} total precipitation, mm or inches
+ * @param {number} snow snowfall, cm or inches
+ * @param {boolean} imperial
+ */
+export function day_summary(code, total, snow, imperial) {
+    const { text, kind } = condition(code, false);
+    const least = imperial ? 0.01 : 0.1;
+    if (kind === 'snow' && snow >= least) {
+        return `${text} · ${amount_text(snow, imperial)} ${imperial ? 'in' : 'cm'}`;
+    }
+    if (total < least) return text;
+    return `${text} · ${amount_text(total, imperial)} ${imperial ? 'in' : 'mm'}`;
+}
+
+/**
+ * An amount to a sensible precision: whole mm or cm from 1, tenths below; inches to hundredths
+ * below 1, tenths above.
+ *
+ * @param {number} v
+ * @param {boolean} imperial
+ */
+function amount_text(v, imperial) {
+    const digits = imperial ? (v < 1 ? 2 : 1) : v < 1 ? 1 : 0;
+    return String(Number(v.toFixed(digits)));
 }
 
 /** @param {Record<string, number[]>} h @returns {Hour[]} */
@@ -909,33 +957,21 @@ function hour_tile(h, timezone) {
 }
 
 /**
- * Three days in a grid: name, glyph, low, the range on a scale all days share, high, and the
- * day's highest chance of rain.
+ * Three days in a grid: name, glyph, the condition and its total, low, high, and the day's
+ * highest chance of rain.
  *
  * @param {() => Forecast} f
  */
 function days_tile(f) {
-    const scale = () => day_scale(f().days);
     const rows = derive(() =>
         f().days.map((d, i) => ({ ...d, name: day_name(d, i, f().timezone) })),
     );
     return w.section('Forecast', [
-        w.grid([w.each(rows, (/** @type {any} */ d) => day_row(d, scale), { key: 'date' })], {
+        w.grid([w.each(rows, (/** @type {any} */ d) => day_row(d), { key: 'date' })], {
             columns: 6,
             class: 'days',
         }),
     ]);
-}
-
-/**
- * The lowest low and highest high of `days`, the scale their ranges share.
- *
- * @param {Day[]} days
- */
-export function day_scale(days) {
-    const min = Math.min(...days.map((d) => d.low));
-    const max = Math.max(...days.map((d) => d.high));
-    return { min, max: Math.max(max, min + 1) };
 }
 
 /**
@@ -952,33 +988,20 @@ export function day_name(d, i, timezone) {
 }
 
 /**
- * A day's cells. The range is two level bars overlaid, filled to the high and, in the track's
- * colour, to the low, until `w.canvas` can draw a span on a scale.
+ * A day's cells.
  *
  * @param {{ [K in keyof Day | 'name']: Signal<any> }} d
- * @param {() => { min: number, max: number }} scale
  */
-function day_row(d, scale) {
+function day_row(d) {
     const which = () => ({ code: d.code.get(), night: false });
-    const bar = (/** @type {Signal<number>} */ v, /** @type {string} */ name) =>
-        w.progress(v, {
-            min: () => scale().min,
-            max: () => scale().max,
-            class: name,
-            hexpand: true,
-        });
     return [
         w.label(d.name, { class: 'day', xalign: 0 }),
         w.label(() => condition(d.code.get(), false).glyph, {
             class: { glyph: true, ...condition_classes(which) },
         }),
+        w.label(d.summary, { class: 'summary', hexpand: true, xalign: 0 }),
         w.label(() => `${d.low.get()}°`, { class: 'low', xalign: 1 }),
-        w.overlay([bar(d.high, 'span'), bar(d.low, 'below')], {
-            class: 'range',
-            hexpand: true,
-            valign: 'center',
-        }),
-        w.label(() => `${d.high.get()}°`, { class: 'high', xalign: 0 }),
+        w.label(() => `${d.high.get()}°`, { class: 'high', xalign: 1 }),
         w.label(() => `\u{F0597} ${d.rain.get()}%`, {
             class: { chance: true, likely: () => d.rain.get() > 0 },
             xalign: 1,

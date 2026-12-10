@@ -720,36 +720,10 @@ window.bar .forecast .refresh:hover,
   font-variant-numeric: tabular-nums;
 }
 
-/* A day's range: two level bars overlaid. The lower one, filled to the low in the track's colour,
-   leaves the span from low to high showing on the one beneath, on a scale all days share. */
-.forecast .range {
-  min-width: 120px;
-}
-
-.forecast .range levelbar trough,
-.forecast .range levelbar block {
-  min-height: 6px;
-  padding: 0;
-  border: none;
-  border-radius: 3px;
-  box-shadow: none;
-}
-
-.forecast .range levelbar.span block.empty {
-  background: none;
-}
-
-.forecast .range levelbar.span block.filled {
-  background-image: linear-gradient(to right, var(--info), var(--warning));
-}
-
-.forecast .range levelbar.below trough,
-.forecast .range levelbar.below block.empty {
-  background: none;
-}
-
-.forecast .range levelbar.below block.filled {
-  background: var(--surface-sunken);
+/* The day's condition and total, the column that takes the room. */
+.forecast .days > .summary {
+  min-width: 140px;
+  color: var(--text-dim);
 }
 
 .forecast .attribution {

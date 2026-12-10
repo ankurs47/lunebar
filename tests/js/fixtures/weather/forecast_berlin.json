@@ -1,7 +1,7 @@
 {
   "latitude": 52.528915,
   "longitude": 13.423877,
-  "generationtime_ms": 0.45311450958251953,
+  "generationtime_ms": 0.6135702133178711,
   "utc_offset_seconds": 3600,
   "timezone": "Europe/Berlin",
   "timezone_abbreviation": "GMT+1",
@@ -16,8 +16,7 @@
     "is_day": "",
     "wind_speed_10m": "km/h",
     "wind_direction_10m": "°",
-    "wind_gusts_10m": "km/h",
-    "uv_index": ""
+    "wind_gusts_10m": "km/h"
   },
   "current": {
     "time": 1796916600,
@@ -29,8 +28,7 @@
     "is_day": 0,
     "wind_speed_10m": 15.5,
     "wind_direction_10m": 211,
-    "wind_gusts_10m": 34.2,
-    "uv_index": 0.0
+    "wind_gusts_10m": 34.2
   },
   "minutely_15_units": {
     "time": "unixtime",
@@ -99,7 +97,9 @@
     "precipitation_probability_max": "%",
     "sunrise": "unixtime",
     "sunset": "unixtime",
-    "uv_index_max": ""
+    "uv_index_max": "",
+    "precipitation_sum": "mm",
+    "snowfall_sum": "cm"
   },
   "daily": {
     "time": [1796857200, 1796943600, 1797030000],
@@ -109,6 +109,8 @@
     "precipitation_probability_max": [100, 90, 70],
     "sunrise": [1796886342, 1796972805, 1797059265],
     "sunset": [1796914326, 1797000718, 1797087114],
-    "uv_index_max": [0.55, 0.95, 0.85]
+    "uv_index_max": [0.55, 0.95, 0.85],
+    "precipitation_sum": [11.5, 4.9, 0.7],
+    "snowfall_sum": [0.0, 1.05, 0.49]
   }
 }
