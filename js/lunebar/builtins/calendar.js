@@ -3,8 +3,10 @@
 // moving between months only changes their text and classes. Dates are day numbers (days since
 // 1970-01-01), so no time zone or DST shift moves a day; names come from GLib, as QuickJS has no
 // `Intl`. Built per open, so it ticks only while it shows.
-import { is_plain_object } from '../config.js';
-import { exec, format, icon, poll, state, w } from '../index.js';
+import { check, exec, format, icon, poll, state, w } from '../index.js';
+
+/** A plain object, of any values: `null` when it is one. */
+const is_object = check.record_of(check.any);
 
 /**
  * @typedef {object} CalendarOptions
@@ -42,7 +44,7 @@ export function weekday_check(v) {
 export function calendar_option(v) {
     const expected = '{ week_numbers, seconds, first_weekday }, or false';
     if (v === false) return null;
-    if (!is_plain_object(v)) return expected;
+    if (is_object(v) !== null) return expected;
     const { week_numbers, seconds, first_weekday, ...rest } = /** @type {CalendarOptions} */ (v);
     const flag = (/** @type {unknown} */ f) => f === undefined || typeof f === 'boolean';
     const weekday = first_weekday === undefined || weekday_check(first_weekday) === null;
