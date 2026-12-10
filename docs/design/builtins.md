@@ -261,9 +261,9 @@ w.system({ history: { cpu: prom_range('100 - avg(rate(node_cpu_seconds_total{mod
 ### `w.brightness`
 
 - **Shows:** icon and percent. **Options:** `display` (`'own'`, `'primary'` or an id),
-  `scroll_step` (5), `percent`, `presets` (`[10, 25, 50, 75, 100]`).
+  `scroll_step` (5), `percent`.
 - **Classes:** `.backlight`, `.ddc`. **Actions:** click opens; scroll changes.
-- **`brightness`:** per display (holds `live`): name, slider, preset buttons.
+- **`brightness`:** a `w.level` row per display (holds `live`), styled as the mixer's.
 - **Icons:** `bar.icon.brightness(level)`.
 
 ## Panels

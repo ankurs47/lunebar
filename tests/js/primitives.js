@@ -6,7 +6,7 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { cell_positions } from 'lunebar:/lunebar/widgets/grid.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { offset_bands } from 'lunebar:/lunebar/widgets/progress.js';
-import { on_release, snapped } from 'lunebar:/lunebar/widgets/slider.js';
+import { on_release, settling, snapped } from 'lunebar:/lunebar/widgets/slider.js';
 import { state, w } from 'lunebar';
 import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
@@ -150,6 +150,28 @@ test('slider: sets a writable value, snapped', async () => {
     slider.emit('change', 47);
     await settle();
     assert_eq([volume.peek(), slider.get('adjustment.value')], [45, 45]);
+});
+
+// The pointer's hold can't be emitted, so the settling it starts is tested on its own.
+test('slider: let go after a move, it waits for the signal, or puts it back', async () => {
+    let shown = 0;
+    const owner = new Owner(null);
+    const s = owner.run(() => settling(() => shown++, 20));
+    s.hold(true);
+    s.hold(false);
+    assert_eq(s.waiting(), false, 'a press with no move waits for nothing');
+    s.hold(true);
+    s.moved();
+    s.hold(false);
+    assert_eq(s.waiting(), true, 'the old value is not shown while a slow service writes');
+    s.arrived();
+    assert_eq(s.waiting(), false, 'the answer ends the wait');
+    s.hold(true);
+    s.moved();
+    s.hold(false);
+    await wait(40);
+    assert_eq([s.waiting(), shown], [false, 1], 'no answer: the signal shows again');
+    owner.dispose();
 });
 
 test('slider: live: false sets once on release; a move with nothing held at once', () => {

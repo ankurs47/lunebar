@@ -1,0 +1,103 @@
+// svc.brightness (services.md) over fake displays: the fields, writes to the first display and to
+// an item, the `levels` feed while read, `hold('live')` until its owner goes, and the widget's
+// choice of display.
+import { host } from 'lunebar:/lunebar/host.js';
+import { Owner } from 'lunebar:/lunebar/owner.js';
+import { assert_eq, reading, run, settle, test, thrown } from './harness.js';
+
+const DISPLAYS = [
+    {
+        id: 'backlight:intel',
+        name: 'Built-in display',
+        kind: 'backlight',
+        level: 40,
+        output: 'eDP-1',
+    },
+    { id: 'ddc:6', name: 'DELL U2723QE', kind: 'ddc', level: 70, output: 'DP-1' },
+];
+
+host.fake_brightness({ displays: DISPLAYS });
+const { svc } = await import('lunebar');
+const { pick } = await import('lunebar:/lunebar/builtins/brightness.js');
+host.service_configure('brightness', { linger: 0 });
+
+// First: a peek touches the feed for a few seconds.
+test('the levels feed runs while read', async () => {
+    assert_eq(host.brightness_following(), { levels: false, live: false });
+    /** @type {unknown} */
+    let level = null;
+    const stop = reading(() => {
+        level = svc.brightness.level.get();
+    });
+    assert_eq([host.brightness_following().levels, level], [true, 40]);
+    stop();
+    await settle();
+    assert_eq(host.brightness_following().levels, false);
+});
+
+test('a live hold follows fast until its owner goes', async () => {
+    const owner = new Owner(null);
+    owner.run(() => svc.brightness.hold('live'));
+    assert_eq(host.brightness_following(), { levels: true, live: true });
+    owner.dispose();
+    await settle();
+    assert_eq(host.brightness_following(), { levels: false, live: false });
+    // @ts-expect-error: an intent the service doesn't have, as config code might pass.
+    const { message } = thrown(() => svc.brightness.hold('fast'));
+    assert_eq(message, "svc.brightness.hold: one of 'live'");
+});
+
+test('the first display is the level; every display is listed', () => {
+    const b = svc.brightness;
+    assert_eq([b.available.peek(), b.level.peek()], [true, 40]);
+    const shown = b.displays
+        .peek()
+        .map((/** @type {import('lunebar:/lunebar/svc.js').BrightnessDisplay} */ d) => [
+            d.id,
+            d.kind.peek(),
+            d.level.peek(),
+            d.output.peek(),
+        ]);
+    assert_eq(shown, [
+        ['backlight:intel', 'backlight', 40, 'eDP-1'],
+        ['ddc:6', 'ddc', 70, 'DP-1'],
+    ]);
+});
+
+test('levels are written to their display and move when confirmed', async () => {
+    host.fake_brightness({ displays: DISPLAYS });
+    host.brightness_requests();
+    svc.brightness.level.set(55);
+    svc.brightness.displays.peek()[1].level.set(0);
+    assert_eq(host.brightness_requests(), [
+        ['backlight:intel', 55],
+        ['ddc:6', 1],
+    ]);
+    await settle();
+    assert_eq(
+        [svc.brightness.level.peek(), svc.brightness.displays.peek()[1].level.peek()],
+        [55, 1],
+    );
+});
+
+test('no displays: unavailable and neutral', async () => {
+    host.fake_brightness({ displays: [] });
+    await settle();
+    assert_eq([svc.brightness.available.peek(), svc.brightness.level.peek()], [false, null]);
+    host.fake_brightness({ displays: DISPLAYS });
+});
+
+test("the widget's display: its own output's, the first, or by id", async () => {
+    host.fake_brightness({ displays: DISPLAYS });
+    await settle();
+    const all = svc.brightness.displays.peek();
+    const id = (/** @type {{ id: string } | null} */ d) => d?.id ?? null;
+    assert_eq(id(pick(all, 'own', 'DP-1')), 'ddc:6');
+    assert_eq(id(pick(all, 'own', 'HDMI-A-1')), 'backlight:intel', 'none on it: the first');
+    assert_eq(id(pick(all, 'primary', 'DP-1')), 'backlight:intel');
+    assert_eq(id(pick(all, 'ddc:6', null)), 'ddc:6');
+    assert_eq(id(pick(all, 'ddc:9', null)), null);
+    assert_eq(pick([], 'own', 'DP-1'), null);
+});
+
+await run();

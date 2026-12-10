@@ -34,8 +34,9 @@ flowchart TB
 
 ## Threads, and avoiding deadlock
 
-JS runs on the main thread only, with no locks. Other threads: the pool (ddcutil calls, image
-decoding, `pick`, large reads) and the watchdog. Rules:
+JS runs on the main thread only, with no locks. Other threads: the pool (image decoding, `pick`,
+large reads) and the watchdog. Subprocesses that only wait (ddcutil) are async `GSubprocess`es with
+a timeout, not pool jobs. Rules:
 
 - The main thread never waits on a worker: no joins, blocking receives or locks held while waiting.
 - Pool tasks never wait on each other; each is one self-contained job.

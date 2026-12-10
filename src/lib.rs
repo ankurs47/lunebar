@@ -3,6 +3,7 @@ pub mod app;
 pub mod audio;
 pub mod battery;
 pub mod bridge;
+pub mod brightness;
 pub mod cli;
 pub mod compositor;
 pub mod dbus;

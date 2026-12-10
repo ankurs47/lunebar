@@ -426,11 +426,18 @@ window.bar .volume.recording .mic {
 /* The mixer */
 
 /* One row for the output: a chip tinted in its colour (--level), the name over the slider, the
-   percent and the chevron; the details unfold below it, a caption over each part. */
+   percent and the chevron; the details unfold below it, a caption over each part. The brightness
+   dropdown's rows (`.brightness_list`) are the same w.level rows, so they share these rules, and
+   this width: names ellipsize to fit it rather than widen it. */
 
-.mixer {
+.mixer,
+.brightness_list {
   min-width: 280px;
   --level: var(--accent);
+}
+
+.brightness_list {
+  border-spacing: 4px;
 }
 
 .mixer .input {
@@ -472,16 +479,19 @@ window.bar .volume.recording .mic {
   margin: 0 2px;
 }
 
-.mixer .level {
+.mixer .level,
+.brightness_list .level {
   border-spacing: 10px;
 }
 
-.mixer .level .names {
+.mixer .level .names,
+.brightness_list .level .names {
   border-spacing: 6px;
   margin-top: 2px;
 }
 
-.mixer .level .names .subtitle {
+.mixer .level .names .subtitle,
+.brightness_list .level .names .subtitle {
   color: var(--text-muted);
 }
 
@@ -489,7 +499,8 @@ window.bar .volume.recording .mic {
   color: var(--text-muted);
 }
 
-.mixer .level .percent {
+.mixer .level .percent,
+.brightness_list .level .percent {
   min-width: 3em;
   color: var(--text-dim);
 }
@@ -498,22 +509,26 @@ window.bar .volume.recording .mic {
   color: var(--text-muted);
 }
 
-.mixer scale {
+.mixer scale,
+.brightness_list scale {
   padding: 6px 0;
 }
 
-.mixer scale trough {
+.mixer scale trough,
+.brightness_list scale trough {
   min-height: 4px;
   border-radius: 999px;
 }
 
-.mixer scale trough highlight {
+.mixer scale trough highlight,
+.brightness_list scale trough highlight {
   background: var(--level);
   border-radius: 999px;
 }
 
 /* A small knob in the row's colour; the margin centres it on the 4px track. */
-.mixer scale slider {
+.mixer scale slider,
+.brightness_list scale slider {
   min-width: 12px;
   min-height: 12px;
   margin: -4px;
@@ -524,7 +539,8 @@ window.bar .volume.recording .mic {
   transition: transform 150ms;
 }
 
-.mixer scale:hover slider {
+.mixer scale:hover slider,
+.brightness_list scale:hover slider {
   transform: scale(1.25);
 }
 
@@ -536,7 +552,8 @@ window.bar .volume.recording .mic {
   background: var(--text-muted);
 }
 
-.mixer button {
+.mixer button,
+.brightness_list button {
   background: none;
   border: none;
   box-shadow: none;
@@ -549,7 +566,8 @@ window.bar .volume.recording .mic {
   background: alpha(var(--text), 0.08);
 }
 
-.mixer button.mute {
+.mixer button.mute,
+.brightness_list button.mute {
   min-width: 34px;
   min-height: 34px;
   padding: 0;
@@ -558,7 +576,8 @@ window.bar .volume.recording .mic {
   color: var(--level);
 }
 
-.mixer button.mute:hover {
+.mixer button.mute:hover,
+.brightness_list button.mute:hover {
   background: alpha(var(--level), 0.3);
 }
 
@@ -567,7 +586,8 @@ window.bar .volume.recording .mic {
   color: var(--text-muted);
 }
 
-.mixer button.mute image {
+.mixer button.mute image,
+.brightness_list button.mute image {
   -gtk-icon-size: 18px;
 }
 

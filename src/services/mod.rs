@@ -6,6 +6,7 @@
 mod audio;
 mod backed;
 mod battery;
+mod brightness;
 mod compositor;
 pub mod feeds;
 mod list;
@@ -22,6 +23,7 @@ use std::time::Duration;
 
 pub use audio::AudioService;
 pub use battery::BatteryService;
+pub use brightness::BrightnessService;
 pub use compositor::CompositorService;
 pub use network::NetworkService;
 pub use power::PowerService;
@@ -30,6 +32,7 @@ pub use tray::TrayService;
 
 use crate::audio::Pulse;
 use crate::battery::UPower;
+use crate::brightness::Displays;
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
@@ -101,6 +104,7 @@ pub struct Services {
     compositor: Rc<CompositorService>,
     audio: OnceCell<Rc<AudioService>>,
     battery: OnceCell<Rc<BatteryService>>,
+    brightness: OnceCell<Rc<BrightnessService>>,
     power: OnceCell<Rc<PowerService>>,
     network: OnceCell<Rc<NetworkService>>,
     tray: OnceCell<Rc<TrayService>>,
@@ -113,6 +117,7 @@ impl Services {
             compositor: CompositorService::new(compositor),
             audio: OnceCell::new(),
             battery: OnceCell::new(),
+            brightness: OnceCell::new(),
             power: OnceCell::new(),
             network: OnceCell::new(),
             tray: OnceCell::new(),
@@ -129,6 +134,7 @@ impl Services {
             "compositor" => Some(self.compositor.clone()),
             "audio" => Some(self.audio().clone()),
             "battery" => Some(self.battery().clone()),
+            "brightness" => Some(self.brightness().clone()),
             "power" => Some(self.power().clone()),
             "network" => Some(self.network().clone()),
             "tray" => Some(self.tray().clone()),
@@ -148,6 +154,11 @@ impl Services {
     /// `svc.battery`, following UPower while its feed runs.
     pub fn battery(&self) -> &Rc<BatteryService> {
         self.battery.get_or_init(|| BatteryService::new(UPower::new()))
+    }
+
+    /// `svc.brightness`: backlights and DDC/CI monitors read while its feed runs.
+    pub fn brightness(&self) -> &Rc<BrightnessService> {
+        self.brightness.get_or_init(|| BrightnessService::new(Displays::new()))
     }
 
     /// `svc.power`: logind watched from the first access, power profiles while its feed runs.
@@ -182,9 +193,10 @@ impl Services {
     /// The services made so far; the compositor always.
     fn started(&self) -> Vec<Rc<dyn Service>> {
         let compositor: Rc<dyn Service> = self.compositor.clone();
-        let others: [Option<Rc<dyn Service>>; 5] = [
+        let others: [Option<Rc<dyn Service>>; 6] = [
             self.audio.get().map(|s| s.clone() as Rc<dyn Service>),
             self.battery.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.brightness.get().map(|s| s.clone() as Rc<dyn Service>),
             self.power.get().map(|s| s.clone() as Rc<dyn Service>),
             self.network.get().map(|s| s.clone() as Rc<dyn Service>),
             self.tray.get().map(|s| s.clone() as Rc<dyn Service>),

@@ -67,7 +67,8 @@ An async call holds its feed while it runs. A method whose capability is missing
 - **Always on:** the compositor, the tray host (from first access), `svc.power.stay_awake`, media's
   `players` feed.
 - **Holds:** `svc.bluetooth.hold('discovery')`, `svc.brightness.hold('live')`, released with
-  their owner.
+  their owner. A hold is a feed with no fields, named in the table's `holds`; an unknown intent
+  throws.
 - **Events** (`svc.<name>.on(event, fn)`) are for what happened without leaving state; the only
   built-in one is media's `seeked`. Handlers count as subscribers.
 - `available` comes from watching the bus name, outside any feed (except audio: `devices`, and
@@ -88,7 +89,8 @@ An async call holds its feed while it runs. A method whose capability is missing
 | | `position` | `position` | Each second while playing, plus `Seeked` |
 | `system` | `totals` | `cpu`, `memory`, `swap`, `load`, `temperature`, `uptime` | `/proc` every `interval` |
 | | `details` | `cores`, `sensors`, `fans`, `disks` | With totals; disks every 30 s |
-| `brightness` | `levels` | all | udev events (1–2 s poll fallback); DDC/CI every 30 s (2 s held) |
+| `brightness` | `levels` | all | Backlight sysfs each second; DDC/CI every 30 s |
+| | `live` (a hold) | none | DDC/CI every 2 s |
 | `tray`, `compositor` | always on | all | SNI host; compositor IPC or protocols |
 
 ## Missing services
@@ -225,9 +227,24 @@ Planned: `memory` and `swap` become live items, so `svc.system.memory.percent` i
 ### `svc.brightness` (backlight, DDC/CI, #45)
 
 Fields: `available`, `level` (**w**; backlight, else first DDC/CI monitor), `displays` (backlight
-first). Display: `id` (`backlight:<name>` or `ddc:<bus>`), `name`, `kind`, `level` (**w**),
-`output`. Backlight writes go through logind `SetBrightness`; DDC/CI through ddcutil on the pool
-(about 0.3 s each). Writes coalesce and never go below `min`.
+first, then monitors by bus). Display: `id` (`backlight:<name>` or `ddc:<bus>`), `name`
+(`Built-in display` or the monitor's model), `kind` (`backlight`, `ddc`), `level` (**w**; `null`
+until a monitor's first read), `output` (the DRM connector; a backlight whose driver doesn't name
+one takes the connected eDP/LVDS/DSI panel).
+
+- **Backlight:** read from `/sys/class/backlight` each second while the feed runs; written
+  through logind `Session.SetBrightness`, so no sysfs write access is needed. Polled rather than
+  watched: the kernel reports a level change only as a uevent, which needs udev (a C dependency)
+  for two small reads a second saves.
+- **DDC/CI:** `ddcutil detect --terse` finds the monitors when the feed starts (and again after a
+  failed read, which notices one unplugged); `getvcp 10 --brief` reads, `setvcp 10 <n> --noverify`
+  writes. Each is an async subprocess with a timeout (5 s; detect 15 s), never a blocking call. A
+  read started before a write is dropped, so a slider doesn't jump back. Without ddcutil, no
+  monitors are listed. A monitor plugged in later shows on the feed's next start (#45 follow-up).
+- `hold('live')` reads monitors every 2 s rather than 30 s; it runs the levels with it. Released
+  with its owner, then lingers like any feed.
+- Writes coalesce per display (one in flight, the newest waiting) and are clamped to `min`–100.
+  Options: `ddc` (default `true`) and `min` (default `1`, so a slider never blanks a panel).
 
 ### `svc.tray` (StatusNotifierItem, #47)
 

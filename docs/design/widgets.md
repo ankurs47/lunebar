@@ -202,7 +202,9 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
 - **Controlled inputs.** `w.slider` and `w.switch` set a writable value (a state, a service's
   writable field, a `fields()` field), as `w.toggle` and `w.cycle` do; `on_change`/`on_toggle`
   replaces that, and with neither and a read-only value the call throws. While the pointer holds a
-  slider, incoming values are ignored; on release it shows the signal again. Its sets are
+  slider, incoming values are ignored; let go after a move, it stays there until the signal next
+  changes (a monitor over DDC/CI answers in a second or two), or shows the signal again after
+  6 s with no answer, so a refused move goes back. Its sets are
   throttled to 50 ms; `live: false` sets once on release instead (a media seek), and a scroll or
   key at once. A `null` value shows the slider at its lower end. An `on_toggle` returning a
   Promise is awaited, then the switch shows its signal, so a failed flip goes back.

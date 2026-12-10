@@ -1,6 +1,7 @@
 // The built-in widgets, as `w` has them (builtins.md). Loaded after the rest of the API, which
 // they're written in (index.js).
 export { battery } from './battery.js';
+export { brightness } from './brightness.js';
 export { clock } from './clock.js';
 export { focused_window } from './focused_window.js';
 export { network } from './network.js';
