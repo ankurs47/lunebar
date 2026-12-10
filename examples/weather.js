@@ -726,7 +726,7 @@ export function forecast_view(wx) {
 }
 
 /**
- * The glyph, the place and where it came from, when it was updated, and a refresh button.
+ * The glyph, the place, when it was updated (and a time-zone guess flagged), and a refresh button.
  *
  * @param {Weather} wx
  * @param {() => Forecast} f
@@ -734,16 +734,17 @@ export function forecast_view(wx) {
 function header(wx, f) {
     const data = wx.forecast;
     const ready = () => !data.pending.get();
-    const updated = () =>
-        data.updated.pending.get()
-            ? ''
-            : `Updated ${format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get())}`;
+    const updated = () => {
+        if (data.updated.pending.get()) return '';
+        const ago = format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get());
+        return `Updated ${ago}${origin_note(f())}`;
+    };
     return w.row(
         [
             w.label(() => (ready() ? condition(f().now.code, wx.night.get()).glyph : ''), {
                 class: 'glyph',
             }),
-            w.header(() => (ready() ? place_title(f()) : 'Weather'), {
+            w.header(() => (ready() ? f().place : 'Weather'), {
                 subtitle: updated,
                 hexpand: true,
                 trailing: w.button('\u{F0450}', {
@@ -762,14 +763,12 @@ function header(wx, f) {
 }
 
 /**
- * The place, and where it came from unless pinned: `Berlin · from your time zone`.
+ * ` · from your time zone` when the place is the time zone's city, a coarse guess; else nothing.
  *
  * @param {Forecast} f
  */
-export function place_title(f) {
-    if (f.origin === 'time_zone') return `${f.place} · from your time zone`;
-    if (f.origin === 'geoclue') return `${f.place} · from your location`;
-    return f.place;
+export function origin_note(f) {
+    return f.origin === 'time_zone' ? ' · from your time zone' : '';
 }
 
 /**

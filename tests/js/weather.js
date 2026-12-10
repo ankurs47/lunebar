@@ -134,7 +134,8 @@ test('places: geocoded, reverse-geocoded, a zone city, and where they came from'
     assert_eq(wx.reverse_place(reply('reverse_berlin')), 'Berlin');
     assert_eq(wx.reverse_place({ address: { town: 'Bonn', state: 'NRW' } }), 'Bonn, NRW');
     assert_eq(wx.zone_city('America/New_York'), 'New York');
-    assert_eq(wx.place_title({ ...metric, origin: 'time_zone' }), 'Berlin · from your time zone');
+    assert_eq(wx.origin_note({ ...metric, origin: 'time_zone' }), ' · from your time zone');
+    assert_eq(wx.origin_note({ ...metric, origin: 'geoclue' }), '', 'a fix needs no note');
     assert_eq(wx.compass(350), 'N');
     assert_eq(Math.round(wx.km_between(BERLIN, { latitude: 52.52, longitude: 13.45 })), 3);
 });
@@ -191,10 +192,14 @@ test('without a location: the time zone, then a GeoClue fix named by Nominatim',
     host.http_route('/reverse', { body: fixture('reverse_berlin') });
     const w = wx.forecast({ units: 'metric', api });
     const stop = await loaded(w);
-    const place = () => wx.place_title(/** @type {any} */ (w.forecast.peek()));
-    assert_eq(place(), 'Berlin · from your time zone');
+    const place = () => {
+        const f = /** @type {import('../../examples/weather.js').Forecast} */ (w.forecast.peek());
+        return [f.place, f.origin];
+    };
+    assert_eq(place(), ['Berlin', 'time_zone']);
     host.fake_location({ latitude: 52.52, longitude: 13.4, accuracy: 3000, source: 'geoclue' });
-    await until(() => place() === 'Berlin · from your location');
+    await until(() => place()[1] === 'geoclue');
+    assert_eq(place(), ['Berlin', 'geoclue'], 'named by Nominatim');
     const fetched = hits('/forecast').length;
     host.fake_location({ latitude: 52.53, longitude: 13.41, accuracy: 3000, source: 'geoclue' });
     await settle();
