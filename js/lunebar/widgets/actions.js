@@ -34,7 +34,7 @@ const items_check = list_of(
 export const actions = define_widget('actions', {
     content: [items_check],
     options: {},
-    render([items], _options, _context, mount) {
+    render([items], _options, _context, _shared, mount) {
         const activate = activator(mount);
         return column([
             each(items, (/** @type {Record<string, any>} */ f) => action_button(f, activate), {

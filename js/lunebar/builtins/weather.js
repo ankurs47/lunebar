@@ -118,20 +118,6 @@ export const OPTIONS = {
  */
 
 /**
- * `w.weather({ location, units, refresh, api, ...common props })`. Its forecast is made here, at
- * the call (the config's top level), so every bar shares one; `w.define`'s `render` runs per
- * mount (#237).
- *
- * @param {WeatherOptions & { [prop: string]: unknown }} [options]
- */
-export function weather(options = {}) {
-    const { location, units, refresh, api, ...props } = options;
-    const own = { location, units, refresh, api };
-    checked('w.weather', own);
-    return weather_widget(forecast(own), props);
-}
-
-/**
  * The forecast for `location` (a place name, coordinates, or `svc.location`), refetched every
  * `refresh` and when the place moves. Its options are checked by its callers.
  *
@@ -152,16 +138,6 @@ export function forecast(options = {}) {
     const night = derive(() => is_night(/** @type {Forecast} */ (data.get()), clock.get()));
     const located = derive(() => place.get() !== null);
     return { forecast: data, night, clock, located };
-}
-
-/** @param {string} what @param {Record<string, unknown>} options */
-function checked(what, options) {
-    for (const [key, value] of Object.entries(options)) {
-        const check_of = OPTIONS[key];
-        if (!check_of) throw new TypeError(`${what}: '${key}' is not an option`);
-        const expected = check_of(value);
-        if (expected) throw new TypeError(`${what}: '${key}' should be ${expected}`);
-    }
 }
 
 /** @param {unknown} v */
@@ -692,11 +668,15 @@ function condition_classes(which) {
 
 // The bar
 
-const weather_widget = w.define('weather', {
-    content: [is_weather],
-    options: {},
-    fixed: [0],
-    render([wx]) {
+/**
+ * `w.weather({ location, units, refresh, api })`. Its forecast is made once per call, so every
+ * bar shares one.
+ */
+export const weather = w.define('weather', {
+    options: OPTIONS,
+    fixed: Object.keys(OPTIONS),
+    setup: (_, options) => forecast(options),
+    render(_, _options, _context, /** @type {Weather} */ wx) {
         const data = wx.forecast;
         const f = () => /** @type {Forecast} */ (data.get());
         const shown = () =>
@@ -724,12 +704,6 @@ const weather_widget = w.define('weather', {
         );
     },
 });
-
-/** @param {unknown} v */
-function is_weather(v) {
-    const ok = typeof v === 'object' && v !== null && 'forecast' in v && 'night' in v;
-    return ok ? null : 'a forecast(...)';
-}
 
 /**
  * @param {{ code: number, night: boolean } | null} shown

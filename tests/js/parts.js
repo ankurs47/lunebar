@@ -102,6 +102,33 @@ test('render runs once per mount, under it; freeing the mount drops what it made
     assert_eq(live('widgets') <= widgets, true, 'its widgets are freed');
 });
 
+test("setup's value is shared by every mount, and freed with the caller's owner", () => {
+    let setups = 0;
+    let freed = 0;
+    const shared = w.define('shared', {
+        options: {},
+        setup() {
+            on_cleanup(() => freed++);
+            return state(`setup ${++setups}`);
+        },
+        render: (
+            _,
+            _options,
+            _context,
+            /** @type {import('lunebar:/lunebar/signal.js').State<string>} */ s,
+        ) => w.label(s),
+    });
+    const caller = new Owner(current_owner());
+    const bp = caller.run(() => shared());
+    const owners = [new Owner(caller), new Owner(caller)];
+    const trees = owners.map((o) => mount(bp, o));
+    assert_eq([setups, ...trees.map((t) => texts(t()))], [1, ['setup 1'], ['setup 1']]);
+    for (const o of owners) o.dispose();
+    assert_eq(freed, 0, 'unmounting keeps it');
+    caller.dispose();
+    assert_eq(freed, 1);
+});
+
 test('a root that builds nothing takes no room; a source stands in for a service', async () => {
     const available = state(false);
     const fake = { percent: state(40), available };

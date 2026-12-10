@@ -178,8 +178,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   place's time zone. wttr.in was rejected (one volunteer host, 3-hourly slots, strings). The
   forecast follows `svc.location` only past 3 km. A GeoClue fix is named through OpenStreetMap's
   Nominatim `reverse` once per move; a time-zone guess, or a failed lookup, by the zone's city.
-- **One forecast per call, shared by every bar:** `w.weather(options)` makes it at the call and
-  hands it to a `w.define`d widget, since `render` runs per mount (#237).
+- **One forecast per call, shared by every bar:** `w.weather`'s `setup` makes it, and each bar's
+  `render` shows it (#237).
 - **`weather` dropdown** (also `bar.dropdowns.weather`, with its own forecast while open): a
   header (the glyph, the place, "Updated 4 min ago", " · from your time zone" for a time-zone
   guess, and a "Try again" button only while the last update failed); "Now" (glyph, temperature,
