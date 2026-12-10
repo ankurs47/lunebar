@@ -8,6 +8,8 @@ use gtk::glib;
 
 pub use tempfile::TempDir;
 
+pub mod geoclue;
+
 /// A fresh folder, removed with everything in it when dropped.
 pub fn temp_dir() -> TempDir {
     tempfile::Builder::new().prefix("lunebar-test-").tempdir().expect("a temp folder")

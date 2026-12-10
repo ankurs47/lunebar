@@ -115,6 +115,13 @@ import { wrap } from './service.js';
  * @property {Signal} devices of `Battery[]`: laptop batteries first, then by kind; listed while
  *   UPower runs, laptop battery or not
  *
+ * @typedef {object} LocationService pending until the first answer
+ * @property {Signal} available `false`: no source knows where the machine is
+ * @property {Signal} latitude degrees; `null` without a location
+ * @property {Signal} longitude degrees; `null` without a location
+ * @property {Signal} accuracy metres; `null` for the time zone's
+ * @property {Signal} source `'geoclue'` or `'time_zone'` (its principal city); `null` without one
+ *
  * @typedef {object} BrightnessDisplay a live item of `svc.brightness.displays`
  * @property {string} id `'backlight:<name>'` or `'ddc:<bus>'`
  * @property {Signal} name `'Built-in display'`, or the monitor's model
@@ -217,11 +224,20 @@ import { wrap } from './service.js';
  * @property {Signal} items of `TrayItem[]`, in order of registration
  *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
- *   brightness: BrightnessService, power: PowerService, network: NetworkService,
- *   tray: TrayService }} Services
+ *   brightness: BrightnessService, location: LocationService, power: PowerService,
+ *   network: NetworkService, tray: TrayService }} Services
  */
 
-const NAMES = ['compositor', 'audio', 'battery', 'brightness', 'power', 'network', 'tray'];
+const NAMES = [
+    'compositor',
+    'audio',
+    'battery',
+    'brightness',
+    'location',
+    'power',
+    'network',
+    'tray',
+];
 
 /** @type {Map<string, Record<string, any>>} */
 const wrapped = new Map();

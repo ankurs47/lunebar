@@ -452,7 +452,9 @@ with `secret-tool store application lunebar name <name>` work too. `lunebar --te
 
 ## Services in JS
 
-**Rust services** are wrapped per runtime from their field table:
+**Rust services** (`svc.audio`, `network`, `bluetooth`, `battery`, `power`, `media`,
+`compositor`, `system`, `brightness`, `location`, `tray`; [services.md](services.md#per-service))
+are wrapped per runtime from their field table:
 
 - Each field is a signal; writable fields are writable signals that move when the daemon confirms.
 - A list is a signal of an array of live items; one object per `id`, so `w.each` keeps rows.

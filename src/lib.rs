@@ -12,6 +12,7 @@ pub mod guard;
 pub mod host;
 pub mod icons;
 pub mod ipc;
+pub mod location;
 pub mod log;
 pub mod network;
 pub mod power;
