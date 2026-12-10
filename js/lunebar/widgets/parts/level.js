@@ -49,13 +49,14 @@ export const level = define_widget('level', {
 });
 
 /**
- * The name, and the subtitle after it, dimmed: an app's name and what it plays.
+ * The name, and the subtitle after it, dimmed: an app's name and what it plays. They fill the
+ * width the row is given and ellipsize, never widening it, so a mixer stays as wide as its CSS.
  *
  * @param {unknown} name
  * @param {unknown} subtitle
  */
 function names(name, subtitle) {
-    const cut = { max_chars: 34 };
+    const cut = { max_chars: 1, hexpand: true };
     return row([text_label(name, 'name', cut), text_label(subtitle, 'subtitle', cut)], {
         class: 'names',
     });

@@ -123,12 +123,19 @@ impl Displays {
         let (weak, generation) = (self.weak.clone(), self.generation.get());
         glib::spawn_future_local(async move {
             let found = ddc::detect().await;
-            let Some(d) = weak.upgrade() else { return };
-            d.detecting.set(false);
-            if d.generation.get() == generation {
-                d.detected(found);
+            if let Some(d) = weak.upgrade() {
+                d.detect_finished(generation, found);
             }
         });
+    }
+
+    /// A detection's result, dropped if the feed stopped or DDC/CI was turned off meanwhile; a
+    /// later detection may be running then, so its flag is left alone too.
+    fn detect_finished(&self, generation: u64, found: Result<Vec<ddc::Monitor>, String>) {
+        if self.generation.get() == generation {
+            self.detecting.set(false);
+            self.detected(found);
+        }
     }
 
     fn detected(&self, found: Result<Vec<ddc::Monitor>, String>) {
@@ -193,8 +200,14 @@ impl Displays {
     }
 
     fn stop(&self) {
-        self.generation.set(self.generation.get() + 1);
         self.backlight_timer.stop();
+        self.stop_ddc();
+    }
+
+    /// Stops the DDC/CI polling and drops what's in flight: detections and reads finishing later
+    /// see a newer generation.
+    fn stop_ddc(&self) {
+        self.generation.set(self.generation.get() + 1);
         self.ddc_timer.stop();
         self.detecting.set(false);
         for m in self.monitors.borrow_mut().iter_mut() {
@@ -304,7 +317,7 @@ impl Backend for Displays {
             return;
         }
         if !on {
-            self.ddc_timer.stop();
+            self.stop_ddc();
             self.monitors.replace(Vec::new());
             self.publish();
         } else if self.follow.get().levels {
@@ -341,6 +354,22 @@ mod tests {
             displays.follow(Follow::default());
             assert!(!displays.backlight_timer.is_pending());
             assert_eq!(levels(&displays), vec![Some(70)], "stopped keeps the levels");
+        });
+    }
+
+    #[test]
+    fn a_detection_finishing_after_ddc_is_turned_off_is_dropped() {
+        on_main_context(|| {
+            let displays = Displays::under(temp_dir().path().into());
+            let monitor = ddc::Monitor { bus: 6, model: "LG HDR 4K".into(), output: None };
+            // A detection in flight when DDC/CI is turned off.
+            let generation = displays.generation.get();
+            displays.detecting.set(true);
+            displays.use_ddc(false);
+            assert!(!displays.detecting.get(), "a detection may start once it's back on");
+            displays.detect_finished(generation, Ok(vec![monitor]));
+            assert!(displays.monitors.borrow().is_empty());
+            assert!(displays.snapshot().displays.is_empty());
         });
     }
 

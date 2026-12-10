@@ -21,9 +21,6 @@ import { service_of } from './source.js';
  *   hands it over
  */
 
-/** The longest device name shown before it's cut short. */
-const NAME_CHARS = 38;
-
 /**
  * The mixer's content.
  *
@@ -158,7 +155,8 @@ export function max_of(audio) {
  * @param {AudioDevice} device
  */
 function device_row(device) {
-    const name = w.label(() => device.name.get(), { xalign: 0, max_chars: NAME_CHARS });
+    // Fills the row and ellipsizes, never widening the mixer (see w.level's names).
+    const name = w.label(() => device.name.get(), { xalign: 0, max_chars: 1, hexpand: true });
     return w.column([
         w.button(w.row([w.icon(() => (device.default.get() ? icon.check : null)), name]), {
             class: { device: true, current: device.default },

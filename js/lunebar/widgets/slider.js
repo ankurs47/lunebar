@@ -1,8 +1,8 @@
 // `w.slider`: a draggable value, as a GtkScale (widgets.md, "Inputs are controlled"). It shows its
 // `value` signal; moving it sets a writable value or calls `on_change`, with the value snapped to
 // `step`, at most every 50 ms, or with `live: false` once on release; it follows the signal once
-// the service confirms. While the pointer holds it, incoming values are ignored so it doesn't jump
-// under the pointer.
+// the service confirms. While the pointer holds it, and after it lets go until the service
+// answers, incoming values are ignored so it doesn't jump under the pointer or back.
 
 import { boolean, callback, number, optional_number, orientation } from '../checks.js';
 import { current_owner } from '../owner.js';
@@ -15,6 +15,8 @@ import { fixed, value } from './props.js';
 import { Widget } from './widget.js';
 
 const THROTTLE_MS = 50;
+// Longer than a DDC/CI write's 5 s timeout.
+const SETTLE_MS = 6000;
 
 /**
  * `w.slider(value, { min, max, step, orientation, live, on_change })`; 0 to 100 in steps of 1 by
@@ -43,24 +45,29 @@ export const slider = define({
         let wanted = 0;
         let held = false;
         const show = () => {
-            if (!held) widget.set('adjustment.value', bounds.clamp(wanted));
+            if (!held && !settle.waiting()) widget.set('adjustment.value', bounds.clamp(wanted));
         };
+        const settle = settling(show);
         bind_range(bounds, bp, mount, show);
         bind_prop(bp, 'value', mount, (v) => {
             // A level that doesn't apply (`null`) shows as the lower end.
             wanted = v ?? -Infinity;
+            settle.arrived();
             show();
         });
         bind_props(widget, bp, mount, { orientation: 'orientation' });
         const set = input_of(bp, 'value', 'on_change', mount);
         const changes = bp.props.live === false ? on_release(set) : live(set);
-        // Let go, it shows the signal again: what changed meanwhile, or the drag undone if refused.
         widget.on('hold', (down) => {
             held = down;
             changes.hold(down);
+            settle.hold(down);
             show();
         });
-        widget.on('change', (v) => changes.move(snap(v, widget), held));
+        widget.on('change', (v) => {
+            if (held) settle.moved();
+            changes.move(snap(v, widget), held);
+        });
         apply_common(widget, bp, mount);
         return widget;
     },
@@ -102,6 +109,44 @@ export function on_release(set) {
             if (down || !last) return;
             set(last.v);
             last = null;
+        },
+    };
+}
+
+/**
+ * After a drag, the slider stays where it was let go until the signal next changes, so a slow
+ * service (a monitor over DDC/CI takes a second or two) doesn't show the old value meanwhile; if
+ * nothing arrives in SETTLE_MS (the write was refused or changed nothing), `show()` puts the
+ * signal's value back.
+ *
+ * @param {() => void} show
+ * @param {number} [ms]
+ */
+export function settling(show, ms = SETTLE_MS) {
+    let moved = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let timer = null;
+    const stop = () => {
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+    };
+    current_owner().on_cleanup(stop);
+    return {
+        waiting: () => timer !== null,
+        moved: () => {
+            moved = true;
+        },
+        arrived: stop,
+        /** @param {boolean} down */
+        hold(down) {
+            stop();
+            if (!down && moved) {
+                timer = setTimeout(() => {
+                    timer = null;
+                    show();
+                }, ms);
+            }
+            moved = false;
         },
     };
 }

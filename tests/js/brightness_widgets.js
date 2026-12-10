@@ -1,5 +1,5 @@
 // w.brightness and its dropdown (builtins.md) over fake displays: the bar's own display with its
-// kind as a class, hidden without one, and the dropdown's sliders and presets, holding `live`
+// kind as a class, hidden without one, and the dropdown's level rows, holding `live`
 // while it shows. Needs a display, so it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
 import { assert_eq, needs_display, run, settle, test } from './harness.js';
@@ -43,19 +43,17 @@ test('hidden without a display', async () => {
     assert_eq(widget().visible, true);
 });
 
-test('the dropdown: a slider and presets per display, holding live while open', async () => {
+test('the dropdown: a level row per display, holding live while open', async () => {
     host.fake_brightness({ displays: DISPLAYS });
     await settle();
-    const open = opened(() => brightness_list({ presets: [25, 70] }));
+    const open = opened(() => brightness_list());
     assert_eq(host.brightness_following().live, true);
-    const shown = texts(open.tree());
-    for (const t of ['Brightness', 'Built-in display', 'DELL U2723QE', '25%', '70%']) {
-        assert_eq(shown.includes(t), true, `'${t}' in ${JSON.stringify(shown)}`);
-    }
     const displays = with_class(open.tree(), 'display');
-    assert_eq([displays.length, has(displays[1], 'ddc')], [2, true]);
-    const active = with_class(displays[1], 'active');
-    assert_eq(texts(active[0]), ['70%'], 'the preset at the level is lit');
+    assert_eq(displays.map(texts), [
+        ['Built-in display', '40%'],
+        ['DELL U2723QE', '70%'],
+    ]);
+    assert_eq([has(displays[0], 'backlight'), has(displays[1], 'ddc')], [true, true]);
     open.dispose();
     await settle();
     assert_eq(host.brightness_following().live, false);

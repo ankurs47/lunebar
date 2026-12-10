@@ -12,7 +12,7 @@ import { peripherals_list } from './builtins/peripherals.js';
 import { profile_choices } from './builtins/power_profile.js';
 import { vpn_profiles } from './builtins/vpn_profiles.js';
 import { wifi_networks } from './builtins/wifi_networks.js';
-import { any, boolean, command, list_of, number } from './checks.js';
+import { any, boolean, command, number } from './checks.js';
 
 /**
  * `make`, as `bar.dropdowns.<name>(options)`: its options checked first.
@@ -32,9 +32,7 @@ function checked(name, make, checks) {
 }
 
 export const dropdowns = Object.freeze({
-    brightness: checked('brightness', brightness_list, {
-        presets: list_of(number, 'a list of levels'),
-    }),
+    brightness: checked('brightness', brightness_list, {}),
     mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
     network: checked('network', network_details, {
         editor: (v) => (v === null ? null : command(v)),

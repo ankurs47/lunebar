@@ -1,5 +1,5 @@
 // `w.brightness` (builtins.md): a display's level as an icon and percent, scrolled straight
-// through `svc.brightness` with no OSD, and a dropdown with a slider and presets per display
+// through `svc.brightness` with no OSD, and a dropdown with a mixer-style row per display
 // (`bar.dropdowns.brightness`), which holds `live` so monitors read every 2 s while it shows.
 // The display is the bar's own output's by default, else the first; hidden without one.
 
@@ -11,32 +11,22 @@ import { service_of, service_with } from './source.js';
  * @typedef {import('../svc.js').BrightnessDisplay} BrightnessDisplay
  *
  * @typedef {object} BrightnessOptions
- * @property {number[]} [presets] levels offered as buttons under each slider
  * @property {object} [source] a service in place of `svc.brightness`
  */
-
-const PRESETS = [10, 25, 50, 75, 100];
 
 /** @param {unknown} v */
 const display_option = (v) => (typeof v === 'string' ? null : "'own', 'primary' or a display id");
 
-/** @param {unknown} v */
-const presets_option = (v) =>
-    Array.isArray(v) && v.every((p) => typeof p === 'number' && p >= 0 && p <= 100)
-        ? null
-        : 'a list of levels from 0 to 100';
-
-/** `w.brightness({ display, scroll_step, percent, presets, source })`. */
+/** `w.brightness({ display, scroll_step, percent, source })`. */
 export const brightness = w.define('brightness', {
     options: {
         display: display_option,
         scroll_step: check.number,
         percent: check.boolean,
-        presets: presets_option,
         source: service_with('displays'),
     },
-    fixed: ['display', 'scroll_step', 'percent', 'presets', 'source'],
-    render(_, { display = 'own', scroll_step = 5, percent = true, presets, source }, context) {
+    fixed: ['display', 'scroll_step', 'percent', 'source'],
+    render(_, { display = 'own', scroll_step = 5, percent = true, source }, context) {
         const b = /** @type {BrightnessService} */ (service_of(source, 'brightness'));
         const connector = context.output?.connector ?? null;
         const picked = () => pick(b.displays.get(), display, connector);
@@ -49,7 +39,7 @@ export const brightness = w.define('brightness', {
             visible: () => picked() !== null,
             tooltip: () =>
                 `${shown.name.get() ?? 'Brightness'} ${format.percent(shown.level.get())} · scroll to change`,
-            dropdown: w.dropdown(() => brightness_list({ presets, source })),
+            dropdown: w.dropdown(() => brightness_list({ source })),
         });
     },
 });
@@ -70,39 +60,25 @@ export function pick(displays, which, connector) {
 }
 
 /**
- * The dropdown's content: each display's name over a slider, then the presets.
+ * The dropdown's content: a row per display, as the mixer's output row: the icon in a chip, the
+ * name over the slider, and the percent.
  *
  * @param {BrightnessOptions} [options]
  */
-export function brightness_list({ presets = PRESETS, source } = {}) {
+export function brightness_list({ source } = {}) {
     const b = /** @type {BrightnessService} */ (
         service_of(/** @type {BrightnessService | undefined} */ (source), 'brightness')
     );
     // A `source` may have no intents to hold.
     if (typeof b.hold === 'function') b.hold('live');
-    const row_of = (/** @type {BrightnessDisplay} */ d) => display_row(d, presets);
-    return w.column(
-        [w.label('Brightness', { class: 'caption', xalign: 0 }), w.each(b.displays, row_of)],
-        { class: 'brightness_list' },
-    );
+    return w.column([w.each(b.displays, display_row)], { class: 'brightness_list' });
 }
 
-/**
- * @param {BrightnessDisplay} d
- * @param {number[]} presets
- */
-function display_row(d, presets) {
-    const preset = (/** @type {number} */ p) =>
-        w.button(w.label(format.percent(p)), {
-            class: { active: () => d.level.get() === p },
-            hexpand: true,
-            on_click: () => d.level.set(p),
-        });
-    return w.column(
-        [
-            w.level(d.level, { icon: () => icon.brightness(d.level.get()), name: d.name }),
-            w.row(presets.map(preset), { class: 'presets' }),
-        ],
-        { class: { display: true, [d.kind.peek()]: true } },
-    );
+/** @param {BrightnessDisplay} d */
+function display_row(d) {
+    return w.level(d.level, {
+        icon: () => icon.brightness(d.level.get()),
+        name: d.name,
+        class: { display: true, [d.kind.peek()]: true },
+    });
 }
