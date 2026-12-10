@@ -736,8 +736,8 @@ function header(wx, f) {
     const ready = () => !data.pending.get();
     const updated = () =>
         data.updated.pending.get()
-            ? 'Open-Meteo'
-            : `Open-Meteo · updated ${format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get())}`;
+            ? ''
+            : `Updated ${format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get())}`;
     return w.row(
         [
             w.label(() => (ready() ? condition(f().now.code, wx.night.get()).glyph : ''), {
