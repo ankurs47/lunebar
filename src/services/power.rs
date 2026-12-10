@@ -1,16 +1,16 @@
 // `svc.power` (services.md): logind's presence as `available`, from a name watch that starts with
-// the service, and power-profiles-daemon's profile in the `power` feed, written through a
-// coalescing setter.
+// the service; power-profiles-daemon's profile and logind's permissions in the `power` feed, the
+// profile written through a coalescing setter; logind's actions as async methods.
 use std::rc::{Rc, Weak};
 
-use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::{Done, Setter};
 use super::table::{Field, Kind, Table};
+use super::{AsyncResult, Service, failed};
 use crate::engine::{HostError, Value};
-use crate::power::{Backend, KNOWN_PROFILES, Snapshot};
+use crate::power::{Action, Backend, KNOWN_PROFILES, Snapshot};
 
 static TABLE: Table = Table {
     name: "power",
@@ -19,7 +19,9 @@ static TABLE: Table = Table {
         Field::new("profile", Kind::Value).feed("power").writable(),
         Field::new("profiles", Kind::Value).feed("power"),
         Field::new("degraded", Kind::Value).feed("power"),
+        Field::new("can", Kind::Value).feed("power"),
     ],
+    async_methods: &["lock", "suspend", "hibernate", "reboot", "power_off"],
     ..Table::NONE
 };
 
@@ -49,6 +51,23 @@ impl Service for PowerService {
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
         Some(self.backed.feeds())
+    }
+
+    fn call_async(&self, method: &str, _: &[Value]) -> AsyncResult {
+        let Some(action) = action(method) else {
+            return failed(HostError::invalid(format!("power: no async method '{method}'")));
+        };
+        if !self.backed.backend().snapshot().logind {
+            return failed(HostError::invalid("power: unavailable"));
+        }
+        let lease = self.backed.feeds().acquire("power");
+        let outcome = self.backed.backend().act(action);
+        let method = method.to_owned();
+        Box::pin(async move {
+            let result = outcome.await;
+            drop(lease);
+            result.map(|()| Value::Null).map_err(|e| HostError::action_failed("power", &method, e))
+        })
     }
 
     fn write(
@@ -87,19 +106,38 @@ fn sender(weak: Weak<PowerService>) -> impl Fn(&(), &Value, Done) {
     }
 }
 
+fn action(method: &str) -> Option<Action> {
+    Some(match method {
+        "lock" => Action::Lock,
+        "suspend" => Action::Suspend,
+        "hibernate" => Action::Hibernate,
+        "reboot" => Action::Reboot,
+        "power_off" => Action::PowerOff,
+        _ => return None,
+    })
+}
+
 // The fields' values in the table's order.
 fn values(s: &Snapshot) -> Vec<Value> {
+    let can = s.can;
     vec![
         s.logind.into(),
         s.profile.as_deref().into(),
         Value::Array(s.profiles.iter().map(|p| p.as_str().into()).collect()),
         s.degraded.as_deref().into(),
+        Value::object([
+            ("suspend", can.suspend.into()),
+            ("hibernate", can.hibernate.into()),
+            ("reboot", can.reboot.into()),
+            ("power_off", can.power_off.into()),
+        ]),
     ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::power::Can;
     use crate::power::fake::Fake;
     use crate::testing::on_main_context;
 
@@ -112,8 +150,43 @@ mod tests {
             profile: Some("balanced".into()),
             profiles: vec!["power-saver".into(), "balanced".into()],
             degraded: None,
+            can: Can { suspend: true, reboot: true, ..Can::default() },
         });
         (service, fake)
+    }
+
+    fn settled(result: AsyncResult) -> Result<Value, HostError> {
+        futures_util::FutureExt::now_or_never(result).expect("settled at once")
+    }
+
+    #[test]
+    fn can_is_published_as_a_record() {
+        let (service, _) = faked();
+        let values = service.backed.published().values();
+        let can = values.get("can");
+        assert_eq!(*can.get("suspend"), Value::from(true));
+        assert_eq!(*can.get("power_off"), Value::from(false));
+    }
+
+    #[test]
+    fn actions_go_to_the_backend_and_others_fail() {
+        on_main_context(|| {
+            let (service, fake) = faked();
+            settled(service.call_async("power_off", &[])).expect("powered off");
+            settled(service.call_async("lock", &[])).expect("locked");
+            assert!(settled(service.call_async("explode", &[])).is_err());
+            assert_eq!(fake.take_requests(), ["power_off", "lock"]);
+        });
+    }
+
+    #[test]
+    fn actions_fail_without_logind() {
+        on_main_context(|| {
+            let (service, fake) = faked();
+            fake.update(|s| s.logind = false);
+            assert!(settled(service.call_async("suspend", &[])).is_err());
+            assert!(fake.take_requests().is_empty());
+        });
     }
 
     #[test]

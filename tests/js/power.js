@@ -82,6 +82,16 @@ test('the profile is written and moves when the daemon confirms', async () => {
     assert_eq(message.includes('one of [power-saver, balanced, performance]'), true, message);
 });
 
+test("logind's permissions are a record and its actions resolve", async () => {
+    host.fake_power({ logind: true, profiles: PROFILES, can: { hibernate: false } });
+    const p = svc.power;
+    assert_eq(p.can.peek(), { suspend: true, hibernate: false, reboot: true, power_off: true });
+    host.power_requests();
+    await p.lock();
+    await p.power_off();
+    assert_eq(host.power_requests(), ['lock', 'power_off']);
+});
+
 test('the tooltip summary', () => {
     const charge = {
         percent: 54,

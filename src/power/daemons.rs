@@ -1,5 +1,5 @@
-// The D-Bus power backend: logind's name watched from the start, and while followed, a proxy for
-// power-profiles-daemon on gio's cached properties. A profile set before the proxy is ready waits
+// The D-Bus power backend: logind's name watched from the start, and while followed, logind's
+// permissions asked once and a proxy for power-profiles-daemon on gio's cached properties. A profile set before the proxy is ready waits
 // for it (the newest only), up to the call timeout. Stopping drops the proxy and keeps the profile
 // fields; replies for an older start are ignored.
 use std::cell::{Cell, RefCell};
@@ -10,7 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 
-use super::{Backend, Snapshot, profiles};
+use super::{Action, Backend, Outcome, Snapshot, logind, profiles};
 use crate::dbus::{self, NameWatch};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
@@ -68,6 +68,7 @@ impl Daemons {
     fn start(&self) {
         let generation = self.generation.get() + 1;
         self.generation.set(generation);
+        self.ask_logind(generation);
         let weak = self.weak.clone();
         dbus::system_proxy(PROFILES, PROFILES_PATH, PROFILES, move |result| {
             let Some(d) = weak.upgrade().filter(|d| d.generation.get() == generation) else {
@@ -80,6 +81,18 @@ impl Daemons {
                     d.give_up_waiting();
                 }
             }
+        });
+    }
+
+    fn ask_logind(&self, generation: u64) {
+        let weak = self.weak.clone();
+        glib::spawn_future_local(async move {
+            let can = logind::can().await;
+            let Some(d) = weak.upgrade().filter(|d| d.generation.get() == generation) else {
+                return;
+            };
+            d.snapshot.borrow_mut().can = can;
+            d.notifier.notify();
         });
     }
 
@@ -175,5 +188,9 @@ impl Backend for Daemons {
     fn set_profile(&self, profile: &str, done: Done) {
         let connecting = self.following() && self.proxy.borrow().is_none();
         if connecting { self.wait(profile, done) } else { self.send(profile, done) }
+    }
+
+    fn act(&self, action: Action) -> Outcome {
+        Box::pin(logind::act(action))
     }
 }
