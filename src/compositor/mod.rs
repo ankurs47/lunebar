@@ -6,6 +6,7 @@ pub mod caps;
 pub mod command;
 pub mod fake;
 mod generic;
+mod hyprland;
 pub mod items;
 mod niri;
 
@@ -47,6 +48,10 @@ impl Compositor {
     /// The backend `name` names; generic for a compositor without one.
     pub fn new(name: &str, var: impl Fn(&str) -> Option<String>) -> Rc<Self> {
         let backend: Rc<dyn Backend> = match name {
+            "hyprland" => Rc::new(hyprland::Hyprland::new(
+                var("XDG_RUNTIME_DIR"),
+                var("HYPRLAND_INSTANCE_SIGNATURE"),
+            )),
             "niri" => Rc::new(niri::Niri::new(var("NIRI_SOCKET"))),
             "generic" => Rc::new(generic::Generic::default()),
             _ => {
@@ -171,6 +176,11 @@ impl Compositor {
         if allowed { self.items.keyboard_layouts() } else { KeyboardLayouts::default() }
     }
 
+    /// The binding mode or submap, `None` for the default; `None` without `caps.modes`.
+    pub fn mode(&self) -> Option<String> {
+        self.items.mode().filter(|_| self.caps().has(Cap::Modes))
+    }
+
     /// Niri's overview is open; `false` without `caps.overview`.
     pub fn overview(&self) -> bool {
         self.caps().has(Cap::Overview) && self.items.overview()
@@ -259,16 +269,24 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_layouts_and_overview_need_their_capabilities() {
+    fn keyboard_layouts_overview_and_mode_need_their_capabilities() {
         let compositor = Compositor::new("niri", |_| None);
         compositor.items.set_overview(true);
         let layouts = KeyboardLayouts { names: vec!["US".into()], current: Some(0) };
         compositor.items.set_keyboard_layouts(layouts.clone());
+        compositor.items.set_mode(Some("resize".into()));
         assert!(!compositor.overview());
         assert_eq!(compositor.keyboard_layouts(), KeyboardLayouts::default());
-        compositor.caps.set(Caps::of(&[Cap::Overview, Cap::KeyboardLayout]));
+        assert_eq!(compositor.mode(), None);
+        compositor.caps.set(Caps::of(&[Cap::Overview, Cap::KeyboardLayout, Cap::Modes]));
         assert!(compositor.overview());
         assert_eq!(compositor.keyboard_layouts(), layouts);
+        assert_eq!(compositor.mode().as_deref(), Some("resize"));
+    }
+
+    #[test]
+    fn hyprland_finds_its_instance_under_the_runtime_dir() {
+        assert_eq!(Compositor::new("hyprland", |_| None).name(), "hyprland");
     }
 
     #[test]

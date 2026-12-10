@@ -58,6 +58,7 @@ pub struct Items {
     windows: RefCell<Vec<Window>>,
     keyboard_layouts: RefCell<KeyboardLayouts>,
     overview: Cell<bool>,
+    mode: RefCell<Option<String>>,
     notifier: Notifier,
 }
 
@@ -89,6 +90,15 @@ impl Items {
 
     pub fn set_overview(&self, open: bool) {
         self.overview.set(open);
+    }
+
+    /// The binding mode or submap; `None` for the default.
+    pub fn mode(&self) -> Option<String> {
+        self.mode.borrow().clone()
+    }
+
+    pub fn set_mode(&self, mode: Option<String>) {
+        *self.mode.borrow_mut() = mode;
     }
 
     pub fn workspaces(&self) -> Ref<'_, Vec<Workspace>> {

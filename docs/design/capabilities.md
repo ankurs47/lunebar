@@ -27,7 +27,7 @@ Config code sees them as `bar.caps`.
 | `move_windows` | `window.move_to()` | IPC | IPC | IPC | no |
 | `urgent` | `urgent` on windows | IPC | IPC | IPC | no |
 | `fullscreen` | `fullscreen` on windows; `hide_on_fullscreen` | IPC | no (#52) | IPC | foreign-toplevel |
-| `columns` | `column` in scrolling layouts | IPC | IPC | no | no |
+| `columns` | `column` in scrolling layouts | no | IPC | no | no |
 | `keyboard_layout` | Layouts and switching | IPC | IPC | IPC | no |
 | `modes` | Binding mode or submap | IPC | no | IPC | no |
 | `overview` | `overview`, `toggle_overview()` | no | IPC | no | no |
@@ -41,6 +41,13 @@ Config code sees them as `bar.caps`.
 
 - **Generic:** ext-workspace has no focus, so the focused workspace is the active one on the
   focused window's output. Hidden workspaces are left out; window ids are Lunebar's own.
+- **Hyprland:** the event stream says what changed; titles, focus, urgency, closing and submaps
+  apply in place, anything else fetches a new snapshot (`j/monitors`, `j/workspaces`, `j/clients`,
+  `j/devices`, `j/activewindow`, `j/submap`), one at a time and once more if events came during
+  it. Commands use the running config's dispatch syntax (Lua or hyprlang, from `j/status`).
+  Urgency comes from events only and lasts until the window is focused. Keyboard layouts are named
+  as configured (`us`, `de`): Hyprland names only the active one in full. Its IPC has no
+  scrolling-layout columns; `move_to` doesn't follow the window. Checked on 0.57.2.
 - **Niri:** needs 25.05 or later (older times out and falls back to generic). One event-stream
   connection; each command opens its own. A window's `output` is its workspace's; `move_to` doesn't
   follow the window.
