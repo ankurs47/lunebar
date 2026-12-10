@@ -60,7 +60,7 @@ test('week numbers lead each row: ISO, of the row’s Thursday', () => {
     const weeks = cells.filter((c) => c.kind === 'week').map((c) => c.text);
     assert_eq(weeks, ['49', '50', '51', '52', '53', '1']);
     assert_eq(
-        cells.slice(8).map((c, i) => c.kind === 'week'),
+        cells.slice(8).map((c) => c.kind === 'week'),
         cells.slice(8).map((_, i) => i % 8 === 0),
     );
 });
