@@ -21,6 +21,7 @@ use crate::host::fake_bus::{self, FakeService, PrivateBus};
 use crate::host::fake_server::{FakeServer, Hit, Route};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
+use crate::location::fake::{Fake as LocationFake, snapshot_of as location_snapshot};
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
 use crate::tray::fake::Fake as TrayFake;
@@ -149,6 +150,16 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         |b, f| b.options.services.battery().use_backend(f),
     );
     host.add("battery_following", move |_| Ok(battery.following().into()));
+    let location = Rc::new(LocationFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_location",
+        &location,
+        |f, v| f.set(location_snapshot(v)),
+        |b, f| b.options.services.location().use_backend(f),
+    );
+    host.add("location_following", move |_| Ok(location.following().into()));
     let power = Rc::new(PowerFake::default());
     add_fake(
         host,

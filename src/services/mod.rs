@@ -10,6 +10,7 @@ mod brightness;
 mod compositor;
 pub mod feeds;
 mod list;
+mod location;
 mod network;
 mod power;
 mod published;
@@ -25,6 +26,7 @@ pub use audio::AudioService;
 pub use battery::BatteryService;
 pub use brightness::BrightnessService;
 pub use compositor::CompositorService;
+pub use location::LocationService;
 pub use network::NetworkService;
 pub use power::PowerService;
 pub use published::{Published, Subscription};
@@ -36,6 +38,7 @@ use crate::brightness::Displays;
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
+use crate::location::{Locator, Settings as LocationSettings};
 use crate::network::NetworkManager;
 use crate::power::Daemons;
 use crate::tray::Sni;
@@ -105,6 +108,7 @@ pub struct Services {
     audio: OnceCell<Rc<AudioService>>,
     battery: OnceCell<Rc<BatteryService>>,
     brightness: OnceCell<Rc<BrightnessService>>,
+    location: OnceCell<Rc<LocationService>>,
     power: OnceCell<Rc<PowerService>>,
     network: OnceCell<Rc<NetworkService>>,
     tray: OnceCell<Rc<TrayService>>,
@@ -118,6 +122,7 @@ impl Services {
             audio: OnceCell::new(),
             battery: OnceCell::new(),
             brightness: OnceCell::new(),
+            location: OnceCell::new(),
             power: OnceCell::new(),
             network: OnceCell::new(),
             tray: OnceCell::new(),
@@ -135,6 +140,7 @@ impl Services {
             "audio" => Some(self.audio().clone()),
             "battery" => Some(self.battery().clone()),
             "brightness" => Some(self.brightness().clone()),
+            "location" => Some(self.location().clone()),
             "power" => Some(self.power().clone()),
             "network" => Some(self.network().clone()),
             "tray" => Some(self.tray().clone()),
@@ -159,6 +165,11 @@ impl Services {
     /// `svc.brightness`: backlights and DDC/CI monitors read while its feed runs.
     pub fn brightness(&self) -> &Rc<BrightnessService> {
         self.brightness.get_or_init(|| BrightnessService::new(Displays::new()))
+    }
+
+    /// `svc.location`: GeoClue, or the time zone, while its feed runs.
+    pub fn location(&self) -> &Rc<LocationService> {
+        self.location.get_or_init(|| LocationService::new(Locator::new(LocationSettings::system())))
     }
 
     /// `svc.power`: logind watched from the first access, power profiles while its feed runs.
@@ -193,10 +204,11 @@ impl Services {
     /// The services made so far; the compositor always.
     fn started(&self) -> Vec<Rc<dyn Service>> {
         let compositor: Rc<dyn Service> = self.compositor.clone();
-        let others: [Option<Rc<dyn Service>>; 6] = [
+        let others: [Option<Rc<dyn Service>>; 7] = [
             self.audio.get().map(|s| s.clone() as Rc<dyn Service>),
             self.battery.get().map(|s| s.clone() as Rc<dyn Service>),
             self.brightness.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.location.get().map(|s| s.clone() as Rc<dyn Service>),
             self.power.get().map(|s| s.clone() as Rc<dyn Service>),
             self.network.get().map(|s| s.clone() as Rc<dyn Service>),
             self.tray.get().map(|s| s.clone() as Rc<dyn Service>),
