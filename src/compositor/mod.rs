@@ -6,6 +6,7 @@ pub mod caps;
 pub mod command;
 pub mod fake;
 mod generic;
+mod hyprland;
 pub mod items;
 mod niri;
 
@@ -47,6 +48,10 @@ impl Compositor {
     /// The backend `name` names; generic for a compositor without one.
     pub fn new(name: &str, var: impl Fn(&str) -> Option<String>) -> Rc<Self> {
         let backend: Rc<dyn Backend> = match name {
+            "hyprland" => Rc::new(hyprland::Hyprland::new(
+                var("XDG_RUNTIME_DIR"),
+                var("HYPRLAND_INSTANCE_SIGNATURE"),
+            )),
             "niri" => Rc::new(niri::Niri::new(var("NIRI_SOCKET"))),
             "generic" => Rc::new(generic::Generic::default()),
             _ => {
@@ -169,6 +174,11 @@ impl Compositor {
     pub fn keyboard_layouts(&self) -> KeyboardLayouts {
         let allowed = self.caps().has(Cap::KeyboardLayout);
         if allowed { self.items.keyboard_layouts() } else { KeyboardLayouts::default() }
+    }
+
+    /// The binding mode or submap, `None` for the default; `None` without `caps.modes`.
+    pub fn mode(&self) -> Option<String> {
+        self.items.mode().filter(|_| self.caps().has(Cap::Modes))
     }
 
     /// Niri's overview is open; `false` without `caps.overview`.
