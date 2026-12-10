@@ -1,0 +1,888 @@
+// A weather widget with a forecast dropdown, on Open-Meteo (#233): a dogfood custom widget (#53)
+// written in the public API only. The bar shows the condition's glyph and the temperature; the
+// dropdown the place, now, its details, the next six hours and three days. Without a `location`
+// it follows `svc.location`, naming a GeoClue fix through OpenStreetMap's Nominatim (once per
+// move) and a time-zone guess by the zone's city. Styles: examples/weather.css.
+//
+//     import { weather } from './weather.js';
+//     right: [weather({ location: 'Berlin' })]
+
+import { AbortError, check, derive, exec, format, http, poll, state, svc, w } from 'lunebar';
+
+/**
+ * @template T @typedef {import('lunebar:/lunebar/signal.js').Signal<T>} Signal
+ */
+/** @typedef {import('lunebar:/lunebar/async_derive.js').AsyncDerive} AsyncDerive */
+/** @typedef {'metric' | 'imperial'} Units */
+/** @typedef {'pinned' | 'geoclue' | 'time_zone'} Origin */
+/** @typedef {'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm'} Kind */
+
+/**
+ * Where to fetch: Open-Meteo's two APIs (it can be self-hosted) and Nominatim's.
+ *
+ * @typedef {object} Api
+ * @property {string} forecast
+ * @property {string} geocoding
+ * @property {string} reverse
+ */
+
+/**
+ * @typedef {object} Place
+ * @property {number} latitude
+ * @property {number} longitude
+ * @property {string | null} name `null`: the forecast's time zone's city
+ * @property {Origin} origin
+ */
+
+/**
+ * @typedef {object} Hour
+ * @property {number} at ms since the epoch
+ * @property {number} temp
+ * @property {number} rain percent
+ * @property {number} code a WMO code
+ * @property {boolean} night
+ */
+
+/**
+ * @typedef {object} Day
+ * @property {number} date the day's start, ms since the epoch
+ * @property {number} code
+ * @property {number} high
+ * @property {number} low
+ * @property {number} rain the day's highest chance, percent
+ * @property {number} sunrise ms since the epoch
+ * @property {number} sunset ms since the epoch
+ */
+
+/**
+ * A reply, shaped once: what's shown, rounded, in ms and the place's time zone.
+ *
+ * @typedef {object} Forecast
+ * @property {string} place
+ * @property {Origin} origin
+ * @property {string} timezone IANA
+ * @property {'C' | 'F'} unit
+ * @property {string} speed_unit
+ * @property {{ code: number, temp: number, feels_like: number, humidity: number,
+ *   wind: string, uv: number, night: boolean }} now
+ * @property {Day[]} days
+ * @property {Hour[]} hours
+ */
+
+/**
+ * @typedef {object} Weather
+ * @property {AsyncDerive} forecast a poll of the `Forecast`
+ * @property {Signal<boolean>} night whether it's night at the place, turning at sunrise and sunset
+ * @property {Signal<number>} clock now, by the minute
+ */
+
+/** @type {Api} */
+export const OPEN_METEO = Object.freeze({
+    forecast: 'https://api.open-meteo.com/v1/forecast',
+    geocoding: 'https://geocoding-api.open-meteo.com/v1/search',
+    reverse: 'https://nominatim.openstreetmap.org/reverse',
+});
+
+/** How far a location moves before the forecast follows it. */
+const MOVE_KM = 3;
+const HOUR_MS = 3_600_000;
+/** Rounded, without `-0`. @param {number} x */
+const round = (x) => Math.round(x) || 0;
+const WARNING = '\u{F0026}';
+
+/** @type {Record<string, import('lunebar:/lunebar/checks.js').Check>} */
+const OPTIONS = {
+    location: check.optional(location_check),
+    units: check.optional(check.one_of('metric', 'imperial')),
+    refresh: check.optional(duration_check),
+    api: check.optional(api_check),
+};
+
+/**
+ * `weather({ location, units, refresh, api, ...common props })`: the bar widget. Its forecast is
+ * made here, at the config's top level, so every bar shares one.
+ *
+ * @param {{ location?: string | { latitude: number, longitude: number, name?: string },
+ *   units?: Units, refresh?: number | string, api?: Partial<Api>, [prop: string]: unknown }} [options]
+ */
+export function weather(options = {}) {
+    const { location, units, refresh, api, ...props } = options;
+    return weather_widget(forecast({ location, units, refresh, api }), props);
+}
+
+/**
+ * The forecast for `location` (a place name, coordinates, or `svc.location`), refetched every
+ * `refresh` and when the place moves.
+ *
+ * @param {{ location?: string | { latitude: number, longitude: number, name?: string },
+ *   units?: Units, refresh?: number | string, api?: Partial<Api> }} [options]
+ * @returns {Weather}
+ */
+export function forecast(options = {}) {
+    checked('forecast', options);
+    const api = { ...OPEN_METEO, ...options.api };
+    const place = place_of(options.location, api);
+    const units = options.units ? state(options.units) : locale_units();
+    const data = poll(options.refresh ?? '10m', function* () {
+        const p = place_now(place);
+        const u = units.get();
+        const query = forecast_query(p, u);
+        return shape(/** @type {Reply} */ (yield http.json(api.forecast, { query })), p, u);
+    });
+    const clock = poll(60, () => Date.now(), { align: true, init: Date.now() });
+    const night = derive(() => is_night(/** @type {Forecast} */ (data.get()), clock.get()));
+    return { forecast: data, night, clock };
+}
+
+/** @param {string} what @param {Record<string, unknown>} options */
+function checked(what, options) {
+    for (const [key, value] of Object.entries(options)) {
+        const check_of = OPTIONS[key];
+        if (!check_of) throw new TypeError(`${what}: '${key}' is not an option`);
+        const expected = check_of(value);
+        if (expected) throw new TypeError(`${what}: '${key}' should be ${expected}`);
+    }
+}
+
+/** @param {unknown} v */
+function location_check(v) {
+    if (typeof v === 'string' && v.trim()) return null;
+    const p = /** @type {{ latitude?: unknown, longitude?: unknown, name?: unknown }} */ (v);
+    const ok =
+        typeof v === 'object' &&
+        v !== null &&
+        typeof p.latitude === 'number' &&
+        typeof p.longitude === 'number' &&
+        (p.name === undefined || typeof p.name === 'string');
+    return ok ? null : "a place name or { latitude, longitude, name }, such as 'Berlin'";
+}
+
+/** @param {unknown} v */
+function duration_check(v) {
+    return typeof v === 'number' || typeof v === 'string' ? null : "a duration, such as '10m'";
+}
+
+/** @param {unknown} v */
+function api_check(v) {
+    if (typeof v !== 'object' || v === null) return 'an object of URLs';
+    const keys = Object.keys(OPEN_METEO);
+    for (const [key, url] of Object.entries(v)) {
+        if (!keys.includes(key) || typeof url !== 'string') return `URLs for ${keys.join(', ')}`;
+    }
+    return null;
+}
+
+// The place
+
+/**
+ * The place as a signal: pinned coordinates as they are, a name geocoded once, else
+ * `svc.location` (`null` without one).
+ *
+ * @param {string | { latitude: number, longitude: number, name?: string } | undefined} location
+ * @param {Api} api
+ * @returns {Signal<Place | null>}
+ */
+function place_of(location, api) {
+    if (location === undefined) return automatic_place(api);
+    if (typeof location === 'string') return geocoded(location, api);
+    const { latitude, longitude, name = null } = location;
+    return state({ latitude, longitude, name, origin: /** @type {Origin} */ ('pinned') });
+}
+
+/**
+ * The place a run fetches for: waits while it's pending, and fails with its error, or without a
+ * location.
+ *
+ * @param {Signal<Place | null>} place
+ */
+function place_now(place) {
+    const failed = 'error' in place ? /** @type {AsyncDerive} */ (place).error.get() : null;
+    if (failed && place.pending.get()) throw failed;
+    const p = place.get();
+    if (p === null) throw new Error('No location: GeoClue and the time zone know none');
+    return p;
+}
+
+/**
+ * @param {string} name
+ * @param {Api} api
+ */
+function geocoded(name, api) {
+    return derive(function* () {
+        const query = { name, count: 1, format: 'json' };
+        return geocode_place(
+            /** @type {GeocodeReply} */ (yield http.json(api.geocoding, { query })),
+            name,
+        );
+    });
+}
+
+/**
+ * @typedef {{ results?: { name: string, admin1?: string, latitude: number,
+ *   longitude: number }[] }} GeocodeReply
+ */
+
+/**
+ * The first place in a geocoding reply.
+ *
+ * @param {GeocodeReply} reply
+ * @param {string} name what was searched for
+ * @returns {Place}
+ */
+export function geocode_place(reply, name) {
+    const found = reply.results?.[0];
+    if (!found) throw new Error(`Open-Meteo knows no place called '${name}'`);
+    const shown =
+        found.admin1 && found.admin1 !== found.name ? `${found.name}, ${found.admin1}` : found.name;
+    return { latitude: found.latitude, longitude: found.longitude, name: shown, origin: 'pinned' };
+}
+
+/**
+ * `svc.location`, moved only past `MOVE_KM`, with a GeoClue fix named by Nominatim.
+ *
+ * @param {Api} api
+ */
+function automatic_place(api) {
+    const point = settled_point();
+    return derive(function* () {
+        const p = point.get();
+        if (p === null) return null;
+        const name = p.origin === 'geoclue' ? yield* reverse_name(p, api) : null;
+        return { ...p, name };
+    });
+}
+
+/**
+ * `svc.location`'s point, kept until it moves `MOVE_KM` or changes source, so drift doesn't refetch.
+ *
+ * @returns {Signal<{ latitude: number, longitude: number, origin: Origin } | null>}
+ */
+function settled_point() {
+    /** @type {{ latitude: number, longitude: number, origin: Origin } | null} */
+    let last = null;
+    return derive(() => {
+        const l = svc.location;
+        const p = l.available.get()
+            ? { latitude: l.latitude.get(), longitude: l.longitude.get(), origin: l.source.get() }
+            : null;
+        const moved = !p || !last || last.origin !== p.origin || km_between(last, p) >= MOVE_KM;
+        if (moved) last = p;
+        return last;
+    });
+}
+
+/**
+ * The great-circle distance between two points, in km.
+ *
+ * @param {{ latitude: number, longitude: number }} a
+ * @param {{ latitude: number, longitude: number }} b
+ */
+export function km_between(a, b) {
+    const rad = Math.PI / 180;
+    const dlat = (b.latitude - a.latitude) * rad;
+    const dlon = (b.longitude - a.longitude) * rad;
+    const h =
+        Math.sin(dlat / 2) ** 2 +
+        Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dlon / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * The town at a point from Nominatim, or `null` when it fails (the time zone's city stands in).
+ *
+ * @param {{ latitude: number, longitude: number }} p
+ * @param {Api} api
+ */
+function* reverse_name(p, api) {
+    const query = { lat: p.latitude, lon: p.longitude, format: 'jsonv2', zoom: 10 };
+    try {
+        return reverse_place(/** @type {ReverseReply} */ (yield http.json(api.reverse, { query })));
+    } catch (e) {
+        if (e instanceof AbortError) throw e;
+        console.warn(`weather: no name for the location (${describe(e)})`);
+        return null;
+    }
+}
+
+/** @typedef {{ name?: string, address?: Record<string, string> }} ReverseReply */
+
+/**
+ * A reverse reply's town, with its state when it has one.
+ *
+ * @param {ReverseReply} reply
+ */
+export function reverse_place(reply) {
+    const a = reply.address ?? {};
+    const town = a.city ?? a.town ?? a.village ?? a.municipality ?? reply.name ?? null;
+    if (!town) return null;
+    return a.state && a.state !== town ? `${town}, ${a.state}` : town;
+}
+
+/** @param {unknown} e */
+function describe(e) {
+    return (e && typeof e === 'object' && 'reason' in e && e.reason) || String(e);
+}
+
+/**
+ * The locale's measurement system (`LC_MEASUREMENT`), not where the machine is, so a trip
+ * abroad doesn't flip units: pending until `locale` answers, metric if it fails.
+ *
+ * @returns {Signal<Units>}
+ */
+function locale_units() {
+    /** @type {import('lunebar:/lunebar/signal.js').State<Units>} */
+    const units = state();
+    exec(['locale', 'measurement'], { timeout: 5 }).then(
+        (r) => units.set(units_of(r.stdout)),
+        (e) => {
+            console.warn(`weather: the locale's units are unknown (${describe(e)}); metric`);
+            units.set('metric');
+        },
+    );
+    return units;
+}
+
+/**
+ * `locale measurement`'s answer as units: 2 is the US system.
+ *
+ * @param {string} stdout
+ * @returns {Units}
+ */
+export function units_of(stdout) {
+    return stdout.trim() === '2' ? 'imperial' : 'metric';
+}
+
+// The forecast
+
+/**
+ * @param {Place} p
+ * @param {Units} units
+ */
+export function forecast_query(p, units) {
+    return {
+        latitude: p.latitude,
+        longitude: p.longitude,
+        timezone: 'auto',
+        timeformat: 'unixtime',
+        forecast_days: 3,
+        current:
+            'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,' +
+            'wind_speed_10m,wind_direction_10m,uv_index',
+        hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
+        daily:
+            'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,' +
+            'sunrise,sunset',
+        temperature_unit: units === 'imperial' ? 'fahrenheit' : null,
+        wind_speed_unit: units === 'imperial' ? 'mph' : null,
+    };
+}
+
+/**
+ * @typedef {object} Reply
+ * @property {string} timezone
+ * @property {Record<string, number>} current
+ * @property {Record<string, number[]>} hourly
+ * @property {Record<string, number[]>} daily
+ */
+
+/**
+ * A forecast reply shaped for display.
+ *
+ * @param {Reply} reply
+ * @param {Place} place
+ * @param {Units} units
+ * @returns {Forecast}
+ */
+export function shape(reply, place, units) {
+    const imperial = units === 'imperial';
+    return {
+        place: place.name ?? zone_city(reply.timezone),
+        origin: place.origin,
+        timezone: reply.timezone,
+        unit: imperial ? 'F' : 'C',
+        speed_unit: imperial ? 'mph' : 'km/h',
+        now: shape_now(reply.current, imperial ? 'mph' : 'km/h'),
+        days: shape_days(reply.daily),
+        hours: shape_hours(reply.hourly),
+    };
+}
+
+/**
+ * @param {Record<string, number>} c
+ * @param {string} speed_unit
+ */
+function shape_now(c, speed_unit) {
+    return {
+        code: c.weather_code,
+        temp: round(c.temperature_2m),
+        feels_like: round(c.apparent_temperature),
+        humidity: round(c.relative_humidity_2m),
+        wind: `${compass(c.wind_direction_10m)} ${round(c.wind_speed_10m)} ${speed_unit}`,
+        uv: round(c.uv_index),
+        night: c.is_day === 0,
+    };
+}
+
+/** @param {Record<string, number[]>} d @returns {Day[]} */
+function shape_days(d) {
+    return d.time.map((t, i) => ({
+        date: t * 1000,
+        code: d.weather_code[i],
+        high: round(d.temperature_2m_max[i]),
+        low: round(d.temperature_2m_min[i]),
+        rain: d.precipitation_probability_max[i] ?? 0,
+        sunrise: d.sunrise[i] * 1000,
+        sunset: d.sunset[i] * 1000,
+    }));
+}
+
+/** @param {Record<string, number[]>} h @returns {Hour[]} */
+function shape_hours(h) {
+    return h.time.map((t, i) => ({
+        at: t * 1000,
+        temp: round(h.temperature_2m[i]),
+        rain: h.precipitation_probability[i] ?? 0,
+        code: h.weather_code[i],
+        night: h.is_day[i] === 0,
+    }));
+}
+
+/**
+ * A time zone's city, as a place name: `America/New_York` is New York.
+ *
+ * @param {string} zone
+ */
+export function zone_city(zone) {
+    return (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ');
+}
+
+/**
+ * A direction in degrees as one of 16 compass points.
+ *
+ * @param {number} degrees
+ */
+export function compass(degrees) {
+    const points = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
+    return points[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
+}
+
+/**
+ * Whether `now` is between a sunset and the next sunrise; the reply's own `is_day` once `now`
+ * is past the forecast's days.
+ *
+ * @param {Forecast} f
+ * @param {number} now ms since the epoch
+ */
+export function is_night(f, now) {
+    const last = f.days.at(-1);
+    if (!last || now >= last.date + 24 * HOUR_MS) return f.now.night;
+    return !f.days.some((d) => d.sunrise <= now && now < d.sunset);
+}
+
+/**
+ * Six hourly slots from the one `now` is in, across midnight.
+ *
+ * @param {Forecast} f
+ * @param {number} now ms since the epoch
+ */
+export function next_hours(f, now) {
+    return f.hours.filter((h) => h.at + HOUR_MS > now).slice(0, 6);
+}
+
+/**
+ * The next sunrise by night and the next sunset by day, or `null` past the forecast.
+ *
+ * @param {Forecast} f
+ * @param {boolean} night
+ * @param {number} now
+ * @returns {{ name: 'Sunrise' | 'Sunset', at: number } | null}
+ */
+export function next_sun(f, night, now) {
+    const field = night ? 'sunrise' : 'sunset';
+    const day = f.days.find((d) => d[field] > now);
+    return day ? { name: night ? 'Sunrise' : 'Sunset', at: day[field] } : null;
+}
+
+// WMO codes
+
+/** @type {[codes: number[], text: string[], kind: Kind, day: number, night: number][]} */
+const CONDITIONS = [
+    [[0], ['Clear sky'], 'clear', 0xe30d, 0xe32b],
+    [[1], ['Mainly clear'], 'clear', 0xe30c, 0xe379],
+    [[2], ['Partly cloudy'], 'cloudy', 0xe302, 0xe37e],
+    [[3], ['Overcast'], 'cloudy', 0xe312, 0xe312],
+    [[45, 48], ['Fog', 'Rime fog'], 'fog', 0xe313, 0xe313],
+    [[51, 53, 55], ['Light drizzle', 'Drizzle', 'Dense drizzle'], 'rain', 0xe31b, 0xe31b],
+    [[56, 57], ['Freezing drizzle', 'Dense freezing drizzle'], 'rain', 0xe3ad, 0xe3ad],
+    [[61, 63, 65], ['Light rain', 'Rain', 'Heavy rain'], 'rain', 0xe318, 0xe318],
+    [[66, 67], ['Freezing rain', 'Heavy freezing rain'], 'rain', 0xe3ad, 0xe3ad],
+    [[71, 73, 75], ['Light snow', 'Snow', 'Heavy snow'], 'snow', 0xe31a, 0xe31a],
+    [[77], ['Snow grains'], 'snow', 0xe31a, 0xe31a],
+    [[80, 81, 82], ['Light showers', 'Showers', 'Violent showers'], 'rain', 0xe319, 0xe319],
+    [[85, 86], ['Snow showers', 'Heavy snow showers'], 'snow', 0xe31a, 0xe31a],
+    [[95], ['Thunderstorm'], 'storm', 0xe31d, 0xe31d],
+    [[96, 99], ['Thunderstorm with hail', 'Thunderstorm with heavy hail'], 'storm', 0xe31d, 0xe31d],
+];
+
+/**
+ * A WMO code's text, kind (a CSS class) and Nerd Font glyph, by day or night.
+ *
+ * @param {number} code
+ * @param {boolean} night
+ * @returns {{ text: string, kind: Kind, glyph: string }}
+ */
+export function condition(code, night) {
+    for (const [codes, texts, kind, day, by_night] of CONDITIONS) {
+        const i = codes.indexOf(code);
+        if (i >= 0)
+            return { text: texts[i], kind, glyph: String.fromCodePoint(night ? by_night : day) };
+    }
+    return { text: 'Unknown', kind: 'cloudy', glyph: String.fromCodePoint(0xe374) };
+}
+
+const KINDS = /** @type {Kind[]} */ (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm']);
+
+/**
+ * A condition's kind and `night` as classes for `class:`.
+ *
+ * @param {() => { code: number, night: boolean } | null} which
+ */
+function condition_classes(which) {
+    /** @type {Record<string, () => boolean>} */
+    const classes = { night: () => which()?.night ?? false };
+    for (const kind of KINDS) {
+        classes[kind] = () => {
+            const c = which();
+            return c !== null && condition(c.code, c.night).kind === kind;
+        };
+    }
+    return classes;
+}
+
+// The bar
+
+const weather_widget = w.define('weather', {
+    content: [is_weather],
+    options: {},
+    fixed: [0],
+    render([wx]) {
+        const data = wx.forecast;
+        const f = () => /** @type {Forecast} */ (data.get());
+        const shown = () =>
+            data.pending.get() ? null : { code: f().now.code, night: wx.night.get() };
+        const failed = () => data.pending.get() && data.error.get() !== null;
+        return w.row(
+            [
+                w.label(() => glyph_text(shown(), failed()), { class: 'glyph' }),
+                w.label(() => (shown() ? `${f().now.temp}°${f().unit}` : failed() ? '—' : '…'), {
+                    class: 'temp',
+                }),
+            ],
+            {
+                class: condition_classes(shown),
+                status: data,
+                tooltip: () =>
+                    shown() ? tooltip_of(f()) : failed() ? 'Weather' : 'Weather: loading',
+                dropdown: w.dropdown(() => forecast_view(wx), { class: 'weather' }),
+            },
+        );
+    },
+});
+
+/** @param {unknown} v */
+function is_weather(v) {
+    const ok = typeof v === 'object' && v !== null && 'forecast' in v && 'night' in v;
+    return ok ? null : 'a forecast(...)';
+}
+
+/**
+ * @param {{ code: number, night: boolean } | null} shown
+ * @param {boolean} failed
+ */
+function glyph_text(shown, failed) {
+    if (shown) return condition(shown.code, shown.night).glyph;
+    return failed ? WARNING : '';
+}
+
+/**
+ * `Berlin, State of Berlin: Partly cloudy, 12°C, feels like 9°`.
+ *
+ * @param {Forecast} f
+ */
+export function tooltip_of(f) {
+    const { text } = condition(f.now.code, false);
+    return `${f.place}: ${text}, ${f.now.temp}°${f.unit}, feels like ${f.now.feels_like}°`;
+}
+
+// The dropdown
+
+/**
+ * The forecast's dropdown content: header, the error line (from `status:`), now, details, the
+ * next hours, and three days.
+ *
+ * @param {Weather} wx
+ */
+export function forecast_view(wx) {
+    const data = wx.forecast;
+    const f = () => /** @type {Forecast} */ (data.get());
+    return w.column(
+        [
+            header(wx, f),
+            w.show(
+                () => !data.pending.get(),
+                () => [
+                    now_tile(wx, f),
+                    details(wx, f),
+                    hours_tile(wx, f),
+                    days_tile(f),
+                    w.label('Weather data by Open-Meteo.com', { class: 'attribution', xalign: 0 }),
+                ],
+            ),
+        ],
+        { class: 'forecast', status: data },
+    );
+}
+
+/**
+ * The glyph, the place and where it came from, when it was updated, and a refresh button.
+ *
+ * @param {Weather} wx
+ * @param {() => Forecast} f
+ */
+function header(wx, f) {
+    const data = wx.forecast;
+    const ready = () => !data.pending.get();
+    const updated = () =>
+        data.updated.pending.get()
+            ? 'Open-Meteo'
+            : `Open-Meteo · updated ${format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get())}`;
+    return w.row(
+        [
+            w.label(() => (ready() ? condition(f().now.code, wx.night.get()).glyph : ''), {
+                class: 'glyph',
+            }),
+            w.header(() => (ready() ? place_title(f()) : 'Weather'), {
+                subtitle: updated,
+                hexpand: true,
+                trailing: w.button('\u{F0450}', {
+                    class: 'refresh',
+                    tooltip: 'Refresh',
+                    on_click: data.refresh,
+                }),
+            }),
+        ],
+        {
+            class: condition_classes(() =>
+                ready() ? { code: f().now.code, night: wx.night.get() } : null,
+            ),
+        },
+    );
+}
+
+/**
+ * The place, and where it came from unless pinned: `Berlin · from your time zone`.
+ *
+ * @param {Forecast} f
+ */
+export function place_title(f) {
+    if (f.origin === 'time_zone') return `${f.place} · from your time zone`;
+    if (f.origin === 'geoclue') return `${f.place} · from your location`;
+    return f.place;
+}
+
+/**
+ * A large glyph and temperature; the description, "Feels like", and today's high and low.
+ *
+ * @param {Weather} wx
+ * @param {() => Forecast} f
+ */
+function now_tile(wx, f) {
+    const code = () => ({ code: f().now.code, night: wx.night.get() });
+    return w.section('Now', [
+        w.row(
+            [
+                w.label(() => condition(code().code, code().night).glyph, { class: 'glyph' }),
+                w.label(() => `${f().now.temp}°`, { class: 'temp' }),
+                w.column(
+                    [
+                        w.label(() => condition(f().now.code, false).text, {
+                            xalign: 0,
+                            class: 'description',
+                        }),
+                        w.label(() => `Feels like ${f().now.feels_like}°`, {
+                            xalign: 0,
+                            class: 'feels_like',
+                        }),
+                        w.label(() => `H ${f().days[0]?.high}°  L ${f().days[0]?.low}°`, {
+                            xalign: 0,
+                            class: 'range',
+                        }),
+                    ],
+                    { valign: 'center' },
+                ),
+            ],
+            { class: { now: true, ...condition_classes(code) } },
+        ),
+    ]);
+}
+
+/**
+ * Humidity, wind, UV index, and the next sunrise or sunset, in a row.
+ *
+ * @param {Weather} wx
+ * @param {() => Forecast} f
+ */
+function details(wx, f) {
+    const sun = () => next_sun(f(), wx.night.get(), wx.clock.get());
+    const sun_time = () => {
+        const s = sun();
+        return s ? format.time(s.at, '%-l:%M %p', { timezone: f().timezone }).trim() : '—';
+    };
+    return w.row(
+        [
+            detail('\u{F058E}', 'Humidity', () => `${f().now.humidity}%`, 'humidity'),
+            detail('\u{F059D}', 'Wind', () => f().now.wind, 'wind'),
+            detail('\u{F0599}', 'UV', () => `${f().now.uv}`, 'uv'),
+            detail(
+                () => (wx.night.get() ? '\u{F059C}' : '\u{F059B}'),
+                () => sun()?.name ?? 'Sunset',
+                sun_time,
+                'sun',
+            ),
+        ],
+        { class: 'details', homogeneous: true },
+    );
+}
+
+/**
+ * @param {string | (() => string)} glyph
+ * @param {string | (() => string)} caption
+ * @param {() => string} value
+ * @param {string} name
+ */
+function detail(glyph, caption, value, name) {
+    return w.column(
+        [
+            w.label(glyph, { class: 'glyph' }),
+            w.label(caption, { class: 'caption' }),
+            w.label(value, { class: 'value' }),
+        ],
+        { class: ['detail', name] },
+    );
+}
+
+/**
+ * Six hourly tiles from the current hour.
+ *
+ * @param {Weather} wx
+ * @param {() => Forecast} f
+ */
+function hours_tile(wx, f) {
+    const hours = derive(() => next_hours(f(), wx.clock.get()));
+    const timezone = () => f().timezone;
+    return w.section('Next hours', [
+        w.row([w.each(hours, (/** @type {any} */ h) => hour_tile(h, timezone), { key: 'at' })], {
+            class: 'hours',
+            homogeneous: true,
+        }),
+    ]);
+}
+
+/**
+ * The hour (`3pm`), its glyph by its own day or night, temperature, and chance of rain,
+ * `.likely` from 10%.
+ *
+ * @param {{ [K in keyof Hour]: Signal<Hour[K]> }} h
+ * @param {() => string} timezone
+ */
+function hour_tile(h, timezone) {
+    const hour_label = () => format.time(h.at.get(), '%-l%P', { timezone: timezone() }).trim();
+    const which = () => ({ code: h.code.get(), night: h.night.get() });
+    return w.column(
+        [
+            w.label(hour_label, { class: 'hour' }),
+            w.label(() => condition(h.code.get(), h.night.get()).glyph, {
+                class: { glyph: true, ...condition_classes(which) },
+            }),
+            w.label(() => `${h.temp.get()}°`, { class: 'temp' }),
+            w.label(() => `\u{F0597} ${h.rain.get()}%`, {
+                class: { chance: true, likely: () => h.rain.get() >= 10 },
+            }),
+        ],
+        { class: 'hour_tile' },
+    );
+}
+
+/**
+ * Three days in a grid: name, glyph, low, the range on a scale all days share, high, and the
+ * day's highest chance of rain.
+ *
+ * @param {() => Forecast} f
+ */
+function days_tile(f) {
+    const scale = () => day_scale(f().days);
+    const rows = derive(() =>
+        f().days.map((d, i) => ({ ...d, name: day_name(d, i, f().timezone) })),
+    );
+    return w.section('Forecast', [
+        w.grid([w.each(rows, (/** @type {any} */ d) => day_row(d, scale), { key: 'date' })], {
+            columns: 6,
+            class: 'days',
+        }),
+    ]);
+}
+
+/**
+ * The lowest low and highest high of `days`, the scale their ranges share.
+ *
+ * @param {Day[]} days
+ */
+export function day_scale(days) {
+    const min = Math.min(...days.map((d) => d.low));
+    const max = Math.max(...days.map((d) => d.high));
+    return { min, max: Math.max(max, min + 1) };
+}
+
+/**
+ * `Today`, `Tomorrow`, then the weekday in the place's time zone.
+ *
+ * @param {Day} d
+ * @param {number} i
+ * @param {string} timezone
+ */
+export function day_name(d, i, timezone) {
+    if (i === 0) return 'Today';
+    if (i === 1) return 'Tomorrow';
+    return format.time(d.date, '%A', { timezone });
+}
+
+/**
+ * A day's cells. The range is two level bars overlaid, filled to the high and, in the track's
+ * colour, to the low, until `w.canvas` can draw a span on a scale.
+ *
+ * @param {{ [K in keyof Day | 'name']: Signal<any> }} d
+ * @param {() => { min: number, max: number }} scale
+ */
+function day_row(d, scale) {
+    const which = () => ({ code: d.code.get(), night: false });
+    const bar = (/** @type {Signal<number>} */ v, /** @type {string} */ name) =>
+        w.progress(v, {
+            min: () => scale().min,
+            max: () => scale().max,
+            class: name,
+            hexpand: true,
+        });
+    return [
+        w.label(d.name, { class: 'day', xalign: 0 }),
+        w.label(() => condition(d.code.get(), false).glyph, {
+            class: { glyph: true, ...condition_classes(which) },
+        }),
+        w.label(() => `${d.low.get()}°`, { class: 'low', xalign: 1 }),
+        w.overlay([bar(d.high, 'span'), bar(d.low, 'below')], { class: 'range', hexpand: true }),
+        w.label(() => `${d.high.get()}°`, { class: 'high', xalign: 0 }),
+        w.label(() => `\u{F0597} ${d.rain.get()}%`, {
+            class: { chance: true, likely: () => d.rain.get() > 0 },
+            xalign: 1,
+        }),
+    ];
+}

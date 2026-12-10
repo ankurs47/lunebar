@@ -1,0 +1,173 @@
+/* The weather example's styles (examples/weather.js), in the theme's palette. Until `bar.css`
+   (#203) lets a widget bring its CSS, import this from style.css:
+   @import url("weather.css");  */
+
+/* The glyph's colour by condition: sun warm, night and wet cool, cloud and fog grey. */
+.weather .glyph,
+.forecast .glyph {
+  font-size: 1.15em;
+  color: var(--text-dim);
+}
+
+.weather.clear .glyph,
+.forecast .clear > .glyph,
+.forecast .glyph.clear {
+  color: var(--warning);
+}
+
+.weather.clear.night .glyph,
+.forecast .clear.night > .glyph,
+.forecast .glyph.clear.night,
+.weather.rain .glyph,
+.forecast .rain > .glyph,
+.forecast .glyph.rain,
+.weather.snow .glyph,
+.forecast .snow > .glyph,
+.forecast .glyph.snow {
+  color: var(--info);
+}
+
+.weather.storm .glyph,
+.forecast .storm > .glyph,
+.forecast .glyph.storm {
+  color: var(--danger);
+}
+
+.weather.failed .glyph {
+  color: var(--warning);
+}
+
+.weather.pending .temp,
+.weather.failed .temp,
+.weather.stale .temp {
+  color: var(--text-muted);
+}
+
+/* The dropdown */
+
+.forecast {
+  min-width: 380px;
+  border-spacing: 8px;
+}
+
+.forecast > .row > .glyph {
+  font-size: 1.6em;
+  margin-left: 6px;
+}
+
+.forecast .refresh {
+  padding: 2px 8px;
+}
+
+.forecast .now {
+  border-spacing: 14px;
+}
+
+.forecast .now > .glyph,
+.forecast .now > .temp {
+  font-size: 2.4em;
+}
+
+.forecast .now > .temp {
+  font-weight: 800;
+}
+
+.forecast .now > .column {
+  border-spacing: 2px;
+}
+
+.forecast .feels_like {
+  color: var(--text-dim);
+}
+
+.forecast .now .range {
+  color: var(--text-muted);
+}
+
+.forecast .details {
+  border-spacing: 6px;
+}
+
+.forecast .detail,
+.forecast .hour_tile {
+  border-spacing: 2px;
+  padding: 8px 4px;
+  border-radius: var(--radius);
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+.forecast .detail .caption {
+  color: var(--text-muted);
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.forecast .humidity .glyph,
+.forecast .hour_tile .chance.likely,
+.forecast .days .chance.likely,
+.forecast .days .low {
+  color: var(--info);
+}
+
+.forecast .uv .glyph,
+.forecast .sun .glyph,
+.forecast .days .high {
+  color: var(--warning);
+}
+
+.forecast .hours {
+  border-spacing: 6px;
+}
+
+.forecast .hour_tile {
+  background: var(--surface-sunken);
+}
+
+.forecast .hour_tile .hour,
+.forecast .chance {
+  color: var(--text-muted);
+  font-size: smaller;
+}
+
+.forecast .days {
+  border-spacing: 10px 6px;
+}
+
+/* A day's range: the lower bar, filled to the low in the track's colour over the span filled to
+   the high, leaves the span from low to high on a scale all days share. */
+.forecast .range levelbar trough,
+.forecast .range levelbar block {
+  min-height: 6px;
+  border-radius: 3px;
+  border: none;
+  box-shadow: none;
+}
+
+.forecast .range levelbar.span block.empty {
+  background: var(--surface-raised);
+}
+
+.forecast .range levelbar.span block.filled {
+  background-image: linear-gradient(to right, var(--info), var(--warning));
+}
+
+.forecast .range levelbar.below trough,
+.forecast .range levelbar.below block.empty {
+  background: none;
+}
+
+.forecast .range levelbar.below block.filled {
+  background: var(--surface-raised);
+}
+
+.forecast .range {
+  min-width: 110px;
+}
+
+.forecast .attribution {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  margin: 0 4px;
+}

@@ -89,5 +89,6 @@ js_tests!(
     arguments,
     lost_owner,
     defines,
-    parts
+    parts,
+    weather
 );
