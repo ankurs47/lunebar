@@ -22,6 +22,7 @@ const XML: &str = r#"<node>
     <signal name="LocationUpdated"><arg type="o"/><arg type="o"/></signal>
     <property name="DesktopId" type="s" access="readwrite"/>
     <property name="RequestedAccuracyLevel" type="u" access="readwrite"/>
+    <property name="DistanceThreshold" type="u" access="readwrite"/>
   </interface>
   <interface name="org.freedesktop.GeoClue2.Location">
     <property name="Latitude" type="d" access="read"/>
@@ -46,6 +47,7 @@ struct State {
     location: Cell<(f64, f64, f64)>,
     desktop_id: RefCell<String>,
     accuracy_level: Cell<u32>,
+    distance_threshold: Cell<u32>,
     starts: Cell<u32>,
     stops: Cell<u32>,
     /// Started and not stopped since.
@@ -94,6 +96,10 @@ impl FakeGeoClue {
 
     pub fn accuracy_level(&self) -> u32 {
         self.state.accuracy_level.get()
+    }
+
+    pub fn distance_threshold(&self) -> u32 {
+        self.state.distance_threshold.get()
     }
 
     /// Answers the `Start`s held by `Answer::Silent`: started, as GeoClue does once the agent or
@@ -158,11 +164,15 @@ fn register_client(
         })
         .property(move |_, _, _, _, property| match property {
             "DesktopId" => read.desktop_id.borrow().to_variant(),
+            "DistanceThreshold" => read.distance_threshold.get().to_variant(),
             _ => read.accuracy_level.get().to_variant(),
         })
         .set_property(move |_, _, _, _, property, value| {
             match property {
                 "DesktopId" => *written.desktop_id.borrow_mut() = value.get().unwrap_or_default(),
+                "DistanceThreshold" => {
+                    written.distance_threshold.set(value.get().unwrap_or_default());
+                }
                 _ => written.accuracy_level.set(value.get().unwrap_or_default()),
             }
             true

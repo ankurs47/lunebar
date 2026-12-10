@@ -264,7 +264,8 @@ Sources, best first:
 
 1. **GeoClue** (`org.freedesktop.GeoClue2`): the desktop's location service, which finds the
    location from Wi-Fi, GPS or the IP address, and which the user can switch off or limit
-   system-wide. Lunebar asks for city-level accuracy as desktop id `lunebar`, follows
+   system-wide. Lunebar asks for city-level accuracy as desktop id `lunebar`, with a 1 km
+   `DistanceThreshold` so Wi-Fi drift isn't a move (and doesn't refetch a forecast), follows
    `LocationUpdated`, and calls `Stop` when the feed stops. It may be started by D-Bus activation
    (the exception in Decisions).
 2. **The system time zone**, when GeoClue is missing, refuses, fails, or gives no fix within
