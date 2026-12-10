@@ -37,6 +37,7 @@ fn device(d: &Device, default: bool) -> Value {
             ("id", p.id.as_str().into()),
             ("name", p.name.as_str().into()),
             ("available", p.available.into()),
+            ("kind", Value::from(p.kind.as_deref())),
         ])
     };
     Value::object([
@@ -44,6 +45,7 @@ fn device(d: &Device, default: bool) -> Value {
         ("name", d.name.as_str().into()),
         ("short_name", d.short_name.as_str().into()),
         ("icon", Value::from(d.icon.as_deref())),
+        ("form_factor", Value::from(d.form_factor.as_deref())),
         ("volume", d.volume.into()),
         ("muted", d.muted.into()),
         ("default", default.into()),

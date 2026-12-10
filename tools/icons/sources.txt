@@ -84,6 +84,7 @@ stay_awake_off mdi:eye-off
 stay_awake_on mdi:eye
 swap mdi:swap-horizontal
 temperature mdi:thermometer
+tv mdi:television
 volume_high mdi:volume-high
 volume_low mdi:volume-low
 volume_medium mdi:volume-medium

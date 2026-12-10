@@ -144,10 +144,72 @@ test('a custom source without short names shows the device name', () => {
     assert_eq(texts(row).includes('Custom out'), true);
 });
 
+/**
+ * The `bar.icon` names of the embedded icons shown under `t`, in order.
+ *
+ * @param {import('./tree.js').Tree} t
+ * @returns {string[]}
+ */
+const icons = (t) => {
+    if (!t.visible) return [];
+    const shown = t.type === 'GtkImage' && t.id !== null ? host.icon_shown(t.id)?.value : null;
+    const own = shown?.match(/^lunebar-(.+)-symbolic$/)?.[1];
+    return [...(own ? [own] : []), ...t.children.flatMap(icons)];
+};
+
+/** @param {Record<string, unknown>} fields the sink's */
+const send_sink = (fields) => send({ sinks: [dev('speakers', 40, fields)] });
+
+test('the output shows its kind: icon name, else form factor, else the port type', async () => {
+    const widget = on_bar(w.volume({ name: 'f' }));
+    for (const [fields, want] of /** @type {[Record<string, unknown>, string][]} */ ([
+        [{ icon: 'audio-headphones-bluetooth' }, 'headphones'],
+        [{ icon: 'audio-card-analog-pci', form_factor: 'headset' }, 'headset'],
+        [{ ports: [{ ...PORTS[0], kind: 'hdmi' }], port: 'speaker' }, 'tv'],
+        [{ icon: 'audio-card-analog-pci', ports: PORTS, port: 'speaker' }, 'volume_medium'],
+        [{ icon: 'audio-speakers', muted: true }, 'volume_muted'],
+    ])) {
+        send_sink(fields);
+        await settle();
+        assert_eq(icons(widget()), [want], JSON.stringify(fields));
+    }
+});
+
+test("device_icon: 'beside' adds the kind before the level; false never shows it", async () => {
+    send_sink({ icon: 'audio-headphones' });
+    await settle();
+    const beside = on_bar(w.volume({ device_icon: 'beside', name: 'g' }));
+    assert_eq(icons(beside()), ['headphones', 'volume_medium']);
+    assert_eq(with_class(beside(), 'device').length, 1);
+    assert_eq(icons(on_bar(w.volume({ device_icon: false, name: 'h' }))()), ['volume_medium']);
+    send_sink({});
+    await settle();
+    assert_eq(icons(beside()), ['volume_medium'], 'unknown: no kind shown');
+});
+
+test("the mixer's output row and device rows show the kinds", async () => {
+    send({
+        sinks: [
+            dev('hdmi', 40, { form_factor: 'tv' }),
+            dev('speakers', 40, { icon: 'audio-speakers' }),
+        ],
+        default_sink: 'speakers',
+    });
+    await settle();
+    const view = mixer_tree();
+    assert_eq(icons(with_class(view(), 'mute')[0]), ['speaker']);
+    const kinds = with_class(view(), 'kind').flatMap(icons);
+    assert_eq(kinds, ['tv', 'speaker']);
+    const plain = mixer_tree({ device_icon: false });
+    assert_eq(icons(with_class(plain(), 'mute')[0]), ['volume_medium']);
+    assert_eq(with_class(plain(), 'kind').length, 0);
+});
+
 test('freeing the volume and the mixer frees what they made', async () => {
     send();
     await settle();
     await assert_frees(() => w.volume({ mic: true }));
+    await assert_frees(() => w.volume({ device_icon: 'beside', name: 'i' }));
     await assert_frees(() => mixer());
 });
 

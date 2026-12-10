@@ -35,6 +35,7 @@ fn device_of(v: &Value) -> Device {
         id: p.string("id").unwrap_or_default(),
         name: p.string("name").unwrap_or_default(),
         available: p.get("available").as_bool().unwrap_or(true),
+        kind: p.string("kind"),
     };
     let id = v.string("id").unwrap_or_default();
     let name = v.string("name").unwrap_or_else(|| id.clone());
@@ -43,6 +44,7 @@ fn device_of(v: &Value) -> Device {
         name,
         id,
         icon: v.string("icon"),
+        form_factor: v.string("form_factor"),
         volume: v.get("volume").as_f64(),
         muted: v.get("muted").as_bool().unwrap_or(false),
         ports: v.get("ports").items().iter().map(port).collect(),
