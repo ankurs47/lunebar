@@ -54,9 +54,11 @@ pub struct Locator {
     settings: Settings,
     /// Odd while followed.
     generation: Cell<u64>,
-    session: RefCell<Option<geoclue::Session>>,
-    /// The client being made and started; aborting it drops the client, which stops it.
+    session: RefCell<Option<Rc<geoclue::Session>>>,
+    /// Making the client, until it's asked to start: aborted when stopped.
     startup: RefCell<Option<glib::JoinHandle<()>>>,
+    /// The client while its `Start` is in flight, shared with the task waiting for it.
+    starting: RefCell<Option<Rc<geoclue::Session>>>,
     geoclue: RefCell<Option<Fix>>,
     gave_up: Cell<bool>,
     /// `None` until this start's first read; then the zone's city, if it has one.
@@ -76,6 +78,7 @@ impl Locator {
             generation: Cell::default(),
             session: RefCell::default(),
             startup: RefCell::default(),
+            starting: RefCell::default(),
             geoclue: RefCell::default(),
             gave_up: Cell::default(),
             zone: RefCell::default(),
@@ -122,6 +125,10 @@ impl Locator {
         if let Some(startup) = self.startup.take() {
             startup.abort();
         }
+        // Stopped now, and again by the waiting task once GeoClue answers `Start`.
+        if let Some(starting) = self.starting.take() {
+            starting.stop();
+        }
         self.session.replace(None);
     }
 
@@ -136,28 +143,36 @@ impl Locator {
                 l.fixed(fix);
             }
         };
-        // `stop()` aborts this, cancelling the call in flight; the checks between steps cover a
-        // locator that's gone.
+        // `stop()` aborts this while the client is made, cancelling the call in flight.
         let startup = glib::spawn_future_local(async move {
             let client = match connect(bus).await {
                 Ok(c) => geoclue::client(&c, on_fix).await,
                 Err(e) => Err(e),
             };
-            let Some(session) = Self::current(&weak, generation)
-                .and_then(|l| client.map_err(|e| l.geoclue_failed(&e)).ok())
-            else {
-                return;
-            };
-            let started = session.start().await;
-            if let Some(l) = Self::current(&weak, generation) {
-                l.startup.take();
-                match started {
-                    Ok(()) => drop(l.session.replace(Some(session))),
-                    Err(e) => l.geoclue_failed(&e),
-                }
+            let Some(l) = Self::current(&weak, generation) else { return };
+            match client {
+                Ok(session) => l.start_session(Rc::new(session), generation),
+                Err(e) => l.geoclue_failed(&e),
             }
         });
         self.startup.replace(Some(startup));
+    }
+
+    // Not aborted: a `Start` answered after `stop()` must be followed by another `Stop`, which
+    // dropping the task's session sends when it's no longer current.
+    fn start_session(&self, session: Rc<geoclue::Session>, generation: u64) {
+        self.startup.take();
+        self.starting.replace(Some(session.clone()));
+        let weak = self.weak.clone();
+        glib::spawn_future_local(async move {
+            let started = session.start().await;
+            let Some(l) = Self::current(&weak, generation) else { return };
+            l.starting.take();
+            match started {
+                Ok(()) => drop(l.session.replace(Some(session))),
+                Err(e) => l.geoclue_failed(&e),
+            }
+        });
     }
 
     fn geoclue_failed(&self, e: &str) {

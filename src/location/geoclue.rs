@@ -52,10 +52,10 @@ impl Session {
     pub async fn start(&self) -> Result<(), String> {
         call(&self.connection, &self.path, CLIENT, "Start", None).await.map(drop)
     }
-}
 
-impl Drop for Session {
-    fn drop(&mut self) {
+    /// Stops locating, without waiting for the answer. GeoClue may still be deciding whether to
+    /// allow a `Start`, and a `Stop` meanwhile doesn't cancel it: stop again once it answers.
+    pub fn stop(&self) {
         let flags = gio::DBusCallFlags::NO_AUTO_START;
         let (none, cancel) = (None::<&glib::VariantTy>, gio::Cancellable::NONE);
         self.connection.call(
@@ -74,6 +74,12 @@ impl Drop for Session {
                 }
             },
         );
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 

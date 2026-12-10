@@ -48,6 +48,8 @@ struct State {
     accuracy_level: Cell<u32>,
     starts: Cell<u32>,
     stops: Cell<u32>,
+    /// Started and not stopped since.
+    active: Cell<bool>,
     held: RefCell<Vec<gio::DBusMethodInvocation>>,
 }
 
@@ -92,6 +94,19 @@ impl FakeGeoClue {
 
     pub fn accuracy_level(&self) -> u32 {
         self.state.accuracy_level.get()
+    }
+
+    /// Answers the `Start`s held by `Answer::Silent`: started, as GeoClue does once the agent or
+    /// its config allows the app, even after a `Stop` that came meanwhile.
+    pub fn start_held(&self) {
+        for invocation in self.state.held.take() {
+            self.state.active.set(true);
+            invocation.return_value(None);
+        }
+    }
+
+    pub fn active(&self) -> bool {
+        self.state.active.get()
     }
 
     pub fn starts(&self) -> u32 {
@@ -169,9 +184,11 @@ fn client_call(
     match (method, answer) {
         ("Stop", _) => {
             state.stops.set(state.stops.get() + 1);
+            state.active.set(false);
             invocation.return_value(None);
         }
         (_, Answer::Fix(latitude, longitude, accuracy)) => {
+            state.active.set(true);
             state.location.set((latitude, longitude, accuracy));
             invocation.return_value(None);
             updated(connection);

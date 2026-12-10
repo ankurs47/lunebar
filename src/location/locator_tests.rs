@@ -120,14 +120,16 @@ fn a_new_time_zone_moves_the_fallback_and_one_without_a_city_is_no_location() {
 }
 
 #[test]
-fn stopping_while_starting_never_starts_the_client_and_the_locator_is_freed() {
+fn stopping_while_the_client_is_made_never_starts_it_and_the_locator_is_freed() {
     on_main_context(|| {
         let Some(s) = setup(Some(Answer::Fix(1.0, 2.0, 10.0)), LONG) else { return };
         s.locator.follow(true);
         s.locator.follow(false);
         let geoclue = s.geoclue.as_ref().expect("a fake GeoClue");
-        assert!(run_until(|| geoclue.stops() == 1), "the client was released");
+        // Long enough for GetClient, the properties and Start, had they gone on.
+        spin(200);
         assert_eq!(geoclue.starts(), 0, "not started after the feed stopped");
+        assert!(!geoclue.active());
         assert_eq!(s.notified.get(), 0, "nothing from the old start");
         let weak = Rc::downgrade(&s.locator);
         let Setup { locator, .. } = s;
@@ -147,6 +149,22 @@ fn stopping_during_start_stops_the_client_at_once() {
         s.locator.follow(false);
         assert!(run_until(|| geoclue.stops() == 1), "the client was stopped");
         assert!(stopped.elapsed() < Duration::from_secs(1), "not after Start timed out");
+    });
+}
+
+#[test]
+fn a_start_geoclue_completes_after_the_stop_is_stopped_again() {
+    on_main_context(|| {
+        let Some(s) = setup(Some(Answer::Silent), LONG) else { return };
+        let geoclue = s.geoclue.as_ref().expect("a fake GeoClue");
+        s.locator.follow(true);
+        assert!(run_until(|| geoclue.starts() == 1), "Start is in flight");
+        s.locator.follow(false);
+        assert!(run_until(|| geoclue.stops() == 1), "stopped at once");
+        geoclue.start_held();
+        assert!(run_until(|| geoclue.stops() == 2), "stopped again once Start finished");
+        assert!(!geoclue.active());
+        assert_eq!(s.notified.get(), 0);
     });
 }
 
