@@ -136,6 +136,20 @@ fn stopping_while_starting_never_starts_the_client_and_the_locator_is_freed() {
     });
 }
 
+#[test]
+fn stopping_during_start_stops_the_client_at_once() {
+    on_main_context(|| {
+        let Some(s) = setup(Some(Answer::Silent), LONG) else { return };
+        let geoclue = s.geoclue.as_ref().expect("a fake GeoClue");
+        s.locator.follow(true);
+        assert!(run_until(|| geoclue.starts() == 1), "Start is in flight");
+        let stopped = std::time::Instant::now();
+        s.locator.follow(false);
+        assert!(run_until(|| geoclue.stops() == 1), "the client was stopped");
+        assert!(stopped.elapsed() < Duration::from_secs(1), "not after Start timed out");
+    });
+}
+
 // As timedatectl does: the name changes, then `/etc/localtime` is replaced.
 fn set_zone(s: &Setup, zone: &str) {
     *s.zone.lock().expect("the zone") = zone.to_owned();

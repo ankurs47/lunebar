@@ -55,6 +55,8 @@ pub struct Locator {
     /// Odd while followed.
     generation: Cell<u64>,
     session: RefCell<Option<geoclue::Session>>,
+    /// The client being made and started; aborting it drops the client, which stops it.
+    startup: RefCell<Option<glib::JoinHandle<()>>>,
     geoclue: RefCell<Option<Fix>>,
     gave_up: Cell<bool>,
     /// `None` until this start's first read; then the zone's city, if it has one.
@@ -73,6 +75,7 @@ impl Locator {
             settings,
             generation: Cell::default(),
             session: RefCell::default(),
+            startup: RefCell::default(),
             geoclue: RefCell::default(),
             gave_up: Cell::default(),
             zone: RefCell::default(),
@@ -116,6 +119,9 @@ impl Locator {
         self.generation.set(self.generation.get() + 1);
         self.timeout.stop();
         self.watch.replace(None);
+        if let Some(startup) = self.startup.take() {
+            startup.abort();
+        }
         self.session.replace(None);
     }
 
@@ -130,9 +136,9 @@ impl Locator {
                 l.fixed(fix);
             }
         };
-        // Each step checks the start is still current: a client for an older one is dropped,
-        // unstarted or stopped, and never kept.
-        glib::spawn_future_local(async move {
+        // `stop()` aborts this, cancelling the call in flight; the checks between steps cover a
+        // locator that's gone.
+        let startup = glib::spawn_future_local(async move {
             let client = match connect(bus).await {
                 Ok(c) => geoclue::client(&c, on_fix).await,
                 Err(e) => Err(e),
@@ -144,12 +150,14 @@ impl Locator {
             };
             let started = session.start().await;
             if let Some(l) = Self::current(&weak, generation) {
+                l.startup.take();
                 match started {
                     Ok(()) => drop(l.session.replace(Some(session))),
                     Err(e) => l.geoclue_failed(&e),
                 }
             }
         });
+        self.startup.replace(Some(startup));
     }
 
     fn geoclue_failed(&self, e: &str) {
