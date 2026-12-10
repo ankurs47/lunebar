@@ -1,10 +1,11 @@
 // `bar.dropdowns` (dropdowns.md, "Built-in dropdowns"): the built-in widgets' dropdown contents,
 // and their parts, for reuse in a quick-settings panel or a custom widget:
-// `dropdown: () => bar.dropdowns.mixer()`. Later built-ins add theirs (calendar, bluetooth, ...).
+// `dropdown: () => bar.dropdowns.mixer()`. Later built-ins add theirs (bluetooth, ...).
 // Each checks its options, as any public call does. Not a built-in itself, but the API's own
 // wrapping of them, so it sits beside index.js; it's imported last, with them.
 import { check_options } from './arguments.js';
 import { brightness_list } from './builtins/brightness.js';
+import { calendar, weekday_check } from './builtins/calendar.js';
 import { mixer } from './builtins/mixer.js';
 import { network_connection } from './builtins/network_connection.js';
 import { network_details } from './builtins/network_details.js';
@@ -13,6 +14,7 @@ import { profile_choices } from './builtins/power_profile.js';
 import { vpn_profiles } from './builtins/vpn_profiles.js';
 import { wifi_networks } from './builtins/wifi_networks.js';
 import { any, boolean, command, number } from './checks.js';
+import { time_zone } from './format.js';
 
 /**
  * `make`, as `bar.dropdowns.<name>(options)`: its options checked first.
@@ -33,6 +35,12 @@ function checked(name, make, checks) {
 
 export const dropdowns = Object.freeze({
     brightness: checked('brightness', brightness_list, {}),
+    calendar: checked('calendar', calendar, {
+        week_numbers: boolean,
+        seconds: boolean,
+        first_weekday: weekday_check,
+        timezone: time_zone,
+    }),
     mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
     network: checked('network', network_details, {
         editor: (v) => (v === null ? null : command(v)),

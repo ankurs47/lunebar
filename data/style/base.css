@@ -423,6 +423,49 @@ window.bar .volume.recording .mic {
   color: var(--danger);
 }
 
+/* The calendar: the date large, the time and ISO week under it, then the month. Its cells are
+   plain labels, so a theme styles them by class: .today, .other, .weekend, .weekday, .week. */
+
+.calendar {
+  border-spacing: 6px;
+}
+
+.calendar .date {
+  font-size: 1.15em;
+  font-weight: bold;
+}
+
+.calendar .now {
+  border-spacing: 12px;
+  color: var(--text-muted);
+}
+
+.calendar .month {
+  font-weight: bold;
+}
+
+.calendar .month_grid > label {
+  min-width: 2.2em;
+  min-height: 1.8em;
+  border-radius: var(--radius-sm);
+}
+
+.calendar .month_grid > .weekday,
+.calendar .month_grid > .week {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.calendar .month_grid > .other {
+  color: alpha(var(--text), 0.35);
+}
+
+.calendar .month_grid > .today {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: bold;
+}
+
 /* The mixer */
 
 /* One row for the output: a chip tinted in its colour (--level), the name over the slider, the
@@ -1241,21 +1284,6 @@ checkbutton check:checked,
 checkbutton radio:checked {
   background: var(--accent);
   color: var(--on-accent);
-}
-
-calendar {
-  background: none;
-  color: var(--text);
-}
-
-calendar > grid > label.today {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: var(--radius-sm);
-}
-
-calendar > grid > label.other-month {
-  color: var(--text-muted);
 }
 
 spinner {

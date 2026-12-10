@@ -342,27 +342,6 @@ test('each: a key function gets the item and its index', async () => {
     ]);
 });
 
-test('calendar: shows its date, on_select only for the user, marks in the shown month', async () => {
-    const date = state('2026-03-14');
-    /** @type {string[]} */
-    const selected = [];
-    const cal = mount(
-        w.calendar(date, {
-            marked: ['2026-03-02', '2026-04-02', new Date(2026, 2, 20)],
-            on_select: (/** @type {string} */ d) => selected.push(d),
-        }),
-    );
-    assert_eq([cal.get('year'), cal.get('month'), cal.get('day')], [2026, 2, 14]);
-    const marked = (/** @type {number} */ d) => cal.invoke('day_is_marked', d);
-    assert_eq([marked(2), marked(20), marked(14)], [true, true, false]);
-    date.set('2026-04-01');
-    await settle();
-    assert_eq(selected, [], 'not for a set date');
-    assert_eq([marked(2), marked(20)], [true, false], 'April’s marks');
-    cal.emit('select', '2026-04-09');
-    assert_eq(selected, ['2026-04-09']);
-});
-
 test('scroll: a limit and the axis', () => {
     const scroll = mount(w.scroll(w.label('x'), { max_height: 200 }));
     assert_eq(
@@ -475,11 +454,6 @@ test('options are checked when the blueprint is made', () => {
     );
     assert_eq(message(() => w.stack('a', {})).includes("'pages'"), true);
     assert_eq(message(() => w.stack('a')).includes("'pages' is missing"), true);
-    assert_eq(message(() => w.calendar('5 Dec')).includes("'date'"), true);
-    assert_eq(
-        message(() => w.calendar(null, { marked: ['2026-02-30'] })).includes("'marked'"),
-        true,
-    );
 });
 
 test("a range above the default one: min isn't clamped to the old max", async () => {
