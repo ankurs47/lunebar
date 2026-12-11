@@ -123,7 +123,8 @@ impl Backend for Sway {
 }
 
 async fn run_command(socket: &str, line: &str) -> Result<(), String> {
-    messages::outcome(&ipc::ask(socket, ipc::RUN_COMMAND, line).await?)
+    let replies = ipc::ask(socket, &[(ipc::RUN_COMMAND, line)]).await?;
+    messages::outcome(replies.first().map_or("", String::as_str))
 }
 
 #[cfg(test)]

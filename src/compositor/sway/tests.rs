@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
@@ -68,6 +69,7 @@ struct FakeSway {
     replies: Arc<Mutex<HashMap<u32, String>>>,
     commands: Receiver<String>,
     events: Receiver<UnixStream>,
+    connections: Arc<AtomicUsize>,
 }
 
 impl FakeSway {
@@ -80,14 +82,16 @@ impl FakeSway {
         let replies = Arc::new(Mutex::new(replies));
         let (sent, commands) = channel();
         let (subscribed, events) = channel();
-        let shared = replies.clone();
+        let (shared, connections) = (replies.clone(), Arc::new(AtomicUsize::new(0)));
+        let accepted = connections.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming().map_while(Result::ok) {
+                accepted.fetch_add(1, Ordering::SeqCst);
                 answer(stream, &shared, outcome, &sent, &subscribed);
             }
         });
         let socket = path.to_string_lossy().into_owned();
-        Self { _dir: dir, socket, replies, commands, events }
+        Self { _dir: dir, socket, replies, commands, events, connections }
     }
 
     fn set_reply(&self, query: u32, reply: &str) {
@@ -102,18 +106,21 @@ fn answer(
     commands: &Sender<String>,
     subscribed: &Sender<UnixStream>,
 ) {
-    let Some((kind, payload)) = read_message(&mut stream) else { return };
-    let reply = match kind {
-        SUBSCRIBE => "{\"success\":true}".to_owned(),
-        RUN_COMMAND => {
-            let _ = commands.send(payload);
-            outcome.to_owned()
+    // Every request until the client closes, as Sway does; a subscription goes to the test.
+    while let Some((kind, payload)) = read_message(&mut stream) {
+        let reply = match kind {
+            SUBSCRIBE => "{\"success\":true}".to_owned(),
+            RUN_COMMAND => {
+                let _ = commands.send(payload);
+                outcome.to_owned()
+            }
+            query => replies.lock().expect("the replies").get(&query).cloned().unwrap_or_default(),
+        };
+        let _ = stream.write_all(&frame(kind, &reply));
+        if kind == SUBSCRIBE {
+            let _ = subscribed.send(stream);
+            return;
         }
-        query => replies.lock().expect("the replies").get(&query).cloned().unwrap_or_default(),
-    };
-    let _ = stream.write_all(&frame(kind, &reply));
-    if kind == SUBSCRIBE {
-        let _ = subscribed.send(stream);
     }
 }
 
@@ -142,6 +149,18 @@ fn connecting_fills_the_lists() {
         assert_eq!(items.windows().len(), 3);
         assert_eq!(items.keyboard_layouts().current_name(), Some("German"));
         assert_eq!(items.mode(), None);
+    });
+}
+
+// Sway's IPC socket has a small listen backlog: concurrent connections were refused with EAGAIN
+// while it was busy (CI's hotplug churn).
+#[test]
+fn a_snapshot_comes_over_one_connection() {
+    on_main_context(|| {
+        let fake = FakeSway::start("[{\"success\":true}]");
+        let _connected = connected(&fake);
+        // The subscription and the snapshot.
+        assert_eq!(fake.connections.load(Ordering::SeqCst), 2);
     });
 }
 

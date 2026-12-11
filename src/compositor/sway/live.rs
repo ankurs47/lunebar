@@ -4,7 +4,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-use futures_util::future::try_join_all;
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
@@ -155,6 +154,5 @@ async fn refetch(live: Weak<Live>) {
 }
 
 async fn fetch(socket: &str) -> Result<Snapshot, String> {
-    let replies = try_join_all(QUERIES.map(|query| ask(socket, query, ""))).await?;
-    Snapshot::parse(&replies)
+    Snapshot::parse(&ask(socket, &QUERIES.map(|query| (query, ""))).await?)
 }

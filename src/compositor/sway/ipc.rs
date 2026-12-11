@@ -114,13 +114,18 @@ impl Connection {
     }
 }
 
-/// Sends one request on a connection of its own, as `swaymsg` does, and returns the reply.
-pub async fn ask(path: &str, kind: u32, payload: &str) -> Result<String, String> {
+/// Sends each request in turn on one connection of its own and returns the replies. Sway's IPC
+/// socket has a small listen backlog, so connections at once can be refused while it's busy.
+pub async fn ask(path: &str, requests: &[(u32, &str)]) -> Result<Vec<String>, String> {
     let exchange = async {
         let mut connection = Connection::open(path).await?;
-        connection.send(kind, payload).await?;
-        let reply = connection.read().await?.swap_remove(0);
-        Ok(reply.payload)
+        let mut replies = Vec::new();
+        for (kind, payload) in requests {
+            connection.send(*kind, payload).await?;
+            // Unsubscribed, the connection gets only the one reply.
+            replies.push(connection.read().await?.swap_remove(0).payload);
+        }
+        Ok(replies)
     };
     within(ANSWER_TIMEOUT, exchange).await
 }
