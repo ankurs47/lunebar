@@ -1,13 +1,16 @@
 // Power (services.md, `svc.power`): whether logind runs, what it allows and its session and system
-// actions, and the CPU power profile from power-profiles-daemon, read and set through a backend.
+// actions, and the CPU power profile from power-profiles-daemon, read and set through a backend;
+// and resumes from suspend, for polls.
 // D-Bus is the real one; the fake is for `lunebar --test`.
 mod daemons;
 pub mod fake;
 mod logind;
 mod profiles;
+mod resumes;
 
 pub use daemons::Daemons;
 pub use profiles::KNOWN_PROFILES;
+pub use resumes::Resumes;
 
 use futures_util::future::LocalBoxFuture;
 

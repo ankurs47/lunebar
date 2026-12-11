@@ -7,9 +7,9 @@ use gtk::glib::{self, variant::ToVariant};
 use super::{Action, Can};
 use crate::dbus;
 
-const NAME: &str = "org.freedesktop.login1";
-const MANAGER_PATH: &str = "/org/freedesktop/login1";
-const MANAGER: &str = "org.freedesktop.login1.Manager";
+pub(super) const NAME: &str = "org.freedesktop.login1";
+pub(super) const MANAGER_PATH: &str = "/org/freedesktop/login1";
+pub(super) const MANAGER: &str = "org.freedesktop.login1.Manager";
 const SESSION_PATH: &str = "/org/freedesktop/login1/session/auto";
 const SESSION: &str = "org.freedesktop.login1.Session";
 

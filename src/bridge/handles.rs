@@ -13,6 +13,7 @@ use crate::host::dbus_proxy::Proxy;
 use crate::host::files::FileWatch;
 use crate::host::streams::Stream;
 use crate::host::websocket::WebSocket;
+use crate::power::Resumes;
 use crate::services::Subscription;
 use crate::services::feeds::Lease;
 
@@ -29,6 +30,8 @@ pub enum Handle {
     DBusProxy(Proxy),
     DBusObjects(Objects),
     NameWatch(NameWatch),
+    /// Following logind's resumes, for polls; it stops when dropped.
+    Resumes(Resumes),
     /// A widget JS built; freeing it takes it out of its parent, so it leaves with its owner.
     Widget(gtk::Widget),
     Signal(glib::Object, glib::SignalHandlerId),
@@ -52,7 +55,10 @@ impl Handle {
             Handle::Watch(_) => "watches",
             Handle::Stream(_) => "streams",
             Handle::WebSocket(_) => "websockets",
-            Handle::DBusProxy(_) | Handle::DBusObjects(_) | Handle::NameWatch(_) => "dbus",
+            Handle::DBusProxy(_)
+            | Handle::DBusObjects(_)
+            | Handle::NameWatch(_)
+            | Handle::Resumes(_) => "dbus",
             Handle::Widget(_) => "widgets",
             Handle::Signal(..) | Handle::Controller(..) => "handlers",
             Handle::Test(_) => "test",
@@ -80,6 +86,7 @@ impl Handle {
             | Handle::DBusProxy(_)
             | Handle::DBusObjects(_)
             | Handle::NameWatch(_)
+            | Handle::Resumes(_)
             | Handle::Test(_)
             | Handle::Subscription(_)
             | Handle::Lease(_)

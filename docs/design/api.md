@@ -361,6 +361,12 @@ runs at once when read again if stale. Failures are logged once per streak and s
 never overlap: the next tick waits for a run to end, and a tracked change or `refresh()` cancels
 the run going on before starting another. Unaligned polls of
 a second or more share `timeout_add_seconds` wakeups. HTTP `X-Poll-Interval` stretches `every`.
+
+**Suspend:** GLib's timers and the monotonic clock stop while the machine sleeps, so a poll counts
+time slept (what the wall clock gained on the monotonic one) as waited. On logind's
+`PrepareForSleep(false)`, every running poll that's waiting reschedules from the clocks: stale
+ones run at once, aligned ones land on the next multiple (#126). `bar.after`, `bar.every` and
+`sleep` don't: they're relative delays, and resume where they were.
 A widget hidden with `visible` still reads its polls; `w.show` stops them ([Patterns](#patterns)).
 
 ## Network
