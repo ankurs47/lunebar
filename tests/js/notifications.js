@@ -52,6 +52,20 @@ function reading(signals) {
     return owner;
 }
 
+/**
+ * Waits for the live handles to come back to `before`: a command just run (`-t -sw`) may still
+ * be exiting.
+ *
+ * @param {Record<string, number>} before
+ */
+async function assert_drained(before) {
+    const now = () => JSON.stringify(host.handle_counts());
+    await settle();
+    host.gc();
+    await until(() => now() === JSON.stringify(before)).catch(() => {});
+    assert_eq(host.handle_counts(), before, 'live handles after the last reader');
+}
+
 test('swaync: the count and DND from its waybar stream; DND and the panel by command', async () => {
     host.write_file(state_file, '0 0\n');
     host.write_file(calls_file, '');
@@ -67,9 +81,7 @@ test('swaync: the count and DND from its waybar stream; DND and the panel by com
     await until(() => calls().length === 2);
     assert_eq(calls(), ['-dn', '-t -sw']);
     owner.dispose();
-    await settle();
-    host.gc();
-    assert_eq(host.handle_counts(), before, 'live handles after the last reader');
+    await assert_drained(before);
 });
 
 test('the daemon comes from GetServerInformation, live; an unknown one is unavailable', async () => {
@@ -97,9 +109,7 @@ test('the daemon comes from GetServerInformation, live; an unknown one is unavai
     await until(() => n.daemon.peek() === 'swaync');
     host.dbus_own(false);
     owner.dispose();
-    await settle();
-    host.gc();
-    assert_eq(host.handle_counts(), before, 'live handles after the last reader');
+    await assert_drained(before);
 });
 
 test('dnd and toggle_panel go to the adapter, by what it can do', async () => {
