@@ -219,6 +219,12 @@ test('item: a given sensitive wins over busy', () => {
     assert_eq(tree().children[0].sensitive, true);
 });
 
+test('item: the title and subtitle are cut with "…" rather than widening the row', () => {
+    const tree = mount(w.item({ title: 'a', subtitle: 'b' }));
+    const cut = ['title', 'subtitle'].map((c) => find(tree(), c)?.ellipsized);
+    assert_eq(cut, [true, true]);
+});
+
 test('level: the slider writes the value, the button toggles muted', async () => {
     const volume = state(/** @type {number | null} */ (40));
     const muted = state(false);

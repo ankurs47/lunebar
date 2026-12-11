@@ -13,6 +13,9 @@ import { child, current, text_label } from './text.js';
 const error_check = (v) =>
     v == null || typeof v === 'string' || v instanceof Error ? null : 'an error or text';
 
+/** How many characters of a title or subtitle show before it's cut with "…". */
+const MAX_CHARS = 40;
+
 /** `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })`. */
 export const item = define_widget('item', {
     options: {
@@ -28,11 +31,16 @@ export const item = define_widget('item', {
     fixed: ['trailing', 'on_click'],
     render(_, { icon, title, subtitle, trailing, busy = false, error, on_click, sensitive }) {
         const is_busy = () => current(busy) === true;
-        const titles = column([text_label(title, 'title'), text_label(subtitle, 'subtitle')], {
-            class: 'titles',
-            hexpand: true,
-            valign: 'center',
-        });
+        // A long title (a window's, a network's) ends in "…" rather than widening its dropdown.
+        const cut = { max_chars: MAX_CHARS };
+        const titles = column(
+            [text_label(title, 'title', cut), text_label(subtitle, 'subtitle', cut)],
+            {
+                class: 'titles',
+                hexpand: true,
+                valign: 'center',
+            },
+        );
         const content = row([
             icon !== undefined && icon_widget(icon),
             titles,
