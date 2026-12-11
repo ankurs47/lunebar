@@ -12,11 +12,11 @@ export default {
             center: [w.clock(), w.weather()],
             right: [
                 w.tray(),
-                w.power_profile(),
                 w.volume(),
-                w.network(),
                 w.brightness(),
+                w.network(),
                 w.peripherals(),
+                w.power_profile(),
                 w.battery(),
                 w.power_menu(),
             ],

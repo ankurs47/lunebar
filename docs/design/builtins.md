@@ -73,7 +73,7 @@ bars: { main: {
     left:   [w.workspaces(), w.focused_window()],
     center: [w.clock(), w.weather()],
     right:  [w.media(), w.tray(), w.notifications(),
-             w.group([w.volume(), w.network(), w.bluetooth(), w.brightness(), w.peripherals(),
+             w.group([w.volume(), w.brightness(), w.network(), w.bluetooth(), w.peripherals(),
                       w.battery()]),
              w.quick_settings(), w.power_menu()],
     collapse: ['media', 'focused_window'],
