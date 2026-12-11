@@ -24,15 +24,19 @@ test('content first, then options', () => {
 });
 
 test('wrong argument shapes throw with the usage', () => {
+    // The types catch these too; each `@ts-expect-error` below is a mistake made on purpose.
     assert_eq(
+        // @ts-expect-error
         thrown(() => w.label('a', 'b')).message,
         'w.label(text, options): expected an object of options last, got a string',
     );
     assert_eq(
+        // @ts-expect-error
         thrown(() => w.label('a', {}, {})).message,
         'w.label(text, options): too many arguments',
     );
     assert_eq(
+        // @ts-expect-error
         thrown(() => w.label('a', { text: 'b' })).message,
         "w.label(text, options): 'text' goes first, not in the options",
     );
@@ -44,6 +48,7 @@ test('children are flattened, and null, undefined and booleans dropped', () => {
 });
 
 test('a misspelt option throws at the caller, with a suggestion', () => {
+    // @ts-expect-error: misspelt on purpose
     const e = thrown(() => w.label('x', { max_char: 3 }));
     assert_eq(e.message, "w.label: 'max_char' is not an option (did you mean 'max_chars'?)");
     const { file } = location(e);
@@ -56,9 +61,12 @@ test('an inherited name is not an option', () => {
 });
 
 test('a static value of the wrong type throws; a signal is checked when built', () => {
+    // @ts-expect-error: the wrong type on purpose, here and below
     const e = thrown(() => w.row([], { spacing: '4px' }));
     assert_eq(e.message, `w.row: 'spacing': expected a number, got the string "4px"`);
+    // @ts-expect-error
     w.row([], { spacing: state('4px') });
+    // @ts-expect-error
     const align = thrown(() => w.label('x', { halign: 'left' }));
     assert_eq(
         align.message,
@@ -68,6 +76,7 @@ test('a static value of the wrong type throws; a signal is checked when built', 
 
 test('a bad child throws', () => {
     assert_eq(
+        // @ts-expect-error: not a child, on purpose
         thrown(() => w.row([1, [new Map()]])).message,
         'w.row: children[1]: expected a widget, text, a signal or a function, got an object',
     );

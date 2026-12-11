@@ -135,6 +135,18 @@ export function live(kind) {
 }
 
 /**
+ * `value`, or a throw when it's null or undefined: for what a test knows is there.
+ *
+ * @template T
+ * @param {T} value
+ * @returns {NonNullable<T>}
+ */
+export function present(value) {
+    if (value === null || value === undefined) throw new Error(`expected a value, got ${value}`);
+    return value;
+}
+
+/**
  * Throws unless `actual` and `expected` are equal: `Object.is`, or equal JSON for objects.
  *
  * @param {unknown} actual

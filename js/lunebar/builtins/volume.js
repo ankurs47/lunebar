@@ -13,7 +13,7 @@ import { service_of, service_with } from './source.js';
  *
  * @typedef {object} Part one of the widget's two halves
  * @property {'output' | 'mic'} kind its class
- * @property {() => unknown} shown its icon
+ * @property {() => import('../icons/icon.js').IconRef | string | null} shown its icon
  * @property {Writable} level
  * @property {Writable} muted
  * @property {() => boolean} [visible]

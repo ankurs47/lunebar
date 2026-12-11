@@ -30,15 +30,21 @@ function now(/** @type {boolean} */ align) {
  * @extends {AsyncDerive<T>}
  */
 export class Poll extends AsyncDerive {
+    /** @internal */
     what = 'a poll';
-    /** When the last run started, by `now(this.align)`. */
+    /** @internal When the last run started, by `now(this.align)`. */
     last_run = -Infinity;
-    /** Cancels the next tick's timer. */
+    /** @internal Cancels the next tick's timer. */
     cancel_timer = () => {};
-    /** The longest interval a server asked for in the last run (`X-Poll-Interval`), in seconds. */
+    /** @internal The longest interval a server asked for in the last run, in seconds. */
     server_interval = 0;
+    /** @internal @type {number} seconds */
+    every;
+    /** @internal @type {boolean} */
+    align;
 
     /**
+     * @internal
      * @param {number | string} every above 0
      * @param {() => unknown} fn may be a generator or async
      * @param {{ init?: T, align?: boolean, linger?: number | string }} opts
@@ -57,6 +63,7 @@ export class Poll extends AsyncDerive {
     };
 
     // Under the source's own owner, as it starts: at once when stale, else at the next tick.
+    /** @internal */
     begin() {
         on_cleanup(() => {
             this.runner = null;
@@ -67,7 +74,7 @@ export class Poll extends AsyncDerive {
         else this.schedule(due);
     }
 
-    /** @param {import('./effect.js').Effect} runner */
+    /** @internal @param {import('./effect.js').Effect} runner */
     attempt(runner) {
         this.asked.get();
         this.cancel_timer();
@@ -77,19 +84,19 @@ export class Poll extends AsyncDerive {
         this.start_run(runner);
     }
 
-    /** @param {any} value */
+    /** @internal @param {any} value */
     succeed(value) {
         super.succeed(value);
         this.schedule(this.due_in());
     }
 
-    /** @param {unknown} e */
+    /** @internal @param {unknown} e */
     fail(e) {
         super.fail(e);
         if (!is_abort(e)) this.schedule(this.due_in());
     }
 
-    /** @param {number} due seconds */
+    /** @internal @param {number} due seconds */
     schedule(due) {
         this.cancel_timer();
         // A run can end after the poll stopped (its owner went before its last reader).
@@ -97,7 +104,7 @@ export class Poll extends AsyncDerive {
         this.cancel_timer = start_timer(due, this.align || this.every < 1, this.refresh);
     }
 
-    /** Seconds until the next run: an interval after the last, or the next wall-clock multiple. */
+    /** @internal Seconds until the next run: an interval after the last, or the next multiple. */
     due_in() {
         const t = now(this.align);
         const every = Math.max(this.every, this.server_interval);

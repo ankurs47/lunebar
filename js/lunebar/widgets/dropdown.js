@@ -48,7 +48,15 @@ const DEFAULTS = { align: 'auto', arrow: false, class: null, max_height: null, b
 
 /** A dropdown as a widget's `dropdown` prop holds it: `w.dropdown(content, options)`. */
 export class DropdownSpec {
+    // biome-ignore lint/correctness/noUnusedPrivateClassMembers: in types/lunebar.d.ts, where every other member is stripped, it keeps the type nominal
+    #brand = true;
+    /** @internal @type {Content} */
+    content;
+    /** @internal @type {Readonly<Options>} */
+    options;
+
     /**
+     * @internal
      * @param {Content} content
      * @param {Options} options
      */
@@ -104,14 +112,13 @@ export function as_spec(v) {
 /**
  * The `dropdown` prop's check: content, `w.dropdown(...)` or `false`.
  *
- * @param {unknown} v
- * @returns {string | null}
+ * @type {import('../checks.js').Check<false | Blueprint | Content | DropdownSpec>}
  */
-export function check_dropdown(v) {
+export const check_dropdown = (v) => {
     if (v === false || typeof v === 'function' || v instanceof Blueprint) return null;
     if (v instanceof DropdownSpec) return null;
     return `${EXPECTED}, w.dropdown(...) or false`;
-}
+};
 
 /**
  * `align: 'auto'` for an anchor centred at `center` on a window `width` wide: `start` in its left

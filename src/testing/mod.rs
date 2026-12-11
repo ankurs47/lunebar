@@ -9,6 +9,7 @@ use gtk::glib;
 pub use tempfile::TempDir;
 
 pub mod geoclue;
+pub mod typedefs;
 
 /// A fresh folder, removed with everything in it when dropped.
 pub fn temp_dir() -> TempDir {

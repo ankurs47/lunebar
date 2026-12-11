@@ -13,7 +13,13 @@ import { call } from './task.js';
 
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 class Prop extends Derive {
+    /** @internal @type {DBusProxy} */
+    proxy;
+    /** @internal @type {string} */
+    name;
+
     /**
+     * @internal
      * @param {DBusProxy} proxy
      * @param {string} name
      */
@@ -43,10 +49,11 @@ class DBusProxy {
      * @type {State<Record<string, unknown>>}
      */
     properties = new State({});
-    /** @type {Map<string, Prop>} */
+    /** @internal @type {Map<string, Prop>} */
     props = new Map();
-    /** @type {Map<string, Set<{ fn: Function, owner: Owner }>>} */
+    /** @internal @type {Map<string, Set<{ fn: Function, owner: Owner }>>} */
     handlers = new Map();
+    /** @internal */
     id = 0;
 
     /** @param {string} name */
@@ -85,7 +92,7 @@ class DBusProxy {
         entry.owner.on_cleanup(() => set.delete(entry));
     }
 
-    /** @param {import('./host_functions.js').Openings['dbus_proxy']['events']} event */
+    /** @internal @param {import('./host_functions.js').Openings['dbus_proxy']['events']} event */
     event([kind, text]) {
         if (kind === 'properties') this.properties.set(parse_json(text));
         else {
@@ -98,7 +105,13 @@ class DBusProxy {
 }
 
 class Bus {
-    /** @param {'system' | 'session'} kind */
+    /** @internal @type {'system' | 'session'} */
+    kind;
+
+    /**
+     * @internal
+     * @param {'system' | 'session'} kind
+     */
     constructor(kind) {
         this.kind = kind;
     }

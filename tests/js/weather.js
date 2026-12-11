@@ -159,6 +159,7 @@ test('places: geocoded, reverse-geocoded, a zone city, and where they came from'
 
 test('w.weather and bar.dropdowns.weather check their options', () => {
     assert_eq(
+        // @ts-expect-error: misspelt on purpose
         thrown(() => w.weather({ locaton: 'x' })).message,
         "w.weather: 'locaton' is not an option (did you mean 'location'?)",
     );

@@ -157,9 +157,19 @@ the default; on an edit the running bar stays.
 
 ## Editor support
 
-- `lunebar.d.ts` is generated so it can't drift (#95): `tsc` emits the JS layer's part from its
-  JSDoc; the services' part comes from their field tables. Checked in; CI fails when stale; embedded
-  in the binary.
+- `types/lunebar.d.ts` is generated so it can't drift (#95): `tsc` emits the JS layer's
+  declarations from its JSDoc and `rollup-plugin-dts` bundles them into one file, holding only
+  `index.js`'s exports and the types they reach (`tools/types/generate.sh`). Members tagged
+  `@internal` are stripped. Checked in; a pre-commit hook regenerates it, so CI fails when stale;
+  embedded in the binary with `lunebar init` (#59).
+- Widget functions are typed from the checks that check their arguments (`Check<T>`,
+  widgets.md, "Defining widgets"), so their types can't drift from what they accept.
+- The services' types are the typedefs in `svc.js`, written by hand rather than generated from the
+  field tables: generating them would mean declaring every value's type in Rust as well. A Rust test
+  per service (`src/testing/typedefs.rs`) holds their names to the table and to the items the
+  service publishes; their value types are kept by review.
+- The default config and `tests/types/` are checked against that file alone, with the settings
+  `lunebar init` writes (`tools/types/jsconfig.json`, not strict).
 - `lunebar init` (#59) writes a starter `init.js` and `style.css`, `jsconfig.json` (`checkJs`,
   `paths` for `lunebar`, no DOM lib) and `types/`; `--types` rewrites only `types/`.
 - The config is typed with `/** @type {import('lunebar').Config} */` (`ConfigOverride` for host

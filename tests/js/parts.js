@@ -74,6 +74,7 @@ test('a defined widget has its type as a class and default name; given props rep
 
 test('a reactive option is checked as it produces values', async () => {
     const tone = state(/** @type {string} */ ('good'));
+    // @ts-expect-error: any string, so it can be set to a bad one below
     const tree = mount(badge('ok', { tone }));
     tone.set('loud');
     await settle();

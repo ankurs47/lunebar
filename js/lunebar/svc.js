@@ -2,34 +2,49 @@
 // runtime. Reading a name that isn't a service throws, with a suggestion. Later issues add the
 // rest (network, Bluetooth, ...). Every field is pending until the service's first snapshot; a
 // value that doesn't apply is `null`.
+//
+// The typedefs below are what configs see of each service. A Rust test holds their names to the
+// services' field tables and published items (src/testing/typedefs.rs); their value types are
+// kept by hand.
 import { did_you_mean, read_only } from './config.js';
 import { notifications } from './notifications.js';
 import { wrap } from './service.js';
 
 /**
- * @typedef {import('./signal.js').Signal} Signal
+ * @template [T=any]
+ * @typedef {import('./signal.js').Signal<T>} Signal
+ */
+
+/**
+ * A writable signal: `set(v)` asks the service, and the value moves when the daemon confirms.
  *
+ * @template [T=any]
+ * @typedef {import('./signal.js').State<T>} Writable
+ */
+
+/**
  * @typedef {object} Workspace a live item of `svc.compositor.workspaces`
  * @property {string} id the compositor's id
- * @property {Signal} index 1-based position on its output
- * @property {Signal} name `null` when unnamed
- * @property {Signal} output the output's connector name, or `null`
- * @property {Signal} active shown on its output
- * @property {Signal} focused
- * @property {Signal} urgent
+ * @property {Signal<number>} index 1-based position on its output
+ * @property {Signal<string | null>} name `null` when unnamed
+ * @property {Signal<string | null>} output the output's connector name, or `null`
+ * @property {Signal<boolean>} active shown on its output
+ * @property {Signal<boolean>} focused
+ * @property {Signal<boolean>} urgent
  * @property {() => void} focus
  *
  * @typedef {object} Window a live item of `svc.compositor.windows`
  * @property {string} id
- * @property {Signal} title
- * @property {Signal} app_id
- * @property {Signal} workspace the workspace's id, or `null` where the backend can't tell
- * @property {Signal} output the output's connector name, or `null`
- * @property {Signal} focused
- * @property {Signal} urgent
- * @property {Signal} floating
- * @property {Signal} fullscreen
- * @property {Signal} column in a scrolling layout, else `null`
+ * @property {Signal<string>} title
+ * @property {Signal<string>} app_id
+ * @property {Signal<string | null>} workspace the workspace's id, or `null` where the backend
+ *   can't tell
+ * @property {Signal<string | null>} output the output's connector name, or `null`
+ * @property {Signal<boolean>} focused
+ * @property {Signal<boolean>} urgent
+ * @property {Signal<boolean>} floating
+ * @property {Signal<boolean>} fullscreen
+ * @property {Signal<number | null>} column in a scrolling layout, else `null`
  * @property {() => void} focus
  * @property {() => void} close
  * @property {(workspace_id: string) => void} move_to
@@ -38,14 +53,15 @@ import { wrap } from './service.js';
  * @property {true} available
  * @property {string} name `'hyprland'`, `'niri'`, `'generic'`, ...: for compositor-specific
  *   commands only
- * @property {Signal} workspaces of `Workspace[]`, by output, then index
- * @property {Signal} windows of `Window[]`
- * @property {Signal} focused_workspace a `Workspace` or `null`
- * @property {Signal} focused_window a window or `null`
- * @property {Signal} keyboard_layout
- * @property {Signal} keyboard_layouts
- * @property {Signal} mode the binding mode or submap's name, `null` in the default one
- * @property {Signal} overview
+ * @property {Signal<Workspace[]>} workspaces by output, then index
+ * @property {Signal<Window[]>} windows
+ * @property {Signal<Workspace | null>} focused_workspace
+ * @property {Signal<Window | null>} focused_window
+ * @property {Signal<string | null>} keyboard_layout
+ * @property {Signal<string[]>} keyboard_layouts
+ * @property {Signal<string | null>} mode the binding mode or submap's name, `null` in the
+ *   default one
+ * @property {Signal<boolean>} overview
  * @property {(id: string) => void} focus_workspace
  * @property {(index: number) => void} set_keyboard_layout_index
  * @property {() => void} next_keyboard_layout
@@ -53,148 +69,156 @@ import { wrap } from './service.js';
  * @property {() => void} power_off_monitors
  * @property {() => void} quit
  *
- * @typedef {import('./signal.js').State} Writable a writable signal: `set(v)` asks the service,
- *   and the value moves when the daemon confirms
+ * @typedef {{ id: string, name: string, available: boolean, kind: string | null }} AudioPort
+ *   `kind` is the port's type (`'headphones'`, `'speaker'`, `'hdmi'`, ...) or `null`
  *
  * @typedef {object} AudioDevice a live item of `svc.audio.sinks` or `.sources`
  * @property {string} id the Pulse name
- * @property {Signal} name its description
- * @property {Signal} [short_name] the server's nickname for it, else `name`; a custom `source`
- *   may leave it out
- * @property {Signal} icon an icon name, or `null`
- * @property {Signal} [form_factor] `'headphone'`, `'headset'`, `'speaker'`, `'tv'`, ..., or
- *   `null`; a custom `source` may leave it out
- * @property {Writable} volume percent; `null` without channels
- * @property {Writable} muted
- * @property {Signal} default
- * @property {Signal} ports `{ id, name, available, kind }[]`; `kind` is the port's type
- *   (`'headphones'`, `'speaker'`, `'hdmi'`, ...) or `null`
- * @property {Writable} port the active port's id, or `null`
+ * @property {Signal<string>} name its description
+ * @property {Signal<string>} [short_name] the server's nickname for it, else `name`; a custom
+ *   `source` may leave it out
+ * @property {Signal<string | null>} icon an icon name, or `null`
+ * @property {Signal<string | null>} [form_factor] `'headphone'`, `'headset'`, `'speaker'`,
+ *   `'tv'`, ..., or `null`; a custom `source` may leave it out
+ * @property {Writable<number | null>} volume percent; `null` without channels
+ * @property {Writable<boolean>} muted
+ * @property {Signal<boolean>} default
+ * @property {Signal<AudioPort[]>} ports
+ * @property {Writable<string | null>} port the active port's id, or `null`
  * @property {() => void} make_default
  *
  * @typedef {object} AudioStream a live item of `svc.audio.streams` or `.recordings`
  * @property {number} id
- * @property {Signal} app the application's name, or `null`
- * @property {Signal} app_id for `bar.icon.app`, or `null`
- * @property {Signal} title the media's name, or `null`
- * @property {Writable} volume
- * @property {Writable} muted
- * @property {Signal} device the sink's or source's id
+ * @property {Signal<string | null>} app the application's name, or `null`
+ * @property {Signal<string | null>} app_id for `bar.icon.app`, or `null`
+ * @property {Signal<string | null>} title the media's name, or `null`
+ * @property {Writable<number | null>} volume
+ * @property {Writable<boolean>} muted
+ * @property {Signal<string | null>} device the sink's or source's id
  * @property {(device_id: string) => void} move_to
  *
  * @typedef {object} AudioService
- * @property {Signal} available the audio server answers
- * @property {Signal} sink the default output, an `AudioDevice` or `null`
- * @property {Signal} source the default input, an `AudioDevice` or `null`
- * @property {Writable} volume the default output's level
- * @property {Writable} muted
- * @property {Writable} mic_volume the default input's level
- * @property {Writable} mic_muted
- * @property {Signal} sinks of `AudioDevice[]`, by name
- * @property {Signal} sources of `AudioDevice[]`, monitors left out
- * @property {Signal} streams of `AudioStream[]`: apps playing
- * @property {Signal} recordings of `AudioStream[]`: apps recording
- * @property {Signal} max_volume the highest level a write sets: `services.audio.max_volume`
+ * @property {Signal<boolean>} available the audio server answers
+ * @property {Signal<AudioDevice | null>} sink the default output
+ * @property {Signal<AudioDevice | null>} source the default input
+ * @property {Writable<number | null>} volume the default output's level
+ * @property {Writable<boolean>} muted
+ * @property {Writable<number | null>} mic_volume the default input's level
+ * @property {Writable<boolean>} mic_muted
+ * @property {Signal<AudioDevice[]>} sinks by name
+ * @property {Signal<AudioDevice[]>} sources monitors left out
+ * @property {Signal<AudioStream[]>} streams apps playing
+ * @property {Signal<AudioStream[]>} recordings apps recording
+ * @property {Signal<number>} max_volume the highest level a write sets:
+ *   `services.audio.max_volume`
+ *
+ * @typedef {'charging' | 'discharging' | 'full' | 'not_charging' | 'empty' | 'unknown'}
+ *   BatteryState
  *
  * @typedef {object} Battery a live item of `svc.battery.devices`
  * @property {string} id UPower's D-Bus path
- * @property {Signal} name its model, or `null`
- * @property {Signal} kind `'battery'` (a laptop's), `'mouse'`, `'keyboard'`, `'headset'`, ...
- * @property {Signal} percent
- * @property {Signal} state `'charging'`, `'discharging'`, `'full'`, `'not_charging'`,
- *   `'empty'` or `'unknown'`
- * @property {Signal} icon UPower's icon name, or `null`
+ * @property {Signal<string | null>} name its model, or `null`
+ * @property {Signal<string>} kind `'battery'` (a laptop's), `'mouse'`, `'keyboard'`,
+ *   `'headset'`, ...
+ * @property {Signal<number | null>} percent
+ * @property {Signal<BatteryState>} state
+ * @property {Signal<string | null>} icon UPower's icon name, or `null`
  *
  * @typedef {object} BatteryService
- * @property {Signal} available UPower's display device is a present laptop battery
- * @property {Signal} percent `null` without one
- * @property {Signal} state as a `Battery`'s; `null` without one
- * @property {Signal} on_battery running on the battery, AC unplugged
- * @property {Signal} time_to_empty seconds; `null` when UPower doesn't know
- * @property {Signal} time_to_full seconds; `null` when UPower doesn't know
- * @property {Signal} rate watts; `null` when UPower doesn't know
- * @property {Signal} devices of `Battery[]`: laptop batteries first, then by kind; listed while
+ * @property {Signal<boolean>} available UPower's display device is a present laptop battery
+ * @property {Signal<number | null>} percent `null` without one
+ * @property {Signal<BatteryState | null>} state `null` without one
+ * @property {Signal<boolean>} on_battery running on the battery, AC unplugged
+ * @property {Signal<number | null>} time_to_empty seconds; `null` when UPower doesn't know
+ * @property {Signal<number | null>} time_to_full seconds; `null` when UPower doesn't know
+ * @property {Signal<number | null>} rate watts; `null` when UPower doesn't know
+ * @property {Signal<Battery[]>} devices laptop batteries first, then by kind; listed while
  *   UPower runs, laptop battery or not
  *
  * @typedef {object} LocationService pending until the first answer
- * @property {Signal} available `false`: no source knows where the machine is
- * @property {Signal} latitude degrees; `null` without a location
- * @property {Signal} longitude degrees; `null` without a location
- * @property {Signal} accuracy metres; `null` for the time zone's
- * @property {Signal} source `'geoclue'` or `'time_zone'` (its principal city); `null` without one
+ * @property {Signal<boolean>} available `false`: no source knows where the machine is
+ * @property {Signal<number | null>} latitude degrees; `null` without a location
+ * @property {Signal<number | null>} longitude degrees; `null` without a location
+ * @property {Signal<number | null>} accuracy metres; `null` for the time zone's
+ * @property {Signal<'geoclue' | 'time_zone' | null>} source `'time_zone'` is its principal
+ *   city; `null` without one
  *
  * @typedef {object} BrightnessDisplay a live item of `svc.brightness.displays`
  * @property {string} id `'backlight:<name>'` or `'ddc:<bus>'`
- * @property {Signal} name `'Built-in display'`, or the monitor's model
- * @property {Signal} kind `'backlight'` or `'ddc'`
- * @property {Writable} level 0–100; `null` until a monitor's first read
- * @property {Signal} output the connector it shows on, or `null`
+ * @property {Signal<string>} name `'Built-in display'`, or the monitor's model
+ * @property {Signal<'backlight' | 'ddc'>} kind
+ * @property {Writable<number | null>} level 0–100; `null` until a monitor's first read
+ * @property {Signal<string | null>} output the connector it shows on, or `null`
  *
  * @typedef {object} BrightnessService
- * @property {Signal} available there is a display to set
- * @property {Writable} level the first display's: the backlight, else the first monitor
- * @property {Signal} displays of `BrightnessDisplay[]`: backlights first, then monitors by bus
+ * @property {Signal<boolean>} available there is a display to set
+ * @property {Writable<number | null>} level the first display's: the backlight, else the first
+ *   monitor
+ * @property {Signal<BrightnessDisplay[]>} displays backlights first, then monitors by bus
  * @property {(intent: 'live') => void} hold reads DDC/CI monitors every 2 s rather than 30 s
  *   until the current owner goes
  *
  * @typedef {object} PowerService
- * @property {Signal} available logind runs
- * @property {Writable} profile `'power-saver'`, `'balanced'`, `'performance'`; `null` without
- *   power-profiles-daemon
- * @property {Signal} profiles the profiles offered, saver to performance
- * @property {Signal} degraded why performance is held back, or `null`
- * @property {Signal} can what logind allows, `{ suspend, hibernate, reboot, power_off }`
+ * @property {Signal<boolean>} available logind runs
+ * @property {Writable<string | null>} profile `'power-saver'`, `'balanced'`, `'performance'`;
+ *   `null` without power-profiles-daemon
+ * @property {Signal<string[]>} profiles the profiles offered, saver to performance
+ * @property {Signal<string | null>} degraded why performance is held back, or `null`
+ * @property {Signal<{ suspend: boolean, hibernate: boolean, reboot: boolean,
+ *   power_off: boolean }>} can what logind allows
  * @property {() => Promise<void>} lock locks the session (its locker answers logind)
  * @property {() => Promise<void>} suspend
  * @property {() => Promise<void>} hibernate
  * @property {() => Promise<void>} reboot
  * @property {() => Promise<void>} power_off
  *
+ * @typedef {'wifi' | 'ethernet' | 'vpn' | 'other'} LinkKind
+ *
  * @typedef {object} NetworkLink a live item of `svc.network.links`: an active connection
  * @property {string} id its D-Bus path
- * @property {Signal} kind `'wifi'`, `'ethernet'`, `'vpn'` or `'other'`
- * @property {Signal} name the profile's name (for Wi-Fi, usually the SSID)
- * @property {Signal} device its interface, or `null`
- * @property {Signal} strength Wi-Fi signal percent; `null` otherwise
- * @property {Signal} addresses CIDRs, `string[]`
- * @property {Signal} gateway or `null`
- * @property {Signal} dns `string[]`
- * @property {Signal} hw_address the device's MAC, or `null`
+ * @property {Signal<LinkKind>} kind
+ * @property {Signal<string>} name the profile's name (for Wi-Fi, usually the SSID)
+ * @property {Signal<string | null>} device its interface, or `null`
+ * @property {Signal<number | null>} strength Wi-Fi signal percent; `null` otherwise
+ * @property {Signal<string[]>} addresses CIDRs
+ * @property {Signal<string | null>} gateway
+ * @property {Signal<string[]>} dns
+ * @property {Signal<string | null>} hw_address the device's MAC, or `null`
  * @property {() => Promise<void>} deactivate
  *
  * @typedef {object} WifiNetwork a live item of `svc.network.networks`
  * @property {string} id the SSID
- * @property {Signal} ssid
- * @property {Signal} strength percent
- * @property {Signal} security `'open'`, `'wep'`, `'wpa2'`, `'wpa3'` or `'enterprise'`
- * @property {Signal} band `'2.4'`, `'5'`, `'6'` or `null`
- * @property {Signal} active
- * @property {Signal} known a saved profile exists
+ * @property {Signal<string>} ssid
+ * @property {Signal<number | null>} strength percent
+ * @property {Signal<'open' | 'wep' | 'wpa2' | 'wpa3' | 'enterprise'>} security
+ * @property {Signal<'2.4' | '5' | '6' | null>} band GHz
+ * @property {Signal<boolean>} active
+ * @property {Signal<boolean>} known a saved profile exists
  * @property {(opts?: { password?: string }) => Promise<void>} join resolves once connected;
  *   rejects with the reason ("needs a password", "couldn't connect")
  *
  * @typedef {object} NetworkProfile a live item of `svc.network.connections`
  * @property {string} id its UUID
- * @property {Signal} name
- * @property {Signal} kind as a link's
- * @property {Signal} active
+ * @property {Signal<string>} name
+ * @property {Signal<LinkKind>} kind
+ * @property {Signal<boolean>} active
  * @property {() => Promise<void>} activate resolves once up
  * @property {() => Promise<void>} deactivate
  *
  * @typedef {object} NetworkService
- * @property {Signal} available NetworkManager runs
- * @property {Signal} state `'connected'`, `'connecting'`, `'disconnected'` or `'asleep'`
- * @property {Signal} connectivity `'full'`, `'limited'`, `'portal'`, `'none'` or `'unknown'`
- * @property {Signal} primary the link carrying the default route, a `NetworkLink` or `null`
- * @property {Signal} links of `NetworkLink[]`, the primary first
- * @property {Signal} has_wifi
- * @property {Writable} wifi_enabled the Wi-Fi radio
- * @property {Signal} networks of `WifiNetwork[]`, scanned while read: active first, then by
+ * @property {Signal<boolean>} available NetworkManager runs
+ * @property {Signal<'connected' | 'connecting' | 'disconnected' | 'asleep'>} state
+ * @property {Signal<'full' | 'limited' | 'portal' | 'none' | 'unknown'>} connectivity
+ * @property {Signal<NetworkLink | null>} primary the link carrying the default route
+ * @property {Signal<NetworkLink[]>} links the primary first
+ * @property {Signal<boolean>} has_wifi
+ * @property {Writable<boolean>} wifi_enabled the Wi-Fi radio
+ * @property {Signal<WifiNetwork[]>} networks scanned while read: active first, then by
  *   strength
- * @property {Signal} connections of `NetworkProfile[]`, the saved profiles, by name
- * @property {Signal} rx_rate the primary link's bytes per second, counted while read; `null`
- *   until counted
- * @property {Signal} tx_rate
+ * @property {Signal<NetworkProfile[]>} connections the saved profiles, by name
+ * @property {Signal<number | null>} rx_rate the primary link's bytes per second, counted while
+ *   read; `null` until counted
+ * @property {Signal<number | null>} tx_rate
  * @property {() => Promise<void>} scan resolves when the results are in
  *
  * @typedef {object} TrayMenuEntry one entry of a tray item's menu, a plain object
@@ -211,13 +235,14 @@ import { wrap } from './service.js';
  *
  * @typedef {object} TrayItem a live item of `svc.tray.items`: an app's StatusNotifierItem
  * @property {string} id its bus name and object path
- * @property {Signal} sni_id the app's own name for it (SNI's `Id`: `'steam'`), or `null`
- * @property {Signal} title its title, else its `sni_id`; or `null`
- * @property {Signal} icon a theme icon name or a file (pixels are written out as PNG files), or `null`
- * @property {Signal} status `'active'`, `'passive'` or `'attention'`
- * @property {Signal} tooltip plain text, or `null`
- * @property {Signal} has_menu
- * @property {Signal} menu_only a click should open the menu rather than activate it
+ * @property {Signal<string | null>} sni_id the app's own name for it (SNI's `Id`: `'steam'`)
+ * @property {Signal<string | null>} title its title, else its `sni_id`
+ * @property {Signal<string | null>} icon a theme icon name or a file (pixels are written out as
+ *   PNG files)
+ * @property {Signal<'active' | 'passive' | 'attention'>} status
+ * @property {Signal<string | null>} tooltip plain text
+ * @property {Signal<boolean>} has_menu
+ * @property {Signal<boolean>} menu_only a click should open the menu rather than activate it
  * @property {() => Promise<boolean>} activate its primary action; `false` when it has none
  *   (libappindicator's apps), whose click means the menu
  * @property {() => void} secondary_activate
@@ -227,17 +252,17 @@ import { wrap } from './service.js';
  * @property {(entry_id: number) => void} click_menu
  *
  * @typedef {object} TrayService
- * @property {Signal} available the bar is registered as a StatusNotifierHost
- * @property {Signal} items of `TrayItem[]`, in order of registration
+ * @property {Signal<boolean>} available the bar is registered as a StatusNotifierHost
+ * @property {Signal<TrayItem[]>} items in order of registration
  *
  * @typedef {object} NotificationsService the notification daemon's state (a JS service)
- * @property {Signal} available a daemon Lunebar supports runs
- * @property {Signal} daemon `'swaync'`, `'mako'`, `'dunst'`, or `null`
- * @property {Signal} count the notifications the daemon shows or holds back
- * @property {Writable} dnd do not disturb
- * @property {Signal} can `{ panel, dnd, history, dismiss, actions }`: what the daemon lets
- *   Lunebar do
- * @property {Signal} history of `Entry[]`, newest first; empty without `can.history`
+ * @property {Signal<boolean>} available a daemon Lunebar supports runs
+ * @property {Signal<'swaync' | 'mako' | 'dunst' | null>} daemon
+ * @property {Signal<number>} count the notifications the daemon shows or holds back
+ * @property {Writable<boolean>} dnd do not disturb
+ * @property {Signal<import('./notifications.js').Can>} can what the daemon lets Lunebar do
+ * @property {Signal<import('./notifications.js').Entry[]>} history newest first; empty without
+ *   `can.history`
  * @property {() => void} toggle_panel opens or closes the daemon's panel, or Lunebar's centre
  * @property {(id: number) => void} dismiss removes one from the daemon (or hides it)
  * @property {() => void} clear dismisses all

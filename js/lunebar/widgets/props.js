@@ -5,19 +5,37 @@ import { is_plain_object } from '../config.js';
 import { Signal } from '../signal.js';
 
 /**
- * @typedef {import('../checks.js').Check} Check
+ * @template [T=unknown]
+ * @typedef {import('../checks.js').Check<T>} Check
+ */
+
+/**
+ * A prop: its check, and whether a signal or function is read for its value. `T` is what its check
+ * passes; `R` whether it's reactive, for the types `define` derives.
  *
+ * @template [T=unknown]
+ * @template {boolean} [R=boolean]
  * @typedef {object} Prop
- * @property {Check} check
- * @property {boolean} reactive whether a signal or function is read for the value; otherwise a
- *   function is the value itself (a handler)
+ * @property {Check<T>} check
+ * @property {R} reactive whether a signal or function is read for the value; otherwise a function
+ *   is the value itself (a handler)
+ */
+
+/**
+ * What a prop takes: a reactive one also a signal, or a function re-run when what it reads
+ * changes.
+ *
+ * @template P
+ * @typedef {P extends Prop<infer T, true> ? T | Signal<T> | (() => T)
+ *   : P extends Prop<infer T, false> ? T : never} Given
  */
 
 /**
  * A prop that may be a value, a signal or a function re-run when what it reads changes.
  *
- * @param {Check} check
- * @returns {Prop}
+ * @template T
+ * @param {Check<T>} check
+ * @returns {Prop<T, true>}
  */
 export function value(check) {
     return { check, reactive: true };
@@ -26,8 +44,9 @@ export function value(check) {
 /**
  * A prop read once: a name, or a handler.
  *
- * @param {Check} check
- * @returns {Prop}
+ * @template T
+ * @param {Check<T>} check
+ * @returns {Prop<T, false>}
  */
 export function fixed(check) {
     return { check, reactive: false };

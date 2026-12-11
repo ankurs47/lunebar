@@ -11,14 +11,23 @@ export const child = (v) =>
     v == null || is_child(v) || Array.isArray(v) ? null : 'a widget, text, a signal or a function';
 
 /**
+ * What `w.label` takes as text.
+ *
+ * @typedef {import('../props.js').Given<import('../props.js').Prop<string | number | null, true>>}
+ *   Text
+ */
+
+/**
  * A text argument as a label's text, and whether it shows: a plain value's at once, a signal's or
  * function's as it changes.
  *
- * @param {unknown} v
- * @returns {{ text: unknown, shown: boolean | (() => boolean) }}
+ * @param {unknown} v passed by a part's `text` check
+ * @returns {{ text: Text, shown: boolean | (() => boolean) }}
  */
 export function text_of(v) {
-    if (!is_dynamic(v)) return { text: v, shown: !is_empty(v) };
+    if (!is_dynamic(v)) {
+        return { text: /** @type {Text} passed `text` */ (v), shown: !is_empty(v) };
+    }
     const s = as_signal(v);
     return {
         text: () => {
@@ -33,7 +42,7 @@ export function text_of(v) {
  * The label of a text argument with the class `cls`, hidden while the text is; none for no text.
  *
  * @param {unknown} v
- * @param {unknown} cls
+ * @param {string | (string | import('../../signal.js').Signal | (() => unknown))[]} cls
  * @param {Record<string, unknown>} [options] more of the label's options
  */
 export function text_label(v, cls, options = {}) {

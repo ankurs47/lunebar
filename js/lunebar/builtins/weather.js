@@ -113,9 +113,10 @@ const WET_MM = 0.1;
 const round = (x) => Math.round(x) || 0;
 
 /**
- * `w.weather`'s and `bar.dropdowns.weather`'s own options.
+ * `w.weather`'s and `bar.dropdowns.weather`'s own options, typed as `WeatherOptions` (below).
  *
- * @type {Record<string, import('../checks.js').Check>}
+ * @type {{ [K in keyof Required<WeatherOptions>]:
+ *   import('../checks.js').Check<WeatherOptions[K] | null> }}
  */
 export const OPTIONS = {
     location: check.optional(location_check),
@@ -271,9 +272,19 @@ function settled_point() {
     let last = null;
     return derive(() => {
         const l = svc.location;
-        const p = l.available.get()
-            ? { latitude: l.latitude.get(), longitude: l.longitude.get(), origin: l.source.get() }
-            : null;
+        /** @type {{ latitude: number, longitude: number, origin: Origin } | null} */
+        let p = null;
+        if (l.available.get()) {
+            const [latitude, longitude, origin] = [
+                l.latitude.get(),
+                l.longitude.get(),
+                l.source.get(),
+            ];
+            // Set together with `available`; the checks are for the types.
+            if (latitude !== null && longitude !== null && origin !== null) {
+                p = { latitude, longitude, origin };
+            }
+        }
         const moved = !p || !last || last.origin !== p.origin || km_between(last, p) >= MOVE_KM;
         if (moved) last = p;
         return last;

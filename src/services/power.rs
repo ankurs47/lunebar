@@ -140,6 +140,7 @@ mod tests {
     use crate::power::Can;
     use crate::power::fake::Fake;
     use crate::testing::on_main_context;
+    use crate::testing::typedefs::assert_typedefs_match;
 
     fn faked() -> (Rc<PowerService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
@@ -245,5 +246,11 @@ mod tests {
             service.write(None, &Value::Null, "profile", &"balanced".into()).expect("a write");
             assert!(fake.take_requests().is_empty());
         });
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, _) = faked();
+        assert_typedefs_match(service.backed.published());
     }
 }

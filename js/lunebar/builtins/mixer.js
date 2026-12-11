@@ -82,7 +82,7 @@ function device_name(device) {
  * The output's level, and the chevron after it.
  *
  * @param {AudioService} audio
- * @param {unknown} chevron
+ * @param {import('../widgets/blueprint.js').Children} chevron
  */
 function output_row(audio, chevron) {
     const level = w.level(audio.volume, {

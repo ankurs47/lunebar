@@ -10,13 +10,20 @@ import { is_dynamic } from './props.js';
 import { call_site, error_at } from './site.js';
 
 /**
- * How a primitive is made and built.
+ * @typedef {import('./props.js').Prop<any, boolean>} AnyProp
+ */
+
+/**
+ * How a primitive is made and built. `C` and `P` are its content and props, for the type of the
+ * function `define` makes.
  *
+ * @template {readonly string[]} [C=readonly string[]]
+ * @template {Record<string, AnyProp>} [P=Record<string, AnyProp>]
  * @typedef {object} Primitive
  * @property {string} type `'label'`, as in `w.label`
- * @property {Record<string, import('./props.js').Prop>} props its options, common ones included
- * @property {string[]} content what the arguments before the options set, in order; `children`
- *   is the children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
+ * @property {P} props its options, common ones included
+ * @property {C} content what the arguments before the options set, in order; `children` is the
+ *   children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
  * @property {(bp: Blueprint, mount: import('./mount.js').Mount,
  *   range?: import('./range.js').Range) => any} build makes its GTK widget, or for a structure
  *   primitive (`w.each`) fills `range`
@@ -34,8 +41,27 @@ import { call_site, error_at } from './site.js';
  *   | ((ctx: import('./mount.js').Context) => unknown)} Child
  */
 
+/**
+ * Children as a widget takes them: a child, or a list of children and lists, where `null`,
+ * `undefined` and booleans are dropped (`cond && w.label(...)`).
+ *
+ * @typedef {Child | null | undefined | boolean | readonly Children[]} Children
+ */
+
 export class Blueprint {
+    // biome-ignore lint/correctness/noUnusedPrivateClassMembers: in types/lunebar.d.ts, where every other member is stripped, it keeps the type nominal
+    #brand = true;
+    /** @internal @type {Primitive} */
+    primitive;
+    /** @internal @type {Readonly<Record<string, unknown>>} */
+    props;
+    /** @internal @type {readonly Child[]} */
+    children;
+    /** @internal @type {import('./site.js').Site | null} */
+    site;
+
     /**
+     * @internal
      * @param {Primitive} primitive
      * @param {Record<string, unknown>} props
      * @param {readonly Child[]} children
@@ -51,10 +77,37 @@ export class Blueprint {
 }
 
 /**
- * The `w.<type>(...)` function for `primitive`.
+ * A widget function's content arguments, in order: the children, or what each one's prop takes.
  *
- * @param {Primitive} primitive
- * @returns {(...args: unknown[]) => Blueprint}
+ * @template {readonly string[]} C
+ * @template {Record<string, AnyProp>} P
+ * @typedef {{ [K in keyof C]?: C[K] extends 'children' ? Children
+ *   : C[K] extends keyof P ? import('./props.js').Given<P[C[K]]> : unknown }} Content
+ */
+
+/**
+ * A widget function's options: its props, less those its content sets.
+ *
+ * @template {Record<string, AnyProp>} P
+ * @template {readonly string[]} C
+ * @typedef {{ [K in Exclude<keyof P, C[number]>]?: import('./props.js').Given<P[K]> }} Options
+ */
+
+/**
+ * `w.<type>(content..., options)`.
+ *
+ * @template {readonly string[]} C
+ * @template {Record<string, AnyProp>} P
+ * @typedef {(...args: [...Content<C, P>, Options<P, C>?]) => Blueprint} WidgetFunction
+ */
+
+/**
+ * The `w.<type>(...)` function for `primitive`, typed from its content and props.
+ *
+ * @template {readonly string[]} const C
+ * @template {Record<string, AnyProp>} P
+ * @param {Primitive<C, P>} primitive
+ * @returns {WidgetFunction<C, P>}
  */
 export function define(primitive) {
     const api = `w.${primitive.type}`;

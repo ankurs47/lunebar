@@ -3,10 +3,12 @@
 import { caps, check, svc } from '../index.js';
 
 /**
- * A `source` check: an object with a signal named `field`.
+ * A `source` check: an object with a signal named `field`, in place of a built-in service.
  *
- * @param {string} field
- * @returns {(v: unknown) => string | null}
+ * @template {string} F
+ * @param {F} field
+ * @returns {import('../checks.js').Check<{ [K in F]: import('../signal.js').Signal }
+ *   & Record<string, unknown>>}
  */
 export const service_with = (field) => (v) =>
     typeof v === 'object' && v !== null && check.signal(Reflect.get(v, field)) === null

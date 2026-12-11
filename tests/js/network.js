@@ -2,7 +2,7 @@
 // while read, the Wi-Fi radio as a writable field, and the async methods: they resolve when the
 // operation does, reject with its reason, and reject with an AbortError when their owner goes.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, reading, rejection, run, settle, test, thrown } from './harness.js';
+import { assert_eq, present, reading, rejection, run, settle, test, thrown } from './harness.js';
 
 const LINK = {
     id: '/AC/1',
@@ -59,7 +59,7 @@ test('each feed runs while its fields are read', async () => {
 });
 
 test('the primary link and networks are live items', () => {
-    const primary = n.primary.peek();
+    const primary = present(n.primary.peek());
     assert_eq(
         [primary.id, primary.name.peek(), primary.addresses.peek()],
         ['/AC/1', 'Home', ['192.168.1.20/24']],
@@ -73,6 +73,7 @@ test('the primary link and networks are live items', () => {
 test("join's unknown options throw at the call", () => {
     const [, , neighbour] = n.networks.peek();
     assert_eq(
+        // @ts-expect-error: a misspelt option, on purpose
         thrown(() => neighbour.join({ pasword: 'x' })).message,
         "network.join: 'pasword' is not an option (did you mean 'password'?)",
     );
@@ -100,7 +101,7 @@ test('scan, profiles and links', async () => {
     await work.activate();
     assert_eq(work.active.peek(), true);
     await work.deactivate();
-    await n.primary.peek().deactivate();
+    await present(n.primary.peek()).deactivate();
     assert_eq(n.primary.peek(), null);
     assert_eq(host.network_requests(), [
         'Scan',

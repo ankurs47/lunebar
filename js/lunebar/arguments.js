@@ -39,7 +39,7 @@ export function argument(api, check, value, name) {
     throw argument_error(api, message);
 }
 
-/** @type {Check} */
+/** @type {import('./checks.js').Check<Signal>} */
 export const signal = (v) => (v instanceof Signal ? null : 'a signal');
 
 /**

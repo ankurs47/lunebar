@@ -172,6 +172,7 @@ fn entry(e: &MenuEntry) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::typedefs::assert_typedefs_match;
     use crate::testing::{on_main_context, settled};
     use crate::tray::fake::Fake;
 
@@ -253,5 +254,11 @@ mod tests {
                 ]
             );
         });
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, _) = faked();
+        assert_typedefs_match(service.backed.published());
     }
 }

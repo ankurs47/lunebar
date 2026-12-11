@@ -5,30 +5,44 @@ import { a, ConfigError, is_plain_object } from './config.js';
 import { Signal } from './signal.js';
 import { seconds } from './time.js';
 
-/** @typedef {(value: unknown) => string | null} Check */
+/**
+ * What a value must be, else what was expected. `T` is what passes, for the types only: widget
+ * signatures are derived from their options' checks (blueprint.js), so a check that leaves it out
+ * makes its option `unknown`.
+ *
+ * @template [T=unknown]
+ * @typedef {((value: unknown) => string | null) & { readonly passes?: T }} Check
+ */
+
+/**
+ * Class names: `'a b'`, an object of conditions by class, or nothing.
+ *
+ * @typedef {string | Record<string, unknown> | null | undefined} ClassNames
+ */
 
 /** @type {Check} */
 export const any = () => null;
 
-/** @type {Check} */
+/** @type {Check<string | number | null>} */
 export const text = (v) =>
     v == null || typeof v === 'string' || typeof v === 'number' ? null : 'a string';
 
-/** @type {Check} */
+/** @type {Check<number>} */
 export const number = (v) => (typeof v === 'number' ? null : 'a number');
 
-/** @type {Check} */
+/** @type {Check<number | null | undefined>} */
 export const optional_number = (v) => (v == null || typeof v === 'number' ? null : 'a number');
 
-/** @type {Check} */
+/** @type {Check<string>} */
 export const string = (v) => (typeof v === 'string' ? null : 'a string');
 
 /**
  * A list whose every item passes `item`.
  *
- * @param {Check} item
+ * @template T
+ * @param {Check<T>} item
  * @param {string} expected what the list is, for the message
- * @returns {Check}
+ * @returns {Check<T[]>}
  */
 export function list_of(item, expected) {
     return (v) => (Array.isArray(v) && v.every((i) => item(i) === null) ? null : expected);
@@ -37,10 +51,11 @@ export function list_of(item, expected) {
 /**
  * A plain object whose every value passes `item`, and every key `key`.
  *
- * @param {Check} item
+ * @template T
+ * @param {Check<T>} item
  * @param {string} expected what the object is, for the message
  * @param {Check} [key]
- * @returns {Check}
+ * @returns {Check<Record<string, T>>}
  */
 export function record_of(item, expected, key = any) {
     return (v) =>
@@ -50,20 +65,14 @@ export function record_of(item, expected, key = any) {
             : expected;
 }
 
-/** @type {Check} */
 export const numbers = list_of(optional_number, 'a list of numbers');
 
-/** @type {Check} */
 export const strings = list_of(string, 'a list of strings');
 
-/**
- * Environment variables, headers and the like.
- *
- * @type {Check}
- */
+/** Environment variables, headers and the like. */
 export const string_record = record_of(string, 'an object of strings');
 
-/** @type {Check} */
+/** @type {Check<number | string>} */
 export const duration = (v) => {
     if (typeof v !== 'number' && typeof v !== 'string') return "seconds, or a string like '200ms'";
     try {
@@ -74,14 +83,14 @@ export const duration = (v) => {
     }
 };
 
-/** @type {Check} */
+/** @type {Check<'horizontal' | 'vertical'>} */
 export const orientation = (v) =>
     v === 'horizontal' || v === 'vertical' ? null : "'horizontal' or 'vertical'";
 
-/** @type {Check} */
+/** @type {Check<boolean>} */
 export const boolean = (v) => (typeof v === 'boolean' ? null : 'true or false');
 
-/** @type {Check} */
+/** @type {Check<(...args: any[]) => unknown>} */
 export const callback = (v) => (typeof v === 'function' ? null : 'a function');
 
 /**
@@ -94,7 +103,7 @@ export function is_command(v) {
     return Array.isArray(v) && v.length > 0 && v.every((a) => typeof a === 'string');
 }
 
-/** @type {Check} */
+/** @type {Check<string[]>} */
 export const command = (v) => {
     if (is_command(v)) return null;
     const bad = Array.isArray(v) ? v.findIndex((a) => typeof a !== 'string') : -1;
@@ -114,11 +123,11 @@ export function is_live_command(v) {
     return Array.isArray(v) && v.length > 0 && v.every(part);
 }
 
-/** @type {Check} */
+/** @type {Check<((...args: any[]) => unknown) | (string | Signal | (() => unknown))[]>} */
 export const handler = (v) =>
     typeof v === 'function' || is_live_command(v) ? null : "a function, or a command like ['foot']";
 
-/** @type {Check} */
+/** @type {Check<string>} */
 export const name = (v) =>
     typeof v === 'string' && /^[A-Za-z_][\w-]*$/.test(v)
         ? null
@@ -129,7 +138,7 @@ export const name = (v) =>
  * `part` passes (a widget's signals and functions).
  *
  * @param {(v: unknown) => boolean} [part]
- * @returns {Check}
+ * @returns {Check<ClassNames | (ClassNames | Signal | (() => unknown))[]>}
  */
 export function classes_of(part = () => false) {
     const one = (/** @type {unknown} */ v) =>
@@ -140,16 +149,18 @@ export function classes_of(part = () => false) {
             : "class names ('a b'), an object of conditions by class, or a list of them";
 }
 
-/** @type {Check} */
 export const classes = classes_of();
 
 /**
- * @param {...string} choices
- * @returns {Check}
+ * @template {string} C
+ * @param {...C} choices
+ * @returns {Check<C>}
  */
 export function one_of(...choices) {
     const expected = `one of ${choices.map((c) => `'${c}'`).join(', ')}`;
-    return (v) => (typeof v === 'string' && choices.includes(v) ? null : expected);
+    /** @type {readonly string[]} */
+    const names = choices;
+    return (v) => (typeof v === 'string' && names.includes(v) ? null : expected);
 }
 
 /**

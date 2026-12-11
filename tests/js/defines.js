@@ -13,12 +13,17 @@ const fact = w.define('my_fact', {
 });
 
 test('content and options are checked at the caller, with a suggestion', () => {
+    // The types catch these too; each `@ts-expect-error` below is a mistake made on purpose.
+    // @ts-expect-error
     const misspelt = thrown(() => fact('CPU', 1, { units: '%' }));
     assert_eq(misspelt.message, "w.my_fact: 'units' is not an option (did you mean 'unit'?)");
     assert_eq(location(misspelt).file?.endsWith('/tests/js/defines.js'), true);
+    // @ts-expect-error
     assert_eq(thrown(() => fact(3, 1)).message, 'w.my_fact: argument 1: expected a string, got 3');
+    // @ts-expect-error
     assert_eq(thrown(() => fact('a', 1, {}, {})).message, 'w.my_fact: too many arguments');
     assert_eq(
+        // @ts-expect-error
         thrown(() => fact('a', 1, { on_pick: 'x' })).message,
         'w.my_fact: \'on_pick\': expected a function, got the string "x"',
     );
@@ -43,6 +48,7 @@ test('setup runs once per call, after the checks, with the content and own optio
         render: () => '',
     });
     shared('a', { every: 5, class: 'x' });
+    // @ts-expect-error: the wrong type on purpose
     thrown(() => shared('b', { every: 'often' }));
     assert_eq(calls, [[['a'], { every: 5 }]]);
 });

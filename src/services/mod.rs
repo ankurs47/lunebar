@@ -15,7 +15,7 @@ mod network;
 mod power;
 mod published;
 mod setter;
-mod table;
+pub(crate) mod table;
 mod tray;
 
 use std::cell::OnceCell;

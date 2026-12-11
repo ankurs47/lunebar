@@ -149,6 +149,7 @@ mod tests {
     use super::*;
     use crate::compositor::caps::{Cap, Caps};
     use crate::compositor::fake::Fake;
+    use crate::testing::typedefs::assert_typedefs_match;
 
     fn faked(workspaces: Vec<Workspace>) -> (Rc<CompositorService>, Rc<Fake>) {
         let service = CompositorService::new(Compositor::new("generic", |_| None));
@@ -183,5 +184,14 @@ mod tests {
         // Without caps.windows, the compositor refuses.
         assert!(service.call("focus_window", &["1".into()]).is_err());
         assert!(fake.take_commands().is_empty());
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, fake) = faked(vec![]);
+        let window = Window { id: "w".into(), ..Window::default() };
+        let caps = Caps::of(&[Cap::Workspaces, Cap::Windows]);
+        service.compositor.fake(fake, caps, vec![ws("1", true)], vec![window]);
+        assert_typedefs_match(&service.published);
     }
 }

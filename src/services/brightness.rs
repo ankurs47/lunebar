@@ -153,6 +153,7 @@ mod tests {
     use crate::brightness::Kind as DisplayKind;
     use crate::brightness::fake::Fake;
     use crate::testing::on_main_context;
+    use crate::testing::typedefs::assert_typedefs_match;
 
     fn shown(id: &str, kind: DisplayKind, level: u32) -> Display {
         Display { id: id.into(), name: id.into(), kind, level: Some(level), output: None }
@@ -232,5 +233,11 @@ mod tests {
         let swapped = Rc::new(Fake::default());
         service.use_backend(swapped.clone());
         assert_eq!(swapped.take_requests(), [("ddc".to_owned(), 0)], "a new backend is told");
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, _) = faked();
+        assert_typedefs_match(service.backed.published());
     }
 }

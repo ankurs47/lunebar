@@ -1,7 +1,7 @@
 // svc.compositor (services.md) over the fake compositor: fields as signals, lists of live items
 // that keep their identity by id, the focused items, methods as recorded commands.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, run, settle, test, thrown } from './harness.js';
+import { assert_eq, present, run, settle, test, thrown } from './harness.js';
 
 /**
  * @param {string} id
@@ -33,7 +33,7 @@ test('constants are plain, the rest signals', () => {
     assert_eq([one.id, one.index.get(), one.name.get(), one.active.get()], ['1', 1, null, true]);
     assert_eq(two.active.get(), false);
     assert_eq(compositor.focused_workspace.get(), one);
-    assert_eq(compositor.focused_window.get().title.get(), 'term');
+    assert_eq(present(compositor.focused_window.get()).title.get(), 'term');
     assert_eq(compositor.keyboard_layouts.get(), []);
     assert_eq(compositor.mode.get(), null);
 });
@@ -54,14 +54,14 @@ test('a snapshot updates items in place, adds and removes them', async () => {
     send([ws('4', { focused: true })]);
     await settle();
     assert_eq(compositor.focused_workspace.get(), compositor.workspaces.get()[0]);
-    assert_eq(compositor.focused_workspace.get().id, '4');
+    assert_eq(present(compositor.focused_workspace.get()).id, '4');
 });
 
 test('methods run commands; one without its capability throws', () => {
     host.compositor_commands();
     compositor.workspaces.get()[0].focus();
     compositor.focus_workspace('9');
-    compositor.focused_window.get().close();
+    present(compositor.focused_window.get()).close();
     assert_eq(host.compositor_commands(), [
         'FocusWorkspace("4")',
         'FocusWorkspace("9")',
