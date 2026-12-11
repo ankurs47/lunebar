@@ -430,6 +430,11 @@ type Config$1 = {
     log_level?: 'debug' | 'info' | 'warn' | 'error' | Record<string, string>;
     notify_errors?: boolean;
 };
+type ConfigOverride$1 = {
+    [K in Exclude<keyof Config$1, 'bars'>]?: Config$1[K] | null;
+} & {
+    bars?: Record<string, { [K in keyof BarConfig$1]?: BarConfig$1[K] | null; } | null> | null;
+};
 
 type Signal$1 = Signal$2;
 type SourceOptions<T = any> = {
@@ -3014,9 +3019,11 @@ declare const dropdowns: Readonly<{
 
 type Config = Config$1;
 type BarConfig = BarConfig$1;
+type ConfigOverride = ConfigOverride$1;
 type Check<T = unknown> = Check$4<T>;
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */
+/** @typedef {import('./config.js').ConfigOverride} ConfigOverride */
 /**
  * A `w.define` check, `(value) => null | 'what was expected'`; `T`, what passes, types the option
  * it checks: `/** @type {import('lunebar').Check<number>} *\/`.
@@ -3054,4 +3061,4 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 declare function derive<T>(fn: () => T): Derive<T>;
 
 export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, try_import, version, w, watch_d as watch, ws };
-export type { BarConfig, Check, Config };
+export type { BarConfig, Check, Config, ConfigOverride };

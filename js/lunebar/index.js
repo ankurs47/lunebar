@@ -44,6 +44,7 @@ export { ws } from './ws.js';
 
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */
+/** @typedef {import('./config.js').ConfigOverride} ConfigOverride */
 /**
  * A `w.define` check, `(value) => null | 'what was expected'`; `T`, what passes, types the option
  * it checks: `/** @type {import('lunebar').Check<number>} *\/`.

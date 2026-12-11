@@ -16,6 +16,10 @@ pub enum Command {
     Check {
         dir: Option<PathBuf>,
     },
+    Init {
+        dir: Option<PathBuf>,
+        types_only: bool,
+    },
     Msg {
         request: Request,
         json: bool,
@@ -37,6 +41,7 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, clap::E
     let cli = Cli::try_parse_from(args)?;
     Ok(match (cli.command, cli.test) {
         (Some(Sub::Check { dir }), _) => Command::Check { dir },
+        (Some(Sub::Init { dir, types }), _) => Command::Init { dir, types_only: types },
         (Some(Sub::Msg { json, command }), _) => Command::Msg { request: command.request(), json },
         (Some(Sub::Secret { action, name }), _) => Command::Secret { action, name },
         (None, Some(file)) => Command::Test { file },
@@ -69,6 +74,14 @@ struct Cli {
 enum Sub {
     /// Loads a config without showing bars and prints its errors
     Check { dir: Option<PathBuf> },
+    /// Writes a starter config and the types an editor checks it with; keeps files that exist
+    Init {
+        /// The config folder [default: $XDG_CONFIG_HOME/lunebar]
+        dir: Option<PathBuf>,
+        /// Rewrites only types/, as after an upgrade
+        #[arg(long)]
+        types: bool,
+    },
     /// Talks to the running bar
     Msg {
         /// Prints the bar's reply as JSON
@@ -205,6 +218,16 @@ mod tests {
         assert_eq!(error("--test t.js --replace"), ErrorKind::ArgumentConflict);
         assert_eq!(error("--version"), ErrorKind::DisplayVersion);
         assert_eq!(error("--help"), ErrorKind::DisplayHelp);
+    }
+
+    #[test]
+    fn init_takes_a_folder_and_types() {
+        assert_eq!(parse("init").unwrap(), Command::Init { dir: None, types_only: false });
+        assert_eq!(
+            parse("init ~/c --types").unwrap(),
+            Command::Init { dir: Some("~/c".into()), types_only: true }
+        );
+        assert_eq!(error("init --force"), ErrorKind::UnknownArgument);
     }
 
     #[test]

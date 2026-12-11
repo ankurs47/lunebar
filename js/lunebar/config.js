@@ -40,6 +40,14 @@ export class ConfigError extends Error {}
  * @property {boolean} [notify_errors]
  */
 
+/**
+ * A per-host file's default export, merged over the config (config.md, "Splitting files and
+ * per-host overrides"): any key, and any bar or bar key, may be `null` to remove it.
+ *
+ * @typedef {{ [K in Exclude<keyof Config, 'bars'>]?: Config[K] | null }
+ *     & { bars?: Record<string, { [K in keyof BarConfig]?: BarConfig[K] | null } | null> | null }} ConfigOverride
+ */
+
 const CONFIG_KEYS = [
     'bars',
     'theme',

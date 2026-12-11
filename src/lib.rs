@@ -11,6 +11,7 @@ pub mod engine;
 pub mod guard;
 pub mod host;
 pub mod icons;
+pub mod init;
 pub mod ipc;
 pub mod location;
 pub mod log;

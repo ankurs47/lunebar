@@ -58,7 +58,9 @@ Catppuccin Mocha, Latte under `prefers-color-scheme: light`.
 | `--bar-opacity`, `--dropdown-opacity` | 0.9 (0.7 with `.blur`), 0.95 |
 
 A `@define-color` palette maps in with `:root { --accent: @accent; }`. `lunebar init` writes a
-matugen template producing `colors.css` for `style.css` to import (#59).
+matugen template (`matugen/colors.css`) producing `colors.css` for `style.css` to import; it
+sets the palette's colours from Material roles and leaves `--success` and `--warning` to the
+theme.
 
 **Light and dark:** Lunebar sets each provider's `prefers-color-scheme` from
 `gtk-interface-color-scheme` and updates it on change, so palettes can carry both variants with
