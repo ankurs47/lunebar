@@ -305,7 +305,8 @@ On the Rust side a GLib id an object holds is a guard field, so dropping the obj
 | Compositor backends | Recorded IPC replayed by a fake socket server |
 | D-Bus services | `python-dbusmock` on a private bus; the tray against a fake app on `testing::PrivateBus` |
 | JS layer | `tests/js/` through `lunebar --test <file>`, which boots the runtime without bars |
-| Whole bar | `tests/smoke/` in headless Sway: exclusive zone, hotplug, reload, screenshots |
+| Whole bar | `tests/smoke/` in headless Sway: exclusive zone, hotplug, reload, IPC |
+| CSS | `tests/smoke/screenshots.sh`: each config in `tests/smoke/screenshots/` captured with `grim` and compared with its reference image (below) |
 | Leaks | ASan/LSan job; tests check freeing with weak refs and `handle_counts`; `tests/perf/churn.sh` (60 hotplugs and reloads, PSS growth under 2 MiB) |
 | Performance | `tests/perf/budget.sh`: startup, idle PSS and CPU against fixed budgets |
 
@@ -313,6 +314,13 @@ CI runs only headless Sway, with the Sway backend and the generic one; Hyprland 
 are tested locally (neither runs well on a GPU-less runner, #7). Every seam (backends, proxies, clock, bar factory) has
 its fake in `src/testing/`, so logic behind a display is unit tested and only thin GTK code is
 left to the smoke tests.
+
+**Screenshot tests** draw fixed values only (sources stand in for services; no clock), with the
+cairo renderer, no animations, DejaVu Sans from `settings.ini` and no settings portal, so a run
+draws the same pixels. The references are CI's captures, since fonts and pixman differ between
+distributions: a test fails past 100 pixels whose colour moved more than 10%, and the failed job
+keeps its captures and change masks in the `screenshots` artifact. To add or update a reference,
+push, look at the captures, and copy them over with `tools/ci/screenshots.sh`.
 
 **Memory baseline:** 23 MiB PSS idle in headless Sway (cairo renderer); GTK is the floor.
 Re-measure live (#64).

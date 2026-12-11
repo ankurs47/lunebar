@@ -5,3 +5,6 @@ jq
 bc
 # tests/perf/valgrind.sh, the nightly leak check.
 valgrind
+# tests/smoke/screenshots.sh: the font its references are drawn in, and the image comparison.
+fonts-dejavu-core
+imagemagick
