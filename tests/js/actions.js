@@ -73,6 +73,27 @@ test("disposing the action's owner aborts its run, without an error", async () =
     assert_eq(await act(), undefined, 'a call after its owner went does nothing');
 });
 
+test('cancel aborts the run going on, without an error; the action runs again after', async () => {
+    let ended = false;
+    const act = action(function* () {
+        try {
+            yield sleep(1000);
+        } finally {
+            ended = true;
+        }
+        return 'slept';
+    });
+    act.cancel(); // nothing running: nothing happens
+    const result = act();
+    act.cancel();
+    assert_eq(await result, undefined);
+    assert_eq([ended, act.running.peek(), act.error.peek()], [true, false, null]);
+    const second = act();
+    assert_eq(act.running.peek(), true, 'it runs again after a cancel');
+    act.cancel();
+    await second;
+});
+
 test("a run belongs to the action's owner, not the caller's", async () => {
     const maker = new Owner(current_owner());
     const caller = new Owner(current_owner());

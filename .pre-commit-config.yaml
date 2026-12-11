@@ -76,14 +76,14 @@ repos:
         entry: tools/types/generate.sh
         files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|tsconfig\.json$)
         pass_filenames: false
-      # The default config, the starter config and tests/types/ against types/lunebar.d.ts alone, as a user's editor
-      # sees them.
+      # The default config, the starter config, the examples and tests/types/ against
+      # types/lunebar.d.ts alone, as a user's editor sees them.
       - id: tsc-configs
         name: tsc (configs against types/lunebar.d.ts)
         language: node
         additional_dependencies: ["typescript@7.0.2"]
         entry: tsc -p tools/types/jsconfig.json
-        files: ^(js/|types/|tests/types/|tools/types/|data/init/)
+        files: ^(js/|types/|tests/types/|tools/types/|data/init/|examples/)
         pass_filenames: false
       - id: no-push-to-main
         name: refuse pushes to main (open a PR instead)

@@ -18,6 +18,7 @@
     "../../js/default/*.js",
     "../../data/init/*.js",
     "../../tests/types/*.js",
+    "../../examples/**/*.js",
     "../../types/globals.d.ts"
   ]
 }

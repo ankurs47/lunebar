@@ -102,7 +102,7 @@ function completed(cmd, given) {
  * @returns {Promise<ExecResult>}
  */
 async function run(cmd, env, limit, owner) {
-    const stream = HostStream.spawn(cmd, env, owner);
+    const stream = HostStream.spawn(cmd, env, owner, { input: false });
     /** @type {Promise<ExecResult>} */
     const ended = new Promise((resolve, reject) => {
         /** @type {string[]} */

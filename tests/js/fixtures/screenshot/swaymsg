@@ -1,0 +1,5 @@
+#!/bin/sh
+# A fake `swaymsg -t get_tree`: two windows side by side, the right one focused.
+echo '{"rect":{"x":0,"y":0,"width":1920,"height":1080},"nodes":[
+  {"focused":false,"rect":{"x":0,"y":30,"width":960,"height":1050}},
+  {"focused":true,"rect":{"x":960,"y":30,"width":960,"height":1050}}]}'

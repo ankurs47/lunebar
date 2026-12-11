@@ -1,0 +1,6 @@
+#!/bin/sh
+# A fake grim for tests/js/screenshot_example.js: notes its arguments in $LUNEBAR_FAKES/grim and
+# writes "png" to the file named last.
+printf '%s\n' "$@" >"$LUNEBAR_FAKES/grim"
+for last; do :; done
+printf png >"$last"

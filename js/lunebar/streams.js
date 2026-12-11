@@ -115,14 +115,19 @@ export class HostStream {
 
     /**
      * Starts `argv` (no shell) with `env` added to the bar's environment; killed with `owner`.
+     * With `input`, `write` reaches its stdin; without, its stdin is empty, so a program that
+     * reads it (slurp, cat) doesn't wait on a pipe nothing writes to.
      *
      * @param {string[]} argv
      * @param {Record<string, string>} env
      * @param {Owner} owner
+     * @param {{ input: boolean }} opts
      */
-    static spawn(argv, env, owner) {
+    static spawn(argv, env, owner, { input }) {
         const stream = new HostStream();
-        stream.handle = subscribe(owner, 'spawn', [argv, env], (...event) => stream.event(event));
+        stream.handle = subscribe(owner, 'spawn', [argv, env, input], (...event) =>
+            stream.event(event),
+        );
         return stream;
     }
 
@@ -349,7 +354,7 @@ export function process(cmd, opts = {}) {
         close: () => session.close(),
     };
     session.keep_open({
-        open: async (owner) => HostStream.spawn(cmd, env, owner),
+        open: async (owner) => HostStream.spawn(cmd, env, owner, { input: true }),
         line: (line, live) => deliver(parse, line, live, on_message, handle, 'on_message'),
         down: (c, error) => {
             if (error) report(new Error(error), session.what);

@@ -1,0 +1,3 @@
+#!/bin/sh
+# A fake wl-copy: what it was given goes to $LUNEBAR_FAKES/wl-copy.
+cat >"$LUNEBAR_FAKES/wl-copy"

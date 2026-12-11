@@ -12,7 +12,7 @@ import { invoke } from './task.js';
  * @template {unknown[]} A
  * @template T
  * @typedef {((...args: A) => Promise<T | undefined>) & {
- *   running: State<boolean>, error: State<any> }} Action
+ *   running: State<boolean>, error: State<any>, cancel: () => void }} Action
  */
 
 /**
@@ -30,23 +30,29 @@ export function action(fn) {
     const running = new State(false);
     /** @type {State<any>} */
     const error = new State(null);
+    /** @type {Owner | null} the run going on */
+    let current = null;
     /** @param {A} args */
     const act = (...args) => {
         if (running.peek() || owner.disposed) return Promise.resolve(undefined);
         error.set(null);
         running.set(true);
         const run = new Owner(owner);
+        current = run;
         return invoke(run, fn, args)
             .catch((e) => {
                 if (!is_abort(e)) failed(error, e);
                 return undefined;
             })
             .finally(() => {
+                current = null;
                 run.dispose();
                 running.set(false);
             });
     };
-    return Object.assign(act, { running, error });
+    // Aborts the run going on, as its owner going would: its calls reject, its programs are killed.
+    const cancel = () => current?.dispose();
+    return Object.assign(act, { running, error, cancel });
 }
 
 /**
