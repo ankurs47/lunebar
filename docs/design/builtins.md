@@ -6,10 +6,10 @@ primitives in [widgets.md](widgets.md).
 
 ## Decisions
 
-- Twenty-two built-ins (below). Power and screenshot menus, Niri column dots and the overview
-  button are examples; GitHub, Home Assistant and the like are dogfood custom widgets (#53).
-  Weather started as one (#233) and became a built-in: it needs no account or key, and every
-  desktop wants it.
+- Twenty-three built-ins (below). A screenshot menu, Niri column dots and the overview button are
+  examples; GitHub, Home Assistant and the like are dogfood custom widgets (#53). Weather started
+  as one (#233) and became a built-in: it needs no account or key, and every desktop wants it.
+  The power menu became one too (#239): logind's actions are `svc.power`'s anyway.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
@@ -55,6 +55,7 @@ primitives in [widgets.md](widgets.md).
 | `w.battery` | Laptop charge | `svc.battery` | |
 | `w.peripherals` | Device batteries | `svc.battery.devices` | `peripherals` |
 | `w.power_profile` | Power profile | `svc.power.profile` | (`bar.dropdowns.power_profiles`) |
+| `w.power_menu` | A power icon | | `power_menu` |
 | `w.media` | What's playing | `svc.media.player` | `media` |
 | `w.system` | CPU, memory, temperature | `svc.system` | `system` |
 | `w.brightness` | Display brightness | `svc.brightness` | `brightness` |
@@ -274,6 +275,26 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Actions:** click cycles; scroll moves toward saver or performance. No dropdown;
   `bar.dropdowns.power_profiles` is the picker for panels, a `w.choices` classed
   `.power_profiles`.
+
+### `w.power_menu`
+
+- **Shows:** a power icon; the tooltip names the user and host and says how long it's been up.
+- **Dropdown** (`bar.dropdowns.power_menu`, `.power_actions`): a header with the user's full name
+  (GECOS, else the login), the host and an `up 3d 4h` pill (`/proc/uptime`, each minute while
+  the button is built), then **Session** (Lock, Suspend) and **System** (Log out, Restart, Shut
+  down). Each row: an icon chip, the name and a one-line hint; busy while its action runs, its
+  failure under it. A row that runs closes the dropdown once its action has started.
+- **Confirmation:** Log out, Restart and Shut down run on a second click within 3 s
+  (`bar.arming`): the first arms the row (`.armed`, hint "Click again to restart", a draining
+  line); arming another disarms the first; closing disarms all.
+- **Actions:** `svc.power.lock()`, `suspend()`, `reboot()`, `power_off()`; Log out is
+  `svc.compositor.quit()`. A row is hidden unless `svc.power.can` allows it (Lock: while logind
+  runs; Log out: `bar.caps.quit`).
+- **Options:** `commands: { logout: ['hyprshutdown'] }` runs a command (detached) in place of an
+  action's own (`lock`, `suspend`, `logout`, `reboot`, `power_off`), and shows its row whatever
+  `can` or `caps` say; `source` stands in for `svc.power`.
+- **Classes:** each row `.power_action` with its key (`.reboot`) and `.armed`.
+- No keyboard shortcuts.
 
 ### `w.stay_awake`
 

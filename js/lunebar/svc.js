@@ -142,6 +142,12 @@ import { wrap } from './service.js';
  *   power-profiles-daemon
  * @property {Signal} profiles the profiles offered, saver to performance
  * @property {Signal} degraded why performance is held back, or `null`
+ * @property {Signal} can what logind allows, `{ suspend, hibernate, reboot, power_off }`
+ * @property {() => Promise<void>} lock locks the session (its locker answers logind)
+ * @property {() => Promise<void>} suspend
+ * @property {() => Promise<void>} hibernate
+ * @property {() => Promise<void>} reboot
+ * @property {() => Promise<void>} power_off
  *
  * @typedef {object} NetworkLink a live item of `svc.network.links`: an active connection
  * @property {string} id its D-Bus path

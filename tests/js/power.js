@@ -82,6 +82,28 @@ test('the profile is written and moves when the daemon confirms', async () => {
     assert_eq(message.includes('one of [power-saver, balanced, performance]'), true, message);
 });
 
+test("logind's permissions are a record and its actions resolve", async () => {
+    host.fake_power({ logind: true, profiles: PROFILES, can: { hibernate: false } });
+    const p = svc.power;
+    assert_eq(p.can.peek(), { suspend: true, hibernate: false, reboot: true, power_off: true });
+    host.power_requests();
+    await p.lock();
+    await p.power_off();
+    assert_eq(host.power_requests(), ['lock', 'power_off']);
+});
+
+test("the power menu's header: the uptime and the user's full name", async () => {
+    const { full_name, uptime_text } = await import('lunebar:/lunebar/builtins/power_menu.js');
+    assert_eq(
+        [uptime_text('300.5 900.1'), uptime_text('15000.0 1'), uptime_text('280000 1')],
+        ['up 5m', 'up 4h 10m', 'up 3d 5h'],
+    );
+    assert_eq(uptime_text(null), null);
+    assert_eq(full_name('ada:x:1000:1000:Ada Lovelace,,,:/home/ada:/bin/zsh\n'), 'Ada Lovelace');
+    assert_eq(full_name('ada:x:1000:1000::/home/ada:/bin/zsh'), 'ada', 'no GECOS: the login');
+    assert_eq(full_name(''), null);
+});
+
 test('the tooltip summary', () => {
     const charge = {
         percent: 54,

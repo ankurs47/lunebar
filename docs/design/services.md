@@ -181,9 +181,11 @@ Battery: `id`, `name`, `kind` (`battery`, `mouse`, `keyboard`, `headset`, ...), 
 
 Fields: `available` (logind), `profile` (**w**; `power-saver`, `balanced`, `performance`, or
 `null`), `profiles`, `degraded` (reason or `null`), `can` (`{ suspend, hibernate, reboot,
-power_off }`), `stay_awake` (**w**; an idle-inhibit surface, #46).
-Methods **a**: `lock()`, `suspend()`, `hibernate()`, `reboot()`, `power_off()`. Logout is
-`svc.compositor.quit()`.
+power_off }`, from logind's `Can*` when the feed starts; `challenge` counts as allowed),
+`stay_awake` (**w**; an idle-inhibit surface, #46).
+Methods **a**: `lock()` (logind's `Session.Lock` on the caller's session, which the session's
+locker answers), `suspend()`, `hibernate()`, `reboot()`, `power_off()` (the manager's, with
+interactive authorization). Logout is `svc.compositor.quit()`.
 
 ### `svc.media` (MPRIS, #43)
 

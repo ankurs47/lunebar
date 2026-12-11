@@ -134,6 +134,7 @@ const counter = ({ output }) => {
 | `bar.derive(fn)` | Read-only, cached while subscribed, lazy: an unread derive keeps nothing running |
 | `bar.derive(function* () {…}, { init, linger })` | An [async derive](#async-derives): what the generator returns. `.error`, `.updated`, `.refresh()` |
 | `bar.action(fn)` | A function running `fn` as one [action](#actions) at a time: `.running`, `.error` |
+| `bar.arming({ timeout })` | [Confirm by a second press](#arming): `.armed`, `.press(key, fn)`, `.disarm()`, `.line(key)` |
 | `bar.effect(fn)` | Runs now and on change; may wait; returns a stop function |
 | `bar.on_cleanup(fn)` | Runs when the current owner is disposed or the effect re-runs |
 | `bar.source(start, { init, linger })` | `start(set)` runs under its own owner while subscribed, stopped `linger` s (default 0) after |
@@ -240,6 +241,31 @@ w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join 
 - Disposing the owner aborts a running run (no `.error`). An action made inside a dropdown dies
   with it; one that must outlive the dropdown is made at the top level or in the bar's component.
 - Prefer a service's own busy state for a spinner, and the action for its error.
+
+### Arming
+
+`bar.arming({ timeout })` makes an action that mustn't run on one stray click (restart, shut down)
+run on a second press within `timeout` (3 s):
+
+```js
+dropdown: () => {
+    const confirm = bar.arming();
+    return w.column(['reboot', 'power_off'].map(key => w.column([
+        w.item({ title: key, subtitle: () => confirm.armed.get() === key ? 'Click again' : '',
+                 on_click: () => confirm.press(key, () => svc.power[key]()) }),
+        confirm.line(key),
+    ], { class: { armed: () => confirm.armed.get() === key } })));
+},
+```
+
+- `press(key, fn)` arms `key`, or runs `fn` (returning its result) and disarms if `key` is armed.
+  One key is armed at a time: pressing another moves it, so a list arms one row; a lone button
+  uses any key.
+- `.armed` is the armed key or `null`; the timeout or `.disarm()` sets it back.
+- `.line(key)` is a `w.progress` classed `.arming_line` that drains over the timeout while `key`
+  is armed, hidden otherwise.
+- Its timers belong to the owner it was made in. Made in a dropdown's function, it's freed with
+  the dropdown, so closing it (Escape too) disarms, and every open starts disarmed.
 
 ### Patterns
 

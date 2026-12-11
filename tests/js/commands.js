@@ -47,8 +47,11 @@ test('exec times out, and ends with its owner', async () => {
     assert_eq(slow.message, 'exec sleep: timed out after 0.05 s');
     const owner = new Owner();
     const pending = owner.run(() => exec(['sleep', '5']));
+    await settle();
     owner.dispose();
     assert_eq((await rejection(pending)).name, 'AbortError');
+    await settle();
+    assert_eq(host.handle_counts().timers ?? 0, 0, 'its timeout timer is freed with it');
 });
 
 test('exec picks from JSON output', async () => {

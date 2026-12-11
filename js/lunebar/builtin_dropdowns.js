@@ -10,6 +10,7 @@ import { mixer } from './builtins/mixer.js';
 import { network_connection } from './builtins/network_connection.js';
 import { network_details } from './builtins/network_details.js';
 import { peripherals_list } from './builtins/peripherals.js';
+import { power_actions, OPTIONS as power_menu_options } from './builtins/power_menu.js';
 import { profile_choices } from './builtins/power_profile.js';
 import { vpn_profiles } from './builtins/vpn_profiles.js';
 import { forecast, forecast_view, OPTIONS as weather_options } from './builtins/weather.js';
@@ -50,6 +51,7 @@ export const dropdowns = Object.freeze({
     vpn_profiles: checked('vpn_profiles', vpn_profiles, { exclusive: boolean }),
     wifi_networks: checked('wifi_networks', wifi_networks, {}),
     peripherals: checked('peripherals', peripherals_list, { warning: number, critical: number }),
+    power_menu: checked('power_menu', power_actions, { commands: power_menu_options.commands }),
     power_profiles: checked('power_profiles', profile_choices, {}),
     // Its own forecast, fetched while it's open; `w.weather`'s dropdown shares the bar's.
     weather: checked('weather', (options) => forecast_view(forecast(options)), weather_options),

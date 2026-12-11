@@ -59,6 +59,7 @@ humidity mdi:water-percent
 keyboard mdi:keyboard
 lightbulb mdi:lightbulb
 lock mdi:lock
+logout mdi:logout
 memory mdi:memory
 mic mdi:microphone
 mic_muted mdi:microphone-off
@@ -69,6 +70,7 @@ new_window mdi:open-in-new
 pause mdi:pause
 phone mdi:cellphone
 play mdi:play
+power mdi:power
 power_balanced mdi:scale-balance
 power_performance mdi:rocket-launch
 power_saver mdi:leaf
@@ -77,11 +79,13 @@ radio_on mdi:radiobox-marked
 refresh mdi:refresh
 repeat mdi:repeat
 repeat_once mdi:repeat-once
+restart mdi:restart
 saved mdi:bookmark
 settings mdi:cog
 shuffle mdi:shuffle-variant
 skip_next mdi:skip-next
 skip_previous mdi:skip-previous
+sleep mdi:power-sleep
 speaker mdi:speaker
 stay_awake_off mdi:eye-off
 stay_awake_on mdi:eye

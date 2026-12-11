@@ -1456,6 +1456,60 @@ tooltip {
   border-radius: var(--radius-sm);
 }
 
+/* w.power_menu (.power_actions): the user and host over the uptime pill, then rows of an icon chip,
+   the action and its hint. A row armed for a second click turns red over its draining line
+   (bar.arming's .arming_line). */
+
+.power_actions {
+  min-width: 300px;
+  border-spacing: 6px;
+}
+
+.power_action > .item > button > box > image {
+  padding: 7px;
+  border-radius: var(--radius-sm);
+  background: alpha(var(--text), 0.08);
+}
+
+.power_action.armed > .item > button {
+  background: alpha(var(--danger), 0.12);
+}
+
+.power_action.armed > .item > button > box > image {
+  background: alpha(var(--danger), 0.2);
+  color: var(--danger);
+}
+
+.power_action.armed .subtitle {
+  color: var(--danger);
+}
+
+.power_action {
+  border-spacing: 0;
+}
+
+.arming_line {
+  margin: -2px 8px 0;
+}
+
+.arming_line trough,
+.arming_line block {
+  min-height: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 1px;
+  box-shadow: none;
+}
+
+.arming_line trough,
+.arming_line block.empty {
+  background: none;
+}
+
+.arming_line block.filled {
+  background: var(--danger);
+}
+
 /* Primitives that GTK's theme draws in its own accent */
 
 scale trough,
