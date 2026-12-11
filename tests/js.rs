@@ -92,5 +92,7 @@ js_tests!(
     defines,
     parts,
     weather,
-    weather_widgets
+    weather_widgets,
+    notifications,
+    notification_widgets
 );

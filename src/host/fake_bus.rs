@@ -25,6 +25,10 @@ const XML: &str = r#"<node>
     </method>
     <method name="Emit"><arg type="s" direction="in"/></method>
     <method name="Fail"/>
+    <method name="GetServerInformation">
+      <arg type="s" direction="out"/><arg type="s" direction="out"/>
+      <arg type="s" direction="out"/><arg type="s" direction="out"/>
+    </method>
     <signal name="Ping"><arg type="s"/></signal>
     <property name="Count" type="u" access="readwrite"/>
     <property name="Name" type="s" access="read"/>
@@ -76,13 +80,15 @@ impl Drop for PrivateBus {
 }
 
 /// `org.lunebar.Test` at `PATH`: `Add(i, i) -> i`, `Pair(s) -> (s, u)` (the text and its length),
-/// `Emit(s)` (sends `Ping(s)`), `Fail()`, a writable `Count` and a read-only `Name`; and an
-/// ObjectManager at `MANAGER_PATH`. Its registrations end when dropped.
+/// `Emit(s)` (sends `Ping(s)`), `Fail()`, `GetServerInformation() -> (s, s, s, s)` as a
+/// notification daemon's (the name `set_server` gave, `test` until then), a writable `Count` and
+/// a read-only `Name`; and an ObjectManager at `MANAGER_PATH`. Its registrations end when dropped.
 pub struct FakeService {
     connection: gio::DBusConnection,
     registrations: Vec<gio::RegistrationId>,
     name: RefCell<Option<NameOwner>>,
     count: Rc<Cell<u32>>,
+    server: Rc<RefCell<String>>,
 }
 
 impl FakeService {
@@ -90,17 +96,24 @@ impl FakeService {
     pub fn start(connection: &gio::DBusConnection) -> Result<Self, glib::Error> {
         let node = gio::DBusNodeInfo::for_xml(XML)?;
         let count = Rc::new(Cell::new(0));
+        let server = Rc::new(RefCell::new("test".to_owned()));
         let test = node.lookup_interface(NAME).ok_or_else(|| missing(NAME))?;
         let manager_iface = "org.freedesktop.DBus.ObjectManager";
         let manager = node.lookup_interface(manager_iface).ok_or_else(|| missing(manager_iface))?;
         let registrations = vec![
-            register_test(connection, &test, &count)?,
+            register_test(connection, &test, &count, &server)?,
             connection
                 .register_object(MANAGER_PATH, &manager)
                 .method_call(managed_objects(count.clone()))
                 .build()?,
         ];
-        Ok(Self { connection: connection.clone(), registrations, name: RefCell::default(), count })
+        let name = RefCell::default();
+        Ok(Self { connection: connection.clone(), registrations, name, count, server })
+    }
+
+    /// The server name `GetServerInformation` answers.
+    pub fn set_server(&self, name: &str) {
+        name.clone_into(&mut self.server.borrow_mut());
     }
 
     /// Takes `NAME`, or gives it up.
@@ -134,12 +147,18 @@ fn register_test(
     connection: &gio::DBusConnection,
     info: &gio::DBusInterfaceInfo,
     count: &Rc<Cell<u32>>,
+    server: &Rc<RefCell<String>>,
 ) -> Result<gio::RegistrationId, glib::Error> {
-    let (read, write) = (count.clone(), count.clone());
+    let (read, write, server) = (count.clone(), count.clone(), server.clone());
     connection
         .register_object(PATH, info)
-        .method_call(|connection, _, _, _, method, params, invocation| {
-            answer(&connection, method, &params, invocation);
+        .method_call(move |connection, _, _, _, method, params, invocation| {
+            if method == "GetServerInformation" {
+                let info = (server.borrow().clone(), "lunebar", "0", "1.2").to_variant();
+                invocation.return_value(Some(&info));
+            } else {
+                answer(&connection, method, &params, invocation);
+            }
         })
         .property(move |_, _, _, _, property| match property {
             "Count" => read.get().to_variant(),

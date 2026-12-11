@@ -3,6 +3,7 @@
 // rest (network, Bluetooth, ...). Every field is pending until the service's first snapshot; a
 // value that doesn't apply is `null`.
 import { did_you_mean, read_only } from './config.js';
+import { notifications } from './notifications.js';
 import { wrap } from './service.js';
 
 /**
@@ -229,10 +230,21 @@ import { wrap } from './service.js';
  * @property {Signal} available the bar is registered as a StatusNotifierHost
  * @property {Signal} items of `TrayItem[]`, in order of registration
  *
+ * @typedef {object} NotificationsService the notification daemon's state (a JS service)
+ * @property {Signal} available a daemon Lunebar supports runs
+ * @property {Signal} daemon `'swaync'`, or `null`
+ * @property {Signal} count unread notifications
+ * @property {Writable} dnd do not disturb
+ * @property {Signal} can `{ panel, dnd }`: what the daemon lets Lunebar do
+ * @property {() => void} toggle_panel opens or closes the daemon's panel
+ *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
  *   brightness: BrightnessService, location: LocationService, power: PowerService,
- *   network: NetworkService, tray: TrayService }} Services
+ *   network: NetworkService, tray: TrayService, notifications: NotificationsService }} Services
  */
+
+/** The services written in JS, by name; the rest are Rust's, wrapped. */
+const IN_JS = /** @type {Record<string, () => Record<string, any>>} */ ({ notifications });
 
 const NAMES = [
     'compositor',
@@ -243,6 +255,7 @@ const NAMES = [
     'power',
     'network',
     'tray',
+    ...Object.keys(IN_JS),
 ];
 
 /** @type {Map<string, Record<string, any>>} */
@@ -257,7 +270,7 @@ export const svc = /** @type {Readonly<Services>} */ (
             }
             let service = wrapped.get(name);
             if (!service) {
-                service = wrap(name);
+                service = IN_JS[name]?.() ?? wrap(name);
                 wrapped.set(name, service);
             }
             return service;
