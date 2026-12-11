@@ -17,17 +17,33 @@ const state_file = `${dir}/state`;
 const calls_file = `${dir}/calls`;
 const calls = () => (host.read_text(calls_file) ?? '').trim().split('\n').filter(Boolean);
 
-/** An adapter whose state the test sets, and that records what it was asked. */
-function fake_adapter(can = { panel: true, dnd: true }) {
+const SWAYNC = { panel: true, dnd: true, history: false, dismiss: false, actions: false };
+const MAKO = { panel: true, dnd: true, history: true, dismiss: true, actions: true };
+
+/**
+ * An adapter whose state the test sets, and that records what it was asked; one with `history`
+ * has no panel of its own.
+ */
+function fake_adapter(can = SWAYNC) {
     const asked = /** @type {string[]} */ ([]);
     const dnd = state(false);
-    return {
+    const common = {
         asked,
         count: state(2),
         dnd,
         can: Object.freeze(can),
-        set_dnd: (/** @type {boolean} */ on) => asked.push(`dnd ${on}`),
-        toggle_panel: () => asked.push('panel'),
+        set_dnd: (/** @type {boolean} */ on) => {
+            asked.push(`dnd ${on}`);
+        },
+    };
+    if (!can.history) return { ...common, toggle_panel: () => void asked.push('panel') };
+    return {
+        ...common,
+        history: state([{ id: 1 }]),
+        dismiss: (/** @type {number} */ id) => void asked.push(`dismiss ${id}`),
+        clear: () => void asked.push('clear'),
+        invoke: (/** @type {number} */ id, /** @type {string} */ key) =>
+            void asked.push(`invoke ${id} ${key}`),
     };
 }
 
@@ -77,7 +93,7 @@ test('swaync: the count and DND from its waybar stream; DND and the panel by com
     await until(() => a.count.peek() === 3);
     a.set_dnd(true);
     await until(() => a.dnd.peek() === true);
-    a.toggle_panel();
+    a.toggle_panel?.();
     await until(() => calls().length === 2);
     assert_eq(calls(), ['-dn', '-t -sw']);
     owner.dispose();
@@ -86,7 +102,7 @@ test('swaync: the count and DND from its waybar stream; DND and the panel by com
 
 test('the daemon comes from GetServerInformation, live; an unknown one is unavailable', async () => {
     const adapter = fake_adapter();
-    const n = on_fake_bus({ swaync: adapter });
+    const n = on_fake_bus({ swaync: adapter, mako: fake_adapter(MAKO) });
     await settle();
     const before = host.handle_counts();
     const owner = reading([n.available, n.daemon, n.count]);
@@ -98,10 +114,15 @@ test('the daemon comes from GetServerInformation, live; an unknown one is unavai
     assert_eq([n.available.peek(), n.count.peek()], [true, 2]);
     host.dbus_own(false);
     await until(() => n.daemon.peek() === null);
-    host.dbus_server('dunst');
+    host.dbus_server('mako');
+    host.dbus_own(true);
+    await until(() => n.daemon.peek() === 'mako');
+    host.dbus_own(false);
+    await until(() => n.daemon.peek() === null);
+    host.dbus_server('notify-osd');
     host.dbus_own(true);
     await wait(100);
-    assert_eq([n.available.peek(), n.daemon.peek()], [false, null], 'no dunst adapter yet');
+    assert_eq([n.available.peek(), n.daemon.peek()], [false, null], 'no adapter for it');
     host.dbus_own(false);
     await wait(50);
     host.dbus_server('SwayNotificationCenter');
@@ -128,17 +149,46 @@ test('dnd and toggle_panel go to the adapter, by what it can do', async () => {
     host.dbus_own(false);
     await settle();
 
-    const limited = on_fake_bus({ swaync: fake_adapter({ panel: false, dnd: true }) });
-    const again = reading([limited.available, limited.can]);
+    const limited = on_fake_bus({ swaync: fake_adapter({ ...SWAYNC, panel: false }) });
+    const again = reading([limited.available, limited.can, limited.history]);
     host.dbus_own(true);
     await until(() => limited.available.peek() === true);
-    assert_eq(limited.can.peek(), { panel: false, dnd: true });
+    assert_eq(limited.can.peek(), { ...SWAYNC, panel: false });
+    assert_eq(limited.history.peek(), [], 'no history without the ability');
     assert_eq(
         thrown(() => limited.toggle_panel()).message,
         'notifications: the daemon has no panel',
     );
+    assert_eq(thrown(() => limited.clear()).message, 'notifications: the daemon has no dismiss');
     again.dispose();
     host.dbus_own(false);
+    await settle();
+});
+
+test('a daemon without a panel opens the centre; history, dismiss, clear and invoke pass on', async () => {
+    const adapter = fake_adapter(MAKO);
+    const centre = /** @type {string[]} */ ([]);
+    const n = notifications({
+        bus: dbus.session,
+        name: service.name,
+        path: service.path,
+        iface: service.name,
+        adapters: { mako: adapter },
+        open_centre: () => void centre.push('centre'),
+    });
+    host.dbus_server('mako');
+    const owner = reading([n.available, n.history]);
+    host.dbus_own(true);
+    await until(() => n.available.peek() === true);
+    assert_eq(n.history.peek(), [{ id: 1 }]);
+    n.toggle_panel();
+    n.dismiss(1);
+    n.clear();
+    n.invoke(1, 'default');
+    assert_eq([centre, adapter.asked], [['centre'], ['dismiss 1', 'clear', 'invoke 1 default']]);
+    owner.dispose();
+    host.dbus_own(false);
+    host.dbus_server('SwayNotificationCenter');
 });
 
 await run();

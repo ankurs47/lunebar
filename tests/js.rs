@@ -94,5 +94,6 @@ js_tests!(
     weather,
     weather_widgets,
     notifications,
-    notification_widgets
+    notification_widgets,
+    notification_daemons
 );

@@ -63,7 +63,7 @@ primitives in [widgets.md](widgets.md).
 | `w.brightness` | Display brightness | `svc.brightness` | `brightness` |
 | `w.stay_awake` | Idle inhibit | `svc.power` | |
 | `w.quick_settings` | A gear | | `quick_settings` |
-| `w.notifications` | Unread count and DND | `svc.notifications` | (the daemon's panel) |
+| `w.notifications` | Unread count and DND | `svc.notifications` | `notifications` (swaync: its own panel) |
 | `w.errors` | Caught errors | | `errors` |
 
 `bar.default_config`:
@@ -368,8 +368,20 @@ w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
 - **Options:** `badge` (`true`), `source`.
 - **Classes:** `.unread`, `.dnd`, `.new` (400 ms on a rise, for a CSS bounce), and the daemon
   (`.swaync`, ...).
-- **Actions:** click toggles the daemon's panel when `can.panel`; right click toggles DND when
-  `can.dnd`. A missing ability drops its action and its tooltip line.
+- **Actions:** click opens Lunebar's centre (its dropdown) where the daemon lists its
+  notifications (`can.history`: mako, dunst), else toggles the daemon's panel (`can.panel`:
+  swaync); right click toggles DND when `can.dnd`. A missing ability drops its action and its
+  tooltip line. The dropdown opens only from the click (`button: 'none'`), so it can defer to
+  swaync's panel.
+- **`bar.dropdowns.notifications`** (the centre): a header (bell, "Notifications", the count as a
+  pill, a DND switch, "Clear all"), then a card per notification, newest first: app icon, summary,
+  relative time, the body cut to about two lines, a close button (`dismiss`). An app with more
+  than one gets its name as a caption over its cards (`.grouped`); a lone one shows it on the card.
+  Urgency classes `.low`, `.normal`, `.critical`. Every card has a button per action but
+  `default`; a live notification runs `default` on a click, and once it's closed its buttons stay,
+  greyed out, with a tooltip saying the app no longer listens, so a card's layout doesn't depend
+  on timing. "No notifications" when empty.
+  Reads `history` only while open; reusable in the quick-settings panel (#49).
 - **Tooltip:** "3 notifications" or "Do not disturb", then what each button does.
 - Hidden while no supported daemon runs. In the default bar after the tray.
 

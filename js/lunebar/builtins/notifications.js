@@ -1,12 +1,17 @@
 // `w.notifications` (builtins.md): a bell with the unread count as a badge, or a crossed bell in
-// do-not-disturb. A click opens the daemon's panel, a right click toggles DND, each only where
-// the daemon lets Lunebar (`can`). `.new` for 400 ms after the count rises, for a CSS bounce.
-// Hidden while no supported daemon runs.
+// do-not-disturb. A click opens the daemon's panel, or Lunebar's centre (its dropdown,
+// `bar.dropdowns.notifications`) for a daemon without one; a right click toggles DND; each only
+// where the daemon lets Lunebar (`can`). `.new` for 400 ms after the count rises, for a CSS
+// bounce. Hidden while no supported daemon runs.
 
 import { check, effect, icon, sleep, state, w } from '../index.js';
+import { notification_centre } from './notification_centre.js';
 import { service_of, service_with } from './source.js';
 
-/** @typedef {import('../svc.js').NotificationsService} NotificationsService */
+/**
+ * @typedef {import('../svc.js').NotificationsService} NotificationsService
+ * @typedef {{ dropdown: { open: () => void } | null }} Self
+ */
 
 /** `w.notifications({ badge, source })`. */
 export const notifications = w.define('notifications', {
@@ -29,20 +34,29 @@ export const notifications = w.define('notifications', {
                 class: [{ unread, dnd: n.dnd, new: rising(n) }, ...(n.daemon ? [n.daemon] : [])],
                 visible: n.available,
                 tooltip: () => tooltip(n),
-                on_click: () => open_panel(n),
+                on_click: (/** @type {Self} */ self) => open_panel(n, self),
                 on_right_click: () => toggle_dnd(n),
+                // Opened by the click, for a daemon without a panel of its own.
+                dropdown: w.dropdown(() => notification_centre({ source: n }), {
+                    button: 'none',
+                    class: 'notifications',
+                }),
             },
         );
     },
 });
 
 /**
- * A click: the daemon's panel, where it has one.
+ * A click: Lunebar's centre where the daemon lists its notifications, else its panel. An open
+ * centre closes on any click outside it, its anchor's included.
  *
  * @param {NotificationsService} n
+ * @param {Self} [self]
  */
-export function open_panel(n) {
-    if (n.can.peek().panel) n.toggle_panel();
+export function open_panel(n, self) {
+    const { panel, history } = n.can.peek();
+    if (history && self?.dropdown) self.dropdown.open();
+    else if (panel) n.toggle_panel();
 }
 
 /**
@@ -95,7 +109,7 @@ export function tooltip(n) {
           : `${count} notifications`;
     return [
         shown,
-        panel && 'click to open the panel',
+        panel && 'click to open the notifications',
         can_dnd && `right click to turn do not disturb ${dnd ? 'off' : 'on'}`,
     ]
         .filter(Boolean)

@@ -8,8 +8,8 @@ import { a } from '../config.js';
 import { Blueprint } from './blueprint.js';
 import { call_site, error_at } from './site.js';
 
-/** The mouse button numbers, by the `button` option's names. */
-export const BUTTONS = /** @type {const} */ ({ left: 1, middle: 2, right: 3 });
+/** The mouse button numbers, by the `button` option's names; `none` opens only from handlers. */
+export const BUTTONS = /** @type {const} */ ({ left: 1, middle: 2, right: 3, none: null });
 
 /** Room kept between a capped dropdown and the output's far edge, in pixels. */
 const EDGE_ROOM = 16;
@@ -20,7 +20,7 @@ const EDGE_ROOM = 16;
  * @property {boolean} arrow
  * @property {string | Record<string, unknown> | null} class
  * @property {number | null} max_height null: the output's height
- * @property {'left' | 'right' | 'middle'} button
+ * @property {keyof typeof BUTTONS} button
  */
 
 /** @type {Record<keyof Options, import('./props.js').Check>} */

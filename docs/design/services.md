@@ -323,9 +323,29 @@ separator, toggle, checked, submenu, children }`), `click_menu(entry_id)` **s**.
 
 ### `svc.notifications` (JS, #244)
 
-Fields: `available`, `daemon` (`'swaync'`, later `'dunst'` and `'mako'` (#245), or `null`),
-`count`, `dnd` (**w**), `can` (`{ panel, dnd }`). Method: `toggle_panel()` **s** (throws without
-`can.panel`). Used by the bell and the quick-settings DND tile (#49).
+Fields: `available`, `daemon` (`'swaync'`, `'mako'`, `'dunst'`, or `null`), `count` (every
+notification not yet dismissed, as swaync counts: a popup that timed out still counts), `dnd` (**w**), `can` (`{ panel, dnd, history, dismiss, actions }`),
+`history`. Methods: `toggle_panel()`, `dismiss(id)`, `clear()`, `invoke(id, key)`, all **s**, each
+throwing without its ability (`clear` needs `dismiss`). Used by the bell, its centre and the
+quick-settings DND tile (#49).
+
+- **`history`:** `{ id, app, app_icon, summary, body, time, urgency, actions, live }`, newest
+  first; `urgency` is `low`, `normal` or `critical`, `actions` `[{ key, label }]`, `live` true
+  while the daemon shows it. Read only while something reads it (the centre, while open; mako's
+  count, which is its length). Empty without `can.history`.
+- **`can.panel`** is true for every supported daemon: swaync's `toggle_panel()` opens swaync's
+  panel; for mako and dunst it toggles Lunebar's centre (`bar.dropdown.toggle('notifications')`).
+- **Actions** run on live notifications only: a daemon invokes only what it shows, and the
+  sending app has usually stopped listening once its notification closed. After `invoke`, the
+  history is read again, since mako answers success for a missing id or key.
+
+**Which daemon.** Lunebar doesn't become one: a bar restarts and reloads far more often than a
+daemon should be down, and popups, timeouts, stacking and replies are a second product. The
+daemon shows popups; Lunebar shows the bell and, where the daemon has none, the centre.
+**mako is the recommendation:** once Lunebar owns the bell and centre, the daemon needs only
+popups, DND and history, which mako does, at the smallest footprint, over a clean D-Bus
+interface, with no second centre. dunst is a good second (X11, or its rules and pause levels).
+swaync is for rich popups (inline replies, images) and its own GTK panel over a bar-themed one.
 
 - **Not Rust:** the freedesktop notification spec covers sending only; count, history and DND are
   each daemon's own. So one service in JS (`js/lunebar/notifications.js`) with an adapter per
@@ -335,9 +355,29 @@ Fields: `available`, `daemon` (`'swaync'`, later `'dunst'` and `'mako'` (#245), 
   `available` false and is logged once at `info`. Switches are live.
 - **swaync** (`swaync.js`): `swaync-client --subscribe-waybar` through `bar.follow` for `count`
   (`text`) and `dnd` (`alt` starting `dnd-`); `-dn`/`-df` set DND, `-t -sw` toggles the panel.
-  `can` is both.
-- Runs only while read: the name watch, the server query and the stream all stop with the last
-  reader.
+  `can` is `panel` and `dnd`; no history (swaync's isn't listable from outside).
+- **mako** (`mako.js`): `fr.emersion.Mako` at `/fr/emersion/Mako` on mako's connection. The
+  `Notifications` property (invalidated on every add and close; the proxy fetches it) is the shown
+  list; `dnd` is the mode `'do-not-disturb'` (mako's docs' name; an option
+  comes with #205) in `Modes`, set with `SetModes` keeping the other modes. `history` is the shown
+  list plus `ListHistory`, read again on each change, less what Lunebar hides, and `count` is its
+  length. mako gives no time, so `time` is when Lunebar first saw it shown, and `null` (the
+  centre shows none) for what was there before Lunebar started. `invoke` is `InvokeAction(id, key)`. `dismiss` of a shown one runs `makoctl
+  dismiss -n <id> --no-history` (`DismissNotifications` takes the id as a `u` in an `a{sv}`, which
+  `bar.dbus` can't type); mako can't drop a past one, so Lunebar hides it, keyed by id and content
+  (ids restart with mako), for the runtime. `clear` hides the history and dismisses all shown
+  outside it (`DismissNotifications({ all, history: false })`).
+- **dunst** (`dunst.js`): `org.dunstproject.cmd0` at `/org/freedesktop/Notifications`. Its
+  properties announce changes: `count` is `displayedLength` + `waitingLength` + `historyLength`
+  (shown, held back while paused, and past), `dnd` the `paused` property (written to set it; pause levels aren't mapped).
+  `history` is `NotificationListHistory`, read again as `historyLength` changes; dunst can't list
+  what it shows, so the centre has only its history. `time` comes from dunst's boot-clock
+  timestamp and `/proc/uptime`. `dismiss` is `NotificationRemoveFromHistory`, `clear`
+  `NotificationClearHistory`. No `actions`: dunst invokes only by position or through its menu.
+- Runs only while read: the name watch, the server query, the stream or proxy all stop with the
+  last reader.
+- **Tests:** each adapter against its daemon's interface scripted on a private bus
+  (`host::fake_object`: the XML, replies and properties as GVariant text, calls recorded).
 
 ## Custom services
 

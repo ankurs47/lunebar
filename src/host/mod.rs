@@ -3,6 +3,7 @@ pub mod buses;
 pub mod dbus_objects;
 pub mod dbus_proxy;
 pub mod fake_bus;
+pub mod fake_object;
 pub mod fake_server;
 pub mod files;
 pub mod http;

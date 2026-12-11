@@ -1,6 +1,7 @@
 // Host functions for JS tests only (`lunebar --test`): files in a temp folder, a Unix socket
 // server to test clients against and a fake compositor. Never installed for a config.
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
@@ -18,6 +19,7 @@ use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Host, HostError, Value};
 use crate::host::fake_bus::{self, FakeService, PrivateBus};
+use crate::host::fake_object::FakeObject;
 use crate::host::fake_server::{FakeServer, Hit, Route};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
@@ -294,17 +296,18 @@ fn register_http_server(host: &Host) {
 // dbus_service(): starts a private bus with host::fake_bus's service on it and points
 // `bar.dbus`'s system and session buses at it; `ok` with `{ name, path, manager }`. The name isn't
 // owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would;
-// dbus_server(name) sets the server name its `GetServerInformation` answers.
+// dbus_server(name) sets the server name its `GetServerInformation` answers. The objects of
+// register_dbus_objects share its connection, so they belong to the same name.
 fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
-    type Running = (Rc<FakeService>, PrivateBus);
     let running: Rc<RefCell<Option<Running>>> = Rc::default();
+    register_dbus_objects(host, &running);
     let service = {
         let running = running.clone();
         move || {
             running
                 .borrow()
                 .as_ref()
-                .map(|(s, _)| s.clone())
+                .map(|r| r.service.clone())
                 .ok_or_else(|| HostError::failed("no service"))
         }
     };
@@ -316,7 +319,8 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
             let (server, client) = (bus.connect().await?, bus.connect().await?);
             let service = Rc::new(FakeService::start(&server)?);
             weak.upgrade().ok_or_else(HostError::cancelled)?.buses.use_private(client);
-            running.replace(Some((service, bus)));
+            let objects = RefCell::default();
+            running.replace(Some(Running { service, server, objects, _bus: bus }));
             let names = [
                 ("name", fake_bus::NAME),
                 ("path", fake_bus::PATH),
@@ -337,6 +341,55 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
         for_server()?.set_server(&args.string(0)?);
         Ok(Value::Null)
     });
+}
+
+/// The private bus while `dbus_service` runs: its service, the connection it serves on, and the
+/// scripted objects by path.
+struct Running {
+    service: Rc<FakeService>,
+    server: gio::DBusConnection,
+    objects: RefCell<HashMap<String, FakeObject>>,
+    _bus: PrivateBus,
+}
+
+// On dbus_service's bus, under its name: dbus_object(path, xml) registers a scripted object
+// (host::fake_object), replacing one at `path`; dbus_reply(path, method, text) sets what a method
+// answers, dbus_property(path, name, text, invalidate) sets and announces a property, both as
+// GVariant text; dbus_calls(path) is every call so far.
+fn register_dbus_objects(host: &Host, running: &Rc<RefCell<Option<Running>>>) {
+    let at = |running: &Rc<RefCell<Option<Running>>>| {
+        let running = running.clone();
+        move |path: &str, f: &dyn Fn(&FakeObject) -> Result<Value, HostError>| {
+            let running = running.borrow();
+            let r = running.as_ref().ok_or_else(|| HostError::failed("no service"))?;
+            let objects = r.objects.borrow();
+            f(objects.get(path).ok_or_else(|| HostError::failed("no object there"))?)
+        }
+    };
+    let registering = running.clone();
+    host.add("dbus_object", move |args| {
+        let running = registering.borrow();
+        let r = running.as_ref().ok_or_else(|| HostError::failed("no service"))?;
+        let path = args.string(0)?;
+        let object = FakeObject::start(&r.server, &path, &args.string(1)?)?;
+        r.objects.borrow_mut().remove(&path);
+        r.objects.borrow_mut().insert(path, object);
+        Ok(Value::Null)
+    });
+    let reply = at(running);
+    host.add("dbus_reply", move |args| {
+        let (method, text) = (args.string(1)?, args.string(2)?);
+        reply(&args.string(0)?, &|o| Ok(o.reply(&method, &text).map(|()| Value::Null)?))
+    });
+    let property = at(running);
+    host.add("dbus_property", move |args| {
+        let (name, text, invalidate) = (args.string(1)?, args.string(2)?, args.bool(3)?);
+        property(&args.string(0)?, &|o| {
+            Ok(o.set_property(&name, &text, invalidate).map(|()| Value::Null)?)
+        })
+    });
+    let calls = at(running);
+    host.add("dbus_calls", move |args| calls(&args.string(0)?, &|o| Ok(Value::from(o.calls()))));
 }
 
 fn hit(hit: &Hit) -> Value {

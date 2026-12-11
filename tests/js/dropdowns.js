@@ -140,7 +140,7 @@ test('w.dropdown: options with defaults, checked at the call', () => {
     );
     assert_eq(
         thrown(() => w.dropdown(content, /** @type {any} */ ({ button: 'back' }))).message,
-        `w.dropdown: 'button': expected one of 'left', 'middle', 'right', got the string "back"`,
+        `w.dropdown: 'button': expected one of 'left', 'middle', 'right', 'none', got the string "back"`,
     );
     assert_eq(
         thrown(() => w.dropdown(content, { max_height: 0 })).message,

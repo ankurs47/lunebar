@@ -206,6 +206,22 @@ test('button: right leaves the left click to on_click', async () => {
     assert_eq([left, popover(tree())], [1, undefined]);
 });
 
+test('button: none opens only from a handler or by name', async () => {
+    let left = 0;
+    const { widget, tree } = await mount(
+        w.button('x', {
+            name: 'quiet',
+            on_click: () => left++,
+            dropdown: w.dropdown(() => 'menu', { button: 'none' }),
+        }),
+    );
+    widget.emit('clicked');
+    assert_eq([left, popover(tree())], [1, undefined], 'the click is on_click');
+    dropdown.open('quiet');
+    assert_eq(popover(tree())?.visible, true);
+    dropdown.close('quiet');
+});
+
 test('a handler gets the widget last, to open and close its dropdown', async () => {
     /** @type {any[]} */
     const selves = [];

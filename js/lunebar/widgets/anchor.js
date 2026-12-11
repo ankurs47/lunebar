@@ -42,7 +42,7 @@ export class Anchor {
         });
     }
 
-    /** The mouse button that opens it. */
+    /** The mouse button that opens it; null for none. */
     get button() {
         return BUTTONS[this.spec.options.button];
     }

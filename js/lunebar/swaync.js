@@ -6,16 +6,7 @@ import { follow } from './follow.js';
 import { report } from './report.js';
 import { Derive } from './signal.js';
 
-/**
- * @typedef {import('./signal.js').Signal} Signal
- *
- * @typedef {object} Adapter what a daemon gives svc.notifications
- * @property {Signal} count of unread notifications
- * @property {Signal} dnd
- * @property {Readonly<{ panel: boolean, dnd: boolean }>} can
- * @property {(on: boolean) => void} set_dnd
- * @property {() => void} toggle_panel
- */
+/** @typedef {import('./notifications.js').Adapter} Adapter */
 
 /**
  * The adapter, over the command `client` (a fake one in tests).
@@ -30,7 +21,13 @@ export function swaync(client = ['swaync-client']) {
         // `inhibited-...` or `dnd-inhibited-...`.
         count: new Derive(() => Number(latest.get()?.text) || 0),
         dnd: new Derive(() => String(latest.get()?.alt ?? '').startsWith('dnd')),
-        can: Object.freeze({ panel: true, dnd: true }),
+        can: Object.freeze({
+            panel: true,
+            dnd: true,
+            history: false,
+            dismiss: false,
+            actions: false,
+        }),
         set_dnd: (on) => run([...client, on ? '-dn' : '-df']),
         toggle_panel: () => run([...client, '-t', '-sw']),
     };
