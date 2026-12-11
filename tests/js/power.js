@@ -83,6 +83,19 @@ test('the profile is written and moves when the daemon confirms', async () => {
     assert_eq(message.includes('one of [power-saver, balanced, performance]'), true, message);
 });
 
+test('stay_awake is written outside the feed and held until written false', async () => {
+    const p = svc.power;
+    host.power_requests();
+    assert_eq(p.stay_awake.peek(), false);
+    p.stay_awake.set(true);
+    await settle();
+    assert_eq([p.stay_awake.peek(), host.power_requests()], [true, ['stay_awake on']]);
+    p.stay_awake.set(false);
+    await settle();
+    assert_eq([p.stay_awake.peek(), host.power_requests()], [false, ['stay_awake off']]);
+    assert_eq(thrown(() => p.stay_awake.set(/** @type {any} */ ('yes'))).message.length > 0, true);
+});
+
 test("logind's permissions are a record and its actions resolve", async () => {
     host.fake_power({ logind: true, profiles: PROFILES, can: { hibernate: false } });
     const p = svc.power;

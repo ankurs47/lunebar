@@ -184,7 +184,9 @@ Battery: `id`, `name`, `kind` (`battery`, `mouse`, `keyboard`, `headset`, ...), 
 Fields: `available` (logind), `profile` (**w**; `power-saver`, `balanced`, `performance`, or
 `null`), `profiles`, `degraded` (reason or `null`), `can` (`{ suspend, hibernate, reboot,
 power_off }`, from logind's `Can*` when the feed starts; `challenge` counts as allowed),
-`stay_awake` (**w**; an idle-inhibit surface, #46).
+`stay_awake` (**w**, outside any feed: a 1×1 click-through overlay surface of Lunebar's own holding
+an idle inhibitor while `true`, so it works whatever covers the bars; needs `bar.caps.stay_awake`;
+held across reloads until written `false`).
 Methods **a**: `lock()` (logind's `Session.Lock` on the caller's session, which the session's
 locker answers), `suspend()`, `hibernate()`, `reboot()`, `power_off()` (the manager's, with
 interactive authorization). Logout is `svc.compositor.quit()`.

@@ -28,8 +28,8 @@ use crate::wayland::{Globals, Registry};
 use live::Live;
 use requests::Syntax;
 
-/// What Hyprland offers over IPC, plus blur and window capture if the compositor has their
-/// globals. Its IPC reports no scrolling-layout columns. A dropdown gets keys (measured).
+/// What Hyprland offers over IPC, plus blur, window capture and idle inhibit if the compositor has
+/// their globals. Its IPC reports no scrolling-layout columns. A dropdown gets keys (measured).
 fn caps_from(globals: &Globals) -> Caps {
     let ipc = Caps::of(&[
         Cap::Workspaces,
@@ -49,6 +49,7 @@ fn caps_from(globals: &Globals) -> Caps {
     let pairs = [
         (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
         (Cap::WindowCapture, capture),
+        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
     ];
     pairs.into_iter().filter(|(_, has)| *has).fold(ipc, |caps, (c, _)| caps.with(c))
 }

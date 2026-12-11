@@ -20,6 +20,7 @@ const NAMES = [
     'blur',
     'popup_keys',
     'window_capture',
+    'stay_awake',
 ];
 
 test('every capability, each a boolean; none hold under --test', () => {

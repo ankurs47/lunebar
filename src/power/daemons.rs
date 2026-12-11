@@ -1,7 +1,8 @@
 // The D-Bus power backend: logind's name watched from the start, and while followed, logind's
 // permissions asked once and a proxy for power-profiles-daemon on gio's cached properties. A profile set before the proxy is ready waits
 // for it (the newest only), up to the call timeout. Stopping drops the proxy and keeps the profile
-// fields; replies for an older start are ignored.
+// fields; replies for an older start are ignored. Staying awake is the Wayland inhibitor's,
+// followed or not.
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
@@ -10,6 +11,7 @@ use gtk::gio::prelude::*;
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 
+use super::inhibitor::Inhibitor;
 use super::{Action, Backend, Outcome, Snapshot, logind, profiles};
 use crate::dbus::{self, NameWatch};
 use crate::guard::Timer;
@@ -29,12 +31,18 @@ pub struct Daemons {
     /// The profile asked for while connecting, until `wait_timeout`.
     waiting: RefCell<Option<(String, Done)>>,
     wait_timeout: Timer,
-    notifier: Notifier,
+    inhibitor: Rc<Inhibitor>,
+    notifier: Rc<Notifier>,
     weak: Weak<Daemons>,
 }
 
 impl Daemons {
     pub fn new() -> Rc<Self> {
+        let notifier = Rc::new(Notifier::default());
+        let inhibitor = Inhibitor::new({
+            let notifier = Rc::downgrade(&notifier);
+            move || notifier.upgrade().iter().for_each(|n| n.notify())
+        });
         let daemons = Rc::new_cyclic(|weak| Self {
             watch: RefCell::default(),
             generation: Cell::default(),
@@ -42,7 +50,8 @@ impl Daemons {
             snapshot: RefCell::default(),
             waiting: RefCell::default(),
             wait_timeout: Timer::default(),
-            notifier: Notifier::default(),
+            inhibitor,
+            notifier,
             weak: weak.clone(),
         });
         daemons.watch_logind();
@@ -180,7 +189,7 @@ impl Source for Daemons {
     }
 
     fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
+        Snapshot { stay_awake: self.inhibitor.wanted(), ..self.snapshot.borrow().clone() }
     }
 }
 
@@ -188,6 +197,11 @@ impl Backend for Daemons {
     fn set_profile(&self, profile: &str, done: Done) {
         let connecting = self.following() && self.proxy.borrow().is_none();
         if connecting { self.wait(profile, done) } else { self.send(profile, done) }
+    }
+
+    fn stay_awake(&self, on: bool) {
+        self.inhibitor.set(on);
+        self.notifier.notify();
     }
 
     fn act(&self, action: Action) -> Outcome {

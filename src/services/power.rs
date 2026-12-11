@@ -1,6 +1,7 @@
 // `svc.power` (services.md): logind's presence as `available`, from a name watch that starts with
 // the service; power-profiles-daemon's profile and logind's permissions in the `power` feed, the
-// profile written through a coalescing setter; logind's actions as async methods.
+// profile written through a coalescing setter; logind's actions as async methods; `stay_awake`
+// outside any feed, held until written false.
 use std::rc::{Rc, Weak};
 
 use super::backed::Backed;
@@ -20,6 +21,7 @@ static TABLE: Table = Table {
         Field::new("profiles", Kind::Value).feed("power"),
         Field::new("degraded", Kind::Value).feed("power"),
         Field::new("can", Kind::Value).feed("power"),
+        Field::new("stay_awake", Kind::Value).writable(),
     ],
     async_methods: &["lock", "suspend", "hibernate", "reboot", "power_off"],
     ..Table::NONE
@@ -77,9 +79,26 @@ impl Service for PowerService {
         field: &str,
         value: &Value,
     ) -> Result<(), HostError> {
-        if list.is_some() || field != "profile" {
-            return Err(HostError::invalid(format!("power: {field} isn't writable")));
+        match (list, field) {
+            (None, "profile") => self.write_profile(value),
+            (None, "stay_awake") => self.write_stay_awake(value),
+            _ => Err(HostError::invalid(format!("power: {field} isn't writable"))),
         }
+    }
+}
+
+impl PowerService {
+    fn write_stay_awake(&self, value: &Value) -> Result<(), HostError> {
+        let Some(on) = value.as_bool() else {
+            return Err(HostError::invalid("power: stay_awake: true or false"));
+        };
+        if on != self.backed.backend().snapshot().stay_awake {
+            self.backed.backend().stay_awake(on);
+        }
+        Ok(())
+    }
+
+    fn write_profile(&self, value: &Value) -> Result<(), HostError> {
         let snapshot = self.backed.backend().snapshot();
         // Before the first snapshot (a write that starts the feed), any profile the daemon knows.
         let offered: Vec<&str> = match snapshot.profiles.is_empty() {
@@ -131,6 +150,7 @@ fn values(s: &Snapshot) -> Vec<Value> {
             ("reboot", can.reboot.into()),
             ("power_off", can.power_off.into()),
         ]),
+        s.stay_awake.into(),
     ]
 }
 
@@ -152,6 +172,7 @@ mod tests {
             profiles: vec!["power-saver".into(), "balanced".into()],
             degraded: None,
             can: Can { suspend: true, reboot: true, ..Can::default() },
+            stay_awake: false,
         });
         (service, fake)
     }
@@ -246,6 +267,19 @@ mod tests {
             service.write(None, &Value::Null, "profile", &"balanced".into()).expect("a write");
             assert!(fake.take_requests().is_empty());
         });
+    }
+
+    #[test]
+    fn staying_awake_is_written_outside_the_feed_and_only_when_it_changes() {
+        let (service, fake) = faked();
+        let write = |v: Value| service.write(None, &Value::Null, "stay_awake", &v);
+        write(true.into()).expect("a write");
+        write(true.into()).expect("a write");
+        assert_eq!(*service.backed.published().values().get("stay_awake"), Value::from(true));
+        write(false.into()).expect("a write");
+        assert!(write("yes".into()).is_err());
+        assert_eq!(fake.take_requests(), ["stay_awake on", "stay_awake off"]);
+        assert!(!service.backed.feeds().running("power") && !fake.following());
     }
 
     #[test]

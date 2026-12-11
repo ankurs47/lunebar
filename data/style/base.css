@@ -20,6 +20,11 @@
 
 /* The bar */
 
+/* The 1×1 surface svc.power.stay_awake inhibits idle on: never seen. */
+window.stay_awake {
+  background: none;
+}
+
 window.bar {
   background: alpha(var(--surface), var(--bar-opacity));
   color: var(--text);

@@ -1,11 +1,12 @@
 // A power backend for tests and `lunebar --test`: the test sets the snapshot and reads back what
-// was followed and asked for. A profile asked for is applied, as the daemon would confirm it; an
-// action is recorded and succeeds.
+// was followed and asked for. A profile asked for and staying awake are applied, as the daemon and
+// compositor would confirm them; an action is recorded and succeeds.
 use super::{Action, Backend, Can, Outcome, Snapshot};
 use crate::engine::Value;
 use crate::source::FakeSource;
 
-/// Its requests are the profiles asked for and the actions taken, by name (`power_off`).
+/// Its requests are the profiles asked for, the actions taken, by name (`power_off`), and
+/// `stay_awake on` or `off`.
 pub type Fake = FakeSource<Snapshot, bool, String>;
 
 impl Backend for Fake {
@@ -13,6 +14,11 @@ impl Backend for Fake {
         self.record(profile.to_owned());
         self.update(|s| s.profile = Some(profile.to_owned()));
         done(true);
+    }
+
+    fn stay_awake(&self, on: bool) {
+        self.record(format!("stay_awake {}", if on { "on" } else { "off" }));
+        self.update(|s| s.stay_awake = on);
     }
 
     fn act(&self, action: Action) -> Outcome {
@@ -31,8 +37,8 @@ fn name(action: Action) -> &'static str {
     }
 }
 
-/// A snapshot from a test's plain object: `{ logind, profile, profiles, degraded, can }`; `can`
-/// allows everything unless given.
+/// A snapshot from a test's plain object: `{ logind, profile, profiles, degraded, can,
+/// stay_awake }`; `can` allows everything unless given.
 pub fn snapshot_of(v: &Value) -> Snapshot {
     let can = v.get("can");
     let allows = |name| can.get(name).as_bool().unwrap_or(true);
@@ -47,5 +53,6 @@ pub fn snapshot_of(v: &Value) -> Snapshot {
             reboot: allows("reboot"),
             power_off: allows("power_off"),
         },
+        stay_awake: v.get("stay_awake").as_bool().unwrap_or(false),
     }
 }
