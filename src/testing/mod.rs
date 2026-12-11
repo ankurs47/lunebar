@@ -48,6 +48,22 @@ pub fn connect(bus: &PrivateBus) -> gtk::gio::DBusConnection {
     glib::MainContext::default().block_on(bus.connect()).expect("a connection to the private bus")
 }
 
+/// Returns once the bus has handled everything `connection` sent before, such as a signal
+/// subscription's match rule: a signal another connection sends after it is then routed to it.
+pub fn round_trip(connection: &gtk::gio::DBusConnection) {
+    let get_id = connection.call_future(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "GetId",
+        None,
+        None,
+        gtk::gio::DBusCallFlags::NONE,
+        5000,
+    );
+    glib::MainContext::default().block_on(get_id).expect("the bus answers");
+}
+
 /// Runs `n` rounds of the default main context without waiting: what's ready, runs.
 pub fn spin(n: usize) {
     let ctx = glib::MainContext::default();

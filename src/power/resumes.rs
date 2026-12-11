@@ -73,7 +73,7 @@ mod tests {
 
     use super::*;
     use crate::dbus::NameOwner;
-    use crate::testing::{PrivateBus, connect, on_main_context, run_until, spin};
+    use crate::testing::{PrivateBus, connect, on_main_context, round_trip, run_until, spin};
 
     #[test]
     fn calls_on_each_resume_and_not_before_sleep_nor_once_dropped() {
@@ -93,7 +93,11 @@ mod tests {
             assert!(run_until(|| owned.get()), "the fake logind owns its name");
             let resumed = Rc::new(Cell::new(0));
             let count = resumed.clone();
-            let resumes = Resumes::new(&connect(&bus), move || count.set(count.get() + 1));
+            let listening = connect(&bus);
+            let resumes = Resumes::new(&listening, move || count.set(count.get() + 1));
+            // The match rule goes out on `listening`, the signals on `logind`: without this, the
+            // bus could route them before it has the rule, and drop them.
+            round_trip(&listening);
             let sleep = |going: bool| {
                 let args = (going,).to_variant();
                 logind.emit_signal(None, MANAGER_PATH, MANAGER, "PrepareForSleep", Some(&args))
