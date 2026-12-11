@@ -301,7 +301,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 ### `w.stay_awake`
 
 An open or closed eye; `.active` while on; click toggles `svc.power.stay_awake`. Icons
-`stay_awake_on`, `stay_awake_off`.
+`stay_awake_on`, `stay_awake_off`. Builds nothing without `bar.caps.stay_awake`; `source` stands
+in for `svc.power`. In the default bar, first in the power group.
 
 ## Media and system
 

@@ -2243,6 +2243,13 @@ declare const power_profile: DefinedWidget<[], {
     } & Record<string, unknown>>;
 }, readonly ["label", "names", "source"]>;
 
+/** `w.stay_awake({ source })`. */
+declare const stay_awake: DefinedWidget<[], {
+    source: Check$4<{
+        stay_awake: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["source"]>;
+
 /**
  * @typedef {import('../svc.js').Window} Window
  * @typedef {import('../svc.js').Workspace} Workspace
@@ -2346,6 +2353,7 @@ declare const ___builtins_all_js_notifications: typeof notifications;
 declare const ___builtins_all_js_peripherals: typeof peripherals;
 declare const ___builtins_all_js_power_menu: typeof power_menu;
 declare const ___builtins_all_js_power_profile: typeof power_profile;
+declare const ___builtins_all_js_stay_awake: typeof stay_awake;
 declare const ___builtins_all_js_taskbar: typeof taskbar;
 declare const ___builtins_all_js_tray: typeof tray;
 declare const ___builtins_all_js_urgent: typeof urgent;
@@ -2363,6 +2371,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_peripherals as peripherals,
     ___builtins_all_js_power_menu as power_menu,
     ___builtins_all_js_power_profile as power_profile,
+    ___builtins_all_js_stay_awake as stay_awake,
     ___builtins_all_js_taskbar as taskbar,
     ___builtins_all_js_tray as tray,
     ___builtins_all_js_urgent as urgent,

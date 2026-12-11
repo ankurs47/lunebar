@@ -255,4 +255,16 @@ test('the power profile: a source stands in for the daemon; freeing frees it', a
     await assert_frees(() => w.power_profile());
 });
 
+test('stay awake: .active while on; nothing without caps.stay_awake; freeing frees it', async () => {
+    const source = { stay_awake: state(false) };
+    const widget = on_bar(w.stay_awake({ name: 's', source }));
+    assert_eq([has(widget(), 'stay_awake'), has(widget(), 'active')], [true, false]);
+    source.stay_awake.set(true);
+    await settle();
+    assert_eq(has(widget(), 'active'), true);
+    assert_eq(on_bar(w.stay_awake({ name: 't' }))(), undefined, 'caps are all off in --test');
+    await assert_frees(() => w.stay_awake({ source }));
+    await assert_frees(() => w.stay_awake());
+});
+
 await run();
