@@ -72,17 +72,24 @@ fn set(
 }
 
 // dbus_watch_name(bus, name): the watch; then `owner` with whether the name has one, first when
-// known.
+// known. On a bus that can't be reached, no name has one.
 fn watch_name(
     b: &Rc<Bridge>,
     args: Args,
     events: Events,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
     let (connecting, name) = (b.buses.connection(&args.string(0)?)?, args.string(1)?);
+    let bus = args.string(0)?;
     Ok(async move {
-        let connection = connecting.await?;
         let owner_to = events.to("owner");
-        let watch = NameWatch::new(&connection, &name, move |owner| owner_to(owner.is_some()));
+        let watch = match connecting.await {
+            Ok(connection) => NameWatch::new(&connection, &name, move |o| owner_to(o.is_some())),
+            Err(e) => {
+                log::warn!(target: "dbus", "can't watch {name}: no {bus} bus: {}", e.message);
+                owner_to(false);
+                NameWatch::none()
+            }
+        };
         Ok(Handle::NameWatch(watch))
     })
 }
