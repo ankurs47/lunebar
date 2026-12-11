@@ -29,6 +29,15 @@ echo "running: $steps (${ref:-working tree})"
 source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}" "$image" bash -c '
     set -euo pipefail
     mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+    # A session and a system bus, as the runner has; both on the session config, which needs no
+    # root. They end with the container.
+    bus() {
+        dbus-daemon --session --fork --nopidfile --print-address=1 \
+            --address="unix:path=$XDG_RUNTIME_DIR/$1_bus"
+    }
+    DBUS_SESSION_BUS_ADDRESS=$(bus session)
+    DBUS_SYSTEM_BUS_ADDRESS=$(bus system)
+    export DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS
     mkdir src && tar -x -C src && cd src
     export CI=1 CARGO_TERM_COLOR=never
 
