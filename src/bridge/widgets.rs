@@ -72,7 +72,9 @@ fn inspect(b: &Bridge, widget: &gtk::Widget) -> Value {
         child = c.next_sibling();
     }
     let classes: Vec<String> = widget.css_classes().iter().map(ToString::to_string).collect();
-    let text = widget.downcast_ref::<gtk::Label>().map(|l| l.text().to_string());
+    let label = widget.downcast_ref::<gtk::Label>();
+    let text = label.map(|l| l.text().to_string());
+    let ellipsized = label.is_some_and(|l| l.ellipsize() != gtk::pango::EllipsizeMode::None);
     Value::object([
         ("id", b.handles.widget_id(widget).into()),
         ("type", widget.type_().name().into()),
@@ -80,6 +82,7 @@ fn inspect(b: &Bridge, widget: &gtk::Widget) -> Value {
         ("classes", classes.into()),
         ("visible", widget.is_visible().into()),
         ("text", text.into()),
+        ("ellipsized", ellipsized.into()),
         ("cell", grid_cell(widget)),
         ("hexpand", widget.compute_expand(gtk::Orientation::Horizontal).into()),
         // A switch's or toggle's :checked state, which CSS draws.

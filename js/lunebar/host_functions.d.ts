@@ -58,6 +58,8 @@ export interface Inspected {
     sensitive: boolean;
     /** A label's text. */
     text: string | null;
+    /** A label cuts its text with "…" past its width. */
+    ellipsized: boolean;
     /** A grid child's cell. */
     cell: { column: number; row: number; width: number } | null;
     hexpand: boolean;

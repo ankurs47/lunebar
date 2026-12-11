@@ -109,7 +109,9 @@ bars: { main: {
 - **Actions:** click focuses the app or cycles its windows; right click opens `app_menu`.
 - **`app_menu`:** name and window count; each window (title, workspace; click focuses; "bring here"
   with `move_windows`; × closes); "New window" and desktop actions (`bar.apps.lookup`); "Close all".
-  Closes when the app's last window goes. Not openable by name over IPC.
+  Closes when the app's last window goes. Not openable by name over IPC. Laid out as a header, then
+  the windows and the actions each on a tile (`.app_section`); titles are cut with "…"; the focused
+  window is tinted with an accent bar; ×, "bring here" and "Close all" stay quiet until hovered.
 - **Icons:** `close`, `bring_here`, `new_window`.
 
 ### `w.urgent`

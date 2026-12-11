@@ -202,8 +202,9 @@ window.bar .taskbar > button.open {
 
 /* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
    windows (the focused one tinted, with an accent bar at its start) and a tile of actions. A
-   window's buttons stay quiet until hovered; closing turns red then. Buttons are under window.bar
-   to outrank the bar's button reset. */
+   window's buttons stay quiet until hovered; closing, and "Close all", turn red then. Titles are dim
+   and brighten on hover, as the mixer's devices. Buttons are under window.bar to outrank the bar's
+   button reset. */
 
 .app_menu {
   min-width: 280px;
@@ -224,7 +225,7 @@ window.bar .taskbar > button.open {
 .app_section .window {
   border-spacing: 4px;
   padding: 2px 4px 2px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   transition: background-color 150ms;
 }
 
@@ -237,12 +238,20 @@ window.bar .taskbar > button.open {
   box-shadow: inset 3px 0 var(--accent);
 }
 
-.app_section .window .item .title {
+.app_section .item .title {
   font-weight: normal;
+  color: var(--text-dim);
+  transition: color 150ms;
+}
+
+.app_section .window:hover .item .title,
+.app_section .action:hover .title {
+  color: var(--text);
 }
 
 .app_section .window.focused .item .title {
   font-weight: 700;
+  color: var(--text);
 }
 
 window.bar .app_section button {
@@ -289,16 +298,16 @@ window.bar .app_section .window button.close:hover {
   color: var(--danger);
 }
 
-.app_section .action .title {
-  font-weight: normal;
+window.bar .app_section .action > button {
+  border-radius: var(--radius);
 }
 
 .app_section .action image {
   color: var(--text-dim);
 }
 
-window.bar .app_section .close_all > button,
-.app_section .close_all image {
+.app_section .close_all:hover .title,
+.app_section .close_all:hover image {
   color: var(--danger);
 }
 
