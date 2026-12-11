@@ -99,6 +99,7 @@ fn device(d: &Device) -> Value {
 mod tests {
     use super::*;
     use crate::battery::fake::Fake;
+    use crate::testing::typedefs::assert_typedefs_match;
 
     fn dev(id: &str, kind: &'static str, name: &str) -> Device {
         Device {
@@ -185,5 +186,11 @@ mod tests {
         assert!(fake.following());
         drop(lease);
         assert!(!fake.following());
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, _) = faked();
+        assert_typedefs_match(service.backed.published());
     }
 }

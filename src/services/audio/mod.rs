@@ -188,6 +188,7 @@ mod tests {
     use crate::audio::fake::Fake;
     use crate::audio::{Device, Snapshot, Stream};
     use crate::testing::on_main_context;
+    use crate::testing::typedefs::assert_typedefs_match;
 
     fn dev(id: &str, volume: f64) -> Device {
         Device { id: id.into(), name: id.to_uppercase(), volume: Some(volume), ..Device::default() }
@@ -307,5 +308,13 @@ mod tests {
             ]
         );
         assert_eq!(*service.backed.published().values().get("sink"), Value::from("headphones"));
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, fake) = faked();
+        let recording = Stream { id: 6, ..Stream::default() };
+        fake.set(Snapshot { recordings: vec![recording], ..snapshot() });
+        assert_typedefs_match(service.backed.published());
     }
 }

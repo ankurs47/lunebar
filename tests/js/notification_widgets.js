@@ -25,7 +25,7 @@ function fake(can = SWAYNC, entries = []) {
     return {
         asked,
         available: state(true),
-        daemon: state('swaync'),
+        daemon: state(/** @type {'swaync' | 'mako' | 'dunst' | null} */ ('swaync')),
         count: state(0),
         dnd: state(false),
         can: state(Object.freeze(can)),

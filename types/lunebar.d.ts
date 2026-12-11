@@ -1261,7 +1261,104 @@ declare function process(cmd: string[], opts?: {
     restart?: boolean;
 }): Process;
 
-type Signal = Signal$2;
+type Can = {
+    /**
+     * open a panel: the daemon's, or Lunebar's centre where it has none
+     */
+    panel: boolean;
+    dnd: boolean;
+    /**
+     * list its notifications, for Lunebar's centre
+     */
+    history: boolean;
+    /**
+     * `dismiss(id)` and `clear()`
+     */
+    dismiss: boolean;
+    /**
+     * `invoke(id, key)` on a shown notification
+     */
+    actions: boolean;
+};
+type Entry = {
+    /**
+     * the daemon's
+     */
+    id: number;
+    app: string;
+    /**
+     * an icon name or a path
+     */
+    app_icon: string | null;
+    summary: string;
+    body: string;
+    /**
+     * Unix seconds; null when unknown
+     */
+    time: number | null;
+    urgency: 'low' | 'normal' | 'critical';
+    actions: {
+        key: string;
+        label: string;
+    }[];
+    /**
+     * shown by the daemon now; only its actions can be invoked
+     */
+    live: boolean;
+};
+
+type Signal<T = any> = Signal$2<T>;
+type Writable<T = any> = State$1<T>;
+type Workspace = {
+    /**
+     * the compositor's id
+     */
+    id: string;
+    /**
+     * 1-based position on its output
+     */
+    index: Signal<number>;
+    /**
+     * `null` when unnamed
+     */
+    name: Signal<string | null>;
+    /**
+     * the output's connector name, or `null`
+     */
+    output: Signal<string | null>;
+    /**
+     * shown on its output
+     */
+    active: Signal<boolean>;
+    focused: Signal<boolean>;
+    urgent: Signal<boolean>;
+    focus: () => void;
+};
+type Window = {
+    id: string;
+    title: Signal<string>;
+    app_id: Signal<string>;
+    /**
+     * the workspace's id, or `null` where the backend
+     * can't tell
+     */
+    workspace: Signal<string | null>;
+    /**
+     * the output's connector name, or `null`
+     */
+    output: Signal<string | null>;
+    focused: Signal<boolean>;
+    urgent: Signal<boolean>;
+    floating: Signal<boolean>;
+    fullscreen: Signal<boolean>;
+    /**
+     * in a scrolling layout, else `null`
+     */
+    column: Signal<number | null>;
+    focus: () => void;
+    close: () => void;
+    move_to: (workspace_id: string) => void;
+};
 type CompositorService = {
     available: true;
     /**
@@ -1270,28 +1367,20 @@ type CompositorService = {
      */
     name: string;
     /**
-     * of `Workspace[]`, by output, then index
+     * by output, then index
      */
-    workspaces: Signal;
+    workspaces: Signal<Workspace[]>;
+    windows: Signal<Window[]>;
+    focused_workspace: Signal<Workspace | null>;
+    focused_window: Signal<Window | null>;
+    keyboard_layout: Signal<string | null>;
+    keyboard_layouts: Signal<string[]>;
     /**
-     * of `Window[]`
+     * the binding mode or submap's name, `null` in the
+     * default one
      */
-    windows: Signal;
-    /**
-     * a `Workspace` or `null`
-     */
-    focused_workspace: Signal;
-    /**
-     * a window or `null`
-     */
-    focused_window: Signal;
-    keyboard_layout: Signal;
-    keyboard_layouts: Signal;
-    /**
-     * the binding mode or submap's name, `null` in the default one
-     */
-    mode: Signal;
-    overview: Signal;
+    mode: Signal<string | null>;
+    overview: Signal<boolean>;
     focus_workspace: (id: string) => void;
     set_keyboard_layout_index: (index: number) => void;
     next_keyboard_layout: () => void;
@@ -1299,121 +1388,228 @@ type CompositorService = {
     power_off_monitors: () => void;
     quit: () => void;
 };
-type Writable = State$1;
+type AudioPort = {
+    id: string;
+    name: string;
+    available: boolean;
+    kind: string | null;
+};
+type AudioDevice = {
+    /**
+     * the Pulse name
+     */
+    id: string;
+    /**
+     * its description
+     */
+    name: Signal<string>;
+    /**
+     * the server's nickname for it, else `name`; a custom
+     * `source` may leave it out
+     */
+    short_name?: Signal<string>;
+    /**
+     * an icon name, or `null`
+     */
+    icon: Signal<string | null>;
+    /**
+     * `'headphone'`, `'headset'`, `'speaker'`,
+     * `'tv'`, ..., or `null`; a custom `source` may leave it out
+     */
+    form_factor?: Signal<string | null>;
+    /**
+     * percent; `null` without channels
+     */
+    volume: Writable<number | null>;
+    muted: Writable<boolean>;
+    default: Signal<boolean>;
+    ports: Signal<AudioPort[]>;
+    /**
+     * the active port's id, or `null`
+     */
+    port: Writable<string | null>;
+    make_default: () => void;
+};
+type AudioStream = {
+    id: number;
+    /**
+     * the application's name, or `null`
+     */
+    app: Signal<string | null>;
+    /**
+     * for `bar.icon.app`, or `null`
+     */
+    app_id: Signal<string | null>;
+    /**
+     * the media's name, or `null`
+     */
+    title: Signal<string | null>;
+    volume: Writable<number | null>;
+    muted: Writable<boolean>;
+    /**
+     * the sink's or source's id
+     */
+    device: Signal<string | null>;
+    move_to: (device_id: string) => void;
+};
 type AudioService = {
     /**
      * the audio server answers
      */
-    available: Signal;
+    available: Signal<boolean>;
     /**
-     * the default output, an `AudioDevice` or `null`
+     * the default output
      */
-    sink: Signal;
+    sink: Signal<AudioDevice | null>;
     /**
-     * the default input, an `AudioDevice` or `null`
+     * the default input
      */
-    source: Signal;
+    source: Signal<AudioDevice | null>;
     /**
      * the default output's level
      */
-    volume: Writable;
-    muted: Writable;
+    volume: Writable<number | null>;
+    muted: Writable<boolean>;
     /**
      * the default input's level
      */
-    mic_volume: Writable;
-    mic_muted: Writable;
+    mic_volume: Writable<number | null>;
+    mic_muted: Writable<boolean>;
     /**
-     * of `AudioDevice[]`, by name
+     * by name
      */
-    sinks: Signal;
+    sinks: Signal<AudioDevice[]>;
     /**
-     * of `AudioDevice[]`, monitors left out
+     * monitors left out
      */
-    sources: Signal;
+    sources: Signal<AudioDevice[]>;
     /**
-     * of `AudioStream[]`: apps playing
+     * apps playing
      */
-    streams: Signal;
+    streams: Signal<AudioStream[]>;
     /**
-     * of `AudioStream[]`: apps recording
+     * apps recording
      */
-    recordings: Signal;
+    recordings: Signal<AudioStream[]>;
     /**
-     * the highest level a write sets: `services.audio.max_volume`
+     * the highest level a write sets:
+     * `services.audio.max_volume`
      */
-    max_volume: Signal;
+    max_volume: Signal<number>;
+};
+type BatteryState = 'charging' | 'discharging' | 'full' | 'not_charging' | 'empty' | 'unknown';
+type Battery = {
+    /**
+     * UPower's D-Bus path
+     */
+    id: string;
+    /**
+     * its model, or `null`
+     */
+    name: Signal<string | null>;
+    /**
+     * `'battery'` (a laptop's), `'mouse'`, `'keyboard'`,
+     * `'headset'`, ...
+     */
+    kind: Signal<string>;
+    percent: Signal<number | null>;
+    state: Signal<BatteryState>;
+    /**
+     * UPower's icon name, or `null`
+     */
+    icon: Signal<string | null>;
 };
 type BatteryService = {
     /**
      * UPower's display device is a present laptop battery
      */
-    available: Signal;
+    available: Signal<boolean>;
     /**
      * `null` without one
      */
-    percent: Signal;
+    percent: Signal<number | null>;
     /**
-     * as a `Battery`'s; `null` without one
+     * `null` without one
      */
-    state: Signal;
+    state: Signal<BatteryState | null>;
     /**
      * running on the battery, AC unplugged
      */
-    on_battery: Signal;
+    on_battery: Signal<boolean>;
     /**
      * seconds; `null` when UPower doesn't know
      */
-    time_to_empty: Signal;
+    time_to_empty: Signal<number | null>;
     /**
      * seconds; `null` when UPower doesn't know
      */
-    time_to_full: Signal;
+    time_to_full: Signal<number | null>;
     /**
      * watts; `null` when UPower doesn't know
      */
-    rate: Signal;
+    rate: Signal<number | null>;
     /**
-     * of `Battery[]`: laptop batteries first, then by kind; listed while
+     * laptop batteries first, then by kind; listed while
      * UPower runs, laptop battery or not
      */
-    devices: Signal;
+    devices: Signal<Battery[]>;
 };
 type LocationService = {
     /**
      * `false`: no source knows where the machine is
      */
-    available: Signal;
+    available: Signal<boolean>;
     /**
      * degrees; `null` without a location
      */
-    latitude: Signal;
+    latitude: Signal<number | null>;
     /**
      * degrees; `null` without a location
      */
-    longitude: Signal;
+    longitude: Signal<number | null>;
     /**
      * metres; `null` for the time zone's
      */
-    accuracy: Signal;
+    accuracy: Signal<number | null>;
     /**
-     * `'geoclue'` or `'time_zone'` (its principal city); `null` without one
+     * `'time_zone'` is its principal
+     * city; `null` without one
      */
-    source: Signal;
+    source: Signal<'geoclue' | 'time_zone' | null>;
+};
+type BrightnessDisplay = {
+    /**
+     * `'backlight:<name>'` or `'ddc:<bus>'`
+     */
+    id: string;
+    /**
+     * `'Built-in display'`, or the monitor's model
+     */
+    name: Signal<string>;
+    kind: Signal<'backlight' | 'ddc'>;
+    /**
+     * 0–100; `null` until a monitor's first read
+     */
+    level: Writable<number | null>;
+    /**
+     * the connector it shows on, or `null`
+     */
+    output: Signal<string | null>;
 };
 type BrightnessService = {
     /**
      * there is a display to set
      */
-    available: Signal;
+    available: Signal<boolean>;
     /**
-     * the first display's: the backlight, else the first monitor
+     * the first display's: the backlight, else the first
+     * monitor
      */
-    level: Writable;
+    level: Writable<number | null>;
     /**
-     * of `BrightnessDisplay[]`: backlights first, then monitors by bus
+     * backlights first, then monitors by bus
      */
-    displays: Signal;
+    displays: Signal<BrightnessDisplay[]>;
     /**
      * reads DDC/CI monitors every 2 s rather than 30 s
      * until the current owner goes
@@ -1424,24 +1620,29 @@ type PowerService = {
     /**
      * logind runs
      */
-    available: Signal;
+    available: Signal<boolean>;
     /**
-     * `'power-saver'`, `'balanced'`, `'performance'`; `null` without
-     * power-profiles-daemon
+     * `'power-saver'`, `'balanced'`, `'performance'`;
+     * `null` without power-profiles-daemon
      */
-    profile: Writable;
+    profile: Writable<string | null>;
     /**
      * the profiles offered, saver to performance
      */
-    profiles: Signal;
+    profiles: Signal<string[]>;
     /**
      * why performance is held back, or `null`
      */
-    degraded: Signal;
+    degraded: Signal<string | null>;
     /**
-     * what logind allows, `{ suspend, hibernate, reboot, power_off }`
+     * what logind allows
      */
-    can: Signal;
+    can: Signal<{
+        suspend: boolean;
+        hibernate: boolean;
+        reboot: boolean;
+        power_off: boolean;
+    }>;
     /**
      * locks the session (its locker answers logind)
      */
@@ -1451,88 +1652,215 @@ type PowerService = {
     reboot: () => Promise<void>;
     power_off: () => Promise<void>;
 };
+type LinkKind = 'wifi' | 'ethernet' | 'vpn' | 'other';
+type NetworkLink = {
+    /**
+     * its D-Bus path
+     */
+    id: string;
+    kind: Signal<LinkKind>;
+    /**
+     * the profile's name (for Wi-Fi, usually the SSID)
+     */
+    name: Signal<string>;
+    /**
+     * its interface, or `null`
+     */
+    device: Signal<string | null>;
+    /**
+     * Wi-Fi signal percent; `null` otherwise
+     */
+    strength: Signal<number | null>;
+    /**
+     * CIDRs
+     */
+    addresses: Signal<string[]>;
+    gateway: Signal<string | null>;
+    dns: Signal<string[]>;
+    /**
+     * the device's MAC, or `null`
+     */
+    hw_address: Signal<string | null>;
+    deactivate: () => Promise<void>;
+};
+type WifiNetwork = {
+    /**
+     * the SSID
+     */
+    id: string;
+    ssid: Signal<string>;
+    /**
+     * percent
+     */
+    strength: Signal<number | null>;
+    security: Signal<'open' | 'wep' | 'wpa2' | 'wpa3' | 'enterprise'>;
+    /**
+     * GHz
+     */
+    band: Signal<'2.4' | '5' | '6' | null>;
+    active: Signal<boolean>;
+    /**
+     * a saved profile exists
+     */
+    known: Signal<boolean>;
+    /**
+     * resolves once connected;
+     * rejects with the reason ("needs a password", "couldn't connect")
+     */
+    join: (opts?: {
+        password?: string;
+    }) => Promise<void>;
+};
+type NetworkProfile = {
+    /**
+     * its UUID
+     */
+    id: string;
+    name: Signal<string>;
+    kind: Signal<LinkKind>;
+    active: Signal<boolean>;
+    /**
+     * resolves once up
+     */
+    activate: () => Promise<void>;
+    deactivate: () => Promise<void>;
+};
 type NetworkService = {
     /**
      * NetworkManager runs
      */
-    available: Signal;
+    available: Signal<boolean>;
+    state: Signal<'connected' | 'connecting' | 'disconnected' | 'asleep'>;
+    connectivity: Signal<'full' | 'limited' | 'portal' | 'none' | 'unknown'>;
     /**
-     * `'connected'`, `'connecting'`, `'disconnected'` or `'asleep'`
+     * the link carrying the default route
      */
-    state: Signal;
+    primary: Signal<NetworkLink | null>;
     /**
-     * `'full'`, `'limited'`, `'portal'`, `'none'` or `'unknown'`
+     * the primary first
      */
-    connectivity: Signal;
-    /**
-     * the link carrying the default route, a `NetworkLink` or `null`
-     */
-    primary: Signal;
-    /**
-     * of `NetworkLink[]`, the primary first
-     */
-    links: Signal;
-    has_wifi: Signal;
+    links: Signal<NetworkLink[]>;
+    has_wifi: Signal<boolean>;
     /**
      * the Wi-Fi radio
      */
-    wifi_enabled: Writable;
+    wifi_enabled: Writable<boolean>;
     /**
-     * of `WifiNetwork[]`, scanned while read: active first, then by
+     * scanned while read: active first, then by
      * strength
      */
-    networks: Signal;
+    networks: Signal<WifiNetwork[]>;
     /**
-     * of `NetworkProfile[]`, the saved profiles, by name
+     * the saved profiles, by name
      */
-    connections: Signal;
+    connections: Signal<NetworkProfile[]>;
     /**
-     * the primary link's bytes per second, counted while read; `null`
-     * until counted
+     * the primary link's bytes per second, counted while
+     * read; `null` until counted
      */
-    rx_rate: Signal;
-    tx_rate: Signal;
+    rx_rate: Signal<number | null>;
+    tx_rate: Signal<number | null>;
     /**
      * resolves when the results are in
      */
     scan: () => Promise<void>;
 };
+type TrayMenuEntry = {
+    id: number;
+    /**
+     * mnemonic underscores taken out
+     */
+    label: string;
+    /**
+     * a theme icon name or a file
+     */
+    icon: string | null;
+    enabled: boolean;
+    separator: boolean;
+    toggle: 'check' | 'radio' | null;
+    checked: boolean;
+    /**
+     * it opens a submenu; its `children` may come only from
+     * `item.menu(entry.id)`
+     */
+    submenu: boolean;
+    children: TrayMenuEntry[];
+};
+type TrayItem = {
+    /**
+     * its bus name and object path
+     */
+    id: string;
+    /**
+     * the app's own name for it (SNI's `Id`: `'steam'`)
+     */
+    sni_id: Signal<string | null>;
+    /**
+     * its title, else its `sni_id`
+     */
+    title: Signal<string | null>;
+    /**
+     * a theme icon name or a file (pixels are written out as
+     * PNG files)
+     */
+    icon: Signal<string | null>;
+    status: Signal<'active' | 'passive' | 'attention'>;
+    /**
+     * plain text
+     */
+    tooltip: Signal<string | null>;
+    has_menu: Signal<boolean>;
+    /**
+     * a click should open the menu rather than activate it
+     */
+    menu_only: Signal<boolean>;
+    /**
+     * its primary action; `false` when it has none
+     * (libappindicator's apps), whose click means the menu
+     */
+    activate: () => Promise<boolean>;
+    secondary_activate: () => void;
+    scroll: (dir: 'up' | 'down' | 'left' | 'right') => void;
+    /**
+     * the entries of its menu, or
+     * under the entry `parent`, after letting the app fill them
+     */
+    menu: (parent?: number) => Promise<TrayMenuEntry[]>;
+    click_menu: (entry_id: number) => void;
+};
 type TrayService = {
     /**
      * the bar is registered as a StatusNotifierHost
      */
-    available: Signal;
+    available: Signal<boolean>;
     /**
-     * of `TrayItem[]`, in order of registration
+     * in order of registration
      */
-    items: Signal;
+    items: Signal<TrayItem[]>;
 };
 type NotificationsService = {
     /**
      * a daemon Lunebar supports runs
      */
-    available: Signal;
-    /**
-     * `'swaync'`, `'mako'`, `'dunst'`, or `null`
-     */
-    daemon: Signal;
+    available: Signal<boolean>;
+    daemon: Signal<'swaync' | 'mako' | 'dunst' | null>;
     /**
      * the notifications the daemon shows or holds back
      */
-    count: Signal;
+    count: Signal<number>;
     /**
      * do not disturb
      */
-    dnd: Writable;
+    dnd: Writable<boolean>;
     /**
-     * `{ panel, dnd, history, dismiss, actions }`: what the daemon lets
-     * Lunebar do
+     * what the daemon lets Lunebar do
      */
-    can: Signal;
+    can: Signal<Can>;
     /**
-     * of `Entry[]`, newest first; empty without `can.history`
+     * newest first; empty without
+     * `can.history`
      */
-    history: Signal;
+    history: Signal<Entry[]>;
     /**
      * opens or closes the daemon's panel, or Lunebar's centre
      */

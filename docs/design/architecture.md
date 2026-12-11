@@ -262,7 +262,7 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
 
 - One instance per process, made on first access, kept across reloads.
 - **A field table** per service: fields (name, type, feed, writable), items' fields, methods, async
-  methods, events. The JS wrapper and the `.d.ts` generator (#95) both read it.
+  methods, events. The JS wrapper reads it; `svc.js`'s typedefs are tested against it (#95).
 - **Feeds** with `acquire`/`release`, linger timers, "connected while any feed runs". A lease is a
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,

@@ -63,6 +63,7 @@ mod tests {
     use super::*;
     use crate::location::fake::Fake;
     use crate::location::{Fix, Origin};
+    use crate::testing::typedefs::assert_typedefs_match;
 
     fn faked() -> (Rc<LocationService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
@@ -99,5 +100,11 @@ mod tests {
         assert!(fake.following());
         drop(lease);
         assert!(!fake.following());
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, _) = faked();
+        assert_typedefs_match(service.backed.published());
     }
 }

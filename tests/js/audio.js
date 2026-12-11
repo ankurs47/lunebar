@@ -1,7 +1,7 @@
 // svc.audio (services.md) over the fake audio server: fields and live items, feeds leased while
 // read and released after, writable fields that move when the server confirms, and the methods.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, reading, run, settle, test, thrown } from './harness.js';
+import { assert_eq, present, reading, run, settle, test, thrown } from './harness.js';
 
 /**
  * @param {string} id
@@ -77,7 +77,7 @@ test('reading a field leases its feed until nothing reads it', async () => {
 test('a write is sent and the field moves when the server confirms', async () => {
     host.audio_requests();
     audio.volume.set(55);
-    audio.sink.peek().port.set('hdmi');
+    present(audio.sink.peek()).port.set('hdmi');
     audio.streams.peek()[0].muted.set(true);
     assert_eq(host.audio_requests(), [
         'Volume(Sink("speakers"), 55.0)',
@@ -86,16 +86,16 @@ test('a write is sent and the field moves when the server confirms', async () =>
     ]);
     await settle();
     assert_eq(audio.volume.peek(), 55);
-    assert_eq(audio.sink.peek().port.peek(), 'hdmi');
+    assert_eq(present(audio.sink.peek()).port.peek(), 'hdmi');
     assert_eq(audio.streams.peek()[0].muted.peek(), true);
 });
 
 test('toggle and update ask the server too', async () => {
     await settle();
     host.audio_requests();
-    const [muted, volume] = [audio.muted.peek(), audio.volume.peek()];
+    const [muted, volume] = [audio.muted.peek(), present(audio.volume.peek())];
     audio.muted.toggle();
-    audio.volume.update((/** @type {number} */ v) => v - 5);
+    audio.volume.update((v) => present(v) - 5);
     assert_eq(host.audio_requests(), [
         `Mute(Sink("speakers"), ${!muted})`,
         `Volume(Sink("speakers"), ${(volume - 5).toFixed(1)})`,
@@ -106,6 +106,7 @@ test('writes are clamped to max_volume and bad ones throw', () => {
     host.audio_requests();
     audio.mic_volume.set(400);
     assert_eq(host.audio_requests(), ['Volume(Source("mic"), 100.0)']);
+    // @ts-expect-error: a bad level, on purpose
     const { message } = thrown(() => audio.volume.set('loud'));
     assert_eq(message.includes('a level'), true, message);
 });

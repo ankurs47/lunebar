@@ -210,6 +210,7 @@ mod tests {
     use super::*;
     use crate::network::fake::Fake;
     // The fake settles at once, so its futures are ready when first polled.
+    use crate::testing::typedefs::assert_typedefs_match;
     use crate::testing::{on_main_context, settled};
 
     fn snapshot() -> Snapshot {
@@ -301,5 +302,13 @@ mod tests {
             assert!(service.write(None, &Value::Null, "wifi_enabled", &"off".into()).is_err());
             assert!(service.write(None, &Value::Null, "state", &"x".into()).is_err());
         });
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, fake) = faked();
+        let work = Profile { id: "u".into(), name: "Work".into(), kind: "vpn", active: false };
+        fake.set(Snapshot { connections: vec![work], ..snapshot() });
+        assert_typedefs_match(service.backed.published());
     }
 }
