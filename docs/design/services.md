@@ -58,7 +58,9 @@ An async call holds its feed while it runs. A method whose capability is missing
   an unread service never touches D-Bus or the disk.
 - **Subscribers are computations**, counted by the JS wrapper per feed. A widget subscribes while
   built, not while visible: `visible: false` and `collapse` keep subscriptions; `w.show`, a closed
-  dropdown and an unplugged output drop them.
+  dropdown and an unplugged output drop them. The wrapper asks the host to start a feed in a
+  microtask after the read, never during it: a service may publish as it starts (backlights are
+  read then), and a reader can't take that write.
 - **Linger** 10 s by default (`services: { network: { linger: 30 } }`; `0` stops at once). A
   runtime shut down on reload releases its feeds, which linger, so the next one doesn't reconnect.
 - **Stopped is not empty:** last values stay until a fresh snapshot replaces them.

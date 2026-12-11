@@ -23,6 +23,18 @@ const { brightness_list } = await import('lunebar:/lunebar/builtins/brightness.j
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 host.service_configure('brightness', { linger: 0 });
 
+// First, while the feed is stopped: real backlights are read as the feed starts, and the render
+// that starts it must not be where that snapshot is written.
+test('a feed that publishes as it starts reaches the widget that started it', async () => {
+    assert_eq(host.brightness_following().levels, false);
+    host.fake_brightness_on_follow({ displays: [{ ...DISPLAYS[0], level: 55 }] });
+    const widget = on_bar(w.brightness({ name: 'started' }));
+    await settle();
+    assert_eq(texts(widget()), ['55%']);
+    host.fake_brightness({ displays: DISPLAYS });
+    await settle();
+});
+
 test("the bar's own display, its kind as a class; primary takes the first", async () => {
     await settle();
     // The test bars are on DP-1, the monitor's output.

@@ -51,6 +51,7 @@ test('mic: false never runs the streams feed; the open mixer does, until it clos
     await settle();
     assert_eq(host.audio_following(), { devices: true, streams: false });
     const open = opened(() => mixer());
+    await settle();
     assert_eq(host.audio_following().streams, true);
     open.dispose();
     await settle();

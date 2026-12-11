@@ -64,6 +64,7 @@ test('reading a field leases its feed until nothing reads it', async () => {
             ),
     );
     const also = reading(() => audio.recordings.get());
+    await settle();
     assert_eq(host.audio_following().streams, true);
     stop();
     await settle();
