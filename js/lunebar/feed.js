@@ -2,6 +2,9 @@
 // effect reads one of its fields, the runtime holds a lease on it, so the service runs the work;
 // a read outside any computation runs it for one linger period. The readers are counted as a
 // source's are, with source.js's `Readers`.
+//
+// The host is asked after the reader that read, in a microtask: a service may publish as its feed
+// starts (backlights are read then), and that update can't be written inside the reader.
 import { host } from './host.js';
 import { Cell } from './signal.js';
 import { Readers } from './source.js';
@@ -9,6 +12,9 @@ import { Readers } from './source.js';
 export class Feed {
     /** The lease's handle while held; 0 when not. */
     lease = 0;
+    /** Whether the readers want the lease: they may count out again before it's taken. */
+    wanted = false;
+    touch_queued = false;
     readers = new Readers(
         () => this.acquire(),
         () => this.release(),
@@ -29,15 +35,26 @@ export class Feed {
     }
 
     touch() {
-        host.service_touch(this.service, this.name);
+        if (this.touch_queued) return;
+        this.touch_queued = true;
+        queueMicrotask(() => {
+            this.touch_queued = false;
+            host.service_touch(this.service, this.name);
+        });
     }
 
     acquire() {
-        this.lease = host.service_acquire(this.service, this.name);
+        this.wanted = true;
+        queueMicrotask(() => {
+            if (this.wanted && this.lease === 0) {
+                this.lease = host.service_acquire(this.service, this.name);
+            }
+        });
     }
 
     release() {
-        host.free(this.lease);
+        this.wanted = false;
+        if (this.lease !== 0) host.free(this.lease);
         this.lease = 0;
     }
 }

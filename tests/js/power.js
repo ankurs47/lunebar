@@ -36,6 +36,7 @@ test('the battery feed runs while read', async () => {
     const stop = reading(() => {
         state = svc.battery.state.get();
     });
+    await settle();
     assert_eq([host.battery_following(), state], [true, 'discharging']);
     host.fake_battery({
         on_battery: false,

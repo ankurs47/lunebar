@@ -15,6 +15,7 @@ export default {
                 w.power_profile(),
                 w.volume(),
                 w.network(),
+                w.brightness(),
                 w.peripherals(),
                 w.battery(),
             ],

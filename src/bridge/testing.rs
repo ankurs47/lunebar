@@ -195,6 +195,11 @@ fn register_brightness_fake(host: &Host, weak: &Weak<Bridge>) {
         let pair = |(id, level): (String, u32)| Value::Array(vec![id.into(), level.into()]);
         Ok(Value::Array(requests.take_requests().into_iter().map(pair).collect()))
     });
+    let on_follow = brightness.clone();
+    host.add("fake_brightness_on_follow", move |args| {
+        on_follow.set_on_follow(brightness_snapshot(args.get(0)));
+        Ok(Value::Null)
+    });
     host.add("brightness_following", move |_| {
         let f = brightness.following();
         Ok(Value::object([("levels", f.levels.into()), ("live", f.live.into())]))

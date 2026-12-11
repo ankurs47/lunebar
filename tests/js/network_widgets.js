@@ -47,6 +47,7 @@ test('the bar runs the state feed; the open dropdown adds networks and rates', a
     await settle();
     assert_eq(host.network_following(), { state: true, networks: false, rates: false });
     const open = opened(() => dropdowns.network());
+    await settle();
     assert_eq(host.network_following(), { state: true, networks: true, rates: true });
     open.dispose();
     await settle();

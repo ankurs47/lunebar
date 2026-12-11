@@ -210,6 +210,8 @@ export interface Functions {
     fake_location(snapshot: unknown): void;
     location_following(): boolean;
     fake_brightness(snapshot: unknown): void;
+    /** The snapshot the next follow sets, as the backlights are read as the feed starts. */
+    fake_brightness_on_follow(snapshot: unknown): void;
     brightness_requests(): [string, number][];
     brightness_following(): { levels: boolean; live: boolean };
     fake_power(snapshot: unknown): void;

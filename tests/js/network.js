@@ -48,8 +48,10 @@ test('each feed runs while its fields are read', async () => {
     assert_eq(host.network_following(), { state: false, networks: false, rates: false });
     const state = reading(() => n.state.get());
     const networks = reading(() => n.networks.get());
+    await settle();
     assert_eq(host.network_following(), { state: true, networks: true, rates: false });
     const rates = reading(() => n.rx_rate.get());
+    await settle();
     assert_eq(host.network_following().rates, true);
     for (const stop of [state, networks, rates]) stop();
     await settle();

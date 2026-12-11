@@ -29,6 +29,7 @@ test('the levels feed runs while read', async () => {
     const stop = reading(() => {
         level = svc.brightness.level.get();
     });
+    await settle();
     assert_eq([host.brightness_following().levels, level], [true, 40]);
     stop();
     await settle();
@@ -45,6 +46,33 @@ test('a live hold follows fast until its owner goes', async () => {
     // @ts-expect-error: an intent the service doesn't have, as config code might pass.
     const { message } = thrown(() => svc.brightness.hold('fast'));
     assert_eq(message, "svc.brightness.hold: one of 'live'");
+});
+
+// Real backlights are read as the feed starts, so the first snapshot comes during the host call
+// that starts it: it must not land inside the reader that called. Before any peek or write, which
+// touch the feed for seconds: this needs it stopped.
+test('a feed that publishes as it starts reaches its tracked reader', async () => {
+    assert_eq(host.brightness_following().levels, false);
+    host.fake_brightness_on_follow({ displays: [{ ...DISPLAYS[0], level: 55 }] });
+    /** @type {unknown} */
+    let level = null;
+    const stop = reading(() => {
+        level = svc.brightness.level.get();
+    });
+    await settle();
+    assert_eq(level, 55);
+    stop();
+    host.fake_brightness({ displays: DISPLAYS });
+    await settle();
+});
+
+test('a reader gone before the lease is taken leaves no lease', async () => {
+    const before = host.handle_counts();
+    const stop = reading(() => svc.brightness.level.get());
+    stop();
+    await settle();
+    assert_eq(host.handle_counts(), before);
+    assert_eq(host.brightness_following().levels, false);
 });
 
 test('the first display is the level; every display is listed', () => {
