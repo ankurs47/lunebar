@@ -37,6 +37,7 @@ fn caps_from(globals: &Globals) -> Caps {
             globals.has("ext_image_copy_capture_manager_v1")
                 && globals.has("ext_foreign_toplevel_image_capture_source_manager_v1"),
         ),
+        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
     ];
     pairs.into_iter().filter(|(_, has)| *has).fold(Caps::default(), |caps, (c, _)| caps.with(c))
 }

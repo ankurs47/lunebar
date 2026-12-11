@@ -20,10 +20,11 @@ pub enum Cap {
     Blur,
     PopupKeys,
     WindowCapture,
+    StayAwake,
 }
 
 impl Cap {
-    pub const ALL: [Cap; 15] = [
+    pub const ALL: [Cap; 16] = [
         Cap::Workspaces,
         Cap::Windows,
         Cap::WindowWorkspaces,
@@ -39,6 +40,7 @@ impl Cap {
         Cap::Blur,
         Cap::PopupKeys,
         Cap::WindowCapture,
+        Cap::StayAwake,
     ];
 
     /// The name `bar.caps` uses.
@@ -59,6 +61,7 @@ impl Cap {
             Cap::Blur => "blur",
             Cap::PopupKeys => "popup_keys",
             Cap::WindowCapture => "window_capture",
+            Cap::StayAwake => "stay_awake",
         }
     }
 

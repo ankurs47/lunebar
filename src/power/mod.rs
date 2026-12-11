@@ -1,9 +1,10 @@
 // Power (services.md, `svc.power`): whether logind runs, what it allows and its session and system
-// actions, and the CPU power profile from power-profiles-daemon, read and set through a backend;
-// and resumes from suspend, for polls.
-// D-Bus is the real one; the fake is for `lunebar --test`.
+// actions, the CPU power profile from power-profiles-daemon, and keeping the session awake, read
+// and set through a backend; and resumes from suspend, for polls.
+// D-Bus and Wayland are the real one; the fake is for `lunebar --test`.
 mod daemons;
 pub mod fake;
+mod inhibitor;
 mod logind;
 mod profiles;
 mod resumes;
@@ -29,6 +30,8 @@ pub struct Snapshot {
     /// Why performance is held back, if it is.
     pub degraded: Option<String>,
     pub can: Can,
+    /// The session is kept from idling (an idle inhibitor is held, or about to be).
+    pub stay_awake: bool,
 }
 
 /// The system actions logind lets the user take, asked when the feed starts.
@@ -58,6 +61,9 @@ pub type Outcome = LocalBoxFuture<'static, Result<(), String>>;
 pub trait Backend: Source<Snapshot = Snapshot, Follow = bool> {
     /// Asks for `profile`; `done(ok)` once the daemon answered, or the request was given up.
     fn set_profile(&self, profile: &str, done: Box<dyn FnOnce(bool)>);
+
+    /// Holds or releases the idle inhibitor, whether followed or not.
+    fn stay_awake(&self, on: bool);
 
     fn act(&self, action: Action) -> Outcome;
 }

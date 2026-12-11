@@ -166,6 +166,8 @@ import { wrap } from './service.js';
  * @property {Signal<string | null>} degraded why performance is held back, or `null`
  * @property {Signal<{ suspend: boolean, hibernate: boolean, reboot: boolean,
  *   power_off: boolean }>} can what logind allows
+ * @property {Writable<boolean>} stay_awake the session is kept from idling (needs
+ *   `bar.caps.stay_awake`)
  * @property {() => Promise<void>} lock locks the session (its locker answers logind)
  * @property {() => Promise<void>} suspend
  * @property {() => Promise<void>} hibernate

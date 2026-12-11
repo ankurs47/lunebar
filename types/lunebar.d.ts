@@ -691,6 +691,10 @@ type Caps = {
      * per-window capture is possible
      */
     window_capture: boolean;
+    /**
+     * `svc.power.stay_awake` can keep the session from idling
+     */
+    stay_awake: boolean;
 };
 /** The running backend's capabilities. */
 declare const caps: Readonly<Caps>;
@@ -1690,6 +1694,11 @@ type PowerService = {
         reboot: boolean;
         power_off: boolean;
     }>;
+    /**
+     * the session is kept from idling (needs
+     * `bar.caps.stay_awake`)
+     */
+    stay_awake: Writable<boolean>;
     /**
      * locks the session (its locker answers logind)
      */

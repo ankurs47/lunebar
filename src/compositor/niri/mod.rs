@@ -23,8 +23,8 @@ use crate::host::streams::{Ended, Stream};
 use crate::wayland::{Globals, Registry};
 use state::State;
 
-/// What Niri offers over IPC, plus blur if the compositor has the global. Niri's IPC reports no
-/// fullscreen state, and it has no per-window capture.
+/// What Niri offers over IPC, plus blur and idle inhibit if the compositor has their globals.
+/// Niri's IPC reports no fullscreen state, and it has no per-window capture.
 fn caps_from(globals: &Globals) -> Caps {
     let ipc = Caps::of(&[
         Cap::Workspaces,
@@ -38,7 +38,11 @@ fn caps_from(globals: &Globals) -> Caps {
         Cap::PowerOffMonitors,
         Cap::Quit,
     ]);
-    if globals.has("ext_background_effect_manager_v1") { ipc.with(Cap::Blur) } else { ipc }
+    let pairs = [
+        (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
+        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
+    ];
+    pairs.into_iter().filter(|(_, has)| *has).fold(ipc, |caps, (c, _)| caps.with(c))
 }
 
 // How long a command waits for Niri's answer.
