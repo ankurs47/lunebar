@@ -9,6 +9,7 @@ mod generic;
 mod hyprland;
 pub mod items;
 mod niri;
+mod sway;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -53,6 +54,7 @@ impl Compositor {
                 var("HYPRLAND_INSTANCE_SIGNATURE"),
             )),
             "niri" => Rc::new(niri::Niri::new(var("NIRI_SOCKET"))),
+            "sway" => Rc::new(sway::Sway::new(var("SWAYSOCK"))),
             "generic" => Rc::new(generic::Generic::default()),
             _ => {
                 log::info!(target: "compositor", "no {name} backend yet; using generic");
@@ -304,6 +306,7 @@ mod tests {
 
     #[test]
     fn unwritten_backends_are_generic() {
-        assert_eq!(Compositor::new("sway", |_| None).name(), "generic");
+        assert_eq!(Compositor::new("sway", |_| None).name(), "sway");
+        assert_eq!(Compositor::new("river", |_| None).name(), "generic");
     }
 }

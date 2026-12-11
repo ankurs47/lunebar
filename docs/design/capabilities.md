@@ -51,8 +51,19 @@ Config code sees them as `bar.caps`.
 - **Niri:** needs 25.05 or later (older times out and falls back to generic). One event-stream
   connection; each command opens its own. A window's `output` is its workspace's; `move_to` doesn't
   follow the window.
+- **Sway:** its own i3 IPC client over GIO on `$SWAYSOCK` (sway-ipc(7)), no IPC crate. One
+  connection subscribes to `workspace`, `window`, `mode`, `input` and `output` events; mode and
+  title changes apply in place, anything else fetches a new snapshot (`GET_WORKSPACES`,
+  `GET_TREE`, `GET_INPUTS`, `GET_BINDING_STATE`) the way Hyprland's does. Each request and command
+  opens its own connection. Ids are Sway's con ids; windows are tree nodes with a `pid`, the
+  scratchpad's left out, Xwayland ones known by their class. Keyboard layouts are the first
+  keyboard's, by Sway's names (`English (US)`); switching applies to every keyboard. Commands name
+  workspaces, and Sway keeps backslashes in a quoted name, so a name is quoted with the quote it
+  doesn't contain (one with both can't be focused). `move_to` doesn't follow the window. Checked on
+  1.12.
 - `popup_keys` is measured (on each compositor), not probed.
-- CI's generic backend on headless Sway covers `workspaces`, `windows`, `fullscreen`,
+- CI runs the Sway backend on headless Sway (workspaces and modes followed live), and the generic
+  backend there through `LUNEBAR_BACKEND=generic`: `workspaces`, `windows`, `fullscreen`,
   `power_off_monitors`, `window_capture`, and the missing paths for the rest.
 
 ## Fallbacks

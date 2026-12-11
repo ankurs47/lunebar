@@ -69,6 +69,16 @@ expect() {
     fail "$out: workspace y and reserved height are '$got', expected '$want' ($scenario)"
 }
 
+# Waits up to 10 s for the bar to log a line matching the pattern.
+logged() {
+    for _ in $(seq 50); do
+        grep -q "$1" "$log" && return 0
+        sleep 0.2
+    done
+    alive
+    fail "never logged '$1' ($scenario)"
+}
+
 alive() {
     kill -0 "$pid" 2>/dev/null && return 0
     local status=0

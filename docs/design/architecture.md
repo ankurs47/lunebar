@@ -309,8 +309,8 @@ On the Rust side a GLib id an object holds is a guard field, so dropping the obj
 | Leaks | ASan/LSan job; tests check freeing with weak refs and `handle_counts`; `tests/perf/churn.sh` (60 hotplugs and reloads, PSS growth under 2 MiB) |
 | Performance | `tests/perf/budget.sh`: startup, idle PSS and CPU against fixed budgets |
 
-CI runs only headless Sway with the generic backend; Hyprland and Niri backends are tested locally
-(neither runs well on a GPU-less runner, #7). Every seam (backends, proxies, clock, bar factory) has
+CI runs only headless Sway, with the Sway backend and the generic one; Hyprland and Niri backends
+are tested locally (neither runs well on a GPU-less runner, #7). Every seam (backends, proxies, clock, bar factory) has
 its fake in `src/testing/`, so logic behind a display is unit tested and only thin GTK code is
 left to the smoke tests.
 
