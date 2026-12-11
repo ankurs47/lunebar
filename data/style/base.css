@@ -1542,6 +1542,112 @@ tooltip {
   background: var(--danger);
 }
 
+/* bar.dropdowns.notifications (.notification_centre): the header over a card per notification,
+   an app's caption over its group. A card's main part is a flat button, lit on hover where it has
+   a default action; critical ones carry a red bar at their start, low ones are muted. A card's
+   close button stays quiet until hovered. */
+
+.notification_centre {
+  min-width: 360px;
+  border-spacing: 8px;
+}
+
+.notification_centre .list {
+  border-spacing: 6px;
+}
+
+.notification_centre .app {
+  font-size: 0.85em;
+  font-weight: bold;
+  color: var(--text-muted);
+  margin: 4px 4px 0;
+}
+
+.notification {
+  background: alpha(var(--text), 0.05);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid transparent;
+  padding: 2px;
+}
+
+.notification.critical {
+  border-left-color: var(--danger);
+}
+
+.notification.low .summary,
+.notification.low .body {
+  color: var(--text-muted);
+}
+
+.notification button.open {
+  background: none;
+  box-shadow: none;
+  padding: 6px;
+}
+
+.notification button.open > box {
+  border-spacing: 10px;
+}
+
+.notification button.open.has_default:hover {
+  background: alpha(var(--text), 0.06);
+}
+
+.notification .app_icon {
+  -gtk-icon-size: 24px;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.notification .summary {
+  font-weight: bold;
+}
+
+.notification .time,
+.notification .source {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.notification button.close {
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  margin: 4px;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+}
+
+.notification button.close:hover {
+  color: var(--danger);
+}
+
+.notification .actions {
+  border-spacing: 6px;
+  margin: 0 8px 8px 42px;
+}
+
+.notification .actions > button,
+.notification_centre button.clear {
+  background: alpha(var(--text), 0.1);
+  border: 1px solid alpha(var(--text), 0.12);
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
+}
+
+.notification .actions > button:disabled {
+  background: none;
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.notification .actions > button:not(:disabled):hover,
+.notification_centre button.clear:hover {
+  background: alpha(var(--accent), 0.25);
+  border-color: alpha(var(--accent), 0.5);
+}
+
 /* Primitives that GTK's theme draws in its own accent */
 
 scale trough,

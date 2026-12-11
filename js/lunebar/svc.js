@@ -232,11 +232,16 @@ import { wrap } from './service.js';
  *
  * @typedef {object} NotificationsService the notification daemon's state (a JS service)
  * @property {Signal} available a daemon Lunebar supports runs
- * @property {Signal} daemon `'swaync'`, or `null`
- * @property {Signal} count unread notifications
+ * @property {Signal} daemon `'swaync'`, `'mako'`, `'dunst'`, or `null`
+ * @property {Signal} count the notifications the daemon shows or holds back
  * @property {Writable} dnd do not disturb
- * @property {Signal} can `{ panel, dnd }`: what the daemon lets Lunebar do
- * @property {() => void} toggle_panel opens or closes the daemon's panel
+ * @property {Signal} can `{ panel, dnd, history, dismiss, actions }`: what the daemon lets
+ *   Lunebar do
+ * @property {Signal} history of `Entry[]`, newest first; empty without `can.history`
+ * @property {() => void} toggle_panel opens or closes the daemon's panel, or Lunebar's centre
+ * @property {(id: number) => void} dismiss removes one from the daemon (or hides it)
+ * @property {() => void} clear dismisses all
+ * @property {(id: number, key: string) => void} invoke runs a shown notification's action
  *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
  *   brightness: BrightnessService, location: LocationService, power: PowerService,

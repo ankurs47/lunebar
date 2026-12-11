@@ -138,7 +138,7 @@ function connect_handlers(widget, bp, mount, anchor) {
     const handler = (/** @type {string} */ key) => handler_of(bp, key, mount, self);
     /** @type {[number, () => void][]} */
     let clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [b, handler(key)]);
-    if (anchor) {
+    if (anchor && anchor.button !== null) {
         clicks = [
             ...clicks.filter(([b]) => b !== anchor.button),
             [anchor.button, () => anchor.toggle()],

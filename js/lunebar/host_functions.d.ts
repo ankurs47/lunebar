@@ -229,6 +229,12 @@ export interface Functions {
     dbus_own(owned: boolean): void;
     dbus_count(count: number): void;
     dbus_server(name: string): void;
+    /** On `dbus_service`'s bus and name; values are GVariant text with types. */
+    dbus_object(path: string, xml: string): void;
+    dbus_reply(path: string, method: string, text: string): void;
+    dbus_property(path: string, name: string, text: string, invalidate: boolean): void;
+    /** `Method (args)` or `set Name value`, each call so far. */
+    dbus_calls(path: string): string[];
 }
 
 /** The host functions that answer once: `name(...args, token, callback)`, through `request`. */
