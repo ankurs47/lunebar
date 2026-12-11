@@ -65,7 +65,8 @@ export function windows_by_workspace(compositor, known) {
  * One workspace's button.
  *
  * @param {Workspace} ws
- * @param {((ws: Workspace) => unknown) | undefined} format given the live workspace
+ * @param {((ws: Workspace) => string | number | null) | undefined} format given the live
+ *   workspace
  * @param {boolean} apps whether its windows' app icons follow the label
  * @param {ByWorkspace} windows by workspace id, or null
  */

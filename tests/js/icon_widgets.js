@@ -16,7 +16,7 @@ function mount(child) {
     return build(child, new Mount({ owner: new Owner(current_owner()) }));
 }
 
-/** @param {unknown} v */
+/** @param {any} v anything, so the tests can give a bad one */
 const shown = (v) => host.icon_shown(mount(w.icon(v)).id);
 
 const viewer_icon = `${host.temp_dir()}/viewer.svg`;

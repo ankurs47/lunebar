@@ -112,14 +112,13 @@ export function as_spec(v) {
 /**
  * The `dropdown` prop's check: content, `w.dropdown(...)` or `false`.
  *
- * @param {unknown} v
- * @returns {string | null}
+ * @type {import('../checks.js').Check<false | Blueprint | Content | DropdownSpec>}
  */
-export function check_dropdown(v) {
+export const check_dropdown = (v) => {
     if (v === false || typeof v === 'function' || v instanceof Blueprint) return null;
     if (v instanceof DropdownSpec) return null;
     return `${EXPECTED}, w.dropdown(...) or false`;
-}
+};
 
 /**
  * `align: 'auto'` for an anchor centred at `center` on a window `width` wide: `start` in its left

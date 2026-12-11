@@ -13,26 +13,80 @@ import { fixed, is_dynamic, value } from './props.js';
 import { call_site, error_at, report_at } from './site.js';
 
 /**
- * @typedef {import('../checks.js').Check} Check
+ * @typedef {import('../checks.js').Check<any>} Check
  * @typedef {import('./mount.js').Context} Context
  * @typedef {import('./blueprint.js').Child} Child
+ * @typedef {readonly (string | number)[]} Fixed
+ */
+
+/**
+ * `C`, `O` and `F` are its content checks, option checks and fixed names, for the type of the
+ * function `w.define` makes.
  *
+ * @template {readonly Check[]} [C=readonly Check[]]
+ * @template {Record<string, Check>} [O=Record<string, Check>]
+ * @template {Fixed} [F=Fixed]
  * @typedef {object} Spec
- * @property {Check[]} [content] the checks of the arguments before the options, in order
- * @property {Record<string, Check>} options the widget's own options
- * @property {(string | number)[]} [fixed] the options, by name, and content, by index, read as
- *   they are rather than as a signal or function: a callback, a child, a writable signal
+ * @property {C} [content] the checks of the arguments before the options, in order
+ * @property {O & Record<string, Check>} options the widget's own options (the record types an
+ *   inline check's argument)
+ * @property {F} [fixed] the options, by name, and content, by index, read as they are rather than
+ *   as a signal or function: a callback, a child, a writable signal
  * @property {(content: any[], options: Record<string, any>) => unknown} [setup] called once per
  *   call, under the caller's owner, after the checks: what every mount of it shares (a poll)
  * @property {(content: any[], options: Record<string, any>, context: Context, shared: any)
  *   => Child | null} render called once per mount, under its owner, with what `setup` returned;
  *   returns the widget's one root, or null to build nothing (a capability it needs is missing)
+ */
+
+/**
+ * A spec of Lunebar's own widgets, whose `render` also gets the mount: `w.actions` closes its
+ * dropdown.
  *
- * @typedef {Omit<Spec, 'render'> & { render: (content: any[], options: Record<string, any>,
- *   context: Context, shared: any, mount: import('./mount.js').Mount) => Child | null }} OwnSpec
- *   a spec of Lunebar's own widgets, whose `render` also gets the mount: `w.actions` closes its
- *   dropdown
+ * @template {readonly Check[]} [C=readonly Check[]]
+ * @template {Record<string, Check>} [O=Record<string, Check>]
+ * @template {Fixed} [F=Fixed]
+ * @typedef {Omit<Spec<C, O, F>, 'render'> & { render: (content: any[],
+ *   options: Record<string, any>, context: Context, shared: any,
+ *   mount: import('./mount.js').Mount) => Child | null }} OwnSpec
+ */
+
+/**
+ * What an argument takes: what its check passes, and unless it's fixed, a signal of that or a
+ * function returning it.
  *
+ * @template C
+ * @template {boolean} Kept
+ * @typedef {C extends import('../checks.js').Check<infer T>
+ *   ? (Kept extends true ? T : T | import('../signal.js').Signal<T> | (() => T)) : never} Takes
+ */
+
+/**
+ * @template {readonly Check[]} C
+ * @template {Fixed} F
+ * @typedef {{ [K in keyof C]?: Takes<C[K], K extends `${Extract<F[number], number>}` ? true
+ *   : false> }} DefinedContent
+ */
+
+/**
+ * @template {Record<string, Check>} O
+ * @template {Fixed} F
+ * @typedef {{ [K in keyof O]?: Takes<O[K], K extends F[number] ? true : false> }
+ *   & Omit<import('./blueprint.js').Options<typeof COMMON_PROPS, []>, keyof O>} DefinedOptions
+ *   its own options, then the common ones it doesn't replace
+ */
+
+/**
+ * `w.<type>(content..., options)` as `w.define` makes it.
+ *
+ * @template {readonly Check[]} C
+ * @template {Record<string, Check>} O
+ * @template {Fixed} F
+ * @typedef {(...args: [...DefinedContent<C, F>, DefinedOptions<O, F>?]) => Blueprint}
+ *   DefinedWidget
+ */
+
+/**
  * @typedef {object} Internal what only Lunebar's own widgets give
  * @property {(content: unknown[], options: Record<string, unknown>) => string | null} [check]
  *   what the content and options together must be, else what's wrong; thrown at the call
@@ -64,12 +118,16 @@ const SPEC = {
 };
 
 /**
- * The `w.<type>(content..., options)` function for a widget made by `render`.
+ * The `w.<type>(content..., options)` function for a widget made by `render`, typed from its
+ * checks.
  *
+ * @template {readonly Check[]} [const C=[]]
+ * @template {Record<string, Check>} [O=Record<string, Check>]
+ * @template {Fixed} [const F=[]]
  * @param {string} type `'fact'`, as in `w.fact`: its class and default `name`
- * @param {OwnSpec} spec
+ * @param {OwnSpec<C, O, F>} spec
  * @param {Internal} [internal]
- * @returns {(...args: unknown[]) => Blueprint}
+ * @returns {DefinedWidget<C, O, F>}
  */
 export function define_widget(type, spec, { check } = {}) {
     const { content = [], options, fixed: kept = [], setup, render } = checked(type, spec);
@@ -90,7 +148,7 @@ export function define_widget(type, spec, { check } = {}) {
             if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };
-    return (...args) => {
+    return (/** @type {unknown[]} */ ...args) => {
         const bp = blueprint(primitive, content_checks, args, check);
         if (setup) shared_of.set(bp, setup(contents.get(bp) ?? [], pick(bp.props, own)));
         return bp;
@@ -122,7 +180,7 @@ function checked(type, spec) {
  * The options as props: reactive unless fixed.
  *
  * @param {Record<string, Check>} options
- * @param {(string | number)[]} kept
+ * @param {Fixed} kept
  * @returns {Record<string, import('./props.js').Prop>}
  */
 function props_of(options, kept) {

@@ -1,7 +1,7 @@
 // A config as a user writes one, type-checked against the generated types/lunebar.d.ts alone
 // (tools/types/jsconfig.json, the settings `lunebar init` writes). Each @ts-expect-error is a
 // mistake the types must catch: tsc fails if it doesn't.
-import { derive, http, icon, poll, secret, state, svc, w } from 'lunebar';
+import { check, derive, http, icon, poll, secret, state, svc, w } from 'lunebar';
 
 const notifs = poll(
     '2m',
@@ -44,6 +44,34 @@ volume.compute;
 github.primitive;
 // @ts-expect-error: an icon reference's parts
 icon.github.kind;
+// Widget arguments are typed from the checks that check them at the call.
+w.label('cpu', { max_chars: 10, wrap: muted, xalign: () => 0.5 });
+w.row([w.label('a'), null, false && w.label('b'), ['nested']], { spacing: 4, dropdown: false });
+w.battery({ warning: 20, status: notifs });
+// @ts-expect-error: a misspelt option
+w.label('x', { max_char: 3 });
+// @ts-expect-error: spacing is a number
+w.row([], { spacing: '4px' });
+// @ts-expect-error: a built-in's own option, of the wrong type
+w.battery({ warning: 'low' });
+// @ts-expect-error: a status is a poll, a source or an action
+w.label('x', { status: 3 });
+// @ts-expect-error: too many arguments
+w.label('x', {}, {});
+
+// A widget of the config's own is typed from its checks, `check`'s or its own.
+/** @type {import('lunebar').Check<number>} */
+const percent = (v) => (typeof v === 'number' && v >= 0 && v <= 100 ? null : 'a percent');
+const gauge = w.define('gauge', {
+    content: [percent],
+    options: { label: check.optional(check.string) },
+    render: ([value], { label }) => w.label(`${label ?? ''} ${value}%`),
+});
+gauge(50, { label: 'CPU', class: 'cpu' });
+// @ts-expect-error: the content is a percent
+gauge('half');
+// @ts-expect-error: label is a string
+gauge(50, { label: 3 });
 // @ts-expect-error: a blueprint is opaque, not any object
 /** @type {ReturnType<typeof w.row>} */ const _not_a_blueprint = {};
 

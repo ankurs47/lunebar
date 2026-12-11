@@ -118,9 +118,10 @@ export function time(when, format, opts = {}) {
 }
 
 /**
- * An IANA time zone GLib knows.
+ * An IANA time zone GLib knows: a check.
  *
- * @type {import('./checks.js').Check}
+ * @param {unknown} v
+ * @returns {string | null}
  */
 export function time_zone(v) {
     const expected = "an IANA time zone, such as 'Europe/Berlin'";
@@ -135,7 +136,12 @@ export function time_zone(v) {
 
 const TIME_OPTIONS = { timezone: time_zone };
 
-/** @type {import('./checks.js').Check} */
+/**
+ * A check.
+ *
+ * @param {unknown} v
+ * @returns {string | null}
+ */
 function instant(v) {
     if (typeof v === 'number' && Number.isFinite(v)) return null;
     if (typeof v === 'string' && !Number.isNaN(local_midnight(v))) return null;

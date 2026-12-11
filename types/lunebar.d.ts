@@ -90,6 +90,17 @@ declare class Derive<T = any> extends Signal$2<T> {
     get(): T;
 }
 
+type Check$4<T = unknown> = ((value: unknown) => string | null) & {
+    readonly passes?: T;
+};
+type ClassNames = string | Record<string, unknown> | null | undefined;
+/**
+ * @template {string} C
+ * @param {...C} choices
+ * @returns {Check<C>}
+ */
+declare function one_of<C extends string>(...choices: C[]): Check$4<C>;
+
 type Output = {
     connector: string;
     make: string;
@@ -109,12 +120,16 @@ type Context$1 = {
     bar: string;
 };
 
-type Check$2 = (value: unknown) => string | null;
-/**
- * @param {...string} choices
- * @returns {Check}
- */
-declare function one_of(...choices: string[]): Check$2;
+type Check$3<T = unknown> = Check$4<T>;
+type Prop$1<T = unknown, R extends boolean = boolean> = {
+    check: Check$3<T>;
+    /**
+     * whether a signal or function is read for the value; otherwise a function
+     * is the value itself (a handler)
+     */
+    reactive: R;
+};
+type Given<P> = P extends Prop$1<infer T, true> ? T | Signal$2<T> | (() => T) : P extends Prop$1<infer T, false> ? T : never;
 
 declare const CODEPOINTS: Readonly<{
     alert: 983080;
@@ -298,15 +313,23 @@ type Icons = {
 /** `bar.icon`: `bar.icon.cpu`, `bar.icon.battery(54)`, `bar.icon.app('firefox')`, ... */
 declare const icon: Icons;
 
+type AnyProp = Prop$1<any, boolean>;
 type Child$1 = Blueprint | string | number | Signal$2 | IconRef | ((ctx: Context$1) => unknown);
+type Children = Child$1 | null | undefined | boolean | readonly Children[];
 /**
- * How a primitive is made and built.
+ * @typedef {import('./props.js').Prop<any, boolean>} AnyProp
+ */
+/**
+ * How a primitive is made and built. `C` and `P` are its content and props, for the type of the
+ * function `define` makes.
  *
+ * @template {readonly string[]} [C=readonly string[]]
+ * @template {Record<string, AnyProp>} [P=Record<string, AnyProp>]
  * @typedef {object} Primitive
  * @property {string} type `'label'`, as in `w.label`
- * @property {Record<string, import('./props.js').Prop>} props its options, common ones included
- * @property {string[]} content what the arguments before the options set, in order; `children`
- *   is the children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
+ * @property {P} props its options, common ones included
+ * @property {C} content what the arguments before the options set, in order; `children` is the
+ *   children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
  * @property {(bp: Blueprint, mount: import('./mount.js').Mount,
  *   range?: import('./range.js').Range) => any} build makes its GTK widget, or for a structure
  *   primitive (`w.each`) fills `range`
@@ -322,9 +345,22 @@ type Child$1 = Blueprint | string | number | Signal$2 | IconRef | ((ctx: Context
  * @typedef {Blueprint | string | number | Signal | IconRef
  *   | ((ctx: import('./mount.js').Context) => unknown)} Child
  */
+/**
+ * Children as a widget takes them: a child, or a list of children and lists, where `null`,
+ * `undefined` and booleans are dropped (`cond && w.label(...)`).
+ *
+ * @typedef {Child | null | undefined | boolean | readonly Children[]} Children
+ */
 declare class Blueprint {
     #private;
 }
+type Content$1<C extends readonly string[], P extends Record<string, AnyProp>> = {
+    [K in keyof C]?: C[K] extends 'children' ? Children : C[K] extends keyof P ? Given<P[C[K]]> : unknown;
+};
+type Options$1<P extends Record<string, AnyProp>, C extends readonly string[]> = {
+    [K in Exclude<keyof P, C[number]>]?: Given<P[K]>;
+};
+type WidgetFunction<C extends readonly string[], P extends Record<string, AnyProp>> = (...args: [...Content$1<C, P>, Options$1<P, C>?]) => Blueprint;
 
 type BarConfig$1 = {
     /**
@@ -483,7 +519,7 @@ declare class AsyncDerive<T = any> extends Source<T> {
     refresh: () => void;
 }
 
-type Action<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
+type Action$1<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
     running: State$1<boolean>;
     error: State$1<any>;
 };
@@ -502,7 +538,7 @@ type Action<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) &
  * @param {(...args: A) => Generator<unknown, T, any> | Promise<T> | T} fn
  * @returns {Action<A, T>}
  */
-declare function action<A extends unknown[], T>(fn: (...args: A) => Generator<unknown, T, any> | Promise<T> | T): Action<A, T>;
+declare function action<A extends unknown[], T>(fn: (...args: A) => Generator<unknown, T, any> | Promise<T> | T): Action$1<A, T>;
 
 type App = {
     /**
@@ -654,39 +690,45 @@ type Caps = {
 /** The running backend's capabilities. */
 declare const caps: Readonly<Caps>;
 
-type Check$1 = Check$2;
-/** @typedef {import('./checks.js').Check} Check */
+type Check$2<T = unknown> = Check$4<T>;
+/**
+ * @template [T=unknown]
+ * @typedef {import('./checks.js').Check<T>} Check
+ */
 /**
  * A list whose every item passes `item`.
  *
- * @param {Check} item
- * @returns {Check}
+ * @template T
+ * @param {Check<T>} item
+ * @returns {Check<T[]>}
  */
-declare function list_of(item: Check$1): Check$1;
+declare function list_of<T>(item: Check$2<T>): Check$2<T[]>;
 /**
  * A plain object whose every value passes `item`.
  *
- * @param {Check} item
- * @returns {Check}
+ * @template T
+ * @param {Check<T>} item
+ * @returns {Check<Record<string, T>>}
  */
-declare function record_of(item: Check$1): Check$1;
+declare function record_of<T>(item: Check$2<T>): Check$2<Record<string, T>>;
 /**
  * `null`, `undefined` or what passes `check`.
  *
- * @param {Check} check
- * @returns {Check}
+ * @template T
+ * @param {Check<T>} check
+ * @returns {Check<T | null | undefined>}
  */
-declare function optional(check: Check$1): Check$1;
+declare function optional<T>(check: Check$2<T>): Check$2<T | null | undefined>;
 /** The check vocabulary. */
 declare const check: Readonly<{
-    any: Check$2;
-    number: Check$2;
-    boolean: Check$2;
-    string: Check$2;
-    callback: Check$2;
-    command: Check$2;
-    icon: Check$2;
-    signal: Check$2;
+    any: Check$4<unknown>;
+    number: Check$4<number>;
+    boolean: Check$4<boolean>;
+    string: Check$4<string>;
+    callback: Check$4<(...args: any[]) => unknown>;
+    command: Check$4<string[]>;
+    icon: Check$3<string | IconRef | null>;
+    signal: Check$4<Signal$2<any>>;
     one_of: typeof one_of;
     list_of: typeof list_of;
     record_of: typeof record_of;
@@ -934,11 +976,12 @@ declare function time(when: number | string | null, format: string, opts?: {
     timezone?: string;
 }): string;
 /**
- * An IANA time zone GLib knows.
+ * An IANA time zone GLib knows: a check.
  *
- * @type {import('./checks.js').Check}
+ * @param {unknown} v
+ * @returns {string | null}
  */
-declare function time_zone(v: unknown): string | null;
+declare function time_zone$1(v: unknown): string | null;
 
 declare const format_d_ago: typeof ago;
 declare const format_d_bytes: typeof bytes;
@@ -947,7 +990,6 @@ declare const format_d_duration: typeof duration;
 declare const format_d_percent: typeof percent;
 declare const format_d_rate: typeof rate;
 declare const format_d_time: typeof time;
-declare const format_d_time_zone: typeof time_zone;
 declare namespace format_d {
   export {
     format_d_ago as ago,
@@ -957,7 +999,7 @@ declare namespace format_d {
     format_d_percent as percent,
     format_d_rate as rate,
     format_d_time as time,
-    format_d_time_zone as time_zone,
+    time_zone$1 as time_zone,
   };
 }
 
@@ -1946,149 +1988,12 @@ declare namespace watch_d {
  */
 declare function fields(item: unknown): Record<string, any>;
 
-/**
- * @typedef {import('../svc.js').BatteryService} BatteryService
- *
- * @typedef {object} Charge the battery's current values, as `format` gets them
- * @property {number | null} percent
- * @property {string | null} state
- * @property {boolean} on_battery
- * @property {number | null} time_to_empty
- * @property {number | null} time_to_full
- * @property {number | null} rate
- */
-/** `w.battery({ warning, critical, percent, format, source })`. */
-declare const battery: (...args: unknown[]) => Blueprint;
-
-/** `w.brightness({ display, scroll_step, percent, source })`. */
-declare const brightness: (...args: unknown[]) => Blueprint;
-
-/** `w.clock({ format, tooltip_format, timezone, calendar })`. */
-declare const clock: (...args: unknown[]) => Blueprint;
-
-/** @typedef {import('../svc.js').Window} Window */
-/** `w.focused_window({ max_chars, icon, format, output, source })`. */
-declare const focused_window: (...args: unknown[]) => Blueprint;
-
-/** `w.network({ label, max_chars, format, editor, source })`. */
-declare const network: (...args: unknown[]) => Blueprint;
-
-/**
- * @typedef {import('../svc.js').NotificationsService} NotificationsService
- * @typedef {{ dropdown: { open: () => void } | null }} Self
- */
-/** `w.notifications({ badge, source })`. */
-declare const notifications: (...args: unknown[]) => Blueprint;
-
-/**
- * @typedef {import('../svc.js').BatteryService} BatteryService
- * @typedef {import('../svc.js').Battery} Battery
- */
-/** `w.peripherals({ warning, critical, source })`. */
-declare const peripherals: (...args: unknown[]) => Blueprint;
-
-/** `w.power_menu({ commands, source })`. */
-declare const power_menu: (...args: unknown[]) => Blueprint;
-
-/** `w.power_profile({ label, names, source })`. */
-declare const power_profile: (...args: unknown[]) => Blueprint;
-
-/**
- * @typedef {import('../svc.js').Window} Window
- * @typedef {import('../svc.js').Workspace} Workspace
- * @typedef {{ id: string, app_id: string, windows: Window[] }} App an icon's windows
- * @typedef {'all' | 'output' | 'workspace'} Filter
- */
-/** `w.taskbar({ group, filter, source })`. */
-declare const taskbar: (...args: unknown[]) => Blueprint;
-
-/** `w.tray({ hidden, passive, source })`. */
-declare const tray: (...args: unknown[]) => Blueprint;
-
-/** @typedef {import('../svc.js').Window} Window */
-/** `w.urgent({ source })`. */
-declare const urgent: (...args: unknown[]) => Blueprint;
-
-/** `w.volume({ scroll_step, mic, percent, streams, inputs, source })`. */
-declare const volume: (...args: unknown[]) => Blueprint;
-
-/**
- * `w.weather({ location, units, refresh, api })`. Its forecast is made once per call, so every
- * bar shares one.
- */
-declare const weather: (...args: unknown[]) => Blueprint;
-
-/**
- * @typedef {import('../svc.js').Workspace} Workspace
- * @typedef {import('../svc.js').Window} Window
- * @typedef {import('../signal.js').Signal<Map<string, Window[]> | null>} ByWorkspace
- */
-/** `w.workspaces({ output, format, apps, scroll, source })`. */
-declare const workspaces: (...args: unknown[]) => Blueprint;
-
-declare const ___builtins_all_js_battery: typeof battery;
-declare const ___builtins_all_js_brightness: typeof brightness;
-declare const ___builtins_all_js_clock: typeof clock;
-declare const ___builtins_all_js_focused_window: typeof focused_window;
-declare const ___builtins_all_js_network: typeof network;
-declare const ___builtins_all_js_notifications: typeof notifications;
-declare const ___builtins_all_js_peripherals: typeof peripherals;
-declare const ___builtins_all_js_power_menu: typeof power_menu;
-declare const ___builtins_all_js_power_profile: typeof power_profile;
-declare const ___builtins_all_js_taskbar: typeof taskbar;
-declare const ___builtins_all_js_tray: typeof tray;
-declare const ___builtins_all_js_urgent: typeof urgent;
-declare const ___builtins_all_js_volume: typeof volume;
-declare const ___builtins_all_js_weather: typeof weather;
-declare const ___builtins_all_js_workspaces: typeof workspaces;
-declare namespace ___builtins_all_js {
-  export {
-    ___builtins_all_js_battery as battery,
-    ___builtins_all_js_brightness as brightness,
-    ___builtins_all_js_clock as clock,
-    ___builtins_all_js_focused_window as focused_window,
-    ___builtins_all_js_network as network,
-    ___builtins_all_js_notifications as notifications,
-    ___builtins_all_js_peripherals as peripherals,
-    ___builtins_all_js_power_menu as power_menu,
-    ___builtins_all_js_power_profile as power_profile,
-    ___builtins_all_js_taskbar as taskbar,
-    ___builtins_all_js_tray as tray,
-    ___builtins_all_js_urgent as urgent,
-    ___builtins_all_js_volume as volume,
-    ___builtins_all_js_weather as weather,
-    ___builtins_all_js_workspaces as workspaces,
-  };
-}
-
-type Check = Check$2;
-type Context = Context$1;
-type Child = Child$1;
-type Spec = {
-    /**
-     * the checks of the arguments before the options, in order
-     */
-    content?: Check[];
-    /**
-     * the widget's own options
-     */
-    options: Record<string, Check>;
-    /**
-     * the options, by name, and content, by index, read as
-     * they are rather than as a signal or function: a callback, a child, a writable signal
-     */
-    fixed?: (string | number)[];
-    /**
-     * called once per
-     * call, under the caller's owner, after the checks: what every mount of it shares (a poll)
-     */
-    setup?: (content: any[], options: Record<string, any>) => unknown;
-    /**
-     * called once per mount, under its owner, with what `setup` returned;
-     * returns the widget's one root, or null to build nothing (a capability it needs is missing)
-     */
-    render: (content: any[], options: Record<string, any>, context: Context, shared: any) => Child | null;
+type Action = {
+    (...args: any[]): unknown;
+    running: State$1<boolean>;
+    error: State$1<any>;
 };
+type Status = Source | Action;
 
 /** The mouse button numbers, by the `button` option's names; `none` opens only from handlers. */
 declare const BUTTONS: {
@@ -2129,51 +2034,873 @@ declare class DropdownSpec {
  */
 declare function dropdown(content: Content | Blueprint, options?: Partial<Options>): DropdownSpec;
 
+/** The props every primitive takes, by name. */
+declare const COMMON_PROPS: {
+    name: Prop$1<string, false>;
+    class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+    id: Prop$1<string, false>;
+    visible: Prop$1<boolean, true>;
+    tooltip: Prop$1<string | number | null, true>;
+    tooltip_markup: Prop$1<string | number | null, true>;
+    sensitive: Prop$1<boolean, true>;
+    hexpand: Prop$1<boolean, true>;
+    vexpand: Prop$1<boolean, true>;
+    halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+    valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+    span: Prop$1<number, true>;
+    on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+    on_hover: Prop$1<(...args: any[]) => unknown, false>;
+    dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+    status: Prop$1<Action | Source<any>, false>;
+};
+
+type Check$1 = Check$4<any>;
+type Context = Context$1;
+type Child = Child$1;
+type Fixed = readonly (string | number)[];
+type Spec<C extends readonly Check$1[] = readonly Check$1[], O extends Record<string, Check$1> = Record<string, Check$1>, F extends Fixed = Fixed> = {
+    /**
+     * the checks of the arguments before the options, in order
+     */
+    content?: C;
+    /**
+     * the widget's own options (the record types an
+     * inline check's argument)
+     */
+    options: O & Record<string, Check$1>;
+    /**
+     * the options, by name, and content, by index, read as they are rather than
+     * as a signal or function: a callback, a child, a writable signal
+     */
+    fixed?: F;
+    /**
+     * called once per
+     * call, under the caller's owner, after the checks: what every mount of it shares (a poll)
+     */
+    setup?: (content: any[], options: Record<string, any>) => unknown;
+    /**
+     * called once per mount, under its owner, with what `setup` returned;
+     * returns the widget's one root, or null to build nothing (a capability it needs is missing)
+     */
+    render: (content: any[], options: Record<string, any>, context: Context, shared: any) => Child | null;
+};
+type Takes<C, Kept extends boolean> = C extends Check$4<infer T> ? (Kept extends true ? T : T | Signal$2<T> | (() => T)) : never;
+type DefinedContent<C extends readonly Check$1[], F extends Fixed> = {
+    [K in keyof C]?: Takes<C[K], K extends `${Extract<F[number], number>}` ? true : false>;
+};
+type DefinedOptions<O extends Record<string, Check$1>, F extends Fixed> = {
+    [K in keyof O]?: Takes<O[K], K extends F[number] ? true : false>;
+} & Omit<Options$1<typeof COMMON_PROPS, []>, keyof O>;
+type DefinedWidget<C extends readonly Check$1[], O extends Record<string, Check$1>, F extends Fixed> = (...args: [...DefinedContent<C, F>, DefinedOptions<O, F>?]) => Blueprint;
+
+/**
+ * @typedef {import('../svc.js').BatteryService} BatteryService
+ *
+ * @typedef {object} Charge the battery's current values, as `format` gets them
+ * @property {number | null} percent
+ * @property {string | null} state
+ * @property {boolean} on_battery
+ * @property {number | null} time_to_empty
+ * @property {number | null} time_to_full
+ * @property {number | null} rate
+ */
+/** `w.battery({ warning, critical, percent, format, source })`. */
+declare const battery: DefinedWidget<[], {
+    warning: Check$4<number>;
+    critical: Check$4<number>;
+    percent: Check$4<boolean>;
+    format: Check$4<(...args: any[]) => unknown>;
+    source: Check$4<{
+        percent: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["warning", "critical", "percent", "format", "source"]>;
+
+/**
+ * @typedef {import('../svc.js').BrightnessService} BrightnessService
+ * @typedef {import('../svc.js').BrightnessDisplay} BrightnessDisplay
+ *
+ * @typedef {object} BrightnessOptions
+ * @property {object} [source] a service in place of `svc.brightness`
+ */
+/** @param {unknown} v */
+declare const display_option: (v: unknown) => "'own', 'primary' or a display id" | null;
+/** `w.brightness({ display, scroll_step, percent, source })`. */
+declare const brightness: DefinedWidget<[], {
+    display: typeof display_option;
+    scroll_step: Check$4<number>;
+    percent: Check$4<boolean>;
+    source: Check$4<{
+        displays: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["display", "scroll_step", "percent", "source"]>;
+
+/**
+ * The clock's `calendar` option: `false`, or the calendar's options but `timezone`.
+ *
+ * @param {unknown} v
+ */
+declare function calendar_option(v: unknown): "{ week_numbers, seconds, first_weekday }, or false" | null;
+
+/** @param {unknown} v */
+declare const strftime: (v: unknown) => "a strftime format string" | null;
+/** @param {unknown} v */
+declare function time_zone(v: unknown): "an IANA time zone, such as 'Europe/Berlin'" | null;
+/** `w.clock({ format, tooltip_format, timezone, calendar })`. */
+declare const clock: DefinedWidget<[], {
+    format: typeof strftime;
+    tooltip_format: typeof strftime;
+    timezone: typeof time_zone;
+    calendar: typeof calendar_option;
+}, readonly ["format", "tooltip_format", "timezone", "calendar"]>;
+
+/** @typedef {import('../svc.js').Window} Window */
+/** `w.focused_window({ max_chars, icon, format, output, source })`. */
+declare const focused_window: DefinedWidget<[], {
+    max_chars: Check$4<number>;
+    icon: Check$4<boolean>;
+    format: Check$4<(...args: any[]) => unknown>;
+    output: Check$4<"any" | "own">;
+    source: Check$4<{
+        windows: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["max_chars", "icon", "format", "output", "source"]>;
+
+/**
+ * @typedef {import('../svc.js').NetworkService} NetworkService
+ * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ */
+/** @param {unknown} v */
+declare const command_or_null: (v: unknown) => "a command like ['nm-connection-editor'], or null" | null;
+/** `w.network({ label, max_chars, format, editor, source })`. */
+declare const network: DefinedWidget<[], {
+    label: Check$4<boolean>;
+    max_chars: Check$4<number>;
+    format: Check$4<(...args: any[]) => unknown>;
+    editor: typeof command_or_null;
+    source: Check$4<{
+        links: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["label", "max_chars", "format", "editor", "source"]>;
+
+/**
+ * @typedef {import('../svc.js').NotificationsService} NotificationsService
+ * @typedef {{ dropdown: { open: () => void } | null }} Self
+ */
+/** `w.notifications({ badge, source })`. */
+declare const notifications: DefinedWidget<[], {
+    badge: Check$4<boolean>;
+    source: Check$4<{
+        count: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["badge", "source"]>;
+
+/**
+ * @typedef {import('../svc.js').BatteryService} BatteryService
+ * @typedef {import('../svc.js').Battery} Battery
+ */
+/** `w.peripherals({ warning, critical, source })`. */
+declare const peripherals: DefinedWidget<[], {
+    warning: Check$4<number>;
+    critical: Check$4<number>;
+    source: Check$4<{
+        devices: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["warning", "critical", "source"]>;
+
+/** @param {unknown} v */
+declare function commands_check(v: unknown): string | null;
+/** `w.power_menu({ commands, source })`. */
+declare const power_menu: DefinedWidget<[], {
+    commands: typeof commands_check;
+    source: Check$4<{
+        can: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, string[]>;
+
+/** `w.power_profile({ label, names, source })`. */
+declare const power_profile: DefinedWidget<[], {
+    label: Check$4<boolean>;
+    names: Check$2<Record<string, string>>;
+    source: Check$4<{
+        profile: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["label", "names", "source"]>;
+
+/**
+ * @typedef {import('../svc.js').Window} Window
+ * @typedef {import('../svc.js').Workspace} Workspace
+ * @typedef {{ id: string, app_id: string, windows: Window[] }} App an icon's windows
+ * @typedef {'all' | 'output' | 'workspace'} Filter
+ */
+/** `w.taskbar({ group, filter, source })`. */
+declare const taskbar: DefinedWidget<[], {
+    group: Check$4<boolean>;
+    filter: Check$4<"all" | "output" | "workspace">;
+    source: Check$4<{
+        windows: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["group", "filter", "source"]>;
+
+/** `w.tray({ hidden, passive, source })`. */
+declare const tray: DefinedWidget<[], {
+    hidden: Check$2<any[]>;
+    passive: Check$4<boolean>;
+    source: Check$4<{
+        items: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["hidden", "passive", "source"]>;
+
+/** @typedef {import('../svc.js').Window} Window */
+/** `w.urgent({ source })`. */
+declare const urgent: DefinedWidget<[], {
+    source: Check$4<{
+        windows: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["source"]>;
+
+/**
+ * @typedef {import('../svc.js').AudioService} AudioService
+ * @typedef {import('../svc.js').Writable} Writable
+ *
+ * @typedef {object} Part one of the widget's two halves
+ * @property {'output' | 'mic'} kind its class
+ * @property {() => import('../icons/icon.js').IconRef | string | null} shown its icon
+ * @property {Writable} level
+ * @property {Writable} muted
+ * @property {() => boolean} [visible]
+ */
+/** @param {unknown} v */
+declare const mic_option: (v: unknown) => "'recording', true or false" | null;
+/** `w.volume({ scroll_step, mic, percent, streams, inputs, source })`. */
+declare const volume: DefinedWidget<[], {
+    scroll_step: Check$4<number>;
+    mic: typeof mic_option;
+    percent: Check$4<boolean>;
+    streams: Check$4<boolean>;
+    inputs: Check$4<boolean>;
+    source: Check$4<{
+        volume: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["scroll_step", "mic", "percent", "streams", "inputs", "source"]>;
+
+type Units = 'metric' | 'imperial';
+type Api = {
+    forecast: string;
+    geocoding: string;
+    reverse: string;
+};
+/**
+ * `w.weather({ location, units, refresh, api })`. Its forecast is made once per call, so every
+ * bar shares one.
+ */
+declare const weather: DefinedWidget<[], {
+    location: Check$4<string | {
+        latitude: number;
+        longitude: number;
+        name?: string;
+    } | null | undefined>;
+    units: Check$4<Units | null | undefined>;
+    refresh: Check$4<string | number | null | undefined>;
+    api: Check$4<Partial<Api> | null | undefined>;
+}, string[]>;
+
+/**
+ * @typedef {import('../svc.js').Workspace} Workspace
+ * @typedef {import('../svc.js').Window} Window
+ * @typedef {import('../signal.js').Signal<Map<string, Window[]> | null>} ByWorkspace
+ */
+/** `w.workspaces({ output, format, apps, scroll, source })`. */
+declare const workspaces: DefinedWidget<[], {
+    output: Check$4<"all" | "own">;
+    format: Check$4<(...args: any[]) => unknown>;
+    apps: Check$4<boolean>;
+    scroll: Check$4<boolean>;
+    source: Check$4<{
+        workspaces: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["output", "format", "apps", "scroll", "source"]>;
+
+declare const ___builtins_all_js_battery: typeof battery;
+declare const ___builtins_all_js_brightness: typeof brightness;
+declare const ___builtins_all_js_clock: typeof clock;
+declare const ___builtins_all_js_focused_window: typeof focused_window;
+declare const ___builtins_all_js_network: typeof network;
+declare const ___builtins_all_js_notifications: typeof notifications;
+declare const ___builtins_all_js_peripherals: typeof peripherals;
+declare const ___builtins_all_js_power_menu: typeof power_menu;
+declare const ___builtins_all_js_power_profile: typeof power_profile;
+declare const ___builtins_all_js_taskbar: typeof taskbar;
+declare const ___builtins_all_js_tray: typeof tray;
+declare const ___builtins_all_js_urgent: typeof urgent;
+declare const ___builtins_all_js_volume: typeof volume;
+declare const ___builtins_all_js_weather: typeof weather;
+declare const ___builtins_all_js_workspaces: typeof workspaces;
+declare namespace ___builtins_all_js {
+  export {
+    ___builtins_all_js_battery as battery,
+    ___builtins_all_js_brightness as brightness,
+    ___builtins_all_js_clock as clock,
+    ___builtins_all_js_focused_window as focused_window,
+    ___builtins_all_js_network as network,
+    ___builtins_all_js_notifications as notifications,
+    ___builtins_all_js_peripherals as peripherals,
+    ___builtins_all_js_power_menu as power_menu,
+    ___builtins_all_js_power_profile as power_profile,
+    ___builtins_all_js_taskbar as taskbar,
+    ___builtins_all_js_tray as tray,
+    ___builtins_all_js_urgent as urgent,
+    ___builtins_all_js_volume as volume,
+    ___builtins_all_js_weather as weather,
+    ___builtins_all_js_workspaces as workspaces,
+  };
+}
+
 declare const primitives: {
-    row: (...args: unknown[]) => Blueprint;
-    column: (...args: unknown[]) => Blueprint;
-    group: (...args: unknown[]) => Blueprint;
-    grid: (...args: unknown[]) => Blueprint;
-    flow: (...args: unknown[]) => Blueprint;
-    scroll: (...args: unknown[]) => Blueprint;
-    overlay: (...args: unknown[]) => Blueprint;
-    stack: (...args: unknown[]) => Blueprint;
-    revealer: (...args: unknown[]) => Blueprint;
-    separator: (...args: unknown[]) => Blueprint;
-    label: (...args: unknown[]) => Blueprint;
-    icon: (...args: unknown[]) => Blueprint;
-    image: (...args: unknown[]) => Blueprint;
-    progress: (...args: unknown[]) => Blueprint;
-    spinner: (...args: unknown[]) => Blueprint;
-    graph: (...args: unknown[]) => Blueprint;
-    button: (...args: unknown[]) => Blueprint;
-    slider: (...args: unknown[]) => Blueprint;
-    switch: (...args: unknown[]) => Blueprint;
-    each: (...args: unknown[]) => Blueprint;
-    show: (...args: unknown[]) => Blueprint;
-    match: (...args: unknown[]) => Blueprint;
+    row: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        spacing: Prop$1<number, true>;
+        homogeneous: Prop$1<boolean, true>;
+    }>;
+    column: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        spacing: Prop$1<number, true>;
+        homogeneous: Prop$1<boolean, true>;
+    }>;
+    group: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        spacing: Prop$1<number, true>;
+    }>;
+    grid: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        columns: Prop$1<number, true>;
+    }>;
+    flow: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        max_per_line: Prop$1<number, true>;
+        spacing: Prop$1<number, true>;
+    }>;
+    scroll: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        max_height: Prop$1<number, true>;
+        max_width: Prop$1<number, true>;
+        horizontal: Prop$1<boolean, true>;
+    }>;
+    overlay: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+    }>;
+    stack: WidgetFunction<readonly ["page", "pages"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        page: Prop$1<unknown, true>;
+        pages: Prop$1<unknown, false>;
+        transition: Prop$1<string, true>;
+    }>;
+    revealer: WidgetFunction<readonly ["reveal", "children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        reveal: Prop$1<boolean, true>;
+        transition: Prop$1<string, true>;
+        duration: Prop$1<string | number, true>;
+    }>;
+    separator: WidgetFunction<readonly [], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        orientation: Prop$1<"horizontal" | "vertical", true>;
+    }>;
+    label: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+    }>;
+    icon: WidgetFunction<readonly ["icon"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        icon: Prop$1<string | IconRef | null, true>;
+    }>;
+    image: WidgetFunction<readonly ["src"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        src: Prop$1<unknown, true>;
+        fit: Prop$1<string, true>;
+    }>;
+    progress: WidgetFunction<readonly ["value"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        value: Prop$1<number, true>;
+        min: Prop$1<number, true>;
+        max: Prop$1<number, true>;
+        marks: Prop$1<unknown, true>;
+        orientation: Prop$1<"horizontal" | "vertical", true>;
+    }>;
+    spinner: WidgetFunction<readonly ["spinning"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        spinning: Prop$1<boolean, true>;
+    }>;
+    graph: WidgetFunction<readonly ["values"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        values: Prop$1<(number | null | undefined)[], true>;
+        kind: Prop$1<"area" | "bars" | "line", true>;
+        min: Prop$1<number | null, true>;
+        max: Prop$1<number | null, true>;
+        reference: Prop$1<number | null, true>;
+        smooth: Prop$1<boolean, true>;
+    }>;
+    button: WidgetFunction<readonly ["children"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+    }>;
+    slider: WidgetFunction<readonly ["value"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        value: Prop$1<number | null, true>;
+        min: Prop$1<number, true>;
+        max: Prop$1<number, true>;
+        step: Prop$1<number, true>;
+        orientation: Prop$1<"horizontal" | "vertical", true>;
+        live: Prop$1<boolean, false>;
+        on_change: Prop$1<(...args: any[]) => unknown, false>;
+    }>;
+    switch: WidgetFunction<readonly ["active"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        active: Prop$1<boolean, true>;
+        on_toggle: Prop$1<(...args: any[]) => unknown, false>;
+    }>;
+    each: WidgetFunction<readonly ["items", "row"], {
+        items: Prop$1<unknown, true>;
+        key: Prop$1<unknown, false>;
+        row: Prop$1<(...args: any[]) => unknown, false>;
+    }>;
+    show: WidgetFunction<readonly ["when", "child", "fallback"], {
+        when: Prop$1<unknown, true>;
+        child: Prop$1<unknown, false>;
+        fallback: Prop$1<unknown, false>;
+    }>;
+    match: WidgetFunction<readonly ["value", "cases", "fallback"], {
+        value: Prop$1<unknown, true>;
+        cases: Prop$1<unknown, false>;
+        fallback: Prop$1<unknown, false>;
+    }>;
     dropdown: typeof dropdown;
-    counter: (...args: unknown[]) => Blueprint;
-    meter: (...args: unknown[]) => Blueprint;
-    toggle: (...args: unknown[]) => Blueprint;
-    cycle: (...args: unknown[]) => Blueprint;
-    actions: (...args: unknown[]) => Blueprint;
-    menu: (...args: unknown[]) => Blueprint;
-    header: (...args: unknown[]) => Blueprint;
-    section: (...args: unknown[]) => Blueprint;
-    fact: (...args: unknown[]) => Blueprint;
-    stat: (...args: unknown[]) => Blueprint;
-    item: (...args: unknown[]) => Blueprint;
-    level: (...args: unknown[]) => Blueprint;
-    choices: (...args: unknown[]) => Blueprint;
-    list: (...args: unknown[]) => Blueprint;
+    counter: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<unknown>], {
+        hide_zero: Check$4<boolean>;
+    }, readonly ["hide_zero"]>;
+    meter: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<unknown>], {
+        label: Check$4<string | number | null>;
+        levels: Check$3<unknown>;
+        below: Check$4<boolean>;
+        max: Check$4<number>;
+        step: Check$3<unknown>;
+        format: Check$3<unknown>;
+        graph: Check$3<unknown>;
+        progress: Check$4<boolean>;
+    }, readonly ["label", "levels", "below", "step", "format", "graph", "progress"]>;
+    toggle: DefinedWidget<readonly [Check$4<unknown>], {
+        icons: Check$3<unknown>;
+        label: Check$4<string | number | null>;
+        on_toggle: Check$4<(...args: any[]) => unknown>;
+    }, readonly ["icons", "label", "on_toggle"]>;
+    cycle: DefinedWidget<readonly [Check$4<unknown>, Check$4<unknown>], {
+        names: Check$3<unknown>;
+        icons: Check$3<unknown>;
+        label: Check$4<boolean>;
+        on_change: Check$4<(...args: any[]) => unknown>;
+    }, readonly ["names", "icons", "label", "on_change"]>;
+    actions: DefinedWidget<readonly [Check$3<unknown>], {}, []>;
+    menu: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$3<unknown>], {}, []>;
+    header: DefinedWidget<readonly [Check$4<string | number | null>], {
+        subtitle: Check$4<string | number | null>;
+        icon: Check$3<string | IconRef | null>;
+        pill: Check$4<string | number | null>;
+        trailing: Check$4<unknown>;
+    }, readonly ["trailing"]>;
+    section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {}, readonly [1]>;
+    fact: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {}, []>;
+    stat: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {
+        subtitle: Check$4<string | number | null>;
+        progress: Check$4<number>;
+        max: Check$4<number>;
+        marks: Check$3<unknown>;
+        chart: Check$4<(number | null | undefined)[]>;
+        chart_kind: Check$4<"area" | "bars" | "line">;
+    }, []>;
+    item: DefinedWidget<[], {
+        icon: Check$3<string | IconRef | null>;
+        title: Check$4<string | number | null>;
+        subtitle: Check$4<string | number | null>;
+        trailing: Check$4<unknown>;
+        busy: Check$4<boolean>;
+        error: Check$4<unknown>;
+        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        sensitive: Check$4<boolean>;
+    }, readonly ["trailing", "on_click"]>;
+    level: DefinedWidget<readonly [Check$4<unknown>], {
+        icon: Check$3<string | IconRef | null>;
+        name: Check$4<string | number | null>;
+        subtitle: Check$4<string | number | null>;
+        muted: Check$4<boolean>;
+        max: Check$4<number>;
+        step: Check$4<number>;
+    }, readonly [0]>;
+    choices: DefinedWidget<readonly [Check$4<unknown>, Check$4<string[]>], {
+        names: Check$4<unknown>;
+        icons: Check$4<unknown>;
+    }, readonly [0, "names", "icons"]>;
+    list: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
+        key: Check$3<unknown>;
+        empty: Check$4<string | number | null>;
+        status: Check$4<Status>;
+    }, readonly [1, "key", "status"]>;
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *
+     * @template {readonly import('../checks.js').Check<any>[]} [const C=[]]
+     * @template {Record<string, import('../checks.js').Check<any>>} [O=Record<string, any>]
+     * @template {readonly (string | number)[]} [const F=[]]
      * @param {string} type
-     * @param {import('./define.js').Spec} spec
+     * @param {import('./define.js').Spec<C, O, F>} spec
+     * @returns {import('./define.js').DefinedWidget<C, O, F>}
      */
-    define: (type: string, spec: Spec) => (...args: unknown[]) => Blueprint;
+    define: <const C extends readonly Check$4<any>[] = [], O extends Record<string, Check$4<any>> = Record<string, any>, const F extends readonly (string | number)[] = []>(type: string, spec: Spec<C, O, F>) => DefinedWidget<C, O, F>;
 };
 type Builtins = typeof ___builtins_all_js;
 /** @typedef {typeof import('../builtins/all.js')} Builtins */
@@ -2287,8 +3014,16 @@ declare const dropdowns: Readonly<{
 
 type Config = Config$1;
 type BarConfig = BarConfig$1;
+type Check<T = unknown> = Check$4<T>;
 /** @typedef {import('./config.js').Config} Config */
 /** @typedef {import('./config.js').BarConfig} BarConfig */
+/**
+ * A `w.define` check, `(value) => null | 'what was expected'`; `T`, what passes, types the option
+ * it checks: `/** @type {import('lunebar').Check<number>} *\/`.
+ *
+ * @template [T=unknown]
+ * @typedef {import('./checks.js').Check<T>} Check
+ */
 /** Lunebar's version, such as `'0.1.0'`. */
 declare const version: string;
 /** The machine's host name, for per-host files: `` try_import(`hosts/${hostname}.js`) ``. */
@@ -2319,4 +3054,4 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 declare function derive<T>(fn: () => T): Derive<T>;
 
 export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, try_import, version, w, watch_d as watch, ws };
-export type { BarConfig, Config };
+export type { BarConfig, Check, Config };

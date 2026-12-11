@@ -113,9 +113,10 @@ const WET_MM = 0.1;
 const round = (x) => Math.round(x) || 0;
 
 /**
- * `w.weather`'s and `bar.dropdowns.weather`'s own options.
+ * `w.weather`'s and `bar.dropdowns.weather`'s own options, typed as `WeatherOptions` (below).
  *
- * @type {Record<string, import('../checks.js').Check>}
+ * @type {{ [K in keyof Required<WeatherOptions>]:
+ *   import('../checks.js').Check<WeatherOptions[K] | null> }}
  */
 export const OPTIONS = {
     location: check.optional(location_check),

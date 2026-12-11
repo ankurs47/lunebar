@@ -21,13 +21,12 @@ const PHASES = /** @type {const} */ (['pending', 'failed', 'stale']);
 /**
  * The `status` prop's check: a source (a poll, an async derive, `bar.follow`) or an action.
  *
- * @param {unknown} v
- * @returns {string | null}
+ * @type {import('../checks.js').Check<Status>}
  */
-export function check_status(v) {
+export const check_status = (v) => {
     if (v instanceof Source || is_action(v)) return null;
     return 'a poll, an async derive, a source, bar.follow or an action';
-}
+};
 
 /**
  * @param {unknown} v

@@ -137,6 +137,10 @@ temp('k10temp', { warn: 90, class: 'cpu' })
   check is `(value) => null | 'what was expected'`; `bar.check` has `any`, `number`, `boolean`,
   `string`, `callback`, `command`, `icon`, `signal`, `one_of(...)`, `list_of(check)`,
   `record_of(check)` and `optional(check)`, and a user's own is a plain function.
+- **Checks type the widget** for editors and `tsc` (#95): `w.<type>`'s arguments are typed from
+  its content and option checks, a reactive one also taking a signal or a function, so a primitive,
+  a built-in and a config's own widget are typed alike. `bar.check`'s checks carry their types; a
+  user's own is `unknown` unless typed: `/** @type {import('lunebar').Check<number>} */`.
 - Content and options are reactive unless `fixed` names them (options by name, content by index):
   callbacks, children and the writable signals an input sets. A reactive one's signal or function
   passes at the call, and each value it produces is checked, a bad one logged at the call.

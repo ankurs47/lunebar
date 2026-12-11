@@ -92,6 +92,7 @@ test('options are checked where the widget is made', () => {
         'w.menu: argument 2: expected a list of { label, run } items, got an array',
     );
     assert_eq(
+        // @ts-expect-error: misspelt on purpose
         thrown(() => w.counter('bell', 0, { hide_zeros: true })).message,
         "w.counter: 'hide_zeros' is not an option (did you mean 'hide_zero'?)",
     );

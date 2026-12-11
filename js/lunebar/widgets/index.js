@@ -79,8 +79,12 @@ const primitives = {
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *
+     * @template {readonly import('../checks.js').Check<any>[]} [const C=[]]
+     * @template {Record<string, import('../checks.js').Check<any>>} [O=Record<string, any>]
+     * @template {readonly (string | number)[]} [const F=[]]
      * @param {string} type
-     * @param {import('./define.js').Spec} spec
+     * @param {import('./define.js').Spec<C, O, F>} spec
+     * @returns {import('./define.js').DefinedWidget<C, O, F>}
      */
     define: (type, spec) => define_widget(type, spec),
 };

@@ -162,6 +162,8 @@ the default; on an edit the running bar stays.
   `index.js`'s exports and the types they reach (`tools/types/generate.sh`). Members tagged
   `@internal` are stripped. Checked in; a pre-commit hook regenerates it, so CI fails when stale;
   embedded in the binary with `lunebar init` (#59).
+- Widget functions are typed from the checks that check their arguments (`Check<T>`,
+  widgets.md, "Defining widgets"), so their types can't drift from what they accept.
 - The services' types are the typedefs in `svc.js`, written by hand rather than generated from the
   field tables: generating them would mean declaring every value's type in Rust as well. A Rust test
   per service (`src/testing/typedefs.rs`) holds their names to the table and to the items the

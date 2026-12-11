@@ -12,7 +12,7 @@ import { value } from './props.js';
 import { report_at } from './site.js';
 import { Widget } from './widget.js';
 
-/** @type {import('./props.js').Check} */
+/** @type {import('./props.js').Check<IconRef | string | null>} */
 export const icon_check = (v) =>
     v == null || typeof v === 'string' || v instanceof IconRef
         ? null

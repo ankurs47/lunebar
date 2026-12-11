@@ -26,7 +26,8 @@ export const focused_window = w.define('focused_window', {
             );
             return win && on_output(win.output.get(), connector) ? win : null;
         });
-        const read = (/** @type {(win: Window) => unknown} */ f) => () => {
+        /** @type {<T>(f: (win: Window) => T) => () => T | null} */
+        const read = (f) => () => {
             const win = focused.get();
             return win ? f(win) : null;
         };

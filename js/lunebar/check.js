@@ -6,13 +6,17 @@ import { describe } from './checks.js';
 import { is_plain_object } from './config.js';
 import { icon_check } from './widgets/icon.js';
 
-/** @typedef {import('./checks.js').Check} Check */
+/**
+ * @template [T=unknown]
+ * @typedef {import('./checks.js').Check<T>} Check
+ */
 
 /**
  * A list whose every item passes `item`.
  *
- * @param {Check} item
- * @returns {Check}
+ * @template T
+ * @param {Check<T>} item
+ * @returns {Check<T[]>}
  */
 function list_of(item) {
     return (v) => {
@@ -28,8 +32,9 @@ function list_of(item) {
 /**
  * A plain object whose every value passes `item`.
  *
- * @param {Check} item
- * @returns {Check}
+ * @template T
+ * @param {Check<T>} item
+ * @returns {Check<Record<string, T>>}
  */
 function record_of(item) {
     return (v) => {
@@ -45,8 +50,9 @@ function record_of(item) {
 /**
  * `null`, `undefined` or what passes `check`.
  *
- * @param {Check} check
- * @returns {Check}
+ * @template T
+ * @param {Check<T>} check
+ * @returns {Check<T | null | undefined>}
  */
 function optional(check) {
     return (v) => {

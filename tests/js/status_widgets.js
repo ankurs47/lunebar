@@ -124,10 +124,13 @@ test('after a tooltip_markup, the failure line is escaped', async () => {
 });
 
 test("without a tooltip, the line is the tooltip; an error's message stands in for a reason", async () => {
-    const d = derive(function* () {
-        yield wait(1);
-        throw new Error('no route');
-    });
+    // Typed: a derive that only throws would be an `AsyncDerive<never>`, which no status takes.
+    const d = derive(
+        /** @returns {Generator<unknown, string>} */ function* () {
+            yield wait(1);
+            throw new Error('no route');
+        },
+    );
     const { widget } = await mount(w.label('x', { status: d }));
     await failed(d);
     assert_eq(widget.get('tooltip_text'), 'Update failed just now: no route');
@@ -199,8 +202,10 @@ test('only a container gets the line; a label keeps the classes and tooltip only
 });
 
 test('anything else is an error at the call', () => {
+    // @ts-expect-error: not a status, on purpose
     const message = thrown(() => w.label('x', { status: state(1) })).message;
     assert_eq(message.includes("'status'"), true, message);
+    // @ts-expect-error: not a status, on purpose
     assert_eq(thrown(() => w.label('x', { status: () => 1 })).message.includes("'status'"), true);
 });
 
