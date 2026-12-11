@@ -228,6 +228,7 @@ export interface Functions {
     ws_close(code: number): void;
     dbus_own(owned: boolean): void;
     dbus_count(count: number): void;
+    dbus_server(name: string): void;
 }
 
 /** The host functions that answer once: `name(...args, token, callback)`, through `request`. */

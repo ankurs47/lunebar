@@ -321,10 +321,23 @@ separator, toggle, checked, submenu, children }`), `click_menu(entry_id)` **s**.
 - **Not yet:** items registered with an earlier watcher, menus changing while open,
   `ContextMenu`-only items, overlay icons.
 
-### `svc.swaync` (JS, shipped)
+### `svc.notifications` (JS, #244)
 
-Not Rust: a JS service over `swaync-client --subscribe-waybar`. Fields `available`, `count`, `dnd`
-(**w**, via `swaync-client -d`); `toggle_panel()`. Used by the bell and the quick-settings DND tile.
+Fields: `available`, `daemon` (`'swaync'`, later `'dunst'` and `'mako'` (#245), or `null`),
+`count`, `dnd` (**w**), `can` (`{ panel, dnd }`). Method: `toggle_panel()` **s** (throws without
+`can.panel`). Used by the bell and the quick-settings DND tile (#49).
+
+- **Not Rust:** the freedesktop notification spec covers sending only; count, history and DND are
+  each daemon's own. So one service in JS (`js/lunebar/notifications.js`) with an adapter per
+  daemon, on `bar.dbus` and `bar.follow`. It moves onto `bar.service` with #205.
+- **Detection:** a watch on `org.freedesktop.Notifications`; each new owner's
+  `GetServerInformation()` names the daemon and picks the adapter. A daemon without one leaves
+  `available` false and is logged once at `info`. Switches are live.
+- **swaync** (`swaync.js`): `swaync-client --subscribe-waybar` through `bar.follow` for `count`
+  (`text`) and `dnd` (`alt` starting `dnd-`); `-dn`/`-df` set DND, `-t -sw` toggles the panel.
+  `can` is both.
+- Runs only while read: the name watch, the server query and the stream all stop with the last
+  reader.
 
 ## Custom services
 

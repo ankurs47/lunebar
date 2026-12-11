@@ -293,7 +293,8 @@ fn register_http_server(host: &Host) {
 
 // dbus_service(): starts a private bus with host::fake_bus's service on it and points
 // `bar.dbus`'s system and session buses at it; `ok` with `{ name, path, manager }`. The name isn't
-// owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would.
+// owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would;
+// dbus_server(name) sets the server name its `GetServerInformation` answers.
 fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
     type Running = (Rc<FakeService>, PrivateBus);
     let running: Rc<RefCell<Option<Running>>> = Rc::default();
@@ -307,7 +308,7 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
                 .ok_or_else(|| HostError::failed("no service"))
         }
     };
-    let (for_own, for_count) = (service.clone(), service);
+    let (for_own, for_count, for_server) = (service.clone(), service.clone(), service);
     add_async(host, weak, "dbus_service", move |b, _| {
         let bus = PrivateBus::start().ok_or_else(|| HostError::failed("can't run dbus-daemon"))?;
         let (weak, running) = (Rc::downgrade(b), running.clone());
@@ -330,6 +331,10 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
     });
     host.add("dbus_count", move |args| {
         for_count()?.set_count(args.u32(0)?);
+        Ok(Value::Null)
+    });
+    host.add("dbus_server", move |args| {
+        for_server()?.set_server(&args.string(0)?);
         Ok(Value::Null)
     });
 }

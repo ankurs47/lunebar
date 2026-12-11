@@ -158,6 +158,38 @@ window.bar .taskbar > button.focused {
   background: alpha(var(--accent), 0.2);
 }
 
+/* w.notifications: the bell and its badge; the bell lit while unread, dim in DND, and a bounce
+   while `.new` (400 ms after the count rises). */
+window.bar .notifications {
+  border-spacing: 2px;
+}
+
+window.bar .notifications.unread > image {
+  color: var(--accent);
+}
+
+window.bar .notifications.dnd > image {
+  color: var(--text-muted);
+}
+
+window.bar .notifications > .count {
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+window.bar .notifications.new > image {
+  animation: bell_bounce 400ms ease-out;
+}
+
+@keyframes bell_bounce {
+  30% {
+    transform: translateY(-3px);
+  }
+  60% {
+    transform: translateY(1px);
+  }
+}
+
 window.bar .taskbar > button:hover,
 window.bar .taskbar > button.open {
   background: var(--surface-raised);

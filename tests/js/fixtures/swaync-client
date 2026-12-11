@@ -1,0 +1,27 @@
+#!/bin/sh
+# A fake swaync-client for tests/js/notifications.js, run as `sh swaync-client <dir> <args>`. Its
+# state is "<count> <dnd>" in <dir>/state; each call but --subscribe-waybar is appended to
+# <dir>/calls.
+dir=$1
+shift
+if [ "$1" = --subscribe-waybar ]; then
+    last=
+    while :; do
+        now=$(cat "$dir/state" 2>/dev/null)
+        if [ -n "$now" ] && [ "$now" != "$last" ]; then
+            last=$now
+            count=${now% *}
+            alt=none
+            [ "$count" -gt 0 ] && alt=notification
+            [ "${now#* }" = 1 ] && alt=dnd-$alt
+            printf '{"text": "%s", "alt": "%s", "tooltip": "", "class": "%s"}\n' "$count" "$alt" "$alt"
+        fi
+        sleep 0.02
+    done
+fi
+echo "$*" >>"$dir/calls"
+count=$(cut -d' ' -f1 "$dir/state")
+case $1 in
+-dn) echo "$count 1" >"$dir/state" ;;
+-df) echo "$count 0" >"$dir/state" ;;
+esac
