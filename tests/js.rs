@@ -48,6 +48,7 @@ js_tests!(
     async_derives,
     actions,
     helpers,
+    console,
     tasks,
     errors,
     checks,

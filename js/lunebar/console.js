@@ -4,7 +4,6 @@
 import { host } from './host.js';
 import { display_name } from './paths.js';
 import { error_text, user_frame } from './report.js';
-
 /** @type {Map<string, number>} */
 const timers = new Map();
 
@@ -58,17 +57,49 @@ export function inspect(value, depth = 0, seen = new Set()) {
     if (typeof value === 'symbol' || value === undefined) return String(value);
     if (value === null || typeof value !== 'object') return String(value);
     if (value instanceof Error) return error_text(value);
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
+    if (value instanceof RegExp) return String(value);
     if (seen.has(value)) return '[circular]';
     if (depth > 4) return Array.isArray(value) ? '[...]' : '{...}';
     seen.add(value);
-    const inner = (/** @type {unknown} */ v) => inspect(v, depth + 1, seen);
-    const text = Array.isArray(value)
-        ? `[${value.map(inner).join(', ')}]`
-        : `{ ${Object.entries(value)
-              .map(([k, v]) => `${k}: ${inner(v)}`)
-              .join(', ')} }`.replace('{  }', '{}');
+    const text = container(value, (v) => inspect(v, depth + 1, seen));
     seen.delete(value);
     return text;
+}
+
+/**
+ * An array, Map, Set, binary buffer or object with its contents shown through `inner`.
+ *
+ * @param {object} value
+ * @param {(v: unknown) => string} inner
+ * @returns {string}
+ */
+function container(value, inner) {
+    if (Array.isArray(value)) return `[${value.map(inner).join(', ')}]`;
+    if (value instanceof Map) {
+        const pairs = [...value].map(([k, v]) => `${inner(k)} => ${inner(v)}`);
+        return braces(`Map(${value.size}) `, pairs);
+    }
+    if (value instanceof Set) return braces(`Set(${value.size}) `, [...value].map(inner));
+    if (value instanceof ArrayBuffer) return `ArrayBuffer(${value.byteLength})`;
+    if (value instanceof DataView) return `DataView(${value.byteLength})`;
+    if (ArrayBuffer.isView(value)) {
+        const items = Object.values(value).map(inner);
+        return `${value.constructor.name}(${items.length}) [${items.join(', ')}]`;
+    }
+    const name = Object.getPrototypeOf(value)?.constructor?.name;
+    const entries = Object.entries(value).map(([k, v]) => `${k}: ${inner(v)}`);
+    return braces(name && name !== 'Object' ? `${name} ` : '', entries);
+}
+
+/**
+ * `prefix{ a, b }`, or `prefix{}` when empty.
+ *
+ * @param {string} prefix
+ * @param {string[]} items
+ */
+function braces(prefix, items) {
+    return items.length === 0 ? `${prefix}{}` : `${prefix}{ ${items.join(', ')} }`;
 }
 
 /** `console` as config code sees it; each method logs at the level its name says (`log` is info). */
