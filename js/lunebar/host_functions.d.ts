@@ -338,6 +338,8 @@ export interface Subscriptions {
     timeout: { args: [ms: number]; events: TimerEvent };
     timeout_seconds: { args: [seconds: number]; events: TimerEvent };
     idle: { args: [priority: 'before_draw' | 'low']; events: TimerEvent };
+    /** Each wake from suspend (logind's `PrepareForSleep(false)`); none without a system bus. */
+    resumes: { args: []; events: ['resumed', null] };
     watch_file: { args: [path: string]; events: ['changed', null] };
     spawn: { args: [argv: string[], env: Record<string, string>]; events: StreamEvent };
     /** The event's payload, which depends on the event (events.rs). */

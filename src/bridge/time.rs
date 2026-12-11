@@ -1,4 +1,5 @@
-// Timers and idle callbacks on GLib's main loop, behind `setTimeout`, polls and the flush.
+// Timers and idle callbacks on GLib's main loop, behind `setTimeout`, polls and the flush; and
+// resumes from suspend, which polls catch up on.
 use std::rc::Weak;
 use std::time::Duration;
 
@@ -6,6 +7,7 @@ use gtk::glib;
 
 use super::{Bridge, Events, Handle, add_subscription};
 use crate::engine::{Host, HostError, Value};
+use crate::power::Resumes;
 
 /// The reactive flush runs just before GTK draws: GDK_PRIORITY_REDRAW is HIGH_IDLE + 20.
 const BEFORE_DRAW: i32 = 200 + 19;
@@ -37,6 +39,12 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
             glib::ControlFlow::Break
         });
         Ok(Handle::Timer(source))
+    });
+    // resumes(): `resumed` each time the machine wakes from suspend, from logind on the system bus.
+    add_subscription(host, weak, "resumes", |b, _, events| {
+        let resumed = events.to("resumed");
+        let resumes = Resumes::on(b.buses.connection("system")?, move || resumed(Value::Null));
+        Ok(Handle::Resumes(resumes))
     });
     // format_time(format, unix_us, timezone): `GLib.DateTime.format` of that instant, in the IANA
     // `timezone`, or local time when it's null.

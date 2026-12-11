@@ -1,5 +1,6 @@
 // Timers and polls (api.md, "Time and polling").
 import { Owner } from 'lunebar:/lunebar/owner.js';
+import { clock, resumed } from 'lunebar:/lunebar/poll.js';
 import { after, effect, every, poll, sleep, state } from 'lunebar';
 import { assert_eq, live, rejection, run, settle, test, thrown, wait } from './harness.js';
 
@@ -241,6 +242,54 @@ test('intervals of a second or more tick on shared whole-second wakeups', async 
     await wait(2300);
     stop();
     assert_eq(runs >= 2 && runs <= 3, true, `ran ${runs} times`);
+});
+
+/**
+ * Stands in for a suspend `seconds` long: the wall clock gains them on the monotonic one, which
+ * stops while the machine sleeps. Returns what undoes it.
+ *
+ * @param {number} seconds
+ */
+function suspend(seconds) {
+    const real = clock.real_us;
+    clock.real_us = () => real() + seconds * 1e6;
+    return () => {
+        clock.real_us = real;
+    };
+}
+
+test('on resume, a waiting poll runs at once if its value is older than its interval', async () => {
+    const dbus = live('dbus');
+    const runs = { plain: 0, aligned: 0 };
+    const plain = poll('1h', () => ++runs.plain);
+    const aligned = poll('1h', () => ++runs.aligned, { align: true });
+    const stop = effect(() => [plain.get(), aligned.get()]);
+    await settle();
+    assert_eq(live('dbus'), dbus + 1, 'one resume watch while polls run');
+    resumed();
+    await wait(20);
+    assert_eq(runs, { plain: 1, aligned: 1 }, 'fresh after a short sleep');
+    const undo = suspend(2 * 3600);
+    resumed();
+    await wait(20);
+    assert_eq(runs, { plain: 2, aligned: 2 }, 'stale after a long one');
+    stop();
+    undo();
+    await settle();
+    assert_eq(live('dbus'), dbus, 'the watch closes with the last poll');
+});
+
+test('read again after a suspend, a stopped poll counts the time slept', async () => {
+    let runs = 0;
+    const p = poll('1h', () => ++runs);
+    effect(() => p.get())();
+    await settle();
+    const undo = suspend(2 * 3600);
+    const stop = effect(() => p.get());
+    await settle();
+    assert_eq(runs, 2, 'ran at once');
+    stop();
+    undo();
 });
 
 test('a zero interval is an error', () => {
