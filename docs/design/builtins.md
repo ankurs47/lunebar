@@ -9,7 +9,9 @@ primitives in [widgets.md](widgets.md).
 - Twenty-three built-ins (below). A screenshot menu, Niri column dots and the overview button are
   examples; GitHub, Home Assistant and the like are dogfood custom widgets (#53). Weather started
   as one (#233) and became a built-in: it needs no account or key, and every desktop wants it.
-  The power menu became one too (#239): logind's actions are `svc.power`'s anyway.
+  The power menu became one too (#239): logind's actions are `svc.power`'s anyway. Both are in
+  the default bar: nothing else there locks or logs out, and the forecast needs no setup, though
+  it asks Open-Meteo, and Nominatim for a GeoClue fix's name, with the location.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
@@ -69,11 +71,11 @@ primitives in [widgets.md](widgets.md).
 ```js
 bars: { main: {
     left:   [w.workspaces(), w.focused_window()],
-    center: [w.clock()],
+    center: [w.clock(), w.weather()],
     right:  [w.media(), w.tray(), w.notifications(),
              w.group([w.volume(), w.network(), w.bluetooth(), w.brightness(), w.peripherals(),
                       w.battery()]),
-             w.quick_settings()],
+             w.quick_settings(), w.power_menu()],
     collapse: ['media', 'focused_window'],
 } }
 ```

@@ -230,12 +230,21 @@ test('without a location: the time zone, then a GeoClue fix named by Nominatim',
     stop();
 });
 
-test('no location fails the forecast', async () => {
+test('no location: the forecast waits, with no error, and fetches once there is one', async () => {
+    host.http_route('/forecast', { body: fixture('forecast_berlin') });
     host.fake_location(null);
     const w = wx.forecast({ units: 'metric', api });
     const stop = reading(() => w.forecast.get());
-    await until(() => w.forecast.error.peek() !== null);
-    assert_eq(String(w.forecast.error.peek()).includes('No location'), true);
+    const fetched = hits('/forecast').length;
+    await settle();
+    assert_eq(
+        [w.forecast.pending.peek(), w.forecast.error.peek(), w.located.peek()],
+        [true, null, false],
+    );
+    assert_eq(hits('/forecast').length, fetched, 'nothing fetched');
+    host.fake_location({ latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
+    await until(() => !w.forecast.pending.peek());
+    assert_eq(w.forecast.error.peek(), null);
     stop();
 });
 
