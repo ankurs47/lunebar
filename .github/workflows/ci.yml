@@ -112,6 +112,8 @@ jobs:
         run: tools/bench/run.sh tests/smoke/bars.sh target/release
       - name: CSS loading and hot reload
         run: tools/bench/run.sh tests/smoke/styles.sh target/release
+      - name: CSS screenshots
+        run: tools/bench/run.sh tests/smoke/screenshots.sh target/release "$RUNNER_TEMP/screenshots"
       - name: Socket, lunebar msg and single instance
         run: tools/bench/run.sh tests/smoke/ipc.sh target/release
       - name: No leak under hotplug and reload churn
@@ -129,6 +131,13 @@ jobs:
         with:
           name: sway-log
           path: tools/bench/sway.log
+      # A failed screenshot test's captures are its new references: tools/ci/screenshots.sh.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
 
   # The one check main's branch protection requires; jobs added above go in `needs`.
   ok:

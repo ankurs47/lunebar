@@ -6,8 +6,7 @@ set -euo pipefail
 # CI runners have no accessibility bus, and GTK warns about it; tests fail on any warning.
 export GTK_A11Y=none
 # One renderer everywhere: CI runners have no GPU, and GTK's walk from Vulkan through GL to
-# software there took seconds and logged Mesa errors. These tests check layout, not rendering;
-# screenshot tests (#61) will choose their renderer themselves.
+# software there took seconds and logged Mesa errors.
 export GSK_RENDERER=cairo
 
 log=$(mktemp)
