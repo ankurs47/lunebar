@@ -1,0 +1,202 @@
+/* The stocks example. On the bar: a dim symbol, the price in tabular figures, the day's line and the
+   change, green (.up) or red (.down). In the dropdown (.watchlist): a row per stock, its change in a
+   solid pill; the open row (.open) shows its chart, range, facts and a link below it. The bar's
+   rules take only its own children (>): the dropdown's popover is inside it too. */
+
+.stocks {
+  border-spacing: 6px;
+}
+
+.stocks > .symbol {
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.stocks > .price,
+.watchlist .price,
+.watchlist .change,
+.watchlist .low,
+.watchlist .high,
+.watchlist .fact .value {
+  font-variant-numeric: tabular-nums;
+}
+
+.stocks > graph {
+  min-width: 44px;
+  min-height: 14px;
+}
+
+.stocks > .change {
+  font-weight: 700;
+}
+
+.stocks.up > .change,
+.stocks.up > graph,
+.watchlist .up graph,
+.watchlist .up levelbar block.filled {
+  color: var(--success);
+}
+
+.stocks.down > .change,
+.stocks.down > graph,
+.watchlist .down graph,
+.watchlist .down levelbar block.filled {
+  color: var(--danger);
+}
+
+/* The dropdown */
+
+.watchlist {
+  min-width: 340px;
+  border-spacing: 8px;
+}
+
+.watchlist .header .pill.Open {
+  --level: var(--success);
+}
+
+.watchlist .header .pill.Closed {
+  --level: var(--text-muted);
+}
+
+.watchlist .quotes {
+  border-spacing: 2px;
+}
+
+.watchlist .stock {
+  border-radius: var(--radius);
+  transition: background-color 150ms;
+}
+
+.watchlist .stock.open {
+  background: alpha(var(--surface-raised), 0.45);
+}
+
+window.bar .watchlist button.summary,
+.watchlist button.summary {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius);
+  padding: 8px 10px;
+}
+
+window.bar .watchlist button.summary:hover,
+.watchlist button.summary:hover {
+  background: alpha(var(--text), 0.06);
+}
+
+.watchlist .summary > box {
+  border-spacing: 14px;
+}
+
+.watchlist .summary .symbol {
+  font-weight: 800;
+}
+
+.watchlist .summary .name {
+  color: var(--text-muted);
+  font-size: smaller;
+}
+
+.watchlist .summary graph {
+  min-width: 72px;
+  min-height: 26px;
+}
+
+.watchlist .summary .price {
+  font-weight: 700;
+}
+
+.watchlist .change {
+  min-width: 64px;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-size: smaller;
+  font-weight: 700;
+  color: var(--surface);
+}
+
+.watchlist .up .change {
+  background: var(--success);
+}
+
+.watchlist .down .change {
+  background: var(--danger);
+}
+
+.watchlist .summary .change {
+  margin-left: 0;
+}
+
+/* The open row's details */
+
+.watchlist .details {
+  border-spacing: 6px;
+  padding: 0 10px 10px;
+}
+
+.watchlist .details graph {
+  min-height: 72px;
+  margin-bottom: 4px;
+}
+
+.watchlist .details .range {
+  border-spacing: 8px;
+}
+
+.watchlist .low,
+.watchlist .high {
+  color: var(--text-dim);
+  font-size: smaller;
+}
+
+.watchlist .range levelbar trough {
+  min-height: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: alpha(var(--text), 0.1);
+}
+
+.watchlist .range levelbar block {
+  min-height: 4px;
+  border: none;
+  border-radius: 999px;
+}
+
+.watchlist .range levelbar block.empty {
+  background: none;
+}
+
+.watchlist .range levelbar block.filled {
+  background: alpha(currentColor, 0.8);
+}
+
+.watchlist .fact {
+  font-size: smaller;
+}
+
+/* The Yahoo logo in Yahoo's purple, lightened to read on a dark surface. */
+window.bar .watchlist button.yahoo,
+.watchlist button.yahoo {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius);
+  background: alpha(#7e1fff, 0.18);
+  color: #b07bff;
+}
+
+window.bar .watchlist button.yahoo:hover,
+.watchlist button.yahoo:hover {
+  background: #7e1fff;
+  color: white;
+}
+
+.watchlist button.yahoo image {
+  -gtk-icon-size: 22px;
+}

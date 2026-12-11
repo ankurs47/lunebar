@@ -17,7 +17,10 @@ primitives in [widgets.md](widgets.md).
   type-checked and tested in `tests/js/` like the built-ins. They show what the API makes easy,
   so they stay short and use it wherever it can: the screenshot menu (`examples/screenshot/`, for
   Sway) is one `w.define` whose shot is a `bar.action` running grim and slurp through
-  `bar.exec`, with `pick` finding the focused window.
+  `bar.exec`, with `pick` finding the focused window. The stock watchlist (`examples/stocks/`) is
+  a `bar.poll` of Yahoo Finance's spark API through `bar.http`, a quote at a time on the bar and a
+  card per stock in its dropdown, each a `w.graph` against the previous close and a `w.progress`
+  across the day's range.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
