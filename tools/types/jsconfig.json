@@ -14,5 +14,10 @@
       "lunebar": ["../../types/lunebar.d.ts"]
     }
   },
-  "include": ["../../js/default/*.js", "../../tests/types/*.js", "../../types/globals.d.ts"]
+  "include": [
+    "../../js/default/*.js",
+    "../../data/init/*.js",
+    "../../tests/types/*.js",
+    "../../types/globals.d.ts"
+  ]
 }

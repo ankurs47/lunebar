@@ -1,5 +1,5 @@
-// The command line (ipc.md, "Commands"): runs the bar, checks a config, or sends `lunebar msg`.
-// `init` comes with #59.
+// The command line (ipc.md, "Commands"): runs the bar, checks or starts a config, or sends
+// `lunebar msg`.
 use std::cell::Cell;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ use lunebar::compositor::Compositor;
 use lunebar::host::http::Http;
 use lunebar::host::streams::USER_GTK_THEME;
 use lunebar::host::{keyring, secrets};
+use lunebar::init::Outcome;
 use lunebar::ipc::{Paths, Request, client};
 use lunebar::log::Filter;
 use lunebar::services::Services;
@@ -32,6 +33,9 @@ fn main() -> ExitCode {
         Command::Check { dir } => {
             install_default_log();
             exit_code(run_check(&dir.unwrap_or_else(default_config_dir)))
+        }
+        Command::Init { dir, types_only } => {
+            exit_code(init(&dir.unwrap_or_else(default_config_dir), types_only))
         }
         Command::Test { file } => {
             install_default_log();
@@ -169,6 +173,25 @@ fn read_secret() -> Result<String, String> {
         return Err("nothing on stdin".into());
     }
     Ok(text)
+}
+
+// `lunebar init`: prints each file written or kept; 0 when all were, 1 otherwise.
+fn init(dir: &Path, types_only: bool) -> i32 {
+    match lunebar::init::write(dir, types_only) {
+        Ok(done) => {
+            for (path, outcome) in done {
+                match outcome {
+                    Outcome::Written => println!("wrote {}", path.display()),
+                    Outcome::Kept => println!("kept {} (it exists)", path.display()),
+                }
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("lunebar: init: {e}");
+            1
+        }
+    }
 }
 
 // Points the processes the bar starts at its socket (ipc.md, "Socket and protocol").

@@ -93,3 +93,13 @@ export default {
     },
     theme: 'nord',
 };
+
+// A per-host file's override: `null` removes a key, a bar or a bar's key.
+/** @type {import('lunebar').ConfigOverride} */
+export const host = {
+    theme: null,
+    bars: { laptop: null, main: { height: 24, collapse: null } },
+};
+/** @type {import('lunebar').ConfigOverride} */
+// @ts-expect-error: not a bar key
+export const unknown_key = { bars: { main: { size: 24 } } };

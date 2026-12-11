@@ -1,0 +1,11 @@
+/* Your styles, loaded above the theme; saving reloads them in place. The theme's palette is CSS
+   variables, so a few lines recolour the bar:
+
+   :root { --accent: #88c0d0; --radius: 6px; }
+
+   Colours from your wallpaper: matugen/colors.css is a matugen template. Point matugen at it
+   (input_path = "~/.config/lunebar/matugen/colors.css",
+   output_path = "~/.config/lunebar/colors.css"), run it once, then uncomment the import below.
+   An @import must come before any rule. */
+
+/* @import url("colors.css"); */

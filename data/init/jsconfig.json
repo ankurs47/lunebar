@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023"],
+    "types": [],
+    "skipLibCheck": false,
+    "paths": {
+      "lunebar": ["./types/lunebar.d.ts"]
+    }
+  },
+  "include": ["**/*.js", "types/globals.d.ts"]
+}
