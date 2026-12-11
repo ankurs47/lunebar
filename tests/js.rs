@@ -7,10 +7,15 @@ use std::process::Command;
 const SKIPPED: i32 = 77;
 
 fn run(name: &str) {
+    run_with(name, &[]);
+}
+
+fn run_with(name: &str, env: &[(&str, &str)]) {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js").join(format!("{name}.js"));
     let output = Command::new(env!("CARGO_BIN_EXE_lunebar"))
         .arg("--test")
         .arg(&file)
+        .envs(env.iter().copied())
         .output()
         .expect("the binary runs");
     let code = output.status.code().unwrap_or(-1);
@@ -97,3 +102,10 @@ js_tests!(
     notification_widgets,
     notification_daemons
 );
+
+#[test]
+fn dbus_unreachable() {
+    let nowhere = "unix:path=/nonexistent/lunebar-test-bus";
+    let env = [("DBUS_SYSTEM_BUS_ADDRESS", nowhere), ("DBUS_SESSION_BUS_ADDRESS", nowhere)];
+    run_with("dbus_unreachable", &env);
+}
