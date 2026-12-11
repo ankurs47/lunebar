@@ -49,6 +49,10 @@ pub(super) fn set_property(
             value.kind()
         ))
     })?;
+    // glib-rs panics, too, on a value outside the property's range (GLib's own check refuses NaN).
+    if !spec.value_is_valid(&converted) {
+        return Err(HostError::invalid(format!("{}.{name}: out of range", object.type_())));
+    }
     object.set_property_from_value(spec.name(), &converted);
     Ok(())
 }

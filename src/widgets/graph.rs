@@ -38,16 +38,16 @@ mod imp {
         pub values: RefCell<Samples>,
         #[property(get, set, builder(GraphKind::Line))]
         pub kind: Cell<GraphKind>,
-        // NaN can't be a paramspec's declared default (it fails GLib's range check), so these
-        // start at NaN through `Default` below.
-        /// The bottom of the scale; NaN for the data's.
-        #[property(get, set)]
+        // A value that isn't finite is unset. GLib's range check refuses NaN, so these start at
+        // NaN through `Default` below and are unset with infinity, which their range takes.
+        /// The bottom of the scale; not finite for the data's.
+        #[property(get, set, minimum = f64::NEG_INFINITY, maximum = f64::INFINITY)]
         pub min: Cell<f64>,
-        /// The top of the scale; NaN for the data's.
-        #[property(get, set)]
+        /// The top of the scale; not finite for the data's.
+        #[property(get, set, minimum = f64::NEG_INFINITY, maximum = f64::INFINITY)]
         pub max: Cell<f64>,
-        /// Where the dashed line goes; NaN for none.
-        #[property(get, set)]
+        /// Where the dashed line goes; not finite for none.
+        #[property(get, set, minimum = f64::NEG_INFINITY, maximum = f64::INFINITY)]
         pub reference: Cell<f64>,
         #[property(get, set)]
         pub smooth: Cell<bool>,
