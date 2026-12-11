@@ -25,13 +25,40 @@ bars "{ main: { height: 30 } }"
 expect "$first" 30 30
 ok
 
+scenario="the Sway backend follows workspaces and binding modes over IPC (#97, #33)"
+cat >"$dir/init.js" <<'EOF'
+import { caps, effect, svc } from 'lunebar';
+console.log(`caps: modes ${caps.modes}, move_windows ${caps.move_windows}, blur ${caps.blur}`);
+effect(() => {
+    const focused = svc.compositor.workspaces.get().find((w) => w.focused.get());
+    console.log(`focused workspace: ${focused?.name.get()}`);
+});
+effect(() => console.log(`mode: ${svc.compositor.mode.get()}`));
+export default { bars: { main: { height: 30 } } };
+EOF
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$first" 30 30
+logged "sway backend; missing: columns, overview, blur, popup_keys"
+logged "caps: modes true, move_windows true, blur false"
+before=$(swaymsg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
+logged "focused workspace: $before"
+swaymsg -q workspace lunebar-smoke
+logged "focused workspace: lunebar-smoke"
+swaymsg -q mode smoke
+logged "mode: smoke"
+swaymsg -q mode default
+logged "mode: null"
+swaymsg -q workspace "$before"
+logged "focused workspace: $before\$"
+ok
+
 scenario="the generic backend probes Sway's globals before the config runs (#30)"
 cat >"$dir/init.js" <<'EOF'
 import { caps } from 'lunebar';
 console.log(`caps: workspaces ${caps.workspaces}, windows ${caps.windows}, blur ${caps.blur}`);
 export default { bars: { main: { height: 30 } } };
 EOF
-XDG_CONFIG_HOME=$config start "$lunebar"
+LUNEBAR_BACKEND=generic XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$first" 30 30
 # Sway 1.12 added ext-workspace (CI's Ubuntu has 1.11); foreign-toplevel is in both.
 summary=$(grep -o "generic backend; missing: [^;]*" "$log") || fail "no summary ($scenario)"
@@ -44,7 +71,7 @@ ok
 
 scenario="LUNEBAR_CAPS turns capabilities off, and their lists empty"
 # Sway 1.12 has a workspace to empty; on 1.11, windows still turns false.
-LUNEBAR_CAPS=-workspaces,-windows XDG_CONFIG_HOME=$config start "$lunebar"
+LUNEBAR_BACKEND=generic LUNEBAR_CAPS=-workspaces,-windows XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$first" 30 30
 grep -q "generic backend; missing: workspaces, windows, .*; 0 workspaces, 0 windows" "$log" ||
     fail "still on ($scenario)"
