@@ -87,20 +87,32 @@ export class Readers {
  * @extends {Cell<T>}
  */
 export class Source extends Cell {
-    /** @type {Owner | null} the running start's owner */
+    /** @internal @type {Owner | null} the running start's owner */
     running = null;
-    /** Whether a value was set since it started. */
+    /** @internal Whether a value was set since it started. */
     fresh = false;
+    /** @internal */
     linger_timer = 0;
-    /** The derives, effects and `ready()` calls reading it. */
+    /** @internal The derives, effects and `ready()` calls reading it. */
     readers = new Readers(
         () => this.observed(),
         () => this.unobserved(),
     );
-    /** @type {Set<() => void>} `ready()` calls waiting for the next set */
+    /** @internal @type {Set<() => void>} `ready()` calls waiting for the next set */
     waiters = new Set();
+    /** @internal @type {SourceOptions<T>['start']} */
+    start;
+    /** @internal @type {number} seconds */
+    linger;
+    /** @internal @type {SourceOptions<T>['on_stop']} */
+    on_stop;
+    /** @internal @type {Owner} */
+    parent;
 
-    /** @param {SourceOptions<T>} opts */
+    /**
+     * @internal
+     * @param {SourceOptions<T>} opts
+     */
     constructor({ init, start, linger = 0, on_stop }) {
         // Pending until the first set when no `init` is given, as api.md says.
         super(init === undefined ? /** @type {T} */ (/** @type {unknown} */ (PENDING)) : init);
@@ -110,7 +122,7 @@ export class Source extends Cell {
         this.parent = current_owner();
     }
 
-    /** @param {T} value */
+    /** @internal @param {T} value */
     set = (value) => {
         this.fresh = true;
         this.write(value);
@@ -124,6 +136,7 @@ export class Source extends Cell {
         return super.get();
     }
 
+    /** @internal */
     observed() {
         if (this.linger_timer) {
             clearTimeout(this.linger_timer);
@@ -137,11 +150,13 @@ export class Source extends Cell {
         untracked(() => call(running, 'a source', this.start, this.set));
     }
 
+    /** @internal */
     unobserved() {
         if (this.linger === 0) this.stop();
         else this.linger_timer = setTimeout(() => this.stop(), this.linger * 1000);
     }
 
+    /** @internal */
     stop() {
         this.linger_timer = 0;
         this.running?.dispose();

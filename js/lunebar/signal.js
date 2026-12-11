@@ -51,7 +51,7 @@ function read(value) {
  * @template [T=any]
  */
 export class Signal {
-    /** @type {T} set by each subclass's constructor; PENDING while pending */
+    /** @internal @type {T} set by each subclass's constructor; PENDING while pending */
     value = /** @type {T} */ (/** @type {unknown} */ (PENDING));
     /** @type {Derive<boolean> | null} */
     #pending = null;
@@ -145,6 +145,9 @@ export class Signal {
  * @extends {Signal<T>}
  */
 export class Cell extends Signal {
+    /** @internal @type {ReturnType<typeof signal<T>>} */
+    cell;
+
     /** @param {T} init PENDING for a cell pending until its first write */
     constructor(init) {
         super();
@@ -168,6 +171,7 @@ export class Cell extends Signal {
      * Sets the value and marks what depends on it, unless it's `Object.is` the old one. A pending
      * cell stops being pending.
      *
+     * @internal
      * @param {T} value
      */
     write(value) {
@@ -220,7 +224,15 @@ const RETURNED_PROMISE =
  * @extends {Signal<T>}
  */
 export class Derive extends Signal {
+    /** @internal @type {() => T} */
+    fn;
+    /** @internal @type {import('./report.js').Site | null} */
+    site;
+    /** @internal @type {() => T} */
+    computed;
+
     /**
+     * @internal
      * @param {() => T} fn
      * @param {import('./report.js').Site | null} [site] where config code made it, for errors
      */
@@ -238,6 +250,7 @@ export class Derive extends Signal {
 
     // A throw keeps the last value, and a pending read leaves the derive pending: neither may
     // reach alien-signals, whose flush would drop the effects still queued.
+    /** @internal */
     compute() {
         try {
             const value = as_observer(this, this.fn);

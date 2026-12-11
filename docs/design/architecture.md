@@ -141,7 +141,7 @@ js/             Embedded; imported as lunebar:/<path>
   default/      The default config
 data/           base.css, themes, icons (written by tools/icons/vendor.sh)
 tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
-types/          Declarations for tsc
+types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)
 ```
 
 ## The JS engine

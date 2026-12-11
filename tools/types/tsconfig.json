@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "stripInternal": true,
+    "rootDir": "../../js/lunebar"
+  },
+  "include": ["../../js/lunebar/**/*.js", "../../types/globals.d.ts"],
+  "exclude": ["../../js/lunebar/vendor"]
+}

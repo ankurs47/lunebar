@@ -4,7 +4,7 @@
 // adjust, what's connected, power), then what wants attention and the way out.
 import { w } from 'lunebar';
 
-/** @type {import('../lunebar/config.js').Config} */
+/** @type {import('lunebar').Config} */
 export default {
     bars: {
         main: {

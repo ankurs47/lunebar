@@ -62,6 +62,29 @@ repos:
         entry: tsc -p tsconfig.json
         files: ^(js/|tests/js/|types/|tsconfig\.json$)
         pass_filenames: false
+      # types/lunebar.d.ts, what configs are checked against (config.md, "Editor support"): the
+      # hook rewrites it, so a stale one fails here and in CI. rollup-plugin-dts needs a compiler
+      # API, which tsc 7 lacks; @typescript/typescript6 is its fallback.
+      - id: lunebar-types
+        name: types/lunebar.d.ts (generated)
+        language: node
+        additional_dependencies:
+          - typescript@7.0.2
+          - "@typescript/typescript6@6.0.2"
+          - rollup@4.70.2
+          - rollup-plugin-dts@6.5.1
+        entry: tools/types/generate.sh
+        files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|tsconfig\.json$)
+        pass_filenames: false
+      # The default config and tests/types/ against types/lunebar.d.ts alone, as a user's editor
+      # sees them.
+      - id: tsc-configs
+        name: tsc (configs against types/lunebar.d.ts)
+        language: node
+        additional_dependencies: ["typescript@7.0.2"]
+        entry: tsc -p tools/types/jsconfig.json
+        files: ^(js/|types/|tests/types/|tools/types/)
+        pass_filenames: false
       - id: no-push-to-main
         name: refuse pushes to main (open a PR instead)
         language: script

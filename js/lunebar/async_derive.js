@@ -28,17 +28,21 @@ export class AsyncDerive extends Source {
      * @type {State<number>}
      */
     updated = new State(/** @type {number} */ (/** @type {unknown} */ (PENDING)));
-    /** When the last run failed, in ms since the epoch, for `status:`'s tooltip; 0 before one. */
+    /** @internal When the last run failed, in ms since the epoch, for `status:`'s tooltip. */
     failed_at = 0;
-    /** Bumped to ask for a run: the effect reads it. */
+    /** @internal Bumped to ask for a run: the effect reads it. */
     asked = new State(0);
-    /** Counts runs, so only the latest one's result lands. */
+    /** @internal Counts runs, so only the latest one's result lands. */
     runs = 0;
-    /** @type {Effect | null} the running effect, while read */
+    /** @internal @type {Effect | null} the running effect, while read */
     runner = null;
+    /** @internal */
     what = 'an async derive';
+    /** @internal @type {() => unknown} */
+    fn;
 
     /**
+     * @internal
      * @param {() => unknown} fn a generator function, or any function a run may call
      * @param {{ init?: T, linger?: number | string }} opts
      */
@@ -53,6 +57,7 @@ export class AsyncDerive extends Source {
     };
 
     // Under the source's own owner, as it starts.
+    /** @internal */
     begin() {
         // The source's owner, not the runner, which is cleared before each run.
         on_cleanup(() => {
@@ -61,7 +66,7 @@ export class AsyncDerive extends Source {
         this.start_runner();
     }
 
-    /** Starts the effect that runs `fn`, under the source's owner, while it runs. */
+    /** @internal Starts the effect that runs `fn`, under the source's owner, while it runs. */
     start_runner() {
         const owner = this.running;
         if (!owner || this.runner) return;
@@ -74,6 +79,7 @@ export class AsyncDerive extends Source {
     /**
      * One run, under `runner` (cleared before each): tracked up to its first `yield`.
      *
+     * @internal
      * @param {Effect} runner
      */
     attempt(runner) {
@@ -81,7 +87,7 @@ export class AsyncDerive extends Source {
         this.start_run(runner);
     }
 
-    /** @param {Effect} runner */
+    /** @internal @param {Effect} runner */
     start_run(runner) {
         const run = ++this.runs;
         invoke(runner, this.fn).then(
@@ -90,7 +96,7 @@ export class AsyncDerive extends Source {
         );
     }
 
-    /** @param {any} value */
+    /** @internal @param {any} value */
     succeed(value) {
         this.set(value);
         this.error.set(null);
@@ -101,6 +107,7 @@ export class AsyncDerive extends Source {
      * Sets `error`, logging only the first of a streak of failures. An abort is the run's own
      * cancellation, not a failure.
      *
+     * @internal
      * @param {unknown} e
      */
     fail(e) {

@@ -16,7 +16,17 @@ const codepoint_check = (v) => (is_codepoint(v) ? null : 'a codepoint, such as 0
 
 /** An icon reference: what `bar.icon` hands out, accepted wherever an icon is. */
 export class IconRef {
+    // biome-ignore lint/correctness/noUnusedPrivateClassMembers: in types/lunebar.d.ts, where every other member is stripped, it keeps the type nominal
+    #brand = true;
+    /** @internal @type {'named' | 'app' | 'glyph'} */
+    kind;
+    /** @internal @type {string | number} */
+    value;
+    /** @internal @type {unknown} */
+    fallback;
+
     /**
+     * @internal
      * @param {'named' | 'app' | 'glyph'} kind
      * @param {string | number} value the name, app id or codepoint
      * @param {unknown} [fallback] a glyph's fallback: a reference, a theme name or null

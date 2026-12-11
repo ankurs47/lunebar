@@ -48,7 +48,15 @@ const DEFAULTS = { align: 'auto', arrow: false, class: null, max_height: null, b
 
 /** A dropdown as a widget's `dropdown` prop holds it: `w.dropdown(content, options)`. */
 export class DropdownSpec {
+    // biome-ignore lint/correctness/noUnusedPrivateClassMembers: in types/lunebar.d.ts, where every other member is stripped, it keeps the type nominal
+    #brand = true;
+    /** @internal @type {Content} */
+    content;
+    /** @internal @type {Readonly<Options>} */
+    options;
+
     /**
+     * @internal
      * @param {Content} content
      * @param {Options} options
      */

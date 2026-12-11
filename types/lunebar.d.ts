@@ -1,0 +1,1994 @@
+/**
+ * A reactive value (api.md, "Reactivity"): `get()` reads it and subscribes the computation running
+ * now, `peek()` reads it without subscribing. `State`, `Derive` and sources are signals.
+ *
+ * @template [T=any]
+ */
+declare class Signal$2<T = any> {
+    #private;
+    /**
+     * The current value; subscribes the running derive or effect.
+     *
+     * @returns {T}
+     */
+    get(): T;
+    /**
+     * The current value, without subscribing; undefined while pending.
+     *
+     * @returns {T}
+     */
+    peek(): T;
+    /**
+     * A signal of whether this one is pending: a read of it would throw PENDING. Made on first
+     * access.
+     *
+     * @returns {Derive<boolean>}
+     */
+    get pending(): Derive<boolean>;
+    /**
+     * A signal of `fn(value)`: `bar.derive(() => fn(s.get()))`.
+     *
+     * @template U
+     * @param {(value: T) => U} fn
+     * @returns {Derive<U>}
+     */
+    map<U>(fn: (value: T) => U): Derive<U>;
+    /**
+     * A signal of `a` while this one is truthy, else `b`.
+     *
+     * @template A, B
+     * @param {A} a
+     * @param {B} b
+     * @returns {Derive<A | B>}
+     */
+    choose<A, B>(a: A, b: B): Derive<A | B>;
+    /**
+     * Resolves with the value: at once unless pending, else at the first value, rejecting after
+     * READY_TIMEOUT_S.
+     *
+     * @returns {Promise<T>}
+     */
+    ready(): Promise<T>;
+}
+/**
+ * A signal that holds what was set: a state, or a source's latest value.
+ *
+ * @template [T=any]
+ * @extends {Signal<T>}
+ */
+declare class Cell<T = any> extends Signal$2<T> {
+    /** @param {T} init PENDING for a cell pending until its first write */
+    constructor(init: T);
+    /** @returns {T} */
+    get(): T;
+    /** @returns {T} */
+    peek(): T;
+}
+/**
+ * A writable signal: `bar.state(init)`. A service's writable field has the same `set`, `update`
+ * and `toggle` (feed.js).
+ *
+ * @template [T=any]
+ * @extends {Cell<T>}
+ */
+declare class State$1<T = any> extends Cell<T> {
+    /** @param {T} value */
+    set(value: T): void;
+    /** @param {(value: T) => T} fn */
+    update(fn: (value: T) => T): void;
+    /** Sets a boolean to its opposite. */
+    toggle(): void;
+}
+/**
+ * A read-only signal computed from others, cached while subscribed: `bar.derive(fn)`.
+ *
+ * @template [T=any]
+ * @extends {Signal<T>}
+ */
+declare class Derive<T = any> extends Signal$2<T> {
+    /** @returns {T} */
+    get(): T;
+}
+
+type Output = {
+    connector: string;
+    make: string;
+    model: string;
+    description: string;
+};
+
+/**
+ * Runs `fn` when the current owner is disposed, or before the effect running now runs again.
+ *
+ * @param {() => void} fn
+ */
+declare function on_cleanup(fn: () => void): void;
+
+type Context$1 = {
+    output: Output;
+    bar: string;
+};
+
+type Check$2 = (value: unknown) => string | null;
+/**
+ * @param {...string} choices
+ * @returns {Check}
+ */
+declare function one_of(...choices: string[]): Check$2;
+
+declare const CODEPOINTS: Readonly<{
+    alert: 983080;
+    app_generic: 985286;
+    battery_10: 983162;
+    battery_20: 983163;
+    battery_30: 983164;
+    battery_40: 983165;
+    battery_50: 983166;
+    battery_60: 983167;
+    battery_70: 983168;
+    battery_80: 983169;
+    battery_90: 983170;
+    battery_100: 983161;
+    battery_alert: 987340;
+    battery_charging_10: 985244;
+    battery_charging_20: 983174;
+    battery_charging_30: 983175;
+    battery_charging_40: 983176;
+    battery_charging_50: 985245;
+    battery_charging_60: 983177;
+    battery_charging_70: 985246;
+    battery_charging_80: 983178;
+    battery_charging_90: 983179;
+    battery_charging_100: 983173;
+    battery_unknown: 983185;
+    bell: 983194;
+    bell_off: 983195;
+    bell_unread: 987499;
+    bluetooth: 983215;
+    bluetooth_connected: 983217;
+    bluetooth_off: 983218;
+    bring_here: 986542;
+    brightness_high: 983264;
+    brightness_low: 983262;
+    brightness_medium: 983263;
+    calendar: 983277;
+    check: 983340;
+    chevron_down: 983360;
+    chevron_left: 983361;
+    chevron_right: 983362;
+    chevron_up: 983363;
+    close: 983382;
+    copy: 983439;
+    cpu: 62652;
+    devices: 987056;
+    disk: 983754;
+    ethernet: 983552;
+    ethernet_lock: 984450;
+    fan: 983568;
+    gamepad: 983703;
+    github: 62472;
+    headphones: 983755;
+    headset: 983758;
+    humidity: 984462;
+    keyboard: 983820;
+    lightbulb: 983861;
+    lock: 983870;
+    logout: 983875;
+    memory: 983899;
+    mic: 983916;
+    mic_muted: 983917;
+    mouse: 983933;
+    music: 983943;
+    network_offline: 983833;
+    new_window: 984012;
+    pause: 984036;
+    phone: 983324;
+    play: 984074;
+    power: 984101;
+    power_balanced: 984529;
+    power_performance: 988382;
+    power_saver: 983850;
+    radio_off: 984125;
+    radio_on: 984126;
+    refresh: 984144;
+    repeat: 984150;
+    repeat_once: 984152;
+    restart: 984841;
+    saved: 983232;
+    settings: 984211;
+    shuffle: 984223;
+    skip_next: 984237;
+    skip_previous: 984238;
+    sleep: 985348;
+    speaker: 984259;
+    stay_awake_off: 983561;
+    stay_awake_on: 983560;
+    sunrise: 984476;
+    sunset: 984475;
+    swap: 984289;
+    temperature: 984335;
+    tv: 984322;
+    umbrella: 984394;
+    uv: 989182;
+    volume_high: 984446;
+    volume_low: 984447;
+    volume_medium: 984448;
+    volume_muted: 984449;
+    vpn: 984450;
+    weather_clear: 984473;
+    weather_clear_night: 984468;
+    weather_cloudy: 984464;
+    weather_fog: 984465;
+    weather_hail: 984466;
+    weather_partly_cloudy: 984469;
+    weather_partly_cloudy_night: 986929;
+    weather_pouring: 984470;
+    weather_rain: 984471;
+    weather_sleet: 984703;
+    weather_snow: 984472;
+    weather_storm: 984702;
+    weather_unknown: 986927;
+    wifi_off: 984490;
+    wifi_strength_0: 985391;
+    wifi_strength_0_lock: 985388;
+    wifi_strength_1: 985375;
+    wifi_strength_1_lock: 985377;
+    wifi_strength_2: 985378;
+    wifi_strength_2_lock: 985380;
+    wifi_strength_3: 985381;
+    wifi_strength_3_lock: 985383;
+    wifi_strength_4: 985384;
+    wifi_strength_4_lock: 985386;
+    wind: 984477;
+}>;
+
+/** An icon reference: what `bar.icon` hands out, accepted wherever an icon is. */
+declare class IconRef {
+    #private;
+}
+declare const helpers: Readonly<{
+    /**
+     * The battery icon for `percent`, in steps of ten.
+     *
+     * @param {number | null} percent `null` without a battery
+     * @param {{ charging?: boolean }} [opts]
+     */
+    battery(percent: number | null, opts?: {
+        charging?: boolean;
+    }): IconRef;
+    /**
+     * @param {number | null} level percent
+     * @param {boolean} [muted]
+     */
+    volume(level: number | null, muted?: boolean): IconRef;
+    /**
+     * The Wi-Fi signal for `strength`; with `lock`, the same bars with a lock drawn in (a VPN up).
+     *
+     * @param {number | null} strength percent; `null` when there's no Wi-Fi
+     * @param {{ lock?: boolean }} [opts]
+     */
+    wifi(strength: number | null, opts?: {
+        lock?: boolean;
+    }): IconRef;
+    /** @param {number | null} level percent */
+    brightness(level: number | null): IconRef;
+    /**
+     * The installed app's icon, found from its `app_id` (icons.md, "Resolving").
+     *
+     * @param {string} app_id
+     */
+    app(app_id: string): IconRef;
+    /**
+     * A Nerd Font glyph, or `fallback` where no installed font has it.
+     *
+     * @param {number} codepoint
+     * @param {unknown} [fallback] a reference or theme name; nothing by default
+     */
+    glyph(codepoint: number, fallback?: unknown): IconRef;
+}>;
+type Icons = {
+    readonly [name in keyof typeof CODEPOINTS]: IconRef;
+} & {
+    readonly [name: string]: IconRef;
+} & typeof helpers;
+/**
+ * @typedef {{ readonly [name in keyof typeof CODEPOINTS]: IconRef }
+ *   & { readonly [name: string]: IconRef } & typeof helpers} Icons
+ */
+/** `bar.icon`: `bar.icon.cpu`, `bar.icon.battery(54)`, `bar.icon.app('firefox')`, ... */
+declare const icon: Icons;
+
+type Child$1 = Blueprint | string | number | Signal$2 | IconRef | ((ctx: Context$1) => unknown);
+/**
+ * How a primitive is made and built.
+ *
+ * @typedef {object} Primitive
+ * @property {string} type `'label'`, as in `w.label`
+ * @property {Record<string, import('./props.js').Prop>} props its options, common ones included
+ * @property {string[]} content what the arguments before the options set, in order; `children`
+ *   is the children: `w.label(text, options)`, `w.row(children, options)`, `w.each(items, row)`
+ * @property {(bp: Blueprint, mount: import('./mount.js').Mount,
+ *   range?: import('./range.js').Range) => any} build makes its GTK widget, or for a structure
+ *   primitive (`w.each`) fills `range`
+ * @property {boolean} [structure] it inserts children into its parent instead of being a widget
+ * @property {string[]} [required] the content that must be given: `w.stack`'s pages
+ * @property {(props: Record<string, unknown>) => string | null} [check] what the props together
+ *   must be, else what's wrong: an input with nothing to set
+ */
+/**
+ * A child as given in a children array: a blueprint, text or a signal of it (a label), a
+ * `bar.icon` reference (an icon), or a component function.
+ *
+ * @typedef {Blueprint | string | number | Signal | IconRef
+ *   | ((ctx: import('./mount.js').Context) => unknown)} Child
+ */
+declare class Blueprint {
+    #private;
+}
+
+type BarConfig$1 = {
+    /**
+     * which outputs get this bar; every output by default
+     */
+    output?: unknown;
+    position?: 'top' | 'bottom';
+    /**
+     * thickness in pixels; unset, the content's natural height
+     */
+    height?: number;
+    layer?: 'background' | 'bottom' | 'top' | 'overlay';
+    /**
+     * reserves the bar's space so windows don't cover it
+     */
+    exclusive?: boolean;
+    margin?: number | {
+        top?: number;
+        right?: number;
+        bottom?: number;
+        left?: number;
+    };
+    /**
+     * layer-shell namespace, for compositor rules
+     */
+    namespace?: string;
+    /**
+     * extra CSS classes on the bar's window
+     */
+    class?: string | string[];
+    hide_on_fullscreen?: boolean;
+    blur?: boolean;
+    /**
+     * `false` leaves `w.errors` off this bar
+     */
+    errors?: boolean;
+    left?: Child$1[];
+    center?: Child$1[];
+    right?: Child$1[];
+    /**
+     * widget names to drop, first first, when the sides crowd the centre
+     */
+    collapse?: string[];
+};
+type Config$1 = {
+    /**
+     * bars by name
+     */
+    bars?: Record<string, BarConfig$1>;
+    /**
+     * a folder in themes/, else a built-in theme
+     */
+    theme?: string | Signal$2 | (() => string);
+    /**
+     * `false` drops the shipped base stylesheet
+     */
+    base_style?: boolean;
+    /**
+     * `{ style, names, apps }`
+     */
+    icons?: object;
+    icon_theme?: string;
+    /**
+     * service options by service name
+     */
+    services?: Record<string, object>;
+    log_level?: 'debug' | 'info' | 'warn' | 'error' | Record<string, string>;
+    notify_errors?: boolean;
+};
+
+type Signal$1 = Signal$2;
+type SourceOptions<T = any> = {
+    /**
+     * the value before the first `set`; without it, pending until then
+     */
+    init?: T;
+    /**
+     * runs under the source's own owner
+     * while anything subscribes; may be a generator
+     */
+    start: (set: (value: T) => void) => unknown;
+    /**
+     * how long it keeps running after the last subscriber goes
+     */
+    linger?: number | string;
+    /**
+     * called when it stops, for `family`
+     */
+    on_stop?: () => void;
+};
+/**
+ * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
+ *
+ * @template [T=any]
+ * @extends {Cell<T>}
+ */
+declare class Source<T = any> extends Cell<T> {
+    get(): T;
+    /** Resolves with a fresh value: at once while running with one, else after starting. */
+    ready(): Promise<any>;
+}
+/**
+ * `bar.source(start, { init, linger })`.
+ *
+ * @template T
+ * @param {SourceOptions<T>['start']} start
+ * @param {{ init?: T, linger?: number | string }} [opts]
+ * @returns {Source<T>}
+ */
+declare function source<T>(start: SourceOptions<T>['start'], opts?: {
+    init?: T;
+    linger?: number | string;
+}): Source<T>;
+/**
+ * `bar.family(make, { linger })`: a function of a key that returns one shared signal per key. The
+ * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
+ * signal is forgotten `linger` after its last subscriber goes.
+ *
+ * @param {(...key: any[]) => Signal} make
+ * @param {{ linger?: number | string }} [opts]
+ */
+declare function family(make: (...key: any[]) => Signal$1, opts?: {
+    linger?: number | string;
+}): (/** @type {any[]} */ ...key: any[]) => Source<any>;
+/**
+ * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
+ * into a derive, or a value), oldest first, gathered while it is read.
+ *
+ * @template T
+ * @param {import('./signal.js').Signal<T> | (() => T) | T} value
+ * @param {number} n
+ * @returns {Source<T[]>}
+ */
+declare function history<T>(value: Signal$2<T> | (() => T) | T, n: number): Source<T[]>;
+
+/**
+ * A signal of what a generator last returned, re-run while read: `bar.derive(function* ...)`.
+ *
+ * @template [T=any]
+ * @extends {Source<T>}
+ */
+declare class AsyncDerive<T = any> extends Source<T> {
+    /**
+     * The last run's failure, or `null` since the last success.
+     *
+     * @type {State<any>} an Error usually, but anything can be thrown
+     */
+    error: State$1<any>;
+    /**
+     * When the last run succeeded, in ms since the epoch; pending until one does.
+     *
+     * @type {State<number>}
+     */
+    updated: State$1<number>;
+    /** Runs it again now (in the next flush) while read; bound, so it can be a handler. */
+    refresh: () => void;
+}
+
+type Action<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
+    running: State$1<boolean>;
+    error: State$1<any>;
+};
+/**
+ * @template {unknown[]} A
+ * @template T
+ * @typedef {((...args: A) => Promise<T | undefined>) & {
+ *   running: State<boolean>, error: State<any> }} Action
+ */
+/**
+ * `bar.action(fn)`: a function running `fn` with its arguments, at most one run at a time. Its
+ * Promise never rejects: a failure sets `error` and resolves `undefined`.
+ *
+ * @template {unknown[]} A
+ * @template T
+ * @param {(...args: A) => Generator<unknown, T, any> | Promise<T> | T} fn
+ * @returns {Action<A, T>}
+ */
+declare function action<A extends unknown[], T>(fn: (...args: A) => Generator<unknown, T, any> | Promise<T> | T): Action<A, T>;
+
+type App = {
+    /**
+     * the desktop id, without `.desktop`
+     */
+    id: string;
+    name: string;
+    /**
+     * a theme icon name or a path
+     */
+    icon: string | null;
+    /**
+     * its desktop actions
+     * ("New Private Window")
+     */
+    actions: readonly Readonly<{
+        id: string;
+        name: string;
+    }>[];
+    /**
+     * starts the app
+     */
+    launch: () => void;
+    /**
+     * starts one of its `actions`
+     */
+    launch_action: (id: string) => void;
+};
+/**
+ * @typedef {object} App
+ * @property {string} id the desktop id, without `.desktop`
+ * @property {string} name
+ * @property {string | null} icon a theme icon name or a path
+ * @property {readonly Readonly<{ id: string, name: string }>[]} actions its desktop actions
+ *   ("New Private Window")
+ * @property {() => void} launch starts the app
+ * @property {(id: string) => void} launch_action starts one of its `actions`
+ */
+/**
+ * The app `app_id` belongs to, or null; ends with the calling owner.
+ *
+ * @param {string} app_id a window's `app_id`
+ * @returns {Promise<App | null>}
+ */
+declare function lookup(app_id: string): Promise<App | null>;
+/** `bar.apps.lookup(app_id)`. */
+declare const apps: Readonly<{
+    lookup: typeof lookup;
+}>;
+
+type Arming = {
+    /**
+     * the armed key, or `null`
+     */
+    armed: State$1<string | null>;
+    /**
+     * runs `run` if `key` is armed
+     * (returning its result), else arms `key`
+     */
+    press: (key: string, run: () => unknown) => unknown;
+    disarm: () => void;
+    /**
+     * a line that drains
+     * over the timeout while `key` is armed, hidden otherwise
+     */
+    line: (key: string) => Blueprint;
+};
+/**
+ * @typedef {object} Arming
+ * @property {State<string | null>} armed the armed key, or `null`
+ * @property {(key: string, run: () => unknown) => unknown} press runs `run` if `key` is armed
+ *   (returning its result), else arms `key`
+ * @property {() => void} disarm
+ * @property {(key: string) => import('./widgets/blueprint.js').Blueprint} line a line that drains
+ *   over the timeout while `key` is armed, hidden otherwise
+ */
+/**
+ * `bar.arming({ timeout })`: `timeout` is 3 s by default.
+ *
+ * @param {{ timeout?: number | string }} [options]
+ * @returns {Arming}
+ */
+declare function arming(options?: {
+    timeout?: number | string;
+}): Arming;
+
+type Caps = {
+    /**
+     * `svc.compositor.workspaces`, `focus_workspace()`
+     */
+    workspaces: boolean;
+    /**
+     * `windows`, `focused_window`, `window.focus()`, `window.close()`
+     */
+    windows: boolean;
+    /**
+     * windows report `workspace`
+     */
+    window_workspaces: boolean;
+    /**
+     * `window.move_to(workspace_id)`
+     */
+    move_windows: boolean;
+    /**
+     * windows and workspaces report `urgent`
+     */
+    urgent: boolean;
+    /**
+     * windows report `fullscreen`, so `hide_on_fullscreen` works
+     */
+    fullscreen: boolean;
+    /**
+     * windows report `column` in a scrolling layout
+     */
+    columns: boolean;
+    /**
+     * `keyboard_layout`, `keyboard_layouts`, switching
+     */
+    keyboard_layout: boolean;
+    /**
+     * `mode`: Sway's binding mode, Hyprland's submap
+     */
+    modes: boolean;
+    /**
+     * `overview`, `toggle_overview()`
+     */
+    overview: boolean;
+    /**
+     * `power_off_monitors()`
+     */
+    power_off_monitors: boolean;
+    /**
+     * `quit()`: ends the session
+     */
+    quit: boolean;
+    /**
+     * the bar can ask for blur behind it
+     */
+    blur: boolean;
+    /**
+     * an open dropdown receives keys
+     */
+    popup_keys: boolean;
+    /**
+     * per-window capture is possible
+     */
+    window_capture: boolean;
+};
+/** The running backend's capabilities. */
+declare const caps: Readonly<Caps>;
+
+type Check$1 = Check$2;
+/** @typedef {import('./checks.js').Check} Check */
+/**
+ * A list whose every item passes `item`.
+ *
+ * @param {Check} item
+ * @returns {Check}
+ */
+declare function list_of(item: Check$1): Check$1;
+/**
+ * A plain object whose every value passes `item`.
+ *
+ * @param {Check} item
+ * @returns {Check}
+ */
+declare function record_of(item: Check$1): Check$1;
+/**
+ * `null`, `undefined` or what passes `check`.
+ *
+ * @param {Check} check
+ * @returns {Check}
+ */
+declare function optional(check: Check$1): Check$1;
+/** The check vocabulary. */
+declare const check: Readonly<{
+    any: Check$2;
+    number: Check$2;
+    boolean: Check$2;
+    string: Check$2;
+    callback: Check$2;
+    command: Check$2;
+    icon: Check$2;
+    signal: Check$2;
+    one_of: typeof one_of;
+    list_of: typeof list_of;
+    record_of: typeof record_of;
+    optional: typeof optional;
+}>;
+
+/** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
+declare class Prop extends Derive {
+    /**
+     * Sets a writable property; the new value shows once the daemon announces it.
+     *
+     * @param {unknown} value
+     * @returns {Promise<void>}
+     */
+    set(value: unknown): Promise<void>;
+}
+/** What `bus.proxy` resolves with. */
+declare class DBusProxy {
+    /**
+     * Every property by name, all at once.
+     *
+     * @type {State<Record<string, unknown>>}
+     */
+    properties: State$1<Record<string, unknown>>;
+    /** @param {string} name */
+    prop(name: string): Prop;
+    /**
+     * Calls `method`: its value, a list when it answers several, `undefined` for none.
+     *
+     * @param {string} method
+     * @param {...unknown} args
+     * @returns {Promise<any>}
+     */
+    call(method: string, ...args: unknown[]): Promise<any>;
+    /**
+     * `fn(...args)` on each `signal`, until the current owner is disposed.
+     *
+     * @param {string} signal
+     * @param {(...args: any[]) => unknown} fn may be a generator
+     */
+    on(signal: string, fn: (...args: any[]) => unknown): void;
+}
+declare class Bus {
+    /**
+     * A proxy for `iface` at `path` of `name`; both default from `name`
+     * (`org.freedesktop.UPower` → `/org/freedesktop/UPower`).
+     *
+     * @param {string} name
+     * @param {{ path?: string, iface?: string }} [opts]
+     * @returns {Promise<DBusProxy>}
+     */
+    proxy(name: string, opts?: {
+        path?: string;
+        iface?: string;
+    }): Promise<DBusProxy>;
+    /**
+     * Whether `name` has an owner, kept current; `false` until known.
+     *
+     * @param {string} name
+     * @returns {State}
+     */
+    watch_name(name: string): State$1;
+    /**
+     * The tree of the ObjectManager at `path` of `name`, kept current: `{ [path]: { [iface]:
+     * { [property]: value } } }`, or what the jq program `pick` makes of it; `null` until known.
+     * A pick that fails is reported, and the tree keeps its last value.
+     *
+     * @param {string} name
+     * @param {string} path
+     * @param {{ pick?: string }} [opts]
+     * @returns {State}
+     */
+    objects(name: string, path: string, opts?: {
+        pick?: string;
+    }): State$1;
+}
+/** `bar.dbus.system` and `bar.dbus.session`. */
+declare const dbus: {
+    system: Bus;
+    session: Bus;
+};
+
+type Target = {
+    output?: string;
+};
+/**
+ * `bar.dropdown`: open, close and toggle a dropdown by its widget's name, and `current`, the open
+ * one's name. The output defaults to the focused one, else the first bar's that has it.
+ */
+declare const dropdown$1: Readonly<{
+    /**
+     * @param {string} name
+     * @param {Target} [options]
+     */
+    open: (name: string, options?: Target) => void;
+    /**
+     * @param {string} [name] the open one when not given
+     * @param {Target} [options]
+     */
+    close: (name?: string, options?: Target) => void;
+    /**
+     * @param {string} name
+     * @param {Target} [options]
+     */
+    toggle: (name: string, options?: Target) => void;
+    current: Derive<string | null>;
+}>;
+
+/**
+ * `bar.effect(fn)`: runs `fn` now and whenever what it read changes; returns a function that stops
+ * it. `fn` may be a generator or `async` function.
+ *
+ * @param {() => unknown} fn
+ */
+declare function effect(fn: () => unknown): () => void;
+
+type ExecResult = {
+    stdout: string;
+    /**
+     * the exit status, or 128 + the signal that ended it; 127 when the
+     * program wasn't found
+     */
+    status: number;
+    /**
+     * its last 4 KB, in whole lines (it's logged too)
+     */
+    stderr: string;
+    /**
+     * the `pick` program's result
+     */
+    picked?: unknown;
+};
+/**
+ * @typedef {object} ExecResult
+ * @property {string} stdout
+ * @property {number} status the exit status, or 128 + the signal that ended it; 127 when the
+ *   program wasn't found
+ * @property {string} stderr its last 4 KB, in whole lines (it's logged too)
+ * @property {unknown} [picked] the `pick` program's result
+ */
+/** A command that exited with a status other than 0, under `check`. */
+declare class ExecError extends Error {
+    result: ExecResult;
+    /** A short text to show: stderr's last line, else the status. */
+    reason: string;
+    /**
+     * @param {string[]} cmd
+     * @param {ExecResult} result
+     */
+    constructor(cmd: string[], result: ExecResult);
+}
+/**
+ * `bar.exec(cmd, { env, timeout, check, pick })`: `{ stdout, status }`. A status other than 0
+ * rejects with an `ExecError` unless `check: false`; `pick` is a jq program run on stdout as JSON,
+ * its result in `picked`.
+ *
+ * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
+ * @param {{ env?: Record<string, string>, timeout?: number | string, check?: boolean,
+ *   pick?: string }} [opts]
+ * @returns {Promise<ExecResult>}
+ */
+declare function exec(cmd: string[], opts?: {
+    env?: Record<string, string>;
+    timeout?: number | string;
+    check?: boolean;
+    pick?: string;
+}): Promise<ExecResult>;
+declare namespace exec {
+    var json: (cmd: string[], opts?: {
+        env?: Record<string, string>;
+        timeout?: number | string;
+        pick?: string;
+    }) => Promise<unknown>;
+}
+
+type Parse = 'text' | 'json' | 'lines' | 'number' | ((text: string) => unknown);
+
+/**
+ * `bar.follow(cmd, { init, parse, linger })`: each stdout line, parsed, is the signal's value. A
+ * line that doesn't parse is reported and skipped.
+ *
+ * @param {string[]} cmd
+ * @param {{ init?: unknown, parse?: import('./parse.js').Parse, linger?: number | string }}
+ *   [opts] `linger`: seconds it keeps running after the last reader goes
+ */
+declare function follow(cmd: string[], opts?: {
+    init?: unknown;
+    parse?: Parse;
+    linger?: number | string;
+}): Source<any>;
+
+/**
+ * `level` as `'40%'`.
+ *
+ * @param {number | null} level
+ */
+declare function percent(level: number | null): string;
+/**
+ * `seconds` as `'2 h 10 min'`, `'40 min'` or `'1 h'`, at least a minute; with `style: 'clock'`,
+ * as `'3:45'` or `'1:02:03'`.
+ *
+ * @param {number | null} seconds
+ * @param {{ style?: 'words' | 'clock' }} [opts]
+ */
+declare function duration(seconds: number | null, opts?: {
+    style?: 'words' | 'clock';
+}): string;
+/**
+ * `count` bytes in binary units: `'512 B'`, `'1.5 GiB'`, `'12 GiB'` (one decimal below 10).
+ *
+ * @param {number | null} count
+ */
+declare function bytes(count: number | null): string;
+/**
+ * `per_second` bytes a second in decimal units, as network tools show them: `'12 B/s'`,
+ * `'340 KB/s'`, `'1.2 MB/s'` (one decimal below 100).
+ *
+ * @param {number | null} per_second
+ */
+declare function rate(per_second: number | null): string;
+/**
+ * `degrees` as `'45°C'`.
+ *
+ * @param {number | null} degrees
+ */
+declare function celsius(degrees: number | null): string;
+/**
+ * How long before `now` the time `ms` was: `'just now'` under a minute, then `'5 min ago'`,
+ * `'3 h ago'`, `'2 d ago'`. Both are ms since the epoch.
+ *
+ * @param {number | null} ms
+ * @param {number} [now]
+ */
+declare function ago(ms: number | null, now?: number): string;
+/**
+ * `when` in a strftime `format` (GLib's, localized): `when` is ms since the epoch, or a
+ * `'YYYY-MM-DD'` date, read as that day's local midnight. `timezone` is an IANA name, for an
+ * instant; local time by default.
+ *
+ * @param {number | string | null} when
+ * @param {string} format
+ * @param {{ timezone?: string }} [opts]
+ */
+declare function time(when: number | string | null, format: string, opts?: {
+    timezone?: string;
+}): string;
+/**
+ * An IANA time zone GLib knows.
+ *
+ * @type {import('./checks.js').Check}
+ */
+declare function time_zone(v: unknown): string | null;
+
+declare const format_d_ago: typeof ago;
+declare const format_d_bytes: typeof bytes;
+declare const format_d_celsius: typeof celsius;
+declare const format_d_duration: typeof duration;
+declare const format_d_percent: typeof percent;
+declare const format_d_rate: typeof rate;
+declare const format_d_time: typeof time;
+declare const format_d_time_zone: typeof time_zone;
+declare namespace format_d {
+  export {
+    format_d_ago as ago,
+    format_d_bytes as bytes,
+    format_d_celsius as celsius,
+    format_d_duration as duration,
+    format_d_percent as percent,
+    format_d_rate as rate,
+    format_d_time as time,
+    format_d_time_zone as time_zone,
+  };
+}
+
+/** The rejection of work cancelled because its owner was disposed; never logged. */
+declare class AbortError extends Error {
+    /** A short text to show (api.md, "Errors"). */
+    reason: string;
+    constructor(message?: string);
+}
+/** A `pick` program that failed to compile or run (pick.js). */
+declare class PickError extends Error {
+    /** A short text to show (api.md, "Errors"). */
+    reason: string;
+    /** @param {string} message */
+    constructor(message: string);
+}
+
+type RequestOptions = {
+    /**
+     * `'GET'` by default
+     */
+    method?: string;
+    /**
+     * added to the URL; arrays repeat the key, `null`
+     * and `undefined` are left out
+     */
+    query?: Record<string, unknown>;
+    headers?: Record<string, string>;
+    body?: string;
+    /**
+     * sent as the body, as JSON
+     */
+    json?: unknown;
+    /**
+     * 10 s by default
+     */
+    timeout?: number | string;
+    /**
+     * whether a status outside 200–299 rejects; `true` by default
+     */
+    check?: boolean;
+    /**
+     * a jq program run on a 2xx body; its result is `picked`
+     */
+    pick?: string;
+};
+/**
+ * @typedef {object} RequestOptions
+ * @property {string} [method] `'GET'` by default
+ * @property {Record<string, unknown>} [query] added to the URL; arrays repeat the key, `null`
+ *   and `undefined` are left out
+ * @property {Record<string, string>} [headers]
+ * @property {string} [body]
+ * @property {unknown} [json] sent as the body, as JSON
+ * @property {number | string} [timeout] 10 s by default
+ * @property {boolean} [check] whether a status outside 200–299 rejects; `true` by default
+ * @property {string} [pick] a jq program run on a 2xx body; its result is `picked`
+ */
+/** A response: `json` parses `text` when first read. */
+declare class HttpResponse {
+    #private;
+    status: number;
+    reason: string;
+    ok: boolean;
+    /** Lower-case names. */
+    headers: Record<string, string>;
+    /** Empty when `pick` took the body. */
+    text: string;
+    /** @type {unknown} the `pick` program's result */
+    picked: unknown;
+    /**
+     * @param {{ status: number, reason: string, headers: Record<string, string>, text: string }} r
+     */
+    constructor({ status, reason, headers, text }: {
+        status: number;
+        reason: string;
+        headers: Record<string, string>;
+        text: string;
+    });
+    get json(): unknown;
+}
+/** A status outside 200–299, under `check`. */
+declare class HttpError extends Error {
+    status: number;
+    response: HttpResponse;
+    /** A short text to show: `'404 Not Found'`. */
+    reason: string;
+    /**
+     * @param {string} method
+     * @param {string} url
+     * @param {HttpResponse} response
+     */
+    constructor(method: string, url: string, response: HttpResponse);
+}
+/**
+ * `bar.http.request(url, options)`: a response for any status, or a rejection: `HttpError` for a
+ * status outside 200–299 unless `check: false`, an error for a timeout or a failed connection.
+ *
+ * @param {string} url
+ * @param {RequestOptions} [opts]
+ * @returns {Promise<HttpResponse>}
+ */
+declare function request(url: string, opts?: RequestOptions): Promise<HttpResponse>;
+/**
+ * `bar.http.json(url, options)`: the body parsed as JSON, or `pick`'s result. Rejects as
+ * `request` does with `check`, and when the body isn't JSON.
+ *
+ * @param {string} url
+ * @param {Omit<RequestOptions, 'check'>} [opts]
+ * @returns {Promise<unknown>}
+ */
+declare function json(url: string, opts?: Omit<RequestOptions, 'check'>): Promise<unknown>;
+/**
+ * `bar.http.text(url, options)`: the body as text. Rejects as `request` does with `check`.
+ *
+ * @param {string} url
+ * @param {Omit<RequestOptions, 'check' | 'pick'>} [opts]
+ * @returns {Promise<string>}
+ */
+declare function text(url: string, opts?: Omit<RequestOptions, 'check' | 'pick'>): Promise<string>;
+declare const get: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+declare const post: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+declare const put: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+declare const patch: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+declare const delete_: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+
+type http_d_HttpError = HttpError;
+declare const http_d_HttpError: typeof HttpError;
+type http_d_HttpResponse = HttpResponse;
+declare const http_d_HttpResponse: typeof HttpResponse;
+type http_d_RequestOptions = RequestOptions;
+declare const http_d_get: typeof get;
+declare const http_d_json: typeof json;
+declare const http_d_patch: typeof patch;
+declare const http_d_post: typeof post;
+declare const http_d_put: typeof put;
+declare const http_d_request: typeof request;
+declare const http_d_text: typeof text;
+declare namespace http_d {
+  export { http_d_HttpError as HttpError, http_d_HttpResponse as HttpResponse, delete_ as delete, http_d_get as get, http_d_json as json, http_d_patch as patch, http_d_post as post, http_d_put as put, http_d_request as request, http_d_text as text };
+  export type { http_d_RequestOptions as RequestOptions };
+}
+
+/**
+ * Registers `fn` for `lunebar msg call <name>`. Its arguments are strings as typed (any JSON value
+ * over the raw socket); its return value, awaited if a Promise, is the reply. A throw or rejection
+ * becomes the command's error. One handler per name: register at a module's top level.
+ *
+ * @param {string} name snake_case
+ * @param {(...args: any[]) => unknown} fn may be async or a generator
+ */
+declare function on(name: string, fn: (...args: any[]) => unknown): void;
+
+declare const ipc_d_on: typeof on;
+declare namespace ipc_d {
+  export {
+    ipc_d_on as on,
+  };
+}
+
+/**
+ * A class object with one entry per level, true while `value` has reached that level and no more
+ * severe one: at or above its threshold, or at or below with `below` (a battery running low).
+ *
+ * @param {unknown} value a number, or a signal or function of one
+ * @param {Record<string, number>} thresholds such as `{ warning: 70, critical: 90 }`
+ * @param {{ below?: boolean }} [opts]
+ * @returns {Record<string, () => boolean>}
+ */
+declare function levels(value: unknown, thresholds: Record<string, number>, opts?: {
+    below?: boolean;
+}): Record<string, () => boolean>;
+
+/**
+ * The signal `bar.poll` returns: an async derive (async_derive.js) also re-run every interval
+ * while read. A run ends before the next interval starts, so ticks never overlap; a tracked change
+ * or `refresh()` cancels the run going on, as it does a derive's.
+ *
+ * @template [T=any]
+ * @extends {AsyncDerive<T>}
+ */
+declare class Poll<T = any> extends AsyncDerive<T> {
+    /** Runs now while read, else as soon as something reads it; bound. */
+    refresh: () => void;
+}
+/**
+ * `bar.poll(every, fn, { init, align, linger })`, or `bar.poll(every, cmd, { ..., parse, pick })`:
+ * a command's stdout, parsed (`parse`) or reduced by jq (`pick`).
+ *
+ * @param {number | string} every
+ * @param {(() => unknown) | string[]} fn
+ * @param {{ init?: any, align?: boolean, linger?: number | string,
+ *   parse?: import('./parse.js').Parse, pick?: string }} [opts]
+ */
+declare function poll(every: number | string, fn: (() => unknown) | string[], opts?: {
+    init?: any;
+    align?: boolean;
+    linger?: number | string;
+    parse?: Parse;
+    pick?: string;
+}): Poll<any>;
+
+/**
+ * `bar.read(path, { format, pick })`: `null` when the file doesn't exist.
+ *
+ * @param {string} path absolute, `~/...`, or relative to the config folder
+ * @param {{ format?: 'text' | 'lines' | 'json', pick?: string }} [opts] `pick` (a jq program)
+ *   needs `format: 'json'`
+ * @returns {Promise<unknown>}
+ */
+declare function read(path: string, opts?: {
+    format?: 'text' | 'lines' | 'json';
+    pick?: string;
+}): Promise<unknown>;
+
+/**
+ * `name`'s secret; `null` when neither the keyring nor `secrets/<name>` has it. Rejects when the
+ * keyring fails with no file to fall back on, or the file is readable by others.
+ *
+ * @param {string} name one path component, such as `'gh_token'`
+ * @returns {Promise<string | null>}
+ */
+declare function secret(name: string): Promise<string | null>;
+
+type Socket = {
+    connected: State$1;
+    /**
+     * an object is sent as JSON; a newline is added
+     */
+    send: (msg: unknown) => void;
+    close: () => void;
+};
+type Process = {
+    running: State$1;
+    /**
+     * to its stdin, as it is
+     */
+    write: (text: string) => void;
+    /**
+     * kills it (SIGTERM) and stops any restart
+     */
+    close: () => void;
+};
+/**
+ * What `bar.socket` returns, and its callbacks get last.
+ *
+ * @typedef {object} Socket
+ * @property {State} connected
+ * @property {(msg: unknown) => void} send an object is sent as JSON; a newline is added
+ * @property {() => void} close
+ */
+/**
+ * What `bar.process` returns, and its callbacks get last.
+ *
+ * @typedef {object} Process
+ * @property {State} running
+ * @property {(text: string) => void} write to its stdin, as it is
+ * @property {() => void} close kills it (SIGTERM) and stops any restart
+ */
+/**
+ * `bar.socket(path, { framing, on_open, on_message, on_close })`: a Unix socket client that
+ * reconnects with backoff. `framing: 'json'` parses each line as JSON.
+ *
+ * @param {string} path
+ * @param {{ framing?: 'lines' | 'json', on_open?: (sock: Socket) => unknown,
+ *   on_message?: (msg: any, sock: Socket) => unknown, on_close?: (sock: Socket) => unknown }}
+ *   [opts] the callbacks may be generators
+ * @returns {Socket}
+ */
+declare function socket(path: string, opts?: {
+    framing?: 'lines' | 'json';
+    on_open?: (sock: Socket) => unknown;
+    on_message?: (msg: any, sock: Socket) => unknown;
+    on_close?: (sock: Socket) => unknown;
+}): Socket;
+/**
+ * `bar.spawn(cmd)`: starts a program detached from the bar, such as an app launched from a click.
+ * Never waited on and not stopped with its owner; its output is dropped.
+ *
+ * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
+ */
+declare function spawn(cmd: string[]): void;
+/**
+ * `bar.process(cmd, { env, framing, on_message, on_exit, restart })`: a long-running child whose
+ * stdout arrives line by line; killed (SIGTERM) by `close()` or with its owner. `restart: true`
+ * starts it again with backoff when it exits.
+ *
+ * @param {string[]} cmd no shell: `['sh', '-c', '...']` when one is wanted
+ * @param {{ env?: Record<string, string>, framing?: 'lines' | 'json',
+ *   on_message?: (msg: any, p: Process) => unknown,
+ *   on_exit?: (status: number, p: Process) => unknown,
+ *   restart?: boolean }} [opts] the callbacks may be generators; `on_exit` gets the exit status
+ *   (128 + the signal when killed by one)
+ * @returns {Process}
+ */
+declare function process(cmd: string[], opts?: {
+    env?: Record<string, string>;
+    framing?: 'lines' | 'json';
+    on_message?: (msg: any, p: Process) => unknown;
+    on_exit?: (status: number, p: Process) => unknown;
+    restart?: boolean;
+}): Process;
+
+type Signal = Signal$2;
+type CompositorService = {
+    available: true;
+    /**
+     * `'hyprland'`, `'niri'`, `'generic'`, ...: for compositor-specific
+     * commands only
+     */
+    name: string;
+    /**
+     * of `Workspace[]`, by output, then index
+     */
+    workspaces: Signal;
+    /**
+     * of `Window[]`
+     */
+    windows: Signal;
+    /**
+     * a `Workspace` or `null`
+     */
+    focused_workspace: Signal;
+    /**
+     * a window or `null`
+     */
+    focused_window: Signal;
+    keyboard_layout: Signal;
+    keyboard_layouts: Signal;
+    /**
+     * the binding mode or submap's name, `null` in the default one
+     */
+    mode: Signal;
+    overview: Signal;
+    focus_workspace: (id: string) => void;
+    set_keyboard_layout_index: (index: number) => void;
+    next_keyboard_layout: () => void;
+    toggle_overview: () => void;
+    power_off_monitors: () => void;
+    quit: () => void;
+};
+type Writable = State$1;
+type AudioService = {
+    /**
+     * the audio server answers
+     */
+    available: Signal;
+    /**
+     * the default output, an `AudioDevice` or `null`
+     */
+    sink: Signal;
+    /**
+     * the default input, an `AudioDevice` or `null`
+     */
+    source: Signal;
+    /**
+     * the default output's level
+     */
+    volume: Writable;
+    muted: Writable;
+    /**
+     * the default input's level
+     */
+    mic_volume: Writable;
+    mic_muted: Writable;
+    /**
+     * of `AudioDevice[]`, by name
+     */
+    sinks: Signal;
+    /**
+     * of `AudioDevice[]`, monitors left out
+     */
+    sources: Signal;
+    /**
+     * of `AudioStream[]`: apps playing
+     */
+    streams: Signal;
+    /**
+     * of `AudioStream[]`: apps recording
+     */
+    recordings: Signal;
+    /**
+     * the highest level a write sets: `services.audio.max_volume`
+     */
+    max_volume: Signal;
+};
+type BatteryService = {
+    /**
+     * UPower's display device is a present laptop battery
+     */
+    available: Signal;
+    /**
+     * `null` without one
+     */
+    percent: Signal;
+    /**
+     * as a `Battery`'s; `null` without one
+     */
+    state: Signal;
+    /**
+     * running on the battery, AC unplugged
+     */
+    on_battery: Signal;
+    /**
+     * seconds; `null` when UPower doesn't know
+     */
+    time_to_empty: Signal;
+    /**
+     * seconds; `null` when UPower doesn't know
+     */
+    time_to_full: Signal;
+    /**
+     * watts; `null` when UPower doesn't know
+     */
+    rate: Signal;
+    /**
+     * of `Battery[]`: laptop batteries first, then by kind; listed while
+     * UPower runs, laptop battery or not
+     */
+    devices: Signal;
+};
+type LocationService = {
+    /**
+     * `false`: no source knows where the machine is
+     */
+    available: Signal;
+    /**
+     * degrees; `null` without a location
+     */
+    latitude: Signal;
+    /**
+     * degrees; `null` without a location
+     */
+    longitude: Signal;
+    /**
+     * metres; `null` for the time zone's
+     */
+    accuracy: Signal;
+    /**
+     * `'geoclue'` or `'time_zone'` (its principal city); `null` without one
+     */
+    source: Signal;
+};
+type BrightnessService = {
+    /**
+     * there is a display to set
+     */
+    available: Signal;
+    /**
+     * the first display's: the backlight, else the first monitor
+     */
+    level: Writable;
+    /**
+     * of `BrightnessDisplay[]`: backlights first, then monitors by bus
+     */
+    displays: Signal;
+    /**
+     * reads DDC/CI monitors every 2 s rather than 30 s
+     * until the current owner goes
+     */
+    hold: (intent: 'live') => void;
+};
+type PowerService = {
+    /**
+     * logind runs
+     */
+    available: Signal;
+    /**
+     * `'power-saver'`, `'balanced'`, `'performance'`; `null` without
+     * power-profiles-daemon
+     */
+    profile: Writable;
+    /**
+     * the profiles offered, saver to performance
+     */
+    profiles: Signal;
+    /**
+     * why performance is held back, or `null`
+     */
+    degraded: Signal;
+    /**
+     * what logind allows, `{ suspend, hibernate, reboot, power_off }`
+     */
+    can: Signal;
+    /**
+     * locks the session (its locker answers logind)
+     */
+    lock: () => Promise<void>;
+    suspend: () => Promise<void>;
+    hibernate: () => Promise<void>;
+    reboot: () => Promise<void>;
+    power_off: () => Promise<void>;
+};
+type NetworkService = {
+    /**
+     * NetworkManager runs
+     */
+    available: Signal;
+    /**
+     * `'connected'`, `'connecting'`, `'disconnected'` or `'asleep'`
+     */
+    state: Signal;
+    /**
+     * `'full'`, `'limited'`, `'portal'`, `'none'` or `'unknown'`
+     */
+    connectivity: Signal;
+    /**
+     * the link carrying the default route, a `NetworkLink` or `null`
+     */
+    primary: Signal;
+    /**
+     * of `NetworkLink[]`, the primary first
+     */
+    links: Signal;
+    has_wifi: Signal;
+    /**
+     * the Wi-Fi radio
+     */
+    wifi_enabled: Writable;
+    /**
+     * of `WifiNetwork[]`, scanned while read: active first, then by
+     * strength
+     */
+    networks: Signal;
+    /**
+     * of `NetworkProfile[]`, the saved profiles, by name
+     */
+    connections: Signal;
+    /**
+     * the primary link's bytes per second, counted while read; `null`
+     * until counted
+     */
+    rx_rate: Signal;
+    tx_rate: Signal;
+    /**
+     * resolves when the results are in
+     */
+    scan: () => Promise<void>;
+};
+type TrayService = {
+    /**
+     * the bar is registered as a StatusNotifierHost
+     */
+    available: Signal;
+    /**
+     * of `TrayItem[]`, in order of registration
+     */
+    items: Signal;
+};
+type NotificationsService = {
+    /**
+     * a daemon Lunebar supports runs
+     */
+    available: Signal;
+    /**
+     * `'swaync'`, `'mako'`, `'dunst'`, or `null`
+     */
+    daemon: Signal;
+    /**
+     * the notifications the daemon shows or holds back
+     */
+    count: Signal;
+    /**
+     * do not disturb
+     */
+    dnd: Writable;
+    /**
+     * `{ panel, dnd, history, dismiss, actions }`: what the daemon lets
+     * Lunebar do
+     */
+    can: Signal;
+    /**
+     * of `Entry[]`, newest first; empty without `can.history`
+     */
+    history: Signal;
+    /**
+     * opens or closes the daemon's panel, or Lunebar's centre
+     */
+    toggle_panel: () => void;
+    /**
+     * removes one from the daemon (or hides it)
+     */
+    dismiss: (id: number) => void;
+    /**
+     * dismisses all
+     */
+    clear: () => void;
+    /**
+     * runs a shown notification's action
+     */
+    invoke: (id: number, key: string) => void;
+};
+type Services = {
+    compositor: CompositorService;
+    audio: AudioService;
+    battery: BatteryService;
+    brightness: BrightnessService;
+    location: LocationService;
+    power: PowerService;
+    network: NetworkService;
+    tray: TrayService;
+    notifications: NotificationsService;
+};
+/** The built-in services: `svc.compositor`, `svc.audio`, `svc.network`, `svc.battery`, ... */
+declare const svc: Readonly<Services>;
+
+/**
+ * `await bar.sleep(s)`: resolves after `s`; rejects with an AbortError when its owner is disposed
+ * first.
+ *
+ * @param {number | string} duration
+ * @returns {Promise<void>}
+ */
+declare function sleep(duration: number | string): Promise<void>;
+/**
+ * `bar.after(s, fn)`: runs `fn` once after `s`, unless its owner is disposed first. Returns a
+ * function that cancels it.
+ *
+ * @param {number | string} duration
+ * @param {() => unknown} fn may be a generator
+ */
+declare function after(duration: number | string, fn: () => unknown): () => void;
+/**
+ * `bar.every(s, fn)`: runs `fn` every `s` until its owner is disposed. Returns a function that
+ * stops it.
+ *
+ * @param {number | string} duration
+ * @param {() => unknown} fn may be a generator
+ */
+declare function every(duration: number | string, fn: () => unknown): () => void;
+
+/**
+ * `bar.watch.file(path, { format, pick })`: `null` while the file doesn't exist.
+ *
+ * @param {string} path absolute, `~/...`, or relative to the config folder
+ * @param {{ format?: 'text' | 'lines' | 'json', pick?: string }} [opts] `pick` (a jq program)
+ *   needs `format: 'json'`
+ */
+declare function file(path: string, opts?: {
+    format?: 'text' | 'lines' | 'json';
+    pick?: string;
+}): Source<any>;
+
+declare const watch_d_file: typeof file;
+declare namespace watch_d {
+  export {
+    watch_d_file as file,
+  };
+}
+
+/**
+ * A record whose every field is a cached signal of that field of `item`'s current value, or for
+ * a method, a function calling it on the current value.
+ *
+ * @param {unknown} item a signal, a function (made into a derive) or a value
+ * @returns {Record<string, any>} each field a `Field`, or a function for a method: which one
+ *   depends on the item, so callers use it as they would the item's own field
+ */
+declare function fields(item: unknown): Record<string, any>;
+
+/**
+ * @typedef {import('../svc.js').BatteryService} BatteryService
+ *
+ * @typedef {object} Charge the battery's current values, as `format` gets them
+ * @property {number | null} percent
+ * @property {string | null} state
+ * @property {boolean} on_battery
+ * @property {number | null} time_to_empty
+ * @property {number | null} time_to_full
+ * @property {number | null} rate
+ */
+/** `w.battery({ warning, critical, percent, format, source })`. */
+declare const battery: (...args: unknown[]) => Blueprint;
+
+/** `w.brightness({ display, scroll_step, percent, source })`. */
+declare const brightness: (...args: unknown[]) => Blueprint;
+
+/** `w.clock({ format, tooltip_format, timezone, calendar })`. */
+declare const clock: (...args: unknown[]) => Blueprint;
+
+/** @typedef {import('../svc.js').Window} Window */
+/** `w.focused_window({ max_chars, icon, format, output, source })`. */
+declare const focused_window: (...args: unknown[]) => Blueprint;
+
+/** `w.network({ label, max_chars, format, editor, source })`. */
+declare const network: (...args: unknown[]) => Blueprint;
+
+/**
+ * @typedef {import('../svc.js').NotificationsService} NotificationsService
+ * @typedef {{ dropdown: { open: () => void } | null }} Self
+ */
+/** `w.notifications({ badge, source })`. */
+declare const notifications: (...args: unknown[]) => Blueprint;
+
+/**
+ * @typedef {import('../svc.js').BatteryService} BatteryService
+ * @typedef {import('../svc.js').Battery} Battery
+ */
+/** `w.peripherals({ warning, critical, source })`. */
+declare const peripherals: (...args: unknown[]) => Blueprint;
+
+/** `w.power_menu({ commands, source })`. */
+declare const power_menu: (...args: unknown[]) => Blueprint;
+
+/** `w.power_profile({ label, names, source })`. */
+declare const power_profile: (...args: unknown[]) => Blueprint;
+
+/**
+ * @typedef {import('../svc.js').Window} Window
+ * @typedef {import('../svc.js').Workspace} Workspace
+ * @typedef {{ id: string, app_id: string, windows: Window[] }} App an icon's windows
+ * @typedef {'all' | 'output' | 'workspace'} Filter
+ */
+/** `w.taskbar({ group, filter, source })`. */
+declare const taskbar: (...args: unknown[]) => Blueprint;
+
+/** `w.tray({ hidden, passive, source })`. */
+declare const tray: (...args: unknown[]) => Blueprint;
+
+/** @typedef {import('../svc.js').Window} Window */
+/** `w.urgent({ source })`. */
+declare const urgent: (...args: unknown[]) => Blueprint;
+
+/** `w.volume({ scroll_step, mic, percent, streams, inputs, source })`. */
+declare const volume: (...args: unknown[]) => Blueprint;
+
+/**
+ * `w.weather({ location, units, refresh, api })`. Its forecast is made once per call, so every
+ * bar shares one.
+ */
+declare const weather: (...args: unknown[]) => Blueprint;
+
+/**
+ * @typedef {import('../svc.js').Workspace} Workspace
+ * @typedef {import('../svc.js').Window} Window
+ * @typedef {import('../signal.js').Signal<Map<string, Window[]> | null>} ByWorkspace
+ */
+/** `w.workspaces({ output, format, apps, scroll, source })`. */
+declare const workspaces: (...args: unknown[]) => Blueprint;
+
+declare const ___builtins_all_js_battery: typeof battery;
+declare const ___builtins_all_js_brightness: typeof brightness;
+declare const ___builtins_all_js_clock: typeof clock;
+declare const ___builtins_all_js_focused_window: typeof focused_window;
+declare const ___builtins_all_js_network: typeof network;
+declare const ___builtins_all_js_notifications: typeof notifications;
+declare const ___builtins_all_js_peripherals: typeof peripherals;
+declare const ___builtins_all_js_power_menu: typeof power_menu;
+declare const ___builtins_all_js_power_profile: typeof power_profile;
+declare const ___builtins_all_js_taskbar: typeof taskbar;
+declare const ___builtins_all_js_tray: typeof tray;
+declare const ___builtins_all_js_urgent: typeof urgent;
+declare const ___builtins_all_js_volume: typeof volume;
+declare const ___builtins_all_js_weather: typeof weather;
+declare const ___builtins_all_js_workspaces: typeof workspaces;
+declare namespace ___builtins_all_js {
+  export {
+    ___builtins_all_js_battery as battery,
+    ___builtins_all_js_brightness as brightness,
+    ___builtins_all_js_clock as clock,
+    ___builtins_all_js_focused_window as focused_window,
+    ___builtins_all_js_network as network,
+    ___builtins_all_js_notifications as notifications,
+    ___builtins_all_js_peripherals as peripherals,
+    ___builtins_all_js_power_menu as power_menu,
+    ___builtins_all_js_power_profile as power_profile,
+    ___builtins_all_js_taskbar as taskbar,
+    ___builtins_all_js_tray as tray,
+    ___builtins_all_js_urgent as urgent,
+    ___builtins_all_js_volume as volume,
+    ___builtins_all_js_weather as weather,
+    ___builtins_all_js_workspaces as workspaces,
+  };
+}
+
+type Check = Check$2;
+type Context = Context$1;
+type Child = Child$1;
+type Spec = {
+    /**
+     * the checks of the arguments before the options, in order
+     */
+    content?: Check[];
+    /**
+     * the widget's own options
+     */
+    options: Record<string, Check>;
+    /**
+     * the options, by name, and content, by index, read as
+     * they are rather than as a signal or function: a callback, a child, a writable signal
+     */
+    fixed?: (string | number)[];
+    /**
+     * called once per
+     * call, under the caller's owner, after the checks: what every mount of it shares (a poll)
+     */
+    setup?: (content: any[], options: Record<string, any>) => unknown;
+    /**
+     * called once per mount, under its owner, with what `setup` returned;
+     * returns the widget's one root, or null to build nothing (a capability it needs is missing)
+     */
+    render: (content: any[], options: Record<string, any>, context: Context, shared: any) => Child | null;
+};
+
+/** The mouse button numbers, by the `button` option's names; `none` opens only from handlers. */
+declare const BUTTONS: {
+    readonly left: 1;
+    readonly middle: 2;
+    readonly right: 3;
+    readonly none: null;
+};
+type Options = {
+    align: 'auto' | 'start' | 'center' | 'end';
+    arrow: boolean;
+    class: string | Record<string, unknown> | null;
+    /**
+     * null: the output's height
+     */
+    max_height: number | null;
+    button: keyof typeof BUTTONS;
+};
+type Handle = {
+    close: () => void;
+} & Context$1;
+type Content = (dd: Handle) => unknown;
+/**
+ * What the content function is given: this dropdown, and the context a component gets.
+ *
+ * @typedef {{ close: () => void } & import('./mount.js').Context} Handle
+ */
+/** @typedef {(dd: Handle) => unknown} Content */
+/** A dropdown as a widget's `dropdown` prop holds it: `w.dropdown(content, options)`. */
+declare class DropdownSpec {
+    #private;
+}
+/**
+ * `w.dropdown(content, options)`: a value for the `dropdown` prop, not a widget.
+ *
+ * @param {Content | Blueprint} content a widget, or a function building it per open
+ * @param {Partial<Options>} [options]
+ */
+declare function dropdown(content: Content | Blueprint, options?: Partial<Options>): DropdownSpec;
+
+declare const primitives: {
+    row: (...args: unknown[]) => Blueprint;
+    column: (...args: unknown[]) => Blueprint;
+    group: (...args: unknown[]) => Blueprint;
+    grid: (...args: unknown[]) => Blueprint;
+    flow: (...args: unknown[]) => Blueprint;
+    scroll: (...args: unknown[]) => Blueprint;
+    overlay: (...args: unknown[]) => Blueprint;
+    stack: (...args: unknown[]) => Blueprint;
+    revealer: (...args: unknown[]) => Blueprint;
+    separator: (...args: unknown[]) => Blueprint;
+    label: (...args: unknown[]) => Blueprint;
+    icon: (...args: unknown[]) => Blueprint;
+    image: (...args: unknown[]) => Blueprint;
+    progress: (...args: unknown[]) => Blueprint;
+    spinner: (...args: unknown[]) => Blueprint;
+    graph: (...args: unknown[]) => Blueprint;
+    button: (...args: unknown[]) => Blueprint;
+    slider: (...args: unknown[]) => Blueprint;
+    switch: (...args: unknown[]) => Blueprint;
+    each: (...args: unknown[]) => Blueprint;
+    show: (...args: unknown[]) => Blueprint;
+    match: (...args: unknown[]) => Blueprint;
+    dropdown: typeof dropdown;
+    counter: (...args: unknown[]) => Blueprint;
+    meter: (...args: unknown[]) => Blueprint;
+    toggle: (...args: unknown[]) => Blueprint;
+    cycle: (...args: unknown[]) => Blueprint;
+    actions: (...args: unknown[]) => Blueprint;
+    menu: (...args: unknown[]) => Blueprint;
+    header: (...args: unknown[]) => Blueprint;
+    section: (...args: unknown[]) => Blueprint;
+    fact: (...args: unknown[]) => Blueprint;
+    stat: (...args: unknown[]) => Blueprint;
+    item: (...args: unknown[]) => Blueprint;
+    level: (...args: unknown[]) => Blueprint;
+    choices: (...args: unknown[]) => Blueprint;
+    list: (...args: unknown[]) => Blueprint;
+    /**
+     * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
+     *
+     * @param {string} type
+     * @param {import('./define.js').Spec} spec
+     */
+    define: (type: string, spec: Spec) => (...args: unknown[]) => Blueprint;
+};
+type Builtins = typeof ___builtins_all_js;
+/** @typedef {typeof import('../builtins/all.js')} Builtins */
+/** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
+declare const w: Readonly<typeof primitives & Builtins>;
+
+type State = State$1;
+type WebSocket = {
+    connected: State;
+    /**
+     * an object is sent as JSON
+     */
+    send: (msg: unknown) => void;
+    /**
+     * the first reply with its id
+     */
+    request: (msg: Record<string, unknown>, opts?: {
+        timeout?: number | string;
+    }) => Promise<any>;
+    subscribe: (msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription;
+    /**
+     * the first message `match` accepts, which goes nowhere else
+     */
+    wait: (match: (msg: any) => unknown, opts?: {
+        timeout?: number | string;
+    }) => Promise<any>;
+    close: () => void;
+};
+type Subscription = {
+    /**
+     * the first reply; rejects with AbortError if closed first
+     */
+    ready: Promise<any>;
+    close: () => void;
+};
+/**
+ * @typedef {import('./owner.js').Owner} Owner
+ * @typedef {import('./signal.js').State} State
+ */
+/**
+ * What `bar.ws` returns, and its callbacks get last.
+ *
+ * @typedef {object} WebSocket
+ * @property {State} connected
+ * @property {(msg: unknown) => void} send an object is sent as JSON
+ * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
+ *   Promise<any>} request the first reply with its id
+ * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
+ *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
+ * @property {() => void} close
+ */
+/**
+ * @typedef {object} Waiter a `wait` for a message
+ * @property {(msg: any) => unknown} match
+ * @property {(msg: any) => void} resolve
+ * @property {(e: Error) => void} reject
+ */
+/**
+ * @typedef {object} Subscription
+ * @property {Promise<any>} ready the first reply; rejects with AbortError if closed first
+ * @property {() => void} close
+ */
+/**
+ * @typedef {object} Pending a request waiting for its reply
+ * @property {(reply: any) => void} resolve
+ * @property {(e: Error) => void} reject
+ */
+/**
+ * @typedef {object} Subscriber
+ * @property {Record<string, unknown>} msg as given, without an id
+ * @property {(reply: any) => unknown} fn
+ * @property {Owner} owner the caller's, which it ends with
+ * @property {(reply: any) => void} first resolves `ready`
+ */
+/**
+ * `bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })`.
+ *
+ * @param {string} url `ws://` or `wss://`
+ * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
+ *   unsubscribe?: (id: number) => unknown,
+ *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
+ *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators;
+ *   `unsubscribe` gives the message to send when a subscription with that id closes
+ * @returns {WebSocket}
+ */
+declare function ws(url: string, opts?: {
+    headers?: Record<string, string>;
+    protocols?: string[];
+    request_id?: string;
+    unsubscribe?: (id: number) => unknown;
+    on_open?: (ws: WebSocket) => unknown;
+    on_message?: (msg: any, ws: WebSocket) => unknown;
+    on_close?: (ws: WebSocket) => unknown;
+}): WebSocket;
+
+declare const dropdowns: Readonly<{
+    brightness: (options?: Record<string, unknown> | undefined) => Blueprint;
+    calendar: (options?: Record<string, unknown> | undefined) => Blueprint;
+    mixer: (options?: Record<string, unknown> | undefined) => Blueprint;
+    network: (options?: Record<string, unknown> | undefined) => Blueprint;
+    network_connection: (options?: Record<string, unknown> | undefined) => Blueprint;
+    notifications: (options?: Record<string, unknown> | undefined) => Blueprint;
+    vpn_profiles: (options?: Record<string, unknown> | undefined) => Blueprint;
+    wifi_networks: (options?: Record<string, unknown> | undefined) => Blueprint;
+    peripherals: (options?: Record<string, unknown> | undefined) => Blueprint;
+    power_menu: (options?: Record<string, unknown> | undefined) => Blueprint;
+    power_profiles: (options?: Record<string, unknown> | undefined) => Blueprint;
+    weather: (options?: Record<string, unknown> | undefined) => Blueprint;
+}>;
+
+type Config = Config$1;
+type BarConfig = BarConfig$1;
+/** @typedef {import('./config.js').Config} Config */
+/** @typedef {import('./config.js').BarConfig} BarConfig */
+/** Lunebar's version, such as `'0.1.0'`. */
+declare const version: string;
+/** The machine's host name, for per-host files: `` try_import(`hosts/${hostname}.js`) ``. */
+declare const hostname: string;
+/** The config folder: `--config`, else `$XDG_CONFIG_HOME/lunebar`. */
+declare const config_dir: string;
+/**
+ * Imports `path`, resolved against the config folder (not the calling file), or returns `null`
+ * when the file doesn't exist. Any other failure, such as a syntax error in the file, rejects. The
+ * path is watched even while the file is missing, so creating it later reloads the config.
+ *
+ * @param {string} path relative to the config folder, or absolute
+ * @returns {Promise<Record<string, any> | null>} the module's namespace object
+ */
+declare function try_import(path: string): Promise<Record<string, any> | null>;
+/**
+ * A writable signal; without `init`, pending until its first set.
+ *
+ * @template T
+ * @param {T} [init]
+ * @returns {State<T>}
+ */
+declare function state<T>(init?: T): State$1<T>;
+declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
+    init?: T;
+    linger?: number | string;
+}): AsyncDerive<T>;
+declare function derive<T>(fn: () => T): Derive<T>;
+
+export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, try_import, version, w, watch_d as watch, ws };
+export type { BarConfig, Config };

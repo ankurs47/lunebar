@@ -35,7 +35,19 @@ import { call_site, error_at } from './site.js';
  */
 
 export class Blueprint {
+    // biome-ignore lint/correctness/noUnusedPrivateClassMembers: in types/lunebar.d.ts, where every other member is stripped, it keeps the type nominal
+    #brand = true;
+    /** @internal @type {Primitive} */
+    primitive;
+    /** @internal @type {Readonly<Record<string, unknown>>} */
+    props;
+    /** @internal @type {readonly Child[]} */
+    children;
+    /** @internal @type {import('./site.js').Site | null} */
+    site;
+
     /**
+     * @internal
      * @param {Primitive} primitive
      * @param {Record<string, unknown>} props
      * @param {readonly Child[]} children
