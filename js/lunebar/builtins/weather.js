@@ -197,18 +197,19 @@ function place_of(location, api) {
     return state({ latitude, longitude, name, origin: /** @type {Origin} */ ('pinned') });
 }
 
+/** Never set: reading it keeps a run pending (api.md, Pending). */
+const nowhere = /** @type {Signal<Place>} */ (state());
+
 /**
- * The place a run fetches for: waits while it's pending, and fails with its error, or without a
- * location.
+ * The place a run fetches for: waits while it's pending or there's no location (the widget hides
+ * then; no location is no failure), and fails with its error.
  *
  * @param {Signal<Place | null>} place
  */
 function place_now(place) {
     const failed = 'error' in place ? /** @type {AsyncDerive} */ (place).error.get() : null;
     if (failed && place.pending.get()) throw failed;
-    const p = place.get();
-    if (p === null) throw new Error('No location: GeoClue and the time zone know none');
-    return p;
+    return place.get() ?? nowhere.get();
 }
 
 /**
