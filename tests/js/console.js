@@ -34,11 +34,7 @@ test('inspect: Map and Set with their size and contents', () => {
     const map = new Map();
     map.set('wifi', { up: true }).set(1, 0);
     assert_eq(
-        [
-            inspect(map),
-            inspect(new Set([1, 'a'])),
-            inspect(new Map()),
-        ],
+        [inspect(map), inspect(new Set([1, 'a'])), inspect(new Map())],
         ['Map(2) { "wifi" => { up: true }, 1 => 0 }', 'Set(2) { 1, "a" }', 'Map(0) {}'],
     );
 });

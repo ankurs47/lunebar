@@ -4,6 +4,7 @@
 import { host } from './host.js';
 import { display_name } from './paths.js';
 import { error_text, user_frame } from './report.js';
+
 /** @type {Map<string, number>} */
 const timers = new Map();
 
@@ -57,7 +58,8 @@ export function inspect(value, depth = 0, seen = new Set()) {
     if (typeof value === 'symbol' || value === undefined) return String(value);
     if (value === null || typeof value !== 'object') return String(value);
     if (value instanceof Error) return error_text(value);
-    if (value instanceof Date) return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
+    if (value instanceof Date)
+        return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
     if (value instanceof RegExp) return String(value);
     if (seen.has(value)) return '[circular]';
     if (depth > 4) return Array.isArray(value) ? '[...]' : '{...}';
