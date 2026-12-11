@@ -1,0 +1,6 @@
+#!/bin/sh
+# A fake slurp: picks an area, unless $LUNEBAR_FAKES/cancel exists (Esc) or $LUNEBAR_FAKES/hang
+# does (no one picks).
+[ -e "$LUNEBAR_FAKES/cancel" ] && exit 1
+[ -e "$LUNEBAR_FAKES/hang" ] && exec sleep 60
+echo '10,20 30x40'

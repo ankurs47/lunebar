@@ -343,7 +343,11 @@ export interface Subscriptions {
     /** Each wake from suspend (logind's `PrepareForSleep(false)`); none without a system bus. */
     resumes: { args: []; events: ['resumed', null] };
     watch_file: { args: [path: string]; events: ['changed', null] };
-    spawn: { args: [argv: string[], env: Record<string, string>]; events: StreamEvent };
+    /** Without `input`, the child's stdin is empty rather than a pipe for `write`. */
+    spawn: {
+        args: [argv: string[], env: Record<string, string>, input: boolean];
+        events: StreamEvent;
+    };
     /** The event's payload, which depends on the event (events.rs). */
     connect: { args: [widget: HandleId, event: string]; events: ['event', unknown] };
     /** Each snapshot's changes, lists first. */

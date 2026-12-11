@@ -12,6 +12,12 @@ primitives in [widgets.md](widgets.md).
   The power menu became one too (#239): logind's actions are `svc.power`'s anyway. Both are in
   the default bar: nothing else there locks or logs out, and the forecast needs no setup, though
   it asks Open-Meteo, and Nominatim for a GeoClue fix's name, with the location.
+- **Examples** are folders in `examples/` that a user copies into the config folder: a module
+  importing only `'lunebar'`, and a stylesheet the config's `style.css` imports. They are
+  type-checked and tested in `tests/js/` like the built-ins. They show what the API makes easy,
+  so they stay short and use it wherever it can: the screenshot menu (`examples/screenshot/`, for
+  Sway) is one `w.define` whose shot is a `bar.action` running grim and slurp through
+  `bar.exec`, with `pick` finding the focused window.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks

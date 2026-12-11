@@ -20,6 +20,12 @@ test('exec resolves with stdout and the status', async () => {
     assert_eq((await exec(['true'])).stdout, '');
 });
 
+test("exec's program reads no input: stdin is empty, not left open", async () => {
+    // A program that reads stdin when it isn't a terminal (slurp, cat) would wait forever.
+    const r = await exec(['sh', '-c', 'cat; echo done'], { timeout: 2 });
+    assert_eq(r.stdout, 'done');
+});
+
 test('exec rejects a non-zero status unless check is false', async () => {
     const e = await rejection(exec(['sh', '-c', 'exit 3']));
     assert_eq([e.name, e.message], ['ExecError', 'exec sh: exited with status 3']);

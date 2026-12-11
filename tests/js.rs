@@ -104,6 +104,20 @@ js_tests!(
     notification_daemons
 );
 
+/// The screenshot example over fake grim, slurp, swaymsg and wl-copy, found first on the path;
+/// they note what they were given in `LUNEBAR_FAKES`. Skips without a display.
+#[test]
+fn screenshot_example() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fakes = root.join("tests/js/fixtures/screenshot");
+    let notes = std::env::temp_dir().join(format!("lunebar-screenshot-{}", std::process::id()));
+    std::fs::create_dir_all(&notes).expect("a temporary folder");
+    let path = format!("{}:{}", fakes.display(), std::env::var("PATH").unwrap_or_default());
+    let notes_text = notes.display().to_string();
+    run_with("screenshot_example", &[("PATH", path.as_str()), ("LUNEBAR_FAKES", &notes_text)]);
+    std::fs::remove_dir_all(&notes).expect("the temporary folder goes");
+}
+
 #[test]
 fn dbus_unreachable() {
     let nowhere = "unix:path=/nonexistent/lunebar-test-bus";

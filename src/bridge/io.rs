@@ -10,7 +10,7 @@ use gtk::gio;
 use super::{Bridge, Events, Handle, add, add_async, add_opening, add_subscription};
 use crate::engine::{Args, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
-use crate::host::streams::{Ended, Stream};
+use crate::host::streams::{Ended, Stdin, Stream};
 use crate::host::websocket::{self, WebSocket};
 use crate::host::{http, pick, secrets};
 
@@ -157,7 +157,8 @@ fn connect_socket(
     })
 }
 
-// spawn(argv, env): the stream, at once; then `lines` and `ended` with `{ error, status, stderr }`.
+// spawn(argv, env, input): the stream, at once; then `lines` and `ended` with `{ error, status,
+// stderr }`. Without `input`, the child's stdin is empty rather than a pipe nothing writes to.
 fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, HostError> {
     let argv = args.strings(0)?;
     // GLib asserts on an empty argv.
@@ -165,8 +166,9 @@ fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, H
         return Err(HostError::invalid("argv is empty"));
     }
     let env = args.string_map(1)?;
+    let stdin = if args.bool(2)? { Stdin::Pipe } else { Stdin::Empty };
     let (on_lines, on_end) = stream_events(events);
-    Ok(Handle::Stream(Stream::spawn(&argv, &env, on_lines, on_end)?))
+    Ok(Handle::Stream(Stream::spawn(&argv, &env, stdin, on_lines, on_end)?))
 }
 
 // A stream's lines and end as reports.

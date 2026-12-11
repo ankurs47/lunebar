@@ -527,12 +527,13 @@ declare class AsyncDerive<T = any> extends Source<T> {
 type Action$1<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
     running: State$1<boolean>;
     error: State$1<any>;
+    cancel: () => void;
 };
 /**
  * @template {unknown[]} A
  * @template T
  * @typedef {((...args: A) => Promise<T | undefined>) & {
- *   running: State<boolean>, error: State<any> }} Action
+ *   running: State<boolean>, error: State<any>, cancel: () => void }} Action
  */
 /**
  * `bar.action(fn)`: a function running `fn` with its arguments, at most one run at a time. Its

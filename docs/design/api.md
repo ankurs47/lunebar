@@ -240,6 +240,8 @@ w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join 
   rejects, so a handler needn't catch. A call while running is ignored and resolves `undefined`.
 - Disposing the owner aborts a running run (no `.error`). An action made inside a dropdown dies
   with it; one that must outlive the dropdown is made at the top level or in the bar's component.
+- `.cancel()` aborts the run going on the same way (its calls rejected, its programs killed), and
+  does nothing when none is: a click that cancels a screenshot whose pick nobody makes.
 - Prefer a service's own busy state for a spinner, and the action for its error.
 
 ### Arming
@@ -412,7 +414,7 @@ first) and again, with new ids, after each reconnect.
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status, stderr }`, stdout without its final newline, stderr its last 4 KB in whole lines (all of it is logged too); `pick`'s result is `picked`. `cmd` is an array (no shell). A missing program is status 127 (stderr `'<program>: not found'`). Non-zero rejects with `bar.ExecError` (`e.result`, `e.reason`) unless `check: false`; timeout 10 s; killed with its owner. `stdin` and `cwd` wait for #94 |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status, stderr }`, stdout without its final newline, stderr its last 4 KB in whole lines (all of it is logged too); `pick`'s result is `picked`. `cmd` is an array (no shell). A missing program is status 127 (stderr `'<program>: not found'`). Non-zero rejects with `bar.ExecError` (`e.result`, `e.reason`) unless `check: false`; timeout 10 s; killed with its owner. It waits for stdout and stderr to close, so a program that leaves a child behind holding them (wl-copy) is `bar.spawn`'s. Its stdin is empty (`/dev/null`), so one that reads stdin when it isn't a terminal (slurp) doesn't wait on it; giving it `stdin` and `cwd` waits for #94 |
 | `await bar.exec.json(cmd, { env, timeout, pick })` | stdout parsed as JSON, or `pick`'s result; non-zero always rejects with `bar.ExecError` |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_message, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, close }`; `close()` or its owner kills it; `restart: true` restarts with backoff |

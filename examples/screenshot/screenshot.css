@@ -1,0 +1,62 @@
+/* The screenshot example (.screenshot_actions): a tile per mode, its icon in a chip tinted by the
+   mode, over the delay's choices. A tile the delay doesn't apply to greys out while one is set. */
+
+.screenshot_actions {
+  min-width: 320px;
+  border-spacing: 6px;
+}
+
+.screenshot_actions .tiles {
+  border-spacing: 4px;
+}
+
+.screenshot_actions button.tile {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius);
+  padding: 8px 4px;
+  color: var(--text-dim);
+}
+
+.screenshot_actions button.tile:hover {
+  background: alpha(var(--text), 0.08);
+  color: var(--text);
+}
+
+.screenshot_actions button.tile > box {
+  border-spacing: 6px;
+}
+
+.screenshot_actions button.tile image {
+  -gtk-icon-size: 18px;
+  padding: 10px;
+  border-radius: var(--radius);
+  color: var(--chip);
+  background: alpha(var(--chip), 0.16);
+}
+
+.screenshot_actions button.tile:disabled {
+  opacity: 0.3;
+}
+
+.screenshot_actions .area {
+  --chip: var(--accent);
+}
+
+.screenshot_actions .screen {
+  --chip: var(--info);
+}
+
+.screenshot_actions .window {
+  --chip: var(--success);
+}
+
+.screenshot_actions .annotate {
+  --chip: var(--warning);
+}
+
+/* The bar's button while a shot runs. */
+.screenshot.busy {
+  color: var(--warning);
+}

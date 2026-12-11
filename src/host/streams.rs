@@ -17,6 +17,14 @@ use super::lines::pump;
 /// back to the processes it starts.
 pub static USER_GTK_THEME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// A child's stdin: a pipe for `Stream::write` (`bar.process`), or empty, so a program that reads
+/// stdin when it isn't a terminal (slurp, cat) doesn't wait on a pipe nothing writes to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stdin {
+    Pipe,
+    Empty,
+}
+
 /// How much of a child's stderr `Ended` keeps, in bytes: the end, where the error usually is.
 const STDERR_KEPT: usize = 4096;
 
@@ -52,7 +60,7 @@ impl Stream {
         let connection = gio::CancellableFuture::new(connect, cancel.clone())
             .await
             .map_err(|_| glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled"))??;
-        let stream = Self::open(connection.output_stream(), None);
+        let stream = Self::open(Some(connection.output_stream()), None);
         let (ended, read_cancel) = (stream.ended.clone(), stream.cancel.clone());
         glib::spawn_future_local(async move {
             // The connection stays open while it's read.
@@ -68,20 +76,19 @@ impl Stream {
     pub fn spawn(
         argv: &[String],
         env: &[(String, String)],
+        stdin: Stdin,
         on_lines: impl FnMut(String) + 'static,
         on_end: impl FnOnce(Ended) + 'static,
     ) -> Result<Self, glib::Error> {
-        let process = match launcher(env).spawn(&argv.iter().map(OsStr::new).collect::<Vec<_>>()) {
+        let argv_os = argv.iter().map(OsStr::new).collect::<Vec<_>>();
+        let process = match launcher(env, stdin).spawn(&argv_os) {
             Ok(process) => process,
             Err(e) if is_not_found(&e) => {
                 return Ok(Self::not_found(&argv[0], on_end));
             }
             Err(e) => return Err(e),
         };
-        let stream = Self::open(
-            process.stdin_pipe().expect("spawned with STDIN_PIPE"),
-            Some(process.clone()),
-        );
+        let stream = Self::open(process.stdin_pipe(), Some(process.clone()));
         let (ended, cancel) = (stream.ended.clone(), stream.cancel.clone());
         let program = argv[0].clone();
         glib::spawn_future_local(async move {
@@ -109,9 +116,14 @@ impl Stream {
         Self { writer: None, cancel: gio::Cancellable::new(), process: None, ended }
     }
 
-    fn open(output: gio::OutputStream, process: Option<gio::Subprocess>) -> Self {
-        let (writer, mut queue) = mpsc::unbounded::<Vec<u8>>();
+    // A stream writing to `output`, if it has one.
+    fn open(output: Option<gio::OutputStream>, process: Option<gio::Subprocess>) -> Self {
         let cancel = gio::Cancellable::new();
+        let ended = Rc::new(Cell::new(false));
+        let Some(output) = output else {
+            return Self { writer: None, cancel, process, ended };
+        };
+        let (writer, mut queue) = mpsc::unbounded::<Vec<u8>>();
         let write_cancel = cancel.clone();
         glib::spawn_future_local(async move {
             while let Some(bytes) = queue.next().await {
@@ -123,7 +135,7 @@ impl Stream {
                 }
             }
         });
-        Self { writer: Some(writer), cancel, process, ended: Rc::new(Cell::new(false)) }
+        Self { writer: Some(writer), cancel, process, ended }
     }
 
     /// Queues `text` to be written as it is, after what was queued before.
@@ -151,12 +163,13 @@ fn is_not_found(e: &glib::Error) -> bool {
     e.domain() == glib::Quark::from_str("g-exec-error-quark") && e.code() == SPAWN_ERROR_NOENT
 }
 
-fn launcher(env: &[(String, String)]) -> gio::SubprocessLauncher {
-    let launcher = gio::SubprocessLauncher::new(
-        gio::SubprocessFlags::STDIN_PIPE
-            | gio::SubprocessFlags::STDOUT_PIPE
-            | gio::SubprocessFlags::STDERR_PIPE,
-    );
+// Without STDIN_PIPE (or STDIN_INHERIT), GIO gives the child /dev/null.
+fn launcher(env: &[(String, String)], stdin: Stdin) -> gio::SubprocessLauncher {
+    let output = gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE;
+    let launcher = gio::SubprocessLauncher::new(match stdin {
+        Stdin::Pipe => output | gio::SubprocessFlags::STDIN_PIPE,
+        Stdin::Empty => output,
+    });
     if let Some(theme) = USER_GTK_THEME.get() {
         launcher.setenv("GTK_THEME", theme, true);
     }
@@ -225,6 +238,7 @@ mod tests {
             let _stream = Stream::spawn(
                 &argv,
                 &[],
+                Stdin::Empty,
                 move |batch| lines.borrow_mut().push(batch),
                 move |ended| end.borrow_mut().push(format!("{ended:?}")),
             )
@@ -239,11 +253,18 @@ mod tests {
         let seen = Rc::new(RefCell::new(None));
         let end = seen.clone();
         let argv: Vec<String> = argv.iter().map(|a| (*a).to_owned()).collect();
-        let _stream =
-            Stream::spawn(&argv, &[], |_| {}, move |ended| *end.borrow_mut() = Some(ended))
-                .unwrap();
+        let on_end = move |ended| *end.borrow_mut() = Some(ended);
+        let _stream = Stream::spawn(&argv, &[], Stdin::Empty, |_| {}, on_end).unwrap();
         assert!(run_until(|| seen.borrow().is_some()));
         seen.take().unwrap()
+    }
+
+    #[test]
+    fn a_child_without_a_stdin_pipe_reads_an_empty_input() {
+        on_main_context(|| {
+            let ended = ended_of(&["sh", "-c", "cat; exit 4"]);
+            assert_eq!(ended.status, Some(4), "cat saw the end of its input");
+        });
     }
 
     #[test]
@@ -288,9 +309,8 @@ mod tests {
             let lines = seen.clone();
             let argv = ["sh", "-c", "read a; read b; echo \"$b $a $X\""].map(String::from);
             let env = [("X".to_owned(), "1".to_owned())];
-            let stream =
-                Stream::spawn(&argv, &env, move |b| lines.borrow_mut().push_str(&b), |_| {})
-                    .unwrap();
+            let on_lines = move |b: String| lines.borrow_mut().push_str(&b);
+            let stream = Stream::spawn(&argv, &env, Stdin::Pipe, on_lines, |_| {}).unwrap();
             stream.write("one\n");
             stream.write("two\n");
             assert!(run_until(|| !seen.borrow().is_empty()));
@@ -306,6 +326,7 @@ mod tests {
             let stream = Stream::spawn(
                 &["sleep", "10"].map(String::from),
                 &[],
+                Stdin::Empty,
                 |_| {},
                 move |_| c.set(true),
             )
@@ -322,7 +343,8 @@ mod tests {
             let called = Rc::new(Cell::new(false));
             let c = called.clone();
             let argv = ["lunebar-no-such-program"].map(String::from);
-            let stream = Stream::spawn(&argv, &[], |_| {}, move |_| c.set(true)).unwrap();
+            let stream =
+                Stream::spawn(&argv, &[], Stdin::Empty, |_| {}, move |_| c.set(true)).unwrap();
             drop(stream);
             crate::testing::spin(50);
             assert!(!called.get());
