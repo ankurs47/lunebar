@@ -40,7 +40,7 @@ pub fn apply(program: &str, json: &[u8]) -> Result<String, HostError> {
 /// `apply` in a pool job.
 pub async fn apply_on_pool(program: String, json: String) -> Result<String, HostError> {
     let reduced = super::pool::run(move || apply(&program, json.as_bytes())).await;
-    reduced.map_err(|_| HostError::failed("pick panicked"))?
+    reduced.map_err(|e| HostError::failed(format!("pick failed: {e}")))?
 }
 
 // jq's `error("bad")` says `bad`, not the JSON string `"bad"`.
