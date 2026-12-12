@@ -124,14 +124,8 @@ mod tests {
     }
 
     #[test]
-    fn a_pool_that_started_no_worker_fails_instead_of_hanging() {
-        let no_workers = Mutex::new(None);
-        assert_eq!(submit(&no_workers, Box::new(|| {})), Err(Failed::NoWorker));
-    }
-
-    #[test]
-    fn a_pool_whose_workers_all_fail_to_start_has_no_sender() {
-        let pool = start_workers_with(|_, _| Err(io::Error::other("no thread")));
-        assert!(pool.is_none());
+    fn a_pool_whose_workers_all_fail_to_start_reports_no_worker() {
+        let pool = Mutex::new(start_workers_with(|_, _| Err(io::Error::other("no thread"))));
+        assert_eq!(submit(&pool, Box::new(|| {})), Err(Failed::NoWorker));
     }
 }
