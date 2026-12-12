@@ -7,15 +7,17 @@ use std::rc::Weak;
 use gtk::prelude::*;
 
 use super::containers::{place, unparent};
+use super::entries;
 use super::events::{connect, emit};
 use super::properties::{get_property, set_property};
 use super::{Bridge, Handle, add, add_subscription};
+use crate::compositor::caps::Cap;
 use crate::engine::{Host, HostError, Value};
 use crate::widgets::graph::Graph;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "widget", |b, args| {
-        Ok(b.handles.insert(Handle::Widget(make(&args.string(0)?)?)).into())
+        Ok(b.handles.insert(Handle::Widget(make(b, &args.string(0)?)?)).into())
     });
     add(host, weak, "set", |b, args| {
         let widget = b.widget(args.u32(0)?)?;
@@ -104,7 +106,7 @@ impl Bridge {
 }
 
 // The primitives' GTK widgets, by the names the JS layer uses.
-fn make(kind: &str) -> Result<gtk::Widget, HostError> {
+fn make(b: &Bridge, kind: &str) -> Result<gtk::Widget, HostError> {
     // GTK panics if asked for a widget before it starts (no display, as in `--test` on CI).
     if !gtk::is_initialized() {
         return Err(HostError::failed("no display: GTK hasn't started"));
@@ -129,6 +131,9 @@ fn make(kind: &str) -> Result<gtk::Widget, HostError> {
         "graph" => Graph::new().upcast(),
         "scale" => gtk::Scale::new(gtk::Orientation::Horizontal, None::<&gtk::Adjustment>).upcast(),
         "switch" => gtk::Switch::new().upcast(),
+        "entry" => {
+            entries::entry(b.options.services.compositor().caps().has(Cap::EntryKeys)).upcast()
+        }
         other => return Err(HostError::invalid(format!("no widget type '{other}'"))),
     })
 }

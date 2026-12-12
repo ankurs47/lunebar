@@ -24,9 +24,11 @@ use crate::wayland::{Globals, Registry};
 use state::State;
 
 /// What Niri offers over IPC, plus blur and idle inhibit if the compositor has their globals.
-/// Niri's IPC reports no fullscreen state, and it has no per-window capture.
+/// Niri's IPC reports no fullscreen state, and it has no per-window capture. A dropdown's entry
+/// gets keys once the bar asks for them (measured, #70).
 fn caps_from(globals: &Globals) -> Caps {
     let ipc = Caps::of(&[
+        Cap::EntryKeys,
         Cap::Workspaces,
         Cap::Windows,
         Cap::WindowWorkspaces,

@@ -689,6 +689,10 @@ type Caps = {
      */
     popup_keys: boolean;
     /**
+     * a `w.entry` in a dropdown receives keys
+     */
+    entry_keys: boolean;
+    /**
      * per-window capture is possible
      */
     window_capture: boolean;
@@ -1767,6 +1771,11 @@ type WifiNetwork = {
     join: (opts?: {
         password?: string;
     }) => Promise<void>;
+    /**
+     * deletes its saved profiles, disconnecting it if
+     * connected; rejects "not saved"
+     */
+    forget: () => Promise<void>;
 };
 type NetworkProfile = {
     /**
@@ -2828,6 +2837,32 @@ declare const primitives: {
         status: Prop$1<Action | Source<any>, false>;
         active: Prop$1<boolean, true>;
         on_toggle: Prop$1<(...args: any[]) => unknown, false>;
+    }>;
+    entry: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        placeholder: Prop$1<string, true>;
+        password: Prop$1<boolean, false>;
+        on_change: Prop$1<(...args: any[]) => unknown, false>;
+        on_submit: Prop$1<(...args: any[]) => unknown, false>;
     }>;
     each: WidgetFunction<readonly ["items", "row"], {
         items: Prop$1<unknown, true>;

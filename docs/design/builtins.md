@@ -44,8 +44,9 @@ primitives in [widgets.md](widgets.md).
   while an open dropdown reads it.
 - **Subscriptions follow being built, not shown.**
 - **Tooltips** say what's shown in full and what other buttons do; `tooltip: null` removes them.
-- **No text entry or key handling** in v1 dropdowns (#70).
-- Not v1: key navigation, in-dropdown Wi-Fi password, cava, GPU and process stats.
+- **Text entry only where `bar.caps.entry_keys` holds** (#70): the Wi-Fi password. No other key
+  handling.
+- Not v1: key navigation, cava, GPU and process stats.
 
 ## The set
 
@@ -242,7 +243,10 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
     goes back; no re-flip while connecting.
   - `wifi_networks`: connected first (accent bar, "Connected", tick), then saved (bookmark), then
     others (dimmer, lock when secured), by strength. Click joins saved or open networks with a
-    spinner and the failure reason under the row; new secured ones say "use the editor" (#70).
+    spinner and the failure reason under the row. A click on a new WPA2/WPA3 network unfolds a
+    password entry under it (folded while it connects, back and emptied on failure) where
+    `entry_keys` holds; elsewhere, and for WEP and enterprise, it says "use the editor" (#70).
+    Saved ones have a forget button (×) beside the row.
   - The "Network settings" button.
 - **Icons:** `bar.icon.wifi(strength, { lock })`, `ethernet`, `ethernet_lock`, `network_offline`,
   `lock`, `saved`, `check`, `settings`.

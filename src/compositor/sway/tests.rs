@@ -232,6 +232,7 @@ fn caps_are_sways_with_capture_from_the_globals() {
     let caps = caps_from(&Globals::default());
     assert!(caps.has(Cap::Modes) && caps.has(Cap::Fullscreen) && caps.has(Cap::MoveWindows));
     assert!(!caps.has(Cap::Columns) && !caps.has(Cap::Overview) && !caps.has(Cap::PopupKeys));
+    assert!(!caps.has(Cap::EntryKeys));
     let global = |interface: &str| crate::wayland::Global {
         name: 1,
         interface: interface.into(),

@@ -67,11 +67,12 @@ menu-only item's menu on a left click.
 | `w.button` | `GtkButton` | `(content, { on_click })` |
 | `w.slider` | `GtkScale` | `(value, { min, max, step, orientation, live })`; sets a writable `value`, or `on_change(v)` |
 | `w.switch` | `GtkSwitch` | `(active)`; sets a writable `active`, or `on_toggle(active)` |
+| `w.entry` | `GtkEntry` | `(text, { placeholder, password, on_submit })`; typing sets a writable `text`, or `on_change(text)`; Enter calls `on_submit(text)`. Gets keys in a dropdown where `bar.caps.entry_keys` holds ([dropdowns.md](dropdowns.md), "Keyboard") |
 | `w.each` | none | `(items, row, { key })`; key `'id'`, a field name or `(item, index) => key` |
 | `w.show` | none | `(when, child, fallback)` |
 | `w.match` | none | `(value, { [v]: child }, fallback)` |
 
-Later: `w.entry` (#70), `w.canvas` (shapes the primitives can't draw: a split bar, a range with a
+Later: `w.canvas` (shapes the primitives can't draw: a split bar, a range with a
 dot, a pace tick, a span on a shared scale), `w.select`, widget tooltips, virtualized lists.
 
 Children also take `bar.icon` references, which become `w.icon` the way strings become labels.

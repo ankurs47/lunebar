@@ -6,6 +6,7 @@ mod calls;
 mod containers;
 mod core;
 mod dbus;
+mod entries;
 mod events;
 mod geometry;
 mod handles;

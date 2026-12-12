@@ -1279,6 +1279,31 @@ window.bar .network.limited image {
   margin: 6px 8px;
 }
 
+/* The password entry a new secured network unfolds under its row. */
+.wifi_networks entry.password {
+  background: alpha(var(--text), 0.06);
+  border: 1px solid alpha(var(--text), 0.12);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  color: var(--text);
+  margin: 0 8px 4px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+/* Beside a saved network's row: forgets it. */
+.wifi_networks button.forget {
+  color: var(--text-muted);
+}
+
+.wifi_networks button.forget:hover {
+  color: var(--danger);
+}
+
+.wifi_networks entry.password:focus-within {
+  border-color: var(--level);
+}
+
 .network_section .error {
   color: var(--danger);
   font-size: smaller;

@@ -11,6 +11,7 @@ import { cycle } from './cycle.js';
 import { define_widget } from './define.js';
 import { dropdown } from './dropdown.js';
 import { each } from './each.js';
+import { entry } from './entry.js';
 import { flow } from './flow.js';
 import { graph } from './graph.js';
 import { grid } from './grid.js';
@@ -58,6 +59,7 @@ const primitives = {
     button,
     slider,
     switch: toggle_switch,
+    entry,
     each,
     show,
     match,

@@ -8,7 +8,7 @@ import { current_owner } from '../owner.js';
 /**
  * @typedef {'box' | 'center_box' | 'label' | 'button' | 'image' | 'picture' | 'popover'
  *   | 'scroll' | 'grid' | 'flow' | 'overlay' | 'stack' | 'revealer' | 'separator' | 'level_bar'
- *   | 'spinner' | 'graph' | 'scale' | 'switch'} WidgetType
+ *   | 'spinner' | 'graph' | 'scale' | 'switch' | 'entry'} WidgetType
  */
 
 /** @typedef {import('../host_functions.js').Geometry} Geometry */
@@ -141,8 +141,8 @@ export class Widget {
     /**
      * Emits `event` as a user would; for tests.
      *
-     * @param {'clicked' | 'toggle' | 'change'} event
-     * @param {unknown} [value] the scale's new value
+     * @param {'clicked' | 'toggle' | 'change' | 'input' | 'submit'} event
+     * @param {unknown} [value] the scale's new value, or the entry's text
      */
     emit(event, value = null) {
         host.emit(this.id, event, value);

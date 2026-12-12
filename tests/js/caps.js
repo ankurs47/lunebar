@@ -19,6 +19,7 @@ const NAMES = [
     'quit',
     'blur',
     'popup_keys',
+    'entry_keys',
     'window_capture',
     'stay_awake',
 ];

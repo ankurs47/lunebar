@@ -27,6 +27,7 @@ pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
             Request::SetWifi(on) => set_wifi(&weak, on).await,
             Request::Scan => scan(&weak).await,
             Request::Join { ssid, password } => join(&weak, &ssid, password.as_deref()).await,
+            Request::Forget(ssid) => forget(&weak, &ssid).await,
             Request::Deactivate(path) => deactivate(&weak, &path).await,
             Request::Activate(uuid) => activate(&weak, &uuid).await,
             Request::DeactivateProfile(uuid) => deactivate_profile(&weak, &uuid).await,
@@ -136,6 +137,24 @@ async fn join(
     };
     let path = active.ok_or("NetworkManager gave no connection")?.as_str().to_owned();
     wait_for(weak, Until::Activated { path, seen: false }).await
+}
+
+/// Deletes every saved profile for `ssid`. NetworkManager's removal signals update `known`; an
+/// active connection on one goes down with it.
+async fn forget(weak: &Weak<NetworkManager>, ssid: &str) -> Result<(), String> {
+    let proxies: Vec<gio::DBusProxy> = {
+        let nm = live(weak)?;
+        let model = nm.model();
+        let saved = model.profiles.iter().filter(|(_, s)| s.ssid.as_deref() == Some(ssid));
+        saved.filter_map(|(path, _)| nm.kinds.profiles.get(path)).collect()
+    };
+    if proxies.is_empty() {
+        return Err("not saved".to_owned());
+    }
+    for proxy in &proxies {
+        call(proxy, "Delete", ().to_variant()).await?;
+    }
+    Ok(())
 }
 
 /// The strongest access point of `ssid` and the network's security, where the model has them.
