@@ -11,21 +11,28 @@ type Job = Box<dyn FnOnce() + Send>;
 
 const MAX_THREADS: usize = 4;
 
-static JOBS: LazyLock<Mutex<Sender<Job>>> = LazyLock::new(|| Mutex::new(start_workers()));
+static JOBS: LazyLock<Mutex<Option<Sender<Job>>>> = LazyLock::new(|| Mutex::new(start_workers()));
 
-fn start_workers() -> Sender<Job> {
+// None when no worker started: `run` then fails at once instead of awaiting a job no one takes.
+fn start_workers() -> Option<Sender<Job>> {
     let (sender, receiver) = channel::<Job>();
     let receiver = std::sync::Arc::new(Mutex::new(receiver));
     let count = thread::available_parallelism().map_or(1, |n| n.get()).min(MAX_THREADS);
+    let mut started = 0;
     for i in 0..count {
         let receiver = receiver.clone();
         let spawned =
             thread::Builder::new().name(format!("lunebar-pool-{i}")).spawn(move || work(&receiver));
-        if let Err(e) = spawned {
-            log::warn!("can't start a pool thread: {e}");
+        match spawned {
+            Ok(_) => started += 1,
+            Err(e) => log::warn!("can't start a pool thread: {e}"),
         }
     }
-    sender
+    if started == 0 {
+        log::error!("no pool thread could start; blocking work will fail");
+        return None;
+    }
+    Some(sender)
 }
 
 // A worker: one job at a time, until the channel closes with the process. A job that panics fails
@@ -42,24 +49,33 @@ fn work(receiver: &Mutex<Receiver<Job>>) {
     }
 }
 
-/// The work panicked; its panic was logged by the default hook.
+/// Why the work has no result: it panicked, or no worker could run it.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Panicked;
+pub enum Failed {
+    /// The work panicked; its panic was logged by the default hook.
+    Panicked,
+    /// No pool thread could be started, so the work never ran.
+    NoWorker,
+}
 
 /// `work`'s result, computed on a pool thread.
 pub async fn run<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
-) -> Result<T, Panicked> {
+) -> Result<T, Failed> {
     let (sender, receiver) = oneshot::channel();
     let job: Job = Box::new(move || {
         // The caller may have gone (cancelled); then the result is dropped.
         let _ = sender.send(work());
     });
-    let sent = JOBS.lock().unwrap_or_else(|e| e.into_inner()).send(job);
-    if sent.is_err() {
-        return Err(Panicked);
-    }
-    receiver.await.map_err(|_| Panicked)
+    submit(&JOBS, job)?;
+    receiver.await.map_err(|_| Failed::Panicked)
+}
+
+// Hands `job` to a worker; `NoWorker` when none started, so nothing would ever run it.
+fn submit(queue: &Mutex<Option<Sender<Job>>>, job: Job) -> Result<(), Failed> {
+    let queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+    let sender = queue.as_ref().ok_or(Failed::NoWorker)?;
+    sender.send(job).map_err(|_| Failed::NoWorker)
 }
 
 #[cfg(test)]
@@ -80,8 +96,14 @@ mod tests {
         let ctx = glib::MainContext::new();
         // More panics than workers: a worker that died with its job would leave none.
         for _ in 0..=MAX_THREADS {
-            assert_eq!(ctx.block_on(run(|| -> u8 { panic!("expected") })), Err(Panicked));
+            assert_eq!(ctx.block_on(run(|| -> u8 { panic!("expected") })), Err(Failed::Panicked));
         }
         assert_eq!(ctx.block_on(run(|| 2 + 2)), Ok(4));
+    }
+
+    #[test]
+    fn a_pool_that_started_no_worker_fails_instead_of_hanging() {
+        let no_workers = Mutex::new(None);
+        assert_eq!(submit(&no_workers, Box::new(|| {})), Err(Failed::NoWorker));
     }
 }
