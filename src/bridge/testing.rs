@@ -94,6 +94,15 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         window.present();
         Ok(b.handles.insert(Handle::Widget(window.upcast())).into())
     });
+    // keyboard_mode(widget): the keyboard mode of the layer-shell window `widget` is in, or of the
+    // one its popover hangs from: `none`, `on_demand` or `exclusive`; null outside one.
+    add(host, weak, "keyboard_mode", |b, args| {
+        let widget = b.widget(args.u32(0)?)?;
+        let popover = widget.ancestor(gtk::Popover::static_type());
+        let root = popover.and_then(|p| p.parent()).unwrap_or(widget).root();
+        let window = root.and_downcast::<gtk::Window>().filter(|w| w.is_layer_window());
+        Ok(window.map_or(Value::Null, |w| super::entries::mode_name(&w).into()))
+    });
     // fake_apps([{ id, name, icon, wm_class, actions: [{ id, name }] }]): the installed apps.
     add(host, weak, "fake_apps", |b, args| {
         b.options.services.apps().fake(args.get(0).items().iter().map(app).collect());

@@ -198,6 +198,8 @@ import { wrap } from './service.js';
  * @property {Signal<boolean>} known a saved profile exists
  * @property {(opts?: { password?: string }) => Promise<void>} join resolves once connected;
  *   rejects with the reason ("needs a password", "couldn't connect")
+ * @property {() => Promise<void>} forget deletes its saved profiles, disconnecting it if
+ *   connected; rejects "not saved"
  *
  * @typedef {object} NetworkProfile a live item of `svc.network.connections`
  * @property {string} id its UUID

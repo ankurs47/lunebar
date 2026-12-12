@@ -239,6 +239,7 @@ fn without_an_instance_it_fails() {
 fn caps_are_hyprlands_with_blur_and_capture_from_the_globals() {
     let caps = caps_from(&Globals::default());
     assert!(caps.has(Cap::Modes) && caps.has(Cap::Fullscreen) && caps.has(Cap::PopupKeys));
+    assert!(caps.has(Cap::EntryKeys));
     assert!(!caps.has(Cap::Overview) && !caps.has(Cap::Columns) && !caps.has(Cap::Blur));
     let global = |interface: &str| crate::wayland::Global {
         name: 1,

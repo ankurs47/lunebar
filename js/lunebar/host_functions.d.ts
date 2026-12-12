@@ -199,6 +199,7 @@ export interface Functions {
     fake_compositor(state: unknown): void;
     compositor_commands(): string[];
     test_window(widget: HandleId): HandleId;
+    keyboard_mode(widget: HandleId): 'none' | 'on_demand' | 'exclusive' | null;
     fake_apps(apps: unknown[]): void;
     icon_shown(image: HandleId): { kind: string; value: string | null } | null;
     icon_theme_has(name: string): boolean;

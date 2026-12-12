@@ -1,9 +1,14 @@
 // "Networks", a part of the network dropdown (network_details.js): the Wi-Fi networks in range
 // (the networks feed scans while it shows), connected first, then saved (marked), then the rest. A
 // click joins a saved or open network, "Connecting…" while it does and the reason under the row
-// when it fails; a new secured network says to use the editor until text entries land (#70).
-import { action, format, icon, w } from '../index.js';
+// when it fails. A click on a new WPA network unfolds a password entry under it where a dropdown's
+// entry gets keys (`bar.caps.entry_keys`); elsewhere, and for WEP and enterprise networks, it says
+// to use the editor.
+import { action, caps, format, icon, state, w } from '../index.js';
 import { service_of } from './source.js';
+
+/** The kinds of security a password alone joins. */
+const PASSWORD_ONLY = ['wpa2', 'wpa3'];
 
 /**
  * @typedef {import('../svc.js').WifiNetwork} WifiNetwork
@@ -46,21 +51,87 @@ export function ordered(networks) {
 
 /**
  * A network: its signal, its SSID over "Connected" or "Connecting…", a bookmark when saved, a lock
- * when it would need a password, a tick when connected, else its strength; a click joins it, and
- * a failure's reason shows under it.
+ * when it would need a password, a tick when connected, else its strength; a click joins it, or
+ * unfolds a password entry under it, and a failure's reason shows under it. A saved one has a
+ * button beside it that forgets it.
  *
  * @param {WifiNetwork} net
  */
 function network_row(net) {
-    const join = action(function* () {
+    const asking = state(false);
+    const password = state('');
+    // `null`: the row was clicked; a string: the password typed, folded away while it connects
+    // and unfolded, emptied, if that fails.
+    const join = action(function* (/** @type {string | null} */ typed) {
         if (net.active.peek()) return;
-        if (!net.known.peek() && net.security.peek() !== 'open') {
-            throw Object.assign(new Error('a new secured network needs a password'), {
-                reason: 'Needs a password: use the editor',
-            });
+        if (typed === null && !net.known.peek() && net.security.peek() !== 'open') {
+            if (!takes_password(net)) throw needs_editor();
+            asking.set(!asking.peek());
+            return;
         }
-        yield net.join();
+        if (typed === null) {
+            yield net.join();
+            return;
+        }
+        asking.set(false);
+        try {
+            yield net.join({ password: typed });
+            password.set('');
+        } catch (e) {
+            password.set('');
+            asking.set(true);
+            throw e;
+        }
     });
+    const forget = action(() => net.forget());
+    return w.column([
+        w.row([
+            item_of(net, join, forget),
+            w.show(
+                net.known,
+                w.button(w.icon(icon.close), {
+                    class: 'forget',
+                    tooltip: () => `Forget ${net.ssid.get()}`,
+                    sensitive: () => !forget.running.get() && !join.running.get(),
+                    on_click: () => forget(),
+                }),
+            ),
+        ]),
+        w.show(
+            asking,
+            w.entry(password, {
+                class: 'password',
+                password: true,
+                placeholder: 'Password',
+                on_submit: (t) => (t ? join(t) : undefined),
+            }),
+        ),
+    ]);
+}
+
+/**
+ * Whether `net` is joined by typing its password here.
+ *
+ * @param {WifiNetwork} net
+ */
+function takes_password(net) {
+    return caps.entry_keys && PASSWORD_ONLY.includes(net.security.peek());
+}
+
+function needs_editor() {
+    return Object.assign(new Error('a new secured network needs a password'), {
+        reason: 'Needs a password: use the editor',
+    });
+}
+
+/**
+ * The row's item.
+ *
+ * @param {WifiNetwork} net
+ * @param {import('../action.js').Action<[string | null], void>} join
+ * @param {import('../action.js').Action<[], void>} forget
+ */
+function item_of(net, join, forget) {
     const busy = () => join.running.get();
     const status = () => (busy() ? 'Connecting…' : net.active.get() ? 'Connected' : null);
     return w.item({
@@ -69,10 +140,11 @@ function network_row(net) {
         subtitle: status,
         trailing: marks(net, busy),
         busy,
-        error: join.error,
+        error: () => join.error.get() ?? forget.error.get(),
         class: { network: true, active: net.active, known: net.known },
+        hexpand: true,
         tooltip: () => (net.active.get() ? null : `Connect to ${net.ssid.get()}`),
-        on_click: join,
+        on_click: () => join(null),
     });
 }
 

@@ -36,7 +36,7 @@ menus, and setting volume and brightness directly (no OSD).
 | # | Requirement | Priority |
 | --- | --- | --- |
 | R1 | CSS theming: selectors, state classes, transitions, palette variables, hot reload | Must |
-| R2 | Dropdowns: anchored panels with sliders, toggles, live lists; close on outside click (text input later, #70) | Must |
+| R2 | Dropdowns: anchored panels with sliders, toggles, live lists; close on outside click; text entries where the compositor allows (#70) | Must |
 | R3 | Graphs, images, progress bars, animation | Must |
 | R4 | Custom widgets from the same primitives as built-ins | Must |
 | R5 | Timers, file watches, sockets, HTTP and D-Bus from config code, no subprocess per tick | Must |

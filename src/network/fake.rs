@@ -29,6 +29,13 @@ fn apply(s: &mut Snapshot, request: Request) -> Result<(), String> {
                 n.known |= n.active;
             }
         }
+        Request::Forget(ssid) => {
+            let network = s.networks.iter_mut().find(|n| n.ssid == ssid).ok_or("out of range")?;
+            if !network.known {
+                return Err("not saved".into());
+            }
+            network.known = false;
+        }
         Request::Deactivate(id) => {
             s.links.retain(|l| l.id != id);
             if s.primary.as_deref() == Some(id.as_str()) {

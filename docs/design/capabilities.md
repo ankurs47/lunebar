@@ -35,6 +35,7 @@ Config code sees them as `bar.caps`.
 | `quit` | End the session | IPC | IPC | IPC | no |
 | `blur` | Blur behind the bar | ext-background-effect-v1 | ext-background-effect-v1 | no | if present |
 | `popup_keys` | A dropdown receives keys | yes | no | no | no |
+| `entry_keys` | A `w.entry` in a dropdown receives keys, and focus returns to the app on close | yes | yes | no | no |
 | `window_capture` | Per-window capture; no v1 consumer | ext-image-copy-capture | no | ext-image-copy-capture | if present |
 | `stay_awake` | `svc.power.stay_awake` | idle-inhibit-unstable-v1 | idle-inhibit-unstable-v1 | idle-inhibit-unstable-v1 | if present |
 
@@ -63,7 +64,8 @@ Config code sees them as `bar.caps`.
   workspaces, and Sway keeps backslashes in a quoted name, so a name is quoted with the quote it
   doesn't contain (one with both can't be focused). `move_to` doesn't follow the window. Checked on
   1.12.
-- `popup_keys` is measured (on each compositor), not probed.
+- `popup_keys` and `entry_keys` are measured (on each compositor, spike #5), not probed. Without
+  `entry_keys` the bar never leaves keyboard mode `none`.
 - CI runs the Sway backend on headless Sway (workspaces and modes followed live), and the generic
   backend there through `LUNEBAR_BACKEND=generic`: `workspaces`, `windows`, `fullscreen`,
   `power_off_monitors`, `window_capture`, and the missing paths for the rest.
@@ -81,6 +83,7 @@ Config code sees them as `bar.caps`.
 | `hide_on_fullscreen` | `fullscreen` | | Bar stays shown; logged once |
 | `blur` option | `blur` | | No blur, no `.blur` class |
 | Dropdown key hints | `popup_keys` | | Not shown |
+| Wi-Fi password entry | `entry_keys` | | "Use the editor" |
 
 Built-ins declare `needs`; a widget whose needs are missing builds nothing, so an enclosing
 `w.group` hides. Custom widgets test `bar.caps` with a plain condition (it never changes):

@@ -19,12 +19,13 @@ pub enum Cap {
     Quit,
     Blur,
     PopupKeys,
+    EntryKeys,
     WindowCapture,
     StayAwake,
 }
 
 impl Cap {
-    pub const ALL: [Cap; 16] = [
+    pub const ALL: [Cap; 17] = [
         Cap::Workspaces,
         Cap::Windows,
         Cap::WindowWorkspaces,
@@ -39,6 +40,7 @@ impl Cap {
         Cap::Quit,
         Cap::Blur,
         Cap::PopupKeys,
+        Cap::EntryKeys,
         Cap::WindowCapture,
         Cap::StayAwake,
     ];
@@ -60,6 +62,7 @@ impl Cap {
             Cap::Quit => "quit",
             Cap::Blur => "blur",
             Cap::PopupKeys => "popup_keys",
+            Cap::EntryKeys => "entry_keys",
             Cap::WindowCapture => "window_capture",
             Cap::StayAwake => "stay_awake",
         }
@@ -69,14 +72,14 @@ impl Cap {
         Cap::ALL.into_iter().find(|c| c.name() == name)
     }
 
-    fn bit(self) -> u16 {
-        1 << self as u16
+    fn bit(self) -> u32 {
+        1 << self as u32
     }
 }
 
 /// A set of capabilities.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Caps(u16);
+pub struct Caps(u32);
 
 impl Caps {
     pub fn of(caps: &[Cap]) -> Self {

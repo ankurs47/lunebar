@@ -159,7 +159,9 @@ Link: `id`, `kind` (`wifi`, `ethernet`, `vpn`, `other`), `name`, `device`, `stre
 `addresses`, `gateway`, `dns`, `hw_address`; `deactivate()` **a**.
 Network: `id`/`ssid`, `strength`, `security` (`open`, `wep`, `wpa2`, `wpa3`, `enterprise`), `band`,
 `active`, `known`; `join({ password })` **a** (60 s; WEP and enterprise reject "needs the
-connection editor"; the password goes over D-Bus only).
+connection editor"; the password goes over D-Bus only); `forget()` **a** (deletes every saved
+profile for the SSID, which takes down an active one; rejects "not saved"; NetworkManager may ask
+polkit for a system profile).
 Profile: `id` (UUID), `name`, `kind`, `active`; `activate()`, `deactivate()` **a**.
 `svc.network.scan()` **a** (15 s at most).
 

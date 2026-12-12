@@ -19,6 +19,7 @@ import { host } from './host.js';
  * @property {boolean} quit `quit()`: ends the session
  * @property {boolean} blur the bar can ask for blur behind it
  * @property {boolean} popup_keys an open dropdown receives keys
+ * @property {boolean} entry_keys a `w.entry` in a dropdown receives keys
  * @property {boolean} window_capture per-window capture is possible
  * @property {boolean} stay_awake `svc.power.stay_awake` can keep the session from idling
  */

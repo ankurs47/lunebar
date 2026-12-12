@@ -32,6 +32,7 @@ static TABLE: Table = Table {
     async_methods: &["scan"],
     async_item_methods: &[
         ItemMethod { list: "networks", name: "join", method: "join_network" },
+        ItemMethod { list: "networks", name: "forget", method: "forget_network" },
         ItemMethod { list: "links", name: "deactivate", method: "deactivate_link" },
         ItemMethod { list: "connections", name: "activate", method: "activate_profile" },
         ItemMethod { list: "connections", name: "deactivate", method: "deactivate_profile" },
@@ -67,6 +68,7 @@ impl NetworkService {
                 let request = Request::Join { ssid: id(0)?, password: password.map(str::to_owned) };
                 (request, "networks")
             }
+            "forget_network" => (Request::Forget(id(0)?), "networks"),
             "deactivate_link" => (Request::Deactivate(id(0)?), "state"),
             "activate_profile" => (Request::Activate(id(0)?), "state"),
             "deactivate_profile" => (Request::DeactivateProfile(id(0)?), "state"),
@@ -131,6 +133,7 @@ fn action(method: &str) -> &'static str {
     match method {
         "scan" => "scan",
         "join_network" => "join",
+        "forget_network" => "forget",
         "activate_profile" => "activate",
         _ => "deactivate",
     }
@@ -289,6 +292,16 @@ mod tests {
             assert_eq!(ok, Ok(Value::Null));
             assert_eq!(fake.take_requests().len(), 2);
             assert!(settled(service.call_async("nope", &[])).is_err());
+        });
+    }
+
+    #[test]
+    fn forgetting_asks_by_ssid_and_rejects_a_network_not_saved() {
+        on_main_context(|| {
+            let (service, fake) = faked();
+            let result = settled(service.call_async("forget_network", &["Cafe".into()]));
+            assert_eq!(result.expect_err("not saved").message, "network: forget: not saved");
+            assert_eq!(fake.take_requests(), [Request::Forget("Cafe".into())]);
         });
     }
 

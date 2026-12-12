@@ -29,7 +29,7 @@ use live::Live;
 use requests::Syntax;
 
 /// What Hyprland offers over IPC, plus blur, window capture and idle inhibit if the compositor has
-/// their globals. Its IPC reports no scrolling-layout columns. A dropdown gets keys (measured).
+/// their globals. Its IPC reports no scrolling-layout columns. A dropdown and its entries get keys (measured).
 fn caps_from(globals: &Globals) -> Caps {
     let ipc = Caps::of(&[
         Cap::Workspaces,
@@ -43,6 +43,7 @@ fn caps_from(globals: &Globals) -> Caps {
         Cap::PowerOffMonitors,
         Cap::Quit,
         Cap::PopupKeys,
+        Cap::EntryKeys,
     ]);
     let capture = globals.has("ext_image_copy_capture_manager_v1")
         && globals.has("ext_foreign_toplevel_image_capture_source_manager_v1");

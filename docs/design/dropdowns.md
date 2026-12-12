@@ -14,7 +14,8 @@ A dropdown is a popover anchored to a bar widget.
 - **An anchor hidden by its own dropdown stays shown until the dropdown closes** (#213).
 - **GtkPopover (xdg_popup with a grab) on every compositor,** Niri included (spike #5). No
   layer-shell overlays.
-- **Keyboard interactivity `none`:** dropdowns are click-only; text entries wait for #70.
+- **Keyboard interactivity `none`, `on-demand` only while an entry shows in the open dropdown**
+  (#70), where `bar.caps.entry_keys` holds; elsewhere the bar never switches.
 - **Built-in contents are functions in `bar.dropdowns`**, not string names.
 - **No navigation API:** sub-views are a signal plus `w.stack` or `w.revealer`.
 
@@ -96,8 +97,19 @@ dropdown: dd => {
 With keyboard interactivity `none`, Hyprland still gives the grabbing popover keys (Escape closes,
 Tab and arrows move focus); Niri and Sway don't. `bar.caps.popup_keys` says which.
 
-For #70: switching the bar to `on-demand` while a dropdown with an entry is open gives it keys on
-Hyprland and Niri; Sway is unsolved (focus doesn't return to the app reliably).
+**Text entries (#70).** A `w.entry` asks for keys as it's mapped in a dropdown: the bar's window
+goes to `on-demand` and the entry takes focus. As the last mapped entry in that dropdown unmaps
+(the dropdown closes, or its page or `w.show` hides it), the bar goes back to `none` and the
+compositor returns focus to the app. Dropdowns without an entry never switch. This is Rust's job
+(`bridge/entries.rs`), not the config's.
+
+- **Hyprland, Niri:** the entry gets keys, and focus returns to the app after Escape or an outside
+  click (spike #5). `entry_keys` is true.
+- **Sway, generic:** `entry_keys` is false and the bar stays at `none`; an entry builds but gets
+  no keys. On Sway 1.12 switching after the click gives the entry nothing, and staying at
+  `on-demand` loses keys after an outside click (spike #5). Widgets check `entry_keys` and fall
+  back: the networks list says to use the editor for a new secured network.
+- An entry in the bar itself gets no keys: only dropdowns switch.
 
 ## Opening from outside the bar
 

@@ -38,7 +38,7 @@ export default { bars: { main: { height: 30 } } };
 EOF
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$first" 30 30
-logged "sway backend; missing: columns, overview, blur, popup_keys"
+logged "sway backend; missing: columns, overview, blur, popup_keys, entry_keys"
 logged "caps: modes true, move_windows true, blur false"
 before=$(swaymsg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
 logged "focused workspace: $before"

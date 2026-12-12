@@ -18,6 +18,8 @@ use crate::engine::{Args, HostError, Value};
 // - `hold`: `true` as a button or touch goes down on the widget, `false` as it comes up;
 // - `change`: a scale moved by the user, with its new value;
 // - `toggle`: a switch flipped by the user, with the state asked for (not applied: JS follows);
+// - `input`: an entry's text changed, with the text (setting `text` from JS emits it too);
+// - `submit`: Enter in an entry, with its text;
 // - `notify::<prop>`: the property changed (dotted names reach into object properties).
 pub(super) fn connect(
     widget: &gtk::Widget,
@@ -80,6 +82,10 @@ fn connect_signal(
                 glib::Propagation::Stop
             })
         }
+        "input" => widget_as::<gtk::Entry>(widget, "entry", event)?
+            .connect_changed(move |e| send(e.text().as_str().into())),
+        "submit" => widget_as::<gtk::Entry>(widget, "entry", event)?
+            .connect_activate(move |e| send(e.text().as_str().into())),
         _ => return Ok(None),
     };
     Ok(Some(Handle::Signal(widget.clone().upcast(), id)))
@@ -139,7 +145,8 @@ fn hold(send: Send) -> gtk::EventController {
 }
 
 // emit(widget, event, value): what a user would do, for tests: `clicked` on a button, `toggle` on a
-// switch, `change` to `value` on a scale.
+// switch, `change` to `value` on a scale, `input` of the text `value` in an entry, `submit` (Enter)
+// in an entry.
 pub(super) fn emit(b: &Bridge, args: &Args) -> Result<Value, HostError> {
     let widget = b.widget(args.u32(0)?)?;
     let event = args.string(1)?;
@@ -154,6 +161,8 @@ pub(super) fn emit(b: &Bridge, args: &Args) -> Result<Value, HostError> {
             let value = args.f64(2)?;
             scale.emit_by_name::<bool>("change-value", &[&gtk::ScrollType::Jump, &value]);
         }
+        "input" => widget_as::<gtk::Entry>(&widget, "entry", &event)?.set_text(&args.string(2)?),
+        "submit" => widget_as::<gtk::Entry>(&widget, "entry", &event)?.emit_activate(),
         other => return Err(HostError::invalid(format!("can't emit '{other}'"))),
     }
     Ok(Value::Null)

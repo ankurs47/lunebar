@@ -123,6 +123,8 @@ pub enum Request {
         ssid: String,
         password: Option<String>,
     },
+    /// Deletes a network's saved profiles, by SSID.
+    Forget(String),
     /// A link, by id.
     Deactivate(String),
     /// A profile, by UUID.
