@@ -32,9 +32,10 @@ export const graph = define({
             ),
         );
         bind_props(widget, bp, mount, { kind: 'kind', smooth: 'smooth' });
-        // NaN is the widget's "none": the data's own range, no reference line.
+        // A value that isn't finite is the widget's "none": the data's own range, no reference
+        // line. Infinity, as GLib refuses NaN for a property.
         for (const prop of ['min', 'max', 'reference']) {
-            bind_prop(bp, prop, mount, (v) => widget.set(prop, v ?? Number.NaN));
+            bind_prop(bp, prop, mount, (v) => widget.set(prop, v ?? Number.POSITIVE_INFINITY));
         }
         apply_common(widget, bp, mount);
         return widget;

@@ -7,7 +7,7 @@ import { cell_positions } from 'lunebar:/lunebar/widgets/grid.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { offset_bands } from 'lunebar:/lunebar/widgets/progress.js';
 import { on_release, settling, snapped } from 'lunebar:/lunebar/widgets/slider.js';
-import { state, w } from 'lunebar';
+import { source, state, w } from 'lunebar';
 import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
 needs_display();
@@ -120,6 +120,18 @@ test('graph: values, kind and an unset scale', async () => {
     values.set([4]);
     await settle();
     assert_eq(graph.get('values'), [4]);
+});
+
+test('graph: a scale or reference that is pending or null is unset', async () => {
+    const reference = source(() => {});
+    const max = state(/** @type {number | null} */ (5));
+    const graph = mount(w.graph([1, 2], { reference, max }));
+    assert_eq(Number.isFinite(graph.get('reference')), false, 'pending');
+    max.set(null);
+    await settle();
+    assert_eq(Number.isFinite(graph.get('max')), false, 'null');
+    const nan = thrown(() => graph.set('min', Number.NaN)).message;
+    assert_eq(nan, 'set: LunebarGraph.min: out of range', 'an error, not a crash');
 });
 
 test('slider: shows its signal; user moves call on_change snapped and throttled', async () => {

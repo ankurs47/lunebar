@@ -1,0 +1,80 @@
+{
+  "spark": {
+    "result": [
+      {
+        "symbol": "NVDA",
+        "response": [
+          {
+            "meta": {
+              "symbol": "NVDA",
+              "shortName": "NVIDIA Corporation",
+              "regularMarketPrice": 127.53,
+              "regularMarketChangePercent": 1.561,
+              "fulldayPrice": 127.99,
+              "regularMarketDayHigh": 128.92,
+              "regularMarketDayLow": 123.88,
+              "chartPreviousClose": 125.57,
+              "previousClose": 125.57,
+              "currentTradingPeriod": {
+                "regular": {
+                  "timezone": "EST",
+                  "start": 1796999400,
+                  "end": 1797022800,
+                  "gmtoffset": -18000
+                }
+              }
+            },
+            "indicators": {
+              "quote": [
+                {
+                  "close": [
+                    124.91, 124.38, 125.323, 125.04, 125.45, 125.575, 125.69, 127.02, 126.08,
+                    126.393, 126.57, 126.423, 126.912, 127.325, 127.995, 128.13, 128.251, 127.885,
+                    128.065, 128.525, 128.636, 128.38, 127.87, 127.69, 127.93, 127.42, 127.53
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "symbol": "AAPL",
+        "response": [
+          {
+            "meta": {
+              "symbol": "AAPL",
+              "shortName": "Apple Inc.",
+              "regularMarketPrice": 338.65,
+              "regularMarketChangePercent": -0.814,
+              "fulldayPrice": 339.1,
+              "regularMarketDayHigh": 342.353,
+              "regularMarketDayLow": 338.17,
+              "chartPreviousClose": 341.43,
+              "previousClose": 341.43,
+              "currentTradingPeriod": {
+                "regular": {
+                  "timezone": "EST",
+                  "start": 1796999400,
+                  "end": 1797022800,
+                  "gmtoffset": -18000
+                }
+              }
+            },
+            "indicators": {
+              "quote": [
+                {
+                  "close": [
+                    341.021, 341.02, 338.33, 339.01, 339.34, 339.585, 340.05, 340.705, 340.035,
+                    340.298, 340.33, 340.53, 341.24, 341.55, 341.67, 340.93, 341.46, 340.97, 340.8,
+                    340.975, 340.77, 340.59, 339.35, 339.49, 339.71, 338.45, 338.65
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
