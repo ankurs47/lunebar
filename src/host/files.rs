@@ -126,7 +126,7 @@ pub async fn read(
     pick_program: Option<String>,
 ) -> Result<Option<String>, HostError> {
     let read = pool::run(move || read_now(&path, pick_program.as_deref())).await;
-    read.map_err(|_| HostError::failed("reading the file panicked"))?
+    read.map_err(|e| HostError::failed(format!("reading the file failed: {e}")))?
 }
 
 fn read_now(path: &Path, pick_program: Option<&str>) -> Result<Option<String>, HostError> {

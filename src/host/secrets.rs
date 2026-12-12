@@ -40,7 +40,7 @@ pub(crate) async fn lookup(
 async fn read_secret_file(dir: PathBuf, name: String) -> Result<Option<String>, HostError> {
     let path = dir.join("secrets").join(&name);
     let read = pool::run(move || read_file(&path).map_err(|e| e.message(&path))).await;
-    read.map_err(|_| HostError::failed("secret: reading the file panicked"))?
+    read.map_err(|e| HostError::failed(format!("secret: reading the file failed: {e}")))?
         .map_err(HostError::failed)
 }
 

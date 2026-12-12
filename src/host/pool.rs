@@ -1,8 +1,9 @@
 // The one thread pool for blocking or CPU-heavy work (architecture.md, "Thread pool"): a fixed set
 // of workers fed by a channel. `run` resolves on the caller's main context, so the main thread
 // never waits on a worker; `Send + 'static` keeps work away from what JS can see.
+use std::io;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 
 use futures_channel::oneshot;
@@ -15,16 +16,20 @@ static JOBS: LazyLock<Mutex<Option<Sender<Job>>>> = LazyLock::new(|| Mutex::new(
 
 // None when no worker started: `run` then fails at once instead of awaiting a job no one takes.
 fn start_workers() -> Option<Sender<Job>> {
+    start_workers_with(spawn_worker)
+}
+
+// The seam the all-spawns-fail test uses; production always passes `spawn_worker`.
+fn start_workers_with(
+    spawn: impl Fn(usize, &Arc<Mutex<Receiver<Job>>>) -> io::Result<()>,
+) -> Option<Sender<Job>> {
     let (sender, receiver) = channel::<Job>();
-    let receiver = std::sync::Arc::new(Mutex::new(receiver));
+    let receiver = Arc::new(Mutex::new(receiver));
     let count = thread::available_parallelism().map_or(1, |n| n.get()).min(MAX_THREADS);
     let mut started = 0;
     for i in 0..count {
-        let receiver = receiver.clone();
-        let spawned =
-            thread::Builder::new().name(format!("lunebar-pool-{i}")).spawn(move || work(&receiver));
-        match spawned {
-            Ok(_) => started += 1,
+        match spawn(i, &receiver) {
+            Ok(()) => started += 1,
             Err(e) => log::warn!("can't start a pool thread: {e}"),
         }
     }
@@ -33,6 +38,14 @@ fn start_workers() -> Option<Sender<Job>> {
         return None;
     }
     Some(sender)
+}
+
+fn spawn_worker(i: usize, receiver: &Arc<Mutex<Receiver<Job>>>) -> io::Result<()> {
+    let receiver = receiver.clone();
+    thread::Builder::new()
+        .name(format!("lunebar-pool-{i}"))
+        .spawn(move || work(&receiver))
+        .map(|_| ())
 }
 
 // A worker: one job at a time, until the channel closes with the process. A job that panics fails
@@ -56,6 +69,15 @@ pub enum Failed {
     Panicked,
     /// No pool thread could be started, so the work never ran.
     NoWorker,
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Panicked => write!(f, "panicked"),
+            Self::NoWorker => write!(f, "no worker thread could start"),
+        }
+    }
 }
 
 /// `work`'s result, computed on a pool thread.
@@ -105,5 +127,11 @@ mod tests {
     fn a_pool_that_started_no_worker_fails_instead_of_hanging() {
         let no_workers = Mutex::new(None);
         assert_eq!(submit(&no_workers, Box::new(|| {})), Err(Failed::NoWorker));
+    }
+
+    #[test]
+    fn a_pool_whose_workers_all_fail_to_start_has_no_sender() {
+        let pool = start_workers_with(|_, _| Err(io::Error::other("no thread")));
+        assert!(pool.is_none());
     }
 }
