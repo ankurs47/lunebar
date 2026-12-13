@@ -1,6 +1,40 @@
-/* Lunebar's base stylesheet (docs/design/theming.md): the bar's structure and states, drawn in
-   the theme's palette (--surface, --accent, ...; themes/default/theme.css). It loads below the
-   theme and style.css, which always win; `base_style: false` drops it. */
+/* Lunebar's base stylesheet (docs/design/theming.md): the bar's structure and states, drawn from
+   the theme's variables. It loads below the theme and style.css, which always win;
+   `base_style: false` drops it.
+
+   Theme contract (#270): colours derive from the seeds (--surface, --text, --accent, set by the
+   theme); every other colour has a fallback here. base.css never declares a public colour: each
+   context root computes a private --_* with the public name as its fallback, and the rules read
+   only --_*. So a seed overridden on a bar or a dropdown re-derives every colour inside it, and a
+   theme sets only what it changes. */
+
+:root,
+window.bar,
+popover.dropdown,
+.section {
+  /* Greys, mixed from the text toward the surface. */
+  --_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.22));
+  --_text-muted: var(--text-muted, mix(var(--text), var(--surface), 0.55));
+  --_text-faint: var(--text-faint, mix(var(--text), var(--surface), 0.75));
+
+  /* Raised and sunken surfaces, from the seed surface. */
+  --_surface-sunken: var(--surface-sunken, mix(var(--surface), black, 0.2));
+  --_surface-raised: var(--surface-raised, mix(var(--surface), white, 0.09));
+}
+
+/* A light scheme raises and sinks the other way, and the greys move toward the light surface. */
+@media (prefers-color-scheme: light) {
+  :root,
+  window.bar,
+  popover.dropdown,
+  .section {
+    --_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.2));
+    --_text-muted: var(--text-muted, mix(var(--text), var(--surface), 0.5));
+    --_text-faint: var(--text-faint, mix(var(--text), var(--surface), 0.72));
+    --_surface-sunken: var(--surface-sunken, mix(var(--surface), black, 0.03));
+    --_surface-raised: var(--surface-raised, mix(var(--surface), black, 0.13));
+  }
+}
 
 /* Shape and transparency, which a theme may override. */
 :root {
@@ -26,8 +60,13 @@ window.stay_awake {
 }
 
 window.bar {
-  background: alpha(var(--surface), var(--bar-opacity));
-  color: var(--text);
+  background: var(--bar-bg, alpha(var(--surface), var(--bar-opacity)));
+  color: var(--bar-fg, var(--text));
+  border: var(--bar-border, none);
+  border-radius: var(--bar-radius, 0);
+  box-shadow: var(--bar-shadow, none);
+  font-size: var(--bar-font-size, inherit);
+  font-weight: var(--bar-font-weight, normal);
   font-variant-numeric: tabular-nums;
 }
 
@@ -36,14 +75,29 @@ window.bar.blur {
 }
 
 window.bar > box {
-  padding: 0 6px;
+  padding: var(--bar-padding-y, 0) var(--bar-padding-x, 6px);
 }
 
+/* The section and group layers, transparent by default: a theme's --section-bg or --group-bg draws
+   the islands or leaves forms. */
 window.bar box.left,
 window.bar box.center,
-window.bar box.right,
+window.bar box.right {
+  background: var(--section-bg, transparent);
+  border: var(--section-border, none);
+  border-radius: var(--section-radius, 0);
+  box-shadow: var(--section-shadow, none);
+  padding: var(--section-padding, 0);
+  border-spacing: var(--section-gap, 4px);
+}
+
 box.group {
-  border-spacing: 4px;
+  background: var(--group-bg, transparent);
+  border: var(--group-border, none);
+  border-radius: var(--group-radius, 0);
+  box-shadow: var(--group-shadow, none);
+  padding: var(--group-padding, 0);
+  border-spacing: var(--group-gap, 4px);
 }
 
 /* A row, column or group given `spacing` takes only that: GTK adds the property to
@@ -53,14 +107,19 @@ box.own_spacing {
 }
 
 .module {
-  padding: 0 8px;
-  border-radius: var(--radius);
-  transition: background-color 150ms;
+  background: var(--module-bg, transparent);
+  color: var(--module-fg, var(--text));
+  padding: 0 var(--module-padding-x, 8px);
+  border-radius: var(--module-radius, var(--radius));
+  transition: background-color var(--duration, 150ms);
 }
 
-.module.clickable:hover,
+.module.clickable:hover {
+  background: var(--module-hover-bg, var(--_surface-raised));
+}
+
 .module.open {
-  background: var(--surface-raised);
+  background: var(--module-open-bg, var(--_surface-raised));
 }
 
 /* The bar's buttons draw as part of their module, not as GTK buttons. */
@@ -98,7 +157,7 @@ window.bar .error {
 window.bar .muted,
 window.bar .off,
 window.bar .empty {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .charging,
@@ -114,7 +173,7 @@ window.bar .charging {
 }
 
 .status_line {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: 0.9em;
   margin: 2px 8px;
 }
@@ -174,7 +233,7 @@ window.bar .notifications.unread > image {
 }
 
 window.bar .notifications.dnd > image {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 window.bar .notifications > .count {
@@ -197,7 +256,7 @@ window.bar .notifications.new > image {
 
 window.bar .taskbar > button:hover,
 window.bar .taskbar > button.open {
-  background: var(--surface-raised);
+  background: var(--_surface-raised);
 }
 
 /* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
@@ -215,7 +274,7 @@ window.bar .taskbar > button.open {
   border-spacing: 2px;
   padding: 4px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .app_section > .caption {
@@ -240,7 +299,7 @@ window.bar .taskbar > button.open {
 
 .app_section .item .title {
   font-weight: normal;
-  color: var(--text-dim);
+  color: var(--_text-dim);
   transition: color 150ms;
 }
 
@@ -274,7 +333,7 @@ window.bar .app_section .window .item > button:hover {
   padding: 0 6px;
   border-radius: var(--radius-sm);
   background: alpha(var(--text), 0.08);
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: smaller;
 }
 
@@ -285,7 +344,7 @@ window.bar .app_section .window .item > button:hover {
 window.bar .app_section .window button.bring_here,
 window.bar .app_section .window button.close {
   padding: 4px;
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 window.bar .app_section .window button.bring_here:hover {
@@ -303,7 +362,7 @@ window.bar .app_section .action > button {
 }
 
 .app_section .action image {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .app_section .close_all:hover .title,
@@ -324,7 +383,7 @@ window.bar box.tray {
   margin: 5px 0;
   padding: 0 3px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.8);
+  background: alpha(var(--_surface-raised), 0.8);
 }
 
 window.bar box.tray > button {
@@ -367,11 +426,11 @@ window.bar box.tray > button.attention {
 .tray_section {
   padding: 4px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .tray_section .status {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   margin: 6px 8px;
 }
 
@@ -394,13 +453,13 @@ window.bar .tray_section button.entry:hover {
 }
 
 window.bar .tray_section button.entry:disabled {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .tray_section .lead {
   min-width: 16px;
   -gtk-icon-size: 16px;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .tray_section .mark {
@@ -412,7 +471,7 @@ window.bar .tray_section button.entry:disabled {
 }
 
 .tray_section .entry.toggle:not(.checked) .mark.radio {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .tray_section .entry.checked label {
@@ -421,11 +480,11 @@ window.bar .tray_section button.entry:disabled {
 
 .tray_section .chevron {
   -gtk-icon-size: 14px;
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 window.bar .tray_section button.back {
-  color: var(--text-dim);
+  color: var(--_text-dim);
   margin-bottom: 2px;
 }
 
@@ -462,7 +521,7 @@ window.bar .volume .value {
 
 window.bar .volume.muted .output,
 window.bar .volume.mic_muted .mic {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 window.bar .volume.recording .mic {
@@ -491,13 +550,13 @@ window.bar .volume.recording .mic {
 .calendar .seconds {
   margin-bottom: 6px;
   font-size: 1.3em;
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .calendar .day_of_year {
   margin-bottom: 8px;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 /* Shaped as a section, without a caption. */
@@ -505,7 +564,7 @@ window.bar .volume.recording .mic {
   border-spacing: 2px;
   padding: 8px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .calendar .month_bar {
@@ -547,31 +606,31 @@ window.bar .calendar .month_bar button:hover,
 }
 
 .calendar .month_grid > .day:hover {
-  background: var(--surface-raised);
+  background: var(--_surface-raised);
 }
 
 .calendar .month_grid > .weekday {
   font-size: 0.85em;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .calendar .month_grid > .weekday.weekend {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .calendar .month_grid > .week {
   min-width: 1.8em;
   font-size: 0.75em;
-  color: alpha(var(--text-muted), 0.6);
+  color: var(--_text-faint);
 }
 
 .calendar .month_grid > .day.weekend {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .calendar .month_grid > .other,
 .calendar .month_grid > .other.weekend {
-  color: alpha(var(--text-muted), 0.6);
+  color: var(--_text-faint);
 }
 
 .calendar .month_grid > .today,
@@ -586,7 +645,7 @@ window.bar .calendar .month_bar button:hover,
    "Now" tile, four detail tiles, six hour tiles, and the days with their condition and total. */
 
 .weather > image {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .weather.clear > image,
@@ -635,12 +694,12 @@ window.bar .forecast .refresh,
 .forecast .refresh {
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 window.bar .forecast .refresh:hover,
 .forecast .refresh:hover {
-  background: var(--surface-raised);
+  background: var(--_surface-raised);
   color: var(--text);
 }
 
@@ -671,7 +730,7 @@ window.bar .forecast .refresh:hover,
 }
 
 .forecast .now .feels_like {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 /* When rain starts or stops: blue while any is due, dim once it's dry for the next hours. */
@@ -681,7 +740,7 @@ window.bar .forecast .refresh:hover,
 }
 
 .forecast .outlook.dry {
-  color: var(--text-dim);
+  color: var(--_text-dim);
   font-weight: normal;
 }
 
@@ -696,11 +755,11 @@ window.bar .forecast .refresh:hover,
   border-spacing: 1px;
   padding: 6px 4px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .forecast .hour_tile {
-  background: alpha(var(--surface-sunken), 0.7);
+  background: alpha(var(--_surface-sunken), 0.7);
 }
 
 .forecast .detail > image,
@@ -710,7 +769,7 @@ window.bar .forecast .refresh:hover,
 }
 
 .forecast .detail > .caption {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: 0.65em;
   font-weight: 800;
   letter-spacing: 1px;
@@ -737,7 +796,7 @@ window.bar .forecast .refresh:hover,
 
 .forecast .hour_tile > .hour,
 .forecast .chance {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: smaller;
   font-variant-numeric: tabular-nums;
 }
@@ -766,13 +825,13 @@ window.bar .forecast .refresh:hover,
 /* The day's condition and total, the column that takes the room. */
 .forecast .days > .summary {
   min-width: 130px;
-  color: var(--text-dim);
+  color: var(--_text-dim);
   font-size: smaller;
 }
 
 .forecast .attribution {
   margin: 0 6px;
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: 0.75em;
 }
 
@@ -811,7 +870,7 @@ window.bar .forecast .refresh:hover,
   border-spacing: 4px;
   padding: 10px 6px 6px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .mixer .section .caption {
@@ -845,21 +904,21 @@ window.bar .forecast .refresh:hover,
 
 .mixer .level .names .subtitle,
 .brightness_list .level .names .subtitle {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .mixer .level.muted .name {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .mixer .level .percent,
 .brightness_list .level .percent {
   min-width: 3em;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .mixer .level.muted .percent {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .mixer scale,
@@ -898,11 +957,11 @@ window.bar .forecast .refresh:hover,
 }
 
 .mixer .level.muted scale slider {
-  background: var(--text-muted);
+  background: var(--_text-muted);
 }
 
 .mixer .level.muted scale trough highlight {
-  background: var(--text-muted);
+  background: var(--_text-muted);
 }
 
 .mixer button,
@@ -935,8 +994,8 @@ window.bar .forecast .refresh:hover,
 }
 
 .mixer .level.muted button.mute {
-  background: alpha(var(--text-muted), 0.16);
-  color: var(--text-muted);
+  background: alpha(var(--_text-muted), 0.16);
+  color: var(--_text-muted);
 }
 
 .mixer button.mute image,
@@ -953,7 +1012,7 @@ window.bar .forecast .refresh:hover,
   min-width: 28px;
   min-height: 28px;
   padding: 0;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .mixer button.chevron image {
@@ -970,7 +1029,7 @@ window.bar .forecast .refresh:hover,
 }
 
 .mixer .device {
-  color: var(--text-dim);
+  color: var(--_text-dim);
   padding: 5px 8px;
   border-radius: var(--radius);
 }
@@ -1001,7 +1060,7 @@ window.bar .forecast .refresh:hover,
 .mixer .port {
   padding: 2px 10px;
   font-size: smaller;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .mixer .port.active {
@@ -1100,7 +1159,7 @@ window.bar .power_profile.degraded image {
 }
 
 .peripherals_list .device .percent {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .peripherals_list .device.charging image {
@@ -1131,7 +1190,7 @@ window.bar .network {
 
 window.bar .network.disconnected,
 window.bar .network.off {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 window.bar .network.limited image {
@@ -1168,7 +1227,7 @@ window.bar .network.limited image {
   border-spacing: 4px;
   padding: 10px 8px 8px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .network_section .caption {
@@ -1187,7 +1246,7 @@ window.bar .network.limited image {
 
 .network_section .fact .caption {
   min-width: 6.5em;
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .network_section .rates {
@@ -1232,7 +1291,7 @@ window.bar .network.limited image {
 }
 
 .network_section .network > button {
-  color: var(--text-dim);
+  color: var(--_text-dim);
   padding: 6px 8px;
 }
 
@@ -1266,7 +1325,7 @@ window.bar .network.limited image {
 .network_section .network .strength,
 .network_section .network .saved,
 .network_section .network .lock {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: smaller;
 }
 
@@ -1275,7 +1334,7 @@ window.bar .network.limited image {
 }
 
 .wifi_networks .empty {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   margin: 6px 8px;
 }
 
@@ -1293,7 +1352,7 @@ window.bar .network.limited image {
 
 /* Beside a saved network's row: forgets it. */
 .wifi_networks button.forget {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .wifi_networks button.forget:hover {
@@ -1311,7 +1370,7 @@ window.bar .network.limited image {
 }
 
 .network_details button.editor {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .network_details button.editor > box {
@@ -1339,7 +1398,7 @@ window.bar .network.limited image {
 .header .subtitle,
 .item .subtitle,
 .stat .subtitle {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   font-size: smaller;
 }
 
@@ -1367,7 +1426,7 @@ window.bar .network.limited image {
   border-spacing: 4px;
   padding: 10px 8px 8px;
   border-radius: var(--radius);
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--_surface-raised), 0.45);
 }
 
 .section > .caption {
@@ -1386,7 +1445,7 @@ window.bar .network.limited image {
 
 .fact .caption,
 .stat .caption {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .fact .value,
@@ -1418,7 +1477,7 @@ window.bar .item > button:hover,
 }
 
 .item.busy .title {
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .item > .error {
@@ -1433,13 +1492,13 @@ window.bar .item > button:hover,
 
 .level .percent {
   min-width: 3em;
-  color: var(--text-dim);
+  color: var(--_text-dim);
   font-variant-numeric: tabular-nums;
 }
 
 .level.muted .name,
 .level.muted .percent {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 window.bar .level button.mute,
@@ -1456,8 +1515,8 @@ window.bar .level button.mute,
 
 window.bar .level.muted button.mute,
 .level.muted button.mute {
-  background: alpha(var(--text-muted), 0.16);
-  color: var(--text-muted);
+  background: alpha(var(--_text-muted), 0.16);
+  color: var(--_text-muted);
 }
 
 .choices {
@@ -1471,7 +1530,7 @@ window.bar .choices button.choice,
   box-shadow: none;
   border-radius: var(--radius-sm);
   padding: 6px 8px;
-  color: var(--text-dim);
+  color: var(--_text-dim);
 }
 
 .choices button.choice > box {
@@ -1490,24 +1549,25 @@ window.bar .choices button.choice.active,
 }
 
 .list > .empty {
-  color: var(--text-muted);
+  color: var(--_text-muted);
   margin: 6px 8px;
 }
 
 /* Dropdowns */
 
 popover.dropdown > contents {
-  background: alpha(var(--surface), var(--dropdown-opacity));
+  background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
   color: var(--text);
-  border-radius: var(--radius-lg);
-  border: 1px solid alpha(var(--text), 0.1);
-  box-shadow: 0 6px 18px alpha(black, 0.35);
-  padding: 12px;
-  animation: dropdown_in 150ms ease-out;
+  border-radius: var(--dropdown-radius, var(--radius-lg));
+  border: var(--dropdown-border, 1px solid alpha(var(--text), 0.1));
+  box-shadow: var(--dropdown-shadow, 0 6px 18px alpha(black, 0.35));
+  padding: var(--dropdown-padding, 12px);
+  animation: var(--dropdown-animation, dropdown_in) var(--dropdown-duration, 150ms)
+    var(--easing, ease-out);
 }
 
 popover.dropdown > arrow {
-  background: alpha(var(--surface), var(--dropdown-opacity));
+  background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
 }
 
 @keyframes dropdown_in {
@@ -1598,7 +1658,7 @@ tooltip {
 .notification_centre .app {
   font-size: 0.85em;
   font-weight: bold;
-  color: var(--text-muted);
+  color: var(--_text-muted);
   margin: 4px 4px 0;
 }
 
@@ -1615,7 +1675,7 @@ tooltip {
 
 .notification.low .summary,
 .notification.low .body {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .notification button.open {
@@ -1645,13 +1705,13 @@ tooltip {
 .notification .time,
 .notification .source {
   font-size: 0.85em;
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 .notification button.close {
   background: none;
   box-shadow: none;
-  color: var(--text-muted);
+  color: var(--_text-muted);
   margin: 4px;
   min-width: 0;
   min-height: 0;
@@ -1677,7 +1737,7 @@ tooltip {
 
 .notification .actions > button:disabled {
   background: none;
-  color: var(--text-muted);
+  color: var(--_text-muted);
   opacity: 0.6;
 }
 
@@ -1691,7 +1751,7 @@ tooltip {
 
 scale trough,
 levelbar trough {
-  background: var(--surface-sunken);
+  background: var(--_surface-sunken);
 }
 
 scale trough highlight,
@@ -1721,7 +1781,7 @@ graph {
 }
 
 graph > .reference {
-  color: var(--text-muted);
+  color: var(--_text-muted);
 }
 
 /* `w.switch`: a pill with an inset knob, one shape in both states. Off, a muted track that shows on
@@ -1735,12 +1795,12 @@ switch {
   border-radius: 999px;
   box-shadow: none;
   outline: none;
-  background: alpha(var(--text-muted), 0.35);
+  background: alpha(var(--_text-muted), 0.35);
   transition: background-color 150ms;
 }
 
 switch:hover {
-  background: alpha(var(--text-muted), 0.5);
+  background: alpha(var(--_text-muted), 0.5);
 }
 
 switch:checked {
@@ -1766,7 +1826,7 @@ switch slider {
   border: none;
   border-radius: 999px;
   box-shadow: 0 1px 2px alpha(black, 0.25);
-  background: var(--text-dim);
+  background: var(--_text-dim);
   transition: background-color 150ms;
 }
 

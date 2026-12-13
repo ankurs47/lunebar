@@ -16,7 +16,7 @@
   box-shadow: none;
   border-radius: var(--radius);
   padding: 8px 4px;
-  color: var(--text-dim);
+  color: alpha(var(--text), 0.75);
 }
 
 .screenshot_actions button.tile:hover {
