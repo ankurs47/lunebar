@@ -1,0 +1,13 @@
+/* Islands, leaf-shaped: a transparent bar with the left, centre and right sections drawn as three
+   floating islands in the leaf shape (top-left and bottom-right rounded, the other two sharp).
+   The default theme's palette loads underneath, so only the form and shape are set here. */
+
+:root {
+  --bar-bg: transparent;
+
+  --section-bg: var(--surface);
+  --section-radius: var(--radius-lg) 0 var(--radius-lg) 0; /* leaf: TL + BR */
+  --section-shadow: 0 4px 14px alpha(black, 0.4);
+  --section-padding: 3px 10px;
+  --section-gap: 8px;
+}
