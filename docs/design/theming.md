@@ -89,7 +89,7 @@ selector; everything is transparent by default except the bar itself:
 | --- | --- |
 | Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-font-size`, `--bar-font-weight` |
 | Section | `--section-bg`, `--section-border`, `--section-radius`, `--section-shadow`, `--section-padding`, `--section-gap` (4 px) |
-| Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding`, `--group-gap` (4 px) |
+| Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding` (bar-scoped, on `window.bar box.group`); `--group-gap` (4 px) spaces a group's children wherever one appears |
 | Module | `--module-bg`, `--module-hover-bg`, `--module-open-bg`, `--module-selected-bg`, `--module-fg`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` |
 
 - **Full-width bar:** `--bar-bg` set, the rest transparent (the default).

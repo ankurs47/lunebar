@@ -1,0 +1,13 @@
+/* Leaves: a transparent bar with each w.group drawn as its own rounded pill. The default theme's
+   palette loads underneath, so only the form is set here — a theme of your own could set the same
+   variables over its own three seeds. */
+
+:root {
+  --bar-bg: transparent;
+
+  --group-bg: var(--surface);
+  --group-radius: 999px;
+  --group-shadow: 0 4px 14px alpha(black, 0.4);
+  --group-padding: 3px 12px;
+  --group-gap: 8px;
+}

@@ -78,8 +78,7 @@ window.bar > box {
   padding: var(--bar-padding-y, 0) var(--bar-padding-x, 6px);
 }
 
-/* The section and group layers, transparent by default: a theme's --section-bg or --group-bg draws
-   the islands or leaves forms. */
+/* The section layer, transparent by default: --section-bg draws the islands form. */
 window.bar box.left,
 window.bar box.center,
 window.bar box.right {
@@ -91,13 +90,19 @@ window.bar box.right {
   border-spacing: var(--section-gap, 4px);
 }
 
+/* Spacing between a group's children, wherever a group appears. */
 box.group {
+  border-spacing: var(--group-gap, 4px);
+}
+
+/* The bar's group surface, transparent by default: --group-bg draws the leaves form. Bar-scoped
+   so it does not pill a w.group inside a dropdown. */
+window.bar box.group {
   background: var(--group-bg, transparent);
   border: var(--group-border, none);
   border-radius: var(--group-radius, 0);
   box-shadow: var(--group-shadow, none);
   padding: var(--group-padding, 0);
-  border-spacing: var(--group-gap, 4px);
 }
 
 /* A row, column or group given `spacing` takes only that: GTK adds the property to
