@@ -1188,20 +1188,6 @@ declare function levels(value: unknown, thresholds: Record<string, number>, opts
 }): Record<string, () => boolean>;
 
 /**
- * The tone a value has reached: the most severe tone whose threshold it has passed, or `null`
- * while the value is not a number or reaches none. `below` reads low-is-bad (`{ warning: 20,
- * danger: 10 }`); most severe is the highest threshold, or the lowest with `below`.
- *
- * @param {unknown} value a number, or a signal or function of one
- * @param {Record<string, number>} thresholds thresholds by tone name, such as `{ warning: 70 }`
- * @param {{ below?: boolean }} [opts]
- * @returns {import('./signal.js').Signal<string | null>}
- */
-declare function tone(value: unknown, thresholds: Record<string, number>, opts?: {
-    below?: boolean;
-}): Signal$2<string | null>;
-
-/**
  * The signal `bar.poll` returns: an async derive (async_derive.js) also re-run every interval
  * while read. A run ends before the next interval starts, so ticks never overlap; a tracked change
  * or `refresh()` cancels the run going on, as it does a derive's.
@@ -1996,6 +1982,20 @@ declare function after(duration: number | string, fn: () => unknown): () => void
  * @param {() => unknown} fn may be a generator
  */
 declare function every(duration: number | string, fn: () => unknown): () => void;
+
+/**
+ * The tone a value has reached: the most severe tone whose threshold it has passed, or `null`
+ * while the value is not a number or reaches none. `below` reads low-is-bad (`{ warning: 20,
+ * danger: 10 }`); most severe is the highest threshold, or the lowest with `below`.
+ *
+ * @param {unknown} value a number, or a signal or function of one
+ * @param {Record<string, number>} thresholds thresholds by tone name, such as `{ warning: 70 }`
+ * @param {{ below?: boolean }} [opts]
+ * @returns {import('./signal.js').Signal<string | null>}
+ */
+declare function tone(value: unknown, thresholds: Record<string, number>, opts?: {
+    below?: boolean;
+}): Signal$2<string | null>;
 
 /**
  * `bar.watch.file(path, { format, pick })`: `null` while the file doesn't exist.
