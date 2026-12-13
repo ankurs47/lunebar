@@ -97,6 +97,18 @@ selector; everything is transparent by default except the bar itself:
 - **Islands:** `--bar-bg: transparent` and `--section-bg`/`--section-radius` set.
 - **Leaves:** `--bar-bg: transparent` and `--group-bg` set.
 
+A shape is a `border-radius` value (corners in order top-left, top-right, bottom-right,
+bottom-left); Quickshell's five map straight onto it:
+
+| Shape | Value | Rounds |
+| --- | --- | --- |
+| sharp | `0` | none |
+| rounded | `12px` | all |
+| pill | `999px` | all, to a capsule |
+| leaf | `12px 0 12px 0` | top-left and bottom-right |
+| mirrored | `0 12px 0 12px` | top-right and bottom-left |
+| drop | `0 12px 12px 12px` | all but the corner it hangs from |
+
 Dropdowns (`popover.dropdown > contents`): `--dropdown-bg` (default
 `alpha(--surface, --dropdown-opacity)`), `--dropdown-opacity` (0.95), `--dropdown-border`
 (`1px solid alpha(--text, 0.1)`), `--dropdown-radius` (`var(--radius-lg)`), `--dropdown-shadow`
