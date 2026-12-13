@@ -71,6 +71,7 @@ the public names, they never read `--_*`.
 | `--surface`, `--text`, `--accent` | seed | Bar and cards; text; active workspace, fills, switches |
 | `--surface-sunken` | `mix(--surface, black, 0.2)` (0.03 light) | Tracks and inset tiles |
 | `--surface-raised` | `mix(--surface, white, 0.09)` (black 0.13 light) | Hover and chips |
+| `--track` | `--surface-sunken` | Slider, meter and progress tracks |
 | `--text-dim` | `mix(--text, --surface, 0.22)` | Secondary |
 | `--text-muted` | `mix(--text, --surface, 0.55)` | Off, muted, empty |
 | `--text-faint` | `mix(--text, --surface, 0.75)` | Faintest text |
@@ -86,12 +87,15 @@ variables, never a selector. `tone` sets `--tone` and `--on-tone` (inherited, so
 `.tone-*` wins): `neutral` maps to `--text`/`--surface`, the rest to `--<tone>`/`--on-<tone>`.
 `variant` reads `--tone` (`plain` the text, `tinted` a `--tinted-bg` wash, `filled` a `--tone`
 background with `--on-tone` text, `outline` a border), and the data primitives (graphs, progress,
-sliders, switches) fill with `var(--tone, var(--accent))`. `emphasis` reads the greys
+sliders, switches) fill with `var(--tone, var(--accent))`, their tracks read `--track`. `emphasis` reads the greys
 (`--_text-dim`, `--_text-muted`, `--_text-faint`); `size` and `surface` read `--size-<n>-*` and the
 surface variables.
 
 | State | Variables |
 | --- | --- |
+| `:hover` | `--hover-bg` (`--surface-raised`) |
+| `:active` (pressed) | `--pressed-bg` (`--surface-sunken`) |
+| `:focus-visible` | `--focus-color` (`alpha(--accent, 0.6)`) |
 | `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-shadow` |
 | `.disabled` | `--disabled-opacity` (0.45) |
 | `.pending`, `.stale`, `.failed` | `--pending-opacity` (0.6), `--stale-opacity` (1), `--failed-opacity` (0.6) |
