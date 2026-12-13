@@ -79,6 +79,26 @@ the public names, they never read `--_*`.
 | `--radius-sm`, `--radius`, `--radius-lg` | 4, 8, 12 px | Corners |
 | `--duration`, `--easing` | `150ms`, `ease-out` | Transitions; a theme sets `--duration: 0` under reduced motion |
 
+### The primitives
+
+The common props are classes, painted by one rule each in base.css; a theme changes them with
+variables, never a selector. `tone` sets `--tone` and `--on-tone` (inherited, so the nearest
+`.tone-*` wins): `neutral` maps to `--text`/`--surface`, the rest to `--<tone>`/`--on-<tone>`.
+`variant` reads `--tone` (`plain` the text, `tinted` a `--tinted-bg` wash, `filled` a `--tone`
+background with `--on-tone` text, `outline` a border), and the data primitives (graphs, progress,
+sliders, switches) fill with `var(--tone, var(--accent))`. `emphasis` reads the greys
+(`--_text-dim`, `--_text-muted`, `--_text-faint`); `size` and `surface` read `--size-<n>-*` and the
+surface variables.
+
+| State | Variables |
+| --- | --- |
+| `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-shadow` |
+| `.disabled` | `--disabled-opacity` (0.45) |
+| `.pending`, `.stale`, `.failed` | `--pending-opacity` (0.6), `--stale-opacity` (1), `--failed-opacity` (0.6) |
+
+`selected` covers the active workspace, the open module, the current choice, the calendar's today
+and the playing output.
+
 ### The bar and dropdown
 
 The bar is four nested layers (`window.bar` → `box.left`/`box.center`/`box.right` → `box.group` →

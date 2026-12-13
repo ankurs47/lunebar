@@ -1,5 +1,6 @@
-// `w.label`: text, as a GtkLabel (widgets.md). Strings, numbers and signals in a children array
-// become labels too.
+// `w.label` and `w.text`: text as a GtkLabel (widgets.md). Strings, numbers and signals in a
+// children array become labels too. `w.text` takes `role`, adding one of the role classes the
+// text primitives style (`.title`, `.caption`, ...); the shorthands fix it.
 
 import { boolean, number, text } from '../checks.js';
 import { bind_prop, bind_props } from './bind.js';
@@ -9,30 +10,43 @@ import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
 import { gtk_limit, Widget } from './widget.js';
 
+/** The text props `w.label` and `w.text` share, besides the common props. */
+export const TEXT_PROPS = {
+    text: value(text),
+    markup: fixed(boolean),
+    max_chars: value(number),
+    wrap: value(boolean),
+    xalign: value(number),
+};
+
+/**
+ * Builds the GtkLabel for `w.label` and `w.text`; `classes` (a text role) are added first.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ * @param {string[]} [classes]
+ * @returns {Widget}
+ */
+export function build_label(bp, mount, classes = []) {
+    const widget = new Widget('label', { use_markup: bp.props.markup === true });
+    widget.add_class(...classes);
+    bind_prop(bp, 'text', mount, (v) => widget.set('label', v == null ? '' : String(v)));
+    bind_prop(bp, 'max_chars', mount, (v) => limit_width(widget, v));
+    bind_prop(bp, 'wrap', mount, (v) => {
+        widget.set('wrap', v);
+        widget.set('wrap_mode', 'word_char');
+    });
+    bind_props(widget, bp, mount, { xalign: 'xalign' });
+    apply_common(widget, bp, mount);
+    return widget;
+}
+
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */
 export const label = define({
     type: 'label',
     content: ['text'],
-    props: {
-        ...COMMON_PROPS,
-        text: value(text),
-        markup: fixed(boolean),
-        max_chars: value(number),
-        wrap: value(boolean),
-        xalign: value(number),
-    },
-    build(bp, mount) {
-        const widget = new Widget('label', { use_markup: bp.props.markup === true });
-        bind_prop(bp, 'text', mount, (v) => widget.set('label', v == null ? '' : String(v)));
-        bind_prop(bp, 'max_chars', mount, (v) => limit_width(widget, v));
-        bind_prop(bp, 'wrap', mount, (v) => {
-            widget.set('wrap', v);
-            widget.set('wrap_mode', 'word_char');
-        });
-        bind_props(widget, bp, mount, { xalign: 'xalign' });
-        apply_common(widget, bp, mount);
-        return widget;
-    },
+    props: { ...COMMON_PROPS, ...TEXT_PROPS },
+    build: (bp, mount) => build_label(bp, mount),
 });
 
 /**

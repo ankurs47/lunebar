@@ -323,4 +323,25 @@ test('widgets are freed with their owner and leave their parent', async () => {
     assert_eq(host.handle_counts().widgets ?? 0, before, 'every handle freed');
 });
 
+test('w.text adds its role class; the shorthands fix the role', () => {
+    assert_eq(tree(mount(w.text('x', { role: 'caption' }))).classes, ['caption']);
+    assert_eq(tree(mount(w.title('x'))).classes, ['title']);
+    assert_eq(tree(mount(w.caption('x'))).classes, ['caption']);
+    assert_eq(tree(mount(w.detail('x'))).classes, ['detail']);
+    assert_eq(tree(mount(w.note('x'))).classes, ['note']);
+    assert_eq(tree(mount(w.display('x'))).classes, ['display']);
+});
+
+test('the closed-set props become `<prop>-<value>` classes, replaced as they change', async () => {
+    const tone = state(/** @type {string | null} */ ('danger'));
+    const widget = mount(w.text('x', { tone, emphasis: 'muted', size: 'sm' }));
+    assert_eq(tree(widget).classes.sort(), ['emphasis-muted', 'size-sm', 'tone-danger']);
+    tone.set('success');
+    await settle();
+    assert_eq(tree(widget).classes.sort(), ['emphasis-muted', 'size-sm', 'tone-success']);
+    tone.set(null);
+    await settle();
+    assert_eq(tree(widget).classes.sort(), ['emphasis-muted', 'size-sm']);
+});
+
 await run();

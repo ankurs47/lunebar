@@ -163,6 +163,19 @@ export function one_of(...choices) {
     return (v) => (typeof v === 'string' && names.includes(v) ? null : expected);
 }
 
+/** The tones a `tone` prop and `bar.tone` take (widgets.md): hue, apart from loudness. */
+export const TONES = /** @type {const} */ ([
+    'neutral',
+    'accent',
+    'info',
+    'success',
+    'warning',
+    'danger',
+]);
+
+/** @type {Check<(typeof TONES)[number]>} */
+export const tone = one_of(...TONES);
+
 /**
  * `value`, if it passes `check`; else a ConfigError: `path: expected …, got …`.
  *

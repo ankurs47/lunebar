@@ -29,6 +29,11 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | --- | --- |
 | `name` | A class, the dropdown's class, and the name IPC uses to open its dropdown |
 | `class`, `id` | Extra classes (`'a b'`, `{ critical: low, charging }`, or a list of those and string signals: `['card', q.trend, { problem }]`) and the CSS id |
+| `tone` | `neutral`, `accent`, `info`, `success`, `warning`, `danger`, or `bar.tone(...)` (which is `null` between levels). The class `.tone-<value>` sets `--tone` and `--on-tone`, inherited, so the nearest wins |
+| `emphasis` | `strong`, `normal`, `dim`, `muted`, `faint`: loudness, apart from hue |
+| `variant` | `plain`, `tinted`, `filled`, `outline`: how the tone is applied |
+| `size` | `sm`, `md`, `lg`: type, icons and padding scale together |
+| `surface` | `none`, `panel`, `raised`, `sunken`, `overlay`: a container's background level |
 | `visible` | Hide but keep built (compare `w.show`) |
 | `tooltip` | Plain text, shown as it is: a window title or SSID needs no escaping |
 | `tooltip_markup` | Pango markup instead of `tooltip`; giving both throws |
@@ -40,6 +45,9 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | `on_hover(inside, self)` | Pointer enters or leaves |
 | `dropdown` | A content function, `w.dropdown(fn, options)`, or `false` ([dropdowns.md](dropdowns.md)) |
 | `status` | A poll, async derive, source, `bar.follow` or `bar.action` whose state the widget shows ([below](#status)) |
+
+`tone`, `emphasis`, `variant`, `size` and `surface` are closed sets: like every prop except the
+fixed names they may be a signal or a function, and an unknown name is an error at the `w.*` call.
 
 Handlers may wait (generators or `async`). Each gets the widget last, as `self`:
 `self.dropdown.open()` and `.close()` act on its dropdown (`null` without one), as the tray opens a
@@ -59,6 +67,7 @@ menu-only item's menu on a left click.
 | `w.revealer` | `GtkRevealer` | `(reveal, child, { transition, duration })` |
 | `w.separator` | `GtkSeparator` | `({ orientation })` |
 | `w.label` | `GtkLabel` | `(text, { markup, max_chars, wrap, xalign })` |
+| `w.text` | `GtkLabel` | `(text, { role, markup, max_chars, wrap, xalign })`; `role` is `display`, `title`, `body`, `detail`, `caption` or `note`, added as a class the text primitives style. Shorthands `w.title`, `w.caption`, `w.detail`, `w.note`, `w.display` fix the role |
 | `w.icon` | `GtkImage` | `(icon)`: a `bar.icon` reference or theme name ([icons.md](icons.md)) |
 | `w.image` | `GtkPicture` | `(src, { fit })`: path, `file://` or `https://` (cached); clips to `border-radius` |
 | `w.progress` | `GtkLevelBar` | `(value, { min, max, marks, orientation })`; `marks: { warning: 70 }` become block classes |

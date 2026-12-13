@@ -37,6 +37,7 @@ export { family, history, source } from './source.js';
 export { process, socket, spawn } from './streams.js';
 export { svc } from './svc.js';
 export { after, every, sleep } from './time.js';
+export { tone } from './tone.js';
 export * as watch from './watch.js';
 export { fields } from './widgets/fields.js';
 export { w } from './widgets/index.js';

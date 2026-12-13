@@ -1188,6 +1188,20 @@ declare function levels(value: unknown, thresholds: Record<string, number>, opts
 }): Record<string, () => boolean>;
 
 /**
+ * The tone a value has reached: the most severe tone whose threshold it has passed, or `null`
+ * while the value is not a number or reaches none. `below` reads low-is-bad (`{ warning: 20,
+ * danger: 10 }`); most severe is the highest threshold, or the lowest with `below`.
+ *
+ * @param {unknown} value a number, or a signal or function of one
+ * @param {Record<string, number>} thresholds thresholds by tone name, such as `{ warning: 70 }`
+ * @param {{ below?: boolean }} [opts]
+ * @returns {import('./signal.js').Signal<string | null>}
+ */
+declare function tone(value: unknown, thresholds: Record<string, number>, opts?: {
+    below?: boolean;
+}): Signal$2<string | null>;
+
+/**
  * The signal `bar.poll` returns: an async derive (async_derive.js) also re-run every interval
  * while read. A run ends before the next interval starts, so ticks never overlap; a tracked change
  * or `refresh()` cancels the run going on, as it does a derive's.
@@ -2063,6 +2077,11 @@ declare const COMMON_PROPS: {
     name: Prop$1<string, false>;
     class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
     id: Prop$1<string, false>;
+    tone: Prop$1<string | null, true>;
+    emphasis: Prop$1<string, true>;
+    variant: Prop$1<string, true>;
+    size: Prop$1<string, true>;
+    surface: Prop$1<string, true>;
     visible: Prop$1<boolean, true>;
     tooltip: Prop$1<string | number | null, true>;
     tooltip_markup: Prop$1<string | number | null, true>;
@@ -2396,6 +2415,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2419,6 +2443,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2442,6 +2471,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2464,6 +2498,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2486,6 +2525,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2509,6 +2553,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2533,6 +2582,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2554,6 +2608,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2578,6 +2637,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2602,6 +2666,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2624,6 +2693,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2646,10 +2720,207 @@ declare const primitives: {
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
+    text: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+    }>;
+    title: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+    }>;
+    caption: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+    }>;
+    detail: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+    }>;
+    note: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+    }>;
+    display: WidgetFunction<readonly ["text"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        text: Prop$1<string | number | null, true>;
+        markup: Prop$1<boolean, false>;
+        max_chars: Prop$1<number, true>;
+        wrap: Prop$1<boolean, true>;
+        xalign: Prop$1<number, true>;
+        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+    }>;
     icon: WidgetFunction<readonly ["icon"], {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2672,6 +2943,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2695,6 +2971,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2721,6 +3002,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2743,6 +3029,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2770,6 +3061,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2791,6 +3087,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2819,6 +3120,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -2842,6 +3148,11 @@ declare const primitives: {
         name: Prop$1<string, false>;
         class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string, true>;
+        variant: Prop$1<string, true>;
+        size: Prop$1<string, true>;
+        surface: Prop$1<string, true>;
         visible: Prop$1<boolean, true>;
         tooltip: Prop$1<string | number | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
@@ -3114,5 +3425,5 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 }): AsyncDerive<T>;
 declare function derive<T>(fn: () => T): Derive<T>;
 
-export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, try_import, version, w, watch_d as watch, ws };
+export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
 export type { BarConfig, Check, Config, ConfigOverride };

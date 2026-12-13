@@ -172,9 +172,16 @@ window.bar .charging {
 
 /* `status:` (widgets.md): a widget with no value yet or a failed update dims; the line above a
    dropdown's content says why. */
-.pending,
+.pending {
+  opacity: var(--pending-opacity, 0.6);
+}
+
+.stale {
+  opacity: var(--stale-opacity, 1);
+}
+
 .failed {
-  opacity: 0.6;
+  opacity: var(--failed-opacity, 0.6);
 }
 
 .status_line {
@@ -842,7 +849,7 @@ window.bar .forecast .refresh:hover,
 
 /* The mixer */
 
-/* One row for the output: a chip tinted in its colour (--level), the name over the slider, the
+/* One row for the output: a chip tinted in its colour (--tone), the name over the slider, the
    percent and the chevron; the details unfold below it, a caption over each part. The brightness
    dropdown's rows (`.brightness_list`) are the same w.level rows, so they share these rules, and
    this width: names ellipsize to fit it rather than widen it. */
@@ -850,7 +857,7 @@ window.bar .forecast .refresh:hover,
 .mixer,
 .brightness_list {
   min-width: 280px;
-  --level: var(--accent);
+  --tone: var(--accent);
 }
 
 .brightness_list {
@@ -858,11 +865,11 @@ window.bar .forecast .refresh:hover,
 }
 
 .mixer .input {
-  --level: var(--info);
+  --tone: var(--info);
 }
 
 .mixer .streams {
-  --level: var(--warning);
+  --tone: var(--warning);
 }
 
 /* Each part of the details is a tile of its own. */
@@ -888,7 +895,7 @@ window.bar .forecast .refresh:hover,
 
 /* Small, spaced capitals in the section's colour. */
 .mixer .caption {
-  color: alpha(var(--level), 0.85);
+  color: alpha(var(--tone), 0.85);
   font-size: 0.7em;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -939,7 +946,7 @@ window.bar .forecast .refresh:hover,
 
 .mixer scale trough highlight,
 .brightness_list scale trough highlight {
-  background: var(--level);
+  background: var(--tone);
   border-radius: 999px;
 }
 
@@ -952,7 +959,7 @@ window.bar .forecast .refresh:hover,
   border-radius: 999px;
   border: none;
   box-shadow: none;
-  background: var(--level);
+  background: var(--tone);
   transition: transform 150ms;
 }
 
@@ -989,13 +996,13 @@ window.bar .forecast .refresh:hover,
   min-height: 34px;
   padding: 0;
   border-radius: var(--radius);
-  background: alpha(var(--level), 0.16);
-  color: var(--level);
+  background: alpha(var(--tone), 0.16);
+  color: var(--tone);
 }
 
 .mixer button.mute:hover,
 .brightness_list button.mute:hover {
-  background: alpha(var(--level), 0.3);
+  background: alpha(var(--tone), 0.3);
 }
 
 .mixer .level.muted button.mute {
@@ -1050,7 +1057,7 @@ window.bar .forecast .refresh:hover,
 /* The check's room is kept on every row, so the names line up. */
 .mixer .device image {
   min-width: 16px;
-  color: var(--level);
+  color: var(--tone);
 }
 
 .mixer .device.current {
@@ -1069,8 +1076,8 @@ window.bar .forecast .refresh:hover,
 }
 
 .mixer .port.active {
-  background: alpha(var(--level), 0.16);
-  color: var(--level);
+  background: alpha(var(--tone), 0.16);
+  color: var(--tone);
 }
 
 .mixer .stream + .stream {
@@ -1146,11 +1153,11 @@ window.bar .power_profile.degraded image {
 .peripherals_list {
   min-width: 240px;
   border-spacing: 6px;
-  --level: var(--success);
+  --tone: var(--success);
 }
 
 .peripherals_list .caption {
-  color: alpha(var(--level), 0.85);
+  color: alpha(var(--tone), 0.85);
   font-size: 0.7em;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -1209,7 +1216,7 @@ window.bar .network.limited image {
   min-width: 300px;
   border-spacing: 8px;
   /* The header's Wi-Fi switch takes the same colour as the parts below it. */
-  --level: var(--info);
+  --tone: var(--info);
 }
 
 .network_details .header {
@@ -1225,7 +1232,7 @@ window.bar .network.limited image {
    own classes, so they look the same in a config's own panel. */
 
 .network_section {
-  --level: var(--info);
+  --tone: var(--info);
 }
 
 .network_section {
@@ -1236,7 +1243,7 @@ window.bar .network.limited image {
 }
 
 .network_section .caption {
-  color: alpha(var(--level), 0.85);
+  color: alpha(var(--tone), 0.85);
   font-size: 0.7em;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -1305,8 +1312,8 @@ window.bar .network.limited image {
 }
 
 .network_section .network.active > button {
-  background: alpha(var(--level), 0.16);
-  box-shadow: inset 3px 0 var(--level);
+  background: alpha(var(--tone), 0.16);
+  box-shadow: inset 3px 0 var(--tone);
 }
 
 .network_section .network .title {
@@ -1318,12 +1325,12 @@ window.bar .network.limited image {
 }
 
 .network_section .network.active image {
-  color: var(--level);
+  color: var(--tone);
 }
 
 .network_section .network .subtitle,
 .network_section .vpn .status {
-  color: var(--level);
+  color: var(--tone);
   font-size: smaller;
 }
 
@@ -1365,7 +1372,7 @@ window.bar .network.limited image {
 }
 
 .wifi_networks entry.password:focus-within {
-  border-color: var(--level);
+  border-color: var(--tone);
 }
 
 .network_section .error {
@@ -1422,8 +1429,8 @@ window.bar .network.limited image {
 .header .pill {
   padding: 2px 8px;
   border-radius: 999px;
-  background: alpha(var(--level, var(--accent)), 0.16);
-  color: var(--level, var(--accent));
+  background: alpha(var(--tone, var(--accent)), 0.16);
+  color: var(--tone, var(--accent));
   font-size: smaller;
 }
 
@@ -1435,7 +1442,7 @@ window.bar .network.limited image {
 }
 
 .section > .caption {
-  color: alpha(var(--level, var(--accent)), 0.85);
+  color: alpha(var(--tone, var(--accent)), 0.85);
   font-size: 0.7em;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -1514,8 +1521,8 @@ window.bar .level button.mute,
   border: none;
   box-shadow: none;
   border-radius: var(--radius);
-  background: alpha(var(--level, var(--accent)), 0.16);
-  color: var(--level, var(--accent));
+  background: alpha(var(--tone, var(--accent)), 0.16);
+  color: var(--tone, var(--accent));
 }
 
 window.bar .level.muted button.mute,
@@ -1549,8 +1556,8 @@ window.bar .choices button.choice:hover,
 
 window.bar .choices button.choice.active,
 .choices button.choice.active {
-  background: alpha(var(--level, var(--success)), 0.16);
-  color: var(--level, var(--success));
+  background: alpha(var(--tone, var(--success)), 0.16);
+  color: var(--tone, var(--success));
 }
 
 .list > .empty {
@@ -1563,6 +1570,7 @@ window.bar .choices button.choice.active,
 popover.dropdown > contents {
   background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
   color: var(--text);
+  font-variant-numeric: tabular-nums;
   border-radius: var(--dropdown-radius, var(--radius-lg));
   border: var(--dropdown-border, 1px solid alpha(var(--text), 0.1));
   box-shadow: var(--dropdown-shadow, 0 6px 18px alpha(black, 0.35));
@@ -1762,7 +1770,7 @@ levelbar trough {
 scale trough highlight,
 levelbar block.filled,
 progressbar progress {
-  background: var(--accent);
+  background: var(--tone, var(--accent));
 }
 
 /* `w.progress` marks named after the state vocabulary. */
@@ -1782,7 +1790,7 @@ scale slider {
 graph {
   min-width: 40px;
   min-height: 16px;
-  color: var(--accent);
+  color: var(--tone, var(--accent));
 }
 
 graph > .reference {
@@ -1790,7 +1798,7 @@ graph > .reference {
 }
 
 /* `w.switch`: a pill with an inset knob, one shape in both states. Off, a muted track that shows on
-   any surface; on, the panel's colour (--level, else the accent) with a knob in the colour drawn on
+   any surface; on, the panel's colour (--tone, else the accent) with a knob in the colour drawn on
    it. GTK's on/off glyphs are hidden. */
 switch {
   min-width: 40px;
@@ -1809,11 +1817,11 @@ switch:hover {
 }
 
 switch:checked {
-  background: var(--level, var(--accent));
+  background: var(--tone, var(--accent));
 }
 
 switch:checked:hover {
-  background: alpha(var(--level, var(--accent)), 0.85);
+  background: alpha(var(--tone, var(--accent)), 0.85);
 }
 
 switch:disabled {
@@ -1855,4 +1863,167 @@ separator {
 
 *:focus-visible {
   outline-color: alpha(var(--accent), 0.6);
+}
+
+/* ===== Primitives (widgets.md) =====
+   The common props every widget takes, painted here and nowhere else: `tone` sets the hue
+   (--tone/--on-tone, inherited), `emphasis` the loudness, `variant` how the tone is applied,
+   `size` the scale and `surface` the background level. Each value is the class `<prop>-<value>`
+   (`.tone-danger`), added by JS; the widgets themselves carry no CSS. */
+
+/* `tone`: the nearest `.tone-*` wins, so a section's tone tints its children and a child overrides
+   it for its own subtree. `--tone` and `--on-tone` are inherited, not context-root derived: the
+   tones are the theme's own hues. */
+.tone-neutral {
+  --tone: var(--text);
+  --on-tone: var(--surface);
+}
+
+.tone-accent {
+  --tone: var(--accent);
+  --on-tone: var(--on-accent);
+}
+
+.tone-info {
+  --tone: var(--info);
+  --on-tone: var(--on-info);
+}
+
+.tone-success {
+  --tone: var(--success);
+  --on-tone: var(--on-success);
+}
+
+.tone-warning {
+  --tone: var(--warning);
+  --on-tone: var(--on-warning);
+}
+
+.tone-danger {
+  --tone: var(--danger);
+  --on-tone: var(--on-danger);
+}
+
+/* `emphasis`: loudness, apart from hue. */
+.emphasis-strong {
+  font-weight: var(--emphasis-strong-weight, 600);
+}
+
+.emphasis-normal {
+  font-weight: normal;
+}
+
+.emphasis-dim {
+  color: var(--_text-dim);
+}
+
+.emphasis-muted {
+  color: var(--_text-muted);
+}
+
+.emphasis-faint {
+  color: var(--_text-faint);
+}
+
+/* `variant`: how the tone is applied. */
+.variant-plain {
+  color: var(--tone);
+}
+
+.variant-tinted {
+  background: var(--tinted-bg, alpha(var(--tone), 0.16));
+  color: var(--tone);
+}
+
+.variant-filled {
+  background: var(--tone);
+  color: var(--on-tone);
+}
+
+.variant-outline {
+  border: var(--outline-border, 1px solid var(--tone));
+  color: var(--tone);
+}
+
+/* `size`: type, icons and padding scale together. */
+.size-sm {
+  font-size: var(--size-sm-text, 0.85em);
+  -gtk-icon-size: var(--size-sm-icon, 14px);
+  padding: var(--size-sm-padding, 2px 6px);
+}
+
+.size-md {
+  font-size: var(--size-md-text, 1em);
+  -gtk-icon-size: var(--size-md-icon, 18px);
+  padding: var(--size-md-padding, 4px 8px);
+}
+
+.size-lg {
+  font-size: var(--size-lg-text, 1.2em);
+  -gtk-icon-size: var(--size-lg-icon, 24px);
+  padding: var(--size-lg-padding, 6px 12px);
+}
+
+/* `w.icon`: its colour comes from the tone and emphasis on its ancestors, its shadow from a
+   variable, so a theme can glow icons. */
+image {
+  -gtk-icon-shadow: var(--icon-shadow, none);
+}
+
+/* `surface`: the background level of a container. */
+.surface-none {
+  background: none;
+}
+
+.surface-panel {
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+}
+
+.surface-raised {
+  background: var(--_surface-raised);
+}
+
+.surface-sunken {
+  background: var(--_surface-sunken);
+}
+
+.surface-overlay {
+  background: var(--surface);
+}
+
+/* Text roles (`w.text`): the size and weight of text, apart from hue. `caption` and `detail` are
+   the greys; `note` the faintest. */
+.display {
+  font-size: 1.4em;
+  font-weight: 800;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.detail {
+  color: var(--_text-dim);
+}
+
+.caption {
+  color: var(--_text-muted);
+}
+
+.note {
+  color: var(--_text-faint);
+  font-size: smaller;
+}
+
+/* States: one rule each, reading the state variables. `selected` covers the active workspace, the
+   open module, the current choice, the calendar's today, the playing output; a theme tunes it with
+   `--selected-*`. */
+.selected {
+  background: var(--selected-bg, alpha(var(--accent), 0.16));
+  color: var(--selected-fg, var(--accent));
+  box-shadow: var(--selected-shadow, none);
+}
+
+.disabled {
+  opacity: var(--disabled-opacity, 0.45);
 }
