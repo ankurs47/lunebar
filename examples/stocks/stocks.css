@@ -56,7 +56,7 @@
 }
 
 .watchlist .header .pill.Closed {
-  --level: var(--text-muted);
+  --level: var(--text);
 }
 
 .watchlist .quotes {
@@ -69,7 +69,7 @@
 }
 
 .watchlist .stock.open {
-  background: alpha(var(--surface-raised), 0.45);
+  background: alpha(var(--text), 0.06);
 }
 
 window.bar .watchlist button.summary,
@@ -95,7 +95,7 @@ window.bar .watchlist button.summary:hover,
 }
 
 .watchlist .summary .name {
-  color: var(--text-muted);
+  color: alpha(var(--text), 0.45);
   font-size: smaller;
 }
 
@@ -148,7 +148,7 @@ window.bar .watchlist button.summary:hover,
 
 .watchlist .low,
 .watchlist .high {
-  color: var(--text-dim);
+  color: alpha(var(--text), 0.75);
   font-size: smaller;
 }
 

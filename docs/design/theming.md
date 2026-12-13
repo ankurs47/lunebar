@@ -43,28 +43,86 @@ name; the theme pulls its own files in with `@import`. An unknown name is logged
 theme stays. `:root { --accent: #88c0d0; }` is a whole theme. `theme` takes a signal, so
 `theme: bar.persist('theme', 'nord')` switches it in place.
 
-## Palette
+## The theme contract
 
-Colours are on `:root` in the default theme; shape tokens in the base stylesheet. Defaults are
-Catppuccin Mocha, Latte under `prefers-color-scheme: light`.
+A theme sets variables; the base stylesheet derives everything else. Three layers:
 
-| Property | Role |
+- **Seeds** (`:root`, in the default theme): `--surface`, `--text`, `--accent`. Every other colour
+  derives from these, so a three-colour theme is complete.
+- **Tones and on-colours** (`:root`, in the default theme): `--info`, `--success`, `--warning`,
+  `--danger` and `--on-accent`, `--on-info`, `--on-success`, `--on-warning`, `--on-danger`. No
+  derivation gives a tone its meaning, so a theme sets them for exact hues.
+- **Derived** (base.css): the greys, surfaces, tints and states, computed from the seeds.
+
+base.css never declares a public colour. On each context root (`:root`, `window.bar`,
+`popover.dropdown`, `.section`) it computes a private `--_*` with the public name as its fallback,
+and the rules read only `--_*`:
+
+```css
+--_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.22));
+```
+
+So a theme sets a public name to override it (`--text-dim: #a9b1d6;`), and a seed overridden on a
+bar or a dropdown re-derives every colour inside it. `--_*` is internal: themes and user CSS set
+the public names, they never read `--_*`.
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `--surface`, `--text`, `--accent` | seed | Bar and cards; text; active workspace, fills, switches |
+| `--surface-sunken` | `mix(--surface, black, 0.2)` (0.03 light) | Tracks and inset tiles |
+| `--surface-raised` | `mix(--surface, white, 0.09)` (black 0.13 light) | Hover and chips |
+| `--text-dim` | `mix(--text, --surface, 0.22)` | Secondary |
+| `--text-muted` | `mix(--text, --surface, 0.55)` | Off, muted, empty |
+| `--text-faint` | `mix(--text, --surface, 0.75)` | Faintest text |
+| `--info`, `--success`, `--warning`, `--danger` | default theme | `.info`; charging; `.warning`; `.critical`, `.urgent`, `.error` |
+| `--on-accent`, `--on-info`, `--on-success`, `--on-warning`, `--on-danger` | default theme | Text drawn on each tone |
+| `--radius-sm`, `--radius`, `--radius-lg` | 4, 8, 12 px | Corners |
+| `--duration`, `--easing` | `150ms`, `ease-out` | Transitions; a theme sets `--duration: 0` under reduced motion |
+
+### The bar and dropdown
+
+The bar is four nested layers (`window.bar` → `box.left`/`box.center`/`box.right` → `box.group` →
+`.module`), each with its own surface variables, so a theme picks the bar's form without a
+selector; everything is transparent by default except the bar itself:
+
+| Layer | Variables |
 | --- | --- |
-| `--surface`, `--surface-sunken`, `--surface-raised` | Bar and cards; tracks and inset tiles; hover and chips |
-| `--text`, `--text-dim`, `--text-muted` | Text; secondary; off, muted, empty |
-| `--accent`, `--on-accent` | Active workspace, fills, switches; text on accent |
-| `--success`, `--info`, `--warning`, `--danger` | Charging; info; `.warning`; `.critical`, `.urgent`, `.error` |
-| `--radius-sm`, `--radius`, `--radius-lg` | 4, 8, 12 px |
-| `--bar-opacity`, `--dropdown-opacity` | 0.9 (0.7 with `.blur`), 0.95 |
+| Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-font-size`, `--bar-font-weight` |
+| Section | `--section-bg`, `--section-border`, `--section-radius`, `--section-shadow`, `--section-padding`, `--section-gap` (4 px) |
+| Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding` (bar-scoped, on `window.bar box.group`); `--group-gap` (4 px) spaces a group's children wherever one appears |
+| Module | `--module-bg`, `--module-hover-bg`, `--module-open-bg`, `--module-selected-bg`, `--module-fg`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` |
+
+- **Full-width bar:** `--bar-bg` set, the rest transparent (the default).
+- **Floating bar:** plus `--bar-radius`, `--bar-shadow`, `--bar-border`, and the bar's `margin`.
+- **Islands:** `--bar-bg: transparent` and `--section-bg`/`--section-radius` set.
+- **Leaves:** `--bar-bg: transparent` and `--group-bg` set.
+
+A shape is a `border-radius` value (corners in order top-left, top-right, bottom-right,
+bottom-left); Quickshell's five map straight onto it:
+
+| Shape | Value | Rounds |
+| --- | --- | --- |
+| sharp | `0` | none |
+| rounded | `12px` | all |
+| pill | `999px` | all, to a capsule |
+| leaf | `12px 0 12px 0` | top-left and bottom-right |
+| mirrored | `0 12px 0 12px` | top-right and bottom-left |
+| drop | `0 12px 12px 12px` | all but the corner it hangs from |
+
+Dropdowns (`popover.dropdown > contents`): `--dropdown-bg` (default
+`alpha(--surface, --dropdown-opacity)`), `--dropdown-opacity` (0.95), `--dropdown-border`
+(`1px solid alpha(--text, 0.1)`), `--dropdown-radius` (`var(--radius-lg)`), `--dropdown-shadow`
+(`0 6px 18px alpha(black, 0.35)`), `--dropdown-padding` (12 px), `--dropdown-animation`
+(`dropdown_in`) and `--dropdown-duration` (150 ms).
 
 A `@define-color` palette maps in with `:root { --accent: @accent; }`. `lunebar init` writes a
-matugen template (`matugen/colors.css`) producing `colors.css` for `style.css` to import; it
-sets the palette's colours from Material roles and leaves `--success` and `--warning` to the
-theme.
+matugen template (`matugen/colors.css`) producing `colors.css` for `style.css` to import; it sets
+the public names from Material roles and leaves `--success` and `--warning` to the theme.
 
 **Light and dark:** Lunebar sets each provider's `prefers-color-scheme` from
-`gtk-interface-color-scheme` and updates it on change, so palettes can carry both variants with
-`@media (prefers-color-scheme: light)`.
+`gtk-interface-color-scheme` and updates it on change, so the default theme carries both variants
+with `@media (prefers-color-scheme: light)`, and base.css re-tunes the derived greys and surfaces
+for a light scheme.
 
 ## Classes and the node tree
 

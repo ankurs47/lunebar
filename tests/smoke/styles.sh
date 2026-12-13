@@ -84,3 +84,24 @@ echo "$radius_css" >"$dir/style.css"
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 20 20
 ok
+
+scenario="a seed set on the bar re-derives a derived value there"
+cat >"$dir/init.js" <<EOF
+export default { base_style: false, bars: { main: {} } };
+EOF
+cat >"$dir/style.css" <<'CSS'
+/* The theme contract (#270): a derived --_* computed on each context root takes a seed overridden
+   there, not the value computed at :root. Without re-derivation this bar is 4px. */
+:root, window.bar, popover.dropdown, .section {
+  --_space: var(--space, 4px);
+}
+window.bar {
+  --space: 12px;
+}
+window.bar > box {
+  min-height: var(--_space);
+}
+CSS
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 12 12
+ok

@@ -1,0 +1,13 @@
+/* Islands: a transparent bar with the left, centre and right sections drawn as three floating
+   pills. The default theme's palette loads underneath, so only the form is set here — a theme of
+   your own could set the same variables over its own three seeds. */
+
+:root {
+  --bar-bg: transparent;
+
+  --section-bg: var(--surface);
+  --section-radius: 12px;
+  --section-shadow: 0 4px 14px alpha(black, 0.4);
+  --section-padding: 3px 10px;
+  --section-gap: 8px;
+}
