@@ -13,13 +13,16 @@ primitives in [widgets.md](widgets.md).
   the default bar: nothing else there locks or logs out, and the forecast needs no setup, though
   it asks Open-Meteo, and Nominatim for a GeoClue fix's name, with the location.
 - **Examples** are folders in `examples/` that a user copies into the config folder: a module
-  importing only `'lunebar'`, and a stylesheet the config's `style.css` imports. They are
-  type-checked and tested in `tests/js/` like the built-ins. They show what the API makes easy,
-  so they stay short and use it wherever it can: the screenshot menu (`examples/screenshot/`, for
-  Sway) is one `w.define` whose shot is a `bar.action` running grim and slurp through
-  `bar.exec`, with `pick` finding the focused window. The stock watchlist (`examples/stocks/`) is
-  a `bar.poll` of Yahoo Finance's spark API through `bar.http`, a quote at a time on the bar and a
-  card per stock in its dropdown, each a `w.graph` against the previous close and a `w.progress`
+  importing only `'lunebar'`, type-checked and tested in `tests/js/` like the built-ins. **They
+  ship no CSS** (#274): like the built-ins, their look is roles, tones, emphasis, variants, sizes
+  and surfaces, so a theme needs no selector aimed at an example; the one brand-colour rule in
+  `examples/stocks/stocks.css` (Yahoo's purple) is the documented exception. They show what the
+  API makes easy, so they stay short and use it wherever it can: the screenshot menu
+  (`examples/screenshot/`, for Sway) is one `w.define` whose shot is a `bar.action` running grim
+  and slurp through `bar.exec`, with `pick` finding the focused window, its tiles toned by their
+  mode. The stock watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's spark API
+  through `bar.http`, a quote at a time on the bar (tinted by its change) and a row per stock in
+  its dropdown, each opening onto a `w.graph` against the previous close and a `w.progress`
   across the day's range.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;

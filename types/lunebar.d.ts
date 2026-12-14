@@ -3326,7 +3326,7 @@ declare const primitives: {
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;
-        pill: Check$4<string | number | null>;
+        pill: Check$4<unknown>;
         trailing: Check$4<unknown>;
     }, readonly ["trailing"]>;
     section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {}, readonly [1]>;

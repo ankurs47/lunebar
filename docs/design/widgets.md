@@ -119,7 +119,7 @@ contract.
 
 | Part | Tree | Classes and behaviour |
 | --- | --- | --- |
-| `w.header(title, { subtitle, icon, pill, trailing })` | row: icon in a tinted box, column(title, subtitle), pill (a chip) ?, trailing? | `.header`; `.title`, `.subtitle`; the icon reads `--header-icon-*`; a signal `pill` is a chip with its value as a class |
+| `w.header(title, { subtitle, icon, pill, trailing })` | row: icon in a tinted box, column(title, subtitle), pill (a chip) ?, trailing? | `.header`; `.title`, `.subtitle`; the icon reads `--header-icon-*`; a signal `pill` is a chip with its value as a class, a widget is its own pill (a chip with its tone) |
 | `w.banner(text, { tone })` | label on the status line | `.banner`, `.status_line`; a tone tints it, as a raised notice; hidden while the text is. `status:` writes its own lines with `.status_line` ([Status](#status)) |
 | `w.chip(text, { icon, on_click })` | button (with `on_click`) or box: icon?, text | `.chip`, a pill of `--chip-*`; a tone and variant tint it as other controls; a signal `text` hides it while empty |
 | `w.empty(icon, title, { note, loading })` | column: icon (a spinner while `loading`), title, note? | `.empty`; what a list shows while there's nothing in it; `--empty-*` |

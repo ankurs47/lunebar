@@ -181,6 +181,15 @@ test('header: icon, title over subtitle, a pill chip with its value as a class, 
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
 });
 
+test('header: a widget pill is used as it is', async () => {
+    const tree = mount(
+        w.header('Wi-Fi', { subtitle: 'home', pill: w.chip('Up', { tone: 'success' }) }),
+    );
+    assert_eq(texts(tree()), ['Wi-Fi', 'home', 'Up']);
+    const p = find(tree(), 'chip');
+    assert_eq([p && has(p, 'tone-success'), has(tree(), 'header')], [true, true]);
+});
+
 test('facts: a key and value per entry in aligned columns; a missing value hides the row', async () => {
     const value = state(/** @type {string | null} */ ('40 °C'));
     const tree = mount(w.section('Sensors', [w.facts([['CPU', value]])]));

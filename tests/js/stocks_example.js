@@ -61,6 +61,8 @@ test('the bar shows one quote, tinted by its change', () => {
     assert_eq(shown, aapl ? ['AAPL', '338.65', '−0.81%'] : ['NVDA', '127.53', '+1.56%']);
     const [root] = with_class(tree(), 'stocks');
     assert_eq(has(root, aapl ? 'down' : 'up'), true, root.classes.join(' '));
+    // The row's tone says the change's meaning; the graph and change text follow it.
+    assert_eq(has(root, aapl ? 'tone-danger' : 'tone-success'), true, root.classes.join(' '));
 });
 
 /** @param {import('lunebar:/lunebar/host_functions.js').Inspected | undefined} t */
@@ -69,7 +71,8 @@ const click = (t) => host.emit(Number(t?.id), 'clicked', null);
 test('the dropdown: the market closed, a row per stock; a click opens one at a time', async () => {
     dropdown.open('stocks');
     await settle();
-    assert_eq(texts(with_class(tree(), 'chip')[0]), ['Closed']);
+    const pill = with_class(tree(), 'chip')[0];
+    assert_eq([texts(pill), has(pill, 'tone-neutral')], [['Closed'], true]);
     const rows = () => with_class(tree(), 'stock');
     assert_eq(
         rows().map((r) => texts(with_class(r, 'summary')[0])),
@@ -80,9 +83,16 @@ test('the dropdown: the market closed, a row per stock; a click opens one at a t
     );
     const opened = () => rows().map((r) => has(r, 'open'));
     assert_eq(opened(), [false, false]);
+    assert_eq(
+        rows().map((r) => has(r, 'surface-none')),
+        [true, true],
+    );
     click(with_class(rows()[0], 'summary')[0]);
     await settle();
     assert_eq(opened(), [true, false]);
+    // The open row is a panel; the change pill is filled with the row's tone.
+    assert_eq(has(rows()[0], 'surface-panel'), true, rows()[0].classes.join(' '));
+    assert_eq(has(with_class(rows()[0], 'chip')[0], 'tone-danger'), true);
     const facts = with_class(rows()[0], 'facts')[0];
     const read = (/** @type {string} */ c) => with_class(facts, c).map((n) => texts(n)[0]);
     assert_eq(
