@@ -130,7 +130,9 @@ test('the centre: grouped by app, newest first; empty state', async () => {
     await settle();
     const rows = () => with_class(open.tree(), 'message');
     assert_eq(
-        with_class(open.tree(), 'icon').map((t) => t.type),
+        with_class(open.tree(), 'message')
+            .flatMap((m) => with_class(m, 'icon'))
+            .map((t) => t.type),
         ['GtkImage', 'GtkImage', 'GtkImage'],
         'a file icon is an icon, at icon size, not a picture at its own',
     );

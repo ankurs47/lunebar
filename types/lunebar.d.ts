@@ -3251,6 +3251,7 @@ declare const primitives: {
         actions: Check$3<unknown>;
         key: Check$3<unknown>;
         dismiss: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        dismissable: Check$4<boolean>;
         on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         sensitive: Check$4<boolean>;
     }, readonly ["key", "dismiss", "on_click"]>;
@@ -3262,12 +3263,14 @@ declare const primitives: {
     }, readonly ["trailing"]>;
     section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {}, readonly [1]>;
     stat: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {
-        subtitle: Check$4<string | number | null>;
+        detail: Check$4<string | number | null>;
+        note: Check$4<string | number | null>;
         progress: Check$4<number>;
         max: Check$4<number>;
         marks: Check$3<unknown>;
         chart: Check$4<(number | null | undefined)[]>;
         chart_kind: Check$4<"area" | "bars" | "line">;
+        compact: Check$4<boolean>;
     }, []>;
     item: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;

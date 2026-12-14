@@ -17,6 +17,9 @@ import { service_of } from './source.js';
  * @typedef {{ key: string, kind: 'note', grouped: boolean } & Entry} NoteRow
  */
 
+/** An action's tooltip once its notification closed. */
+const EXPIRED = 'No longer available: the app stopped listening when the notification closed';
+
 /** A body's length before it's cut, about two lines. */
 const BODY_CHARS = 140;
 
@@ -122,19 +125,24 @@ function note(n, f, now) {
     const others = () =>
         actions()
             .filter((a) => a.key !== 'default')
-            .map((a) => ({ ...a, run: () => n.invoke(id, a.key) }));
+            .map((a) => ({
+                ...a,
+                run: () => n.invoke(id, a.key),
+                tooltip: () => (usable() ? null : EXPIRED),
+            }));
     const has_default = () => usable() && actions().some((a) => a.key === 'default');
     return w.message({
-        icon: app_icon(/** @type {string | null} */ (f.app_icon.peek())),
+        icon: () => app_icon(/** @type {string | null} */ (f.app_icon.get())),
         title: () => String(f.summary.get()),
         body: () => cut(String(f.body.get())),
         time: () => when(f.time.get(), now.get()),
         source: () => (f.grouped.get() ? '' : String(f.app.get())),
-        tone: () => (f.urgency.peek() === 'critical' ? 'danger' : null),
-        emphasis: () => (f.urgency.peek() === 'low' ? 'muted' : null),
+        tone: () => (f.urgency.get() === 'critical' ? 'danger' : null),
+        emphasis: () => (f.urgency.get() === 'low' ? 'muted' : null),
         actions: others,
         sensitive: usable,
-        dismiss: n.can.peek().dismiss ? () => n.dismiss(id) : undefined,
+        dismiss: () => n.dismiss(id),
+        dismissable: () => n.can.get().dismiss,
         on_click: () => has_default() && n.invoke(id, 'default'),
         class: [f.urgency, { grouped: f.grouped, live: f.live, has_default }],
     });

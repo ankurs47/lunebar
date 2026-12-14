@@ -1531,7 +1531,7 @@ window.bar .network.limited image {
    levels. Buttons are under window.bar to outrank the bar's button reset. */
 
 .header {
-  border-spacing: 10px;
+  border-spacing: var(--header-gap, var(--_space-4));
   margin: 0 4px;
 }
 
@@ -1542,7 +1542,7 @@ window.bar .network.limited image {
 
 .header .subtitle,
 .item .subtitle,
-.stat .subtitle {
+.stat .detail {
   color: var(--_text-muted);
   font-size: smaller;
 }
@@ -1556,22 +1556,24 @@ window.bar .network.limited image {
   border-spacing: 0;
 }
 
-.header > image {
-  -gtk-icon-size: 22px;
-}
-.header .pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: alpha(var(--tone, var(--accent)), 0.16);
+/* The header's icon, in a box tinted by the header's tone. */
+.header > image.icon {
+  -gtk-icon-size: var(--header-icon-size, 22px);
+  background: var(--header-icon-bg, alpha(var(--tone, var(--accent)), 0.16));
   color: var(--tone, var(--accent));
-  font-size: smaller;
+  border-radius: var(--header-icon-radius, var(--radius-sm, 4px));
+  padding: var(--header-icon-padding, var(--_space-1));
 }
 
+/* `w.section`: a surface of its own, from the panel variables, so a theme's panel style reaches
+   every section. */
 .section {
-  border-spacing: 4px;
-  padding: 10px 8px 8px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
+  border-spacing: var(--panel-gap, var(--_space-2));
+  padding: var(--panel-padding, var(--_space-4) var(--_space-2) var(--_space-3));
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+  box-shadow: var(--panel-shadow, none);
 }
 
 .section > .caption {
@@ -1583,12 +1585,32 @@ window.bar .network.limited image {
   margin: 0 2px;
 }
 
-.stat > box {
-  border-spacing: 10px;
+.stat {
+  border-spacing: var(--stat-gap, var(--_space-2));
 }
 
-.stat .caption {
+.stat > .line {
+  border-spacing: var(--stat-gap, var(--_space-4));
+}
+
+.stat .caption,
+.stat .detail {
   color: var(--_text-muted);
+}
+
+.stat .note {
+  color: var(--_text-faint);
+  font-size: var(--font-sm, 0.85em);
+}
+
+/* The tile form: the figure over its caption, in a row of tiles. */
+.stat.compact {
+  padding: var(--panel-padding, var(--_space-2) var(--_space-3));
+}
+
+.stat.compact .figure {
+  font-size: var(--font-display, 1.4em);
+  font-weight: var(--weight-display, 800);
 }
 
 /* `w.table` and its two-column case `w.facts`: aligned columns; the first value is the columns'
@@ -1637,7 +1659,7 @@ window.bar .item.selected {
   background: none;
   color: inherit;
   box-shadow: none;
-  border-color: none;
+  border-color: transparent;
 }
 
 .item.selected > button,
@@ -1663,8 +1685,10 @@ window.bar .item.selected > button {
   margin: 0 8px 4px;
 }
 
+/* `w.level`: a mute button (a control, tinted by the row's tone) over the name and slider, and
+   the percent; the slider reads the track variables. */
 .level {
-  border-spacing: 10px;
+  border-spacing: var(--level-gap, var(--_space-4));
 }
 
 .level .percent {
@@ -1679,14 +1703,19 @@ window.bar .item.selected > button {
 
 window.bar .level button.mute,
 .level button.mute {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
+  min-width: var(--level-mute-size, 34px);
+  min-height: var(--level-mute-size, 34px);
+  padding: var(--control-padding, 0);
   border: none;
   box-shadow: none;
-  border-radius: var(--radius);
-  background: alpha(var(--tone, var(--accent)), 0.16);
+  border-radius: var(--control-radius, var(--radius));
+  background: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
   color: var(--tone, var(--accent));
+}
+
+window.bar .level button.mute:hover,
+.level button.mute:hover {
+  background: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
 }
 
 window.bar .level.muted button.mute,
@@ -1696,32 +1725,25 @@ window.bar .level.muted button.mute,
 }
 
 .choices {
-  border-spacing: 4px;
+  border-spacing: var(--choice-gap, var(--_space-2));
 }
 
 window.bar .choices button.choice,
 .choices button.choice {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  border-radius: var(--choice-radius, var(--radius-sm, 4px));
+  padding: var(--choice-padding, var(--_space-2) var(--_space-3));
   color: var(--_text-dim);
 }
 
 .choices button.choice > box {
-  border-spacing: 6px;
+  border-spacing: var(--choice-gap, var(--_space-2));
 }
 
-window.bar .choices button.choice:hover,
-.choices button.choice:hover {
-  background: alpha(var(--text), 0.08);
-}
-
-window.bar .choices button.choice.active,
-.choices button.choice.active {
-  background: alpha(var(--tone, var(--success)), 0.16);
-  color: var(--tone, var(--success));
+/* The one current-item state: the selected choice paints as `.selected` does. */
+window.bar .choices button.choice.selected,
+.choices button.choice.selected {
+  background: var(--_selected-bg);
+  color: var(--_selected-fg);
 }
 
 /* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
@@ -1984,7 +2006,7 @@ tooltip {
   --message-accent: 3px solid var(--tone);
 }
 
-.notification_centre .message button.open.has_default:hover {
+.notification_centre .message.has_default button.open:hover {
   background: var(--message-open-hover-bg, alpha(var(--text), 0.06));
 }
 

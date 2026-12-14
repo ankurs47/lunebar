@@ -152,7 +152,7 @@ test('bar.dropdowns.power_profiles is the picker, for a panel', async () => {
     const picker = opened(() => dropdowns.power_profiles());
     assert_eq(texts(picker.tree()), ['Power saver', 'Balanced', 'Performance']);
     assert_eq(
-        with_class(picker.tree(), 'choice').map((s) => has(s, 'active')),
+        with_class(picker.tree(), 'choice').map((s) => has(s, 'selected')),
         [true, false, false],
     );
     power({ profile: null, profiles: [] });

@@ -8,7 +8,7 @@ import { define_widget } from '../define.js';
 import { label } from '../label.js';
 import { format_check, formatted } from '../meter.js';
 import { marks_check, progress } from '../progress.js';
-import { text_label } from './text.js';
+import { current, text_label } from './text.js';
 
 /** `w.gauge(value, { caption, low, high, min, max, marks, format })`. */
 export const gauge = define_widget(
@@ -26,13 +26,18 @@ export const gauge = define_widget(
         },
         render([value], { caption, low, high, min = 0, max = 100, marks, format }) {
             const v = as_signal(value);
+            // The bounds may be reactive, as `w.meter`'s `max` is.
+            const lo = () => current(min);
+            const hi = () => current(max);
             const percent = new Derive(() => {
                 const n = v.get();
-                return typeof n === 'number' && max > min ? (100 * (n - min)) / (max - min) : null;
+                return typeof n === 'number' && hi() > lo()
+                    ? (100 * (n - lo())) / (hi() - lo())
+                    : null;
             });
             // The bar sits at its lower end while the value is unknown.
-            const level = new Derive(() => (typeof v.get() === 'number' ? v.get() : min));
-            const bar = progress(level, { min, max, marks, hexpand: true });
+            const level = new Derive(() => (typeof v.get() === 'number' ? v.get() : lo()));
+            const bar = progress(level, { min: lo, max: hi, marks, hexpand: true });
             const shown = caption !== undefined && format !== false;
             const value_label = shown
                 ? label(formatted(v, percent, format ?? 'percent'), {

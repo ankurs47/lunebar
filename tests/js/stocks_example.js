@@ -69,7 +69,7 @@ const click = (t) => host.emit(Number(t?.id), 'clicked', null);
 test('the dropdown: the market closed, a row per stock; a click opens one at a time', async () => {
     dropdown.open('stocks');
     await settle();
-    assert_eq(texts(with_class(tree(), 'pill')[0]), ['Closed']);
+    assert_eq(texts(with_class(tree(), 'chip')[0]), ['Closed']);
     const rows = () => with_class(tree(), 'stock');
     assert_eq(
         rows().map((r) => texts(with_class(r, 'summary')[0])),

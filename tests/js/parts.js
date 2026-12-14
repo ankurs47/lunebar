@@ -147,7 +147,7 @@ test('a root that builds nothing takes no room; a source stands in for a service
     assert_eq([tree().visible, texts(tree())], [true, ['40%']]);
 });
 
-test('header: icon, title over subtitle, a pill with its value as a class, trailing', async () => {
+test('header: icon, title over subtitle, a pill chip with its value as a class, trailing', async () => {
     const pill = state('Connected');
     const tree = mount(
         w.header('Wi-Fi', {
@@ -158,8 +158,15 @@ test('header: icon, title over subtitle, a pill with its value as a class, trail
         }),
     );
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'Connected', 'x']);
-    const p = find(tree(), 'pill');
-    assert_eq([has(tree(), 'header'), p && has(p, 'Connected')], [true, true]);
+    const p = find(tree(), 'chip');
+    assert_eq(
+        [
+            has(tree(), 'header'),
+            p && has(p, 'Connected'),
+            has(/** @type {Tree} */ (find(tree(), 'icon')), 'icon'),
+        ],
+        [true, true, true],
+    );
     pill.set('');
     await settle();
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
@@ -174,7 +181,11 @@ test('facts: a key and value per entry in aligned columns; a missing value hides
     assert_eq(key().text, 'CPU');
     value.set(null);
     await settle();
-    assert_eq(texts(tree()), ['Sensors'], 'the whole row hides with its value');
+    assert_eq(
+        [texts(tree()), tree().visible],
+        [[], false],
+        'the row hides with its value, and the section with its only row',
+    );
 });
 
 test("facts: a function value is called and re-run, as a prop's would be", async () => {
@@ -206,11 +217,11 @@ test('table: a widget or icon cell is the widget, not its text', async () => {
     assert_eq(types.includes('GtkLabel'), true, 'the text cell is a label');
 });
 
-test('stat: caption and value, subtitle, a level bar and a chart only when given', () => {
+test('stat: caption and figure, a detail and note, a level bar and a chart only when given', () => {
     const plain = mount(w.stat('Memory', '3 GiB'));
     assert_eq([texts(plain()), has(plain(), 'stat')], [['Memory', '3 GiB'], true]);
     const full = mount(
-        w.stat('Memory', '3 GiB', { subtitle: 'of 8', progress: 40, chart: [1, 2] }),
+        w.stat('Memory', '3 GiB', { detail: 'of 8', note: 'now', progress: 40, chart: [1, 2] }),
     );
     const types = JSON.stringify(full());
     assert_eq(
@@ -271,7 +282,7 @@ test('level: the slider writes the value, the button toggles muted', async () =>
     assert_eq(texts(tree()).at(-1), '100%');
 });
 
-test('choices: a button per option, .active on the current; a click sets it', async () => {
+test('choices: a button per option, .selected on the current; a click sets it', async () => {
     const profile = state('balanced');
     const tree = mount(
         w.choices(profile, ['power-saver', 'balanced'], { names: { 'power-saver': 'Saver' } }),
@@ -279,12 +290,12 @@ test('choices: a button per option, .active on the current; a click sets it', as
     assert_eq(texts(tree()), ['Saver', 'balanced']);
     const [saver, balanced] = tree().children;
     assert_eq(
-        [has(saver, 'choice'), has(saver, 'power-saver'), has(balanced, 'active')],
+        [has(saver, 'choice'), has(saver, 'power-saver'), has(balanced, 'selected')],
         [true, true, true],
     );
     click(saver);
     await settle();
-    assert_eq([profile.peek(), has(tree().children[0], 'active')], ['power-saver', true]);
+    assert_eq([profile.peek(), has(tree().children[0], 'selected')], ['power-saver', true]);
 });
 
 test('list: the placeholder shows once the status has a value and there are no rows', async () => {
@@ -424,6 +435,15 @@ test('gauge: a caption over the bar and its value, or a range bound on each side
     assert_eq(texts(range()), ['L', 'H']);
 });
 
+test('gauge: the bounds may be signals', async () => {
+    const max = state(100);
+    const tree = mount(w.gauge(62, { caption: 'Battery', max }));
+    assert_eq(texts(tree()), ['Battery', '62%']);
+    max.set(200);
+    await settle();
+    assert_eq(texts(tree()), ['Battery', '31%']);
+});
+
 test('ranked: the name, the figure as a share of max, and its bar', async () => {
     const tree = mount(w.ranked('firefox', 30, { max: 60 }));
     assert_eq([texts(tree()), has(tree(), 'ranked')], [['firefox', '50%'], true]);
@@ -463,8 +483,15 @@ test('message: icon, title with its time, body, source, actions and dismiss; urg
     assert_eq([dismissed, replied], [1, 'x']);
 });
 
-test('the new parts free with their owner', () => {
+test('the parts free with their owner', () => {
     const parts = [
+        w.header('Title', { icon: 'bell', pill: 'on' }),
+        w.section('Sensors', [w.facts([['CPU', '40']])]),
+        w.stat('Memory', '3 GiB', { detail: 'of 8', progress: 40, chart: [1, 2] }),
+        w.item({ icon: 'bell', title: 'a', subtitle: 'b' }),
+        w.level(state(40), { icon: 'bell', name: 'Speakers', muted: state(false) }),
+        w.choices(state('b'), ['a', 'b', 'c']),
+        w.list(state([]), (/** @type {string} */ s) => w.label(s), { empty: 'None' }),
         w.chip('x'),
         w.empty('bell', 'Nothing'),
         w.banner('Loading…'),

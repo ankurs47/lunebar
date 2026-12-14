@@ -45,51 +45,30 @@ export const item = define_widget(
             sensitive: boolean,
         },
         fixed: ['trailing', 'body', 'on_click'],
-        render(
-            _,
-            {
-                icon: lead_icon,
-                mark,
-                checked,
-                title,
-                subtitle,
-                trailing,
-                selected = false,
-                busy = false,
-                error,
-                expanded = false,
-                body,
-                on_click,
-                sensitive,
-            },
-        ) {
-            const is_busy = () => current(busy) === true;
-            const is_selected = () => current(selected) === true;
-            const is_expanded = () => current(expanded) === true;
-            // A long title (a window's, a network's) ends in "…" rather than widening its dropdown.
-            const cut = { max_chars: MAX_CHARS };
-            const titles = column(
-                [text_label(title, 'title', cut), text_label(subtitle, 'subtitle', cut)],
-                {
-                    class: 'titles',
-                    hexpand: true,
-                    valign: 'center',
-                },
-            );
-            const content = row([
-                lead(lead_icon, mark, checked),
-                titles,
-                spinner(true, { visible: is_busy }),
-                trailing,
-            ]);
+        render(_, options) {
+            const { icon: lead_icon, mark, checked, title, subtitle, trailing } = options;
+            const busy = state_of(options, 'busy');
+            const selected = state_of(options, 'selected');
+            const expanded = state_of(options, 'expanded');
             return column(
                 [
-                    button(content, { on_click, sensitive: sensitive ?? (() => !is_busy()) }),
-                    body !== undefined && revealer(is_expanded, body, { class: 'body' }),
-                    error !== undefined &&
-                        text_label(() => error_text(current(error)), 'error', { wrap: true }),
+                    button(
+                        row([
+                            lead(lead_icon, mark, checked),
+                            titles(title, subtitle),
+                            spinner(true, { visible: busy }),
+                            trailing,
+                        ]),
+                        {
+                            on_click: options.on_click,
+                            sensitive: options.sensitive ?? (() => !busy()),
+                        },
+                    ),
+                    options.body !== undefined &&
+                        revealer(expanded, options.body, { class: 'body' }),
+                    options.error !== undefined && error_line(options.error),
                 ],
-                { class: { busy: is_busy, selected: is_selected, expanded: is_expanded } },
+                { class: { busy, selected, expanded } },
             );
         },
     },
@@ -100,6 +79,16 @@ export const item = define_widget(
                 : null,
     },
 );
+
+/**
+ * An option read now, tracked.
+ *
+ * @param {Record<string, unknown>} options
+ * @param {string} key
+ */
+function state_of(options, key) {
+    return () => current(options[key]) === true;
+}
 
 /**
  * The lead: a check that shows while checked, a radio that shows either way, else the icon.
@@ -126,6 +115,26 @@ function lead(lead_icon, mark, checked) {
             { class: 'lead' },
         )
     );
+}
+
+/**
+ * The title over the subtitle, cut with "…" rather than widening the row.
+ *
+ * @param {unknown} title
+ * @param {unknown} subtitle
+ */
+function titles(title, subtitle) {
+    const cut = { max_chars: MAX_CHARS };
+    return column([text_label(title, 'title', cut), text_label(subtitle, 'subtitle', cut)], {
+        class: 'titles',
+        hexpand: true,
+        valign: 'center',
+    });
+}
+
+/** @param {unknown} error */
+function error_line(error) {
+    return text_label(() => error_text(current(error)), 'error', { wrap: true });
 }
 
 /**

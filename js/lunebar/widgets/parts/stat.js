@@ -1,26 +1,41 @@
-// `w.stat` (widgets.md, "Parts"): a caption and value over a subtitle, a level bar and a chart.
-import { number, numbers, one_of, text } from '../../checks.js';
+// `w.stat` (widgets.md, "Parts"): a caption and its figure on one line, a secondary figure and a
+// note under it, a level bar and a chart only when given; `compact` stacks it vertically as a
+// tile for a row of tiles.
+import { boolean, number, numbers, one_of, text } from '../../checks.js';
 import { column, row } from '../box.js';
 import { define_widget } from '../define.js';
 import { graph } from '../graph.js';
 import { marks_check, progress as progress_bar } from '../progress.js';
 import { text_label } from './text.js';
 
-/** `w.stat(caption, value, { subtitle, progress, max, marks, chart, chart_kind })`. */
+/**
+ * `w.stat(caption, value, { detail, note, progress, max, marks, chart, chart_kind, compact })`.
+ */
 export const stat = define_widget('stat', {
     content: [text, text],
     options: {
-        subtitle: text,
+        detail: text,
+        note: text,
         progress: number,
         max: number,
         marks: marks_check,
         chart: numbers,
         chart_kind: one_of('line', 'area', 'bars'),
+        compact: boolean,
     },
-    render([caption, value], { subtitle, progress, max, marks, chart, chart_kind }) {
+    render(
+        [caption, value],
+        { detail, note, progress, max, marks, chart, chart_kind, compact = false },
+    ) {
+        const figure = text_label(value, 'figure');
+        const caption_label = text_label(caption, 'caption', { hexpand: true });
+        const line = compact
+            ? column([figure, caption_label], { class: 'line' })
+            : row([caption_label, figure], { class: 'line' });
         return column([
-            row([text_label(caption, 'caption', { hexpand: true }), text_label(value, 'value')]),
-            text_label(subtitle, 'subtitle'),
+            line,
+            text_label(detail, 'detail'),
+            text_label(note, 'note'),
             progress !== undefined && progress_bar(progress, { max, marks }),
             chart !== undefined && graph(chart, { kind: chart_kind }),
         ]);
