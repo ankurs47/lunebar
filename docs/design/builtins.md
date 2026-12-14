@@ -82,13 +82,14 @@ primitives in [widgets.md](widgets.md).
 
 ```js
 bars: { main: {
-    left:   [w.workspaces(), w.focused_window()],
+    left:   [w.workspaces(), w.taskbar(), w.focused_window()],
     center: [w.clock(), w.weather()],
-    right:  [w.media(), w.tray(), w.notifications(),
-             w.group([w.volume(), w.brightness(), w.network(), w.bluetooth(), w.peripherals(),
-                      w.battery()]),
-             w.quick_settings(), w.power_menu()],
-    collapse: ['media', 'focused_window'],
+    right:  [w.tray(),
+             w.group([w.volume(), w.brightness()]),
+             w.network(),
+             w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
+             w.notifications(), w.power_menu()],
+    collapse: ['focused_window', 'taskbar'],
 } }
 ```
 
