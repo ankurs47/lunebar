@@ -5,11 +5,11 @@
 import { any, boolean, callback, record_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { as_signal, changing, Signal, setter } from '../signal.js';
+import { row } from './box.js';
 import { scroll_sign } from './common.js';
 import { define_widget } from './define.js';
 import { icon as icon_widget } from './icon.js';
 import { label } from './label.js';
-import { module_widget } from './parts/module.js';
 
 /** @type {import('./props.js').Check} */
 const by_choice = record_of(any, 'an object by choice');
@@ -33,7 +33,7 @@ export const cycle = define_widget('cycle', {
             icons && icon_widget(() => icon_of(current.get()) ?? null),
             labelled && label(() => names[key()] ?? key(), { class: 'name', xalign: 0 }),
         ];
-        return module_widget(parts, {
+        return row(parts, {
             class: key,
             visible: () => current.get() != null,
             on_click: () => choose(next(list.peek(), current.peek())),

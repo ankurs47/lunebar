@@ -5,10 +5,10 @@
 import { any, callback, list_of, text } from '../checks.js';
 import { as_signal, is_thenable, Signal, setter } from '../signal.js';
 import { is_generator } from '../task.js';
+import { row } from './box.js';
 import { define_widget } from './define.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
-import { module_widget } from './parts/module.js';
 
 /** @type {import('./props.js').Check} */
 const icon_list = list_of(icon_check, 'two icons, [off, on]');
@@ -29,7 +29,7 @@ export const toggle = define_widget('toggle', {
             icons && icon_widget(on.choose(icons[1], icons[0])),
             label != null && label_widget(label, { xalign: 0 }),
         ];
-        return module_widget(parts, {
+        return row(parts, {
             class: { selected: () => Boolean(on.get()) },
             on_click: () => flip(on, on_toggle),
         });

@@ -134,7 +134,7 @@ contract.
 | `w.choices(value, options, { names, icons })` | homogeneous row of buttons | `.choices`; `.choice` per button with the option as a class, `.selected` on the current (the one current-item state); a click sets the writable `value`. `names`, `icons`: objects or functions of the option; `--choice-padding`, `--choice-radius` |
 | `w.list(items, row, { key, empty, empty_icon, status })` | status line?, `w.empty`?, `w.each(items, row, { key })` | `.list`; the placeholder (its icon, `empty_icon`, its title, `empty`) shows once there are no items and `status` (if given) has a value; the status line as on a dropdown's content ([Status](#status)) |
 | `w.strip(items, row, { key })` | `w.each` in a row, on the bar | `.strip`; the bar's row of selectable buttons (workspaces, the taskbar, the tray): the buttons take the one `selected` state and `urgent`; a theme styles the strip with the module and group variables |
-| `w.module(children)` | a row on the module surface | `.module`; the bar's unit: an icon and text, optionally a small graph or bar; every bar child is one, and the behaviour widgets (`w.meter`, `w.counter`, `w.toggle`, `w.cycle`) are written with it; `--module-*` |
+| `w.module(children)` | a row on the module surface | `.module`; the bar's unit: an icon and text, optionally a small graph or bar. Every bar child is one already (the bar classes its children); `w.module` is the explicit form for a user's own bar widget; `--module-*` |
 
 ## Defining widgets
 
