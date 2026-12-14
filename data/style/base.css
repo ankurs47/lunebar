@@ -372,10 +372,8 @@ window.bar .strip button.selected {
   color: var(--on-accent);
 }
 
-/* A button's icon and label, the focused window's icon and title, the urgent alert and icons. */
-window.bar .strip button > box,
-window.bar .focused_window,
-window.bar .urgent > box {
+/* A strip button's icon and label. */
+window.bar .strip button > box {
   border-spacing: var(--strip-gap, var(--_space-2));
 }
 

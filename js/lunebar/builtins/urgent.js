@@ -22,7 +22,7 @@ export const urgent = w.define('urgent', {
             app_icon(() => win.app_id.get()),
         );
         const titles = () => windows.get().map((w) => title_of(w));
-        return w.button([w.icon(icon.alert), icons], {
+        return w.button(w.row([w.icon(icon.alert), icons], { spacing: 2 }), {
             visible: () => windows.get().length > 0,
             tooltip: () => `${titles().join(', ')} · click to go there`,
             on_click: () => windows.peek()[0]?.focus(),
