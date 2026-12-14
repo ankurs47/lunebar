@@ -180,6 +180,9 @@ function stock(s) {
         {
             class: ['stock', s.change.map(trend)],
             size: 'md',
+            // The outline variant is the border: it draws in the row's tone, the change's.
+            tone: change_tone,
+            variant: 'outline',
             tooltip: 'Right-click to open on Yahoo Finance',
             on_right_click: open_page,
         },

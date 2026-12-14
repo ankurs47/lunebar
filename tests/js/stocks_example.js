@@ -82,6 +82,9 @@ test('the dropdown: a row per stock, its range and after-hours, toned by its cha
     assert_eq([has(rows()[0], 'down'), has(rows()[1], 'up')], [true, true]);
     assert_eq(has(with_class(rows()[0], 'chip')[0], 'tone-danger'), true);
     assert_eq(has(with_class(rows()[1], 'chip')[0], 'tone-success'), true);
+    // Each row is outlined in its tone: the border follows the change.
+    assert_eq(has(rows()[0], 'variant-outline'), true, rows()[0].classes.join(' '));
+    assert_eq([has(rows()[0], 'tone-danger'), has(rows()[1], 'tone-success')], [true, true]);
     dropdown.close();
 });
 
