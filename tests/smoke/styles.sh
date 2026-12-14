@@ -147,6 +147,19 @@ XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 52 52
 ok
 
+# A surface is a context root that re-derives the space steps: on the bar it must keep the bar's
+# density, not go back to the global one (64).
+scenario="a surface on the bar keeps --bar-density"
+cat >"$dir/init.js" <<'EOF2'
+import { w } from 'lunebar';
+export default {
+    bars: { main: { left: [w.button(w.label(''), { size: 'lg', surface: 'sunken' })] } },
+};
+EOF2
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 52 52
+ok
+
 scenario="--bar-height and --shadow-room size the bar"
 echo "export default { bars: { main: {} } };" >"$dir/init.js"
 cat >"$dir/style.css" <<'CSS'

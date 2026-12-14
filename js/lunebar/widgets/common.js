@@ -95,7 +95,6 @@ function apply_names(widget, bp, mount) {
  */
 function apply_class_props(widget, bp, mount) {
     for (const key of NAMED_CLASS_PROPS) {
-        if (!(key in bp.props)) continue;
         /** @type {string | null} */
         let added = null;
         bind_prop(bp, key, mount, (v) => {

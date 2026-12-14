@@ -120,7 +120,8 @@ or on toned text mixes the tone toward the surface by the same amounts; `size` a
 
 On the bar, `--bar-hover-bg`, `--bar-pressed-bg` and `--bar-density` override the hover and
 pressed backgrounds and the density (falling back to the global ones), so the bar can be dense and
-quiet while dropdowns stay roomy, without a selector.
+quiet while dropdowns stay roomy, without a selector. Sections and surfaces on the bar keep them;
+dropdowns drop them.
 
 Surfaces (`surface: 'panel'` and so on) each have `--<level>-bg`, `--<level>-border`,
 `--<level>-radius` and `--<level>-shadow` for `panel`, `raised`, `sunken` and `overlay`. The radius
@@ -154,13 +155,16 @@ selector; everything is transparent by default except the bar itself:
 | Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-edge-border` (only the edge facing windows: the bottom of a top bar), `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-height` (a minimum; the `height` option wins), `--bar-gap` (each side of the centre section), `--bar-font-size`, `--bar-font-weight`, `--shadow-room` |
 | Section | `--section-bg`, `--section-border`, `--section-radius`, `--section-shadow`, `--section-padding`, `--section-gap` (`--space-2`) |
 | Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding` (bar-scoped, on `window.bar box.group`); `--group-gap` (`--space-2`) spaces a group's children wherever one appears |
-| Module | `--module-bg`, `--module-hover-bg` (`--hover-bg`), `--module-open-bg`, `--module-selected-bg` (`--selected-bg`), `--module-fg`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` (`--space-3`, between its icon and text) |
+| Module | `--module-bg`, `--module-hover-bg` (`--hover-bg`), `--module-open-bg`, `--module-selected-bg` (`--selected-bg`), `--module-fg`, `--module-border`, `--module-shadow`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` (`--space-3`, between its icon and text) |
 
 The bar's window has the class `position-top` or `position-bottom`, which base.css uses to put
-`--bar-edge-border` and `--shape-radius-*-bar` on the right side.
+`--bar-edge-border` and `--shape-radius-*-bar` on the right side. The window is the layer surface
+and clips what's outside it, so it stays clear and the bar is painted on `window.bar > box`, inside
+`--shadow-room`: a theme sets `--bar-bg`, not a `window.bar` background.
 
 - **Full-width bar:** `--bar-bg` set, the rest transparent (the default).
-- **Floating bar:** plus `--bar-radius`, `--bar-shadow`, `--bar-border`, and the bar's `margin`.
+- **Floating bar:** plus `--bar-radius`, `--bar-shadow` (with `--shadow-room` for it to show),
+  `--bar-border`, and the bar's `margin`.
 - **Islands:** `--bar-bg: transparent` and `--section-bg`/`--section-radius` set.
 - **Leaves:** `--bar-bg: transparent` and `--group-bg` set.
 

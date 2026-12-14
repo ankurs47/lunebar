@@ -28,8 +28,8 @@ popover.dropdown,
 
   /* The data track and the control states, derived from the surfaces and the accent. */
   --_track: var(--track, var(--_surface-sunken));
-  --_hover-bg: var(--hover-bg, var(--_surface-raised));
-  --_pressed-bg: var(--pressed-bg, var(--_surface-sunken));
+  --_hover-bg: var(--_bar-hover-bg, var(--hover-bg, var(--_surface-raised)));
+  --_pressed-bg: var(--_bar-pressed-bg, var(--pressed-bg, var(--_surface-sunken)));
   --_focus-ring: var(--focus-ring, alpha(var(--accent), 0.6));
   --_selected-bg: var(--selected-bg, alpha(var(--accent), 0.16));
   --_selected-fg: var(--selected-fg, var(--accent));
@@ -41,7 +41,7 @@ popover.dropdown,
 
   /* Space: four steps of --space (4px) scaled by --density, so one variable makes a context
      denser or roomier. */
-  --_density: var(--density, 1);
+  --_density: var(--_bar-density, var(--density, 1));
   --_space-1: var(--space-1, calc(var(--space, 4px) * 0.5 * var(--_density)));
   --_space-2: var(--space-2, calc(var(--space, 4px) * var(--_density)));
   --_space-3: var(--space-3, calc(var(--space, 4px) * 1.5 * var(--_density)));
@@ -50,11 +50,20 @@ popover.dropdown,
 
 /* The bar as a context: what differs on the bar has a --bar-* variable, falling back to the
    global one, so a theme can make the bar dense and its hover quiet while dropdowns stay roomy,
-   without a selector. Dropdowns are root contexts of their own above, so these stop at them. */
+   without a selector. They pass through private --_bar-* that the roots above read first, so a
+   section or surface on the bar, which re-derives, keeps them. */
 window.bar {
-  --_hover-bg: var(--bar-hover-bg, var(--hover-bg, var(--_surface-raised)));
-  --_pressed-bg: var(--bar-pressed-bg, var(--pressed-bg, var(--_surface-sunken)));
-  --_density: var(--bar-density, var(--density, 1));
+  --_bar-hover-bg: var(--bar-hover-bg);
+  --_bar-pressed-bg: var(--bar-pressed-bg);
+  --_bar-density: var(--bar-density);
+}
+
+/* A dropdown is a CSS child of its bar, so it drops the bar's overrides: a reference to a
+   variable nothing sets is unset, like the --bar-* above while a theme leaves them alone. */
+popover.dropdown {
+  --_bar-hover-bg: var(--_unset);
+  --_bar-pressed-bg: var(--_unset);
+  --_bar-density: var(--_unset);
 }
 
 /* Edge-aware shape: --shape-radius is four corners, and a bar on the bottom edge may want them
@@ -119,8 +128,8 @@ window.bar.position-bottom {
   border-spacing: var(--_space-3);
 }
 
-/* --dropdown-gap: between a dropdown's components. Plain and early like the above, so a widget's
-   own spacing rule still wins. */
+/* --dropdown-gap: between a dropdown's components. After .row and .column, so it wins on a root
+   row or column; plain and early, so a widget's own rule and `spacing` still win. */
 .dropdown_root {
   border-spacing: var(--dropdown-gap, var(--_space-3));
 }
@@ -132,12 +141,11 @@ window.stay_awake {
   background: none;
 }
 
+/* The window is the layer surface and clips what's outside it, so it stays clear and the bar is
+   painted on its box, inside --shadow-room: room for the bar's own shadow and its modules'. */
 window.bar {
-  background: var(--bar-bg, alpha(var(--surface), var(--bar-opacity)));
+  background: none;
   color: var(--bar-fg, var(--text));
-  border: var(--bar-border, none);
-  border-radius: var(--bar-radius, 0);
-  box-shadow: var(--bar-shadow, none);
   font-family: var(--font-family, inherit);
   font-size: var(--bar-font-size, var(--font-size, inherit));
   font-weight: var(--bar-font-weight, normal);
@@ -145,11 +153,11 @@ window.bar {
 }
 
 /* --bar-edge-border: only the edge facing windows, the bottom of a top bar. */
-window.bar.position-top {
+window.bar.position-top > box {
   border-bottom: var(--bar-edge-border, var(--bar-border, none));
 }
 
-window.bar.position-bottom {
+window.bar.position-bottom > box {
   border-top: var(--bar-edge-border, var(--bar-border, none));
 }
 
@@ -165,9 +173,13 @@ popover.dropdown {
   font-variant-numeric: tabular-nums;
 }
 
-/* --shadow-room pads inside the bar's surface, which clips anything outside it, so shadows on
-   the bar's modules (glow, brutalist) show; shadow presets set it. */
+/* The bar itself. --shadow-room is clear space around it inside the window, so its shadow and its
+   modules' (glow, brutalist) aren't clipped; shadow presets set it. */
 window.bar > box {
+  background: var(--bar-bg, alpha(var(--surface), var(--bar-opacity)));
+  border: var(--bar-border, none);
+  border-radius: var(--bar-radius, 0);
+  box-shadow: var(--bar-shadow, none);
   min-height: var(--bar-height, 0);
   margin: var(--shadow-room, 0);
   padding: var(--bar-padding-y, 0) var(--bar-padding-x, 6px);
@@ -214,6 +226,8 @@ box.own_spacing {
 .module {
   background: var(--module-bg, transparent);
   color: var(--module-fg, var(--text));
+  border: var(--module-border, none);
+  box-shadow: var(--module-shadow, none);
   padding: 0 var(--module-padding-x, 8px);
   border-radius: var(--module-radius, var(--_shape-radius, var(--radius)));
   border-spacing: var(--module-gap, var(--_space-3));
