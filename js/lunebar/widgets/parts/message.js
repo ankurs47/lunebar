@@ -46,7 +46,7 @@ export const message = define_widget('message', {
         const texts = message_texts(title, body, time, source);
         return column([
             open_row(icon, texts, on_click, dismiss, dismissable),
-            action_row(actions, key, sensitive),
+            actions !== undefined && action_row(actions, key, sensitive),
         ]);
     },
 });
@@ -134,8 +134,9 @@ function action_row(actions, key, sensitive) {
             tooltip: () => action_tooltip(fields),
             on_click: () => fields.run(),
         });
-    const list = as_signal(actions);
-    return row([each(actions, one, { key })], {
+    const given = actions ?? [];
+    const list = as_signal(given);
+    return row([each(given, one, { key })], {
         class: 'actions',
         visible: () => list.get().length > 0,
     });

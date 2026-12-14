@@ -483,6 +483,13 @@ test('message: icon, title with its time, body, source, actions and dismiss; urg
     assert_eq([dismissed, replied], [1, 'x']);
 });
 
+test('message: no actions, no dismiss, no click renders the card alone', async () => {
+    const tree = mount(w.message({ title: 'Summary', body: 'text' }));
+    assert_eq(texts(tree()), ['Summary', 'text']);
+    assert_eq(find(tree(), 'actions'), undefined, 'no empty action row');
+    assert_eq(find(tree(), 'dismiss'), undefined, 'no dismiss button');
+});
+
 test('the parts free with their owner', () => {
     const parts = [
         w.header('Title', { icon: 'bell', pill: 'on' }),

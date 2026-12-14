@@ -45,16 +45,20 @@ export function mako({ bus, name, makoctl = ['makoctl'], dnd_mode = 'do-not-dist
     const proxy = daemon_proxy(bus, name, AT);
     const prop = (/** @type {string} */ key) => proxy.get().prop(key).get();
     const seen = new Seen();
-    const shown = new Derive(() =>
-        seen.stamp(/** @type {Raw[] | null} */ (prop('Notifications')) ?? []),
-    );
+    const shown = new Derive(() => {
+        const raw = prop('Notifications');
+        // `null` while the proxy's properties haven't arrived: stamping an empty list then would
+        // mark everything that follows as new, when it was there before Lunebar.
+        if (raw === null) return null;
+        return seen.stamp(/** @type {Raw[]} */ (raw));
+    });
     const modes = new Derive(() => /** @type {string[] | null} */ (prop('Modes')) ?? []);
     const history = new AsyncDerive(
         function* () {
-            const now = shown.get().map((raw) => seen.entry(raw, true));
+            const now = (shown.get() ?? []).map((raw) => seen.entry(raw, true));
             const hidden = seen.hidden.get();
             const past = /** @type {Raw[]} */ (yield proxy.get().call('ListHistory'));
-            seen.prune([...shown.peek(), ...past]);
+            seen.prune([...(shown.peek() ?? []), ...past]);
             const before = past.map((raw) => seen.entry(raw, false));
             return [...now, ...before]
                 .filter((e) => !hidden.has(seen.key_of(e)))
