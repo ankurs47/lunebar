@@ -46,18 +46,17 @@ export function tray_menu(item) {
                 subtitle: () => top.get()?.label ?? null,
                 icon: () => item.icon.get() ?? icon.app_generic,
             }),
-            w.column(
-                [
-                    w.show(() => path.get().length > 0, back_row(back)),
-                    w.label(status, { class: 'status', xalign: 0, visible: () => status() !== '' }),
-                    w.column([w.each(() => entries.get() ?? [], entry, { key })], {
-                        class: 'entries',
-                    }),
-                ],
-                { class: 'tray_section' },
-            ),
+            w.section(null, [
+                w.show(() => path.get().length > 0, back_row(back)),
+                w.label(status, {
+                    xalign: 0,
+                    emphasis: 'muted',
+                    visible: () => status() !== '',
+                }),
+                w.column([w.each(() => entries.get() ?? [], entry, { key })], { spacing: 4 }),
+            ]),
         ],
-        { class: 'tray_menu' },
+        { class: 'tray_menu', spacing: 8, min_width: 240 },
     );
 }
 
@@ -110,14 +109,16 @@ function status_of(entries, error) {
 /** @param {() => void} back */
 function back_row(back) {
     return w.button(
-        [w.icon(icon.chevron_left, { class: 'lead' }), w.label('Back', { xalign: 0 })],
-        { class: 'entry back', on_click: back },
+        w.row([w.icon(icon.chevron_left, { class: 'lead', min_width: 16 }), w.label('Back')], {
+            spacing: 10,
+        }),
+        { class: ['entry', 'back'], emphasis: 'dim', on_click: back },
     );
 }
 
 /**
  * One entry: a separator, or a button with its lead (a toggle's mark, else its icon), label and,
- * for a submenu, a chevron.
+ * for a submenu, a chevron. The checked entry's label reads strong, its marks the accent.
  *
  * @param {Signal} signal the entry, as `w.each` gives it
  * @param {(entry: Entry) => void} choose
@@ -128,11 +129,26 @@ function entry_row(signal, choose, leads) {
     if (entry.separator) return w.separator({ class: 'entry_separator' });
     const now = () => /** @type {Entry} */ (signal.get());
     return w.button(
-        [
-            lead(entry, now, leads),
-            w.label(() => now().label, { xalign: 0, hexpand: true }),
-            ...(entry.submenu ? [w.icon(icon.chevron_right, { class: 'chevron' })] : []),
-        ],
+        w.row(
+            [
+                lead(entry, now, leads),
+                w.label(() => now().label, {
+                    xalign: 0,
+                    hexpand: true,
+                    emphasis: () => (now().checked ? 'strong' : null),
+                }),
+                ...(entry.submenu
+                    ? [
+                          w.icon(icon.chevron_right, {
+                              class: 'chevron',
+                              size: 'sm',
+                              emphasis: 'muted',
+                          }),
+                      ]
+                    : []),
+            ],
+            { spacing: 10 },
+        ),
         {
             class: {
                 entry: true,
@@ -148,7 +164,7 @@ function entry_row(signal, choose, leads) {
 
 /**
  * The column before an entry's label, the same width on every row so labels line up: a check
- * (shown when checked), a radio's dot, or the entry's icon.
+ * (empty while unchecked, its room kept), a radio's dot, or the entry's icon.
  *
  * @param {Entry} entry
  * @param {() => Entry} now
@@ -157,8 +173,21 @@ function entry_row(signal, choose, leads) {
 function lead(entry, now, visible) {
     if (entry.toggle === 'radio') {
         const mark = () => (now().checked ? icon.radio_on : icon.radio_off);
-        return w.icon(mark, { class: 'lead mark radio', visible });
+        return w.icon(mark, {
+            class: ['lead', 'mark', 'radio'],
+            min_width: 16,
+            tone: () => (now().checked ? 'accent' : null),
+            emphasis: () => (now().checked ? null : 'muted'),
+            visible,
+        });
     }
-    if (entry.toggle === 'check') return w.icon(icon.check, { class: 'lead mark', visible });
-    return w.icon(() => now().icon, { class: 'lead entry_icon', visible });
+    if (entry.toggle === 'check') {
+        return w.icon(() => (now().checked ? icon.check : null), {
+            class: ['lead', 'mark'],
+            min_width: 16,
+            tone: 'accent',
+            visible,
+        });
+    }
+    return w.icon(() => now().icon, { class: ['lead', 'entry_icon'], min_width: 16, visible });
 }

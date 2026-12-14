@@ -34,7 +34,9 @@ export const tray = w.define('tray', {
                 is_shown(item, hidden, passive),
             ),
         );
+        // The icons together on a soft pill, so they read as one group wherever the tray sits.
         return w.strip(shown, item_button, {
+            surface: 'panel',
             visible: () => t.available.get() && shown.get().length > 0,
         });
     },
@@ -70,6 +72,10 @@ function item_button(item) {
                 attention: () => item.status.get() === 'attention',
                 passive: () => item.status.get() === 'passive',
             },
+            // Needing attention reads accent; a passive item reads quiet.
+            tone: () => (item.status.get() === 'attention' ? 'accent' : null),
+            variant: () => (item.status.get() === 'attention' ? 'tinted' : null),
+            emphasis: () => (item.status.get() === 'passive' ? 'faint' : null),
             tooltip: () => tooltip_of(item),
             on_click: (/** @type {{ dropdown?: { open: () => void } }} */ self) =>
                 activate(item, () => self.dropdown?.open()),
