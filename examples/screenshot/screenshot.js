@@ -5,7 +5,6 @@
 // Copy this folder into ~/.config/lunebar, then in init.js:
 //   import { screenshot } from './screenshot/screenshot.js';
 //   right: [screenshot()],
-// and in style.css: @import url("screenshot/screenshot.css");
 
 import { action, check, dropdown, exec, format, sleep, spawn, state, svc, w } from 'lunebar';
 
@@ -27,11 +26,12 @@ const WHERE = {
         exec.json(['swaymsg', '-t', 'get_tree'], { pick: FOCUSED }).then((g) => ['-g', g]),
 };
 
+// Each mode's tile: what it does, its icon and its tone (the icon's hue, the mode's meaning).
 const TILES = [
-    ['area', 'Area', 'edit-select-all-symbolic'],
-    ['screen', 'Screen', 'video-display-symbolic'],
-    ['window', 'Window', 'focus-windows-symbolic'],
-    ['annotate', 'Annotate', 'document-edit-symbolic'],
+    ['area', 'Area', 'edit-select-all-symbolic', 'accent'],
+    ['screen', 'Screen', 'video-display-symbolic', 'info'],
+    ['window', 'Window', 'focus-windows-symbolic', 'success'],
+    ['annotate', 'Annotate', 'document-edit-symbolic', 'warning'],
 ];
 const DELAYED = ['screen', 'window'];
 
@@ -61,14 +61,18 @@ export const screenshot = w.define('screenshot', {
             else spawn(['sh', '-c', 'wl-copy <"$0"', file]);
         });
 
-        const tiles = TILES.map(([mode, name, icon]) =>
-            w.button(w.column([w.icon(icon), name]), {
-                class: ['tile', mode],
-                sensitive: () =>
-                    shoot.running.get() || delay.get() === '0' || DELAYED.includes(mode),
-                // While a shot runs, a click cancels it, killing a slurp still waiting.
-                on_click: () => (shoot.running.get() ? shoot.cancel() : shoot(mode)),
-            }),
+        // A tile is a control: an icon in its mode's tone over the mode's name, the one hover.
+        const tiles = TILES.map(([mode, name, glyph, tone]) =>
+            w.button(
+                w.column([w.icon(glyph, { tone, size: 'md' }), w.caption(name)], { spacing: 6 }),
+                {
+                    class: ['tile', mode],
+                    sensitive: () =>
+                        shoot.running.get() || delay.get() === '0' || DELAYED.includes(mode),
+                    // While a shot runs, a click cancels it, killing a slurp still waiting.
+                    on_click: () => (shoot.running.get() ? shoot.cancel() : shoot(mode)),
+                },
+            ),
         );
         const delays = w.choices(delay, ['0', '3', '5', '10'], {
             names: (d) => (d === '0' ? 'Off' : `${d}s`),
@@ -77,6 +81,7 @@ export const screenshot = w.define('screenshot', {
         return w.icon('camera-photo-symbolic', {
             tooltip: () => (shoot.running.get() ? 'Taking a screenshot' : 'Screenshot'),
             class: { busy: shoot.running },
+            tone: () => (shoot.running.get() ? 'warning' : null),
             dropdown: w.column(
                 [
                     w.header('Screenshot', {
@@ -84,10 +89,12 @@ export const screenshot = w.define('screenshot', {
                             shoot.running.get() ? 'Click a tile to cancel' : 'Saved and copied',
                         icon: 'camera-photo-symbolic',
                     }),
-                    w.section('Capture', [w.row(tiles, { homogeneous: true, class: 'tiles' })]),
+                    w.section('Capture', [
+                        w.row(tiles, { class: 'tiles', homogeneous: true, spacing: 4 }),
+                    ]),
                     w.section('Delay · screen and window', [delays]),
                 ],
-                { class: 'screenshot_actions' },
+                { class: 'screenshot_actions', min_width: 320 },
             ),
         });
     },
