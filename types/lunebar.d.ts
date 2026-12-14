@@ -3271,9 +3271,11 @@ declare const primitives: {
     cycle: DefinedWidget<readonly [Check$4<unknown>, Check$4<unknown>], {
         names: Check$3<unknown>;
         icons: Check$3<unknown>;
+        tones: Check$3<unknown>;
         label: Check$4<boolean>;
+        label_chars: Check$4<number>;
         on_change: Check$4<(...args: any[]) => unknown>;
-    }, readonly ["names", "icons", "label", "on_change"]>;
+    }, readonly ["names", "icons", "tones", "label", "label_chars", "on_change"]>;
     actions: DefinedWidget<readonly [Check$3<unknown>], {}, []>;
     menu: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$3<unknown>], {}, []>;
     banner: DefinedWidget<readonly [Check$4<string | number | null>], {}, []>;

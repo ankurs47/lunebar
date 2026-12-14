@@ -652,33 +652,6 @@ window.bar .tray_section button.back:hover {
   background: alpha(var(--text), 0.08);
 }
 
-/* w.power_profile: the icon in the profile's colour, caution while held back. The name keeps the
-   width of the longest ("Saver"), so switching doesn't move the bar. */
-
-window.bar .power_profile {
-  border-spacing: 4px;
-}
-
-window.bar .power_profile .name {
-  min-width: 3.2em;
-}
-
-window.bar .power_profile.power-saver image {
-  color: var(--success);
-}
-
-window.bar .power_profile.balanced image {
-  color: var(--info);
-}
-
-window.bar .power_profile.performance image {
-  color: var(--danger);
-}
-
-window.bar .power_profile.degraded image {
-  color: var(--warning);
-}
-
 /* w.network: muted while offline or the radio's off; the icon yellow while the connection is
    short of the internet. A VPN shows as the signal icon with a lock drawn in (`.vpn`). */
 

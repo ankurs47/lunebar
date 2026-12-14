@@ -167,10 +167,12 @@ test('the power profile: its name and class; hidden without the daemon', async (
     await settle();
     const widget = on_bar(w.power_profile());
     assert_eq([texts(widget()), has(widget(), 'balanced')], [['Bal'], true]);
+    assert_eq(with_class(widget(), 'tone-info').length, 1, 'the icon reads its meaning');
     power({ profile: 'performance', degraded: 'high-operating-temperature' });
     await settle();
     assert_eq([texts(widget()), has(widget(), 'performance')], [['Perf'], true]);
     assert_eq(has(widget(), 'degraded'), true);
+    assert_eq(with_class(widget(), 'tone-warning').length, 1, 'caution while held back');
     const named = on_bar(w.power_profile({ name: 'p', names: { performance: 'Fast' } }));
     assert_eq(texts(named()), ['Fast']);
     power({ profile: null, profiles: [] });
