@@ -94,6 +94,18 @@ test('the content sits in a scrolled window; options set the popover', async () 
     dropdown.close();
 });
 
+test('the content root has .dropdown_root, one child or several', async () => {
+    const roots = (/** @type {unknown} */ t) =>
+        (JSON.stringify(t) ?? '').split('"dropdown_root"').length - 1;
+    const one = await mount(w.label('x', { name: 'one', dropdown: () => w.label('a') }));
+    const two = await mount(w.label('x', { name: 'two', dropdown: () => ['a', 'b'] }));
+    dropdown.open('one');
+    assert_eq(roots(popover(one.tree())), 1, 'one child');
+    dropdown.open('two');
+    assert_eq(roots(popover(two.tree())), 1, 'several');
+    dropdown.close();
+});
+
 test('closing frees what the content made, its subscriptions included', async () => {
     const s = state('a');
     let cleaned = 0;

@@ -44,7 +44,7 @@ test('defaults: a top bar on every output, sized by its content', () => {
     assert_eq(spec.exclusive, true);
     assert_eq(spec.namespace, 'lunebar');
     assert_eq(spec.margin, { top: 0, right: 0, bottom: 0, left: 0 });
-    assert_eq(spec.classes, ['bar', 'main']);
+    assert_eq(spec.classes, ['bar', 'main', 'position-top']);
     assert_eq(matched(undefined), ['eDP-1', 'DP-2']);
 });
 
@@ -61,9 +61,10 @@ test('options become window options, one spec per bar in order', () => {
         ['bottom', 'overlay', 30, false, 'x'],
     );
     assert_eq(side.margin, { top: 4, right: 0, bottom: 0, left: 8 });
-    assert_eq(side.classes, ['bar', 'side', 'a', 'b']);
+    assert_eq(top.classes, ['bar', 'top', 'position-bottom']);
+    assert_eq(side.classes, ['bar', 'side', 'position-top', 'a', 'b']);
     assert_eq(all.margin, { top: 2, right: 2, bottom: 2, left: 2 });
-    assert_eq(all.classes, ['bar', 'all', 'c']);
+    assert_eq(all.classes, ['bar', 'all', 'position-top', 'c']);
 });
 
 test('placements: one per output and matching bar, keyed by name and connector', () => {

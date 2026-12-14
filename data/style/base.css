@@ -3,15 +3,20 @@
    `base_style: false` drops it.
 
    Theme contract (#270): colours derive from the seeds (--surface, --text, --accent, set by the
-   theme); every other colour has a fallback here. base.css never declares a public colour: each
-   context root computes a private --_* with the public name as its fallback, and the rules read
-   only --_*. So a seed overridden on a bar or a dropdown re-derives every colour inside it, and a
-   theme sets only what it changes. */
+   theme); every other colour has a fallback here. base.css never declares a public colour (but
+   --glow and --drop-shadow, see below): each context root computes a private --_* with the public
+   name as its fallback, and the rules read only --_*. So a seed overridden on a bar, a dropdown or
+   a surface re-derives every colour inside it, and a theme sets only what it changes. Spacing
+   derives the same way from --space and --density. */
 
 :root,
 window.bar,
 popover.dropdown,
-.section {
+.section,
+.surface-panel,
+.surface-raised,
+.surface-sunken,
+.surface-overlay {
   /* Greys, mixed from the text toward the surface. */
   --_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.22));
   --_text-muted: var(--text-muted, mix(var(--text), var(--surface), 0.55));
@@ -28,14 +33,44 @@ popover.dropdown,
   --_focus-ring: var(--focus-ring, alpha(var(--accent), 0.6));
   --_selected-bg: var(--selected-bg, alpha(var(--accent), 0.16));
   --_selected-fg: var(--selected-fg, var(--accent));
+
+  /* Three elevations the surfaces default to. */
+  --_shadow-1: var(--shadow-1, 0 1px 3px var(--drop-shadow));
+  --_shadow-2: var(--shadow-2, 0 6px 18px var(--drop-shadow));
+  --_shadow-3: var(--shadow-3, 0 12px 32px var(--drop-shadow));
+
+  /* Space: four steps of --space (4px) scaled by --density, so one variable makes a context
+     denser or roomier. */
+  --_density: var(--density, 1);
+  --_space-1: var(--space-1, calc(var(--space, 4px) * 0.5 * var(--_density)));
+  --_space-2: var(--space-2, calc(var(--space, 4px) * var(--_density)));
+  --_space-3: var(--space-3, calc(var(--space, 4px) * 1.5 * var(--_density)));
+  --_space-4: var(--space-4, calc(var(--space, 4px) * 2.5 * var(--_density)));
 }
 
 /* The bar as a context: what differs on the bar has a --bar-* variable, falling back to the
-   global one, so a theme can make the bar's hover quieter than a dropdown's without a selector.
-   Dropdowns are root contexts of their own above, so these stop at them. */
+   global one, so a theme can make the bar dense and its hover quiet while dropdowns stay roomy,
+   without a selector. Dropdowns are root contexts of their own above, so these stop at them. */
 window.bar {
   --_hover-bg: var(--bar-hover-bg, var(--hover-bg, var(--_surface-raised)));
   --_pressed-bg: var(--bar-pressed-bg, var(--pressed-bg, var(--_surface-sunken)));
+  --_density: var(--bar-density, var(--density, 1));
+}
+
+/* Edge-aware shape: --shape-radius is four corners, and a bar on the bottom edge may want them
+   flipped (Quickshell's "drop" is sharp on the side it hangs from). Surfaces read --_shape-radius,
+   which is unset (so each falls back to its own default) until a theme sets a shape. Dropdowns
+   inherit their bar's. */
+:root {
+  --_shape-radius: var(--shape-radius);
+}
+
+window.bar.position-top {
+  --_shape-radius: var(--shape-radius-top-bar, var(--shape-radius));
+}
+
+window.bar.position-bottom {
+  --_shape-radius: var(--shape-radius-bottom-bar, var(--shape-radius));
 }
 
 /* A light scheme raises and sinks the other way, and the greys move toward the light surface. */
@@ -43,7 +78,11 @@ window.bar {
   :root,
   window.bar,
   popover.dropdown,
-  .section {
+  .section,
+  .surface-panel,
+  .surface-raised,
+  .surface-sunken,
+  .surface-overlay {
     --_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.2));
     --_text-muted: var(--text-muted, mix(var(--text), var(--surface), 0.5));
     --_text-faint: var(--text-faint, mix(var(--text), var(--surface), 0.72));
@@ -59,13 +98,31 @@ window.bar {
   --radius-lg: 12px;
   --bar-opacity: 0.9;
   --dropdown-opacity: 0.95;
+
+  /* The one exception to "no public colours": shadow colours a theme composes into its own
+     values (`--panel-shadow: 0 0 8px var(--glow)`), so they must resolve where the theme
+     declares them, on :root. */
+  --glow: alpha(var(--accent), 0.5);
+  --drop-shadow: alpha(black, 0.35);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --drop-shadow: alpha(black, 0.15);
+  }
 }
 
 /* Spacing between a w.row's or w.column's children. First and plain, so a widget's own rule below
    wins: a dropdown is inside window.bar, so a bar-only default would outrank them. */
 .row,
 .column {
-  border-spacing: 6px;
+  border-spacing: var(--_space-3);
+}
+
+/* --dropdown-gap: between a dropdown's components. Plain and early like the above, so a widget's
+   own spacing rule still wins. */
+.dropdown_root {
+  border-spacing: var(--dropdown-gap, var(--_space-3));
 }
 
 /* The bar */
@@ -81,21 +138,38 @@ window.bar {
   border: var(--bar-border, none);
   border-radius: var(--bar-radius, 0);
   box-shadow: var(--bar-shadow, none);
-  font-size: var(--bar-font-size, inherit);
+  font-family: var(--font-family, inherit);
+  font-size: var(--bar-font-size, var(--font-size, inherit));
   font-weight: var(--bar-font-weight, normal);
   font-variant-numeric: tabular-nums;
+}
+
+/* --bar-edge-border: only the edge facing windows, the bottom of a top bar. */
+window.bar.position-top {
+  border-bottom: var(--bar-edge-border, var(--bar-border, none));
+}
+
+window.bar.position-bottom {
+  border-top: var(--bar-edge-border, var(--bar-border, none));
 }
 
 window.bar.blur {
   --bar-opacity: 0.7;
 }
 
-/* Tabular figures in dropdowns too, without relying on their CSS parent being the bar. */
+/* Dropdowns take the global type, not the bar's, and tabular figures without relying on their CSS
+   parent being the bar. */
 popover.dropdown {
+  font-family: var(--font-family, inherit);
+  font-size: var(--font-size, inherit);
   font-variant-numeric: tabular-nums;
 }
 
+/* --shadow-room pads inside the bar's surface, which clips anything outside it, so shadows on
+   the bar's modules (glow, brutalist) show; shadow presets set it. */
 window.bar > box {
+  min-height: var(--bar-height, 0);
+  margin: var(--shadow-room, 0);
   padding: var(--bar-padding-y, 0) var(--bar-padding-x, 6px);
 }
 
@@ -105,15 +179,20 @@ window.bar box.center,
 window.bar box.right {
   background: var(--section-bg, transparent);
   border: var(--section-border, none);
-  border-radius: var(--section-radius, 0);
+  border-radius: var(--section-radius, var(--_shape-radius, 0));
   box-shadow: var(--section-shadow, none);
   padding: var(--section-padding, 0);
-  border-spacing: var(--section-gap, 4px);
+  border-spacing: var(--section-gap, var(--_space-2));
+}
+
+/* --bar-gap: the space on each side of the centre section, which keeps it centred. */
+window.bar box.center {
+  margin: 0 var(--bar-gap, 0);
 }
 
 /* Spacing between a group's children, wherever a group appears. */
 box.group {
-  border-spacing: var(--group-gap, 4px);
+  border-spacing: var(--group-gap, var(--_space-2));
 }
 
 /* The bar's group surface, transparent by default: --group-bg draws the leaves form. Bar-scoped
@@ -121,7 +200,7 @@ box.group {
 window.bar box.group {
   background: var(--group-bg, transparent);
   border: var(--group-border, none);
-  border-radius: var(--group-radius, 0);
+  border-radius: var(--group-radius, var(--_shape-radius, 0));
   box-shadow: var(--group-shadow, none);
   padding: var(--group-padding, 0);
 }
@@ -136,16 +215,21 @@ box.own_spacing {
   background: var(--module-bg, transparent);
   color: var(--module-fg, var(--text));
   padding: 0 var(--module-padding-x, 8px);
-  border-radius: var(--module-radius, var(--radius));
-  transition: background-color var(--duration, 150ms);
+  border-radius: var(--module-radius, var(--_shape-radius, var(--radius)));
+  border-spacing: var(--module-gap, var(--_space-3));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 .module.clickable:hover {
-  background: var(--module-hover-bg, var(--_surface-raised));
+  background: var(--module-hover-bg, var(--_hover-bg));
 }
 
 .module.open {
   background: var(--module-open-bg, var(--_surface-raised));
+}
+
+.module.selected {
+  background: var(--module-selected-bg, var(--_selected-bg));
 }
 
 /* The bar's buttons draw as part of their module, not as GTK buttons. */
@@ -1592,16 +1676,30 @@ window.bar .choices button.choice.active,
 popover.dropdown > contents {
   background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
   color: var(--text);
-  border-radius: var(--dropdown-radius, var(--radius-lg));
-  border: var(--dropdown-border, 1px solid alpha(var(--text), 0.1));
-  box-shadow: var(--dropdown-shadow, 0 6px 18px alpha(black, 0.35));
+  border-radius: var(--dropdown-radius, var(--_shape-radius, var(--radius-lg)));
+  border: var(--dropdown-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
+  box-shadow: var(--dropdown-shadow, var(--_shadow-2));
   padding: var(--dropdown-padding, 12px);
-  animation: var(--dropdown-animation, dropdown_in) var(--dropdown-duration, 150ms)
+  min-width: var(--dropdown-min-width, 0);
+  animation: var(--dropdown-animation, dropdown_in) var(--dropdown-duration, var(--duration, 150ms))
     var(--easing, ease-out);
 }
 
 popover.dropdown > arrow {
   background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
+}
+
+/* Animations a variable can pick by name: `--pending-animation: pulse 1.2s ease-in-out infinite`. */
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 @keyframes dropdown_in {
@@ -1787,12 +1885,15 @@ scale trough,
 levelbar trough,
 progressbar trough {
   background: var(--_track);
+  min-height: var(--track-height, 4px);
+  border-radius: var(--track-radius, 999px);
 }
 
 scale trough highlight,
 levelbar block.filled,
 progressbar progress {
   background: var(--tone, var(--accent));
+  border-radius: var(--track-radius, 999px);
 }
 
 /* `w.progress` marks named after the state vocabulary. */
@@ -1804,8 +1905,13 @@ levelbar block.filled.critical {
   background: var(--danger);
 }
 
+/* The thumb, centred on the track by a negative margin. */
 scale slider {
   background: var(--text);
+  min-width: var(--thumb-size, 12px);
+  min-height: var(--thumb-size, 12px);
+  margin: calc((var(--track-height, 4px) - var(--thumb-size, 12px)) / 2);
+  border-radius: 999px;
 }
 
 /* `w.graph` measures nothing of its own: this is its size until a theme sets one. */
@@ -1897,12 +2003,12 @@ separator {
    `caption` and `detail` are the greys, `note` the faintest; an emphasis or tone below overrides
    their colour. */
 .role-display {
-  font-size: 1.4em;
-  font-weight: 800;
+  font-size: var(--font-display, 1.4em);
+  font-weight: var(--weight-display, 800);
 }
 
 .role-title {
-  font-weight: 700;
+  font-weight: var(--weight-strong, 700);
 }
 
 .role-detail {
@@ -1911,11 +2017,14 @@ separator {
 
 .role-caption {
   color: var(--_text-muted);
+  font-size: var(--font-caption, 1em);
+  text-transform: var(--caption-case, none);
+  letter-spacing: var(--caption-tracking, 0);
 }
 
 .role-note {
   color: var(--_text-faint);
-  font-size: smaller;
+  font-size: var(--font-sm, 0.85em);
 }
 
 /* `tone`: the nearest `.tone-*` wins, so a section's tone tints its children and a child overrides
@@ -1963,7 +2072,7 @@ image.toned,
 /* `emphasis`: loudness, apart from hue. Untoned, the greys; toned, the tone mixed toward the
    surface by the same amounts. */
 .emphasis-strong {
-  font-weight: var(--emphasis-strong-weight, 600);
+  font-weight: var(--weight-strong, 700);
 }
 
 .emphasis-normal {
@@ -2015,30 +2124,31 @@ window.bar .variant-filled {
 
 .variant-outline,
 window.bar .variant-outline {
-  border: var(--outline-border, 1px solid var(--tone, var(--accent)));
+  border: var(--outline-border, var(--border-width, 1px) solid var(--tone, var(--accent)));
   color: var(--tone, var(--accent));
 }
 
-/* `size`: type, icons and padding scale together. */
+/* `size`: type, icons and padding scale together; type from the font scale, padding from the
+   space steps, so --density reaches it. */
 .size-sm,
 window.bar .size-sm {
-  font-size: var(--size-sm-text, 0.85em);
-  -gtk-icon-size: var(--size-sm-icon, 14px);
-  padding: var(--size-sm-padding, 2px 6px);
+  font-size: var(--font-sm, 0.85em);
+  -gtk-icon-size: var(--icon-sm, 14px);
+  padding: var(--_space-1) var(--_space-2);
 }
 
 .size-md,
 window.bar .size-md {
-  font-size: var(--size-md-text, 1em);
-  -gtk-icon-size: var(--size-md-icon, 18px);
-  padding: var(--size-md-padding, 4px 8px);
+  font-size: 1em;
+  -gtk-icon-size: var(--icon-md, 18px);
+  padding: var(--_space-2) var(--_space-3);
 }
 
 .size-lg,
 window.bar .size-lg {
-  font-size: var(--size-lg-text, 1.2em);
-  -gtk-icon-size: var(--size-lg-icon, 24px);
-  padding: var(--size-lg-padding, 6px 12px);
+  font-size: var(--font-lg, 1.2em);
+  -gtk-icon-size: var(--icon-lg, 24px);
+  padding: var(--_space-3) var(--_space-4);
 }
 
 /* `w.icon`: its colour comes from the tone and emphasis on its ancestors, its shadow from a
@@ -2047,25 +2157,41 @@ image {
   -gtk-icon-shadow: var(--icon-shadow, none);
 }
 
-/* `surface`: the background level of a container. */
+/* `surface`: the background level of a container, each level with its own --<level>-bg, -border,
+   -radius and -shadow. The radius falls back to the theme's shape, the shadow to an elevation.
+   Each level is also a context root (top of the file), so a seed set on one re-derives inside it.
+   Quickshell's styles are these variables: outline `--panel-bg: transparent; --panel-border: ...`,
+   glow `--panel-shadow: 0 0 8px var(--glow)`, brutalist `--panel-shadow: 2px 2px 0 var(--accent)`. */
 .surface-none {
   background: none;
 }
 
 .surface-panel {
   background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+  box-shadow: var(--panel-shadow, none);
 }
 
 .surface-raised {
-  background: var(--_surface-raised);
+  background: var(--raised-bg, var(--_surface-raised));
+  border: var(--raised-border, none);
+  border-radius: var(--raised-radius, var(--_shape-radius, var(--radius)));
+  box-shadow: var(--raised-shadow, var(--_shadow-1));
 }
 
 .surface-sunken {
-  background: var(--_surface-sunken);
+  background: var(--sunken-bg, var(--_surface-sunken));
+  border: var(--sunken-border, none);
+  border-radius: var(--sunken-radius, var(--_shape-radius, var(--radius)));
+  box-shadow: var(--sunken-shadow, none);
 }
 
 .surface-overlay {
-  background: var(--surface);
+  background: var(--overlay-bg, var(--surface));
+  border: var(--overlay-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
+  border-radius: var(--overlay-radius, var(--_shape-radius, var(--radius-lg)));
+  box-shadow: var(--overlay-shadow, var(--_shadow-3));
 }
 
 /* States: one rule each, reading the state variables, and under window.bar to outrank the bar's
