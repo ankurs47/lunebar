@@ -324,8 +324,15 @@ window.bar .charging {
 
 .status_line {
   color: var(--_text-muted);
-  font-size: 0.9em;
-  margin: 2px 8px;
+  font-size: var(--status-font-size, 0.9em);
+  padding: var(--status-padding, 0 8px);
+}
+
+/* A toned banner: the hue in the text, a wash behind it. */
+.status_line.toned {
+  color: var(--tone);
+  background: var(--status-bg, alpha(var(--tone), 0.12));
+  border-radius: var(--status-radius, var(--radius-sm, 4px));
 }
 
 .status_line.failed,
@@ -1680,9 +1687,26 @@ window.bar .choices button.choice.active,
   color: var(--tone, var(--success));
 }
 
-.list > .empty {
+/* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
+   the colour; scoped to a column so a button's `.empty` state class is untouched. */
+column.empty {
+  border-spacing: var(--empty-gap, var(--_space-2));
+  padding: var(--empty-padding, var(--_space-4) var(--_space-2));
   color: var(--_text-muted);
-  margin: 6px 8px;
+}
+
+column.empty > image {
+  -gtk-icon-size: var(--empty-icon-size, 40px);
+}
+
+/* `w.chip`: a pill of text and an icon, tinted by its tone and variant. */
+.chip {
+  padding: var(--chip-padding, var(--_space-1) var(--_space-3));
+  border-radius: var(--chip-radius, 999px);
+  border-spacing: var(--chip-gap, var(--_space-1));
+  background: var(--chip-bg, var(--_surface-raised));
+  color: var(--chip-fg, var(--text));
+  font-size: var(--font-sm, 0.85em);
 }
 
 /* Dropdowns */
@@ -2000,7 +2024,8 @@ spinner {
 }
 
 separator {
-  background: alpha(var(--text), 0.15);
+  background: var(--separator-color, alpha(var(--text), 0.15));
+  margin: var(--separator-margin, 0);
 }
 
 *:focus-visible {

@@ -322,4 +322,51 @@ test('a grid row may hold a nested w.each: a week and its days', () => {
     assert_eq(cells(tree()), ['1', '1', '2', '3']);
 });
 
+test('chip: text and icon, a tone and variant as classes; clickable with on_click', async () => {
+    const tree = mount(w.chip('12', { icon: 'mail-unread-symbolic', tone: 'info' }));
+    assert_eq(
+        [texts(tree()), has(tree(), 'chip'), has(tree(), 'tone-info'), has(tree(), 'toned')],
+        [['12'], true, true, true],
+    );
+    let clicked = false;
+    const button = mount(w.chip('x', { on_click: () => (clicked = true) }));
+    click(button());
+    await settle();
+    assert_eq([clicked, has(button(), 'chip')], [true, true]);
+});
+
+test('empty: icon over title and note, a spinner while loading', async () => {
+    const loading = state(false);
+    const tree = mount(w.empty('bell-symbolic', 'No notifications', { note: 'Quiet', loading }));
+    assert_eq(texts(tree()), ['No notifications', 'Quiet']);
+    assert_eq(
+        [has(tree(), 'empty'), has(/** @type {Tree} */ (find(tree(), 'icon')), 'icon')],
+        [true, true],
+    );
+    loading.set(true);
+    await settle();
+    assert_eq(texts(tree()), ['No notifications', 'Quiet'], 'the spinner replaces the icon');
+    loading.set(false);
+    await settle();
+    assert_eq(tree().visible, true);
+});
+
+test('banner: a toned message on the status line; hides while the text does', async () => {
+    const tree = mount(w.banner('Cooling stopped', { tone: 'warning' }));
+    assert_eq(
+        [
+            texts(tree()),
+            has(tree(), 'banner'),
+            has(tree(), 'status_line'),
+            has(tree(), 'tone-warning'),
+        ],
+        [['Cooling stopped'], true, true, true],
+    );
+    const text = state('Fine');
+    const hideable = mount(w.banner(text, { tone: 'success' }));
+    text.set('');
+    await settle();
+    assert_eq(hideable().visible, false);
+});
+
 await run();

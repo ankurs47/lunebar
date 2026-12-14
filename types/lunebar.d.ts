@@ -3212,6 +3212,15 @@ declare const primitives: {
     }, readonly ["names", "icons", "label", "on_change"]>;
     actions: DefinedWidget<readonly [Check$3<unknown>], {}, []>;
     menu: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$3<unknown>], {}, []>;
+    banner: DefinedWidget<readonly [Check$4<string | number | null>], {}, []>;
+    chip: DefinedWidget<readonly [Check$4<string | number | null>], {
+        icon: Check$3<string | IconRef | null>;
+        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+    }, readonly ["on_click"]>;
+    empty: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<string | number | null>], {
+        note: Check$4<string | number | null>;
+        loading: Check$4<boolean>;
+    }, []>;
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;
@@ -3253,6 +3262,7 @@ declare const primitives: {
     list: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
         key: Check$3<unknown>;
         empty: Check$4<string | number | null>;
+        empty_icon: Check$3<string | IconRef | null>;
         status: Check$4<Status>;
     }, readonly [1, "key", "status"]>;
     /**

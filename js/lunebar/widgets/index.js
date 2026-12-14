@@ -21,7 +21,10 @@ import { image } from './image.js';
 import { label } from './label.js';
 import { meter } from './meter.js';
 import { overlay } from './overlay.js';
+import { banner } from './parts/banner.js';
+import { chip } from './parts/chip.js';
 import { choices } from './parts/choices.js';
+import { empty } from './parts/empty.js';
 import { fact } from './parts/fact.js';
 import { header } from './parts/header.js';
 import { item } from './parts/item.js';
@@ -77,6 +80,9 @@ const primitives = {
     cycle,
     actions,
     menu,
+    banner,
+    chip,
+    empty,
     header,
     section,
     fact,

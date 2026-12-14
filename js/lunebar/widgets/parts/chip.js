@@ -1,0 +1,19 @@
+// `w.chip` (widgets.md, "Parts"): a pill of text and an optional icon, tinted by its tone and
+// variant, clickable with `on_click`: a header's pill, a tag, a count.
+import { handler, text } from '../../checks.js';
+import { row } from '../box.js';
+import { button } from '../button.js';
+import { define_widget } from '../define.js';
+import { icon_check, icon as icon_widget } from '../icon.js';
+import { text_label } from './text.js';
+
+/** `w.chip(text, { icon, on_click })`. */
+export const chip = define_widget('chip', {
+    content: [text],
+    options: { icon: icon_check, on_click: handler },
+    fixed: ['on_click'],
+    render([text], { icon, on_click }) {
+        const content = row([icon !== undefined && icon_widget(icon), text_label(text, null)]);
+        return on_click === undefined ? content : button(content, { on_click });
+    },
+});

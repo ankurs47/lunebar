@@ -42,7 +42,7 @@ export function text_of(v) {
  * The label of a text argument with the class `cls`, hidden while the text is; none for no text.
  *
  * @param {unknown} v
- * @param {string | (string | import('../../signal.js').Signal | (() => unknown))[]} cls
+ * @param {string | null | (string | import('../../signal.js').Signal | (() => unknown))[]} cls
  * @param {Record<string, unknown>} [options] more of the label's options
  */
 export function text_label(v, cls, options = {}) {
