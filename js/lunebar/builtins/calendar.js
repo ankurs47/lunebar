@@ -148,8 +148,9 @@ function month_bar(shown, current) {
 function month_grid(shown, cells, week_numbers) {
     /** @param {Record<keyof Cell, import('../signal.js').Signal>} c */
     const cell = (c) =>
-        w.label(c.text, {
-            class: [c.kind, { today: c.today, other: c.other, weekend: c.weekend }],
+        w.button(c.text, {
+            class: [c.kind, { selected: c.today, today: c.today }],
+            emphasis: () => emphasis_of(c),
         });
     /** @param {string} dir */
     const on_scroll = (dir) => {
@@ -160,6 +161,18 @@ function month_grid(shown, cells, week_numbers) {
         columns: week_numbers ? 8 : 7,
         on_scroll,
     });
+}
+
+/**
+ * A cell's loudness: other months' days and the week numbers faint, weekends and the weekday
+ * heading dim. Its kind stays a class for the grid's own layout only.
+ *
+ * @param {Record<keyof Cell, import('../signal.js').Signal>} c
+ */
+function emphasis_of(c) {
+    const kind = c.kind.get();
+    if (kind === 'week' || c.other.get()) return 'faint';
+    return c.weekend.get() || kind === 'weekday' ? 'dim' : null;
 }
 
 /**

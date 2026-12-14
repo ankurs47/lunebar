@@ -36,7 +36,7 @@ export const workspaces = w.define('workspaces', {
         const windows = windows_by_workspace(compositor, known);
         const slot = (/** @type {Workspace} */ ws) => workspace_button(ws, format, apps, windows);
         const on_scroll = (/** @type {string} */ dir) => step(own.peek(), dir);
-        return w.row([w.each(shown, slot)], scroll ? { on_scroll } : {});
+        return w.strip(shown, slot, scroll ? { on_scroll } : {});
     },
 });
 
@@ -76,7 +76,7 @@ function workspace_button(ws, format, apps, windows) {
     const icon = (/** @type {Window} */ win) => app_icon(() => win.app_id.get());
     return w.button([w.label(text), ...(apps ? [w.each(mine, icon)] : [])], {
         class: {
-            active: ws.active,
+            selected: ws.active,
             focused: ws.focused,
             urgent: ws.urgent,
             empty: () => windows.get() !== null && mine.get().length === 0,

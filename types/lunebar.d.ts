@@ -3212,6 +3212,49 @@ declare const primitives: {
     }, readonly ["names", "icons", "label", "on_change"]>;
     actions: DefinedWidget<readonly [Check$3<unknown>], {}, []>;
     menu: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$3<unknown>], {}, []>;
+    banner: DefinedWidget<readonly [Check$4<string | number | null>], {}, []>;
+    chip: DefinedWidget<readonly [Check$4<string | number | null>], {
+        icon: Check$3<string | IconRef | null>;
+        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+    }, readonly ["on_click"]>;
+    empty: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<string | number | null>], {
+        note: Check$4<string | number | null>;
+        loading: Check$4<boolean>;
+    }, []>;
+    gauge: DefinedWidget<readonly [Check$4<number | null | undefined>], {
+        caption: Check$4<string | number | null>;
+        low: Check$4<string | number | null>;
+        high: Check$4<string | number | null>;
+        min: Check$4<number>;
+        max: Check$4<number>;
+        marks: Check$3<unknown>;
+        format: Check$3<unknown>;
+    }, []>;
+    ranked: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<number | null | undefined>], {
+        max: Check$4<number>;
+        format: Check$3<unknown>;
+    }, []>;
+    facts: DefinedWidget<readonly [Check$3<unknown>], {
+        key: Check$3<unknown>;
+    }, readonly ["key"]>;
+    table: DefinedWidget<readonly [Check$3<unknown>], {
+        columns: Check$4<number>;
+        keys: Check$4<boolean>;
+        key: Check$3<unknown>;
+    }, readonly ["key"]>;
+    message: DefinedWidget<[], {
+        icon: Check$3<string | IconRef | null>;
+        title: Check$4<string | number | null>;
+        body: Check$4<string | number | null>;
+        time: Check$4<string | number | null>;
+        source: Check$4<string | number | null>;
+        actions: Check$3<unknown>;
+        key: Check$3<unknown>;
+        dismiss: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        dismissable: Check$4<boolean>;
+        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        sensitive: Check$4<boolean>;
+    }, readonly ["key", "dismiss", "on_click"]>;
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;
@@ -3219,25 +3262,31 @@ declare const primitives: {
         trailing: Check$4<unknown>;
     }, readonly ["trailing"]>;
     section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {}, readonly [1]>;
-    fact: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {}, []>;
     stat: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {
-        subtitle: Check$4<string | number | null>;
+        detail: Check$4<string | number | null>;
+        note: Check$4<string | number | null>;
         progress: Check$4<number>;
         max: Check$4<number>;
         marks: Check$3<unknown>;
         chart: Check$4<(number | null | undefined)[]>;
         chart_kind: Check$4<"area" | "bars" | "line">;
+        compact: Check$4<boolean>;
     }, []>;
     item: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;
+        mark: Check$4<unknown>;
+        checked: Check$4<boolean>;
         title: Check$4<string | number | null>;
         subtitle: Check$4<string | number | null>;
         trailing: Check$4<unknown>;
+        selected: Check$4<boolean>;
         busy: Check$4<boolean>;
         error: Check$4<unknown>;
+        expanded: Check$4<boolean>;
+        body: Check$4<unknown>;
         on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         sensitive: Check$4<boolean>;
-    }, readonly ["trailing", "on_click"]>;
+    }, readonly ["trailing", "body", "on_click"]>;
     level: DefinedWidget<readonly [Check$4<unknown>], {
         icon: Check$3<string | IconRef | null>;
         name: Check$4<string | number | null>;
@@ -3253,8 +3302,13 @@ declare const primitives: {
     list: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
         key: Check$3<unknown>;
         empty: Check$4<string | number | null>;
+        empty_icon: Check$3<string | IconRef | null>;
         status: Check$4<Status>;
     }, readonly [1, "key", "status"]>;
+    strip: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
+        key: Check$3<unknown>;
+    }, readonly [1, "key"]>;
+    module: DefinedWidget<readonly [Check$4<unknown>], {}, readonly [0]>;
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *

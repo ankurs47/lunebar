@@ -6,17 +6,18 @@ import { as_signal } from '../../signal.js';
 import { column } from '../box.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
-import { label } from '../label.js';
+import { icon_check } from '../icon.js';
 import { check_status, phase_of } from '../status.js';
 import { status_line } from '../status_line.js';
-import { text_of } from './text.js';
+import { empty as empty_widget } from './empty.js';
+import { current, text_of } from './text.js';
 
-/** `w.list(items, row, { key, empty, status })`. */
+/** `w.list(items, row, { key, empty, empty_icon, status })`. */
 export const list = define_widget('list', {
     content: [list_check, callback],
-    options: { key: key_check, empty: text, status: check_status },
+    options: { key: key_check, empty: text, empty_icon: icon_check, status: check_status },
     fixed: [1, 'key', 'status'],
-    render([items, row], { key, empty, status }) {
+    render([items, row], { key, empty, empty_icon, status }) {
         const rows = as_signal(items);
         const phase = status === undefined ? null : phase_of(status);
         // A value: not pending, nor failed without one.
@@ -29,7 +30,9 @@ export const list = define_widget('list', {
         return column([
             status !== undefined && status_line(status),
             empty !== undefined &&
-                label(placeholder.text, { class: 'empty', xalign: 0, visible: shown }),
+                empty_widget(empty_icon, () => (shown() ? current(placeholder.text) : null), {
+                    visible: shown,
+                }),
             each(items, row, { key }),
         ]);
     },

@@ -6,7 +6,7 @@ const content = () =>
     w.column([
         w.header('Dropdown', { subtitle: 'Screenshot test', icon: icon.wifi(70), pill: 'on' }),
         w.section('Section', [
-            w.fact('Fact', 'value'),
+            w.facts([['Fact', 'value']]),
             w.item({ icon: icon.wifi(40), title: 'Item', subtitle: 'subtitle' }),
             w.level(state(40), { icon: icon.volume(40), name: 'Level' }),
         ]),

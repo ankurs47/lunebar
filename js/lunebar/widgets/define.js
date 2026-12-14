@@ -1,9 +1,10 @@
 // `w.define` (widgets.md, "Defining widgets"): a widget made of other widgets, with its content and
 // options checked at the call as a primitive's are and the common props applied to what it renders.
-// The parts (`w.header`, `w.fact`, ...) are written with it, and users share widgets with it.
+// The parts (`w.header`, `w.facts`, ...) are written with it, and users share widgets with it.
 
 import { argument_error, check_options, mismatch } from '../arguments.js';
 import { callback, describe, list_of, name, record_of } from '../checks.js';
+import { Signal } from '../signal.js';
 import { bind } from './bind.js';
 import { Blueprint } from './blueprint.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -124,7 +125,7 @@ const SPEC = {
  * @template {readonly Check[]} [const C=[]]
  * @template {Record<string, Check>} [O=Record<string, Check>]
  * @template {Fixed} [const F=[]]
- * @param {string} type `'fact'`, as in `w.fact`: its class and default `name`
+ * @param {string} type `'facts'`, as in `w.facts`: its class and default `name`
  * @param {OwnSpec<C, O, F>} spec
  * @param {Internal} [internal]
  * @returns {DefinedWidget<C, O, F>}
@@ -305,7 +306,13 @@ function rooted(type, root, bp, own) {
         delete props.tooltip;
         delete props.tooltip_markup;
     }
-    Object.assign(props, given, {
+    // A root's own `visible` (a component hides while its content does, an empty chip) and the
+    // caller's combine: visible only while both hold, never replaced.
+    const merged_given =
+        props.visible !== undefined && given.visible !== undefined
+            ? { ...given, visible: both_visible(props.visible, given.visible) }
+            : given;
+    Object.assign(props, merged_given, {
         name: given.name ?? type,
         class: [type, ...class_parts(base.props.class), ...class_parts(given.class)],
     });
@@ -314,6 +321,24 @@ function rooted(type, root, bp, own) {
     if (content) contents.set(merged, content);
     if (shared_of.has(base)) shared_of.set(merged, shared_of.get(base));
     return merged;
+}
+
+/**
+ * Two `visible` values read now, as the prop layer reads each: a signal's value, a function's
+ * result, else the value itself. True only while both hold.
+ *
+ * @param {unknown} a
+ * @param {unknown} b
+ */
+function both_visible(a, b) {
+    return () => read_visible(a) && read_visible(b);
+}
+
+/** @param {unknown} v */
+function read_visible(v) {
+    if (v instanceof Signal) return v.get() === true;
+    if (typeof v === 'function') return v() === true;
+    return v === true;
 }
 
 /**

@@ -33,7 +33,7 @@ export const choices = define_widget('choices', {
                 label(String(of(names, option) ?? option)),
             ]);
             return button(content, {
-                class: ['choice', option, { active: () => value.get() === option }],
+                class: ['choice', option, { selected: () => value.get() === option }],
                 on_click: () => value.set(option),
             });
         };

@@ -1,10 +1,11 @@
-// `w.header` (widgets.md, "Parts"): a dropdown's top line, an icon, the title over a subtitle, a
-// pill and anything trailing.
+// `w.header` (widgets.md, "Parts"): a dropdown's top line, an icon in a tinted box, the title
+// over a subtitle, a pill (a chip) and anything trailing (a chip, button or switch).
 import { text } from '../../checks.js';
 import { column, row } from '../box.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
 import { is_dynamic } from '../props.js';
+import { chip } from './chip.js';
 import { child, text_label } from './text.js';
 
 /** `w.header(title, { subtitle, icon, pill, trailing })`. */
@@ -18,12 +19,12 @@ export const header = define_widget('header', {
             hexpand: true,
             valign: 'center',
         });
-        // A pill of a signal is also its value as a class: `.pill.Connected`.
-        const pill_class = is_dynamic(pill) ? ['pill', pill] : 'pill';
+        // A pill of a signal is a chip, its value as a class: `.chip.Connected`.
+        const pill_class = is_dynamic(pill) ? [pill] : undefined;
         return row([
-            icon !== undefined && icon_widget(icon),
+            icon !== undefined && icon_widget(icon, { class: 'icon', valign: 'center' }),
             titles,
-            text_label(pill, pill_class, { valign: 'center' }),
+            pill != null && chip(pill, { class: pill_class, variant: 'tinted' }),
             trailing,
         ]);
     },

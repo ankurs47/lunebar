@@ -152,7 +152,7 @@ test('bar.dropdowns.power_profiles is the picker, for a panel', async () => {
     const picker = opened(() => dropdowns.power_profiles());
     assert_eq(texts(picker.tree()), ['Power saver', 'Balanced', 'Performance']);
     assert_eq(
-        with_class(picker.tree(), 'choice').map((s) => has(s, 'active')),
+        with_class(picker.tree(), 'choice').map((s) => has(s, 'selected')),
         [true, false, false],
     );
     power({ profile: null, profiles: [] });
@@ -255,13 +255,13 @@ test('the power profile: a source stands in for the daemon; freeing frees it', a
     await assert_frees(() => w.power_profile());
 });
 
-test('stay awake: .active while on; nothing without caps.stay_awake; freeing frees it', async () => {
+test('stay awake: selected while on; nothing without caps.stay_awake; freeing frees it', async () => {
     const source = { stay_awake: state(false) };
     const widget = on_bar(w.stay_awake({ name: 's', source }));
-    assert_eq([has(widget(), 'stay_awake'), has(widget(), 'active')], [true, false]);
+    assert_eq([has(widget(), 'stay_awake'), has(widget(), 'selected')], [true, false]);
     source.stay_awake.set(true);
     await settle();
-    assert_eq(has(widget(), 'active'), true);
+    assert_eq(has(widget(), 'selected'), true);
     assert_eq(on_bar(w.stay_awake({ name: 't' }))(), undefined, 'caps are all off in --test');
     await assert_frees(() => w.stay_awake({ source }));
     await assert_frees(() => w.stay_awake());

@@ -24,21 +24,14 @@ export function network_connection({ source } = {}) {
     return w.section(
         'Connection',
         [
-            w.fact(
-                'IP',
-                text((l) => l.addresses.get()),
-            ),
-            w.fact(
-                'Gateway',
-                text((l) => l.gateway.get()),
-            ),
-            w.fact(
-                'DNS',
-                text((l) => l.dns.get()),
-            ),
-            w.fact(
-                'MAC',
-                text((l) => l.hw_address.get()),
+            w.facts(
+                [
+                    ['IP', text((l) => l.addresses.get())],
+                    ['Gateway', text((l) => l.gateway.get())],
+                    ['DNS', text((l) => l.dns.get())],
+                    ['MAC', text((l) => l.hw_address.get())],
+                ],
+                { key: (/** @type {unknown[]} */ [caption]) => caption },
             ),
             rates(n, link),
         ],

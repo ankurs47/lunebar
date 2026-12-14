@@ -19,7 +19,7 @@ import { progress as progress_widget } from './progress.js';
 /** @typedef {(v: number) => string} Format */
 
 /** @type {import('./props.js').Check} */
-const format_check = (v) => {
+export const format_check = (v) => {
     if (typeof v === 'function' || v === false) return null;
     const named = one_of('percent', 'bytes', 'duration', 'celsius')(v);
     return named && `${named}, a function or false`;
@@ -152,7 +152,7 @@ function marks({ levels, below = false }, max) {
  * @param {Derive} percent
  * @param {string | Format} format
  */
-function formatted(v, percent, format) {
+export function formatted(v, percent, format) {
     if (typeof format === 'function') return v.map(format);
     if (format === 'percent') return percent.map(formats.percent);
     // Checked: one of the named formats.

@@ -118,13 +118,13 @@ test('a meter formats bytes, and adds a label, a level bar and a graph', () => {
     assert_eq(types(tree()).includes('GtkLevelBar'), true);
 });
 
-test('a toggle shows its state as an icon and .active', async () => {
+test('a toggle shows its state as an icon and the selected state', async () => {
     const on = state(false);
     const tree = mount(w.toggle(on, { icons: ['off-symbolic', 'on-symbolic'], label: 'VPN' }));
-    assert_eq([texts(tree()), has(tree(), 'active')], [['VPN'], false]);
+    assert_eq([texts(tree()), has(tree(), 'selected')], [['VPN'], false]);
     on.set(true);
     await settle();
-    assert_eq(has(tree(), 'active'), true);
+    assert_eq(has(tree(), 'selected'), true);
 });
 
 test('a cycle shows the name of its value, as a class too; hidden while null', async () => {

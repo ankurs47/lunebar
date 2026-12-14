@@ -21,14 +21,23 @@ import { image } from './image.js';
 import { label } from './label.js';
 import { meter } from './meter.js';
 import { overlay } from './overlay.js';
+import { banner } from './parts/banner.js';
+import { chip } from './parts/chip.js';
 import { choices } from './parts/choices.js';
-import { fact } from './parts/fact.js';
+import { empty } from './parts/empty.js';
+import { facts } from './parts/facts.js';
+import { gauge } from './parts/gauge.js';
 import { header } from './parts/header.js';
 import { item } from './parts/item.js';
 import { level } from './parts/level.js';
 import { list } from './parts/list.js';
+import { message } from './parts/message.js';
+import { module_widget } from './parts/module.js';
+import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
+import { strip } from './parts/strip.js';
+import { table } from './parts/table.js';
 import { progress } from './progress.js';
 import { revealer } from './revealer.js';
 import { scroll } from './scroll.js';
@@ -77,14 +86,23 @@ const primitives = {
     cycle,
     actions,
     menu,
+    banner,
+    chip,
+    empty,
+    gauge,
+    ranked,
+    facts,
+    table,
+    message,
     header,
     section,
-    fact,
     stat,
     item,
     level,
     choices,
     list,
+    strip,
+    module: module_widget,
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *

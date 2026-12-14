@@ -13,6 +13,9 @@ export const button = define({
     props: { ...COMMON_PROPS },
     build(bp, mount) {
         const widget = new Widget('button');
+        // The stable component class, alongside GTK's `button` node name: a rule targeting
+        // `.button` survives however a button is made.
+        widget.add_class('button');
         if (bp.children.length === 1) widget.set('child', build(bp.children[0], mount));
         else if (bp.children.length > 1) widget.set('child', box_of(bp.children, mount));
         apply_common(widget, bp, mount);

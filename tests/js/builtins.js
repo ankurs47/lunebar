@@ -138,8 +138,8 @@ test('workspaces: this output’s, labelled by name else index, state as classes
     const [one, two] = buttons(widget);
     assert_eq(buttons(widget).length, 2);
     assert_eq(texts(widget), ['1', 'web']);
-    assert_eq([has(one, 'active'), has(one, 'focused'), has(one, 'urgent')], [true, true, false]);
-    assert_eq([has(two, 'active'), has(two, 'urgent')], [false, true]);
+    assert_eq([has(one, 'selected'), has(one, 'focused'), has(one, 'urgent')], [true, true, false]);
+    assert_eq([has(two, 'selected'), has(two, 'urgent')], [false, true]);
 });
 
 test('workspaces follow snapshots; one with no output shows on every bar', async () => {
@@ -147,7 +147,7 @@ test('workspaces follow snapshots; one with no output shows on every bar', async
     send([ws('2', 'DP-1', { name: 'mail', active: true }), ws('4', null), ws('3', 'HDMI-A-1')]);
     await settle();
     assert_eq(texts(widget()), ['mail', '4']);
-    assert_eq(has(buttons(widget())[0], 'active'), true);
+    assert_eq(has(buttons(widget())[0], 'selected'), true);
 });
 
 test('output: all, and format given the live workspace', async () => {
@@ -166,14 +166,17 @@ test('output: all, and format given the live workspace', async () => {
     assert_eq(texts(widget()), ['1:y', '3:x']);
 });
 
-test('switching workspace moves .active and .focused', async () => {
+test('switching workspace moves .selected and .focused', async () => {
     send([ws('1', 'DP-1', { active: true, focused: true }), ws('2', 'DP-1')]);
     await settle();
     const widget = build(w.workspaces());
     send([ws('1', 'DP-1'), ws('2', 'DP-1', { active: true, focused: true })]);
     await settle();
     const [one, two] = buttons(widget());
-    assert_eq([has(one, 'active'), has(two, 'active'), has(two, 'focused')], [false, true, true]);
+    assert_eq(
+        [has(one, 'selected'), has(two, 'selected'), has(two, 'focused')],
+        [false, true, true],
+    );
 });
 
 test('freeing workspaces frees what each button made', async () => {
@@ -216,7 +219,7 @@ test('source: any object with a workspaces signal of live items', () => {
     const source = { workspaces: state([item('7', true), item('8', false)]) };
     const widget = build(w.workspaces({ source }))();
     assert_eq(texts(widget), ['7', '8']);
-    assert_eq(has(buttons(widget)[0], 'active'), true);
+    assert_eq(has(buttons(widget)[0], 'selected'), true);
 });
 
 await run();

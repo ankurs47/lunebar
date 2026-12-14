@@ -324,8 +324,15 @@ window.bar .charging {
 
 .status_line {
   color: var(--_text-muted);
-  font-size: 0.9em;
-  margin: 2px 8px;
+  font-size: var(--status-font-size, 0.9em);
+  padding: var(--status-padding, 2px 8px);
+}
+
+/* A toned banner: the hue in the text, a wash behind it. */
+.status_line.toned {
+  color: var(--tone);
+  background: var(--status-bg, alpha(var(--tone), 0.12));
+  border-radius: var(--status-radius, var(--radius-sm, 4px));
 }
 
 .status_line.failed,
@@ -333,43 +340,37 @@ window.bar .charging {
   color: var(--warning);
 }
 
-/* Workspaces, app icons and tray icons: pills side by side. */
-window.bar .workspaces,
-window.bar .taskbar,
-window.bar box.tray {
-  border-spacing: 0;
+/* `w.strip`: the bar's row of selectable buttons (workspaces, the taskbar, the tray): the one
+   `selected` state filled, `urgent` from the state vocabulary, a non-active focused one tinted. */
+window.bar .strip {
+  border-spacing: var(--strip-gap, var(--_space-1));
 }
 
-/* Under window.bar, to outrank the bar's button reset above. */
-window.bar .workspaces button {
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
+window.bar .strip button {
+  padding: var(--strip-padding, 0 var(--_space-2));
+  border-radius: var(--strip-radius, var(--radius-sm, 4px));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
-window.bar .workspaces button.active,
-window.bar .workspaces button.focused {
-  background: var(--accent);
+window.bar .strip button:hover,
+window.bar .strip button.open {
+  background: var(--strip-hover-bg, var(--_surface-raised));
+}
+
+window.bar .strip button.focused {
+  background: var(--strip-focused-bg, alpha(var(--accent), 0.2));
+}
+
+window.bar .strip button.selected {
+  background: var(--strip-selected-bg, var(--accent));
   color: var(--on-accent);
 }
 
-/* A workspace's label and app icons, the focused window's icon and title, the urgent alert and
-   icons. */
-window.bar .workspaces button > box,
+/* A button's icon and label, the focused window's icon and title, the urgent alert and icons. */
+window.bar .strip button > box,
 window.bar .focused_window,
 window.bar .urgent > box {
-  border-spacing: 6px;
-}
-
-/* The app icons only (`>`): a dropdown's popover sits under its anchor button, and the app menu's
-   buttons must not take these. */
-window.bar .taskbar > button {
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  transition: background-color 150ms;
-}
-
-window.bar .taskbar > button.focused {
-  background: alpha(var(--accent), 0.2);
+  border-spacing: var(--strip-gap, var(--_space-2));
 }
 
 /* w.notifications: the bell and its badge; the bell lit while unread, dim in DND, and a bounce
@@ -404,10 +405,7 @@ window.bar .notifications.new > image {
   }
 }
 
-window.bar .taskbar > button:hover,
-window.bar .taskbar > button.open {
-  background: var(--_surface-raised);
-}
+
 
 /* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
    windows (the focused one tinted, with an accent bar at its start) and a tile of actions. A
@@ -745,45 +743,25 @@ window.bar .calendar .month_bar button:hover,
   border-spacing: 2px;
 }
 
-.calendar .month_grid > label {
+/* The one-off grid: its cells are controls, so only their size and shape are the calendar's own;
+   the loudness comes from `emphasis`, today from the one `selected` state. */
+.calendar .month_grid > button {
   min-width: 2.3em;
   min-height: 2.1em;
   border-radius: var(--radius-sm);
-  transition: background-color 150ms;
-}
-
-.calendar .month_grid > .day:hover {
-  background: var(--_surface-raised);
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 .calendar .month_grid > .weekday {
   font-size: 0.85em;
-  color: var(--_text-dim);
-}
-
-.calendar .month_grid > .weekday.weekend {
-  color: var(--_text-muted);
 }
 
 .calendar .month_grid > .week {
   min-width: 1.8em;
   font-size: 0.75em;
-  color: var(--_text-faint);
 }
 
-.calendar .month_grid > .day.weekend {
-  color: var(--_text-dim);
-}
-
-.calendar .month_grid > .other,
-.calendar .month_grid > .other.weekend {
-  color: var(--_text-faint);
-}
-
-.calendar .month_grid > .today,
-.calendar .month_grid > .today:hover {
-  background: var(--accent);
-  color: var(--on-accent);
+.calendar .month_grid > .day.selected {
   font-weight: 700;
 }
 
@@ -1378,12 +1356,12 @@ window.bar .network.limited image {
   margin: 0 2px;
 }
 
-/* A fact's name in the caption's style, in a column wide enough for "Gateway". */
-.network_section .fact {
-  border-spacing: 10px;
+/* A fact's key in the caption's style, in a column wide enough for "Gateway". */
+.network_section .facts {
+  border-spacing: 10px 4px;
 }
 
-.network_section .fact .caption {
+.network_section .facts .key {
   min-width: 6.5em;
   color: var(--_text-muted);
 }
@@ -1476,16 +1454,19 @@ window.bar .network.limited image {
   margin: 6px 8px;
 }
 
-/* The password entry a new secured network unfolds under its row. */
-.wifi_networks entry.password {
-  background: alpha(var(--text), 0.06);
-  border: 1px solid alpha(var(--text), 0.12);
-  border-radius: var(--radius-sm);
+/* `w.entry`: a text input, quiet until focused. */
+entry {
+  background: var(--entry-bg, alpha(var(--text), 0.06));
+  border: var(--entry-border, 1px solid alpha(var(--text), 0.12));
+  border-radius: var(--entry-radius, var(--radius-sm, 4px));
   box-shadow: none;
-  color: var(--text);
-  margin: 0 8px 4px;
-  min-height: 28px;
-  padding: 0 8px;
+  color: var(--entry-fg, var(--text));
+  min-height: var(--entry-height, 28px);
+  padding: var(--entry-padding, 0 var(--_space-2));
+}
+
+entry:focus-within {
+  border-color: var(--entry-focus-border, var(--_focus-ring));
 }
 
 /* Beside a saved network's row: forgets it. */
@@ -1495,10 +1476,6 @@ window.bar .network.limited image {
 
 .wifi_networks button.forget:hover {
   color: var(--danger);
-}
-
-.wifi_networks entry.password:focus-within {
-  border-color: var(--tone);
 }
 
 .network_section .error {
@@ -1524,7 +1501,7 @@ window.bar .network.limited image {
    levels. Buttons are under window.bar to outrank the bar's button reset. */
 
 .header {
-  border-spacing: 10px;
+  border-spacing: var(--header-gap, var(--_space-4));
   margin: 0 4px;
 }
 
@@ -1535,7 +1512,7 @@ window.bar .network.limited image {
 
 .header .subtitle,
 .item .subtitle,
-.stat .subtitle {
+.stat .detail {
   color: var(--_text-muted);
   font-size: smaller;
 }
@@ -1549,22 +1526,24 @@ window.bar .network.limited image {
   border-spacing: 0;
 }
 
-.header > image {
-  -gtk-icon-size: 22px;
-}
-.header .pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: alpha(var(--tone, var(--accent)), 0.16);
+/* The header's icon, in a box tinted by the header's tone. */
+.header > image.icon {
+  -gtk-icon-size: var(--header-icon-size, 22px);
+  background: var(--header-icon-bg, alpha(var(--tone, var(--accent)), 0.16));
   color: var(--tone, var(--accent));
-  font-size: smaller;
+  border-radius: var(--header-icon-radius, var(--radius-sm, 4px));
+  padding: var(--header-icon-padding, var(--_space-1));
 }
 
+/* `w.section`: a surface of its own, from the panel variables, so a theme's panel style reaches
+   every section. */
 .section {
-  border-spacing: 4px;
-  padding: 10px 8px 8px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
+  border-spacing: var(--panel-gap, var(--_space-2));
+  padding: var(--panel-padding, var(--_space-4) var(--_space-2) var(--_space-3));
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+  box-shadow: var(--panel-shadow, none);
 }
 
 .section > .caption {
@@ -1576,13 +1555,43 @@ window.bar .network.limited image {
   margin: 0 2px;
 }
 
-.fact,
-.stat > box {
-  border-spacing: 10px;
+.stat {
+  border-spacing: var(--stat-gap, var(--_space-2));
 }
 
-.fact .caption,
-.stat .caption {
+.stat > .line {
+  border-spacing: var(--stat-gap, var(--_space-4));
+}
+
+.stat .caption,
+.stat .detail {
+  color: var(--_text-muted);
+}
+
+.stat .note {
+  color: var(--_text-faint);
+  font-size: var(--font-sm, 0.85em);
+}
+
+/* The tile form: the figure over its caption, in a row of tiles. */
+.stat.compact {
+  padding: var(--panel-padding, var(--_space-2) var(--_space-3));
+}
+
+.stat.compact .figure {
+  font-size: var(--font-display, 1.4em);
+  font-weight: var(--weight-display, 800);
+}
+
+/* `w.table` and its two-column case `w.facts`: aligned columns; the first value is the columns'
+   gap, the second the rows'. */
+.table,
+.facts {
+  border-spacing: var(--table-col-gap, var(--_space-3)) var(--table-row-gap, var(--_space-1));
+}
+
+.table .key,
+.facts .key {
   color: var(--_text-muted);
 }
 
@@ -1590,23 +1599,50 @@ window.bar .network.limited image {
   border-spacing: 4px;
 }
 
+/* `w.item`: a list's row. The row variables let a theme size and tint every row at once; the
+   button's chrome is the control primitive's (reset once, above), so only the row's own shape and
+   states are here. */
 .item > button > box {
-  border-spacing: 10px;
+  border-spacing: var(--row-gap, var(--_space-4));
 }
 
 window.bar .item > button,
 .item > button {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  transition: background-color 150ms;
+  border-radius: var(--row-radius, var(--radius-sm, 4px));
+  padding: var(--row-padding, 6px 8px);
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 window.bar .item > button:hover,
 .item > button:hover {
-  background: alpha(var(--text), 0.08);
+  background: var(--row-hover-bg, alpha(var(--text), 0.08));
+}
+
+.item .lead,
+.item .mark {
+  -gtk-icon-size: var(--row-icon-size, 18px);
+}
+
+/* The one current-item state, on the row rather than the item's whole column. */
+.item.selected,
+window.bar .item.selected {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.item.selected > button,
+window.bar .item.selected > button {
+  background: var(--row-selected-bg, var(--_selected-bg));
+}
+
+.item .mark {
+  color: var(--tone, var(--accent));
+}
+
+.item > .body {
+  margin: var(--row-body-margin, 0);
 }
 
 .item.busy .title {
@@ -1619,8 +1655,10 @@ window.bar .item > button:hover,
   margin: 0 8px 4px;
 }
 
+/* `w.level`: a mute button (a control, tinted by the row's tone) over the name and slider, and
+   the percent; the slider reads the track variables. */
 .level {
-  border-spacing: 10px;
+  border-spacing: var(--level-gap, var(--_space-4));
 }
 
 .level .percent {
@@ -1635,14 +1673,19 @@ window.bar .item > button:hover,
 
 window.bar .level button.mute,
 .level button.mute {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
+  min-width: var(--level-mute-size, 34px);
+  min-height: var(--level-mute-size, 34px);
+  padding: var(--control-padding, 0);
   border: none;
   box-shadow: none;
-  border-radius: var(--radius);
-  background: alpha(var(--tone, var(--accent)), 0.16);
+  border-radius: var(--control-radius, var(--radius));
+  background: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
   color: var(--tone, var(--accent));
+}
+
+window.bar .level button.mute:hover,
+.level button.mute:hover {
+  background: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
 }
 
 window.bar .level.muted button.mute,
@@ -1652,37 +1695,156 @@ window.bar .level.muted button.mute,
 }
 
 .choices {
-  border-spacing: 4px;
+  border-spacing: var(--choice-gap, var(--_space-2));
 }
 
 window.bar .choices button.choice,
 .choices button.choice {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  border-radius: var(--choice-radius, var(--radius-sm, 4px));
+  padding: var(--choice-padding, var(--_space-2) var(--_space-3));
   color: var(--_text-dim);
 }
 
 .choices button.choice > box {
-  border-spacing: 6px;
+  border-spacing: var(--choice-gap, var(--_space-2));
 }
 
-window.bar .choices button.choice:hover,
-.choices button.choice:hover {
-  background: alpha(var(--text), 0.08);
+/* The one current-item state: the selected choice paints as `.selected` does. */
+window.bar .choices button.choice.selected,
+.choices button.choice.selected {
+  background: var(--_selected-bg);
+  color: var(--_selected-fg);
 }
 
-window.bar .choices button.choice.active,
-.choices button.choice.active {
-  background: alpha(var(--tone, var(--success)), 0.16);
-  color: var(--tone, var(--success));
-}
-
-.list > .empty {
+/* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
+   the colour; scoped to a column so a button's `.empty` state class is untouched. */
+.column.empty {
+  border-spacing: var(--empty-gap, var(--_space-2));
+  padding: var(--empty-padding, var(--_space-4) var(--_space-2));
   color: var(--_text-muted);
-  margin: 6px 8px;
+}
+
+.column.empty > image {
+  -gtk-icon-size: var(--empty-icon-size, 40px);
+}
+
+/* `w.chip`: a pill of text and an icon, tinted by its tone and variant. */
+.chip {
+  padding: var(--chip-padding, var(--_space-1) var(--_space-3));
+  border-radius: var(--chip-radius, 999px);
+  border-spacing: var(--chip-gap, var(--_space-1));
+  background: var(--chip-bg, var(--_surface-raised));
+  color: var(--chip-fg, var(--text));
+  font-size: var(--font-sm, 0.85em);
+}
+
+/* Toned, its text and icon take the hue; the background comes from its variant, or a wash. */
+.chip.toned {
+  color: var(--tone);
+}
+
+/* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */
+.gauge {
+  border-spacing: var(--gauge-gap, var(--_space-1));
+}
+
+.gauge > .caption {
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
+.gauge .low,
+.gauge .high,
+.gauge .value {
+  min-width: var(--gauge-label-width, 2.4em);
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
+/* `w.ranked`: a ranking's row, the name over the figure and the bar of its share. */
+.ranked {
+  border-spacing: var(--ranked-gap, var(--_space-2));
+}
+
+.ranked .figure {
+  min-width: var(--ranked-figure-width, 3.2em);
+  color: var(--_text-dim);
+  font-size: var(--font-sm, 0.85em);
+}
+
+/* `w.message`: a notification's card on the panel's surface; its tone (its urgency) draws the bar
+   at its start. */
+.message {
+  border-spacing: var(--message-gap, var(--_space-1));
+  padding: var(--message-padding, var(--_space-2));
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+  border-left: var(--message-accent, var(--border-width, 1px) solid transparent);
+  border-radius: var(--panel-radius, var(--radius-sm, 4px));
+  box-shadow: var(--panel-shadow, none);
+}
+
+.message.toned {
+  border-left-color: var(--tone);
+}
+
+.message .icon {
+  -gtk-icon-size: var(--message-icon-size, 24px);
+}
+
+.message button.open {
+  background: none;
+  box-shadow: none;
+  padding: 2px;
+}
+
+.message button.open > box {
+  border-spacing: var(--message-gap, var(--_space-2));
+}
+
+.message .title {
+  font-weight: 700;
+}
+
+.message .time,
+.message .source {
+  font-size: var(--font-sm, 0.85em);
+  color: var(--_text-muted);
+}
+
+.message button.dismiss {
+  background: none;
+  box-shadow: none;
+  color: var(--_text-muted);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--_space-1);
+}
+
+.message button.dismiss:hover {
+  color: var(--danger);
+}
+
+.message .actions {
+  border-spacing: var(--message-actions-gap, var(--_space-2));
+}
+
+.message .actions button.action {
+  background: var(--action-bg, alpha(var(--text), 0.1));
+  border: var(--action-border, 1px solid alpha(var(--text), 0.12));
+  border-radius: var(--radius-sm, 4px);
+  padding: var(--_space-1) var(--_space-3);
+}
+
+.message .actions button.action:hover {
+  background: alpha(var(--accent), 0.25);
+  border-color: alpha(var(--accent), 0.5);
+}
+
+.message .actions button.action:disabled {
+  background: none;
+  color: var(--_text-muted);
+  opacity: 0.6;
 }
 
 /* Dropdowns */
@@ -1787,10 +1949,8 @@ tooltip {
   background: var(--danger);
 }
 
-/* bar.dropdowns.notifications (.notification_centre): the header over a card per notification,
-   an app's caption over its group. A card's main part is a flat button, lit on hover where it has
-   a default action; critical ones carry a red bar at their start, low ones are muted. A card's
-   close button stays quiet until hovered. */
+/* bar.dropdowns.notifications (.notification_centre): the header over an app's caption per group,
+   and a `w.message` card per notification. */
 
 .notification_centre {
   min-width: 360px;
@@ -1808,86 +1968,25 @@ tooltip {
   margin: 4px 4px 0;
 }
 
-.notification {
-  background: alpha(var(--text), 0.05);
-  border-radius: var(--radius-sm);
-  border-left: 3px solid transparent;
-  padding: 2px;
+.notification_centre .message {
+  --message-accent: var(--message-critical-accent, 3px solid transparent);
 }
 
-.notification.critical {
-  border-left-color: var(--danger);
+.notification_centre .message.tone-danger {
+  --message-accent: 3px solid var(--tone);
 }
 
-.notification.low .summary,
-.notification.low .body {
-  color: var(--_text-muted);
+.notification_centre .message.has_default button.open:hover {
+  background: var(--message-open-hover-bg, alpha(var(--text), 0.06));
 }
 
-.notification button.open {
-  background: none;
-  box-shadow: none;
-  padding: 6px;
-}
-
-.notification button.open > box {
-  border-spacing: 10px;
-}
-
-.notification button.open.has_default:hover {
-  background: alpha(var(--text), 0.06);
-}
-
-.notification .app_icon {
-  -gtk-icon-size: 24px;
-  min-width: 24px;
-  min-height: 24px;
-}
-
-.notification .summary {
-  font-weight: bold;
-}
-
-.notification .time,
-.notification .source {
-  font-size: 0.85em;
-  color: var(--_text-muted);
-}
-
-.notification button.close {
-  background: none;
-  box-shadow: none;
-  color: var(--_text-muted);
-  margin: 4px;
-  min-width: 0;
-  min-height: 0;
-  padding: 2px;
-}
-
-.notification button.close:hover {
-  color: var(--danger);
-}
-
-.notification .actions {
-  border-spacing: 6px;
-  margin: 0 8px 8px 42px;
-}
-
-.notification .actions > button,
 .notification_centre button.clear {
   background: alpha(var(--text), 0.1);
   border: 1px solid alpha(var(--text), 0.12);
-  border-radius: var(--radius-sm);
-  padding: 4px 12px;
+  border-radius: var(--radius-sm, 4px);
+  padding: var(--_space-1) var(--_space-3);
 }
 
-.notification .actions > button:disabled {
-  background: none;
-  color: var(--_text-muted);
-  opacity: 0.6;
-}
-
-.notification .actions > button:not(:disabled):hover,
 .notification_centre button.clear:hover {
   background: alpha(var(--accent), 0.25);
   border-color: alpha(var(--accent), 0.5);
@@ -1943,31 +2042,31 @@ graph > .reference {
    any surface; on, the panel's colour (--tone, else the accent) with a knob in the colour drawn on
    it. GTK's on/off glyphs are hidden. */
 switch {
-  min-width: 40px;
-  min-height: 22px;
+  min-width: var(--switch-width, 40px);
+  min-height: var(--switch-height, 22px);
   padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--switch-radius, 999px);
   box-shadow: none;
   outline: none;
-  background: alpha(var(--_text-muted), 0.35);
-  transition: background-color 150ms;
+  background: var(--switch-track, alpha(var(--_text-muted), 0.35));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 switch:hover {
-  background: alpha(var(--_text-muted), 0.5);
+  background: var(--switch-track-hover, alpha(var(--_text-muted), 0.5));
 }
 
 switch:checked {
-  background: var(--tone, var(--accent));
+  background: var(--switch-track-on, var(--tone, var(--accent)));
 }
 
 switch:checked:hover {
-  background: alpha(var(--tone, var(--accent)), 0.85);
+  background: var(--switch-track-on-hover, alpha(var(--tone, var(--accent)), 0.85));
 }
 
 switch:disabled {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity, 0.45);
 }
 
 switch image {
@@ -1975,18 +2074,18 @@ switch image {
 }
 
 switch slider {
-  min-width: 16px;
-  min-height: 16px;
-  margin: 3px;
+  min-width: var(--switch-thumb-size, 16px);
+  min-height: var(--switch-thumb-size, 16px);
+  margin: var(--switch-thumb-margin, 3px);
   border: none;
-  border-radius: 999px;
-  box-shadow: 0 1px 2px alpha(black, 0.25);
-  background: var(--_text-dim);
-  transition: background-color 150ms;
+  border-radius: var(--switch-thumb-radius, 999px);
+  box-shadow: var(--switch-thumb-shadow, 0 1px 2px alpha(black, 0.25));
+  background: var(--switch-thumb, var(--_text-dim));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 switch:checked slider {
-  background: var(--on-accent);
+  background: var(--switch-thumb-on, var(--on-accent));
 }
 
 checkbutton check:checked,
@@ -2000,7 +2099,8 @@ spinner {
 }
 
 separator {
-  background: alpha(var(--text), 0.15);
+  background: var(--separator-color, alpha(var(--text), 0.15));
+  margin: var(--separator-margin, 0);
 }
 
 *:focus-visible {
@@ -2218,6 +2318,15 @@ window.bar .selected {
   color: var(--_selected-fg);
   border-color: var(--selected-border, currentColor);
   box-shadow: var(--selected-shadow, none);
+}
+
+/* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
+   component's own rules give it its surface. */
+.armed,
+window.bar .armed {
+  background: var(--armed-bg, none);
+  color: var(--armed-fg, var(--danger));
+  box-shadow: var(--armed-shadow, none);
 }
 
 .disabled,

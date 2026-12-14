@@ -37,6 +37,15 @@ const has = (t, c) => t.classes.includes(c);
  */
 const find = (t, c) => (has(t, c) ? t : t.children.map((n) => find(n, c)).find((n) => n));
 
+/**
+ * Every node with class `c`, depth first.
+ *
+ * @param {Tree} t
+ * @param {string} c
+ * @returns {Tree[]}
+ */
+const all = (t, c) => [...(has(t, c) ? [t] : []), ...t.children.flatMap((n) => all(n, c))];
+
 /** @param {Tree} t a button JS made */
 const click = (t) => host.emit(/** @type {number} */ (t.id), 'clicked', null);
 
@@ -147,7 +156,7 @@ test('a root that builds nothing takes no room; a source stands in for a service
     assert_eq([tree().visible, texts(tree())], [true, ['40%']]);
 });
 
-test('header: icon, title over subtitle, a pill with its value as a class, trailing', async () => {
+test('header: icon, title over subtitle, a pill chip with its value as a class, trailing', async () => {
     const pill = state('Connected');
     const tree = mount(
         w.header('Wi-Fi', {
@@ -158,31 +167,70 @@ test('header: icon, title over subtitle, a pill with its value as a class, trail
         }),
     );
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'Connected', 'x']);
-    const p = find(tree(), 'pill');
-    assert_eq([has(tree(), 'header'), p && has(p, 'Connected')], [true, true]);
+    const p = find(tree(), 'chip');
+    assert_eq(
+        [
+            has(tree(), 'header'),
+            p && has(p, 'Connected'),
+            has(/** @type {Tree} */ (find(tree(), 'icon')), 'icon'),
+        ],
+        [true, true, true],
+    );
     pill.set('');
     await settle();
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
 });
 
-test('fact hides with its value; section hides while every child is hidden', async () => {
+test('facts: a key and value per entry in aligned columns; a missing value hides the row', async () => {
     const value = state(/** @type {string | null} */ ('40 °C'));
-    const tree = mount(w.section('Sensors', [w.fact('CPU', value)]));
+    const tree = mount(w.section('Sensors', [w.facts([['CPU', value]])]));
     assert_eq(texts(tree()), ['Sensors', 'CPU', '40 °C']);
-    assert_eq([has(tree(), 'section'), find(tree(), 'fact') !== undefined], [true, true]);
+    assert_eq([has(tree(), 'section'), find(tree(), 'facts') !== undefined], [true, true]);
+    const key = () => /** @type {Tree} */ (find(tree(), 'key'));
+    assert_eq(key().text, 'CPU');
     value.set(null);
     await settle();
-    assert_eq(tree().visible, false);
-    value.set('41 °C');
-    await settle();
-    assert_eq(tree().visible, true);
+    assert_eq(
+        [texts(tree()), tree().visible],
+        [[], false],
+        'the row hides with its value, and the section with its only row',
+    );
 });
 
-test('stat: caption and value, subtitle, a level bar and a chart only when given', () => {
+test("facts: a function value is called and re-run, as a prop's would be", async () => {
+    const v = state('up');
+    const tree = mount(w.facts([['Link', () => v.get()]]));
+    assert_eq(texts(tree()), ['Link', 'up']);
+    v.set('down');
+    await settle();
+    assert_eq(texts(tree()), ['Link', 'down']);
+});
+
+test("table: rows of cells in aligned columns, its key column's text cells marked", async () => {
+    const rows = state([
+        ['Gateway', '192.168.1.1'],
+        ['DNS', '9.9.9.9'],
+    ]);
+    const tree = mount(w.table(rows, { keys: true, key: (/** @type {unknown[]} */ [k]) => k }));
+    assert_eq(cells(tree()), ['Gateway', '192.168.1.1', 'DNS', '9.9.9.9']);
+    assert_eq(has(/** @type {Tree} */ (find(tree(), 'key')), 'key'), true);
+    rows.set([['MAC', 'aa:bb']]);
+    await settle();
+    assert_eq(cells(tree()), ['MAC', 'aa:bb'], 'rows follow the list under their key');
+});
+
+test('table: a widget or icon cell is the widget, not its text', async () => {
+    const tree = mount(w.table([[w.icon('bell'), 'x']]));
+    const types = JSON.stringify(tree());
+    assert_eq(types.includes('GtkImage'), true, 'the icon cell is an image');
+    assert_eq(types.includes('GtkLabel'), true, 'the text cell is a label');
+});
+
+test('stat: caption and figure, a detail and note, a level bar and a chart only when given', () => {
     const plain = mount(w.stat('Memory', '3 GiB'));
     assert_eq([texts(plain()), has(plain(), 'stat')], [['Memory', '3 GiB'], true]);
     const full = mount(
-        w.stat('Memory', '3 GiB', { subtitle: 'of 8', progress: 40, chart: [1, 2] }),
+        w.stat('Memory', '3 GiB', { detail: 'of 8', note: 'now', progress: 40, chart: [1, 2] }),
     );
     const types = JSON.stringify(full());
     assert_eq(
@@ -243,7 +291,7 @@ test('level: the slider writes the value, the button toggles muted', async () =>
     assert_eq(texts(tree()).at(-1), '100%');
 });
 
-test('choices: a button per option, .active on the current; a click sets it', async () => {
+test('choices: a button per option, .selected on the current; a click sets it', async () => {
     const profile = state('balanced');
     const tree = mount(
         w.choices(profile, ['power-saver', 'balanced'], { names: { 'power-saver': 'Saver' } }),
@@ -251,12 +299,12 @@ test('choices: a button per option, .active on the current; a click sets it', as
     assert_eq(texts(tree()), ['Saver', 'balanced']);
     const [saver, balanced] = tree().children;
     assert_eq(
-        [has(saver, 'choice'), has(saver, 'power-saver'), has(balanced, 'active')],
+        [has(saver, 'choice'), has(saver, 'power-saver'), has(balanced, 'selected')],
         [true, true, true],
     );
     click(saver);
     await settle();
-    assert_eq([profile.peek(), has(tree().children[0], 'active')], ['power-saver', true]);
+    assert_eq([profile.peek(), has(tree().children[0], 'selected')], ['power-saver', true]);
 });
 
 test('list: the placeholder shows once the status has a value and there are no rows', async () => {
@@ -269,14 +317,18 @@ test('list: the placeholder shows once the status has a value and there are no r
     const tree = mount(
         w.list(items, (/** @type {string} */ s) => w.label(s), {
             empty: 'Nothing',
+            empty_icon: 'bell',
             status: loading,
         }),
     );
     await settle();
     assert_eq([has(tree(), 'list'), texts(tree())], [true, ['Nothing']]);
+    const empty = () => /** @type {Tree} */ (find(tree(), 'empty'));
+    assert_eq(empty().visible, true);
     items.set(['a', 'b']);
     await settle();
     assert_eq(texts(tree()), ['a', 'b']);
+    assert_eq(empty().visible, false, 'the whole placeholder hides once there are rows');
 });
 
 test('a grid row may return an array of cells, which follow the item under its key', async () => {
@@ -320,6 +372,201 @@ test('a grid row may hold a nested w.each: a week and its days', () => {
     ];
     const tree = mount(w.column([w.grid(w.each(weeks, row), { columns: 4 })]));
     assert_eq(cells(tree()), ['1', '1', '2', '3']);
+});
+
+test('chip: text and icon, a tone and variant as classes; clickable with on_click', async () => {
+    const tree = mount(w.chip('12', { icon: 'mail-unread-symbolic', tone: 'info' }));
+    assert_eq(
+        [texts(tree()), has(tree(), 'chip'), has(tree(), 'tone-info'), has(tree(), 'toned')],
+        [['12'], true, true, true],
+    );
+    let clicked = false;
+    const button = mount(w.chip('x', { on_click: () => (clicked = true) }));
+    click(button());
+    await settle();
+    assert_eq([clicked, has(button(), 'chip')], [true, true]);
+});
+
+test('chip: hidden entirely while its text is empty', async () => {
+    const tree = mount(w.chip(''));
+    assert_eq(tree().visible, false, 'an empty pill takes no room');
+    const text = state('x');
+    const live = mount(w.chip(text));
+    text.set('');
+    await settle();
+    assert_eq(live().visible, false);
+});
+
+test('module: a row on the module surface, the bar widget unit', async () => {
+    const tree = mount(w.module([w.icon('bell'), 'Alarm']));
+    assert_eq([texts(tree()), has(tree(), 'module')], [['Alarm'], true]);
+    const named = mount(w.module(['x'], { name: 'widget', tooltip: 't' }));
+    assert_eq([has(named(), 'module'), has(named(), 'widget')], [true, true]);
+});
+
+test("a component's hiding combines with a given visible, it isn't replaced", async () => {
+    const text = state('x');
+    const chip = mount(w.chip(text, { visible: true }));
+    const banner = mount(w.banner(text, { visible: true }));
+    text.set('');
+    await settle();
+    assert_eq(chip().visible, false, 'visible: true does not keep an empty chip');
+    assert_eq(banner().visible, false, 'nor an empty banner');
+    text.set('y');
+    await settle();
+    assert_eq([chip().visible, banner().visible], [true, true], 'both hold once there is text');
+});
+
+test('empty: icon over title and note, a spinner while loading', async () => {
+    const loading = state(false);
+    const tree = mount(w.empty('bell-symbolic', 'No notifications', { note: 'Quiet', loading }));
+    assert_eq(texts(tree()), ['No notifications', 'Quiet']);
+    assert_eq(
+        [has(tree(), 'empty'), has(/** @type {Tree} */ (find(tree(), 'icon')), 'icon')],
+        [true, true],
+    );
+    loading.set(true);
+    await settle();
+    assert_eq(texts(tree()), ['No notifications', 'Quiet'], 'the spinner replaces the icon');
+    loading.set(false);
+    await settle();
+    assert_eq(tree().visible, true);
+});
+
+test('banner: a toned message on the status line; hides while the text does', async () => {
+    const tree = mount(w.banner('Cooling stopped', { tone: 'warning' }));
+    assert_eq(
+        [
+            texts(tree()),
+            has(tree(), 'banner'),
+            has(tree(), 'status_line'),
+            has(tree(), 'tone-warning'),
+        ],
+        [['Cooling stopped'], true, true, true],
+    );
+    const text = state('Fine');
+    const hideable = mount(w.banner(text, { tone: 'success' }));
+    text.set('');
+    await settle();
+    assert_eq(hideable().visible, false);
+});
+
+test('gauge: a caption over the bar and its value, or a range bound on each side', async () => {
+    const level = state(/** @type {number | null} */ (62));
+    const tree = mount(w.gauge(level, { caption: 'Battery' }));
+    assert_eq(texts(tree()), ['Battery', '62%']);
+    const types = JSON.stringify(tree());
+    assert_eq(types.includes('GtkLevelBar'), true, 'the value is a level bar');
+    level.set(null);
+    await settle();
+    assert_eq(texts(tree()), ['Battery'], 'the value hides while unknown');
+    const range = mount(w.gauge(50, { low: 'L', high: 'H', min: 10, max: 90 }));
+    assert_eq(texts(range()), ['L', 'H']);
+});
+
+test('gauge: the bounds may be signals', async () => {
+    const max = state(100);
+    const tree = mount(w.gauge(62, { caption: 'Battery', max }));
+    assert_eq(texts(tree()), ['Battery', '62%']);
+    max.set(200);
+    await settle();
+    assert_eq(texts(tree()), ['Battery', '31%']);
+});
+
+test('ranked: the name, the figure as a share of max, and its bar', async () => {
+    const tree = mount(w.ranked('firefox', 30, { max: 60 }));
+    assert_eq([texts(tree()), has(tree(), 'ranked')], [['firefox', '50%'], true]);
+    assert_eq(
+        [
+            has(/** @type {Tree} */ (find(tree(), 'name')), 'name'),
+            find(tree(), 'figure') !== undefined,
+        ],
+        [true, true],
+    );
+});
+
+test('message: icon, title with its time, body, source, actions and dismiss; urgency as tone', async () => {
+    let dismissed = 0;
+    let replied = '';
+    const tree = mount(
+        w.message({
+            icon: 'bell',
+            title: 'Summary',
+            body: 'body text',
+            time: '5 min ago',
+            source: 'Mail',
+            tone: 'danger',
+            actions: [{ key: 'reply', label: 'Reply', run: () => (replied = 'x') }],
+            dismiss: () => dismissed++,
+            on_click: () => {},
+        }),
+    );
+    assert_eq(texts(tree()), ['Summary', '5 min ago', 'body text', 'Mail', 'Reply']);
+    assert_eq(
+        [has(tree(), 'message'), has(tree(), 'tone-danger'), has(tree(), 'toned')],
+        [true, true, true],
+    );
+    click(/** @type {Tree} */ (find(tree(), 'dismiss')));
+    click(/** @type {Tree} */ (find(tree(), 'action')));
+    await settle();
+    assert_eq([dismissed, replied], [1, 'x']);
+});
+
+test('message: no actions, no dismiss, no click renders the card alone', async () => {
+    const tree = mount(w.message({ title: 'Summary', body: 'text' }));
+    assert_eq(texts(tree()), ['Summary', 'text']);
+    assert_eq(find(tree(), 'actions'), undefined, 'no empty action row');
+    assert_eq(find(tree(), 'dismiss'), undefined, 'no dismiss button');
+});
+
+test('message: an action keeps its button under its key as the list changes', async () => {
+    const actions = state([
+        { key: 'reply', label: 'Reply', run: () => {} },
+        { key: 'open', label: 'Open', run: () => {} },
+    ]);
+    const tree = mount(w.message({ title: 'S', actions }));
+    const labels = () => all(tree(), 'action').map((b) => texts(b).join(''));
+    assert_eq(labels(), ['Reply', 'Open']);
+    const [reply_before] = all(tree(), 'action').map((b) => b.id);
+    actions.set([
+        { key: 'open', label: 'Open', run: () => {} },
+        { key: 'reply', label: 'Reply', run: () => {} },
+    ]);
+    await settle();
+    const rows = all(tree(), 'action');
+    assert_eq(labels(), ['Open', 'Reply']);
+    assert_eq(
+        rows.find((b) => b.id === reply_before) !== undefined,
+        true,
+        'the button follows its key, not its position',
+    );
+});
+
+test('the parts free with their owner', () => {
+    const parts = [
+        w.header('Title', { icon: 'bell', pill: 'on' }),
+        w.section('Sensors', [w.facts([['CPU', '40']])]),
+        w.stat('Memory', '3 GiB', { detail: 'of 8', progress: 40, chart: [1, 2] }),
+        w.item({ icon: 'bell', title: 'a', subtitle: 'b' }),
+        w.level(state(40), { icon: 'bell', name: 'Speakers', muted: state(false) }),
+        w.choices(state('b'), ['a', 'b', 'c']),
+        w.list(state([]), (/** @type {string} */ s) => w.label(s), { empty: 'None' }),
+        w.chip('x'),
+        w.empty('bell', 'Nothing'),
+        w.banner('Loading…'),
+        w.gauge(50, { caption: 'Battery' }),
+        w.ranked('firefox', 30),
+        w.table([['a', 'b']]),
+        w.facts([['a', 'b']]),
+        w.message({ title: 'Summary', body: 'text' }),
+    ];
+    for (const part of parts) {
+        const widgets = live('widgets');
+        const owner = new Owner(current_owner());
+        mount(part, owner);
+        owner.dispose();
+        assert_eq(live('widgets') <= widgets, true, 'its widgets are freed');
+    }
 });
 
 await run();
