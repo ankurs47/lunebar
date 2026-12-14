@@ -71,7 +71,8 @@ export function calendar(options = {}) {
             w.header(at('%A'), {
                 icon: icon.calendar,
                 subtitle: at('%-d %B %Y'),
-                pill: at('Week %V'),
+                // The ISO week is a quiet detail, not a badge: plain dim text at the end.
+                trailing: w.detail(at('Week %V'), { valign: 'center' }),
             }),
             w.section('Now', [time_row(at, seconds)]),
             w.section(null, [month_bar(shown, current), month_grid(shown, cells, week_numbers)]),
