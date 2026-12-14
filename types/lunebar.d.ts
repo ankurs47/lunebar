@@ -2091,6 +2091,8 @@ declare const COMMON_PROPS: {
     halign: Prop$1<"center" | "end" | "fill" | "start", true>;
     valign: Prop$1<"center" | "end" | "fill" | "start", true>;
     span: Prop$1<number, true>;
+    min_width: Prop$1<number, true>;
+    min_height: Prop$1<number, true>;
     on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
     on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
     on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2429,6 +2431,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2457,6 +2461,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2485,6 +2491,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2512,6 +2520,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2520,6 +2530,7 @@ declare const primitives: {
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
         columns: Prop$1<number, true>;
+        spacing: Prop$1<number, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -2539,6 +2550,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2567,6 +2580,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2596,6 +2611,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2622,6 +2639,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2651,6 +2670,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2680,6 +2701,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2707,6 +2730,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2738,6 +2763,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2770,6 +2797,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2801,6 +2830,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2832,6 +2863,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2863,6 +2896,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2894,6 +2929,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2925,6 +2962,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2952,6 +2991,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -2980,6 +3021,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -3011,6 +3054,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -3038,6 +3083,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -3070,6 +3117,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -3096,6 +3145,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -3129,6 +3180,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
@@ -3157,6 +3210,8 @@ declare const primitives: {
         halign: Prop$1<"center" | "end" | "fill" | "start", true>;
         valign: Prop$1<"center" | "end" | "fill" | "start", true>;
         span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
         on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;

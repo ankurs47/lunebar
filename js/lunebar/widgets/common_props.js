@@ -55,6 +55,8 @@ export const COMMON_PROPS = {
     halign: value(one_of(...ALIGN)),
     valign: value(one_of(...ALIGN)),
     span: value(number),
+    min_width: value(number),
+    min_height: value(number),
     on_click: fixed(handler),
     on_right_click: fixed(handler),
     on_middle_click: fixed(handler),

@@ -217,9 +217,10 @@ window.bar box.group {
   padding: var(--group-padding, 0);
 }
 
-/* A row, column or group given `spacing` takes only that: GTK adds the property to
+/* A row, column, group or grid given `spacing` takes only that: GTK adds the property to
    border-spacing. */
-box.own_spacing {
+box.own_spacing,
+grid.own_spacing {
   border-spacing: 0;
 }
 
@@ -262,6 +263,11 @@ window.bar button {
    rule below still wins until it adopts these. The base stays transparent — GTK's button chrome is
    reset once in `window.bar button` above. Each also under window.bar to outrank that reset (dropdowns
    are its CSS children too); GTK CSS has no :where() to lower the reset instead. */
+button {
+  border-radius: var(--control-radius, var(--radius-sm, 4px));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
+}
+
 button:hover,
 .clickable:hover,
 window.bar button:hover {
@@ -674,95 +680,6 @@ window.bar .volume.mic_muted .mic {
 
 window.bar .volume.recording .mic {
   color: var(--danger);
-}
-
-/* The calendar: a header (the weekday over the date, the ISO week as a pill), the time in a "Now"
-   tile, then the month in a tile of its own. Its cells are plain labels, so a theme styles them by
-   class: .today, .other, .weekend, .weekday, .week. */
-
-.calendar {
-  min-width: 300px;
-  border-spacing: 8px;
-}
-
-.calendar .now {
-  border-spacing: 2px;
-}
-
-.calendar .time {
-  font-size: 2.4em;
-  font-weight: 800;
-}
-
-.calendar .seconds {
-  margin-bottom: 6px;
-  font-size: 1.3em;
-  color: var(--_text-muted);
-}
-
-.calendar .day_of_year {
-  margin-bottom: 8px;
-  color: var(--_text-dim);
-}
-
-/* Shaped as a section, without a caption. */
-.calendar .month_tile {
-  border-spacing: 2px;
-  padding: 8px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.calendar .month_bar {
-  margin-bottom: 4px;
-}
-
-.calendar .month_bar .month {
-  font-weight: 700;
-}
-
-window.bar .calendar .month_bar button,
-.calendar .month_bar button {
-  padding: 4px 7px;
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-}
-
-window.bar .calendar .month_bar button:hover,
-.calendar .month_bar button:hover {
-  background: alpha(var(--text), 0.1);
-}
-
-.calendar .month_bar .go_today {
-  color: var(--accent);
-}
-
-.calendar .month_grid {
-  border-spacing: 2px;
-}
-
-/* The one-off grid: its cells are controls, so only their size and shape are the calendar's own;
-   the loudness comes from `emphasis`, today from the one `selected` state. */
-.calendar .month_grid > button {
-  min-width: 2.3em;
-  min-height: 2.1em;
-  border-radius: var(--radius-sm);
-  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
-}
-
-.calendar .month_grid > .weekday {
-  font-size: 0.85em;
-}
-
-.calendar .month_grid > .week {
-  min-width: 1.8em;
-  font-size: 0.75em;
-}
-
-.calendar .month_grid > .day.selected {
-  font-weight: 700;
 }
 
 /* w.weather: the condition's icon tinted by its class (sun warm, wet and night cool, storms red,
@@ -2217,6 +2134,17 @@ image.toned,
   color: mix(var(--tone), var(--surface), 0.75);
 }
 
+/* The one current-item state: the active workspace, the open module, the current choice, today.
+   Under window.bar to outrank the bar's button reset, and before the variants, so a variant a
+   widget sets deliberately (today's `variant: filled`) paints over the state's own. */
+.selected,
+window.bar .selected {
+  background: var(--_selected-bg);
+  color: var(--_selected-fg);
+  border-color: var(--selected-border, currentColor);
+  box-shadow: var(--selected-shadow, none);
+}
+
 /* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. Each also
    under window.bar to outrank the bar's button reset on a w.button. */
 .variant-plain,
@@ -2309,16 +2237,9 @@ image {
 }
 
 /* States: one rule each, reading the state variables, and under window.bar to outrank the bar's
-   button reset. `selected` is the one current-item state; the built-ins move their own (`.active`,
-   `.focused`, `.open`, today) onto it in #273. GTK marks an insensitive widget's children
-   :disabled too, so only the controls themselves fade, not each level again. */
-.selected,
-window.bar .selected {
-  background: var(--_selected-bg);
-  color: var(--_selected-fg);
-  border-color: var(--selected-border, currentColor);
-  box-shadow: var(--selected-shadow, none);
-}
+   button reset. GTK marks an insensitive widget's children :disabled too, so only the controls
+   themselves fade, not each level again. (`selected` is before the variants, so a variant paints
+   over it.) */
 
 /* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
    component's own rules give it its surface. */
