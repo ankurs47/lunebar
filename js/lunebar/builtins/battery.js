@@ -1,9 +1,9 @@
-// `w.battery` (builtins.md): the laptop battery's icon and percent as a `w.meter`, its state as
-// classes (low ones only on battery, so not the meter's `levels`), and a
-// tooltip with the time left or to full. No dropdown. Hidden without a laptop battery; the other
-// devices' batteries are `w.peripherals`, the power profile `w.power_profile`.
+// `w.battery` (builtins.md): the laptop battery's icon and percent as a `w.meter`, its tone from
+// `bar.tone` (the low ones only on battery), and a tooltip with the time left or to full. No
+// dropdown. Hidden without a laptop battery; the other devices' batteries are `w.peripherals`,
+// the power profile `w.power_profile`.
 
-import { check, format, icon, levels, w } from '../index.js';
+import { check, format, icon, tone, w } from '../index.js';
 import { service_of, service_with } from './source.js';
 
 /**
@@ -30,20 +30,19 @@ export const battery = w.define('battery', {
     fixed: ['warning', 'critical', 'percent', 'format', 'source'],
     render(_, { warning = 20, critical = 10, percent = true, format: text_of, source }) {
         const b = /** @type {BatteryService} */ (service_of(source, 'battery'));
-        // Low only matters on the battery, so the levels see no value while plugged in.
+        // Low only matters on the battery, so the tone sees no value while plugged in. The
+        // option names the threshold, the tone names its meaning: `critical` is `danger`.
         const draining = () => (b.on_battery.get() ? b.percent.get() : null);
-        // The state (`.charging`, `.full`, ...) is a class as it is.
-        const classes = [
-            b.state,
-            { plugged: () => !b.on_battery.get() },
-            levels(draining, { warning, critical }, { below: true }),
-        ];
+        const low = tone(draining, { warning, danger: critical }, { below: true });
         const charging = () => b.state.get() === 'charging';
         const shown = () => icon.battery(b.percent.get(), { charging: charging() });
         const text = text_of ? () => String(text_of(charge(b))) : percent && 'percent';
         return w.meter(shown, b.percent, {
             format: text,
-            class: classes,
+            value_chars: percent ? 4 : undefined,
+            class: { plugged: () => !b.on_battery.get() },
+            // Green on AC (charging or not), else the low levels' meaning.
+            tone: () => (b.on_battery.get() ? low.get() : 'success'),
             visible: b.available,
             tooltip: () => summary(charge(b)),
         });

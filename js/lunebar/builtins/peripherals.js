@@ -1,10 +1,10 @@
 // `w.peripherals` (builtins.md): the batteries of the devices around the computer (mouse,
 // keyboard, headset) behind one fixed icon, so it reads as "your devices", not as one of them.
-// The icon, a `w.meter` of the lowest level without its text, turns yellow or red while any device
-// is low; the tooltip lists every level, and the
+// The icon, a `w.meter` of the lowest level without its text, reads the low levels' tone (and
+// success while any device charges); the tooltip lists every level, and the
 // dropdown (`bar.dropdowns.peripherals`) lists the devices with their icons. Hidden without any.
 
-import { check, format, icon, levels, w } from '../index.js';
+import { check, format, icon, tone, w } from '../index.js';
 import { service_of, service_with } from './source.js';
 
 /**
@@ -25,12 +25,12 @@ export const peripherals = w.define('peripherals', {
                 .filter((p) => p !== null);
             return shown.length > 0 ? Math.min(...shown) : null;
         };
+        const low = tone(lowest, { warning, danger: critical }, { below: true });
         const any_charging = () => devices_of(b).some(charging);
         return w.meter(icon.devices, lowest, {
-            levels: { warning, critical },
-            below: true,
             format: false,
-            class: { charging: any_charging },
+            // A low device shows low even while another charges.
+            tone: () => low.get() ?? (any_charging() ? 'success' : null),
             visible: () => devices_of(b).length > 0,
             tooltip: () => devices_of(b).map(device_tooltip).join('\n'),
             dropdown: w.dropdown(() => peripherals_list({ source, warning, critical })),
@@ -73,7 +73,7 @@ export function device_tooltip(d) {
 }
 
 /**
- * The dropdown's content: each device's icon, name and level.
+ * The dropdown's content: each device's icon, name and level, in a section.
  *
  * @param {{ source?: BatteryService, warning?: number, critical?: number }} [options]
  *   `source`: a service in place of `svc.battery`; `warning` and `critical` tint a row at or
@@ -82,10 +82,7 @@ export function device_tooltip(d) {
 export function peripherals_list({ source, warning = 20, critical = 10 } = {}) {
     const b = /** @type {BatteryService} */ (service_of(source, 'battery'));
     const row_of = (/** @type {Battery} */ d) => device_row(d, warning, critical);
-    return w.column(
-        [w.label('Devices', { class: 'caption', xalign: 0 }), w.each(() => devices_of(b), row_of)],
-        { class: 'peripherals_list' },
-    );
+    return w.section('Devices', [w.each(() => devices_of(b), row_of)], { min_width: 240 });
 }
 
 /** Icons for the kinds UPower names, where one fits better than a battery. */
@@ -119,30 +116,28 @@ function device_name(d) {
 }
 
 /**
- * A device's icon, its name and its level, tinted while low or charging.
+ * A device's icon, its name and its level; the icon reads its meaning: success while charging,
+ * else the low levels' tone.
  *
  * @param {Battery} d
  * @param {number} warning
  * @param {number} critical
  */
 function device_row(d, warning, critical) {
+    const low = tone(() => draining(d), { warning, danger: critical }, { below: true });
     return w.row(
         [
-            w.icon(() => device_icon(d)),
+            w.icon(() => device_icon(d), {
+                // A low device still shows low while it charges.
+                tone: () => low.get() ?? (charging(d) ? 'success' : null),
+            }),
             w.label(() => device_name(d), {
-                class: 'name',
                 xalign: 0,
                 hexpand: true,
                 max_chars: 30,
             }),
-            w.label(() => format.percent(d.percent.get()), { class: 'percent', xalign: 1 }),
+            w.label(() => format.percent(d.percent.get()), { xalign: 1, emphasis: 'dim' }),
         ],
-        {
-            class: {
-                device: true,
-                charging: () => charging(d),
-                ...levels(() => draining(d), { warning, critical }, { below: true }),
-            },
-        },
+        { class: 'device', spacing: 10 },
     );
 }

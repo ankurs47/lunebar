@@ -29,22 +29,22 @@ power();
 const { caps, dropdowns, state, w } = await import('lunebar');
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
-test('the battery: its percent, and its states as classes', async () => {
+test('the battery: its percent, and its meaning as a tone', async () => {
     battery();
     await settle();
     const widget = on_bar(w.battery({ name: 'a' }));
     assert_eq([widget().visible, texts(widget())], [true, ['54%']], 'the laptop only');
-    assert_eq([has(widget(), 'warning'), has(widget(), 'plugged')], [false, false]);
+    assert_eq([has(widget(), 'tone-warning'), has(widget(), 'plugged')], [false, false]);
     battery({ percent: 15 });
     await settle();
-    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [true, false]);
+    assert_eq([has(widget(), 'tone-warning'), has(widget(), 'tone-danger')], [true, false]);
     battery({ percent: 8 });
     await settle();
-    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [false, true]);
+    assert_eq([has(widget(), 'tone-warning'), has(widget(), 'tone-danger')], [false, true]);
     battery({ percent: 8, state: 'charging' }, false);
     await settle();
     assert_eq(
-        [has(widget(), 'critical'), has(widget(), 'charging'), has(widget(), 'plugged')],
+        [has(widget(), 'tone-danger'), has(widget(), 'tone-success'), has(widget(), 'plugged')],
         [false, true, true],
         'low charge only matters on the battery',
     );
@@ -61,20 +61,20 @@ test('the battery: a source stands in for UPower; freeing frees it', async () =>
         rate: state(null),
     };
     const widget = on_bar(w.battery({ name: 'b', source }));
-    assert_eq([texts(widget()), has(widget(), 'charging')], [['40%'], true]);
-    source.state.set('full');
+    assert_eq([texts(widget()), has(widget(), 'tone-success')], [['40%'], true]);
+    source.on_battery.set(true);
     await settle();
-    assert_eq([has(widget(), 'charging'), has(widget(), 'full')], [false, true]);
+    assert_eq([has(widget(), 'tone-success'), has(widget(), 'plugged')], [false, false]);
     await assert_frees(() => w.battery({ source }));
     await assert_frees(() => w.battery());
 });
 
-test("a class given joins the battery's state classes", async () => {
+test("a class given joins the battery's own", async () => {
     battery({ percent: 8 });
     await settle();
     const widget = on_bar(w.battery({ name: 'd', class: 'mine' }));
     assert_eq(
-        ['mine', 'critical', 'meter', 'battery'].map((c) => has(widget(), c)),
+        ['mine', 'tone-danger', 'meter', 'battery'].map((c) => has(widget(), c)),
         [true, true, true, true],
     );
 });
@@ -102,10 +102,10 @@ test('peripherals: a source stands in for UPower; freeing frees it', async () =>
     };
     const source = { devices: state([device]) };
     const widget = on_bar(w.peripherals({ name: 'p', source }));
-    assert_eq([widget().visible, has(widget(), 'critical')], [true, true]);
+    assert_eq([widget().visible, has(widget(), 'tone-danger')], [true, true]);
     device.state.set('charging');
     await settle();
-    assert_eq([has(widget(), 'critical'), has(widget(), 'charging')], [false, true]);
+    assert_eq([has(widget(), 'tone-danger'), has(widget(), 'tone-success')], [false, true]);
     await assert_frees(() => w.peripherals({ source }));
     await assert_frees(() => w.peripherals());
 });
@@ -115,16 +115,16 @@ test('peripherals: one icon, tinted while any device is low; hidden without any'
     await settle();
     const widget = on_bar(w.peripherals());
     assert_eq([widget().visible, texts(widget())], [true, []], 'an icon, no number');
-    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [false, false]);
+    assert_eq([has(widget(), 'tone-warning'), has(widget(), 'tone-danger')], [false, false]);
     desktop([MOUSE, KEYBOARD]);
     await settle();
-    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [true, false]);
+    assert_eq([has(widget(), 'tone-warning'), has(widget(), 'tone-danger')], [true, false]);
     desktop([MOUSE, { ...KEYBOARD, percent: 5 }]);
     await settle();
-    assert_eq([has(widget(), 'warning'), has(widget(), 'critical')], [false, true]);
+    assert_eq([has(widget(), 'tone-warning'), has(widget(), 'tone-danger')], [false, true]);
     desktop([MOUSE, { ...KEYBOARD, percent: 5, state: 'charging' }]);
     await settle();
-    assert_eq([has(widget(), 'critical'), has(widget(), 'charging')], [false, true]);
+    assert_eq([has(widget(), 'tone-danger'), has(widget(), 'tone-success')], [false, true]);
     battery();
     await settle();
     assert_eq(widget().visible, true, 'beside a laptop battery too');
@@ -140,7 +140,7 @@ test("peripherals' dropdown lists every device, the low ones tinted", async () =
     assert_eq(texts(list.tree()), ['Devices', 'K', '15%', 'MX', '80%']);
     const rows = with_class(list.tree(), 'device');
     assert_eq(
-        rows.map((r) => has(r, 'warning')),
+        rows.map((r) => with_class(r, 'tone-warning').length > 0),
         [true, false],
     );
     list.dispose();
