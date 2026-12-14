@@ -85,23 +85,29 @@ the public names, they never read `--_*`.
 The common props are classes, painted by one rule each in base.css; a theme changes them with
 variables, never a selector. `tone` sets `--tone` and `--on-tone` (inherited, so the nearest
 `.tone-*` wins): `neutral` maps to `--text`/`--surface`, the rest to `--<tone>`/`--on-<tone>`.
-`variant` reads `--tone` (`plain` the text, `tinted` a `--tinted-bg` wash, `filled` a `--tone`
-background with `--on-tone` text, `outline` a border), and the data primitives (graphs, progress,
-sliders, switches) fill with `var(--tone, var(--accent))`, their tracks read `--track`. `emphasis` reads the greys
-(`--_text-dim`, `--_text-muted`, `--_text-faint`); `size` and `surface` read `--size-<n>-*` and the
-surface variables.
+Toned text and icons take the hue themselves; a toned container only passes it down. `variant`
+reads `--tone`, the accent's with none set (`plain` the text, `tinted` a `--tinted-bg` wash,
+`filled` a `--tone` background with `--on-tone` text, `outline` an `--outline-border`), and the
+data primitives (graphs, progress, sliders, switches) fill with `var(--tone, var(--accent))`, their
+tracks read `--track`. `emphasis` reads the greys (`--text-dim`, `--text-muted`, `--text-faint`),
+or on toned text mixes the tone toward the surface by the same amounts; `size` and `surface` read
+`--size-<n>-*` and the surface variables. Text roles are the classes `role-<role>`.
 
 | State | Variables |
 | --- | --- |
-| `:hover` | `--hover-bg` (`--surface-raised`) |
+| `:hover` | `--hover-bg` (`--surface-raised`), `--hover-shadow` |
 | `:active` (pressed) | `--pressed-bg` (`--surface-sunken`) |
-| `:focus-visible` | `--focus-color` (`alpha(--accent, 0.6)`) |
-| `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-shadow` |
-| `.disabled` | `--disabled-opacity` (0.45) |
-| `.pending`, `.stale`, `.failed` | `--pending-opacity` (0.6), `--stale-opacity` (1), `--failed-opacity` (0.6) |
+| `:focus-visible` | `--focus-ring` (`alpha(--accent, 0.6)`) |
+| `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-border` (border colour), `--selected-shadow` |
+| `.disabled`, `:disabled` | `--disabled-opacity` (0.45) |
+| `.pending`, `.stale`, `.failed` | `--pending-opacity` (0.6), `--pending-animation`, `--stale-opacity` (1), `--failed-opacity` (0.6) |
 
-`selected` covers the active workspace, the open module, the current choice, the calendar's today
-and the playing output.
+On the bar, `--bar-hover-bg` and `--bar-pressed-bg` override the hover and pressed backgrounds
+(falling back to the global ones), so the bar and dropdowns can differ without a selector.
+
+`selected` is the one current-item state: the active workspace, the open module, the current
+choice, the calendar's today and the playing output move onto it from their own classes with the
+built-ins (#273).
 
 ### The bar and dropdown
 

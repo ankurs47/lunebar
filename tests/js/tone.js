@@ -36,6 +36,7 @@ test('bar.tone: threshold names are tones, values numbers', () => {
         true,
     );
     assert_eq(
+        // Past the declared type on purpose: the check is what's under test.
         thrown(() => tone(50, /** @type {any} */ ({ warning: 'x' }))).message.startsWith(
             'bar.tone: the thresholds:',
         ),
@@ -52,8 +53,19 @@ test('the closed-set props throw at the call for an unknown name', () => {
     assert_eq(thrown(() => w.text('x', { size: 'xl' })).message.startsWith("w.text: 'size'"), true);
 });
 
-test('a null tone is allowed: bar.tone is null between levels', () => {
+test('a null closed-set value is allowed: bar.tone is null between levels', () => {
     assert_eq(w.text('x', { tone: null }).props.tone, null);
+    assert_eq(w.text('x', { emphasis: null }).props.emphasis, null);
+});
+
+test('the shorthands report errors under their own name and take no role', () => {
+    assert_eq(
+        thrown(() => w.caption('x', { tone: 'bad' })).message.startsWith("w.caption: 'tone'"),
+        true,
+    );
+    // Past the declared type on purpose: a role given to a shorthand must be refused.
+    const role = /** @type {any} */ ({ role: 'note' });
+    assert_eq(thrown(() => w.title('x', role)).message.startsWith('w.title:'), true);
 });
 
 await run();

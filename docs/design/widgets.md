@@ -48,6 +48,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 
 `tone`, `emphasis`, `variant`, `size` and `surface` are closed sets: like every prop except the
 fixed names they may be a signal or a function, and an unknown name is an error at the `w.*` call.
+`null` is none, removing the class. Any tone also adds the class `toned`.
 
 Handlers may wait (generators or `async`). Each gets the widget last, as `self`:
 `self.dropdown.open()` and `.close()` act on its dropdown (`null` without one), as the tray opens a
@@ -67,7 +68,7 @@ menu-only item's menu on a left click.
 | `w.revealer` | `GtkRevealer` | `(reveal, child, { transition, duration })` |
 | `w.separator` | `GtkSeparator` | `({ orientation })` |
 | `w.label` | `GtkLabel` | `(text, { markup, max_chars, wrap, xalign })` |
-| `w.text` | `GtkLabel` | `(text, { role, markup, max_chars, wrap, xalign })`; `role` is `display`, `title`, `body`, `detail`, `caption` or `note`, added as a class the text primitives style. Shorthands `w.title`, `w.caption`, `w.detail`, `w.note`, `w.display` fix the role |
+| `w.text` | `GtkLabel` | `(text, { role, markup, max_chars, wrap, xalign })`; `role` is `display`, `title`, `body`, `detail`, `caption` or `note`, added as the class `role-<role>` the text primitives style. Shorthands `w.title`, `w.caption`, `w.detail`, `w.note`, `w.display` fix the role and take no `role` |
 | `w.icon` | `GtkImage` | `(icon)`: a `bar.icon` reference or theme name ([icons.md](icons.md)) |
 | `w.image` | `GtkPicture` | `(src, { fit })`: path, `file://` or `https://` (cached); clips to `border-radius` |
 | `w.progress` | `GtkLevelBar` | `(value, { min, max, marks, orientation })`; `marks: { warning: 70 }` become block classes |

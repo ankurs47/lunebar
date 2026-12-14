@@ -86,6 +86,8 @@ function apply_names(widget, bp, mount) {
 /**
  * The `tone`, `emphasis`, `variant`, `size` and `surface` props (widgets.md): each name in their
  * closed set becomes the class `<prop>-<name>` (`.tone-danger`), replaced as the value changes.
+ * Any tone also adds `toned`, so base.css can colour toned text and icons, and mix the tone with
+ * an emphasis, in one rule rather than one per tone.
  *
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
@@ -100,6 +102,9 @@ function apply_class_props(widget, bp, mount) {
             if (added) widget.remove_class(added);
             added = v == null ? null : `${key}-${v}`;
             if (added) widget.add_class(added);
+            if (key !== 'tone') return;
+            if (added) widget.add_class('toned');
+            else widget.remove_class('toned');
         });
     }
 }

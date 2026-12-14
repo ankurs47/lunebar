@@ -21,11 +21,21 @@ popover.dropdown,
   --_surface-sunken: var(--surface-sunken, mix(var(--surface), black, 0.2));
   --_surface-raised: var(--surface-raised, mix(var(--surface), white, 0.09));
 
-  /* The data track and the control states, derived from the surfaces. */
+  /* The data track and the control states, derived from the surfaces and the accent. */
   --_track: var(--track, var(--_surface-sunken));
   --_hover-bg: var(--hover-bg, var(--_surface-raised));
   --_pressed-bg: var(--pressed-bg, var(--_surface-sunken));
-  --_focus-color: var(--focus-color, alpha(var(--accent), 0.6));
+  --_focus-ring: var(--focus-ring, alpha(var(--accent), 0.6));
+  --_selected-bg: var(--selected-bg, alpha(var(--accent), 0.16));
+  --_selected-fg: var(--selected-fg, var(--accent));
+}
+
+/* The bar as a context: what differs on the bar has a --bar-* variable, falling back to the
+   global one, so a theme can make the bar's hover quieter than a dropdown's without a selector.
+   Dropdowns are root contexts of their own above, so these stop at them. */
+window.bar {
+  --_hover-bg: var(--bar-hover-bg, var(--hover-bg, var(--_surface-raised)));
+  --_pressed-bg: var(--bar-pressed-bg, var(--pressed-bg, var(--_surface-sunken)));
 }
 
 /* A light scheme raises and sinks the other way, and the greys move toward the light surface. */
@@ -78,6 +88,11 @@ window.bar {
 
 window.bar.blur {
   --bar-opacity: 0.7;
+}
+
+/* Tabular figures in dropdowns too, without relying on their CSS parent being the bar. */
+popover.dropdown {
+  font-variant-numeric: tabular-nums;
 }
 
 window.bar > box {
@@ -147,14 +162,18 @@ window.bar button {
 /* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
    One set of hover and pressed rules, reading the control variables; a built-in's own more-specific
    rule below still wins until it adopts these. The base stays transparent — GTK's button chrome is
-   reset once in `window.bar button` above. */
+   reset once in `window.bar button` above. Each also under window.bar to outrank that reset (dropdowns
+   are its CSS children too); GTK CSS has no :where() to lower the reset instead. */
 button:hover,
-.clickable:hover {
+.clickable:hover,
+window.bar button:hover {
   background: var(--_hover-bg);
+  box-shadow: var(--hover-shadow, none);
 }
 
 button:active,
-.clickable:active {
+.clickable:active,
+window.bar button:active {
   background: var(--_pressed-bg);
 }
 
@@ -194,6 +213,7 @@ window.bar .charging {
    dropdown's content says why. */
 .pending {
   opacity: var(--pending-opacity, 0.6);
+  animation: var(--pending-animation, none);
 }
 
 .stale {
@@ -1864,7 +1884,7 @@ separator {
 }
 
 *:focus-visible {
-  outline-color: var(--_focus-color);
+  outline-color: var(--_focus-ring);
 }
 
 /* ===== Primitives (widgets.md) =====
@@ -1872,6 +1892,31 @@ separator {
    (--tone/--on-tone, inherited), `emphasis` the loudness, `variant` how the tone is applied,
    `size` the scale and `surface` the background level. Each value is the class `<prop>-<value>`
    (`.tone-danger`), added by JS; the widgets themselves carry no CSS. */
+
+/* Text roles (`w.text`, the class `role-<role>`): the size and weight of text, apart from hue.
+   `caption` and `detail` are the greys, `note` the faintest; an emphasis or tone below overrides
+   their colour. */
+.role-display {
+  font-size: 1.4em;
+  font-weight: 800;
+}
+
+.role-title {
+  font-weight: 700;
+}
+
+.role-detail {
+  color: var(--_text-dim);
+}
+
+.role-caption {
+  color: var(--_text-muted);
+}
+
+.role-note {
+  color: var(--_text-faint);
+  font-size: smaller;
+}
 
 /* `tone`: the nearest `.tone-*` wins, so a section's tone tints its children and a child overrides
    it for its own subtree. `--tone` and `--on-tone` are inherited, not context-root derived: the
@@ -1906,7 +1951,17 @@ separator {
   --on-tone: var(--on-danger);
 }
 
-/* `emphasis`: loudness, apart from hue. */
+/* Toned text and icons take the hue themselves; a toned container passes --tone down to its
+   captions, variants, data and toned children, not to its body text. `toned` is added with any
+   `.tone-*`. */
+label.toned,
+image.toned,
+.toned .role-caption {
+  color: var(--tone);
+}
+
+/* `emphasis`: loudness, apart from hue. Untoned, the greys; toned, the tone mixed toward the
+   surface by the same amounts. */
 .emphasis-strong {
   font-weight: var(--emphasis-strong-weight, 600);
 }
@@ -1927,40 +1982,60 @@ separator {
   color: var(--_text-faint);
 }
 
-/* `variant`: how the tone is applied. */
-.variant-plain {
-  color: var(--tone);
+.toned.emphasis-dim {
+  color: mix(var(--tone), var(--surface), 0.22);
 }
 
-.variant-tinted {
-  background: var(--tinted-bg, alpha(var(--tone), 0.16));
-  color: var(--tone);
+.toned.emphasis-muted {
+  color: mix(var(--tone), var(--surface), 0.55);
 }
 
-.variant-filled {
-  background: var(--tone);
-  color: var(--on-tone);
+.toned.emphasis-faint {
+  color: mix(var(--tone), var(--surface), 0.75);
 }
 
-.variant-outline {
-  border: var(--outline-border, 1px solid var(--tone));
-  color: var(--tone);
+/* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. Each also
+   under window.bar to outrank the bar's button reset on a w.button. */
+.variant-plain,
+window.bar .variant-plain {
+  color: var(--tone, var(--accent));
+}
+
+.variant-tinted,
+window.bar .variant-tinted {
+  background: var(--tinted-bg, alpha(var(--tone, var(--accent)), 0.16));
+  color: var(--tone, var(--accent));
+}
+
+.variant-filled,
+window.bar .variant-filled {
+  background: var(--tone, var(--accent));
+  color: var(--on-tone, var(--on-accent));
+}
+
+.variant-outline,
+window.bar .variant-outline {
+  border: var(--outline-border, 1px solid var(--tone, var(--accent)));
+  color: var(--tone, var(--accent));
 }
 
 /* `size`: type, icons and padding scale together. */
-.size-sm {
+.size-sm,
+window.bar .size-sm {
   font-size: var(--size-sm-text, 0.85em);
   -gtk-icon-size: var(--size-sm-icon, 14px);
   padding: var(--size-sm-padding, 2px 6px);
 }
 
-.size-md {
+.size-md,
+window.bar .size-md {
   font-size: var(--size-md-text, 1em);
   -gtk-icon-size: var(--size-md-icon, 18px);
   padding: var(--size-md-padding, 4px 8px);
 }
 
-.size-lg {
+.size-lg,
+window.bar .size-lg {
   font-size: var(--size-lg-text, 1.2em);
   -gtk-icon-size: var(--size-lg-icon, 24px);
   padding: var(--size-lg-padding, 6px 12px);
@@ -1993,39 +2068,22 @@ image {
   background: var(--surface);
 }
 
-/* Text roles (`w.text`): the size and weight of text, apart from hue. `caption` and `detail` are
-   the greys; `note` the faintest. */
-.display {
-  font-size: 1.4em;
-  font-weight: 800;
-}
-
-.title {
-  font-weight: 700;
-}
-
-.detail {
-  color: var(--_text-dim);
-}
-
-.caption {
-  color: var(--_text-muted);
-}
-
-.note {
-  color: var(--_text-faint);
-  font-size: smaller;
-}
-
-/* States: one rule each, reading the state variables. `selected` covers the active workspace, the
-   open module, the current choice, the calendar's today, the playing output; a theme tunes it with
-   `--selected-*`. */
-.selected {
-  background: var(--selected-bg, alpha(var(--accent), 0.16));
-  color: var(--selected-fg, var(--accent));
+/* States: one rule each, reading the state variables, and under window.bar to outrank the bar's
+   button reset. `selected` is the one current-item state; the built-ins move their own (`.active`,
+   `.focused`, `.open`, today) onto it in #273. GTK marks an insensitive widget's children
+   :disabled too, so only the controls themselves fade, not each level again. */
+.selected,
+window.bar .selected {
+  background: var(--_selected-bg);
+  color: var(--_selected-fg);
+  border-color: var(--selected-border, currentColor);
   box-shadow: var(--selected-shadow, none);
 }
 
-.disabled {
+.disabled,
+button:disabled,
+entry:disabled,
+scale:disabled,
+switch:disabled {
   opacity: var(--disabled-opacity, 0.45);
 }

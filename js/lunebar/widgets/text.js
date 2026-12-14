@@ -1,6 +1,7 @@
-// `w.text` and its shorthands (widgets.md, "Primitives"): a label with a role class the text
-// primitives style (`display`, `title`, `body`, `detail`, `caption`, `note`). The role is fixed,
-// so the shorthands (`w.title`, `w.caption`, ...) bake it in.
+// `w.text` and its shorthands (widgets.md, "Primitives"): a label with a role the text primitives
+// style (`display`, `title`, `body`, `detail`, `caption`, `note`), added as the class
+// `role-<role>` like the other closed-set props. The shorthands (`w.title`, `w.caption`, ...) fix
+// the role, so they take no `role` option and report errors under their own name.
 import { one_of } from '../checks.js';
 import { define } from './blueprint.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -19,20 +20,23 @@ export const text = define({
         role: fixed(one_of(...ROLES)),
     },
     build(bp, mount) {
-        return build_label(bp, mount, bp.props.role ? [/** @type {string} */ (bp.props.role)] : []);
+        const { role } = bp.props;
+        return build_label(bp, mount, typeof role === 'string' ? [`role-${role}`] : []);
     },
 });
 
 /**
- * `w.text` with a fixed `role`, for the shorthands.
+ * A shorthand: `w.text` with `role` fixed, defined under the role's own name.
  *
  * @param {(typeof ROLES)[number]} role
- * @returns {typeof text}
  */
-const with_role =
-    (role) =>
-    (t, opts = {}) =>
-        text(t, { ...opts, role });
+const with_role = (role) =>
+    define({
+        type: role,
+        content: ['text'],
+        props: { ...COMMON_PROPS, ...TEXT_PROPS },
+        build: (bp, mount) => build_label(bp, mount, [`role-${role}`]),
+    });
 
 /** `w.title(text, options)`: `w.text` with `role: 'title'`. */
 export const title = with_role('title');

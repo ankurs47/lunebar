@@ -22,20 +22,16 @@ const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
 /**
  * A common prop's closed set, typed `string` rather than its union: five union props make `w`'s
  * whole type too complex for tsc to represent (TS2590). The set is still checked at the `w.*` call
- * and per value, so an unknown name is an error as before.
+ * and per value, so an unknown name is an error as before. `null` is none of them, removing the
+ * class: what a derived signal gives for "no tone" or "no emphasis" (`bar.tone` between levels).
  *
- * @param {string[]} choices
- * @returns {import('../checks.js').Check<string>}
+ * @param {readonly string[]} choices
+ * @returns {import('../checks.js').Check<string | null>}
  */
-const closed_set = (choices) => one_of(...choices);
-
-/**
- * The `tone` prop's check: a tone name, or nothing (`bar.tone` is `null` between levels, which
- * removes the class).
- *
- * @type {import('../checks.js').Check<string | null>}
- */
-const tone_check = (v) => (v == null ? null : one_of(...TONES)(v));
+const closed_set = (choices) => {
+    const check = one_of(...choices);
+    return (v) => (v == null ? null : check(v));
+};
 
 /** The props every primitive takes, by name. */
 export const COMMON_PROPS = {
@@ -45,7 +41,7 @@ export const COMMON_PROPS = {
     id: fixed(name),
     // The primitives' closed sets (widgets.md): each value becomes the class `<prop>-<value>`
     // (`.tone-danger`), so `tone` sets `--tone` through base.css, not through JS.
-    tone: value(tone_check),
+    tone: value(closed_set(TONES)),
     emphasis: value(closed_set(['strong', 'normal', 'dim', 'muted', 'faint'])),
     variant: value(closed_set(['plain', 'tinted', 'filled', 'outline'])),
     size: value(closed_set(['sm', 'md', 'lg'])),
