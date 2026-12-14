@@ -33,6 +33,9 @@ const closed_set = (choices) => {
     return (v) => (v == null ? null : check(v));
 };
 
+/** The `tone` prop's closed set, for a component that passes its tone to its primitives. */
+export const tone_check = closed_set(TONES);
+
 /** The props every primitive takes, by name. */
 export const COMMON_PROPS = {
     name: fixed(name),
@@ -41,7 +44,7 @@ export const COMMON_PROPS = {
     id: fixed(name),
     // The primitives' closed sets (widgets.md): each value becomes the class `<prop>-<value>`
     // (`.tone-danger`), so `tone` sets `--tone` through base.css, not through JS.
-    tone: value(closed_set(TONES)),
+    tone: value(tone_check),
     emphasis: value(closed_set(['strong', 'normal', 'dim', 'muted', 'faint'])),
     variant: value(closed_set(['plain', 'tinted', 'filled', 'outline'])),
     size: value(closed_set(['sm', 'md', 'lg'])),
@@ -55,6 +58,8 @@ export const COMMON_PROPS = {
     halign: value(one_of(...ALIGN)),
     valign: value(one_of(...ALIGN)),
     span: value(number),
+    min_width: value(number),
+    min_height: value(number),
     on_click: fixed(handler),
     on_right_click: fixed(handler),
     on_middle_click: fixed(handler),

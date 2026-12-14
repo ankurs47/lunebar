@@ -14,6 +14,13 @@ const NAMES = { 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' };
 /** The whole words, for tooltips and the picker. */
 const TITLES = { 'power-saver': 'Power saver', balanced: 'Balanced', performance: 'Performance' };
 
+/** Each profile's meaning: saving green, balanced cool, performance danger. */
+const TONES = /** @type {Record<string, string>} */ ({
+    'power-saver': 'success',
+    balanced: 'info',
+    performance: 'danger',
+});
+
 /**
  * A profile's icon; balanced for one the daemon adds that Lunebar doesn't know.
  *
@@ -39,11 +46,15 @@ export const power_profile = w.define('power_profile', {
     fixed: ['label', 'names', 'source'],
     render(_, { label: labelled = true, names = {}, source }) {
         const power = /** @type {PowerService} */ (service_of(source, 'power'));
-        // CSS gives the name the width of the longest, so switching doesn't move the bar.
+        // The name keeps the width of the longest, so switching doesn't move the bar; the icon
+        // reads the profile's meaning, caution while the daemon holds one back.
         return w.cycle(power.profile, power.profiles, {
             names: { ...NAMES, ...names },
             icons: profile_icon,
+            tones: (/** @type {string} */ profile) =>
+                power.degraded.get() !== null ? 'warning' : (TONES[profile] ?? null),
             label: labelled,
+            label_chars: 5,
             class: { degraded: () => power.degraded.get() !== null },
             tooltip: () => tooltip(power.profile.get(), power.degraded.get()),
         });

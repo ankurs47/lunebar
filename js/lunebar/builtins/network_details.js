@@ -33,7 +33,7 @@ export function network_details({ source, editor = EDITOR } = {}) {
         wifi_networks({ source }),
     ];
     if (editor) parts.push(settings_button(editor));
-    return w.column(parts, { class: 'network_details' });
+    return w.column(parts, { class: 'network_details', spacing: 8, min_width: 300, tone: 'info' });
 }
 
 /**
@@ -63,6 +63,7 @@ function settings_button(editor) {
     return w.button(w.row([w.icon(icon.settings), w.label('Network settings')]), {
         class: 'editor',
         halign: 'end',
+        emphasis: 'dim',
         on_click: editor,
     });
 }

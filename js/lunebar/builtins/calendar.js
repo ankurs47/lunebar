@@ -71,14 +71,13 @@ export function calendar(options = {}) {
             w.header(at('%A'), {
                 icon: icon.calendar,
                 subtitle: at('%-d %B %Y'),
-                pill: at('Week %V'),
+                // The ISO week is a quiet detail, not a badge: plain dim text at the end.
+                trailing: w.detail(at('Week %V'), { valign: 'center' }),
             }),
             w.section('Now', [time_row(at, seconds)]),
-            w.column([month_bar(shown, current), month_grid(shown, cells, week_numbers)], {
-                class: 'month_tile',
-            }),
+            w.section(null, [month_bar(shown, current), month_grid(shown, cells, week_numbers)]),
         ],
-        { class: 'calendar' },
+        { class: 'calendar', spacing: 8, min_width: 300 },
     );
 }
 
@@ -91,21 +90,17 @@ export function calendar(options = {}) {
 function time_row(at, seconds) {
     return w.row(
         [
-            w.label(at('%H:%M'), { class: 'time' }),
-            seconds && w.label(at(':%S'), { class: 'seconds', valign: 'end' }),
-            w.label(at('Day %-j'), {
-                class: 'day_of_year',
-                hexpand: true,
-                xalign: 1,
-                valign: 'end',
-            }),
+            w.display(at('%H:%M')),
+            seconds && w.display(at(':%S'), { size: 'sm', emphasis: 'muted', valign: 'end' }),
+            w.detail(at('Day %-j'), { hexpand: true, xalign: 1, valign: 'end' }),
         ],
-        { class: 'now' },
+        { spacing: 2 },
     );
 }
 
 /**
- * The shown month's name between its arrows, and "Today" while another month shows.
+ * The shown month's name between its arrows, and "Today" while another month shows. The buttons
+ * are plain controls: the one control hover, "Today" tinted in the accent.
  *
  * @param {import('../signal.js').State<number>} shown
  * @param {() => number} current today's month
@@ -119,12 +114,14 @@ function month_bar(shown, current) {
                 tooltip: 'Previous month',
                 on_click: step(-1),
             }),
-            w.label(() => format.time(date_text(first_day(shown.get())), '%B %Y'), {
+            w.title(() => format.time(date_text(first_day(shown.get())), '%B %Y'), {
                 class: 'month',
                 hexpand: true,
             }),
             w.button('Today', {
                 class: 'go_today',
+                tone: 'accent',
+                variant: 'plain',
                 visible: () => shown.get() !== current(),
                 on_click: () => shown.set(current()),
             }),
@@ -134,12 +131,23 @@ function month_bar(shown, current) {
                 on_click: step(1),
             }),
         ],
-        { class: 'month_bar' },
+        { class: 'month_bar', spacing: 4 },
     );
 }
 
+/** The cells' size: day columns a two-digit day wide, the week column narrower, the rows one
+    line tall. @param {CellKind} kind */
+function cell_size(kind) {
+    return {
+        min_width: kind === 'week' ? 20 : kind === 'day' ? 26 : 0,
+        min_height: 23,
+    };
+}
+
 /**
- * The weekday names and six weeks of days; scrolling changes month.
+ * The weekday names and six weeks of days; scrolling changes month. The one-off grid: its cells
+ * are plain controls filling their cell, sized by `cell_size`; today is the one `selected` state
+ * with the accent filled, and the loudness of the rest comes from `emphasis`.
  *
  * @param {import('../signal.js').State<number>} shown
  * @param {() => Cell[]} cells
@@ -147,37 +155,47 @@ function month_bar(shown, current) {
  */
 function month_grid(shown, cells, week_numbers) {
     /** @param {Record<keyof Cell, import('../signal.js').Signal>} c */
-    const cell = (c) =>
-        w.button(c.text, {
-            class: [c.kind, { selected: c.today, today: c.today }],
+    const cell = (c) => {
+        // A cell's kind never changes: its slot decides it. Its state stays a class for overrides.
+        const kind = c.kind.get();
+        return w.button(c.text, {
+            class: [kind, { selected: c.today, today: c.today }],
+            tone: () => (c.today.get() ? 'accent' : null),
+            variant: () => (c.today.get() ? 'filled' : null),
             emphasis: () => emphasis_of(c),
+            hexpand: true,
+            ...cell_size(kind),
         });
+    };
     /** @param {string} dir */
     const on_scroll = (dir) => {
         if (dir === 'up' || dir === 'down') shown.update((m) => m + (dir === 'up' ? -1 : 1));
     };
     return w.grid([w.each(cells, cell, { key: 'slot' })], {
-        class: 'month_grid',
         columns: week_numbers ? 8 : 7,
+        spacing: 2,
         on_scroll,
     });
 }
 
 /**
- * A cell's loudness: other months' days and the week numbers faint, weekends and the weekday
- * heading dim. Its kind stays a class for the grid's own layout only.
+ * A cell's loudness: today strong, other months' days and the week numbers faint, weekends and
+ * the weekday heading dim.
  *
  * @param {Record<keyof Cell, import('../signal.js').Signal>} c
  */
 function emphasis_of(c) {
+    if (c.today.get()) return 'strong';
     const kind = c.kind.get();
     if (kind === 'week' || c.other.get()) return 'faint';
     return c.weekend.get() || kind === 'weekday' ? 'dim' : null;
 }
 
 /**
- * The grid's cells for `month` (`year * 12 + month - 1`): a heading row, then six weeks from
- * `first_weekday` (1 Monday ... 7 Sunday), each led by its ISO week number with `week_numbers`.
+ * The grid's cells for `month` (`year * 12 + month - 1`): a heading row, then up to six weeks
+ * from `first_weekday` (1 Monday ... 7 Sunday), each led by its ISO week number with
+ * `week_numbers`. A trailing week that holds no day of the month is dropped, so the grid ends on
+ * the month's last row.
  *
  * @param {number} month
  * @param {number} today a day number
@@ -201,7 +219,24 @@ export function month_cells(month, today, first_weekday, week_numbers) {
         if (week_numbers) cells.push({ kind: 'week', text: String(iso_week(row)), ...plain });
         for (let day = row; day < row + 7; day++) cells.push(day_cell(day, month, today));
     }
+    trim_other_weeks(cells, week_numbers);
     return cells.map((c, slot) => ({ slot, ...c }));
+}
+
+/**
+ * Drops trailing rows made only of other months' days, keeping the heading and at least one week.
+ *
+ * @param {Omit<Cell, 'slot'>[]} cells
+ * @param {boolean} week_numbers
+ */
+function trim_other_weeks(cells, week_numbers) {
+    const width = week_numbers ? 8 : 7;
+    while (cells.length > 2 * width) {
+        const last = cells.slice(-width);
+        const days = week_numbers ? last.slice(1) : last;
+        if (!days.every((c) => c.other)) break;
+        cells.splice(-width);
+    }
 }
 
 /**

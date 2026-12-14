@@ -71,7 +71,11 @@ export function brightness_list({ source } = {}) {
     );
     // A `source` may have no intents to hold.
     if (typeof b.hold === 'function') b.hold('live');
-    return w.column([w.each(b.displays, display_row)], { class: 'brightness_list' });
+    return w.column([w.each(b.displays, display_row)], {
+        class: 'brightness_list',
+        spacing: 4,
+        min_width: 280,
+    });
 }
 
 /** @param {BrightnessDisplay} d */

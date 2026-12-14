@@ -1,8 +1,8 @@
 // `w.cycle` (widgets.md, "Behaviour widgets"): one of a list of choices, such as a power
 // profile. A click picks the next (round from the last to the first); scrolling up or right steps
 // toward the last and stops at the ends. Hidden while the value is null. The current choice is a
-// class, so CSS can colour each.
-import { any, boolean, callback, record_of } from '../checks.js';
+// class, and its tone (from `tones`) tints the icon.
+import { any, boolean, callback, number, record_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { as_signal, changing, Signal, setter } from '../signal.js';
 import { row } from './box.js';
@@ -18,20 +18,39 @@ const by_choice = record_of(any, 'an object by choice');
 const icons_check = (v) =>
     is_plain_object(v) || typeof v === 'function' ? null : 'an object by choice, or a function';
 
-/** `w.cycle(value, choices, { names, icons, label, on_change })`. */
+/** `w.cycle(value, choices, { names, icons, tones, label, label_chars, on_change })`. */
 export const cycle = define_widget('cycle', {
     content: [any, any],
-    options: { names: by_choice, icons: icons_check, label: boolean, on_change: callback },
-    fixed: ['names', 'icons', 'label', 'on_change'],
-    render([given, choices], { names = {}, icons, label: labelled = true, on_change }) {
+    options: {
+        names: by_choice,
+        icons: icons_check,
+        tones: icons_check,
+        label: boolean,
+        label_chars: number,
+        on_change: callback,
+    },
+    fixed: ['names', 'icons', 'tones', 'label', 'label_chars', 'on_change'],
+    render(
+        [given, choices],
+        { names = {}, icons, tones, label: labelled = true, label_chars, on_change },
+    ) {
         const current = as_signal(given);
         const list = as_signal(choices);
         const choose = chooser(current, on_change);
         const key = () => String(current.get() ?? '');
         const icon_of = typeof icons === 'function' ? icons : (/** @type {string} */ k) => icons[k];
+        const tone_of = typeof tones === 'function' ? tones : (/** @type {string} */ k) => tones[k];
         const parts = [
-            icons && icon_widget(() => icon_of(current.get()) ?? null),
-            labelled && label(() => names[key()] ?? key(), { class: 'name', xalign: 0 }),
+            icons &&
+                icon_widget(() => icon_of(current.get()) ?? null, {
+                    tone: () => tone_of(current.get()) ?? null,
+                }),
+            labelled &&
+                label(() => names[key()] ?? key(), {
+                    class: 'name',
+                    xalign: 0,
+                    min_chars: label_chars,
+                }),
         ];
         return row(parts, {
             class: key,

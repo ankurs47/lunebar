@@ -40,6 +40,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | `sensitive` | `false` greys out and ignores input |
 | `hexpand`, `vexpand`, `halign`, `valign` | GTK packing; sizes and spacing are CSS |
 | `span` | Columns taken in a `w.grid` |
+| `min_width`, `min_height` | The widget's minimum size, in px (`width_request`): a dropdown's width, a cell's size |
 | `on_click(self)`, `on_right_click(self)`, `on_middle_click(self)` | On any widget; a command array is spawned, its signals and functions read then (and closes the dropdown it's in) |
 | `on_scroll(dir, self)` | `up`, `down`, `left`, `right`; touchpad accumulated into steps |
 | `on_hover(inside, self)` | Pointer enters or leaves |
@@ -60,14 +61,14 @@ menu-only item's menu on a left click.
 | --- | --- | --- |
 | `w.row`, `w.column` | `GtkBox.row`, `GtkBox.column` | `(children, { spacing, homogeneous })`; spacing from the theme unless given ([theming.md](theming.md#classes-and-the-node-tree)) |
 | `w.group` | `GtkBox.group` | `(children, { spacing })`; hides while no child is visible |
-| `w.grid` | `GtkGrid` | `(children, { columns })`, default 2 columns; `span` on children |
+| `w.grid` | `GtkGrid` | `(children, { columns, spacing })`, default 2 columns; `span` on children |
 | `w.flow` | `GtkFlowBox` | `(children, { max_per_line, spacing })`; wrapping chips |
 | `w.scroll` | `GtkScrolledWindow` | `(child, { max_height, max_width, horizontal })` |
 | `w.overlay` | `GtkOverlay` | `([base, ...overlays])`; badges placed with `halign`/`valign` |
 | `w.stack` | `GtkStack` | `(page, { name: widget }, { transition })`; every page kept |
 | `w.revealer` | `GtkRevealer` | `(reveal, child, { transition, duration })` |
 | `w.separator` | `GtkSeparator` | `({ orientation })` |
-| `w.label` | `GtkLabel` | `(text, { markup, max_chars, wrap, xalign })` |
+| `w.label` | `GtkLabel` | `(text, { markup, max_chars, min_chars, wrap, xalign })`; `min_chars` reserves room for n characters (`width_chars`), as a value's "100%" |
 | `w.text` | `GtkLabel` | `(text, { role, markup, max_chars, wrap, xalign })`; `role` is `display`, `title`, `body`, `detail`, `caption` or `note`, added as the class `role-<role>` the text primitives style. Shorthands `w.title`, `w.caption`, `w.detail`, `w.note`, `w.display` fix the role and take no `role` |
 | `w.icon` | `GtkImage` | `(icon)`: a `bar.icon` reference or theme name ([icons.md](icons.md)) |
 | `w.image` | `GtkPicture` | `(src, { fit })`: path, `file://` or `https://` (cached); clips to `border-radius` |
@@ -91,15 +92,15 @@ Children also take `bar.icon` references, which become `w.icon` the way strings 
 
 The shapes most bar widgets share, built from primitives in JS like the built-ins and taking the
 common props. Built-ins use them too (volume's parts, battery and peripherals are meters, power
-profile a cycle). `levels` are unconditional: a built-in whose levels hold only sometimes (battery,
-low only on battery) passes its own classes from `bar.levels` of a value that is `null` otherwise.
+profile a cycle). `levels` are unconditional: a built-in whose levels hold only sometimes reads
+`bar.tone` of a value that is `null` otherwise, and passes it as the meter's `tone`.
 
 | Widget | Call | Behaviour |
 | --- | --- | --- |
 | `w.counter` | `(icon, count, { hide_zero })` | Icon and count; the count hides at 0, `.unread` while above; `hide_zero` hides the whole widget |
-| `w.meter` | `(icon, value, { label, levels, below, max, step, format, graph, progress })` | Icon and value (`format` `'percent'` of `max` by default, or `'bytes'`, `'duration'`, `'celsius'`, a function, or `false` for no text); `levels` (`{ warning: 70, critical: 90 }`, percent of `max`) become exclusive classes, `below: true` when low is bad; `graph: n` adds a history graph, `progress: true` a level bar; `step` scrolls a writable `value` within `0..max`, snapping to multiples of the step (47 → 50); `max` may change (a signal or function: a volume's highest level); default tooltip |
+| `w.meter` | `(icon, value, { label, levels, below, max, step, format, graph, progress, value_chars })` | Icon and value (`format` `'percent'` of `max` by default, or `'bytes'`, `'duration'`, `'celsius'`, a function, or `false` for no text); `levels` (`{ warning: 70, critical: 90 }`, percent of `max`) become exclusive classes, `below: true` when low is bad; `graph: n` adds a history graph, `progress: true` a level bar; `step` scrolls a writable `value` within `0..max`, snapping to multiples of the step (47 → 50); `max` may change (a signal or function: a volume's highest level); `value_chars` reserves the value's room; its `tone` reaches the icon; default tooltip |
 | `w.toggle` | `(active, { icons, label, on_toggle })` | `icons: [off, on]`, the one `selected` state while on. A click calls `on_toggle(!active)`, default setting a writable `active`; once its Promise settles, a poll's `refresh()` runs |
-| `w.cycle` | `(value, choices, { names, icons, label, on_change })` | Icon and name of `value`, which is also a class; a click picks the next choice (round), scrolling steps and stops at the ends; hidden while `null`. `icons` is an object or a function; `on_change` defaults to setting a writable `value`. `w.power_profile` is one |
+| `w.cycle` | `(value, choices, { names, icons, tones, label, label_chars, on_change })` | Icon and name of `value`, which is also a class; a click picks the next choice (round), scrolling steps and stops at the ends; hidden while `null`. `icons` and `tones` are objects by choice or functions; the current choice's tone tints the icon, `label_chars` keeps the name's width. `on_change` defaults to setting a writable `value`. `w.power_profile` is one |
 | `w.actions` | `(items)` | A column of `{ label, icon, detail, tooltip, run }` buttons; `items` may be a signal. A click runs `run` (a command or function) and closes the dropdown |
 | `w.menu` | `(icon, items, options)` | A button whose dropdown is `w.actions(items)` |
 
@@ -123,16 +124,16 @@ contract.
 | `w.chip(text, { icon, on_click })` | button (with `on_click`) or box: icon?, text | `.chip`, a pill of `--chip-*`; a tone and variant tint it as other controls; a signal `text` hides it while empty |
 | `w.empty(icon, title, { note, loading })` | column: icon (a spinner while `loading`), title, note? | `.empty`; what a list shows while there's nothing in it; `--empty-*` |
 | `w.section(title, children)` | column: caption, ...children | `.section`, `.caption`; hides while every child is hidden, as `w.group` |
-| `w.facts(entries, { key })` | grid of `[key, value]` pairs, 2 columns | `.facts`, `.key`, `.value`; the two-column case of `w.table`; leave a missing value out of the list instead (below) |
-| `w.table(rows, { columns, keys, key })` | grid; each row a list of cells | `.table`; text cells in the first column are `.key` when `keys`; `--table-col-gap`, `--table-row-gap` |
+| `w.facts(entries, { key, spacing })` | grid of `[key, value]` pairs, 2 columns | `.facts`, `.key`, `.value`; the two-column case of `w.table`; leave a missing value out of the list instead (below) |
+| `w.table(rows, { columns, keys, key, spacing })` | grid; each row a list of cells | `.table`; text cells in the first column are `.key` when `keys`; `--table-col-gap`, `--table-row-gap` |
 | `w.stat(caption, value, { detail, note, progress, max, marks, chart, chart_kind, compact })` | column: line(caption, figure), detail?, note?, `w.progress`?, `w.graph`?; `compact` stacks the figure over its caption as a tile | `.stat`, `.caption`, `.figure`, `.detail`, `.note`; the level bar and chart only when given; `--stat-gap`, the panel variables on `.compact` |
 | `w.gauge(value, { caption, low, high, min, max, marks, format })` | caption over the bar and its value, or a range's bounds on each side | `.gauge`, `.caption`, `.value`, `.low`, `.high`; `format` (default `percent`) reads the value's text, `false` leaves it out. The bounds and a caption are alternatives, not both |
 | `w.ranked(name, figure, { max, format })` | row: name, figure, bar of its share | `.ranked`, `.name`, `.figure`; `max` is 100 by default (figures as percentages), a ranking passes its first row's figure; `format` `percent` of `max` |
 | `w.message({ icon, title, body, time, source, actions, dismiss, dismissable, on_click, sensitive })` | card: row(button(icon?, column(row(title, time), body?, source?)), dismiss?), actions row | `.message` on the panel's surface; its tone (the urgency) draws the bar at its start; `actions` a list of `{ key, label, run, tooltip }`, `sensitive` gates them; the main area runs `on_click` (the default action), `dismiss` the close button, shown while `dismissable` |
-| `w.item({ icon, title, subtitle, trailing, busy, error, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle), spinner while busy, trailing?), error line? | `.item`, `.busy` while busy, `.error` on the line. Title and subtitle are cut with "…" past 40 characters. Insensitive while busy unless `sensitive` is given; `error` takes an error (its `reason`) or text: `busy: join.running, error: join.error` |
+| `w.item({ icon, mark, checked, title, subtitle, trailing, selected, busy, error, expanded, body, on_click, sensitive })` | column: button(row: icon?, column(title, subtitle), spinner while busy, trailing?), error line? | `.item`, `.busy` while busy, `.error` on the line; its `tone` reaches the lead and the title. Title and subtitle are cut with "…" past 40 characters. Insensitive while busy unless `sensitive` is given; `error` takes an error (its `reason`) or text: `busy: join.running, error: join.error` |
 | `w.level(value, { icon, name, subtitle, muted, max, step })` | row: mute button(icon), column(row(name, subtitle), `w.slider`), percent | `.level`, `.muted`; the slider sets the writable `value` (a percent, shown as it is), `max` (100) bounds it; the button toggles a writable `muted`; the button reads the control variables, the slider the track variables |
 | `w.choices(value, options, { names, icons })` | homogeneous row of buttons | `.choices`; `.choice` per button with the option as a class, `.selected` on the current (the one current-item state); a click sets the writable `value`. `names`, `icons`: objects or functions of the option; `--choice-padding`, `--choice-radius` |
-| `w.list(items, row, { key, empty, empty_icon, status })` | status line?, `w.empty`?, `w.each(items, row, { key })` | `.list`; the placeholder (its icon, `empty_icon`, its title, `empty`) shows once there are no items and `status` (if given) has a value; the status line as on a dropdown's content ([Status](#status)) |
+| `w.list(items, row, { key, empty, empty_icon, status, spacing })` | status line?, `w.empty`?, `w.each(items, row, { key })` | `.list`; the placeholder (its icon, `empty_icon`, its title, `empty`) shows once there are no items and `status` (if given) has a value; the status line as on a dropdown's content ([Status](#status)) |
 | `w.strip(items, row, { key })` | `w.each` in a row, on the bar | `.strip`; the bar's row of selectable buttons (workspaces, the taskbar, the tray): the buttons take the one `selected` state and `urgent`; a theme styles the strip with the module and group variables |
 | `w.module(children)` | a row on the module surface | `.module`; the bar's unit: an icon and text, optionally a small graph or bar. Every bar child is one already (the bar classes its children); `w.module` is the explicit form for a user's own bar widget; `--module-*` |
 

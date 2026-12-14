@@ -44,28 +44,40 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
     return w.column(
         [
             output_row(audio, chevron(unfolded, details)),
-            w.revealer(() => unfolded.get() && details(), w.column(parts, { class: 'details' }), {
+            w.revealer(() => unfolded.get() && details(), w.column(parts, { spacing: 8 }), {
                 transition: 'slide_down',
             }),
         ],
-        { class: 'mixer' },
+        // GTK adds a box's spacing around the always-built revealer even while its content is
+        // folded, so the gap comes and goes with the details, not the rows.
+        {
+            class: 'mixer',
+            min_width: 280,
+            spacing: () => (unfolded.get() ? 12 : 0),
+        },
     );
 }
 
 /**
- * The button that unfolds the details, shown while there are any; CSS turns it down.
+ * The button that unfolds the details, shown while there are any: its chevron turns down while
+ * they show.
  *
  * @param {import('../signal.js').State<boolean>} unfolded
  * @param {() => boolean} details
  */
 function chevron(unfolded, details) {
-    return w.button(w.icon(icon.chevron_right), {
-        class: { chevron: true, unfolded },
-        valign: 'center',
-        visible: details,
-        tooltip: () => (unfolded.get() ? 'Hide details' : 'Show details'),
-        on_click: () => unfolded.set(!unfolded.peek()),
-    });
+    return w.button(
+        w.icon(() => (unfolded.get() ? icon.chevron_down : icon.chevron_right)),
+        {
+            class: { unfolded },
+            valign: 'center',
+            min_width: 28,
+            min_height: 28,
+            visible: details,
+            tooltip: () => (unfolded.get() ? 'Hide details' : 'Show details'),
+            on_click: () => unfolded.set(!unfolded.peek()),
+        },
+    );
 }
 
 /**
@@ -98,7 +110,6 @@ function output_row(audio, chevron) {
 /** @param {AudioService} audio */
 function play_on(audio) {
     return w.section('Play on', [w.each(audio.sinks, device_row)], {
-        class: 'sinks',
         visible: () => choices(audio.sinks.get()),
     });
 }
@@ -116,7 +127,7 @@ function input_section(audio) {
         w.column([w.each(audio.sources, device_row)]),
     );
     return w.section('Input', [level, sources], {
-        class: 'input',
+        tone: 'info',
         visible: () => audio.source.get() !== null,
     });
 }
@@ -125,7 +136,7 @@ function input_section(audio) {
 function streams_section(audio) {
     const row_of = (/** @type {AudioStream} */ s) => stream_row(s, max_of(audio));
     return w.section('Applications', [w.each(audio.streams, row_of)], {
-        class: 'streams',
+        tone: 'warning',
         visible: () => audio.streams.get().length > 0,
     });
 }
@@ -190,38 +201,44 @@ function kind_icon(device) {
 
 /**
  * A sink or source to pick: a check while it's the default, what kind of device it is, and its
- * name; its ports below when it has several.
+ * name; the current one is the one `selected` state. Its ports below when it has several.
  *
  * @param {AudioDevice} device
  */
 function device_row(device) {
     // Fills the row and ellipsizes, never widening the mixer (see w.level's names).
     const name = w.label(() => device.name.get(), { xalign: 0, max_chars: 1, hexpand: true });
-    const check = w.icon(() => (device.default.get() ? icon.check : null));
-    const kind = w.icon(() => kind_icon(device), { class: 'kind' });
+    // The check's room stays on every row, so the names line up.
+    const check = w.icon(() => (device.default.get() ? icon.check : null), { min_width: 16 });
+    const kind = w.icon(() => kind_icon(device), { min_width: 16 });
     return w.column([
-        w.button(w.row([check, kind, name]), {
-            class: { device: true, current: device.default },
+        w.button(w.row([check, kind, name], { spacing: 10 }), {
+            class: ['device', { selected: device.default }],
             on_click: () => device.make_default(),
         }),
         w.show(
             () => device.ports.get().length > 1,
-            w.row([w.each(device.ports, (/** @type {Port} */ p) => port_button(device, p))], {
-                class: 'ports',
-            }),
+            w.row(
+                [
+                    w.label('', { min_width: 34 }),
+                    w.each(device.ports, (/** @type {Port} */ p) => port_button(device, p)),
+                ],
+                { spacing: 4 },
+            ),
         ),
     ]);
 }
 
 /**
- * One of a device's ports; `w.each` hands a plain item's fields to its row as signals.
+ * One of a device's ports; `w.each` hands a plain item's fields to its row as signals. The port
+ * in use is the one `selected` state.
  *
  * @param {AudioDevice} device
  * @param {Port} port
  */
 function port_button(device, port) {
     return w.button(w.label(port.name), {
-        class: { port: true, active: () => device.port.get() === port.id.get() },
+        class: ['port', { selected: () => device.port.get() === port.id.get() }],
         sensitive: port.available,
         on_click: () => device.port.set(port.id.peek()),
     });

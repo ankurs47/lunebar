@@ -76,11 +76,14 @@ function workspace_button(ws, format, apps, windows) {
     const icon = (/** @type {Window} */ win) => app_icon(() => win.app_id.get());
     return w.button([w.label(text), ...(apps ? [w.each(mine, icon)] : [])], {
         class: {
+            workspace: true,
             selected: ws.active,
             focused: ws.focused,
             urgent: ws.urgent,
             empty: () => windows.get() !== null && mine.get().length === 0,
         },
+        // The active and urgent ones speak up; the rest read dim.
+        emphasis: () => (ws.active.get() || ws.urgent.get() ? null : 'dim'),
         on_click: () => ws.focus(),
     });
 }

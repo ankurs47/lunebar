@@ -1,7 +1,7 @@
 // `w.list` (widgets.md, "Parts"): `w.each`'s rows under the status lines of the work that fills
 // them, with a placeholder once there is a value and no rows.
 
-import { callback, text } from '../../checks.js';
+import { callback, number, text } from '../../checks.js';
 import { as_signal } from '../../signal.js';
 import { column } from '../box.js';
 import { define_widget } from '../define.js';
@@ -12,12 +12,18 @@ import { status_line } from '../status_line.js';
 import { empty as empty_widget } from './empty.js';
 import { current, text_of } from './text.js';
 
-/** `w.list(items, row, { key, empty, empty_icon, status })`. */
+/** `w.list(items, row, { key, empty, empty_icon, status, spacing })`. */
 export const list = define_widget('list', {
     content: [list_check, callback],
-    options: { key: key_check, empty: text, empty_icon: icon_check, status: check_status },
-    fixed: [1, 'key', 'status'],
-    render([items, row], { key, empty, empty_icon, status }) {
+    options: {
+        key: key_check,
+        empty: text,
+        empty_icon: icon_check,
+        status: check_status,
+        spacing: number,
+    },
+    fixed: [1, 'key', 'status', 'spacing'],
+    render([items, row], { key, empty, empty_icon, status, spacing }) {
         const rows = as_signal(items);
         const phase = status === undefined ? null : phase_of(status);
         // A value: not pending, nor failed without one.
@@ -27,13 +33,16 @@ export const list = define_widget('list', {
         const shown = () =>
             none() &&
             (typeof placeholder.shown === 'function' ? placeholder.shown() : placeholder.shown);
-        return column([
-            status !== undefined && status_line(status),
-            empty !== undefined &&
-                empty_widget(empty_icon, () => (shown() ? current(placeholder.text) : null), {
-                    visible: shown,
-                }),
-            each(items, row, { key }),
-        ]);
+        return column(
+            [
+                status !== undefined && status_line(status),
+                empty !== undefined &&
+                    empty_widget(empty_icon, () => (shown() ? current(placeholder.text) : null), {
+                        visible: shown,
+                    }),
+                each(items, row, { key }),
+            ],
+            { spacing },
+        );
     },
 });

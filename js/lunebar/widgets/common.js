@@ -15,6 +15,7 @@ import { class_list } from './props.js';
 import { report_at } from './site.js';
 import { set_span } from './span.js';
 import { apply_status } from './status.js';
+import { gtk_limit } from './widget.js';
 
 const CLICKS = /** @type {const} */ ([
     ['on_click', 1],
@@ -52,6 +53,8 @@ export function apply_common(widget, bp, mount) {
     const anchor = spec ? new Anchor(widget, bp, spec, mount) : null;
     const { visible, ...packing } = SAME_NAMED;
     bind_props(widget, bp, mount, packing);
+    bind_prop(bp, 'min_width', mount, (v) => widget.set('width_request', gtk_limit(v)));
+    bind_prop(bp, 'min_height', mount, (v) => widget.set('height_request', gtk_limit(v)));
     // An anchor stays shown while its own dropdown is open (dropdowns.md, "Behaviour").
     bind_prop(bp, 'visible', mount, (v) => (anchor ? anchor.show(v) : widget.set(visible, v)));
     if ('status' in bp.props) apply_status(widget, bp, mount);

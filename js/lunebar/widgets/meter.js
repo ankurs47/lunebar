@@ -9,6 +9,7 @@ import { as_signal, Derive, is_writable } from '../signal.js';
 import { history } from '../source.js';
 import { row } from './box.js';
 import { scroll_sign } from './common.js';
+import { tone_check } from './common_props.js';
 import { define_widget } from './define.js';
 import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
@@ -39,8 +40,8 @@ const graph_check = (v) =>
 const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
 
 /**
- * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress })`; `max` may
- * change (a volume's highest level).
+ * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress,
+ * value_chars })`; `max` may change (a volume's highest level).
  */
 export const meter = define_widget(
     'meter',
@@ -55,8 +56,11 @@ export const meter = define_widget(
             format: format_check,
             graph: graph_check,
             progress: boolean,
+            value_chars: number,
+            // The meter's tone reaches its icon, as a section's reaches its captions.
+            tone: tone_check,
         },
-        fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress'],
+        fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress', 'value_chars'],
         render([icon, value], options) {
             const { label, step, graph, progress } = options;
             const v = as_signal(value);
@@ -68,9 +72,10 @@ export const meter = define_widget(
             });
             const format = options.format ?? 'percent';
             const shown = format === false ? null : formatted(v, percent, format);
-            // Left-aligned in the width CSS gives it, so the widget keeps its place as it changes.
+            // The icon takes the meter's tone; the value stays its own colour unless the caller
+            // tints the whole meter (a variant).
             const parts = [
-                icon != null && icon_widget(icon),
+                icon != null && icon_widget(icon, { tone: options.tone }),
                 label != null &&
                     label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
                 progress &&
@@ -80,13 +85,20 @@ export const meter = define_widget(
                         hexpand: true,
                     }),
                 graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
-                shown && label_widget(shown, { class: 'value', xalign: 0 }),
+                shown &&
+                    label_widget(shown, {
+                        class: 'value',
+                        xalign: 0,
+                        min_chars: options.value_chars,
+                    }),
             ];
             const classes = options.levels
                 ? level_classes(percent, options.levels, { below: options.below })
                 : {};
             return row(parts, {
                 class: classes,
+                // On the root as a hook too; the row's own option, as rooted() leaves it.
+                tone: options.tone,
                 tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' '),
                 // Checked at the call: with a step, the value is writable.
                 ...(step ? { on_scroll: scroll_by(value, step, () => max.peek()) } : {}),

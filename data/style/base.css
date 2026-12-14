@@ -217,9 +217,10 @@ window.bar box.group {
   padding: var(--group-padding, 0);
 }
 
-/* A row, column or group given `spacing` takes only that: GTK adds the property to
+/* A row, column, group or grid given `spacing` takes only that: GTK adds the property to
    border-spacing. */
-box.own_spacing {
+box.own_spacing,
+grid.own_spacing {
   border-spacing: 0;
 }
 
@@ -258,10 +259,15 @@ window.bar button {
 }
 
 /* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
-   One set of hover and pressed rules, reading the control variables; a built-in's own more-specific
-   rule below still wins until it adopts these. The base stays transparent — GTK's button chrome is
-   reset once in `window.bar button` above. Each also under window.bar to outrank that reset (dropdowns
-   are its CSS children too); GTK CSS has no :where() to lower the reset instead. */
+   One set of hover and pressed rules, reading the control variables. The base stays transparent —
+   GTK's button chrome is reset once in `window.bar button` above. Each also under window.bar to
+   outrank that reset (dropdowns are its CSS children too); GTK CSS has no :where() to lower the
+   reset instead. */
+button {
+  border-radius: var(--control-radius, var(--radius-sm, 4px));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
+}
+
 button:hover,
 .clickable:hover,
 window.bar button:hover {
@@ -352,6 +358,10 @@ window.bar .strip button {
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
+window.bar .strip button.workspace {
+  min-width: var(--workspace-width, 24px);
+}
+
 window.bar .strip button:hover,
 window.bar .strip button.open {
   background: var(--strip-hover-bg, var(--_surface-raised));
@@ -366,1092 +376,9 @@ window.bar .strip button.selected {
   color: var(--on-accent);
 }
 
-/* A button's icon and label, the focused window's icon and title, the urgent alert and icons. */
-window.bar .strip button > box,
-window.bar .focused_window,
-window.bar .urgent > box {
+/* A strip button's icon and label. */
+window.bar .strip button > box {
   border-spacing: var(--strip-gap, var(--_space-2));
-}
-
-/* w.notifications: the bell and its badge; the bell lit while unread, dim in DND, and a bounce
-   while `.new` (400 ms after the count rises). */
-window.bar .notifications {
-  border-spacing: 2px;
-}
-
-window.bar .notifications.unread > image {
-  color: var(--accent);
-}
-
-window.bar .notifications.dnd > image {
-  color: var(--_text-muted);
-}
-
-window.bar .notifications > .count {
-  font-size: 0.85em;
-  font-weight: bold;
-}
-
-window.bar .notifications.new > image {
-  animation: bell_bounce 400ms ease-out;
-}
-
-@keyframes bell_bounce {
-  30% {
-    transform: translateY(-3px);
-  }
-  60% {
-    transform: translateY(1px);
-  }
-}
-
-
-
-/* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
-   windows (the focused one tinted, with an accent bar at its start) and a tile of actions. A
-   window's buttons stay quiet until hovered; closing, and "Close all", turn red then. Titles are dim
-   and brighten on hover, as the mixer's devices. Buttons are under window.bar to outrank the bar's
-   button reset. */
-
-.app_menu {
-  min-width: 280px;
-  border-spacing: 8px;
-}
-
-.app_section {
-  border-spacing: 2px;
-  padding: 4px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.app_section > .caption {
-  margin: 6px 8px 2px;
-}
-
-.app_section .window {
-  border-spacing: 4px;
-  padding: 2px 4px 2px 8px;
-  border-radius: var(--radius);
-  transition: background-color 150ms;
-}
-
-.app_section .window:hover {
-  background: alpha(var(--text), 0.08);
-}
-
-.app_section .window.focused {
-  background: alpha(var(--accent), 0.16);
-  box-shadow: inset 3px 0 var(--accent);
-}
-
-.app_section .item .title {
-  font-weight: normal;
-  color: var(--_text-dim);
-  transition: color 150ms;
-}
-
-.app_section .window:hover .item .title,
-.app_section .action:hover .title {
-  color: var(--text);
-}
-
-.app_section .window.focused .item .title {
-  font-weight: 700;
-  color: var(--text);
-}
-
-window.bar .app_section button {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  transition: background-color 150ms, color 150ms;
-}
-
-window.bar .app_section .window .item > button {
-  padding: 4px 0;
-}
-
-window.bar .app_section .window .item > button:hover {
-  background: none;
-}
-
-.app_section .workspace {
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  background: alpha(var(--text), 0.08);
-  color: var(--_text-muted);
-  font-size: smaller;
-}
-
-.app_section .workspace.here {
-  color: var(--accent);
-}
-
-window.bar .app_section .window button.bring_here,
-window.bar .app_section .window button.close {
-  padding: 4px;
-  color: var(--_text-muted);
-}
-
-window.bar .app_section .window button.bring_here:hover {
-  background: alpha(var(--text), 0.08);
-  color: var(--text);
-}
-
-window.bar .app_section .window button.close:hover {
-  background: alpha(var(--danger), 0.16);
-  color: var(--danger);
-}
-
-window.bar .app_section .action > button {
-  border-radius: var(--radius);
-}
-
-.app_section .action image {
-  color: var(--_text-dim);
-}
-
-.app_section .close_all:hover .title,
-.app_section .close_all:hover image {
-  color: var(--danger);
-}
-
-window.bar .app_section .close_all > button:hover {
-  background: alpha(var(--danger), 0.12);
-}
-
-/* w.tray: the apps' icons together on a soft pill, inset from the bar's edges, so they read as one
-   group wherever the tray sits; each icon dimmed while passive, tinted while it needs attention.
-   `box.tray`, since an item's menu is a `popover.dropdown.tray`; and its icons only (`>`), as the
-   taskbar's, so the menu's buttons don't take these. */
-
-window.bar box.tray {
-  margin: 5px 0;
-  padding: 0 3px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.8);
-}
-
-window.bar box.tray > button {
-  padding: 0 5px;
-  border-radius: var(--radius-sm);
-  transition: background-color 150ms;
-}
-
-/* A step lighter than the pill, rather than the pill's own colour. */
-window.bar box.tray > button:hover,
-window.bar box.tray > button.open {
-  background: alpha(var(--text), 0.12);
-}
-
-window.bar box.tray > button > .item_icon {
-  -gtk-icon-size: 16px;
-}
-
-window.bar box.tray > button.passive {
-  opacity: 0.6;
-}
-
-window.bar box.tray > button.attention {
-  background: alpha(var(--accent), 0.2);
-}
-
-/* A tray item's menu, in the network dropdown's language: the app on top, then its entries in a
-   tile; each row with a lead column (a mark or the entry's icon) so labels line up, a soft hover,
-   and the checked marks in the accent. */
-
-.tray_menu {
-  min-width: 240px;
-  border-spacing: 8px;
-}
-
-.tray_menu .header .subtitle {
-  color: var(--accent);
-}
-
-.tray_section {
-  padding: 4px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.tray_section .status {
-  color: var(--_text-muted);
-  margin: 6px 8px;
-}
-
-/* Under window.bar, to outrank the bar's button reset. */
-window.bar .tray_section button.entry {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  transition: background-color 150ms;
-}
-
-.tray_section button.entry > box {
-  border-spacing: 10px;
-}
-
-window.bar .tray_section button.entry:hover {
-  background: alpha(var(--text), 0.08);
-}
-
-window.bar .tray_section button.entry:disabled {
-  color: var(--_text-muted);
-}
-
-.tray_section .lead {
-  min-width: 16px;
-  -gtk-icon-size: 16px;
-  color: var(--_text-dim);
-}
-
-.tray_section .mark {
-  color: var(--accent);
-}
-
-.tray_section .entry.toggle:not(.checked) .mark:not(.radio) {
-  opacity: 0;
-}
-
-.tray_section .entry.toggle:not(.checked) .mark.radio {
-  color: var(--_text-muted);
-}
-
-.tray_section .entry.checked label {
-  font-weight: 600;
-}
-
-.tray_section .chevron {
-  -gtk-icon-size: 14px;
-  color: var(--_text-muted);
-}
-
-window.bar .tray_section button.back {
-  color: var(--_text-dim);
-  margin-bottom: 2px;
-}
-
-window.bar .tray_section button.back:hover {
-  color: var(--text);
-}
-
-.tray_section .entry_separator {
-  margin: 4px 8px;
-  min-height: 1px;
-  background: alpha(var(--text), 0.08);
-}
-
-/* w.volume: the output and mic halves, dimmed while muted; the mic tinted while an app records. */
-
-window.bar .volume {
-  border-spacing: 8px;
-}
-
-/* Each half dims on its own mute, not with the widget's `.muted`. */
-window.bar .volume.muted {
-  color: inherit;
-}
-
-window.bar .volume .output,
-window.bar .volume .mic {
-  border-spacing: 4px;
-}
-
-/* Room for "100%" in tabular figures, so the widget keeps its width. */
-window.bar .volume .value {
-  min-width: 2.8em;
-}
-
-window.bar .volume.muted .output,
-window.bar .volume.mic_muted .mic {
-  color: var(--_text-muted);
-}
-
-window.bar .volume.recording .mic {
-  color: var(--danger);
-}
-
-/* The calendar: a header (the weekday over the date, the ISO week as a pill), the time in a "Now"
-   tile, then the month in a tile of its own. Its cells are plain labels, so a theme styles them by
-   class: .today, .other, .weekend, .weekday, .week. */
-
-.calendar {
-  min-width: 300px;
-  border-spacing: 8px;
-}
-
-.calendar .now {
-  border-spacing: 2px;
-}
-
-.calendar .time {
-  font-size: 2.4em;
-  font-weight: 800;
-}
-
-.calendar .seconds {
-  margin-bottom: 6px;
-  font-size: 1.3em;
-  color: var(--_text-muted);
-}
-
-.calendar .day_of_year {
-  margin-bottom: 8px;
-  color: var(--_text-dim);
-}
-
-/* Shaped as a section, without a caption. */
-.calendar .month_tile {
-  border-spacing: 2px;
-  padding: 8px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.calendar .month_bar {
-  margin-bottom: 4px;
-}
-
-.calendar .month_bar .month {
-  font-weight: 700;
-}
-
-window.bar .calendar .month_bar button,
-.calendar .month_bar button {
-  padding: 4px 7px;
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-}
-
-window.bar .calendar .month_bar button:hover,
-.calendar .month_bar button:hover {
-  background: alpha(var(--text), 0.1);
-}
-
-.calendar .month_bar .go_today {
-  color: var(--accent);
-}
-
-.calendar .month_grid {
-  border-spacing: 2px;
-}
-
-/* The one-off grid: its cells are controls, so only their size and shape are the calendar's own;
-   the loudness comes from `emphasis`, today from the one `selected` state. */
-.calendar .month_grid > button {
-  min-width: 2.3em;
-  min-height: 2.1em;
-  border-radius: var(--radius-sm);
-  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
-}
-
-.calendar .month_grid > .weekday {
-  font-size: 0.85em;
-}
-
-.calendar .month_grid > .week {
-  min-width: 1.8em;
-  font-size: 0.75em;
-}
-
-.calendar .month_grid > .day.selected {
-  font-weight: 700;
-}
-
-/* w.weather: the condition's icon tinted by its class (sun warm, wet and night cool, storms red,
-   cloud and fog dim), the temperature in tabular figures. The dropdown (.forecast): a header, a
-   "Now" tile, four detail tiles, six hour tiles, and the days with their condition and total. */
-
-.weather > image {
-  color: var(--_text-dim);
-}
-
-.weather.clear > image,
-.forecast .clear > image,
-.forecast image.clear {
-  color: var(--warning);
-}
-
-.weather.clear.night > image,
-.forecast .clear.night > image,
-.forecast image.clear.night,
-.weather.rain > image,
-.forecast .rain > image,
-.forecast image.rain,
-.weather.snow > image,
-.forecast .snow > image,
-.forecast image.snow {
-  color: var(--info);
-}
-
-.weather.storm > image,
-.forecast .storm > image,
-.forecast image.storm {
-  color: var(--danger);
-}
-
-.weather.failed > image {
-  color: var(--warning);
-}
-
-.forecast {
-  min-width: 380px;
-  border-spacing: 6px;
-}
-
-.forecast .section {
-  padding: 8px;
-  border-spacing: 4px;
-}
-
-window.bar .forecast .refresh,
-.forecast .refresh {
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  color: var(--_text-dim);
-}
-
-window.bar .forecast .refresh:hover,
-.forecast .refresh:hover {
-  background: var(--_surface-raised);
-  color: var(--text);
-}
-
-.forecast .now {
-  border-spacing: 12px;
-  padding: 6px 12px;
-}
-
-.forecast .now > image {
-  -gtk-icon-size: 40px;
-}
-
-.forecast .now > .temp {
-  font-size: 2.2em;
-}
-
-.forecast .now > .temp {
-  font-weight: 800;
-}
-
-.forecast .now > .column {
-  border-spacing: 1px;
-}
-
-.forecast .now .description {
-  font-weight: 700;
-}
-
-.forecast .now .feels_like {
-  color: var(--_text-dim);
-}
-
-/* When rain starts or stops: blue while any is due, dim once it's dry for the next hours. */
-.forecast .outlook {
-  color: var(--info);
-  font-weight: 700;
-}
-
-.forecast .outlook.dry {
-  color: var(--_text-dim);
-  font-weight: normal;
-}
-
-/* Detail and hour tiles: one block each, in the section's tint. */
-.forecast .details,
-.forecast .hours {
-  border-spacing: 6px;
-}
-
-.forecast .detail,
-.forecast .hour_tile {
-  border-spacing: 1px;
-  padding: 6px 4px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.forecast .hour_tile {
-  background: alpha(var(--_surface-sunken), 0.7);
-}
-
-.forecast .detail > image,
-.forecast .hour_tile > image,
-.forecast .days > image {
-  -gtk-icon-size: 20px;
-}
-
-.forecast .detail > .caption {
-  color: var(--_text-muted);
-  font-size: 0.65em;
-  font-weight: 800;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.forecast .detail > .value,
-.forecast .hour_tile > .temp {
-  font-weight: 700;
-}
-
-.forecast .humidity > image,
-.forecast .chance.likely,
-.forecast .days > .low {
-  color: var(--info);
-}
-
-.forecast .uv > image,
-.forecast .sun > image,
-.forecast .days > .high {
-  color: var(--warning);
-}
-
-.forecast .hour_tile > .hour,
-.forecast .chance {
-  color: var(--_text-muted);
-  font-size: smaller;
-}
-
-.forecast .chance {
-  border-spacing: 2px;
-  -gtk-icon-size: 12px;
-}
-
-.forecast .days {
-  border-spacing: 10px 4px;
-  margin: 0 2px;
-}
-
-.forecast .days > .day {
-  min-width: 72px;
-  font-weight: 700;
-}
-
-.forecast .days > .low,
-.forecast .days > .high {
-  min-width: 28px;
-}
-
-/* The day's condition and total, the column that takes the room. */
-.forecast .days > .summary {
-  min-width: 130px;
-  color: var(--_text-dim);
-  font-size: smaller;
-}
-
-.forecast .attribution {
-  margin: 0 6px;
-  color: var(--_text-muted);
-  font-size: 0.75em;
-}
-
-/* The mixer */
-
-/* One row for the output: a chip tinted in its colour (--tone), the name over the slider, the
-   percent and the chevron; the details unfold below it, a caption over each part. The brightness
-   dropdown's rows (`.brightness_list`) are the same w.level rows, so they share these rules, and
-   this width: names ellipsize to fit it rather than widen it. */
-
-.mixer,
-.brightness_list {
-  min-width: 280px;
-  --tone: var(--accent);
-}
-
-.brightness_list {
-  border-spacing: 4px;
-}
-
-.mixer .input {
-  --tone: var(--info);
-}
-
-.mixer .streams {
-  --tone: var(--warning);
-}
-
-/* Each part of the details is a tile of its own. */
-.mixer .details {
-  border-spacing: 8px;
-  margin-top: 12px;
-}
-
-.mixer .section {
-  border-spacing: 4px;
-  padding: 10px 6px 6px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.mixer .section .caption {
-  margin: 0 8px 2px;
-}
-
-.mixer .section .level {
-  margin: 0 4px;
-}
-
-/* Small, spaced capitals in the section's colour. */
-.mixer .caption {
-  color: alpha(var(--tone), 0.85);
-  font-size: 0.7em;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  margin: 0 2px;
-}
-
-.mixer .level,
-.brightness_list .level {
-  border-spacing: 10px;
-}
-
-.mixer .level .names,
-.brightness_list .level .names {
-  border-spacing: 6px;
-  margin-top: 2px;
-}
-
-.mixer .level .names .subtitle,
-.brightness_list .level .names .subtitle {
-  color: var(--_text-muted);
-}
-
-.mixer .level.muted .name {
-  color: var(--_text-muted);
-}
-
-.mixer .level .percent,
-.brightness_list .level .percent {
-  min-width: 3em;
-  color: var(--_text-dim);
-}
-
-.mixer .level.muted .percent {
-  color: var(--_text-muted);
-}
-
-.mixer scale,
-.brightness_list scale {
-  padding: 6px 0;
-}
-
-.mixer scale trough,
-.brightness_list scale trough {
-  min-height: 4px;
-  border-radius: 999px;
-}
-
-.mixer scale trough highlight,
-.brightness_list scale trough highlight {
-  background: var(--tone);
-  border-radius: 999px;
-}
-
-/* A small knob in the row's colour; the margin centres it on the 4px track. */
-.mixer scale slider,
-.brightness_list scale slider {
-  min-width: 12px;
-  min-height: 12px;
-  margin: -4px;
-  border-radius: 999px;
-  border: none;
-  box-shadow: none;
-  background: var(--tone);
-  transition: transform 150ms;
-}
-
-.mixer scale:hover slider,
-.brightness_list scale:hover slider {
-  transform: scale(1.25);
-}
-
-.mixer .level.muted scale slider {
-  background: var(--_text-muted);
-}
-
-.mixer .level.muted scale trough highlight {
-  background: var(--_text-muted);
-}
-
-.mixer button,
-.brightness_list button {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 4px 8px;
-  transition: background-color 150ms;
-}
-
-.mixer button:hover {
-  background: alpha(var(--text), 0.08);
-}
-
-.mixer button.mute,
-.brightness_list button.mute {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-radius: var(--radius);
-  background: alpha(var(--tone), 0.16);
-  color: var(--tone);
-}
-
-.mixer button.mute:hover,
-.brightness_list button.mute:hover {
-  background: alpha(var(--tone), 0.3);
-}
-
-.mixer .level.muted button.mute {
-  background: alpha(var(--_text-muted), 0.16);
-  color: var(--_text-muted);
-}
-
-.mixer button.mute image,
-.brightness_list button.mute image {
-  -gtk-icon-size: 18px;
-}
-
-.mixer .level.muted button.mute .app_icon {
-  opacity: 0.4;
-}
-
-/* Turns down as the details unfold. */
-.mixer button.chevron {
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0;
-  color: var(--_text-dim);
-}
-
-.mixer button.chevron image {
-  transition: transform 200ms ease-out;
-}
-
-.mixer button.chevron:hover,
-.mixer button.chevron.unfolded {
-  color: var(--text);
-}
-
-.mixer button.chevron.unfolded image {
-  transform: rotate(90deg);
-}
-
-.mixer .device {
-  color: var(--_text-dim);
-  padding: 5px 8px;
-  border-radius: var(--radius);
-}
-
-.mixer .device:hover {
-  color: var(--text);
-}
-
-.mixer .device > box {
-  border-spacing: 10px;
-}
-
-/* The check's room is kept on every row, so the names line up. */
-.mixer .device image {
-  min-width: 16px;
-  color: var(--tone);
-}
-
-.mixer .device.current {
-  color: var(--text);
-}
-
-.mixer .ports {
-  border-spacing: 4px;
-  margin: 0 0 4px 34px;
-}
-
-.mixer .port {
-  padding: 2px 10px;
-  font-size: smaller;
-  color: var(--_text-dim);
-}
-
-.mixer .port.active {
-  background: alpha(var(--tone), 0.16);
-  color: var(--tone);
-}
-
-.mixer .stream + .stream {
-  margin-top: 4px;
-}
-
-/* w.battery and w.peripherals: only the icon is tinted, as the reference does: the laptop's green
-   on AC (charging or not), either yellow and red when low on battery. The state vocabulary's
-   whole-widget colours are reset. */
-
-window.bar .battery {
-  border-spacing: 4px;
-}
-
-window.bar .battery .value {
-  min-width: 2.8em;
-}
-
-window.bar .battery.charging,
-window.bar .battery.warning,
-window.bar .battery.critical,
-window.bar .peripherals.charging,
-window.bar .peripherals.warning,
-window.bar .peripherals.critical {
-  color: inherit;
-}
-
-/* Before the low tints, so a low device that charges still shows low. */
-window.bar .battery.plugged image,
-window.bar .peripherals.charging image {
-  color: var(--success);
-}
-
-window.bar .battery.warning image,
-window.bar .peripherals.warning image {
-  color: var(--warning);
-}
-
-window.bar .battery.critical image,
-window.bar .peripherals.critical image {
-  color: var(--danger);
-}
-
-/* w.power_profile: the icon in the profile's colour, caution while held back. The name keeps the
-   width of the longest ("Saver"), so switching doesn't move the bar. */
-
-window.bar .power_profile {
-  border-spacing: 4px;
-}
-
-window.bar .power_profile .name {
-  min-width: 3.2em;
-}
-
-window.bar .power_profile.power-saver image {
-  color: var(--success);
-}
-
-window.bar .power_profile.balanced image {
-  color: var(--info);
-}
-
-window.bar .power_profile.performance image {
-  color: var(--danger);
-}
-
-window.bar .power_profile.degraded image {
-  color: var(--warning);
-}
-
-/* w.peripherals' dropdown: a caption over a row per device, the low ones tinted. */
-
-.peripherals_list {
-  min-width: 240px;
-  border-spacing: 6px;
-  --tone: var(--success);
-}
-
-.peripherals_list .caption {
-  color: alpha(var(--tone), 0.85);
-  font-size: 0.7em;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  margin: 0 2px;
-}
-
-.peripherals_list .device {
-  border-spacing: 10px;
-  padding: 2px 4px;
-}
-
-.peripherals_list .device .percent {
-  color: var(--_text-dim);
-}
-
-.peripherals_list .device.charging image {
-  color: var(--success);
-}
-
-.peripherals_list .device.warning image {
-  color: var(--warning);
-}
-
-.peripherals_list .device.critical image {
-  color: var(--danger);
-}
-
-/* The state vocabulary would tint the whole row; only the icon is. */
-.peripherals_list .device.charging,
-.peripherals_list .device.warning,
-.peripherals_list .device.critical {
-  color: inherit;
-}
-
-/* w.network: muted while offline or the radio's off; the icon yellow while the connection is
-   short of the internet. A VPN shows as the signal icon with a lock drawn in (`.vpn`). */
-
-window.bar .network {
-  border-spacing: 6px;
-}
-
-window.bar .network.disconnected,
-window.bar .network.off {
-  color: var(--_text-muted);
-}
-
-window.bar .network.limited image {
-  color: var(--warning);
-}
-
-/* The network dropdown: the connection and the switch on top, then a tile per part, as the
-   mixer's. */
-
-.network_details {
-  min-width: 300px;
-  border-spacing: 8px;
-  /* The header's Wi-Fi switch takes the same colour as the parts below it. */
-  --tone: var(--info);
-}
-
-.network_details .header {
-  border-spacing: 10px;
-  margin: 0 4px;
-}
-
-.network_details .header .title {
-  font-weight: 700;
-}
-
-/* The parts (bar.dropdowns.network_connection, .vpn_profiles, .wifi_networks) are styled by their
-   own classes, so they look the same in a config's own panel. */
-
-.network_section {
-  --tone: var(--info);
-}
-
-.network_section {
-  border-spacing: 4px;
-  padding: 10px 8px 8px;
-  border-radius: var(--radius);
-  background: alpha(var(--_surface-raised), 0.45);
-}
-
-.network_section .caption {
-  color: alpha(var(--tone), 0.85);
-  font-size: 0.7em;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  margin: 0 2px;
-}
-
-/* A fact's key in the caption's style, in a column wide enough for "Gateway". */
-.network_section .facts {
-  border-spacing: 10px 4px;
-}
-
-.network_section .facts .key {
-  min-width: 6.5em;
-  color: var(--_text-muted);
-}
-
-.network_section .rates {
-  border-spacing: 16px;
-  margin-top: 4px;
-}
-
-.network_section .rates .rx {
-  color: var(--info);
-}
-
-.network_section .rates .tx {
-  color: var(--success);
-}
-
-.network_section .vpn {
-  border-spacing: 10px;
-  padding: 2px 4px;
-}
-
-.network_section button,
-.network_details button.editor {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 4px 8px;
-  transition: background-color 150ms;
-}
-
-.network_section button:hover,
-.network_details button.editor:hover {
-  background: alpha(var(--text), 0.08);
-}
-
-/* A network row: saved ones in the text colour, others dimmer; the connected one tinted, with an
-   accent bar at its start and "Connected" under its name. */
-
-.network_section .network > button > box {
-  border-spacing: 10px;
-}
-
-.network_section .network > button {
-  color: var(--_text-dim);
-  padding: 6px 8px;
-}
-
-.network_section .network.known > button {
-  color: var(--text);
-}
-
-.network_section .network.active > button {
-  background: alpha(var(--tone), 0.16);
-  box-shadow: inset 3px 0 var(--tone);
-}
-
-.network_section .network .title {
-  font-weight: normal;
-}
-
-.network_section .network.active .title {
-  font-weight: 700;
-}
-
-.network_section .network.active image {
-  color: var(--tone);
-}
-
-.network_section .network .subtitle,
-.network_section .vpn .status {
-  color: var(--tone);
-  font-size: smaller;
-}
-
-.network_section .network .strength,
-.network_section .network .saved,
-.network_section .network .lock {
-  color: var(--_text-muted);
-  font-size: smaller;
-}
-
-.network_section .network .strength {
-  min-width: 2.6em;
-}
-
-.wifi_networks .empty {
-  color: var(--_text-muted);
-  margin: 6px 8px;
 }
 
 /* `w.entry`: a text input, quiet until focused. */
@@ -1467,33 +394,6 @@ entry {
 
 entry:focus-within {
   border-color: var(--entry-focus-border, var(--_focus-ring));
-}
-
-/* Beside a saved network's row: forgets it. */
-.wifi_networks button.forget {
-  color: var(--_text-muted);
-}
-
-.wifi_networks button.forget:hover {
-  color: var(--danger);
-}
-
-.network_section .error {
-  color: var(--danger);
-  font-size: smaller;
-  margin: 0 8px 4px;
-}
-
-.network_details button.editor {
-  color: var(--_text-dim);
-}
-
-.network_details button.editor > box {
-  border-spacing: 6px;
-}
-
-.network_details button.editor:hover {
-  color: var(--text);
 }
 
 /* The parts (widgets.md, "Parts"): the built-ins' dropdown language for a config's own panels. A
@@ -1635,6 +535,25 @@ window.bar .item.selected {
 .item.selected > button,
 window.bar .item.selected > button {
   background: var(--row-selected-bg, var(--_selected-bg));
+}
+
+/* The armed state, the same way: the row takes the danger wash, not the whole column. */
+.item.armed,
+window.bar .item.armed {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.item.armed > button,
+window.bar .item.armed > button {
+  background: var(--armed-bg, alpha(var(--danger), 0.12));
+  color: var(--armed-fg, var(--danger));
+}
+
+.item.armed .subtitle {
+  color: var(--armed-fg, var(--danger));
 }
 
 .item .mark {
@@ -1895,103 +814,6 @@ tooltip {
   border-radius: var(--radius-sm);
 }
 
-/* w.power_menu (.power_actions): the user and host over the uptime pill, then rows of an icon chip,
-   the action and its hint. A row armed for a second click turns red over its draining line
-   (bar.arming's .arming_line). */
-
-.power_actions {
-  min-width: 300px;
-  border-spacing: 6px;
-}
-
-.power_action > .item > button > box > image {
-  padding: 7px;
-  border-radius: var(--radius-sm);
-  background: alpha(var(--text), 0.08);
-}
-
-.power_action.armed > .item > button {
-  background: alpha(var(--danger), 0.12);
-}
-
-.power_action.armed > .item > button > box > image {
-  background: alpha(var(--danger), 0.2);
-  color: var(--danger);
-}
-
-.power_action.armed .subtitle {
-  color: var(--danger);
-}
-
-.power_action {
-  border-spacing: 0;
-}
-
-.arming_line {
-  margin: -2px 8px 0;
-}
-
-.arming_line trough,
-.arming_line block {
-  min-height: 2px;
-  padding: 0;
-  border: none;
-  border-radius: 1px;
-  box-shadow: none;
-}
-
-.arming_line trough,
-.arming_line block.empty {
-  background: none;
-}
-
-.arming_line block.filled {
-  background: var(--danger);
-}
-
-/* bar.dropdowns.notifications (.notification_centre): the header over an app's caption per group,
-   and a `w.message` card per notification. */
-
-.notification_centre {
-  min-width: 360px;
-  border-spacing: 8px;
-}
-
-.notification_centre .list {
-  border-spacing: 6px;
-}
-
-.notification_centre .app {
-  font-size: 0.85em;
-  font-weight: bold;
-  color: var(--_text-muted);
-  margin: 4px 4px 0;
-}
-
-.notification_centre .message {
-  --message-accent: var(--message-critical-accent, 3px solid transparent);
-}
-
-.notification_centre .message.tone-danger {
-  --message-accent: 3px solid var(--tone);
-}
-
-.notification_centre .message.has_default button.open:hover {
-  background: var(--message-open-hover-bg, alpha(var(--text), 0.06));
-}
-
-.notification_centre button.clear {
-  background: alpha(var(--text), 0.1);
-  border: 1px solid alpha(var(--text), 0.12);
-  border-radius: var(--radius-sm, 4px);
-  padding: var(--_space-1) var(--_space-3);
-}
-
-.notification_centre button.clear:hover {
-  background: alpha(var(--accent), 0.25);
-  border-color: alpha(var(--accent), 0.5);
-}
-
 /* Primitives that GTK's theme draws in its own accent */
 
 scale trough,
@@ -2184,7 +1006,9 @@ image.toned,
 }
 
 /* `emphasis`: loudness, apart from hue. Untoned, the greys; toned, the tone mixed toward the
-   surface by the same amounts. */
+   surface by the same amounts. The greys are also under window.bar, to outrank the bar's button
+   reset (`color: inherit`), which would otherwise beat them on a button (a calendar cell, a tray
+   item). */
 .emphasis-strong {
   font-weight: var(--weight-strong, 700);
 }
@@ -2193,15 +1017,18 @@ image.toned,
   font-weight: normal;
 }
 
-.emphasis-dim {
+.emphasis-dim,
+window.bar .emphasis-dim {
   color: var(--_text-dim);
 }
 
-.emphasis-muted {
+.emphasis-muted,
+window.bar .emphasis-muted {
   color: var(--_text-muted);
 }
 
-.emphasis-faint {
+.emphasis-faint,
+window.bar .emphasis-faint {
   color: var(--_text-faint);
 }
 
@@ -2215,6 +1042,17 @@ image.toned,
 
 .toned.emphasis-faint {
   color: mix(var(--tone), var(--surface), 0.75);
+}
+
+/* The one current-item state: the active workspace, the open module, the current choice, today.
+   Under window.bar to outrank the bar's button reset, and before the variants, so a variant a
+   widget sets deliberately (today's `variant: filled`) paints over the state's own. */
+.selected,
+window.bar .selected {
+  background: var(--_selected-bg);
+  color: var(--_selected-fg);
+  border-color: var(--selected-border, currentColor);
+  box-shadow: var(--selected-shadow, none);
 }
 
 /* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. Each also
@@ -2309,16 +1147,9 @@ image {
 }
 
 /* States: one rule each, reading the state variables, and under window.bar to outrank the bar's
-   button reset. `selected` is the one current-item state; the built-ins move their own (`.active`,
-   `.focused`, `.open`, today) onto it in #273. GTK marks an insensitive widget's children
-   :disabled too, so only the controls themselves fade, not each level again. */
-.selected,
-window.bar .selected {
-  background: var(--_selected-bg);
-  color: var(--_selected-fg);
-  border-color: var(--selected-border, currentColor);
-  box-shadow: var(--selected-shadow, none);
-}
+   button reset. GTK marks an insensitive widget's children :disabled too, so only the controls
+   themselves fade, not each level again. (`selected` is before the variants, so a variant paints
+   over it.) */
 
 /* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
    component's own rules give it its surface. */

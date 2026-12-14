@@ -704,7 +704,7 @@ export function condition(code, night) {
 const KINDS = /** @type {Kind[]} */ (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm']);
 
 /**
- * A condition's kind and `night` as classes for `class:`.
+ * A condition's kind and `night` as classes for `class:`: state hooks, not the look.
  *
  * @param {() => { code: number, night: boolean } | null} which
  */
@@ -718,6 +718,21 @@ function condition_classes(which) {
         };
     }
     return classes;
+}
+
+/**
+ * A condition's meaning as a tone: storms danger, a clear day's sun warning, rain, snow and a
+ * clear night cool (info); cloud and fog carry none, their icon dims instead.
+ *
+ * @param {Kind} kind
+ * @param {boolean} night
+ * @returns {'danger' | 'warning' | 'info' | null}
+ */
+function condition_tone(kind, night) {
+    if (kind === 'storm') return 'danger';
+    if (kind === 'rain' || kind === 'snow') return 'info';
+    if (kind === 'clear') return night ? 'info' : 'warning';
+    return null;
 }
 
 // The bar
@@ -736,9 +751,18 @@ export const weather = w.define('weather', {
         const shown = () =>
             data.pending.get() ? null : { code: f().now.code, night: wx.night.get() };
         const failed = () => data.pending.get() && data.error.get() !== null;
+        const tone_of_icon = () => {
+            if (failed()) return 'warning';
+            const s = shown();
+            if (!s) return null;
+            return condition_tone(condition(s.code, s.night).kind, s.night);
+        };
         return w.row(
             [
-                w.icon(() => icon_of(shown(), failed())),
+                w.icon(() => icon_of(shown(), failed()), {
+                    tone: tone_of_icon,
+                    emphasis: () => (tone_of_icon() === null ? 'dim' : null),
+                }),
                 w.label(() => (shown() ? `${f().now.temp}°${f().unit}` : failed() ? '—' : '…'), {
                     class: 'temp',
                 }),
@@ -802,11 +826,11 @@ export function forecast_view(wx) {
                     details(wx, f),
                     hours_tile(wx, f),
                     days_tile(f),
-                    w.label('Weather data by Open-Meteo.com', { class: 'attribution', xalign: 0 }),
+                    w.note('Weather data by Open-Meteo.com', { xalign: 0 }),
                 ],
             ),
         ],
-        { class: 'forecast', status: data },
+        { class: 'forecast', status: data, spacing: 6, min_width: 380 },
     );
 }
 
@@ -855,34 +879,37 @@ export function origin_note(f) {
 function now_tile(wx, f) {
     const code = () => ({ code: f().now.code, night: wx.night.get() });
     const outlook = derive(() => rain_outlook(f(), wx.clock.get()));
-    const line = (/** @type {() => string} */ text, /** @type {string} */ cls) =>
-        w.label(text, { xalign: 0, class: cls });
-    return w.row(
-        [
-            w.icon(() => condition(code().code, code().night).icon),
-            w.label(() => `${f().now.temp}°`, { class: 'temp' }),
-            w.column(
-                [
-                    line(() => condition(f().now.code, false).text, 'description'),
-                    line(() => `Feels like ${f().now.feels_like}°`, 'feels_like'),
-                    w.label(() => outlook.get() ?? '', {
-                        xalign: 0,
-                        class: {
-                            outlook: true,
-                            dry: () => outlook.get()?.startsWith('Dry') ?? false,
-                        },
-                        visible: () => outlook.get() !== null,
-                    }),
-                ],
-                { valign: 'center' },
-            ),
-        ],
-        { class: { section: true, now: true, ...condition_classes(code) } },
-    );
+    const dry = () => (outlook.get() ?? '').startsWith('Dry');
+    return w.section(null, [
+        w.row(
+            [
+                w.icon(() => condition(code().code, code().night).icon, {
+                    size: 'lg',
+                    tone: () =>
+                        condition_tone(condition(code().code, code().night).kind, code().night),
+                }),
+                w.display(() => `${f().now.temp}°`),
+                w.column(
+                    [
+                        w.title(() => condition(f().now.code, false).text, { xalign: 0 }),
+                        w.detail(() => `Feels like ${f().now.feels_like}°`, { xalign: 0 }),
+                        w.label(() => outlook.get() ?? '', {
+                            xalign: 0,
+                            tone: () => (dry() ? null : 'info'),
+                            emphasis: () => (dry() ? 'dim' : 'strong'),
+                            visible: () => outlook.get() !== null,
+                        }),
+                    ],
+                    { spacing: 1, valign: 'center' },
+                ),
+            ],
+            { spacing: 12 },
+        ),
+    ]);
 }
 
 /**
- * Humidity, wind, UV index, and the next sunrise or sunset, in a row.
+ * Humidity, wind, UV index, and the next sunrise or sunset, in a row of panel tiles.
  *
  * @param {Weather} wx
  * @param {() => Forecast} f
@@ -895,35 +922,42 @@ function details(wx, f) {
     };
     return w.row(
         [
-            detail(icon.humidity, 'Humidity', () => `${f().now.humidity}%`, 'humidity'),
+            detail(icon.humidity, 'Humidity', () => `${f().now.humidity}%`, 'info'),
             detail(
                 icon.wind,
                 () => `Wind · gusts ${f().now.gusts}`,
                 () => f().now.wind,
-                'wind',
+                null,
             ),
-            detail(icon.uv, 'UV max', () => `${uv_max(f(), wx.clock.get()) ?? '—'}`, 'uv'),
+            detail(icon.uv, 'UV max', () => `${uv_max(f(), wx.clock.get()) ?? '—'}`, 'warning'),
             detail(
                 () => (wx.night.get() ? icon.sunrise : icon.sunset),
                 () => sun()?.name ?? 'Sunset',
                 sun_time,
-                'sun',
+                'warning',
             ),
         ],
-        { class: 'details', homogeneous: true },
+        { spacing: 6, homogeneous: true },
     );
 }
 
 /**
+ * A tile of a detail: its icon (tinted by its meaning), the value, and the caption. The panel
+ * surface, small type for the padding.
+ *
  * @param {IconRef | (() => IconRef)} image
  * @param {string | (() => string)} caption
  * @param {() => string} value
- * @param {string} name
+ * @param {'info' | 'warning' | null} tone
  */
-function detail(image, caption, value, name) {
+function detail(image, caption, value, tone) {
     return w.column(
-        [w.icon(image), w.label(value, { class: 'value' }), w.label(caption, { class: 'caption' })],
-        { class: ['detail', name] },
+        [
+            w.icon(image, { size: 'md', tone }),
+            w.title(value, { xalign: 0 }),
+            w.caption(caption, { xalign: 0 }),
+        ],
+        { surface: 'panel', size: 'sm', spacing: 1 },
     );
 }
 
@@ -938,7 +972,7 @@ function hours_tile(wx, f) {
     const timezone = () => f().timezone;
     return w.section('Next hours', [
         w.row([w.each(hours, (/** @type {any} */ h) => hour_tile(h, timezone), { key: 'at' })], {
-            class: 'hours',
+            spacing: 6,
             homogeneous: true,
         }),
     ]);
@@ -956,14 +990,17 @@ function hour_tile(h, timezone) {
     const which = () => ({ code: h.code.get(), night: h.night.get() });
     return w.column(
         [
-            w.label(hour_label, { class: 'hour' }),
+            w.label(hour_label, { emphasis: 'muted' }),
             w.icon(() => condition(h.code.get(), h.night.get()).icon, {
                 class: condition_classes(which),
+                size: 'md',
+                tone: () =>
+                    condition_tone(condition(h.code.get(), h.night.get()).kind, h.night.get()),
             }),
-            w.label(() => `${h.temp.get()}°`, { class: 'temp' }),
+            w.title(() => `${h.temp.get()}°`),
             chance(() => h.rain.get(), 10, { halign: 'center' }),
         ],
-        { class: 'hour_tile' },
+        { surface: 'sunken', size: 'sm', spacing: 1 },
     );
 }
 
@@ -980,7 +1017,7 @@ function days_tile(f) {
     return w.section('Forecast', [
         w.grid([w.each(rows, (/** @type {any} */ d) => day_row(d), { key: 'date' })], {
             columns: 6,
-            class: 'days',
+            spacing: 6,
         }),
     ]);
 }
@@ -999,32 +1036,48 @@ export function day_name(d, i, timezone) {
 }
 
 /**
- * A day's cells.
+ * A day's cells: the name, its icon, the condition and its total, the low and high (cool and
+ * warm), and the chance of rain.
  *
  * @param {{ [K in keyof Day | 'name']: Signal<any> }} d
  */
 function day_row(d) {
     const which = () => ({ code: d.code.get(), night: false });
     return [
-        w.label(d.name, { class: 'day', xalign: 0 }),
-        w.icon(() => condition(d.code.get(), false).icon, { class: condition_classes(which) }),
-        w.label(d.summary, { class: 'summary', hexpand: true, xalign: 0 }),
-        w.label(() => `${d.low.get()}°`, { class: 'low', xalign: 1 }),
-        w.label(() => `${d.high.get()}°`, { class: 'high', xalign: 1 }),
+        w.title(d.name, { xalign: 0, min_width: 72 }),
+        w.icon(() => condition(d.code.get(), false).icon, {
+            class: condition_classes(which),
+            size: 'md',
+            tone: () => condition_tone(condition(d.code.get(), false).kind, false),
+        }),
+        w.detail(d.summary, { hexpand: true, xalign: 0, min_width: 130 }),
+        w.label(() => `${d.low.get()}°`, { xalign: 1, min_width: 28, tone: 'info' }),
+        w.label(() => `${d.high.get()}°`, { xalign: 1, min_width: 28, tone: 'warning' }),
         chance(() => d.rain.get(), 1, { halign: 'end' }),
     ];
 }
 
 /**
- * The chance of rain after a rain icon: `.chance`, and `.likely` from `likely` percent.
+ * The chance of rain after a rain icon, info once it reaches `likely` percent.
  *
  * @param {() => number} percent
  * @param {number} likely
  * @param {{ halign: 'center' | 'end' }} options
  */
 function chance(percent, likely, { halign }) {
-    return w.row([w.icon(icon.umbrella), w.label(() => `${percent()}%`)], {
-        class: { chance: true, likely: () => percent() >= likely },
-        halign,
-    });
+    const on = () => percent() >= likely;
+    return w.row(
+        [
+            w.icon(icon.umbrella, {
+                size: 'sm',
+                tone: () => (on() ? 'info' : null),
+                emphasis: () => (on() ? null : 'muted'),
+            }),
+            w.label(() => `${percent()}%`, {
+                tone: () => (on() ? 'info' : null),
+                emphasis: () => (on() ? null : 'muted'),
+            }),
+        ],
+        { class: { likely: on }, spacing: 2, halign },
+    );
 }

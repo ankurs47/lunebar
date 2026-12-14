@@ -141,8 +141,8 @@ A shadow on the bar's own modules is clipped by the bar's surface; `--shadow-roo
 they show.
 
 `selected` is the one current-item state: the active workspace, the open module, the current
-choice, the calendar's today and the playing output move onto it from their own classes with the
-built-ins (#273).
+choice, the calendar's today, the connected network, the mixer's default device, the power
+profile's choice — the built-ins all use it (#273).
 
 ### The bar and dropdown
 
@@ -232,8 +232,8 @@ tooltip                                        (its own surface)
 | `dropdown`, name, `class` | Popover | Always |
 
 **Spacing** between a box's children is the theme's: `base.css` gives `.row` and `.column` a
-`border-spacing` (6px) that a widget's own rule overrides (`.section`, `.volume`), and so does a
-theme or `style.css`. The `spacing` prop replaces it for one box: GTK adds the property to
+`border-spacing` (6px) that a component's rule overrides (`.section`), and so does a
+theme or `style.css`. The `spacing` prop replaces it for one box or grid: GTK adds the property to
 `border-spacing`, so such a box is `.own_spacing`, which `base.css` sets to none. The default rule
 comes first and has one class, so any rule naming a widget wins; it can't be bar-only, as a
 dropdown sits inside `window.bar` and `window.bar .row` would outrank the dropdown's own rules.
@@ -259,7 +259,8 @@ renders a part) may change. A part class is scoped by its component: `.item .tit
 
 The state vocabulary remains for custom widgets (`.focused`, `.empty`, `.muted`, `.off`,
 `.warning`, `.critical`, `.charging`, `.connected`, `.playing`, …), coloured from the palette; the
-built-ins move their own states onto the ones above.
+built-ins have moved onto the states and the tone classes above, their state classes left only as
+hooks.
 
 ### The components' variables
 
@@ -275,7 +276,7 @@ through to its primitives.
 | `.empty` | `--empty-icon-size`, `--empty-padding`, `--empty-gap` |
 | `.separator` | `--separator-color`, `--separator-margin` |
 | `.item` | `--row-padding`, `--row-radius`, `--row-gap`, `--row-hover-bg`, `--row-selected-bg`, `--row-icon-size`, `--row-body-margin` |
-| `.level` | `--level-gap`, `--level-mute-size`; the mute button reads the control variables, the slider the track variables |
+| `.level` | `--level-gap`, `--level-names-gap` (between the name and its subtitle), `--level-mute-size`; the mute button reads the control variables, the slider the track variables |
 | `.gauge` | `--gauge-gap`, `--gauge-label-width`; the track variables |
 | `.table`, `.facts` | `--table-row-gap`, `--table-col-gap` (a grid's `border-spacing: <col> <row>`) |
 | `.message` | `--message-padding`, `--message-gap`, `--message-accent`, `--message-icon-size`, `--message-actions-gap`; the panel variables |
@@ -285,12 +286,13 @@ through to its primitives.
 | `.switch` | `--switch-width`, `--switch-height`, `--switch-radius`; `--switch-track`, `--switch-track-hover`, `--switch-track-on`, `--switch-track-on-hover`; `--switch-thumb`, `--switch-thumb-on`, `--switch-thumb-size`, `--switch-thumb-margin`, `--switch-thumb-radius`, `--switch-thumb-shadow` |
 | `.entry` | `--entry-bg`, `--entry-border`, `--entry-radius`, `--entry-padding`, `--entry-height`, `--entry-fg`, `--entry-focus-border` (the `--focus-ring` by default) |
 | `.chip` | `--chip-padding`, `--chip-radius`, `--chip-gap`, `--chip-bg`, `--chip-fg`; the tint and fill variables |
-| `.strip` | `--strip-gap`, `--strip-padding`, `--strip-radius`, `--strip-hover-bg`, `--strip-focused-bg`, `--strip-selected-bg` |
+| `.strip` | `--strip-gap`, `--strip-padding`, `--strip-radius`, `--strip-hover-bg`, `--strip-focused-bg`, `--strip-selected-bg`, `--workspace-width` (a workspace button's minimum width, so switching doesn't move the bar) |
 | `.module` | `--module-bg`, `--module-hover-bg`, `--module-open-bg`, `--module-selected-bg`, `--module-fg`, `--module-border`, `--module-shadow`, `--module-radius`, `--module-padding-x`, `--module-gap` |
 | `graph`, `.progress` | `--graph-height`, `--graph-stroke`; the track variables |
 | Controls | `--control-bg`, `--control-hover-bg`, `--control-radius`, `--control-padding` (a level's mute, a message's actions); the armed state: `--armed-bg`, `--armed-fg` |
 
-The calendar's month grid is the one one-off layout; its cells are controls using `selected` and
+The calendar's month grid is the one one-off layout; its cells are controls sized by the
+`min_width`/`min_height` props, using `selected` (today, filled in the accent) and
 `emphasis: dim`/`faint`, so no theme targets it. A widget that needs something not on this list is
 a missing component, not a reason to write widget CSS.
 
@@ -314,7 +316,7 @@ matugen rewriting `colors.css` restyles at once. Ways to change the look at runt
 | --- | --- |
 | `display: flex`, `grid`, `order`, `position` | Config layout: sections, `w.row`, `w.column`, `w.grid` |
 | `gap` | `border-spacing` (the default for rows and columns), or the `spacing` prop |
-| `width`, `height`, `max-width` | `min-width`, `min-height`; dropdown `max_height` |
+| `width`, `height`, `max-width` | the `min_width`, `min_height` props; dropdown `max_height` |
 | `:has()`, `:is()`, `:where()`, `:not(a, b)` | State classes; `:not()` takes one selector |
 | Attribute selectors | Classes |
 | `overflow` | `w.image` clips itself |

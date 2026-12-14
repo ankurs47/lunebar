@@ -31,10 +31,14 @@ export function wifi_networks({ source } = {}) {
     return w.section(
         'Networks',
         [
-            w.label('Scanning…', { class: 'empty', visible: () => networks().length === 0 }),
+            w.label('Scanning…', {
+                emphasis: 'muted',
+                xalign: 0,
+                visible: () => networks().length === 0,
+            }),
             w.each(networks, network_row),
         ],
-        { class: 'network_section wifi_networks', visible: radio },
+        { class: 'wifi_networks', tone: 'info', visible: radio },
     );
 }
 
@@ -91,6 +95,7 @@ function network_row(net) {
                 net.known,
                 w.button(w.icon(icon.close), {
                     class: 'forget',
+                    emphasis: 'muted',
                     tooltip: () => `Forget ${net.ssid.get()}`,
                     sensitive: () => !forget.running.get() && !join.running.get(),
                     on_click: () => forget(),
@@ -142,6 +147,9 @@ function item_of(net, join, forget) {
         busy,
         error: () => join.error.get() ?? forget.error.get(),
         class: { network: true, active: net.active, known: net.known },
+        // The connected one is the one selected state; unknown networks read quiet.
+        selected: net.active,
+        emphasis: () => (net.known.get() ? null : 'dim'),
         hexpand: true,
         tooltip: () => (net.active.get() ? null : `Connect to ${net.ssid.get()}`),
         on_click: () => join(null),
@@ -149,23 +157,32 @@ function item_of(net, join, forget) {
 }
 
 /**
- * A network row's trailing marks: saved, needs a password, connected, else its strength.
+ * A network row's trailing marks: saved, needs a password, connected, else its strength; quiet
+ * marks, a tabular strength.
  *
  * @param {WifiNetwork} net
  * @param {() => boolean} busy
  */
 function marks(net, busy) {
-    return w.row([
-        w.icon(icon.saved, { class: 'saved', tooltip: 'Saved', visible: () => net.known.get() }),
-        w.icon(icon.lock, {
-            class: 'lock',
-            tooltip: 'Needs a password',
-            visible: () => !net.known.get() && net.security.get() !== 'open',
-        }),
-        w.icon(icon.check, { class: 'tick', visible: () => net.active.get() && !busy() }),
-        w.label(() => format.percent(net.strength.get()), {
-            class: 'strength',
-            visible: () => !net.active.get() && !busy(),
-        }),
-    ]);
+    return w.row(
+        [
+            w.icon(icon.saved, {
+                class: 'saved',
+                tooltip: 'Saved',
+                visible: () => net.known.get(),
+            }),
+            w.icon(icon.lock, {
+                class: 'lock',
+                tooltip: 'Needs a password',
+                visible: () => !net.known.get() && net.security.get() !== 'open',
+            }),
+            w.icon(icon.check, { class: 'tick', visible: () => net.active.get() && !busy() }),
+            w.label(() => format.percent(net.strength.get()), {
+                class: 'strength',
+                min_chars: 4,
+                visible: () => !net.active.get() && !busy(),
+            }),
+        ],
+        { emphasis: 'muted' },
+    );
 }

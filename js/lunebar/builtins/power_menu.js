@@ -116,12 +116,13 @@ export function power_actions({ commands = {}, source } = {}, who = session()) {
             w.header(() => known(who.user) ?? hostname, {
                 subtitle: () => (known(who.user) ? hostname : ''),
                 icon: icon.power,
-                pill: () => known(who.uptime) ?? '',
+                // The uptime is a quiet detail, not a badge: plain dim text at the header's end.
+                trailing: w.detail(() => known(who.uptime) ?? '', { valign: 'center' }),
             }),
             w.section('Session', [row('lock'), row('suspend')]),
             w.section('System', [row('logout'), row('reboot'), row('power_off')]),
         ],
-        { class: 'power_actions' },
+        { class: 'power_actions', spacing: 6, min_width: 300 },
     );
 }
 
@@ -149,12 +150,15 @@ function action_row(key, armed, commands, power) {
                 subtitle: () => (is_armed() ? `Click again to ${verb}` : hint),
                 busy: run.running,
                 error: run.error,
+                // The one armed state: on the column as a hook, on the item so its row paints.
+                class: { armed: is_armed },
                 on_click: () => (verb ? armed.press(key, run) : run()),
             }),
             armed.line(key),
         ],
         {
             class: ['power_action', key, { armed: is_armed }],
+            spacing: 0,
             visible: () => allowed(key, commands, power),
         },
     );

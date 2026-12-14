@@ -40,16 +40,17 @@ export const volume = w.define('volume', {
         const recording = () => audio.recordings.get().length > 0;
         const parts = [output(audio)];
         if (mic !== false) parts.push(microphone(audio, mic === true ? () => true : recording));
+        // State classes as hooks; the look is each part's emphasis and the mic's tone.
         const states = {
-            muted: audio.muted,
             mic_muted: audio.mic_muted,
             recording: mic !== false ? recording : false,
         };
         const max = max_of(audio);
         return w.row(
-            parts.map((p) => level_part(p, max, scroll_step, percent)),
+            parts.map((p) => level_part(p, max, scroll_step, percent, recording)),
             {
                 class: states,
+                spacing: 8,
                 visible: audio.available,
                 dropdown: w.dropdown(() => mixer({ streams, inputs, source })),
             },
@@ -85,25 +86,32 @@ function microphone(audio, when) {
 
 /**
  * One part: its icon and percent, a tooltip saying what it does, middle click to mute, scrolling
- * to change the level.
+ * to change the level. Muted, the part dims; the mic reads danger while an app records.
  *
  * @param {Part} part
  * @param {import('../signal.js').Signal | number} max the highest level a scroll reaches
  * @param {number} step
  * @param {boolean} percent
+ * @param {() => boolean} recording whether an app is recording
  */
-function level_part({ kind, shown, level, muted, visible }, max, step, percent) {
+function level_part({ kind, shown, level, muted, visible }, max, step, percent, recording) {
     const what = kind === 'output' ? 'Volume' : 'Microphone';
     const tooltip = () =>
         `${what} ${muted.get() ? 'muted' : format.percent(level.get())} · scroll to change · ` +
         `middle-click to ${muted.get() ? 'unmute' : 'mute'}`;
+    const mic = kind === 'mic';
     // The level is a percent of 100 even where scrolling goes past it, so not the meter's
-    // `'percent'`, which is of `max`.
+    // `'percent'`, which is of `max`. `value_chars` keeps room for "100%", so the part holds
+    // its width as the level changes.
     return w.meter(shown, level, {
         format: percent && ((/** @type {number | null} */ v) => format.percent(v)),
+        value_chars: percent ? 4 : undefined,
         max,
         step,
         class: kind,
+        emphasis: () => (muted.get() ? 'muted' : null),
+        tone: () => (mic && recording() ? 'danger' : null),
+        variant: () => (mic && recording() ? 'plain' : null),
         tooltip,
         ...(visible ? { visible } : {}),
         on_middle_click: () => muted.set(!muted.peek()),

@@ -85,6 +85,16 @@ test('freeing a clock frees its tick', async () => {
     await assert_frees(() => w.clock({ format: '%T', name: 'freed_clock' }));
 });
 
+/** The weeks the current month occupies, Monday-first, as the calendar shows them. */
+function weeks_of_month() {
+    const [year, month] = host.format_time('%Y %-m', host.real_us(), 'UTC').split(' ').map(Number);
+    const first = Date.UTC(year, month - 1, 1) / 86_400_000;
+    const weekday = ((new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7) + 1;
+    const start = first - ((weekday - 1 + 7) % 7);
+    const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return Math.ceil((days + (first - start)) / 7);
+}
+
 test('the calendar: today over the month; the arrows and Today move it, rebuilding no cell', async () => {
     const options = { timezone: 'UTC', first_weekday: 1 };
     const view = opened(() => dropdowns.calendar(options)).tree;
@@ -99,7 +109,8 @@ test('the calendar: today over the month; the arrows and Today move it, rebuildi
     const todays = () => days().filter((d) => has(d, 'today'));
     const this_month = month();
     assert_eq(this_month, host.format_time('%B %Y', host.real_us(), 'UTC'));
-    assert_eq([days().length, with_class(view(), 'week').length], [42, 6]);
+    const weeks = weeks_of_month();
+    assert_eq([days().length, with_class(view(), 'week').length], [weeks * 7, weeks]);
     assert_eq(todays().length, 1);
     const ids = days().map((d) => d.id);
     const click = (/** @type {string} */ c) =>
@@ -138,8 +149,26 @@ test('workspaces: this output’s, labelled by name else index, state as classes
     const [one, two] = buttons(widget);
     assert_eq(buttons(widget).length, 2);
     assert_eq(texts(widget), ['1', 'web']);
+    assert_eq([has(one, 'workspace'), has(two, 'workspace')], [true, true]);
     assert_eq([has(one, 'selected'), has(one, 'focused'), has(one, 'urgent')], [true, true, false]);
     assert_eq([has(two, 'selected'), has(two, 'urgent')], [false, true]);
+    // The active one speaks up, the urgent one stays danger; the rest read dim.
+    assert_eq([has(one, 'emphasis-dim'), has(two, 'emphasis-dim')], [false, false]);
+});
+
+test('a plain workspace reads dim; the active and urgent ones speak up', async () => {
+    send([
+        ws('1', 'DP-1', { active: true, focused: true }),
+        ws('2', 'DP-1'),
+        ws('3', 'DP-1', { urgent: true }),
+    ]);
+    await settle();
+    const widget = build(w.workspaces());
+    const [one, two, three] = buttons(widget());
+    assert_eq(
+        [has(one, 'emphasis-dim'), has(two, 'emphasis-dim'), has(three, 'emphasis-dim')],
+        [false, true, false],
+    );
 });
 
 test('workspaces follow snapshots; one with no output shows on every bar', async () => {

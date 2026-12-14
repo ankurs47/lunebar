@@ -17,9 +17,10 @@ const two_letters = (date) => [...format.time(date, '%a')].slice(0, 2).join('');
 /** @param {import('lunebar:/lunebar/builtins/calendar.js').Cell[]} cells */
 const days = (cells) => cells.filter((c) => c.kind === 'day');
 
-test('a month from Monday: six weeks from the Monday on or before the 1st', () => {
+test('a month from Monday: the weeks the month needs, from the Monday on or before the 1st', () => {
     const cells = month_cells(DECEMBER_2026, TODAY, 1, false);
-    assert_eq(cells.length, 7 + 42);
+    // December 2026 is five weeks: the sixth holds only January's days, so it's dropped.
+    assert_eq(cells.length, 7 + 35);
     assert_eq(
         cells.map((c) => c.slot),
         cells.map((_, i) => i),
@@ -35,12 +36,20 @@ test('a month from Monday: six weeks from the Monday on or before the 1st', () =
         [shown[0].text, shown[0].other, shown[1].text, shown[1].other],
         ['30', true, '1', false],
     );
-    assert_eq([shown[41].text, shown[41].other], ['10', true], 'ends in January');
+    assert_eq([shown[34].text, shown[34].other], ['3', true], 'ends on Sunday 3 January');
     assert_eq(
         shown.filter((c) => c.today).map((c) => c.text),
         ['10'],
     );
     assert_eq([shown[5].weekend, shown[6].weekend, shown[7].weekend], [true, true, false]);
+});
+
+test('a month that runs into the sixth week keeps it', () => {
+    // August 2026 starts on a Saturday and its 31st is the Monday of the sixth week.
+    const cells = month_cells(2026 * 12 + 7, TODAY, 1, false);
+    assert_eq(cells.length, 7 + 42);
+    const shown = days(cells);
+    assert_eq([shown[0].text, shown[35].text], ['27', '31'], '27 July to 31 August');
 });
 
 test('a month from Sunday starts on the Sunday before', () => {
@@ -58,10 +67,10 @@ test('a month starting on the first weekday has no days before it', () => {
 
 test('week numbers lead each row: ISO, of the row’s Thursday', () => {
     const cells = month_cells(DECEMBER_2026, TODAY, 1, true);
-    assert_eq(cells.length, 8 * 7);
+    assert_eq(cells.length, 8 * 6, 'the heading and five weeks');
     assert_eq(cells[0].kind, 'corner');
     const weeks = cells.filter((c) => c.kind === 'week').map((c) => c.text);
-    assert_eq(weeks, ['49', '50', '51', '52', '53', '1']);
+    assert_eq(weeks, ['49', '50', '51', '52', '53']);
     assert_eq(
         cells.slice(8).map((c) => c.kind === 'week'),
         cells.slice(8).map((_, i) => i % 8 === 0),

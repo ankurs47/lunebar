@@ -51,20 +51,15 @@ export function app_menu(app, entry, menu) {
     return w.column(
         [
             header(app, entry),
-            w.section('Windows', [w.column([w.each(windows, window_row)], { class: 'windows' })], {
-                class: 'app_section',
-            }),
-            w.column(
-                [
-                    w.show(entry, (/** @type {unknown} */ _, /** @type {Signal} */ s) =>
-                        launchers(s.peek()),
-                    ),
-                    close_all(windows),
-                ],
-                { class: 'app_section actions' },
-            ),
+            w.section('Windows', [w.column([w.each(windows, window_row)], { spacing: 4 })]),
+            w.section(null, [
+                w.show(entry, (/** @type {unknown} */ _, /** @type {Signal} */ s) =>
+                    launchers(s.peek()),
+                ),
+                close_all(windows),
+            ]),
         ],
-        { class: 'app_menu' },
+        { class: 'app_menu', spacing: 8, min_width: 280 },
     );
 }
 
@@ -86,7 +81,8 @@ function header(app, entry) {
 }
 
 /**
- * One window: its title and workspace, which focuses it; "bring here"; ×.
+ * One window: its title and workspace, which focuses it; "bring here"; ×. The focused one is the
+ * one selected state, its title strong; the others read dim. The buttons stay quiet.
  *
  * @param {Window} win
  * @param {Menu} menu
@@ -110,7 +106,14 @@ function window_item(win, { compositor, here, can_move }) {
         [
             w.item({
                 title: () => title_of(win),
-                trailing: w.label(chip, { class: { workspace: true, here: is_here } }),
+                trailing: w.chip(chip, {
+                    class: { workspace: true, here: is_here },
+                    size: 'sm',
+                    tone: () => (is_here() ? 'accent' : null),
+                    emphasis: () => (is_here() ? null : 'muted'),
+                }),
+                selected: win.focused,
+                emphasis: () => (win.focused.get() ? 'strong' : 'dim'),
                 hexpand: true,
                 on_click: () => {
                     win.focus();
@@ -121,12 +124,14 @@ function window_item(win, { compositor, here, can_move }) {
                 () => can_move && here.get() !== null && !is_here(),
                 w.button(w.icon(icon.bring_here), {
                     class: 'bring_here',
+                    emphasis: 'muted',
                     tooltip: 'Bring to this workspace',
                     on_click: bring,
                 }),
             ),
             w.button(w.icon(icon.close), {
                 class: 'close',
+                emphasis: 'muted',
                 tooltip: 'Close window',
                 on_click: () => win.close(),
             }),
@@ -159,7 +164,7 @@ function launchers(entry) {
 }
 
 /**
- * "Close window", or "Close all *n* windows".
+ * "Close window", or "Close all *n* windows": reads danger, as it closes things.
  *
  * @param {Signal} windows
  */
@@ -171,7 +176,8 @@ function close_all(windows) {
     return w.item({
         icon: icon.close,
         title,
-        class: 'action close_all',
+        tone: 'danger',
+        class: ['action', 'close_all'],
         on_click: () => {
             for (const win of /** @type {Window[]} */ (windows.peek())) win.close();
             dropdown.close();
