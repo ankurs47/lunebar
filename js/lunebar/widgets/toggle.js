@@ -1,5 +1,5 @@
 // `w.toggle` (widgets.md, "Behaviour widgets"): something on or off, such as a VPN. It shows its
-// signal, `icons: [off, on]` and `.active`; a click asks for the other state through
+// signal, `icons: [off, on]` and the one `selected` state; a click asks for the other state through
 // `on_toggle(next)`, or sets a writable signal itself. When `on_toggle`'s Promise settles, a
 // poll's `refresh()` is called, so the widget shows the outcome without waiting for the next tick.
 import { any, callback, list_of, text } from '../checks.js';
@@ -30,7 +30,7 @@ export const toggle = define_widget('toggle', {
             label != null && label_widget(label, { xalign: 0 }),
         ];
         return row(parts, {
-            class: { active: () => Boolean(on.get()) },
+            class: { selected: () => Boolean(on.get()) },
             on_click: () => flip(on, on_toggle),
         });
     },

@@ -743,45 +743,25 @@ window.bar .calendar .month_bar button:hover,
   border-spacing: 2px;
 }
 
-.calendar .month_grid > label {
+/* The one-off grid: its cells are controls, so only their size and shape are the calendar's own;
+   the loudness comes from `emphasis`, today from the one `selected` state. */
+.calendar .month_grid > button {
   min-width: 2.3em;
   min-height: 2.1em;
   border-radius: var(--radius-sm);
-  transition: background-color 150ms;
-}
-
-.calendar .month_grid > .day:hover {
-  background: var(--_surface-raised);
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 .calendar .month_grid > .weekday {
   font-size: 0.85em;
-  color: var(--_text-dim);
-}
-
-.calendar .month_grid > .weekday.weekend {
-  color: var(--_text-muted);
 }
 
 .calendar .month_grid > .week {
   min-width: 1.8em;
   font-size: 0.75em;
-  color: var(--_text-faint);
 }
 
-.calendar .month_grid > .day.weekend {
-  color: var(--_text-dim);
-}
-
-.calendar .month_grid > .other,
-.calendar .month_grid > .other.weekend {
-  color: var(--_text-faint);
-}
-
-.calendar .month_grid > .today,
-.calendar .month_grid > .today:hover {
-  background: var(--accent);
-  color: var(--on-accent);
+.calendar .month_grid > .day.selected {
   font-weight: 700;
 }
 
