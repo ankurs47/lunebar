@@ -1002,7 +1002,9 @@ image.toned,
 }
 
 /* `emphasis`: loudness, apart from hue. Untoned, the greys; toned, the tone mixed toward the
-   surface by the same amounts. */
+   surface by the same amounts. The greys are also under window.bar, to outrank the bar's button
+   reset (`color: inherit`), which would otherwise beat them on a button (a calendar cell, a tray
+   item). */
 .emphasis-strong {
   font-weight: var(--weight-strong, 700);
 }
@@ -1011,15 +1013,18 @@ image.toned,
   font-weight: normal;
 }
 
-.emphasis-dim {
+.emphasis-dim,
+window.bar .emphasis-dim {
   color: var(--_text-dim);
 }
 
-.emphasis-muted {
+.emphasis-muted,
+window.bar .emphasis-muted {
   color: var(--_text-muted);
 }
 
-.emphasis-faint {
+.emphasis-faint,
+window.bar .emphasis-faint {
   color: var(--_text-faint);
 }
 
