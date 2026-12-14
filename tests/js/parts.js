@@ -397,6 +397,19 @@ test('chip: hidden entirely while its text is empty', async () => {
     assert_eq(live().visible, false);
 });
 
+test("a component's hiding combines with a given visible, it isn't replaced", async () => {
+    const text = state('x');
+    const chip = mount(w.chip(text, { visible: true }));
+    const banner = mount(w.banner(text, { visible: true }));
+    text.set('');
+    await settle();
+    assert_eq(chip().visible, false, 'visible: true does not keep an empty chip');
+    assert_eq(banner().visible, false, 'nor an empty banner');
+    text.set('y');
+    await settle();
+    assert_eq([chip().visible, banner().visible], [true, true], 'both hold once there is text');
+});
+
 test('empty: icon over title and note, a spinner while loading', async () => {
     const loading = state(false);
     const tree = mount(w.empty('bell-symbolic', 'No notifications', { note: 'Quiet', loading }));
