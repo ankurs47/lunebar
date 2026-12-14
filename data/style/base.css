@@ -379,40 +379,6 @@ window.bar .urgent > box {
   border-spacing: var(--strip-gap, var(--_space-2));
 }
 
-/* w.notifications: the bell and its badge; the bell lit while unread, dim in DND, and a bounce
-   while `.new` (400 ms after the count rises). */
-window.bar .notifications {
-  border-spacing: 2px;
-}
-
-window.bar .notifications.unread > image {
-  color: var(--accent);
-}
-
-window.bar .notifications.dnd > image {
-  color: var(--_text-muted);
-}
-
-window.bar .notifications > .count {
-  font-size: 0.85em;
-  font-weight: bold;
-}
-
-window.bar .notifications.new > image {
-  animation: bell_bounce 400ms ease-out;
-}
-
-@keyframes bell_bounce {
-  30% {
-    transform: translateY(-3px);
-  }
-  60% {
-    transform: translateY(1px);
-  }
-}
-
-
-
 /* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
    windows (the focused one tinted, with an accent bar at its start) and a tile of actions. A
    window's buttons stay quiet until hovered; closing, and "Close all", turn red then. Titles are dim
@@ -1118,49 +1084,6 @@ tooltip {
 
 .arming_line block.filled {
   background: var(--danger);
-}
-
-/* bar.dropdowns.notifications (.notification_centre): the header over an app's caption per group,
-   and a `w.message` card per notification. */
-
-.notification_centre {
-  min-width: 360px;
-  border-spacing: 8px;
-}
-
-.notification_centre .list {
-  border-spacing: 6px;
-}
-
-.notification_centre .app {
-  font-size: 0.85em;
-  font-weight: bold;
-  color: var(--_text-muted);
-  margin: 4px 4px 0;
-}
-
-.notification_centre .message {
-  --message-accent: var(--message-critical-accent, 3px solid transparent);
-}
-
-.notification_centre .message.tone-danger {
-  --message-accent: 3px solid var(--tone);
-}
-
-.notification_centre .message.has_default button.open:hover {
-  background: var(--message-open-hover-bg, alpha(var(--text), 0.06));
-}
-
-.notification_centre button.clear {
-  background: alpha(var(--text), 0.1);
-  border: 1px solid alpha(var(--text), 0.12);
-  border-radius: var(--radius-sm, 4px);
-  padding: var(--_space-1) var(--_space-3);
-}
-
-.notification_centre button.clear:hover {
-  background: alpha(var(--accent), 0.25);
-  border-color: alpha(var(--accent), 0.5);
 }
 
 /* Primitives that GTK's theme draws in its own accent */

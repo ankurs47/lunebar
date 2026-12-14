@@ -23,15 +23,25 @@ export const notifications = w.define('notifications', {
         const bell = () => (n.dnd.get() ? icon.bell_off : icon.bell);
         return w.row(
             [
-                w.icon(bell),
+                w.icon(bell, {
+                    // The bell reads the accent while unread, quiet in do-not-disturb.
+                    tone: () => (unread() && !n.dnd.get() ? 'accent' : null),
+                    emphasis: () => (n.dnd.get() ? 'muted' : null),
+                }),
                 w.show(
                     () => badge && unread(),
-                    w.label(() => badge_text(n.count.get()), { class: 'count' }),
+                    w.label(() => badge_text(n.count.get()), {
+                        class: 'count',
+                        size: 'sm',
+                        emphasis: 'strong',
+                    }),
                 ),
             ],
             {
-                // `.swaync`, ...; a custom source may have no `daemon`.
+                // `.swaync`, ...; a custom source may have no `daemon`. `.new` stays a hook, for
+                // a CSS bounce in a user's own stylesheet.
                 class: [{ unread, dnd: n.dnd, new: rising(n) }, ...(n.daemon ? [n.daemon] : [])],
+                spacing: 2,
                 visible: n.available,
                 tooltip: () => tooltip(n),
                 on_click: (/** @type {Self} */ self) => open_panel(n, self),

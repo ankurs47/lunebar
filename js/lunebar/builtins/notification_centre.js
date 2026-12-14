@@ -38,9 +38,10 @@ export function notification_centre({ source } = {}) {
             w.list(rows, (/** @type {Record<string, Signal>} */ f) => row(n, f, now), {
                 key: 'key',
                 empty: 'No notifications',
+                spacing: 6,
             }),
         ],
-        { class: 'notification_centre' },
+        { class: 'notification_centre', spacing: 8, min_width: 360 },
     );
 }
 
@@ -62,6 +63,8 @@ function header(n) {
             }),
             w.button('Clear all', {
                 class: 'clear',
+                variant: 'tinted',
+                size: 'sm',
                 valign: 'center',
                 visible: () => n.can.get().dismiss && count() > 0,
                 on_click: () => n.clear(),
@@ -103,7 +106,7 @@ export function grouped(entries) {
  */
 function row(n, f, now) {
     if (f.kind.peek() === 'app') {
-        return w.label(() => String(f.app.get()) || 'Unknown app', { class: 'app', xalign: 0 });
+        return w.caption(() => String(f.app.get()) || 'Unknown app', { xalign: 0 });
     }
     return note(n, f, now);
 }

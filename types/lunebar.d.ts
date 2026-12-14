@@ -3372,7 +3372,8 @@ declare const primitives: {
         empty: Check$4<string | number | null>;
         empty_icon: Check$3<string | IconRef | null>;
         status: Check$4<Status>;
-    }, readonly [1, "key", "status"]>;
+        spacing: Check$4<number>;
+    }, readonly [1, "key", "status", "spacing"]>;
     strip: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
         key: Check$3<unknown>;
     }, readonly [1, "key"]>;
