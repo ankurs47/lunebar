@@ -142,47 +142,44 @@ function stock(s) {
             `https://finance.yahoo.com/quote/${encodeURIComponent(s.symbol.peek())}`,
         ]);
     };
-    return w.button(
-        w.row(
-            [
-                w.column(
-                    [
-                        w.title(s.symbol, { xalign: 0 }),
-                        w.note(s.name, { xalign: 0, max_chars: 18 }),
-                        w.note(range, { xalign: 0 }),
-                    ],
-                    { hexpand: true, spacing: 1 },
-                ),
-                w.graph(s.closes, {
-                    reference: s.previous_close,
-                    smooth: true,
-                    valign: 'center',
-                    min_width: 72,
-                    min_height: 26,
-                    tone: change_tone,
-                }),
-                w.column(
-                    [
-                        w.title(s.price.map(money), { xalign: 1 }),
-                        w.chip(s.change.map(percent), {
-                            tone: change_tone,
-                            variant: 'filled',
-                            halign: 'end',
-                            min_width: 64,
-                        }),
-                        w.note(after, { halign: 'end' }),
-                    ],
-                    { spacing: 2 },
-                ),
-            ],
-            { spacing: 14 },
-        ),
+    // A card, as the Quickshell watchlist's: a sunken surface, raised by the control's hover.
+    return w.row(
+        [
+            w.column(
+                [
+                    w.title(s.symbol, { xalign: 0 }),
+                    w.note(s.name, { xalign: 0, max_chars: 18 }),
+                    w.note(range, { xalign: 0 }),
+                ],
+                { hexpand: true, spacing: 1 },
+            ),
+            w.graph(s.closes, {
+                reference: s.previous_close,
+                smooth: true,
+                valign: 'center',
+                min_width: 72,
+                min_height: 26,
+                tone: change_tone,
+            }),
+            w.column(
+                [
+                    w.title(s.price.map(money), { xalign: 1 }),
+                    w.chip(s.change.map(percent), {
+                        tone: change_tone,
+                        variant: 'filled',
+                        halign: 'end',
+                        min_width: 64,
+                    }),
+                    w.note(after, { halign: 'end' }),
+                ],
+                { spacing: 2 },
+            ),
+        ],
         {
             class: ['stock', s.change.map(trend)],
+            surface: 'sunken',
             size: 'md',
-            // The outline variant is the border: it draws in the row's tone, the change's.
-            tone: change_tone,
-            variant: 'outline',
+            spacing: 14,
             tooltip: 'Right-click to open on Yahoo Finance',
             on_right_click: open_page,
         },
