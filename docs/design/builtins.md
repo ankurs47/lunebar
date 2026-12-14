@@ -15,15 +15,14 @@ primitives in [widgets.md](widgets.md).
 - **Examples** are folders in `examples/` that a user copies into the config folder: a module
   importing only `'lunebar'`, type-checked and tested in `tests/js/` like the built-ins. **They
   ship no CSS** (#274): like the built-ins, their look is roles, tones, emphasis, variants, sizes
-  and surfaces, so a theme needs no selector aimed at an example; the one brand-colour rule in
-  `examples/stocks/stocks.css` (Yahoo's purple) is the documented exception. They show what the
-  API makes easy, so they stay short and use it wherever it can: the screenshot menu
-  (`examples/screenshot/`, for Sway) is one `w.define` whose shot is a `bar.action` running grim
-  and slurp through `bar.exec`, with `pick` finding the focused window, its tiles toned by their
-  mode. The stock watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's spark API
-  through `bar.http`, a quote at a time on the bar (tinted by its change) and a row per stock in
-  its dropdown, each opening onto a `w.graph` against the previous close and a `w.progress`
-  across the day's range.
+  and surfaces, so a theme needs no selector aimed at an example. They show what the API makes
+  easy, so they stay short and use it wherever it can: the screenshot menu (`examples/screenshot/`,
+  for Sway) is one `w.define` whose shot is a `bar.action` running grim and slurp through
+  `bar.exec`, with `pick` finding the focused window, its tiles toned by their mode. The stock
+  watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's spark API through `bar.http`,
+  a quote at a time on the bar (tinted by its change) and a row per stock in its dropdown: the
+  day's `w.graph` against the previous close, the change pill, the day's range and the
+  after-hours price, and a right-click opening the stock's Yahoo Finance page.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks

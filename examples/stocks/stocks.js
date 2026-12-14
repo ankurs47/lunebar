@@ -1,18 +1,17 @@
 // A stock watchlist from Yahoo Finance. The bar shows one stock at a time, the next each minute
-// (scroll to move through them); its dropdown has a row per stock, and a row's click opens its
-// day: chart, range, previous close, after-hours price and a button to its Yahoo Finance page.
+// (scroll to move through them); its dropdown has a row per stock: the day's sparkline against the
+// previous close (the dashed line), the price and change, the day's range and the after-hours
+// price while there is one. A right-click opens the stock's Yahoo Finance page.
 //
 // Copy this folder into ~/.config/lunebar, then in init.js:
 //   import { stocks } from './stocks/stocks.js';
 //   center: [stocks({ symbols: ['AAPL', 'NVDA'] })],
-// and in style.css: @import url("stocks/stocks.css");  // only Yahoo's brand purple
 
 import { check, derive, dropdown, format, http, icon, poll, spawn, state, w } from 'lunebar';
 
 const SYMBOLS = ['AAPL', 'AMZN', 'GOOGL', 'META', 'MSFT', 'NVDA', 'TSLA'];
 const SPARK = 'https://query1.finance.yahoo.com/v7/finance/spark';
 const CHART = icon.glyph(0xf0128, 'utilities-system-monitor-symbolic');
-const YAHOO = icon.glyph(0xf19e, 'web-browser-symbolic'); // Font Awesome's Yahoo logo
 
 const money = (x) => x.toFixed(2);
 const percent = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}%`;
@@ -106,7 +105,6 @@ export const stocks = w.define('stocks', {
 });
 
 function watchlist(quotes, clock) {
-    const opened = state(null);
     const market = () => (trading(quotes.get(), clock.get()) ? 'Open' : 'Closed');
     return w.column(
         [
@@ -115,7 +113,7 @@ function watchlist(quotes, clock) {
                 subtitle: quotes.updated.map((t) => `Yahoo Finance · ${format.time(t, '%H:%M')}`),
                 pill: w.chip(market, { tone: () => (market() === 'Open' ? 'success' : 'neutral') }),
             }),
-            w.column([w.each(quotes, (s) => stock(s, opened), { key: 'symbol' })], {
+            w.column([w.each(quotes, (s) => stock(s), { key: 'symbol' })], {
                 class: 'quotes',
                 spacing: 2,
             }),
@@ -124,60 +122,18 @@ function watchlist(quotes, clock) {
     );
 }
 
-// `s` is a quote as w.each gives it: a signal per field.
-function stock(s, opened) {
-    const open = () => opened.get() === s.symbol.get();
+// `s` is a quote as w.each gives it: a signal per field. The row is one control; its tone and
+// pill follow the change, and a right-click opens the stock's Yahoo Finance page.
+function stock(s) {
     const change_tone = () => tone(s.change.get());
-    // The summary row; the button around it is the row's control, which opens and closes the day.
-    const summary = w.row(
-        [
-            w.column(
-                [w.title(s.symbol, { xalign: 0 }), w.note(s.name, { xalign: 0, max_chars: 18 })],
-                { hexpand: true },
-            ),
-            w.graph(s.closes, {
-                reference: s.previous_close,
-                smooth: true,
-                valign: 'center',
-                min_width: 72,
-                min_height: 26,
-                tone: change_tone,
-            }),
-            w.column(
-                [
-                    w.title(s.price.map(money), { xalign: 1 }),
-                    w.chip(s.change.map(percent), {
-                        tone: change_tone,
-                        variant: 'filled',
-                        halign: 'end',
-                        min_width: 64,
-                    }),
-                ],
-                { spacing: 2 },
-            ),
-        ],
-        { spacing: 14 },
-    );
-    return w.column(
-        [
-            w.button(summary, {
-                class: 'summary',
-                size: 'md',
-                on_click: () => opened.set(open() ? null : s.symbol.peek()),
-            }),
-            w.revealer(open, day(s), { transition: 'slide_down' }),
-        ],
-        {
-            class: ['stock', s.change.map(trend), { open }],
-            surface: () => (open() ? 'panel' : 'none'),
-        },
-    );
-}
-
-function day(s) {
+    const range = derive(() => {
+        const [low, high] = [s.low.get(), s.high.get()];
+        return low === null || high === null ? '' : `${money(low)} – ${money(high)}`;
+    });
+    // While the stock trades after hours, its after-hours price and move beside the change.
     const after = derive(() => {
-        const [a, price] = [s.after_hours.get(), s.price.get()];
-        return a === null ? '' : `${money(a)}  ${percent((a / price - 1) * 100)}`;
+        const a = s.after_hours.get();
+        return a === null ? '' : `AH ${money(a)}  ${percent((a / s.price.get() - 1) * 100)}`;
     });
     const open_page = () => {
         dropdown.close();
@@ -186,44 +142,46 @@ function day(s) {
             `https://finance.yahoo.com/quote/${encodeURIComponent(s.symbol.peek())}`,
         ]);
     };
-    return w.column(
-        [
-            w.graph(s.closes, {
-                kind: 'area',
-                reference: s.previous_close,
-                smooth: true,
-                min_height: 72,
-            }),
-            w.row(
-                [
-                    w.note(s.low.map(money)),
-                    w.progress(s.price, {
-                        min: s.low,
-                        max: s.high,
-                        hexpand: true,
-                        valign: 'center',
-                        tone: () => tone(s.change.get()),
-                    }),
-                    w.note(s.high.map(money)),
-                ],
-                { class: 'range', spacing: 8 },
-            ),
-            w.row([
-                w.facts(
+    return w.button(
+        w.row(
+            [
+                w.column(
                     [
-                        ['Previous close', s.previous_close.map(money)],
-                        ['After hours', after],
+                        w.title(s.symbol, { xalign: 0 }),
+                        w.note(s.name, { xalign: 0, max_chars: 18 }),
+                        w.note(range, { xalign: 0 }),
                     ],
-                    { key: ([caption]) => caption, hexpand: true, size: 'sm' },
+                    { hexpand: true, spacing: 1 },
                 ),
-                w.button(YAHOO, {
-                    class: 'yahoo',
-                    tooltip: 'Open on Yahoo Finance',
+                w.graph(s.closes, {
+                    reference: s.previous_close,
+                    smooth: true,
                     valign: 'center',
-                    on_click: open_page,
+                    min_width: 72,
+                    min_height: 26,
+                    tone: change_tone,
                 }),
-            ]),
-        ],
-        { class: 'details', spacing: 6 },
+                w.column(
+                    [
+                        w.title(s.price.map(money), { xalign: 1 }),
+                        w.chip(s.change.map(percent), {
+                            tone: change_tone,
+                            variant: 'filled',
+                            halign: 'end',
+                            min_width: 64,
+                        }),
+                        w.note(after, { halign: 'end' }),
+                    ],
+                    { spacing: 2 },
+                ),
+            ],
+            { spacing: 14 },
+        ),
+        {
+            class: ['stock', s.change.map(trend)],
+            size: 'md',
+            tooltip: 'Right-click to open on Yahoo Finance',
+            on_right_click: open_page,
+        },
     );
 }
