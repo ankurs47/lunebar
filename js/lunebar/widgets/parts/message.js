@@ -136,7 +136,9 @@ function action_row(actions, key, sensitive) {
         });
     const given = actions ?? [];
     const list = as_signal(given);
-    return row([each(given, one, { key })], {
+    // An action's identity is its `key` field; `id` is `w.each`'s default, which would match rows
+    // by position instead.
+    return row([each(given, one, { key: key ?? 'key' })], {
         class: 'actions',
         visible: () => list.get().length > 0,
     });

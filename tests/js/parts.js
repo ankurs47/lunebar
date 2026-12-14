@@ -37,6 +37,15 @@ const has = (t, c) => t.classes.includes(c);
  */
 const find = (t, c) => (has(t, c) ? t : t.children.map((n) => find(n, c)).find((n) => n));
 
+/**
+ * Every node with class `c`, depth first.
+ *
+ * @param {Tree} t
+ * @param {string} c
+ * @returns {Tree[]}
+ */
+const all = (t, c) => [...(has(t, c) ? [t] : []), ...t.children.flatMap((n) => all(n, c))];
+
 /** @param {Tree} t a button JS made */
 const click = (t) => host.emit(/** @type {number} */ (t.id), 'clicked', null);
 
@@ -488,6 +497,29 @@ test('message: no actions, no dismiss, no click renders the card alone', async (
     assert_eq(texts(tree()), ['Summary', 'text']);
     assert_eq(find(tree(), 'actions'), undefined, 'no empty action row');
     assert_eq(find(tree(), 'dismiss'), undefined, 'no dismiss button');
+});
+
+test('message: an action keeps its button under its key as the list changes', async () => {
+    const actions = state([
+        { key: 'reply', label: 'Reply', run: () => {} },
+        { key: 'open', label: 'Open', run: () => {} },
+    ]);
+    const tree = mount(w.message({ title: 'S', actions }));
+    const labels = () => all(tree(), 'action').map((b) => texts(b).join(''));
+    assert_eq(labels(), ['Reply', 'Open']);
+    const [reply_before] = all(tree(), 'action').map((b) => b.id);
+    actions.set([
+        { key: 'open', label: 'Open', run: () => {} },
+        { key: 'reply', label: 'Reply', run: () => {} },
+    ]);
+    await settle();
+    const rows = all(tree(), 'action');
+    assert_eq(labels(), ['Open', 'Reply']);
+    assert_eq(
+        rows.find((b) => b.id === reply_before) !== undefined,
+        true,
+        'the button follows its key, not its position',
+    );
 });
 
 test('the parts free with their owner', () => {
