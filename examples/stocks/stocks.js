@@ -1,7 +1,7 @@
 // A stock watchlist from Yahoo Finance. The bar shows one stock at a time, the next each minute
 // (scroll to move through them); its dropdown has a row per stock: the day's sparkline against the
 // previous close (the dashed line), the price and change, the day's range and the after-hours
-// price while there is one. A right-click opens the stock's Yahoo Finance page.
+// price while there is one. A click opens the stock's Yahoo Finance page.
 //
 // Copy this folder into ~/.config/lunebar, then in init.js:
 //   import { stocks } from './stocks/stocks.js';
@@ -123,7 +123,7 @@ function watchlist(quotes, clock) {
 }
 
 // `s` is a quote as w.each gives it: a signal per field. The row is one control; its tone and
-// pill follow the change, and a right-click opens the stock's Yahoo Finance page.
+// pill follow the change, and a click opens the stock's Yahoo Finance page.
 function stock(s) {
     const change_tone = () => tone(s.change.get());
     const range = derive(() => {
@@ -180,8 +180,8 @@ function stock(s) {
             surface: 'sunken',
             size: 'md',
             spacing: 14,
-            tooltip: 'Right-click to open on Yahoo Finance',
-            on_right_click: open_page,
+            tooltip: 'Click to open on Yahoo Finance',
+            on_click: open_page,
         },
     );
 }

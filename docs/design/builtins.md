@@ -22,7 +22,7 @@ primitives in [widgets.md](widgets.md).
   watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's spark API through `bar.http`,
   a quote at a time on the bar (tinted by its change) and a row per stock in its dropdown: the
   day's `w.graph` against the previous close, the change pill, the day's range and the
-  after-hours price, and a right-click opening the stock's Yahoo Finance page.
+  after-hours price, and a click opening the stock's Yahoo Finance page.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
