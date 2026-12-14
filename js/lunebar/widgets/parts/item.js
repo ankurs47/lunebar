@@ -5,6 +5,7 @@ import { boolean, handler, one_of, text } from '../../checks.js';
 import { icon } from '../../icons/icon.js';
 import { column, row } from '../box.js';
 import { button } from '../button.js';
+import { tone_check } from '../common_props.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
 import { revealer } from '../revealer.js';
@@ -16,6 +17,11 @@ import { child, current, text_label } from './text.js';
 const error_check = (v) =>
     v == null || typeof v === 'string' || v instanceof Error ? null : 'an error or text';
 
+/**
+ * @typedef {string | import('../../signal.js').Signal<string | null> | (() => string | null)
+ *   | null | undefined} Tone
+ */
+
 /** @type {import('../../checks.js').Check} */
 const mark_check = one_of('check', 'radio');
 
@@ -24,7 +30,7 @@ const MAX_CHARS = 40;
 
 /**
  * `w.item({ icon, mark, checked, title, subtitle, trailing, selected, busy, error, expanded,
- * body, on_click, sensitive })`.
+ * body, on_click, sensitive })`; its `tone` reaches its lead and title.
  */
 export const item = define_widget(
     'item',
@@ -43,6 +49,7 @@ export const item = define_widget(
             body: child,
             on_click: handler,
             sensitive: boolean,
+            tone: tone_check,
         },
         fixed: ['trailing', 'body', 'on_click'],
         render(_, options) {
@@ -54,8 +61,8 @@ export const item = define_widget(
                 [
                     button(
                         row([
-                            lead(lead_icon, mark, checked),
-                            titles(title, subtitle),
+                            lead(lead_icon, mark, checked, options.tone),
+                            titles(title, subtitle, options.tone),
                             spinner(true, { visible: busy }),
                             trailing,
                         ]),
@@ -96,15 +103,16 @@ function state_of(options, key) {
  * @param {unknown} lead_icon
  * @param {unknown} mark
  * @param {unknown} checked
+ * @param {Tone} tone
  */
-function lead(lead_icon, mark, checked) {
+function lead(lead_icon, mark, checked, tone) {
     if (mark === 'check') {
         const on = () => current(checked) === true;
-        return icon_widget(icon.check, { class: 'lead mark check', visible: on });
+        return icon_widget(icon.check, { class: 'lead mark check', tone, visible: on });
     }
     if (mark === 'radio') {
         const on = () => (current(checked) === true ? icon.radio_on : icon.radio_off);
-        return icon_widget(on, { class: 'lead mark radio' });
+        return icon_widget(on, { class: 'lead mark radio', tone });
     }
     return (
         lead_icon !== undefined &&
@@ -112,24 +120,29 @@ function lead(lead_icon, mark, checked) {
             /** @type {import('../../icons/icon.js').IconRef | string | null} w.icon checks it */ (
                 lead_icon
             ),
-            { class: 'lead' },
+            { class: 'lead', tone },
         )
     );
 }
 
 /**
- * The title over the subtitle, cut with "…" rather than widening the row.
+ * The title over the subtitle, cut with "…" rather than widening the row; the title takes the
+ * row's tone.
  *
  * @param {unknown} title
  * @param {unknown} subtitle
+ * @param {Tone} tone
  */
-function titles(title, subtitle) {
+function titles(title, subtitle, tone) {
     const cut = { max_chars: MAX_CHARS };
-    return column([text_label(title, 'title', cut), text_label(subtitle, 'subtitle', cut)], {
-        class: 'titles',
-        hexpand: true,
-        valign: 'center',
-    });
+    return column(
+        [text_label(title, 'title', { ...cut, tone }), text_label(subtitle, 'subtitle', cut)],
+        {
+            class: 'titles',
+            hexpand: true,
+            valign: 'center',
+        },
+    );
 }
 
 /** @param {unknown} error */

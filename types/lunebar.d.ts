@@ -3261,7 +3261,7 @@ declare const primitives: {
         graph: Check$3<unknown>;
         progress: Check$4<boolean>;
         value_chars: Check$4<number>;
-        tone: (v: unknown) => string | null;
+        tone: Check$4<string | null>;
     }, readonly ["label", "levels", "below", "step", "format", "graph", "progress", "value_chars"]>;
     toggle: DefinedWidget<readonly [Check$4<unknown>], {
         icons: Check$3<unknown>;
@@ -3354,6 +3354,7 @@ declare const primitives: {
         body: Check$4<unknown>;
         on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         sensitive: Check$4<boolean>;
+        tone: Check$4<string | null>;
     }, readonly ["trailing", "body", "on_click"]>;
     level: DefinedWidget<readonly [Check$4<unknown>], {
         icon: Check$3<string | IconRef | null>;

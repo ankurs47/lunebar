@@ -2,13 +2,14 @@
 // compare the value's percent of `max` and become exclusive classes; `graph: n` adds a graph of
 // the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
 // The tooltip says the label and the value.
-import { any, boolean, number, one_of, record_of, TONES, text } from '../checks.js';
+import { any, boolean, number, one_of, record_of, text } from '../checks.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
 import { as_signal, Derive, is_writable } from '../signal.js';
 import { history } from '../source.js';
 import { row } from './box.js';
 import { scroll_sign } from './common.js';
+import { tone_check } from './common_props.js';
 import { define_widget } from './define.js';
 import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
@@ -37,9 +38,6 @@ const graph_check = (v) =>
 
 /** @type {import('./props.js').Check} */
 const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
-
-/** The common `tone` prop's closed set, as the meter's own option: null is none. */
-const tone_check = (/** @type {unknown} */ v) => (v == null ? null : one_of(...TONES)(v));
 
 /**
  * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress,
