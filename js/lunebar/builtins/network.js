@@ -48,11 +48,19 @@ export const network = w.define('network', {
         };
         // A VPN swaps in an icon with the lock drawn in, so the widget, and a dropdown open under
         // it, keep their width as a VPN comes and goes.
-        const parts = [w.icon(() => link_icon(link(), off(), has_vpn(n)))];
+        const parts = [
+            w.icon(() => link_icon(link(), off(), has_vpn(n)), {
+                // Short of the internet, the signal turns caution.
+                tone: () => (link() !== null && limited(n.connectivity.get()) ? 'warning' : null),
+            }),
+        ];
         // A `format` asks for text, as `w.battery`'s does.
         if (labelled || text_of) parts.push(w.label(name, { class: 'name', max_chars }));
         return w.row(parts, {
             class: classes,
+            spacing: 6,
+            // Offline, or the radio off, reads quiet.
+            emphasis: () => (link() === null ? 'muted' : null),
             visible: n.available,
             tooltip: () => summary(n),
             dropdown: w.dropdown(() => network_details({ source, editor })),

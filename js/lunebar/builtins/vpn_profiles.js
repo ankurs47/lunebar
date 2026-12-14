@@ -34,7 +34,8 @@ export function vpn_profiles({ source, exclusive = true } = {}) {
     };
     const vpn_row = (/** @type {NetworkProfile} */ p) => profile_row(n, p, exclusive, going, mark);
     return w.section('VPN', [w.each(vpns, vpn_row)], {
-        class: 'network_section vpns',
+        class: 'vpns',
+        tone: 'info',
         visible: () => vpns().length > 0,
     });
 }
@@ -62,7 +63,11 @@ function profile_row(n, p, exclusive, going, mark) {
                 w.column(
                     [
                         w.label(() => p.name.get(), { xalign: 0, max_chars: 30 }),
-                        w.label(status, { class: 'status', xalign: 0, visible: changing }),
+                        w.label(status, {
+                            xalign: 0,
+                            visible: changing,
+                            tone: 'info',
+                        }),
                     ],
                     { hexpand: true, valign: 'center' },
                 ),
@@ -74,10 +79,11 @@ function profile_row(n, p, exclusive, going, mark) {
                     on_toggle: toggle,
                 }),
             ],
-            { class: 'vpn' },
+            { spacing: 10 },
         ),
         w.label(() => toggle.error.get()?.reason ?? null, {
             class: 'error',
+            tone: 'danger',
             xalign: 0,
             wrap: true,
         }),

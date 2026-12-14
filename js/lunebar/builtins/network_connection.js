@@ -31,11 +31,11 @@ export function network_connection({ source } = {}) {
                     ['DNS', text((l) => l.dns.get())],
                     ['MAC', text((l) => l.hw_address.get())],
                 ],
-                { key: (/** @type {unknown[]} */ [caption]) => caption },
+                { key: (/** @type {unknown[]} */ [caption]) => caption, spacing: 6 },
             ),
             rates(n, link),
         ],
-        { class: 'network_section connection', visible: () => link() !== null },
+        { class: 'connection', tone: 'info', visible: () => link() !== null },
     );
 }
 
@@ -70,9 +70,9 @@ function rates(n, link) {
     };
     return w.row(
         [
-            w.label(shown('↓', n.rx_rate), { class: 'rx', xalign: 0 }),
-            w.label(shown('↑', n.tx_rate), { class: 'tx', xalign: 0 }),
+            w.label(shown('↓', n.rx_rate), { xalign: 0, tone: 'info' }),
+            w.label(shown('↑', n.tx_rate), { xalign: 0, tone: 'success' }),
         ],
-        { class: 'rates' },
+        { spacing: 16 },
     );
 }

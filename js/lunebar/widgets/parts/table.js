@@ -9,12 +9,12 @@ import { each, key_check, list as list_check } from '../each.js';
 import { grid } from '../grid.js';
 import { label } from '../label.js';
 
-/** `w.table(rows, { columns, keys, key })`; 2 columns by default. */
+/** `w.table(rows, { columns, keys, key, spacing })`; 2 columns by default. */
 export const table = define_widget('table', {
     content: [list_check],
-    options: { columns: number, keys: boolean, key: key_check },
-    fixed: ['key'],
-    render([rows], { columns = 2, keys = false, key }) {
+    options: { columns: number, keys: boolean, key: key_check, spacing: number },
+    fixed: ['key', 'spacing'],
+    render([rows], { columns = 2, keys = false, key, spacing }) {
         const cells = (
             /** @type {unknown[]} the cell fields, as `w.each` gives them */ fields,
             /** @type {import('../../signal.js').Signal} the row's item */ item,
@@ -22,7 +22,7 @@ export const table = define_widget('table', {
             const raw = Array.isArray(item.get()) ? /** @type {unknown[]} */ (item.get()) : [];
             return fields.map((f, i) => cell(f, raw[i], keys && i === 0));
         };
-        return grid(each(rows, cells, { key }), { columns });
+        return grid(each(rows, cells, { key }), { columns, spacing });
     },
 });
 

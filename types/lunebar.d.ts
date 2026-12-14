@@ -3302,12 +3302,14 @@ declare const primitives: {
     }, []>;
     facts: DefinedWidget<readonly [Check$3<unknown>], {
         key: Check$3<unknown>;
-    }, readonly ["key"]>;
+        spacing: Check$4<number>;
+    }, readonly ["key", "spacing"]>;
     table: DefinedWidget<readonly [Check$3<unknown>], {
         columns: Check$4<number>;
         keys: Check$4<boolean>;
         key: Check$3<unknown>;
-    }, readonly ["key"]>;
+        spacing: Check$4<number>;
+    }, readonly ["key", "spacing"]>;
     message: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;
         title: Check$4<string | number | null>;
