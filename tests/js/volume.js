@@ -101,7 +101,7 @@ test('the mixer: the output, and in its details the ports, input, and the apps',
         assert_eq(shown.includes(t), true, `'${t}' in ${JSON.stringify(shown)}`);
     }
     const ports = with_class(view(), 'port');
-    assert_eq([has(ports[0], 'active'), has(ports[1], 'active')], [true, false]);
+    assert_eq([has(ports[0], 'selected'), has(ports[1], 'selected')], [true, false]);
     assert_eq(with_class(view(), 'stream').length, 1);
     send({ streams: [] });
     await settle();

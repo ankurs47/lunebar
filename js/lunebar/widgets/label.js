@@ -15,6 +15,7 @@ export const TEXT_PROPS = {
     text: value(text),
     markup: fixed(boolean),
     max_chars: value(number),
+    min_chars: value(number),
     wrap: value(boolean),
     xalign: value(number),
 };
@@ -32,6 +33,7 @@ export function build_label(bp, mount, classes = []) {
     widget.add_class(...classes);
     bind_prop(bp, 'text', mount, (v) => widget.set('label', v == null ? '' : String(v)));
     bind_prop(bp, 'max_chars', mount, (v) => limit_width(widget, v));
+    bind_prop(bp, 'min_chars', mount, (v) => widget.set('width_chars', gtk_limit(v)));
     bind_prop(bp, 'wrap', mount, (v) => {
         widget.set('wrap', v);
         widget.set('wrap_mode', 'word_char');

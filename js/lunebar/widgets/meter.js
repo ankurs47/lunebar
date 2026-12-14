@@ -39,8 +39,8 @@ const graph_check = (v) =>
 const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
 
 /**
- * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress })`; `max` may
- * change (a volume's highest level).
+ * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress,
+ * value_chars })`; `max` may change (a volume's highest level).
  */
 export const meter = define_widget(
     'meter',
@@ -55,8 +55,9 @@ export const meter = define_widget(
             format: format_check,
             graph: graph_check,
             progress: boolean,
+            value_chars: number,
         },
-        fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress'],
+        fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress', 'value_chars'],
         render([icon, value], options) {
             const { label, step, graph, progress } = options;
             const v = as_signal(value);
@@ -80,7 +81,12 @@ export const meter = define_widget(
                         hexpand: true,
                     }),
                 graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
-                shown && label_widget(shown, { class: 'value', xalign: 0 }),
+                shown &&
+                    label_widget(shown, {
+                        class: 'value',
+                        xalign: 0,
+                        min_chars: options.value_chars,
+                    }),
             ];
             const classes = options.levels
                 ? level_classes(percent, options.levels, { below: options.below })

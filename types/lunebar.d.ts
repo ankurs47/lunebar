@@ -2742,6 +2742,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
@@ -2775,6 +2776,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
         role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
@@ -2809,6 +2811,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
@@ -2842,6 +2845,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
@@ -2875,6 +2879,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
@@ -2908,6 +2913,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
@@ -2941,6 +2947,7 @@ declare const primitives: {
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
+        min_chars: Prop$1<number, true>;
         wrap: Prop$1<boolean, true>;
         xalign: Prop$1<number, true>;
     }>;
@@ -3253,7 +3260,8 @@ declare const primitives: {
         format: Check$3<unknown>;
         graph: Check$3<unknown>;
         progress: Check$4<boolean>;
-    }, readonly ["label", "levels", "below", "step", "format", "graph", "progress"]>;
+        value_chars: Check$4<number>;
+    }, readonly ["label", "levels", "below", "step", "format", "graph", "progress", "value_chars"]>;
     toggle: DefinedWidget<readonly [Check$4<unknown>], {
         icons: Check$3<unknown>;
         label: Check$4<string | number | null>;
