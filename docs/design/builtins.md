@@ -167,7 +167,7 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds,
   first_weekday }`, or `false` for none).
 - **`calendar`:** as the reference's: a `w.header` (calendar icon, weekday over the date, the ISO
-  week as its pill); a "Now" section, the time as a `w.display` with its seconds
+  week as a quiet detail at its end); a "Now" section, the time as a `w.display` with its seconds
   `w.display({ size: 'sm', emphasis: 'muted' })` (none with `seconds: false`) and the day of the
   year as a `w.detail`; a `w.section` without a title holding the month between arrows, "Today"
   while another month shows, and the month. Scrolling changes month; no keyboard shortcuts. Also
@@ -319,7 +319,7 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** a power icon; the tooltip names the user and host and says how long it's been up.
 - **Dropdown** (`bar.dropdowns.power_menu`, `.power_actions`): a header with the user's full name
-  (GECOS, else the login), the host and an `up 3d 4h` pill (`/proc/uptime`, each minute while
+  (GECOS, else the login), the host and an `up 3d 4h` detail (`/proc/uptime`, each minute while
   the button is built), then **Session** (Lock, Suspend) and **System** (Log out, Restart, Shut
   down). Each row: an icon chip, the name and a one-line hint; busy while its action runs, its
   failure under it. A row that runs closes the dropdown once its action has started.

@@ -259,10 +259,10 @@ window.bar button {
 }
 
 /* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
-   One set of hover and pressed rules, reading the control variables; a built-in's own more-specific
-   rule below still wins until it adopts these. The base stays transparent — GTK's button chrome is
-   reset once in `window.bar button` above. Each also under window.bar to outrank that reset (dropdowns
-   are its CSS children too); GTK CSS has no :where() to lower the reset instead. */
+   One set of hover and pressed rules, reading the control variables. The base stays transparent —
+   GTK's button chrome is reset once in `window.bar button` above. Each also under window.bar to
+   outrank that reset (dropdowns are its CSS children too); GTK CSS has no :where() to lower the
+   reset instead. */
 button {
   border-radius: var(--control-radius, var(--radius-sm, 4px));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
@@ -356,6 +356,10 @@ window.bar .strip button {
   padding: var(--strip-padding, 0 var(--_space-2));
   border-radius: var(--strip-radius, var(--radius-sm, 4px));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
+}
+
+window.bar .strip button.workspace {
+  min-width: var(--workspace-width, 24px);
 }
 
 window.bar .strip button:hover,

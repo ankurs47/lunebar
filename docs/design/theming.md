@@ -286,7 +286,7 @@ through to its primitives.
 | `.switch` | `--switch-width`, `--switch-height`, `--switch-radius`; `--switch-track`, `--switch-track-hover`, `--switch-track-on`, `--switch-track-on-hover`; `--switch-thumb`, `--switch-thumb-on`, `--switch-thumb-size`, `--switch-thumb-margin`, `--switch-thumb-radius`, `--switch-thumb-shadow` |
 | `.entry` | `--entry-bg`, `--entry-border`, `--entry-radius`, `--entry-padding`, `--entry-height`, `--entry-fg`, `--entry-focus-border` (the `--focus-ring` by default) |
 | `.chip` | `--chip-padding`, `--chip-radius`, `--chip-gap`, `--chip-bg`, `--chip-fg`; the tint and fill variables |
-| `.strip` | `--strip-gap`, `--strip-padding`, `--strip-radius`, `--strip-hover-bg`, `--strip-focused-bg`, `--strip-selected-bg` |
+| `.strip` | `--strip-gap`, `--strip-padding`, `--strip-radius`, `--strip-hover-bg`, `--strip-focused-bg`, `--strip-selected-bg`, `--workspace-width` (a workspace button's minimum width, so switching doesn't move the bar) |
 | `.module` | `--module-bg`, `--module-hover-bg`, `--module-open-bg`, `--module-selected-bg`, `--module-fg`, `--module-border`, `--module-shadow`, `--module-radius`, `--module-padding-x`, `--module-gap` |
 | `graph`, `.progress` | `--graph-height`, `--graph-stroke`; the track variables |
 | Controls | `--control-bg`, `--control-hover-bg`, `--control-radius`, `--control-padding` (a level's mute, a message's actions); the armed state: `--armed-bg`, `--armed-fg` |

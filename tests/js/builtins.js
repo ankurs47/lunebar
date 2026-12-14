@@ -149,6 +149,7 @@ test('workspaces: this output’s, labelled by name else index, state as classes
     const [one, two] = buttons(widget);
     assert_eq(buttons(widget).length, 2);
     assert_eq(texts(widget), ['1', 'web']);
+    assert_eq([has(one, 'workspace'), has(two, 'workspace')], [true, true]);
     assert_eq([has(one, 'selected'), has(one, 'focused'), has(one, 'urgent')], [true, true, false]);
     assert_eq([has(two, 'selected'), has(two, 'urgent')], [false, true]);
 });
