@@ -16,7 +16,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   when it's writable (#213).
 - A signal child whose value is `null`, `false` or `''` hides, as a static `null` is skipped (#213).
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
-- **Common layouts are parts** (`w.header`, `w.section`, `w.fact`, ...), styled by `base.css`, so
+- **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
   a user's dropdown matches the built-ins (#214).
 - **`w.define` makes a widget with options**, checked as a primitive's and taking the common props;
   the parts are written with it, and users share widgets with it (#214). Its `setup` makes what

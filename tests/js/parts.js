@@ -165,7 +165,7 @@ test('header: icon, title over subtitle, a pill with its value as a class, trail
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
 });
 
-test('facts: a key and value per entry in aligned columns; a missing value hides its cell', async () => {
+test('facts: a key and value per entry in aligned columns; a missing value hides the row', async () => {
     const value = state(/** @type {string | null} */ ('40 °C'));
     const tree = mount(w.section('Sensors', [w.facts([['CPU', value]])]));
     assert_eq(texts(tree()), ['Sensors', 'CPU', '40 °C']);
@@ -174,7 +174,16 @@ test('facts: a key and value per entry in aligned columns; a missing value hides
     assert_eq(key().text, 'CPU');
     value.set(null);
     await settle();
-    assert_eq(texts(tree()), ['Sensors', 'CPU'], 'the key stays, the value cell hides');
+    assert_eq(texts(tree()), ['Sensors'], 'the whole row hides with its value');
+});
+
+test("facts: a function value is called and re-run, as a prop's would be", async () => {
+    const v = state('up');
+    const tree = mount(w.facts([['Link', () => v.get()]]));
+    assert_eq(texts(tree()), ['Link', 'up']);
+    v.set('down');
+    await settle();
+    assert_eq(texts(tree()), ['Link', 'down']);
 });
 
 test("table: rows of cells in aligned columns, its key column's text cells marked", async () => {
@@ -188,6 +197,13 @@ test("table: rows of cells in aligned columns, its key column's text cells marke
     rows.set([['MAC', 'aa:bb']]);
     await settle();
     assert_eq(cells(tree()), ['MAC', 'aa:bb'], 'rows follow the list under their key');
+});
+
+test('table: a widget or icon cell is the widget, not its text', async () => {
+    const tree = mount(w.table([[w.icon('bell'), 'x']]));
+    const types = JSON.stringify(tree());
+    assert_eq(types.includes('GtkImage'), true, 'the icon cell is an image');
+    assert_eq(types.includes('GtkLabel'), true, 'the text cell is a label');
 });
 
 test('stat: caption and value, subtitle, a level bar and a chart only when given', () => {
@@ -349,6 +365,16 @@ test('chip: text and icon, a tone and variant as classes; clickable with on_clic
     click(button());
     await settle();
     assert_eq([clicked, has(button(), 'chip')], [true, true]);
+});
+
+test('chip: hidden entirely while its text is empty', async () => {
+    const tree = mount(w.chip(''));
+    assert_eq(tree().visible, false, 'an empty pill takes no room');
+    const text = state('x');
+    const live = mount(w.chip(text));
+    text.set('');
+    await settle();
+    assert_eq(live().visible, false);
 });
 
 test('empty: icon over title and note, a spinner while loading', async () => {

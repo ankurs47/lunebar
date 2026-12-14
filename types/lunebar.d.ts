@@ -3259,14 +3259,19 @@ declare const primitives: {
     }, []>;
     item: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;
+        mark: Check$4<unknown>;
+        checked: Check$4<boolean>;
         title: Check$4<string | number | null>;
         subtitle: Check$4<string | number | null>;
         trailing: Check$4<unknown>;
+        selected: Check$4<boolean>;
         busy: Check$4<boolean>;
         error: Check$4<unknown>;
+        expanded: Check$4<boolean>;
+        body: Check$4<unknown>;
         on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         sensitive: Check$4<boolean>;
-    }, readonly ["trailing", "on_click"]>;
+    }, readonly ["trailing", "body", "on_click"]>;
     level: DefinedWidget<readonly [Check$4<unknown>], {
         icon: Check$3<string | IconRef | null>;
         name: Check$4<string | number | null>;

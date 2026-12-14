@@ -83,11 +83,15 @@ test('the dropdown: the market closed, a row per stock; a click opens one at a t
     click(with_class(rows()[0], 'summary')[0]);
     await settle();
     assert_eq(opened(), [true, false]);
-    const facts = with_class(rows()[0], 'fact').map(texts);
-    assert_eq(facts, [
-        ['Previous close', '341.43'],
-        ['After hours', '339.10  +0.13%'],
-    ]);
+    const facts = with_class(rows()[0], 'facts')[0];
+    const read = (/** @type {string} */ c) => with_class(facts, c).map((n) => texts(n)[0]);
+    assert_eq(
+        [read('key'), read('value')],
+        [
+            ['Previous close', 'After hours'],
+            ['341.43', '339.10  +0.13%'],
+        ],
+    );
     click(with_class(rows()[1], 'summary')[0]);
     await settle();
     assert_eq(opened(), [false, true]);

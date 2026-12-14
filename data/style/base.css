@@ -1385,12 +1385,12 @@ window.bar .network.limited image {
   margin: 0 2px;
 }
 
-/* A fact's name in the caption's style, in a column wide enough for "Gateway". */
-.network_section .fact {
-  border-spacing: 10px;
+/* A fact's key in the caption's style, in a column wide enough for "Gateway". */
+.network_section .facts {
+  border-spacing: 10px 4px;
 }
 
-.network_section .fact .caption {
+.network_section .facts .key {
   min-width: 6.5em;
   color: var(--_text-muted);
 }
@@ -1607,23 +1607,50 @@ window.bar .network.limited image {
   border-spacing: 4px;
 }
 
+/* `w.item`: a list's row. The row variables let a theme size and tint every row at once; the
+   button's chrome is the control primitive's (reset once, above), so only the row's own shape and
+   states are here. */
 .item > button > box {
-  border-spacing: 10px;
+  border-spacing: var(--row-gap, var(--_space-4));
 }
 
 window.bar .item > button,
 .item > button {
-  background: none;
-  border: none;
-  box-shadow: none;
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  transition: background-color 150ms;
+  border-radius: var(--row-radius, var(--radius-sm, 4px));
+  padding: var(--row-padding, 6px 8px);
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 window.bar .item > button:hover,
 .item > button:hover {
-  background: alpha(var(--text), 0.08);
+  background: var(--row-hover-bg, alpha(var(--text), 0.08));
+}
+
+.item .lead,
+.item .mark {
+  -gtk-icon-size: var(--row-icon-size, 18px);
+}
+
+/* The one current-item state, on the row rather than the item's whole column. */
+.item.selected,
+window.bar .item.selected {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  border-color: none;
+}
+
+.item.selected > button,
+window.bar .item.selected > button {
+  background: var(--row-selected-bg, var(--_selected-bg));
+}
+
+.item .mark {
+  color: var(--tone, var(--accent));
+}
+
+.item > .body {
+  margin: var(--row-body-margin, 0);
 }
 
 .item.busy .title {
@@ -1699,13 +1726,13 @@ window.bar .choices button.choice.active,
 
 /* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
    the colour; scoped to a column so a button's `.empty` state class is untouched. */
-column.empty {
+.column.empty {
   border-spacing: var(--empty-gap, var(--_space-2));
   padding: var(--empty-padding, var(--_space-4) var(--_space-2));
   color: var(--_text-muted);
 }
 
-column.empty > image {
+.column.empty > image {
   -gtk-icon-size: var(--empty-icon-size, 40px);
 }
 

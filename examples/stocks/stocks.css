@@ -165,7 +165,7 @@ window.bar .watchlist button.summary:hover,
   background: alpha(currentColor, 0.8);
 }
 
-.watchlist .fact {
+.watchlist .facts {
   font-size: smaller;
 }
 

@@ -2,6 +2,7 @@
 // the first column may be keys. `w.facts` (facts.js) is its two-column key/value case.
 import { boolean, number } from '../../checks.js';
 import { IconRef } from '../../icons/icon.js';
+import { value_of } from '../../signal.js';
 import { Blueprint } from '../blueprint.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
@@ -14,25 +15,40 @@ export const table = define_widget('table', {
     options: { columns: number, keys: boolean, key: key_check },
     fixed: ['key'],
     render([rows], { columns = 2, keys = false, key }) {
-        const cells = (/** @type {unknown} */ row) => {
-            const list = Array.isArray(row) ? row : [];
-            return list.map((c, i) => cell(c, keys && i === 0));
+        const cells = (
+            /** @type {unknown[]} the cell fields, as `w.each` gives them */ fields,
+            /** @type {import('../../signal.js').Signal} the row's item */ item,
+        ) => {
+            const raw = Array.isArray(item.get()) ? /** @type {unknown[]} */ (item.get()) : [];
+            return fields.map((f, i) => cell(f, raw[i], keys && i === 0));
         };
         return grid(each(rows, cells, { key }), { columns });
     },
 });
 
 /**
- * A cell: a widget or an icon reference as it is, else its text as a label; a key column's text
- * cells are `.key`.
+ * A cell: a widget or an icon reference as the item has it, else its field's text as a label;
+ * a key column's text cells are `.key`. A field that holds a function is called, as a prop's
+ * function would be.
  *
- * @param {unknown} c
+ * @param {unknown} field the cell as a signal (`w.each` fields)
+ * @param {unknown} raw the cell as the item has it
  * @param {boolean} is_key
  */
-function cell(c, is_key) {
-    if (c instanceof Blueprint || c instanceof IconRef) return c;
-    return label(/** @type {import('./text.js').Text} a text cell */ (c), {
-        class: is_key ? 'key' : null,
-        xalign: 0,
-    });
+function cell(field, raw, is_key) {
+    if (raw instanceof Blueprint || raw instanceof IconRef) return raw;
+    return label(field_text(field), { class: is_key ? 'key' : null, xalign: 0 });
+}
+
+/**
+ * A cell's text: its field's value, or what the function it holds returns (tracked, so a change
+ * in what the function reads re-renders it).
+ *
+ * @param {unknown} field
+ */
+export function field_text(field) {
+    return () => {
+        const v = value_of(field);
+        return typeof v === 'function' ? v() : v;
+    };
 }
