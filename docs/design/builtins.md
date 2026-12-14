@@ -172,7 +172,8 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   while another month shows, and the month. Scrolling changes month; no keyboard shortcuts. Also
   `bar.dropdowns.calendar`.
 - **The month is an 8-column `w.grid` of `w.each` cells** (7 with `week_numbers: false`), two-letter
-  weekday headings, six weeks keyed
+  weekday headings, the weeks the month needs (up to six; a trailing week of only other months'
+  days is dropped), keyed
   by position, so changing month rebuilds nothing. The cells are plain controls sized by
   `min_width`/`min_height`; today is the one `selected` state with `tone: 'accent',
   variant: 'filled'` and `emphasis: 'strong'`, weekends and the heading read dim, other months'

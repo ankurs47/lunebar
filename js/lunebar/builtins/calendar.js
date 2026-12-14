@@ -192,8 +192,10 @@ function emphasis_of(c) {
 }
 
 /**
- * The grid's cells for `month` (`year * 12 + month - 1`): a heading row, then six weeks from
- * `first_weekday` (1 Monday ... 7 Sunday), each led by its ISO week number with `week_numbers`.
+ * The grid's cells for `month` (`year * 12 + month - 1`): a heading row, then up to six weeks
+ * from `first_weekday` (1 Monday ... 7 Sunday), each led by its ISO week number with
+ * `week_numbers`. A trailing week that holds no day of the month is dropped, so the grid ends on
+ * the month's last row.
  *
  * @param {number} month
  * @param {number} today a day number
@@ -217,7 +219,24 @@ export function month_cells(month, today, first_weekday, week_numbers) {
         if (week_numbers) cells.push({ kind: 'week', text: String(iso_week(row)), ...plain });
         for (let day = row; day < row + 7; day++) cells.push(day_cell(day, month, today));
     }
+    trim_other_weeks(cells, week_numbers);
     return cells.map((c, slot) => ({ slot, ...c }));
+}
+
+/**
+ * Drops trailing rows made only of other months' days, keeping the heading and at least one week.
+ *
+ * @param {Omit<Cell, 'slot'>[]} cells
+ * @param {boolean} week_numbers
+ */
+function trim_other_weeks(cells, week_numbers) {
+    const width = week_numbers ? 8 : 7;
+    while (cells.length > 2 * width) {
+        const last = cells.slice(-width);
+        const days = week_numbers ? last.slice(1) : last;
+        if (!days.every((c) => c.other)) break;
+        cells.splice(-width);
+    }
 }
 
 /**
