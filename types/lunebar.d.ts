@@ -3234,6 +3234,14 @@ declare const primitives: {
         max: Check$4<number>;
         format: Check$3<unknown>;
     }, []>;
+    facts: DefinedWidget<readonly [Check$3<unknown>], {
+        key: Check$3<unknown>;
+    }, readonly ["key"]>;
+    table: DefinedWidget<readonly [Check$3<unknown>], {
+        columns: Check$4<number>;
+        keys: Check$4<boolean>;
+        key: Check$3<unknown>;
+    }, readonly ["key"]>;
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;
@@ -3241,7 +3249,6 @@ declare const primitives: {
         trailing: Check$4<unknown>;
     }, readonly ["trailing"]>;
     section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {}, readonly [1]>;
-    fact: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {}, []>;
     stat: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         progress: Check$4<number>;

@@ -30,7 +30,9 @@ export const list = define_widget('list', {
         return column([
             status !== undefined && status_line(status),
             empty !== undefined &&
-                empty_widget(empty_icon, () => (shown() ? current(placeholder.text) : null)),
+                empty_widget(empty_icon, () => (shown() ? current(placeholder.text) : null), {
+                    visible: shown,
+                }),
             each(items, row, { key }),
         ]);
     },

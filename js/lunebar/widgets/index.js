@@ -25,7 +25,7 @@ import { banner } from './parts/banner.js';
 import { chip } from './parts/chip.js';
 import { choices } from './parts/choices.js';
 import { empty } from './parts/empty.js';
-import { fact } from './parts/fact.js';
+import { facts } from './parts/facts.js';
 import { gauge } from './parts/gauge.js';
 import { header } from './parts/header.js';
 import { item } from './parts/item.js';
@@ -34,6 +34,7 @@ import { list } from './parts/list.js';
 import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
+import { table } from './parts/table.js';
 import { progress } from './progress.js';
 import { revealer } from './revealer.js';
 import { scroll } from './scroll.js';
@@ -87,9 +88,10 @@ const primitives = {
     empty,
     gauge,
     ranked,
+    facts,
+    table,
     header,
     section,
-    fact,
     stat,
     item,
     level,

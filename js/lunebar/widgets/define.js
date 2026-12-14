@@ -1,6 +1,6 @@
 // `w.define` (widgets.md, "Defining widgets"): a widget made of other widgets, with its content and
 // options checked at the call as a primitive's are and the common props applied to what it renders.
-// The parts (`w.header`, `w.fact`, ...) are written with it, and users share widgets with it.
+// The parts (`w.header`, `w.facts`, ...) are written with it, and users share widgets with it.
 
 import { argument_error, check_options, mismatch } from '../arguments.js';
 import { callback, describe, list_of, name, record_of } from '../checks.js';
@@ -124,7 +124,7 @@ const SPEC = {
  * @template {readonly Check[]} [const C=[]]
  * @template {Record<string, Check>} [O=Record<string, Check>]
  * @template {Fixed} [const F=[]]
- * @param {string} type `'fact'`, as in `w.fact`: its class and default `name`
+ * @param {string} type `'facts'`, as in `w.facts`: its class and default `name`
  * @param {OwnSpec<C, O, F>} spec
  * @param {Internal} [internal]
  * @returns {DefinedWidget<C, O, F>}

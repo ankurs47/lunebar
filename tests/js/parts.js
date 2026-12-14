@@ -165,17 +165,29 @@ test('header: icon, title over subtitle, a pill with its value as a class, trail
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
 });
 
-test('fact hides with its value; section hides while every child is hidden', async () => {
+test('facts: a key and value per entry in aligned columns; a missing value hides its cell', async () => {
     const value = state(/** @type {string | null} */ ('40 °C'));
-    const tree = mount(w.section('Sensors', [w.fact('CPU', value)]));
+    const tree = mount(w.section('Sensors', [w.facts([['CPU', value]])]));
     assert_eq(texts(tree()), ['Sensors', 'CPU', '40 °C']);
-    assert_eq([has(tree(), 'section'), find(tree(), 'fact') !== undefined], [true, true]);
+    assert_eq([has(tree(), 'section'), find(tree(), 'facts') !== undefined], [true, true]);
+    const key = () => /** @type {Tree} */ (find(tree(), 'key'));
+    assert_eq(key().text, 'CPU');
     value.set(null);
     await settle();
-    assert_eq(tree().visible, false);
-    value.set('41 °C');
+    assert_eq(texts(tree()), ['Sensors', 'CPU'], 'the key stays, the value cell hides');
+});
+
+test("table: rows of cells in aligned columns, its key column's text cells marked", async () => {
+    const rows = state([
+        ['Gateway', '192.168.1.1'],
+        ['DNS', '9.9.9.9'],
+    ]);
+    const tree = mount(w.table(rows, { keys: true, key: (/** @type {unknown[]} */ [k]) => k }));
+    assert_eq(cells(tree()), ['Gateway', '192.168.1.1', 'DNS', '9.9.9.9']);
+    assert_eq(has(/** @type {Tree} */ (find(tree(), 'key')), 'key'), true);
+    rows.set([['MAC', 'aa:bb']]);
     await settle();
-    assert_eq(tree().visible, true);
+    assert_eq(cells(tree()), ['MAC', 'aa:bb'], 'rows follow the list under their key');
 });
 
 test('stat: caption and value, subtitle, a level bar and a chart only when given', () => {
@@ -269,14 +281,18 @@ test('list: the placeholder shows once the status has a value and there are no r
     const tree = mount(
         w.list(items, (/** @type {string} */ s) => w.label(s), {
             empty: 'Nothing',
+            empty_icon: 'bell',
             status: loading,
         }),
     );
     await settle();
     assert_eq([has(tree(), 'list'), texts(tree())], [true, ['Nothing']]);
+    const empty = () => /** @type {Tree} */ (find(tree(), 'empty'));
+    assert_eq(empty().visible, true);
     items.set(['a', 'b']);
     await settle();
     assert_eq(texts(tree()), ['a', 'b']);
+    assert_eq(empty().visible, false, 'the whole placeholder hides once there are rows');
 });
 
 test('a grid row may return an array of cells, which follow the item under its key', async () => {
@@ -392,6 +408,25 @@ test('ranked: the name, the figure as a share of max, and its bar', async () => 
         ],
         [true, true],
     );
+});
+
+test('the new parts free with their owner', () => {
+    const parts = [
+        w.chip('x'),
+        w.empty('bell', 'Nothing'),
+        w.banner('Loading…'),
+        w.gauge(50, { caption: 'Battery' }),
+        w.ranked('firefox', 30),
+        w.table([['a', 'b']]),
+        w.facts([['a', 'b']]),
+    ];
+    for (const part of parts) {
+        const widgets = live('widgets');
+        const owner = new Owner(current_owner());
+        mount(part, owner);
+        owner.dispose();
+        assert_eq(live('widgets') <= widgets, true, 'its widgets are freed');
+    }
 });
 
 await run();

@@ -176,12 +176,12 @@ function day(s) {
                 { class: 'range' },
             ),
             w.row([
-                w.column(
+                w.facts(
                     [
-                        w.fact('Previous close', s.previous_close.map(money)),
-                        w.fact('After hours', after),
+                        ['Previous close', s.previous_close.map(money)],
+                        ['After hours', after],
                     ],
-                    { hexpand: true },
+                    { key: ([caption]) => caption, hexpand: true },
                 ),
                 w.button(YAHOO, {
                     class: 'yahoo',

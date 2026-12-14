@@ -325,7 +325,7 @@ window.bar .charging {
 .status_line {
   color: var(--_text-muted);
   font-size: var(--status-font-size, 0.9em);
-  padding: var(--status-padding, 0 8px);
+  padding: var(--status-padding, 2px 8px);
 }
 
 /* A toned banner: the hue in the text, a wash behind it. */
@@ -1583,13 +1583,23 @@ window.bar .network.limited image {
   margin: 0 2px;
 }
 
-.fact,
 .stat > box {
   border-spacing: 10px;
 }
 
-.fact .caption,
 .stat .caption {
+  color: var(--_text-muted);
+}
+
+/* `w.table` and its two-column case `w.facts`: aligned columns; the first value is the columns'
+   gap, the second the rows'. */
+.table,
+.facts {
+  border-spacing: var(--table-col-gap, var(--_space-3)) var(--table-row-gap, var(--_space-1));
+}
+
+.table .key,
+.facts .key {
   color: var(--_text-muted);
 }
 
@@ -1707,6 +1717,11 @@ column.empty > image {
   background: var(--chip-bg, var(--_surface-raised));
   color: var(--chip-fg, var(--text));
   font-size: var(--font-sm, 0.85em);
+}
+
+/* Toned, its text and icon take the hue; the background comes from its variant, or a wash. */
+.chip.toned {
+  color: var(--tone);
 }
 
 /* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */

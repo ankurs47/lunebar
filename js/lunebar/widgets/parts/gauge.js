@@ -11,42 +11,48 @@ import { marks_check, progress } from '../progress.js';
 import { text_label } from './text.js';
 
 /** `w.gauge(value, { caption, low, high, min, max, marks, format })`. */
-export const gauge = define_widget('gauge', {
-    content: [optional_number],
-    options: {
-        caption: text,
-        low: text,
-        high: text,
-        min: number,
-        max: number,
-        marks: marks_check,
-        format: format_check,
-    },
-    render([value], { caption, low, high, min = 0, max = 100, marks, format }) {
-        const v = as_signal(value);
-        const percent = new Derive(() => {
-            const n = v.get();
-            return typeof n === 'number' ? (100 * (n - min)) / (max - min) : null;
-        });
-        // The bar sits at its lower end while the value is unknown.
-        const level = new Derive(() => (typeof v.get() === 'number' ? v.get() : min));
-        const bar = progress(level, { min, max, marks, hexpand: true });
-        const shown = caption !== undefined && format !== false;
-        const value_label = shown
-            ? label(formatted(v, percent, format ?? 'percent'), {
-                  class: 'value',
-                  xalign: 1,
-              })
-            : null;
-        if (caption !== undefined) {
-            return column([
-                text_label(caption, 'caption'),
-                row([bar, value_label], { class: 'reading' }),
-            ]);
-        }
-        if (low !== undefined || high !== undefined) {
+export const gauge = define_widget(
+    'gauge',
+    {
+        content: [optional_number],
+        options: {
+            caption: text,
+            low: text,
+            high: text,
+            min: number,
+            max: number,
+            marks: marks_check,
+            format: format_check,
+        },
+        render([value], { caption, low, high, min = 0, max = 100, marks, format }) {
+            const v = as_signal(value);
+            const percent = new Derive(() => {
+                const n = v.get();
+                return typeof n === 'number' && max > min ? (100 * (n - min)) / (max - min) : null;
+            });
+            // The bar sits at its lower end while the value is unknown.
+            const level = new Derive(() => (typeof v.get() === 'number' ? v.get() : min));
+            const bar = progress(level, { min, max, marks, hexpand: true });
+            const shown = caption !== undefined && format !== false;
+            const value_label = shown
+                ? label(formatted(v, percent, format ?? 'percent'), {
+                      class: 'value',
+                      xalign: 1,
+                  })
+                : null;
+            if (caption !== undefined) {
+                return column([
+                    text_label(caption, 'caption'),
+                    row([bar, value_label], { class: 'reading' }),
+                ]);
+            }
             return row([text_label(low, 'low'), bar, text_label(high, 'high', { xalign: 1 })]);
-        }
-        return bar;
+        },
     },
-});
+    {
+        check: (_content, { caption, low, high }) =>
+            caption !== undefined && (low !== undefined || high !== undefined)
+                ? 'give the range bounds or a caption, not both'
+                : null,
+    },
+);
