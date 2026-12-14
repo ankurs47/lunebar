@@ -229,12 +229,7 @@ tooltip                                        (its own surface)
 | `open` | Anchor, tray item, taskbar icon | While its dropdown is open |
 | `error` | A widget whose callback threw | Until it next succeeds |
 | `pending`, `failed`, `stale` | A widget with `status:` | As its source stands ([widgets.md](widgets.md#status)) |
-| `status_line` | The line `status:` puts above a dropdown's content | Always |
 | `dropdown`, name, `class` | Popover | Always |
-
-**State vocabulary** for custom widgets too: `.active`, `.focused`, `.urgent`, `.empty`, `.muted`,
-`.off`, `.warning`, `.critical`, `.charging`, `.connected`, `.playing`. The base colours them from
-the palette.
 
 **Spacing** between a box's children is the theme's: `base.css` gives `.row` and `.column` a
 `border-spacing` (6px) that a widget's own rule overrides (`.section`, `.volume`), and so does a
@@ -245,6 +240,59 @@ dropdown sits inside `window.bar` and `window.bar .row` would outrank the dropdo
 
 The bar uses the system font with `tabular-nums`. Dropdowns inherit from their anchors; tooltips
 are separate surfaces.
+
+### The stable classes
+
+The classes users may target in overrides ([#269](https://github.com/ankurs47/lunebar/issues/269)),
+documented and kept across releases. Anything else in the node tree (box nesting, which GTK widget
+renders a part) may change. A part class is scoped by its component: `.item .title` and
+`.header .title` are separate hooks, and a theme or user rule should name the component.
+
+| Kind | Classes |
+| --- | --- |
+| Components | `.header`, `.status_line`, `.section`, `.empty`, `.separator`, `.item`, `.level`, `.gauge`, `.table`, `.message`, `.stat`, `graph`, `.progress`, `.ranked`, `.button`, `.choices`, `.switch`, `.entry`, `.chip`; on the bar `.module`, `.strip`, `.toggle`, `.group`, and `left`/`center`/`right` sections |
+| Parts | `.icon`, `.title`, `.subtitle`, `.caption`, `.body`, `.detail`, `.note`, `.display`, `.figure`, `.value`, `.key`, `.trailing`, `.lead`, `.actions`, `.choice`, `.track`, `.fill` |
+| Roles | `.role-<role>` alongside the part class |
+| Options | `.tone-<tone>`, `.emphasis-<level>`, `.variant-<variant>`, `.size-<size>`, `.surface-<level>` |
+| States | `.selected`, `.disabled`, `.busy`, `.armed`, `.open`, `.expanded`, `.pending`, `.stale`, `.failed`, `.urgent`; GTK's `:hover`, `:active`, `:focus-visible`, `:checked` |
+| Instances | the widget's name (`.battery`), `name:`, `class:` and `id:`; `popover.dropdown.<name>`; `window.bar.<bar name>`, `.top`/`.bottom`, `.blur` |
+
+The state vocabulary remains for custom widgets (`.focused`, `.empty`, `.muted`, `.off`,
+`.warning`, `.critical`, `.charging`, `.connected`, `.playing`, …), coloured from the palette; the
+built-ins move their own states onto the ones above.
+
+### The components' variables
+
+Each component defaults from the global ones; a theme sets the global ones and overrides a
+component only if it wants to. Every component takes `tone`, `emphasis`, `size` and `surface`
+through to its primitives.
+
+| Component | Variables |
+| --- | --- |
+| `.header` | `--header-icon-size`, `--header-icon-bg` (tinted by the tone), `--header-icon-radius`, `--header-icon-padding`, `--header-gap` |
+| `.status_line` | `--status-padding`, `--status-bg`, `--status-radius`, `--status-font-size` |
+| `.section` | `--panel-bg`, `--panel-border`, `--panel-radius`, `--panel-shadow`, `--panel-padding`, `--panel-gap` |
+| `.empty` | `--empty-icon-size`, `--empty-padding`, `--empty-gap` |
+| `.separator` | `--separator-color`, `--separator-margin` |
+| `.item` | `--row-padding`, `--row-radius`, `--row-gap`, `--row-hover-bg`, `--row-selected-bg`, `--row-icon-size`, `--row-body-margin` |
+| `.level` | `--level-gap`, `--level-mute-size`; the mute button reads the control variables, the slider the track variables |
+| `.gauge` | `--gauge-gap`, `--gauge-label-width`; the track variables |
+| `.table`, `.facts` | `--table-row-gap`, `--table-col-gap` (a grid's `border-spacing: <col> <row>`) |
+| `.message` | `--message-padding`, `--message-gap`, `--message-accent`, `--message-icon-size`, `--message-actions-gap`; the panel variables |
+| `.stat` | `--stat-gap`; the figure's role and size; the panel variables on `.compact` |
+| `.ranked` | `--ranked-gap`, `--ranked-figure-width`; the track variables |
+| `.choices` | `--choice-padding`, `--choice-radius`, `--choice-gap`; the selected state |
+| `.switch` | `--switch-width`, `--switch-height`, `--switch-radius`; `--switch-track`, `--switch-track-hover`, `--switch-track-on`, `--switch-track-on-hover`; `--switch-thumb`, `--switch-thumb-on`, `--switch-thumb-size`, `--switch-thumb-margin`, `--switch-thumb-radius`, `--switch-thumb-shadow` |
+| `.entry` | `--entry-bg`, `--entry-border`, `--entry-radius`, `--entry-padding`, `--entry-height`, `--entry-fg`, `--entry-focus-border` (the `--focus-ring` by default) |
+| `.chip` | `--chip-padding`, `--chip-radius`, `--chip-gap`, `--chip-bg`, `--chip-fg`; the tint and fill variables |
+| `.strip` | `--strip-gap`, `--strip-padding`, `--strip-radius`, `--strip-hover-bg`, `--strip-focused-bg`, `--strip-selected-bg` |
+| `.module` | `--module-bg`, `--module-hover-bg`, `--module-open-bg`, `--module-selected-bg`, `--module-fg`, `--module-border`, `--module-shadow`, `--module-radius`, `--module-padding-x`, `--module-gap` |
+| `graph`, `.progress` | `--graph-height`, `--graph-stroke`; the track variables |
+| Controls | `--control-bg`, `--control-hover-bg`, `--control-radius`, `--control-padding` (a level's mute, a message's actions); the armed state: `--armed-bg`, `--armed-fg` |
+
+The calendar's month grid is the one one-off layout; its cells are controls using `selected` and
+`emphasis: dim`/`faint`, so no theme targets it. A widget that needs something not on this list is
+a missing component, not a reason to write widget CSS.
 
 ## Hot reload
 

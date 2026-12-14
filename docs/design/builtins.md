@@ -98,10 +98,10 @@ bars: { main: {
 - **Options:** `output` (`'own'`, `'all'`); `format` (`ws => string`, given the live workspace:
   `ws => ws.name.get() ?? '•'`); `apps` (`false`; window
   icons after the label); `scroll` (`true`).
-- **Classes** per button: `.active`, `.focused`, `.urgent`, `.empty` (needs `caps.windows` and
+- **Classes** per button: `selected`, `.focused`, `.urgent`, `.empty` (needs `caps.windows` and
   known `window.workspace`).
 - **Actions:** click focuses; scroll moves to the next/previous on this output, stopping at ends.
-- Buttons keep identity by `id`, so CSS transitions on `.active` run.
+- Buttons keep identity by `id`, so CSS transitions on the `selected` state run.
 
 ### `w.focused_window`
 
@@ -315,7 +315,7 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 ### `w.stay_awake`
 
-An open or closed eye; `.active` while on; click toggles `svc.power.stay_awake`. Icons
+An open or closed eye; `selected` while on; click toggles `svc.power.stay_awake`. Icons
 `stay_awake_on`, `stay_awake_off`. Builds nothing without `bar.caps.stay_awake`; `source` stands
 in for `svc.power`. In the default bar, first in the power group.
 
@@ -390,13 +390,13 @@ w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
   tooltip line. The dropdown opens only from the click (`button: 'none'`), so it can defer to
   swaync's panel.
 - **`bar.dropdowns.notifications`** (the centre): a header (bell, "Notifications", the count as a
-  pill, a DND switch, "Clear all"), then a card per notification, newest first: app icon, summary,
-  relative time, the body cut to about two lines, a close button (`dismiss`). An app with more
-  than one gets its name as a caption over its cards (`.grouped`); a lone one shows it on the card.
-  Urgency classes `.low`, `.normal`, `.critical`. Every card has a button per action but
-  `default`; a live notification runs `default` on a click, and once it's closed its buttons stay,
-  greyed out, with a tooltip saying the app no longer listens, so a card's layout doesn't depend
-  on timing. "No notifications" when empty.
+  chip, a DND switch, "Clear all"), then a `w.message` card per notification, newest first: app
+  icon, summary, relative time, the body cut to about two lines, a dismiss button. An app with
+  more than one gets its name as a caption over its cards (`.grouped`); a lone one shows it on the
+  card. The urgency is the card's tone (critical red, low muted), and stays a class. Every card
+  has a button per action but `default`; a live notification runs `default` on a click, and once
+  it's closed its buttons stay, greyed out, with a tooltip saying the app no longer listens, so a
+  card's layout doesn't depend on timing. "No notifications" when empty.
   Reads `history` only while open; reusable in the quick-settings panel (#49).
 - **Tooltip:** "3 notifications" or "Do not disturb", then what each button does.
 - Hidden while no supported daemon runs. In the default bar after the tray.
