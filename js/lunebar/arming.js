@@ -67,6 +67,7 @@ export function arming(options = {}) {
         line: (key) =>
             progress(left, {
                 max: 1,
+                tone: 'danger',
                 class: 'arming_line',
                 visible: armed.map((k) => k === key),
             }),
