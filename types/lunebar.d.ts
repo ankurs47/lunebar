@@ -3242,6 +3242,18 @@ declare const primitives: {
         keys: Check$4<boolean>;
         key: Check$3<unknown>;
     }, readonly ["key"]>;
+    message: DefinedWidget<[], {
+        icon: Check$3<string | IconRef | null>;
+        title: Check$4<string | number | null>;
+        body: Check$4<string | number | null>;
+        time: Check$4<string | number | null>;
+        source: Check$4<string | number | null>;
+        actions: Check$3<unknown>;
+        key: Check$3<unknown>;
+        dismiss: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        sensitive: Check$4<boolean>;
+    }, readonly ["key", "dismiss", "on_click"]>;
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;

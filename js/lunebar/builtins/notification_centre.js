@@ -17,9 +17,6 @@ import { service_of } from './source.js';
  * @typedef {{ key: string, kind: 'note', grouped: boolean } & Entry} NoteRow
  */
 
-/** An action's tooltip once its notification closed. */
-const EXPIRED = 'No longer available: the app stopped listening when the notification closed';
-
 /** A body's length before it's cut, about two lines. */
 const BODY_CHARS = 140;
 
@@ -109,7 +106,8 @@ function row(n, f, now) {
 }
 
 /**
- * A notification: its icon, summary, time and body, a close button, and its actions while shown.
+ * A notification's card (`w.message`): its icon, summary, time and body, a dismiss button, and
+ * its actions while shown. The urgency is its tone, kept as a class for overrides.
  *
  * @param {NotificationsService} n
  * @param {Record<string, Signal>} f
@@ -118,87 +116,39 @@ function row(n, f, now) {
 function note(n, f, now) {
     const id = /** @type {number} */ (f.id.peek());
     /** @returns {{ key: string, label: string }[]} its actions while it can run them */
-    /** @returns {{ key: string, label: string }[]} */
     const actions = () => (n.can.get().actions ? f.actions.get() : []);
     // Shown either way, so a card keeps its layout; usable only while the daemon shows it.
     const usable = () => f.live.get() === true;
-    const others = () => actions().filter((a) => a.key !== 'default');
+    const others = () =>
+        actions()
+            .filter((a) => a.key !== 'default')
+            .map((a) => ({ ...a, run: () => n.invoke(id, a.key) }));
     const has_default = () => usable() && actions().some((a) => a.key === 'default');
-    return w.column(
-        [
-            w.row([
-                w.button(
-                    w.row([
-                        app_icon(/** @type {string | null} */ (f.app_icon.peek())),
-                        texts(f, now),
-                    ]),
-                    {
-                        class: ['open', { has_default }],
-                        hexpand: true,
-                        on_click: () => has_default() && n.invoke(id, 'default'),
-                    },
-                ),
-                w.button(w.icon(icon.close), {
-                    class: 'close',
-                    valign: 'start',
-                    tooltip: 'Dismiss',
-                    visible: () => n.can.get().dismiss,
-                    on_click: () => n.dismiss(id),
-                }),
-            ]),
-            w.row(
-                w.each(
-                    others,
-                    (/** @type {Record<string, Signal>} */ a) =>
-                        w.button(() => String(a.label.get()), {
-                            sensitive: usable,
-                            tooltip: () => (usable() ? null : EXPIRED),
-                            on_click: () => n.invoke(id, String(a.key.peek())),
-                        }),
-                    { key: 'key' },
-                ),
-                { class: 'actions', visible: () => others().length > 0 },
-            ),
-        ],
-        { class: ['notification', f.urgency, { grouped: f.grouped, live: f.live }] },
-    );
+    return w.message({
+        icon: app_icon(/** @type {string | null} */ (f.app_icon.peek())),
+        title: () => String(f.summary.get()),
+        body: () => cut(String(f.body.get())),
+        time: () => when(f.time.get(), now.get()),
+        source: () => (f.grouped.get() ? '' : String(f.app.get())),
+        tone: () => (f.urgency.peek() === 'critical' ? 'danger' : null),
+        emphasis: () => (f.urgency.peek() === 'low' ? 'muted' : null),
+        actions: others,
+        sensitive: usable,
+        dismiss: n.can.peek().dismiss ? () => n.dismiss(id) : undefined,
+        on_click: () => has_default() && n.invoke(id, 'default'),
+        class: [f.urgency, { grouped: f.grouped, live: f.live, has_default }],
+    });
 }
 
 /**
- * The app's icon: a theme name or a file, drawn at icon size (a picture would take the file's).
+ * The app's icon as an icon reference or name: a file's path decoded, else the bell; drawn at
+ * icon size by the message (a picture would take the file's).
  *
  * @param {string | null} name
  */
 function app_icon(name) {
     const path = name?.startsWith('file://') ? decodeURI(name.slice('file://'.length)) : name;
-    return w.icon(path || icon.bell, { class: 'app_icon', valign: 'start' });
-}
-
-/**
- * The summary and time over the body, cut to about two lines.
- *
- * @param {Record<string, Signal>} f
- * @param {Signal} now
- */
-function texts(f, now) {
-    const body = () => cut(String(f.body.get()));
-    const app = () => (f.grouped.get() ? '' : String(f.app.get()));
-    return w.column(
-        [
-            w.row([
-                w.label(() => String(f.summary.get()), {
-                    class: 'summary',
-                    xalign: 0,
-                    hexpand: true,
-                    wrap: true,
-                }),
-                w.label(() => when(f.time.get(), now.get()), { class: 'time', valign: 'start' }),
-            ]),
-            w.label(body, { class: 'body', xalign: 0, wrap: true, visible: () => body() !== '' }),
-            w.label(app, { class: 'source', xalign: 0, visible: () => app() !== '' }),
-        ],
-        { hexpand: true },
-    );
+    return path || icon.bell;
 }
 
 /**

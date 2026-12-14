@@ -436,6 +436,33 @@ test('ranked: the name, the figure as a share of max, and its bar', async () => 
     );
 });
 
+test('message: icon, title with its time, body, source, actions and dismiss; urgency as tone', async () => {
+    let dismissed = 0;
+    let replied = '';
+    const tree = mount(
+        w.message({
+            icon: 'bell',
+            title: 'Summary',
+            body: 'body text',
+            time: '5 min ago',
+            source: 'Mail',
+            tone: 'danger',
+            actions: [{ key: 'reply', label: 'Reply', run: () => (replied = 'x') }],
+            dismiss: () => dismissed++,
+            on_click: () => {},
+        }),
+    );
+    assert_eq(texts(tree()), ['Summary', '5 min ago', 'body text', 'Mail', 'Reply']);
+    assert_eq(
+        [has(tree(), 'message'), has(tree(), 'tone-danger'), has(tree(), 'toned')],
+        [true, true, true],
+    );
+    click(/** @type {Tree} */ (find(tree(), 'dismiss')));
+    click(/** @type {Tree} */ (find(tree(), 'action')));
+    await settle();
+    assert_eq([dismissed, replied], [1, 'x']);
+});
+
 test('the new parts free with their owner', () => {
     const parts = [
         w.chip('x'),
@@ -445,6 +472,7 @@ test('the new parts free with their owner', () => {
         w.ranked('firefox', 30),
         w.table([['a', 'b']]),
         w.facts([['a', 'b']]),
+        w.message({ title: 'Summary', body: 'text' }),
     ];
     for (const part of parts) {
         const widgets = live('widgets');

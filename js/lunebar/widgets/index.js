@@ -31,6 +31,7 @@ import { header } from './parts/header.js';
 import { item } from './parts/item.js';
 import { level } from './parts/level.js';
 import { list } from './parts/list.js';
+import { message } from './parts/message.js';
 import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
@@ -90,6 +91,7 @@ const primitives = {
     ranked,
     facts,
     table,
+    message,
     header,
     section,
     stat,

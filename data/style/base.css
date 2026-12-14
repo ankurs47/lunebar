@@ -1780,6 +1780,81 @@ window.bar .choices button.choice.active,
   font-size: var(--font-sm, 0.85em);
 }
 
+/* `w.message`: a notification's card on the panel's surface; its tone (its urgency) draws the bar
+   at its start. */
+.message {
+  border-spacing: var(--message-gap, var(--_space-1));
+  padding: var(--message-padding, var(--_space-2));
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+  border-left: var(--message-accent, var(--border-width, 1px) solid transparent);
+  border-radius: var(--panel-radius, var(--radius-sm, 4px));
+  box-shadow: var(--panel-shadow, none);
+}
+
+.message.toned {
+  border-left-color: var(--tone);
+}
+
+.message .icon {
+  -gtk-icon-size: var(--message-icon-size, 24px);
+}
+
+.message button.open {
+  background: none;
+  box-shadow: none;
+  padding: 2px;
+}
+
+.message button.open > box {
+  border-spacing: var(--message-gap, var(--_space-2));
+}
+
+.message .title {
+  font-weight: 700;
+}
+
+.message .time,
+.message .source {
+  font-size: var(--font-sm, 0.85em);
+  color: var(--_text-muted);
+}
+
+.message button.dismiss {
+  background: none;
+  box-shadow: none;
+  color: var(--_text-muted);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--_space-1);
+}
+
+.message button.dismiss:hover {
+  color: var(--danger);
+}
+
+.message .actions {
+  border-spacing: var(--message-actions-gap, var(--_space-2));
+}
+
+.message .actions button.action {
+  background: var(--action-bg, alpha(var(--text), 0.1));
+  border: var(--action-border, 1px solid alpha(var(--text), 0.12));
+  border-radius: var(--radius-sm, 4px);
+  padding: var(--_space-1) var(--_space-3);
+}
+
+.message .actions button.action:hover {
+  background: alpha(var(--accent), 0.25);
+  border-color: alpha(var(--accent), 0.5);
+}
+
+.message .actions button.action:disabled {
+  background: none;
+  color: var(--_text-muted);
+  opacity: 0.6;
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {
@@ -1882,10 +1957,8 @@ tooltip {
   background: var(--danger);
 }
 
-/* bar.dropdowns.notifications (.notification_centre): the header over a card per notification,
-   an app's caption over its group. A card's main part is a flat button, lit on hover where it has
-   a default action; critical ones carry a red bar at their start, low ones are muted. A card's
-   close button stays quiet until hovered. */
+/* bar.dropdowns.notifications (.notification_centre): the header over an app's caption per group,
+   and a `w.message` card per notification. */
 
 .notification_centre {
   min-width: 360px;
@@ -1903,86 +1976,25 @@ tooltip {
   margin: 4px 4px 0;
 }
 
-.notification {
-  background: alpha(var(--text), 0.05);
-  border-radius: var(--radius-sm);
-  border-left: 3px solid transparent;
-  padding: 2px;
+.notification_centre .message {
+  --message-accent: var(--message-critical-accent, 3px solid transparent);
 }
 
-.notification.critical {
-  border-left-color: var(--danger);
+.notification_centre .message.tone-danger {
+  --message-accent: 3px solid var(--tone);
 }
 
-.notification.low .summary,
-.notification.low .body {
-  color: var(--_text-muted);
+.notification_centre .message button.open.has_default:hover {
+  background: var(--message-open-hover-bg, alpha(var(--text), 0.06));
 }
 
-.notification button.open {
-  background: none;
-  box-shadow: none;
-  padding: 6px;
-}
-
-.notification button.open > box {
-  border-spacing: 10px;
-}
-
-.notification button.open.has_default:hover {
-  background: alpha(var(--text), 0.06);
-}
-
-.notification .app_icon {
-  -gtk-icon-size: 24px;
-  min-width: 24px;
-  min-height: 24px;
-}
-
-.notification .summary {
-  font-weight: bold;
-}
-
-.notification .time,
-.notification .source {
-  font-size: 0.85em;
-  color: var(--_text-muted);
-}
-
-.notification button.close {
-  background: none;
-  box-shadow: none;
-  color: var(--_text-muted);
-  margin: 4px;
-  min-width: 0;
-  min-height: 0;
-  padding: 2px;
-}
-
-.notification button.close:hover {
-  color: var(--danger);
-}
-
-.notification .actions {
-  border-spacing: 6px;
-  margin: 0 8px 8px 42px;
-}
-
-.notification .actions > button,
 .notification_centre button.clear {
   background: alpha(var(--text), 0.1);
   border: 1px solid alpha(var(--text), 0.12);
-  border-radius: var(--radius-sm);
-  padding: 4px 12px;
+  border-radius: var(--radius-sm, 4px);
+  padding: var(--_space-1) var(--_space-3);
 }
 
-.notification .actions > button:disabled {
-  background: none;
-  color: var(--_text-muted);
-  opacity: 0.6;
-}
-
-.notification .actions > button:not(:disabled):hover,
 .notification_centre button.clear:hover {
   background: alpha(var(--accent), 0.25);
   border-color: alpha(var(--accent), 0.5);

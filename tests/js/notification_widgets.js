@@ -128,9 +128,9 @@ test('the centre: grouped by app, newest first; empty state', async () => {
     ]);
     const open = opened(() => dropdowns.notifications({ source }));
     await settle();
-    const rows = () => with_class(open.tree(), 'notification');
+    const rows = () => with_class(open.tree(), 'message');
     assert_eq(
-        with_class(open.tree(), 'app_icon').map((t) => t.type),
+        with_class(open.tree(), 'icon').map((t) => t.type),
         ['GtkImage', 'GtkImage', 'GtkImage'],
         'a file icon is an icon, at icon size, not a picture at its own',
     );
@@ -139,7 +139,7 @@ test('the centre: grouped by app, newest first; empty state', async () => {
         ['Mail', 'Summary 4', 'Summary 2', 'Summary 3', 'Chat'],
         'Mail has two, under its name; Chat one, its name on the row',
     );
-    assert_eq([has(rows()[1], 'critical'), has(rows()[0], 'grouped')], [true, true]);
+    assert_eq([has(rows()[1], 'tone-danger'), has(rows()[0], 'grouped')], [true, true]);
     const body = texts(rows()[0]).find((t) => t.startsWith('x x'));
     assert_eq(body?.length, 140, 'the body is cut to about two lines');
     assert_eq(texts(rows()[0]).includes('5 min ago'), true);
@@ -163,7 +163,7 @@ test('the centre: dismiss, clear all, and actions only on shown rows', async () 
     ]);
     const open = opened(() => dropdowns.notifications({ source }));
     await settle();
-    const [shown, past] = with_class(open.tree(), 'notification');
+    const [shown, past] = with_class(open.tree(), 'message');
     /** @param {{ id: number | null }} t */
     const click = (t) => host.emit(/** @type {number} a widget JS made */ (t.id), 'clicked', null);
     const reply_of = (/** @type {import('./tree.js').Tree} */ t) =>
@@ -178,7 +178,7 @@ test('the centre: dismiss, clear all, and actions only on shown rows', async () 
     click(with_class(past, 'open')[0]);
     const reply = with_class(shown, 'actions')[0].children[0];
     click(reply);
-    click(with_class(past, 'close')[0]);
+    click(with_class(past, 'dismiss')[0]);
     click(with_class(open.tree(), 'clear')[0]);
     await settle();
     assert_eq(source.asked, ['invoke 2 default', 'invoke 2 reply', 'dismiss 1', 'clear']);
