@@ -26,10 +26,12 @@ import { chip } from './parts/chip.js';
 import { choices } from './parts/choices.js';
 import { empty } from './parts/empty.js';
 import { fact } from './parts/fact.js';
+import { gauge } from './parts/gauge.js';
 import { header } from './parts/header.js';
 import { item } from './parts/item.js';
 import { level } from './parts/level.js';
 import { list } from './parts/list.js';
+import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
 import { progress } from './progress.js';
@@ -83,6 +85,8 @@ const primitives = {
     banner,
     chip,
     empty,
+    gauge,
+    ranked,
     header,
     section,
     fact,

@@ -3221,6 +3221,19 @@ declare const primitives: {
         note: Check$4<string | number | null>;
         loading: Check$4<boolean>;
     }, []>;
+    gauge: DefinedWidget<readonly [Check$4<number | null | undefined>], {
+        caption: Check$4<string | number | null>;
+        low: Check$4<string | number | null>;
+        high: Check$4<string | number | null>;
+        min: Check$4<number>;
+        max: Check$4<number>;
+        marks: Check$3<unknown>;
+        format: Check$3<unknown>;
+    }, []>;
+    ranked: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<number | null | undefined>], {
+        max: Check$4<number>;
+        format: Check$3<unknown>;
+    }, []>;
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;

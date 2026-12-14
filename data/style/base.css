@@ -1709,6 +1709,35 @@ column.empty > image {
   font-size: var(--font-sm, 0.85em);
 }
 
+/* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */
+.gauge {
+  border-spacing: var(--gauge-gap, var(--_space-1));
+}
+
+.gauge > .caption {
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
+.gauge .low,
+.gauge .high,
+.gauge .value {
+  min-width: var(--gauge-label-width, 2.4em);
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
+/* `w.ranked`: a ranking's row, the name over the figure and the bar of its share. */
+.ranked {
+  border-spacing: var(--ranked-gap, var(--_space-2));
+}
+
+.ranked .figure {
+  min-width: var(--ranked-figure-width, 3.2em);
+  color: var(--_text-dim);
+  font-size: var(--font-sm, 0.85em);
+}
+
 /* Dropdowns */
 
 popover.dropdown > contents {

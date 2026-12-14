@@ -369,4 +369,29 @@ test('banner: a toned message on the status line; hides while the text does', as
     assert_eq(hideable().visible, false);
 });
 
+test('gauge: a caption over the bar and its value, or a range bound on each side', async () => {
+    const level = state(/** @type {number | null} */ (62));
+    const tree = mount(w.gauge(level, { caption: 'Battery' }));
+    assert_eq(texts(tree()), ['Battery', '62%']);
+    const types = JSON.stringify(tree());
+    assert_eq(types.includes('GtkLevelBar'), true, 'the value is a level bar');
+    level.set(null);
+    await settle();
+    assert_eq(texts(tree()), ['Battery'], 'the value hides while unknown');
+    const range = mount(w.gauge(50, { low: 'L', high: 'H', min: 10, max: 90 }));
+    assert_eq(texts(range()), ['L', 'H']);
+});
+
+test('ranked: the name, the figure as a share of max, and its bar', async () => {
+    const tree = mount(w.ranked('firefox', 30, { max: 60 }));
+    assert_eq([texts(tree()), has(tree(), 'ranked')], [['firefox', '50%'], true]);
+    assert_eq(
+        [
+            has(/** @type {Tree} */ (find(tree(), 'name')), 'name'),
+            find(tree(), 'figure') !== undefined,
+        ],
+        [true, true],
+    );
+});
+
 await run();
