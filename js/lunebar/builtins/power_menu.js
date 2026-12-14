@@ -116,7 +116,8 @@ export function power_actions({ commands = {}, source } = {}, who = session()) {
             w.header(() => known(who.user) ?? hostname, {
                 subtitle: () => (known(who.user) ? hostname : ''),
                 icon: icon.power,
-                pill: () => known(who.uptime) ?? '',
+                // The uptime is a quiet detail, not a badge: plain dim text at the header's end.
+                trailing: w.detail(() => known(who.uptime) ?? '', { valign: 'center' }),
             }),
             w.section('Session', [row('lock'), row('suspend')]),
             w.section('System', [row('logout'), row('reboot'), row('power_off')]),
