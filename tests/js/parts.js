@@ -397,6 +397,13 @@ test('chip: hidden entirely while its text is empty', async () => {
     assert_eq(live().visible, false);
 });
 
+test('module: a row on the module surface, the bar widget unit', async () => {
+    const tree = mount(w.module([w.icon('bell'), 'Alarm']));
+    assert_eq([texts(tree()), has(tree(), 'module')], [['Alarm'], true]);
+    const named = mount(w.module(['x'], { name: 'widget', tooltip: 't' }));
+    assert_eq([has(named(), 'module'), has(named(), 'widget')], [true, true]);
+});
+
 test("a component's hiding combines with a given visible, it isn't replaced", async () => {
     const text = state('x');
     const chip = mount(w.chip(text, { visible: true }));

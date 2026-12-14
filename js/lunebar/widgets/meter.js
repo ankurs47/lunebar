@@ -7,12 +7,12 @@ import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
 import { as_signal, Derive, is_writable } from '../signal.js';
 import { history } from '../source.js';
-import { row } from './box.js';
 import { scroll_sign } from './common.js';
 import { define_widget } from './define.js';
 import { graph as graph_widget } from './graph.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
+import { module_widget } from './parts/module.js';
 import { current } from './parts/text.js';
 import { progress as progress_widget } from './progress.js';
 
@@ -85,7 +85,7 @@ export const meter = define_widget(
             const classes = options.levels
                 ? level_classes(percent, options.levels, { below: options.below })
                 : {};
-            return row(parts, {
+            return module_widget(parts, {
                 class: classes,
                 tooltip: () => [label, shown?.get()].filter((s) => s != null).join(' '),
                 // Checked at the call: with a step, the value is writable.

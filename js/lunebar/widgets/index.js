@@ -32,6 +32,7 @@ import { item } from './parts/item.js';
 import { level } from './parts/level.js';
 import { list } from './parts/list.js';
 import { message } from './parts/message.js';
+import { module_widget } from './parts/module.js';
 import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
@@ -101,6 +102,7 @@ const primitives = {
     choices,
     list,
     strip,
+    module: module_widget,
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *

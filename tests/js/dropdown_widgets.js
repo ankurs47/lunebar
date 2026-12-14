@@ -63,6 +63,7 @@ test('nothing is built until it opens, and each open builds afresh', async () =>
     );
     assert_eq([builds, popover(tree())], [0, undefined]);
     assert_eq(tree().classes.includes('clickable'), true);
+    assert_eq(tree().classes.includes('button'), true, 'the stable component class');
     widget.emit('clicked');
     const shown = popover(tree());
     assert_eq(shown?.classes.includes('dropdown'), true);
