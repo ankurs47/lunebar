@@ -12,15 +12,6 @@
   font-weight: 700;
 }
 
-.stocks > .price,
-.watchlist .price,
-.watchlist .change,
-.watchlist .low,
-.watchlist .high,
-.watchlist .fact .value {
-  font-variant-numeric: tabular-nums;
-}
-
 .stocks > graph {
   min-width: 44px;
   min-height: 14px;
