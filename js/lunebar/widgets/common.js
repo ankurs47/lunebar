@@ -35,6 +35,9 @@ const SAME_NAMED = Object.freeze({
 /** The tooltip props and the GTK property each sets: `tooltip` is plain text. */
 const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'tooltip_markup' });
 
+/** The common props whose value is a closed-set name, added as the class `<prop>-<name>`. */
+const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 'size', 'surface']);
+
 /**
  * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner.
  *
@@ -44,6 +47,7 @@ const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'toolt
  */
 export function apply_common(widget, bp, mount) {
     apply_names(widget, bp, mount);
+    apply_class_props(widget, bp, mount);
     const spec = as_spec(bp.props.dropdown);
     const anchor = spec ? new Anchor(widget, bp, spec, mount) : null;
     const { visible, ...packing } = SAME_NAMED;
@@ -76,6 +80,31 @@ function apply_names(widget, bp, mount) {
     for (const part of parts) {
         if (is_plain_object(part)) toggle_classes(widget, bp, mount, part);
         else replace_classes(widget, bp, mount, part);
+    }
+}
+
+/**
+ * The `tone`, `emphasis`, `variant`, `size` and `surface` props (widgets.md): each name in their
+ * closed set becomes the class `<prop>-<name>` (`.tone-danger`), replaced as the value changes.
+ * Any tone also adds `toned`, so base.css can colour toned text and icons, and mix the tone with
+ * an emphasis, in one rule rather than one per tone.
+ *
+ * @param {import('./widget.js').Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+function apply_class_props(widget, bp, mount) {
+    for (const key of NAMED_CLASS_PROPS) {
+        /** @type {string | null} */
+        let added = null;
+        bind_prop(bp, key, mount, (v) => {
+            if (added) widget.remove_class(added);
+            added = v == null ? null : `${key}-${v}`;
+            if (added) widget.add_class(added);
+            if (key !== 'tone') return;
+            if (added) widget.add_class('toned');
+            else widget.remove_class('toned');
+        });
     }
 }
 

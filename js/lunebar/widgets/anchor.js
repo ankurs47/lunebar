@@ -90,7 +90,8 @@ export class Anchor {
     }
 
     /**
-     * The content function's widgets, as one widget; null when it built nothing.
+     * The content function's widgets, as one widget with the class `dropdown_root` (base.css spaces
+     * its components by `--dropdown-gap`); null when it built nothing.
      *
      * @param {Owner} owner
      * @returns {Widget | null}
@@ -102,8 +103,12 @@ export class Anchor {
         const what = this.name ? `the '${this.name}' dropdown` : 'a dropdown';
         const children = as_children(call(owner, what, this.spec.content, dd), what);
         if (children.length === 0) return null;
-        if (children.length === 1) return build(with_status_line(children[0]), mount);
-        return box_of(children, mount, 'vertical');
+        const root =
+            children.length === 1
+                ? build(with_status_line(children[0]), mount)
+                : box_of(children, mount, 'vertical');
+        root.add_class('dropdown_root');
+        return root;
     }
 
     /**

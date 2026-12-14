@@ -37,6 +37,7 @@ import { slider } from './slider.js';
 import { spinner } from './spinner.js';
 import { stack } from './stack.js';
 import { toggle_switch } from './switch.js';
+import { caption, detail, display, note, text, title } from './text.js';
 import { toggle } from './toggle.js';
 
 const primitives = {
@@ -51,6 +52,12 @@ const primitives = {
     revealer,
     separator,
     label,
+    text,
+    title,
+    caption,
+    detail,
+    note,
+    display,
     icon,
     image,
     progress,

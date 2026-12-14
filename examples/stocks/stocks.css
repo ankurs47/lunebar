@@ -12,15 +12,6 @@
   font-weight: 700;
 }
 
-.stocks > .price,
-.watchlist .price,
-.watchlist .change,
-.watchlist .low,
-.watchlist .high,
-.watchlist .fact .value {
-  font-variant-numeric: tabular-nums;
-}
-
 .stocks > graph {
   min-width: 44px;
   min-height: 14px;
@@ -52,11 +43,11 @@
 }
 
 .watchlist .header .pill.Open {
-  --level: var(--success);
+  --tone: var(--success);
 }
 
 .watchlist .header .pill.Closed {
-  --level: var(--text);
+  --tone: var(--text);
 }
 
 .watchlist .quotes {

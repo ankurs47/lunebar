@@ -105,3 +105,92 @@ CSS
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 12 12
 ok
+
+# The primitives (#271) on a w.button in the bar, which the bar's button reset (`padding: 0;
+# border: none`) would otherwise beat. A 40px label (past its line height): 60 with the size's
+# padding, 50 with the outline's border, 40 if the reset wins or the variant reads an unset --tone.
+cat >"$dir/style.css" <<'CSS'
+window.bar label { min-height: 40px; }
+:root { --space-3: 10px; --outline-border: 5px solid red; }
+CSS
+
+scenario="a size on a bar button pads it past the bar's button reset"
+cat >"$dir/init.js" <<'EOF2'
+import { w } from 'lunebar';
+export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg' })] } } };
+EOF2
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 60 60
+ok
+
+scenario="an outline variant with no tone set borders a bar button with the accent"
+cat >"$dir/init.js" <<'EOF2'
+import { w } from 'lunebar';
+export default { bars: { main: { left: [w.button(w.label(''), { variant: 'outline' })] } } };
+EOF2
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 50 50
+ok
+
+# The theme variables (#270), measured the same way.
+scenario="--bar-density scales the space steps on the bar"
+cat >"$dir/init.js" <<'EOF2'
+import { w } from 'lunebar';
+export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg' })] } } };
+EOF2
+cat >"$dir/style.css" <<'CSS'
+window.bar label { min-height: 40px; }
+:root { --space: 8px; --bar-density: 0.5; }
+CSS
+# lg pads by --space-3: 1.5 × 8px × 0.5 = 6px a side.
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 52 52
+ok
+
+# A surface is a context root that re-derives the space steps: on the bar it must keep the bar's
+# density, not go back to the global one (64).
+scenario="a surface on the bar keeps --bar-density"
+cat >"$dir/init.js" <<'EOF2'
+import { w } from 'lunebar';
+export default {
+    bars: { main: { left: [w.button(w.label(''), { size: 'lg', surface: 'sunken' })] } },
+};
+EOF2
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 52 52
+ok
+
+scenario="--bar-height and --shadow-room size the bar"
+echo "export default { bars: { main: {} } };" >"$dir/init.js"
+cat >"$dir/style.css" <<'CSS'
+:root { --bar-height: 30px; --shadow-room: 5px; }
+CSS
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 40 40
+ok
+
+# The shape a surface reads, --_shape-radius, stands in for a length here: unset, it falls back;
+# a bottom bar takes --shape-radius-bottom-bar, a top bar --shape-radius.
+cat >"$dir/style.css" <<'CSS'
+:root { --shape-radius: 30px; --shape-radius-bottom-bar: 50px; }
+window.bar > box { min-height: var(--_shape-radius, 20px); }
+CSS
+
+scenario="a top bar reads --shape-radius"
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 30 30
+ok
+
+scenario="a bottom bar reads --shape-radius-bottom-bar"
+cat >"$dir/init.js" <<'EOF2'
+export default { bars: { main: { position: 'bottom' } } };
+EOF2
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 0 50
+ok
+
+scenario="with no shape set, a surface falls back to its own radius"
+echo 'window.bar > box { min-height: var(--_shape-radius, 20px); }' >"$dir/style.css"
+XDG_CONFIG_HOME=$config start "$lunebar"
+expect "$out" 0 20
+ok

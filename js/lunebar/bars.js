@@ -83,10 +83,13 @@ function bar_spec(name, options) {
         height: option(pixels, 'height', 0),
         exclusive: option(boolean, 'exclusive', true),
         namespace: option(namespace, 'namespace', 'lunebar'),
+        // `position-<edge>`, so base.css turns edge-aware variables (theming.md) the right way; not
+        // a bare `top`, which a bar's name may already be.
         classes: [
             ...new Set([
                 'bar',
                 name,
+                options.position === 'bottom' ? 'position-bottom' : 'position-top',
                 ...(errors.check(() => class_names(options.class, `${path}.class`)) ?? []),
             ]),
         ],

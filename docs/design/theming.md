@@ -17,6 +17,11 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
   and work in `alpha()` and `color-mix()`.
 - **Lunebar's classes are `snake_case`;** values from outside keep their spelling (`.power-saver`).
 - **Layout lives in the config, looks in CSS:** GTK CSS has no flex, grid or positioning.
+- **Styles and shapes are variables, not classes:** Quickshell's shape and style axes map onto
+  `--shape-radius` and the surface variables, edge-aware through the bar's `position-*` class, so
+  a theme is still only variables (#269).
+- **Reduced motion is GTK's:** `gtk-enable-animations` turns CSS animations off; the
+  `prefers-reduced-motion` query needs GTK 4.22, above the 4.20 lunebar targets.
 
 ## Provider layers
 
@@ -54,9 +59,9 @@ A theme sets variables; the base stylesheet derives everything else. Three layer
   derivation gives a tone its meaning, so a theme sets them for exact hues.
 - **Derived** (base.css): the greys, surfaces, tints and states, computed from the seeds.
 
-base.css never declares a public colour. On each context root (`:root`, `window.bar`,
-`popover.dropdown`, `.section`) it computes a private `--_*` with the public name as its fallback,
-and the rules read only `--_*`:
+base.css never declares a public colour, but `--glow` and `--drop-shadow` (below). On each context
+root (`:root`, `window.bar`, `popover.dropdown`, `.section` and each `.surface-<level>`) it computes
+a private `--_*` with the public name as its fallback, and the rules read only `--_*`:
 
 ```css
 --_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.22));
@@ -71,13 +76,73 @@ the public names, they never read `--_*`.
 | `--surface`, `--text`, `--accent` | seed | Bar and cards; text; active workspace, fills, switches |
 | `--surface-sunken` | `mix(--surface, black, 0.2)` (0.03 light) | Tracks and inset tiles |
 | `--surface-raised` | `mix(--surface, white, 0.09)` (black 0.13 light) | Hover and chips |
+| `--track` | `--surface-sunken` | Slider, meter and progress tracks |
 | `--text-dim` | `mix(--text, --surface, 0.22)` | Secondary |
 | `--text-muted` | `mix(--text, --surface, 0.55)` | Off, muted, empty |
 | `--text-faint` | `mix(--text, --surface, 0.75)` | Faintest text |
 | `--info`, `--success`, `--warning`, `--danger` | default theme | `.info`; charging; `.warning`; `.critical`, `.urgent`, `.error` |
 | `--on-accent`, `--on-info`, `--on-success`, `--on-warning`, `--on-danger` | default theme | Text drawn on each tone |
+| `--glow`, `--drop-shadow` | `alpha(--accent, 0.5)`; `alpha(black, 0.35)` (0.15 light) | Shadow colours a theme composes into its own values (`--panel-shadow: 0 0 8px var(--glow)`); declared on `:root`, where a theme's values resolve |
+| `--shadow-1`, `--shadow-2`, `--shadow-3` | `0 1px 3px`, `0 6px 18px`, `0 12px 32px` in `--drop-shadow` | Elevations: raised surfaces, dropdowns, overlays |
 | `--radius-sm`, `--radius`, `--radius-lg` | 4, 8, 12 px | Corners |
-| `--duration`, `--easing` | `150ms`, `ease-out` | Transitions; a theme sets `--duration: 0` under reduced motion |
+| `--shape-radius` | unset | Four corners every surface takes (sections, groups, modules, `.surface-*`, dropdowns) instead of its own radius. `--shape-radius-top-bar` and `--shape-radius-bottom-bar` override it per bar edge, for shapes that hang from the bar |
+| `--border-width` | 1 px | Outlines, the dropdown's and the overlay's borders |
+| `--space`, `--density` | 4 px, 1 | `--space-1` … `--space-4` are 0.5, 1, 1.5 and 2.5 × `--space` × `--density`: row and column spacing, gaps, `size` padding. Set a step to override it alone |
+| `--font-family`, `--font-size` | inherited | The bar's (`--bar-font-size` wins there) and the dropdowns' type |
+| `--font-sm`, `--font-lg`, `--font-display`, `--font-caption` | 0.85, 1.2, 1.4, 1 em | `size: 'sm'`/`'lg'` and notes; the display and caption roles |
+| `--weight-strong`, `--weight-display` | 700, 800 | Titles and `emphasis: 'strong'`; the display role |
+| `--caption-case`, `--caption-tracking` | `none`, 0 | `text-transform` and `letter-spacing` of captions |
+| `--icon-sm`, `--icon-md`, `--icon-lg` | 14, 18, 24 px | Icon size per `size` |
+| `--track-height`, `--track-radius`, `--thumb-size` | 4 px, 999 px, 12 px | Slider, meter and progress tracks and the slider's thumb |
+| `--duration`, `--easing` | `150ms`, `ease-out` | Transitions and the dropdown's animation. Under reduced motion GTK turns animations off itself (`gtk-enable-animations`) |
+
+### The primitives
+
+The common props are classes, painted by one rule each in base.css; a theme changes them with
+variables, never a selector. `tone` sets `--tone` and `--on-tone` (inherited, so the nearest
+`.tone-*` wins): `neutral` maps to `--text`/`--surface`, the rest to `--<tone>`/`--on-<tone>`.
+Toned text and icons take the hue themselves; a toned container only passes it down. `variant`
+reads `--tone`, the accent's with none set (`plain` the text, `tinted` a `--tinted-bg` wash,
+`filled` a `--tone` background with `--on-tone` text, `outline` an `--outline-border`), and the
+data primitives (graphs, progress, sliders, switches) fill with `var(--tone, var(--accent))`, their
+tracks read `--track`. `emphasis` reads the greys (`--text-dim`, `--text-muted`, `--text-faint`),
+or on toned text mixes the tone toward the surface by the same amounts; `size` and `surface` read
+`--size-<n>-*` and the surface variables. Text roles are the classes `role-<role>`.
+
+| State | Variables |
+| --- | --- |
+| `:hover` | `--hover-bg` (`--surface-raised`), `--hover-shadow` |
+| `:active` (pressed) | `--pressed-bg` (`--surface-sunken`) |
+| `:focus-visible` | `--focus-ring` (`alpha(--accent, 0.6)`) |
+| `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-border` (border colour), `--selected-shadow` |
+| `.disabled`, `:disabled` | `--disabled-opacity` (0.45) |
+| `.pending`, `.stale`, `.failed` | `--pending-opacity` (0.6), `--pending-animation`, `--stale-opacity` (1), `--failed-opacity` (0.6) |
+
+On the bar, `--bar-hover-bg`, `--bar-pressed-bg` and `--bar-density` override the hover and
+pressed backgrounds and the density (falling back to the global ones), so the bar can be dense and
+quiet while dropdowns stay roomy, without a selector. Sections and surfaces on the bar keep them;
+dropdowns drop them.
+
+Surfaces (`surface: 'panel'` and so on) each have `--<level>-bg`, `--<level>-border`,
+`--<level>-radius` and `--<level>-shadow` for `panel`, `raised`, `sunken` and `overlay`. The radius
+falls back to `--shape-radius`, then the level's own; the shadow to an elevation (`raised` 1,
+`overlay` 3). Quickshell's styles are these variables, so they combine freely with any palette and
+shape:
+
+| Style | Variables |
+| --- | --- |
+| Filled | `--panel-bg` |
+| Outline | `--panel-bg: transparent; --panel-border: var(--border-width) solid var(--accent)` |
+| Glow | `--panel-shadow: 0 0 8px var(--glow)` |
+| Elevated | `--panel-shadow: 0 2px 8px var(--drop-shadow)` |
+| Brutalist | `--panel-shadow: 2px 2px 0 var(--accent)` |
+
+A shadow on the bar's own modules is clipped by the bar's surface; `--shadow-room` pads inside it so
+they show.
+
+`selected` is the one current-item state: the active workspace, the open module, the current
+choice, the calendar's today and the playing output move onto it from their own classes with the
+built-ins (#273).
 
 ### The bar and dropdown
 
@@ -87,13 +152,19 @@ selector; everything is transparent by default except the bar itself:
 
 | Layer | Variables |
 | --- | --- |
-| Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-font-size`, `--bar-font-weight` |
-| Section | `--section-bg`, `--section-border`, `--section-radius`, `--section-shadow`, `--section-padding`, `--section-gap` (4 px) |
-| Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding` (bar-scoped, on `window.bar box.group`); `--group-gap` (4 px) spaces a group's children wherever one appears |
-| Module | `--module-bg`, `--module-hover-bg`, `--module-open-bg`, `--module-selected-bg`, `--module-fg`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` |
+| Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-edge-border` (only the edge facing windows: the bottom of a top bar), `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-height` (a minimum; the `height` option wins), `--bar-gap` (each side of the centre section), `--bar-font-size`, `--bar-font-weight`, `--shadow-room` |
+| Section | `--section-bg`, `--section-border`, `--section-radius`, `--section-shadow`, `--section-padding`, `--section-gap` (`--space-2`) |
+| Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding` (bar-scoped, on `window.bar box.group`); `--group-gap` (`--space-2`) spaces a group's children wherever one appears |
+| Module | `--module-bg`, `--module-hover-bg` (`--hover-bg`), `--module-open-bg`, `--module-selected-bg` (`--selected-bg`), `--module-fg`, `--module-border`, `--module-shadow`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` (`--space-3`, between its icon and text) |
+
+The bar's window has the class `position-top` or `position-bottom`, which base.css uses to put
+`--bar-edge-border` and `--shape-radius-*-bar` on the right side. The window is the layer surface
+and clips what's outside it, so it stays clear and the bar is painted on `window.bar > box`, inside
+`--shadow-room`: a theme sets `--bar-bg`, not a `window.bar` background.
 
 - **Full-width bar:** `--bar-bg` set, the rest transparent (the default).
-- **Floating bar:** plus `--bar-radius`, `--bar-shadow`, `--bar-border`, and the bar's `margin`.
+- **Floating bar:** plus `--bar-radius`, `--bar-shadow` (with `--shadow-room` for it to show),
+  `--bar-border`, and the bar's `margin`.
 - **Islands:** `--bar-bg: transparent` and `--section-bg`/`--section-radius` set.
 - **Leaves:** `--bar-bg: transparent` and `--group-bg` set.
 
@@ -109,11 +180,17 @@ bottom-left); Quickshell's five map straight onto it:
 | mirrored | `0 12px 0 12px` | top-right and bottom-left |
 | drop | `0 12px 12px 12px` | all but the corner it hangs from |
 
+A theme sets one with `--shape-radius`; a shape that hangs from the bar, such as drop, sets
+`--shape-radius-bottom-bar` flipped (`12px 12px 12px 0`) for a bar on the bottom.
+
 Dropdowns (`popover.dropdown > contents`): `--dropdown-bg` (default
 `alpha(--surface, --dropdown-opacity)`), `--dropdown-opacity` (0.95), `--dropdown-border`
-(`1px solid alpha(--text, 0.1)`), `--dropdown-radius` (`var(--radius-lg)`), `--dropdown-shadow`
-(`0 6px 18px alpha(black, 0.35)`), `--dropdown-padding` (12 px), `--dropdown-animation`
-(`dropdown_in`) and `--dropdown-duration` (150 ms).
+(`--border-width solid alpha(--text, 0.1)`), `--dropdown-radius` (`--shape-radius`, else
+`--radius-lg`), `--dropdown-shadow` (`--shadow-2`), `--dropdown-padding` (12 px),
+`--dropdown-gap` (`--space-3`, between the components of its content, `.dropdown_root`),
+`--dropdown-min-width`, `--dropdown-animation` (`dropdown_in`; `pulse` and `spin` also ship) and
+`--dropdown-duration` (`--duration`). Dropdowns take `--font-family` and `--font-size`, not the
+bar's type.
 
 A `@define-color` palette maps in with `:root { --accent: @accent; }`. `lunebar init` writes a
 matugen template (`matugen/colors.css`) producing `colors.css` for `style.css` to import; it sets
@@ -127,20 +204,22 @@ for a light scheme.
 ## Classes and the node tree
 
 ```text
-window.bar.<bar name>[.blur][.<class>…]
+window.bar.<bar name>.position-<top|bottom>[.blur][.<class>…]
 └── box                                      (GtkCenterBox)
     ├── box.left / box.center / box.right
     │   ├── <node>.module.<type>[.<name>][.clickable][.open][.<state>…]
     │   └── box.group > <node>.module…
 popover.dropdown.<widget name>[.<class>…]      (child of its anchor in the CSS tree)
-└── contents > scrolledwindow.dropdown_scroll > …
+└── contents > scrolledwindow.dropdown_scroll > viewport > <node>.dropdown_root
 tooltip                                        (its own surface)
 ```
 
 | Class | On | When |
 | --- | --- | --- |
 | `bar`, bar name, `class` | Bar window | Always |
+| `position-top`, `position-bottom` | Bar window | The edge it sits on |
 | `blur` | Bar window | Blur is on |
+| `dropdown_root` | A dropdown's content | Always |
 | `module` | Each section or group child | Always |
 | `group` | `w.group` | Always |
 | `row`, `column` | `w.row`, `w.column` | Always |
@@ -178,7 +257,7 @@ matugen rewriting `colors.css` restyles at once. Ways to change the look at runt
 | Light or dark | Followed automatically |
 | Generated palette | matugen or pywal rewrites `colors.css` |
 | Whole theme | `theme` from a signal |
-| Preset (shape, style) | Bar `class` from a signal, CSS per class |
+| Preset (shape, style) | `bar.css` sets its variables (`--shape-radius`, `--panel-shadow`, `--shadow-room`) |
 | Continuous value | `bar.css` sets a custom property |
 
 ## What GTK CSS can't do
