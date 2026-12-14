@@ -82,6 +82,8 @@ function workspace_button(ws, format, apps, windows) {
             urgent: ws.urgent,
             empty: () => windows.get() !== null && mine.get().length === 0,
         },
+        // The active and urgent ones speak up; the rest read dim.
+        emphasis: () => (ws.active.get() || ws.urgent.get() ? null : 'dim'),
         on_click: () => ws.focus(),
     });
 }

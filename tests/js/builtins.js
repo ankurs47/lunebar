@@ -152,6 +152,23 @@ test('workspaces: this output’s, labelled by name else index, state as classes
     assert_eq([has(one, 'workspace'), has(two, 'workspace')], [true, true]);
     assert_eq([has(one, 'selected'), has(one, 'focused'), has(one, 'urgent')], [true, true, false]);
     assert_eq([has(two, 'selected'), has(two, 'urgent')], [false, true]);
+    // The active one speaks up, the urgent one stays danger; the rest read dim.
+    assert_eq([has(one, 'emphasis-dim'), has(two, 'emphasis-dim')], [false, false]);
+});
+
+test('a plain workspace reads dim; the active and urgent ones speak up', async () => {
+    send([
+        ws('1', 'DP-1', { active: true, focused: true }),
+        ws('2', 'DP-1'),
+        ws('3', 'DP-1', { urgent: true }),
+    ]);
+    await settle();
+    const widget = build(w.workspaces());
+    const [one, two, three] = buttons(widget());
+    assert_eq(
+        [has(one, 'emphasis-dim'), has(two, 'emphasis-dim'), has(three, 'emphasis-dim')],
+        [false, true, false],
+    );
 });
 
 test('workspaces follow snapshots; one with no output shows on every bar', async () => {

@@ -102,7 +102,8 @@ bars: { main: {
   `ws => ws.name.get() ?? '•'`); `apps` (`false`; window
   icons after the label); `scroll` (`true`).
 - **Classes** per button: `selected`, `.focused`, `.urgent`, `.empty` (needs `caps.windows` and
-  known `window.workspace`).
+  known `window.workspace`); the active and urgent ones speak up, the rest read
+  `emphasis: 'dim'`.
 - **Actions:** click focuses; scroll moves to the next/previous on this output, stopping at ends.
 - Buttons keep identity by `id`, so CSS transitions on the `selected` state run.
 
