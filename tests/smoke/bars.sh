@@ -139,7 +139,7 @@ ok
 scenario="lunebar runs the default config's bar without an init.js: workspaces, focused window, clock, weather, power profile, volume, battery and power menu (#31, #38, #39, #40)"
 rm "$dir/init.js"
 XDG_CONFIG_HOME=$config start "$lunebar"
-expect "$third" 30 30
+expect "$third" 34 34
 sleep 1
 # The built-ins are JS like a config's, so their errors would log under `config`.
 if grep -E '^[0-9:.]+ E ' "$log"; then fail "the default config logged errors ($scenario)"; fi
