@@ -37,7 +37,9 @@ primitives in [widgets.md](widgets.md).
 - **`source`** swaps in any object with the same signals.
 - **Hidden, not broken:** a built-in builds nothing while its service is unavailable or a needed
   capability is missing.
-- **Classes carry state, CSS carries looks;** thresholds are options.
+- **Classes carry state, tones and emphasis the look** (#269): a built-in's look is `tone`
+  (thresholds through `bar.tone`), `emphasis` and the one `selected` state, never a colour class;
+  its state classes stay as hooks for a user's own CSS.
 - **`format` options are functions**; the clock alone uses strftime.
 - **Scrolling** moves one `scroll_step` per notch; `up`/`right` raise.
 - **Dropdowns are exported** as `bar.dropdowns.<name>(options)` for reuse. Costly data runs only
@@ -120,8 +122,10 @@ bars: { main: {
 - **`app_menu`:** name and window count; each window (title, workspace; click focuses; "bring here"
   with `move_windows`; × closes); "New window" and desktop actions (`bar.apps.lookup`); "Close all".
   Closes when the app's last window goes. Not openable by name over IPC. Laid out as a header, then
-  the windows and the actions each on a tile (`.app_section`); titles are cut with "…"; the focused
-  window is tinted with an accent bar; ×, "bring here" and "Close all" stay quiet until hovered.
+  the windows and the actions each in a `w.section`; titles are cut with "…"; each window is a
+  `w.item`, the focused one the one `selected` state with a strong title (the others dim), its
+  workspace a chip (accent where it is here); × and "bring here" stay quiet; "Close all" reads
+  danger.
 - **Icons:** `close`, `bring_here`, `new_window`.
 
 ### `w.urgent`
@@ -142,14 +146,16 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 ### `w.tray`
 
-- **Shows:** an icon per item, in registration order; hidden when empty.
+- **Shows:** an icon per item, in registration order, on a soft panel pill; hidden when empty.
 - **Options:** `hidden` (ids, `sni_id`s, titles or RegExps), `passive` (`true`), `source`.
-- **Classes:** `.attention`, `.passive`, `.open`.
+- **Classes:** `.attention`, `.passive`, `.open` as hooks; an item needing attention reads
+  `tone: 'accent'` tinted, a passive one faint.
 - **Actions:** click `activate()` (the menu for `menu_only` items or when it resolves `false`);
   right click
   the menu; middle click `secondary_activate()`; scroll `scroll(dir)`.
 - **Menu:** the dbusmenu drawn in the bar's style in a dropdown classed `tray`: app icon and title,
-  entries with icons, check/radio marks and separators; submenus open in place with a Back row.
+  entries with icons, check/radio marks (the accent) and separators; submenus open in place with a
+  Back row.
   Read on open. `GtkPopoverMenu` was rejected (no icons beside labels, a GAction per entry).
 
 ## Time
@@ -160,16 +166,19 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds,
   first_weekday }`, or `false` for none).
 - **`calendar`:** as the reference's: a `w.header` (calendar icon, weekday over the date, the ISO
-  week as its pill); a "Now" section, the time large with its seconds smaller (none with
-  `seconds: false`) and the day of the year; a tile with the month between arrows, "Today" while
-  another month shows, and the month. Scrolling changes month; no keyboard shortcuts. Also
+  week as its pill); a "Now" section, the time as a `w.display` with its seconds
+  `w.display({ size: 'sm', emphasis: 'muted' })` (none with `seconds: false`) and the day of the
+  year as a `w.detail`; a `w.section` without a title holding the month between arrows, "Today"
+  while another month shows, and the month. Scrolling changes month; no keyboard shortcuts. Also
   `bar.dropdowns.calendar`.
 - **The month is an 8-column `w.grid` of `w.each` cells** (7 with `week_numbers: false`), two-letter
   weekday headings, six weeks keyed
-  by position, so changing month rebuilds nothing. Days are labels classed `.today`, `.other`
-  (the months around) and `.weekend`; week numbers `.week` (ISO, of the row's Thursday). Two
-  clocks on one bar need distinct `name`s, as any two dropdowns do.
-  No `GtkCalendar`: it can't be styled per day nor hold extra content (#48).
+  by position, so changing month rebuilds nothing. The cells are plain controls sized by
+  `min_width`/`min_height`; today is the one `selected` state with `tone: 'accent',
+  variant: 'filled'` and `emphasis: 'strong'`, weekends and the heading read dim, other months'
+  days and the week numbers (`.week`, ISO, of the row's Thursday) faint; `.today`, `.other`,
+  `.weekend` and `.week` stay as hooks. Two clocks on one bar need distinct `name`s, as any two
+  dropdowns do. No `GtkCalendar`: it can't be styled per day nor hold extra content (#48).
 - **First weekday:** `first_weekday` (1 Monday ... 7 Sunday), else the locale's. QuickJS has no
   `Intl` and GLib no call for it, and glibc's `nl_langinfo(_NL_TIME_FIRST_WEEKDAY)` needs `unsafe`
   and a constant the `libc` crate lacks; so the clock runs `locale week-1stday first_weekday` once
@@ -180,8 +189,10 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 ### `w.weather`
 
 - **Shows:** the condition's icon (night variant between sunset and sunrise, on a minute clock,
-  not the next fetch) and the temperature, `8°C`. Classes `.clear`, `.cloudy`, `.fog`, `.rain`,
-  `.snow`, `.storm` and `.night` tint the icon; `status:` gives `.pending`, `.stale` and
+  not the next fetch) and the temperature, `8°C`. The icon reads the condition's meaning as a
+  `tone` (storms danger, a clear day's sun warning, rain, snow and a clear night info; cloud and
+  fog dim); `.clear`, `.cloudy`, `.fog`, `.rain`, `.snow`, `.storm` and `.night` stay as hooks.
+  `status:` gives `.pending`, `.stale` and
   `.failed`, the `alert` icon and "—" with no data after a failure. Tooltip:
   `Berlin, State of Berlin: Light rain, 8°C, feels like 4°` over the rain outlook.
 - **Options:** `location` (a place name, geocoded once, or `{ latitude, longitude, name }`;
@@ -215,13 +226,15 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** the output level as icon and percent; the mic beside it per `mic`.
 - **Options:** `scroll_step` (5), `mic` (`'recording'`: only while an app records; `true`;
   `false`), `percent` (`true`), `streams`, `inputs`, `source`.
-- **Classes:** `.muted`, `.mic_muted`, `.recording`; parts `.output` and `.mic`, each a `w.meter`
-  (its percent is `.value`).
+- **Classes:** `.mic_muted` and `.recording` as hooks; parts `.output` and `.mic`, each a
+  `w.meter` (its percent is `.value`, which keeps room for "100%"). A muted part reads
+  `emphasis: 'muted'`; the mic reads `tone: 'danger'` while an app records.
 - **Actions:** click opens the mixer; middle click mutes the part clicked; scroll changes it.
-- **`mixer`:** an output row (mute chip, name over slider, percent, chevron unfolding "Play on"
-  with sinks and ports); the input row and its sources; "Applications", a row per stream.
+- **`mixer`:** an output row (mute chip, name over slider, percent, a chevron that turns down
+  unfolding the details); "Play on" with sinks and ports; "Input" (tone `info`) and its sources;
+  "Applications" (tone `warning`), a row per stream.
   Sliders reach `max_volume`. Each device row shows the check (default), then its kind (`.kind`),
-  then its name.
+  then its name; the default device and the port in use are the one `selected` state.
 - **Kind:** from the device's `icon` (`audio-headphones-bluetooth`), else its `form_factor`, else
   the active port's `kind`; `hdmi`, `tv` and displays show `tv`; unknown shows a blank. The bar's
   icon and the output row's chip stay the level icon: the kind goes only in the device rows
@@ -235,13 +248,17 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   variant. The name with `label: true`, always in the tooltip.
 - **Options:** `label` (`false`), `max_chars` (20), `format` (`link => string`), `editor`
   (`['nm-connection-editor']`, `null` drops the button), `source`.
-- **Classes:** `.wifi`, `.ethernet`, `.vpn`, `.disconnected`, `.connecting`, `.limited`, `.off`.
+- **Classes:** `.wifi`, `.ethernet`, `.vpn`, `.disconnected`, `.connecting`, `.limited`, `.off`
+  as hooks; offline reads `emphasis: 'muted'`, a connection short of the internet cautions in the
+  icon (`tone: 'warning'`).
 - **`network`:** a header with the connection and a Wi-Fi switch, then parts each exported with
   `{ source }`:
-  - `network_connection`: addresses, gateway, DNS, MAC, live rates; hidden offline.
+  - `network_connection`: addresses, gateway, DNS, MAC, live rates (down cool, up green); hidden
+    offline.
   - `vpn_profiles`: a switch per VPN; one at a time unless `{ exclusive: false }`; a failed switch
     goes back; no re-flip while connecting.
-  - `wifi_networks`: connected first (accent bar, "Connected", tick), then saved (bookmark), then
+  - `wifi_networks`: connected first (the one `selected` state, "Connected", tick), then saved
+    (bookmark), then
     others (dimmer, lock when secured), by strength. Click joins saved or open networks with a
     spinner and the failure reason under the row. A click on a new WPA2/WPA3 network unfolds a
     password entry under it (folded while it connects, back and emptied on failure) where
@@ -269,10 +286,9 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** the laptop battery's icon and percent; no dropdown (the tooltip has details).
 - **Options:** `warning` (20), `critical` (10), `percent` (`true`), `format`, `source`.
-- **Classes:** the state as it is (`.charging`, `.discharging`, `.full`, `.not_charging`,
-  `.empty`), `.plugged`; on battery `.warning`, `.critical`. Only the icon
-  is tinted. A `w.meter` (`.meter`, percent `.value`) given these classes, not `levels`, since
-  the low ones apply only on battery.
+- **Tone:** the icon reads `success` on AC (charging or not), else `bar.tone` of the level (the
+  `critical` option is the `danger` tone), low only on battery; `.plugged` stays as a hook. A
+  `w.meter` (`.meter`, percent `.value`, which keeps room for "100%").
 - **Tooltip:** "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min", "Battery full".
 - **Icons:** `bar.icon.battery(percent, { charging })`, `battery_alert`, `battery_unknown`.
 
@@ -280,15 +296,19 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** one fixed `devices` icon while any non-laptop battery is listed.
 - **Options:** `warning`, `critical`, `source`.
-- **Classes:** `.warning`, `.critical` (not counting charging devices), `.charging`. A `below`
+- **Tone:** the icon reads `bar.tone` of the lowest level that isn't charging (not counting
+  charging devices), or `success` while any device charges (a low device still shows low). A
   `w.meter` of the lowest level, with `format: false`.
-- **Tooltip:** a line per device. **`peripherals`:** a row per device: kind icon, model, level.
+- **Tooltip:** a line per device. **`peripherals`:** a `w.section`, a row per device: kind icon
+  (toned by the same rule), model, level.
 
 ### `w.power_profile`
 
 - **Shows:** the profile's icon and short name (Saver, Bal, Perf), fixed width.
 - **Options:** `label` (`true`), `names`, `source`.
-- **Classes:** `.power-saver`, `.balanced`, `.performance`, `.degraded`.
+- **Classes:** `.power-saver`, `.balanced`, `.performance`, `.degraded`; the icon reads the
+  profile's meaning as a `tone` (saving green, balanced cool, performance danger), caution while
+  the daemon holds one back.
 - **Actions:** click cycles; scroll moves toward saver or performance. No dropdown;
   `bar.dropdowns.power_profiles` is the picker for panels, a `w.choices` classed
   `.power_profiles`.
@@ -302,8 +322,9 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   down). Each row: an icon chip, the name and a one-line hint; busy while its action runs, its
   failure under it. A row that runs closes the dropdown once its action has started.
 - **Confirmation:** Log out, Restart and Shut down run on a second click within 3 s
-  (`bar.arming`): the first arms the row (`.armed`, hint "Click again to restart", a draining
-  line); arming another disarms the first; closing disarms all.
+  (`bar.arming`): the first arms the row (the one `armed` state: the row takes the danger wash,
+  the hint reads "Click again to restart", a draining line in the danger tone under it); arming
+  another disarms the first; closing disarms all.
 - **Actions:** `svc.power.lock()`, `suspend()`, `reboot()`, `power_off()`; Log out is
   `svc.compositor.quit()`. A row is hidden unless `svc.power.can` allows it (Lock: while logind
   runs; Log out: `bar.caps.quit`).
@@ -382,8 +403,8 @@ w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
 
 - **Shows:** a bell with a count badge (99+), or a crossed bell in DND.
 - **Options:** `badge` (`true`), `source`.
-- **Classes:** `.unread`, `.dnd`, `.new` (400 ms on a rise, for a CSS bounce), and the daemon
-  (`.swaync`, ...).
+- **Classes:** `.unread`, `.dnd`, `.new` (400 ms on a rise, for a user-side CSS bounce), and the
+  daemon (`.swaync`, ...); the bell reads the accent while unread, quiet in DND.
 - **Actions:** click opens Lunebar's centre (its dropdown) where the daemon lists its
   notifications (`can.history`: mako, dunst), else toggles the daemon's panel (`can.panel`:
   swaync); right click toggles DND when `can.dnd`. A missing ability drops its action and its
