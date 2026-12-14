@@ -8,7 +8,7 @@ import { w } from 'lunebar';
 export default {
     bars: {
         main: {
-            height: 30,
+            height: 34,
             left: [w.workspaces(), w.taskbar(), w.focused_window()],
             center: [w.clock(), w.weather()],
             right: [
