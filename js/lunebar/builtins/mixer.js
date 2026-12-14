@@ -48,7 +48,13 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
                 transition: 'slide_down',
             }),
         ],
-        { class: 'mixer', min_width: 280, spacing: 12 },
+        // GTK adds a box's spacing around the always-built revealer even while its content is
+        // folded, so the gap comes and goes with the details, not the rows.
+        {
+            class: 'mixer',
+            min_width: 280,
+            spacing: () => (unfolded.get() ? 12 : 0),
+        },
     );
 }
 
