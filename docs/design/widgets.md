@@ -76,8 +76,8 @@ menu-only item's menu on a left click.
 | `w.graph` | Own, `GskPath` | `(values, { kind, min, max, reference, smooth })`; `line`, `area`, `bars` |
 | `w.button` | `GtkButton` | `(content, { on_click })` |
 | `w.slider` | `GtkScale` | `(value, { min, max, step, orientation, live })`; sets a writable `value`, or `on_change(v)` |
-| `w.switch` | `GtkSwitch` | `(active)`; sets a writable `active`, or `on_toggle(active)` |
-| `w.entry` | `GtkEntry` | `(text, { placeholder, password, on_submit })`; typing sets a writable `text`, or `on_change(text)`; Enter calls `on_submit(text)`. Gets keys in a dropdown where `bar.caps.entry_keys` holds ([dropdowns.md](dropdowns.md), "Keyboard") |
+| `w.switch` | `GtkSwitch` | `(active)`; sets a writable `active`, or `on_toggle(active)`; `--switch-*` (track and thumb) |
+| `w.entry` | `GtkEntry` | `(text, { placeholder, password, on_submit })`; typing sets a writable `text`, or `on_change(text)`; Enter calls `on_submit(text)`. Gets keys in a dropdown where `bar.caps.entry_keys` holds ([dropdowns.md](dropdowns.md), "Keyboard"); `--entry-bg`, `-border`, `-radius`, `-padding`, `--focus-ring` |
 | `w.each` | none | `(items, row, { key })`; key `'id'`, a field name or `(item, index) => key` |
 | `w.show` | none | `(when, child, fallback)` |
 | `w.match` | none | `(value, { [v]: child }, fallback)` |
@@ -133,6 +133,7 @@ contract.
 | `w.level(value, { icon, name, subtitle, muted, max, step })` | row: mute button(icon), column(row(name, subtitle), `w.slider`), percent | `.level`, `.muted`; the slider sets the writable `value` (a percent, shown as it is), `max` (100) bounds it; the button toggles a writable `muted`; the button reads the control variables, the slider the track variables |
 | `w.choices(value, options, { names, icons })` | homogeneous row of buttons | `.choices`; `.choice` per button with the option as a class, `.selected` on the current (the one current-item state); a click sets the writable `value`. `names`, `icons`: objects or functions of the option; `--choice-padding`, `--choice-radius` |
 | `w.list(items, row, { key, empty, empty_icon, status })` | status line?, `w.empty`?, `w.each(items, row, { key })` | `.list`; the placeholder (its icon, `empty_icon`, its title, `empty`) shows once there are no items and `status` (if given) has a value; the status line as on a dropdown's content ([Status](#status)) |
+| `w.strip(items, row, { key })` | `w.each` in a row, on the bar | `.strip`; the bar's row of selectable buttons (workspaces, the taskbar, the tray): the buttons take the one `selected` state and `urgent`; a theme styles the strip with the module and group variables |
 
 ## Defining widgets
 

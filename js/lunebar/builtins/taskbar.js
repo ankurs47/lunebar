@@ -33,7 +33,7 @@ export const taskbar = w.define('taskbar', {
         });
         const menu = { compositor, here, can_move: source !== undefined || caps.move_windows };
         const icon = (/** @type {Record<string, any>} */ app) => app_button(app, menu);
-        return w.row([w.each(apps, icon)], { visible: () => apps.get().length > 0 });
+        return w.strip(apps, icon, { visible: () => apps.get().length > 0 });
     },
 });
 

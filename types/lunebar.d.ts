@@ -3305,6 +3305,9 @@ declare const primitives: {
         empty_icon: Check$3<string | IconRef | null>;
         status: Check$4<Status>;
     }, readonly [1, "key", "status"]>;
+    strip: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
+        key: Check$3<unknown>;
+    }, readonly [1, "key"]>;
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *

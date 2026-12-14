@@ -340,43 +340,37 @@ window.bar .charging {
   color: var(--warning);
 }
 
-/* Workspaces, app icons and tray icons: pills side by side. */
-window.bar .workspaces,
-window.bar .taskbar,
-window.bar box.tray {
-  border-spacing: 0;
+/* `w.strip`: the bar's row of selectable buttons (workspaces, the taskbar, the tray): the one
+   `selected` state filled, `urgent` from the state vocabulary, a non-active focused one tinted. */
+window.bar .strip {
+  border-spacing: var(--strip-gap, var(--_space-1));
 }
 
-/* Under window.bar, to outrank the bar's button reset above. */
-window.bar .workspaces button {
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
+window.bar .strip button {
+  padding: var(--strip-padding, 0 var(--_space-2));
+  border-radius: var(--strip-radius, var(--radius-sm, 4px));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
-window.bar .workspaces button.active,
-window.bar .workspaces button.focused {
-  background: var(--accent);
+window.bar .strip button:hover,
+window.bar .strip button.open {
+  background: var(--strip-hover-bg, var(--_surface-raised));
+}
+
+window.bar .strip button.focused {
+  background: var(--strip-focused-bg, alpha(var(--accent), 0.2));
+}
+
+window.bar .strip button.selected {
+  background: var(--strip-selected-bg, var(--accent));
   color: var(--on-accent);
 }
 
-/* A workspace's label and app icons, the focused window's icon and title, the urgent alert and
-   icons. */
-window.bar .workspaces button > box,
+/* A button's icon and label, the focused window's icon and title, the urgent alert and icons. */
+window.bar .strip button > box,
 window.bar .focused_window,
 window.bar .urgent > box {
-  border-spacing: 6px;
-}
-
-/* The app icons only (`>`): a dropdown's popover sits under its anchor button, and the app menu's
-   buttons must not take these. */
-window.bar .taskbar > button {
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  transition: background-color 150ms;
-}
-
-window.bar .taskbar > button.focused {
-  background: alpha(var(--accent), 0.2);
+  border-spacing: var(--strip-gap, var(--_space-2));
 }
 
 /* w.notifications: the bell and its badge; the bell lit while unread, dim in DND, and a bounce
@@ -411,10 +405,7 @@ window.bar .notifications.new > image {
   }
 }
 
-window.bar .taskbar > button:hover,
-window.bar .taskbar > button.open {
-  background: var(--_surface-raised);
-}
+
 
 /* The taskbar's app menu, in the network dropdown's language: the app on top, then a tile of its
    windows (the focused one tinted, with an accent bar at its start) and a tile of actions. A
@@ -1483,16 +1474,19 @@ window.bar .network.limited image {
   margin: 6px 8px;
 }
 
-/* The password entry a new secured network unfolds under its row. */
-.wifi_networks entry.password {
-  background: alpha(var(--text), 0.06);
-  border: 1px solid alpha(var(--text), 0.12);
-  border-radius: var(--radius-sm);
+/* `w.entry`: a text input, quiet until focused. */
+entry {
+  background: var(--entry-bg, alpha(var(--text), 0.06));
+  border: var(--entry-border, 1px solid alpha(var(--text), 0.12));
+  border-radius: var(--entry-radius, var(--radius-sm, 4px));
   box-shadow: none;
-  color: var(--text);
-  margin: 0 8px 4px;
-  min-height: 28px;
-  padding: 0 8px;
+  color: var(--entry-fg, var(--text));
+  min-height: var(--entry-height, 28px);
+  padding: var(--entry-padding, 0 var(--_space-2));
+}
+
+entry:focus-within {
+  border-color: var(--entry-focus-border, var(--_focus-ring));
 }
 
 /* Beside a saved network's row: forgets it. */
@@ -1502,10 +1496,6 @@ window.bar .network.limited image {
 
 .wifi_networks button.forget:hover {
   color: var(--danger);
-}
-
-.wifi_networks entry.password:focus-within {
-  border-color: var(--tone);
 }
 
 .network_section .error {
@@ -2072,31 +2062,31 @@ graph > .reference {
    any surface; on, the panel's colour (--tone, else the accent) with a knob in the colour drawn on
    it. GTK's on/off glyphs are hidden. */
 switch {
-  min-width: 40px;
-  min-height: 22px;
+  min-width: var(--switch-width, 40px);
+  min-height: var(--switch-height, 22px);
   padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--switch-radius, 999px);
   box-shadow: none;
   outline: none;
-  background: alpha(var(--_text-muted), 0.35);
-  transition: background-color 150ms;
+  background: var(--switch-track, alpha(var(--_text-muted), 0.35));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 switch:hover {
-  background: alpha(var(--_text-muted), 0.5);
+  background: var(--switch-track-hover, alpha(var(--_text-muted), 0.5));
 }
 
 switch:checked {
-  background: var(--tone, var(--accent));
+  background: var(--switch-track-on, var(--tone, var(--accent)));
 }
 
 switch:checked:hover {
-  background: alpha(var(--tone, var(--accent)), 0.85);
+  background: var(--switch-track-on-hover, alpha(var(--tone, var(--accent)), 0.85));
 }
 
 switch:disabled {
-  opacity: 0.45;
+  opacity: var(--disabled-opacity, 0.45);
 }
 
 switch image {
@@ -2104,18 +2094,18 @@ switch image {
 }
 
 switch slider {
-  min-width: 16px;
-  min-height: 16px;
-  margin: 3px;
+  min-width: var(--switch-thumb-size, 16px);
+  min-height: var(--switch-thumb-size, 16px);
+  margin: var(--switch-thumb-margin, 3px);
   border: none;
-  border-radius: 999px;
-  box-shadow: 0 1px 2px alpha(black, 0.25);
-  background: var(--_text-dim);
-  transition: background-color 150ms;
+  border-radius: var(--switch-thumb-radius, 999px);
+  box-shadow: var(--switch-thumb-shadow, 0 1px 2px alpha(black, 0.25));
+  background: var(--switch-thumb, var(--_text-dim));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 switch:checked slider {
-  background: var(--on-accent);
+  background: var(--switch-thumb-on, var(--on-accent));
 }
 
 checkbutton check:checked,
@@ -2348,6 +2338,15 @@ window.bar .selected {
   color: var(--_selected-fg);
   border-color: var(--selected-border, currentColor);
   box-shadow: var(--selected-shadow, none);
+}
+
+/* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
+   component's own rules give it its surface. */
+.armed,
+window.bar .armed {
+  background: var(--armed-bg, none);
+  color: var(--armed-fg, var(--danger));
+  box-shadow: var(--armed-shadow, none);
 }
 
 .disabled,

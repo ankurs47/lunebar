@@ -34,7 +34,7 @@ export const tray = w.define('tray', {
                 is_shown(item, hidden, passive),
             ),
         );
-        return w.row([w.each(shown, item_button)], {
+        return w.strip(shown, item_button, {
             visible: () => t.available.get() && shown.get().length > 0,
         });
     },

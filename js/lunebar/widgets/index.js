@@ -35,6 +35,7 @@ import { message } from './parts/message.js';
 import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
+import { strip } from './parts/strip.js';
 import { table } from './parts/table.js';
 import { progress } from './progress.js';
 import { revealer } from './revealer.js';
@@ -99,6 +100,7 @@ const primitives = {
     level,
     choices,
     list,
+    strip,
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *
