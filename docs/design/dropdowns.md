@@ -45,12 +45,12 @@ Options go through `w.dropdown(fn, options)`:
 | `arrow` | `false` | GtkPopover's arrow |
 | `class` | none | Extra popover classes besides `dropdown` and the widget's `name` |
 | `max_height` | output height | Height before the content scrolls |
-| `button` | `'left'` | Mouse button that opens it (the taskbar's app menu uses `'right'`); `'none'` opens it only from handlers, IPC or config code (the bell's centre) |
+| `button` | `'left'` | Mouse button that opens it (the taskbar's app menu uses `'right'`); `'none'` opens it only from handlers, IPC or config code (the bell's center) |
 
 Built-in widgets bring their dropdown; `dropdown: false` removes it, a function replaces it, and
 `bar.dropdowns.mixer(opts)` etc. reuse it elsewhere.
 
-## Behaviour
+## Behavior
 
 - **Closes on:** an outside click (any output); a click on its anchor (the click isn't passed on,
   so the anchor toggles); `dd.close()`; `self.dropdown.close()` in the anchor's handlers; IPC or

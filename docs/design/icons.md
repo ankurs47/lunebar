@@ -5,7 +5,7 @@
 - **Lunebar embeds its own symbolic SVG icons,** so every built-in draws without an icon theme or
   font installed. Config code names them through `bar.icon`.
 - **Sources:** Pictogrammers MDI (Apache-2.0), a few Octicons (MIT), and a few drawn for Lunebar
-  (`tools/icons/lunebar/`). Filled icons only, so GTK recolours them with CSS `color`.
+  (`tools/icons/lunebar/`). Filled icons only, so GTK recolors them with CSS `color`.
 - **Only named icons are embedded** (`tools/icons/sources.txt`, about 120). Adding one is a
   line there plus `tools/icons/vendor.sh`; builds need no network.
 - **Nerd Font glyphs are an opt-in style,** used only where an installed Nerd Font covers them.
@@ -16,7 +16,7 @@
 
 `vendor.sh` copies SVGs into `data/icons/` as `lunebar-<name>-symbolic.svg` and writes each name's
 Nerd Font codepoint to `js/lunebar/icons/codepoints.js`. `build.rs` compiles them into a GResource
-registered with `IconTheme.add_resource_path()`, at the root so no theme shadows them. Licences,
+registered with `IconTheme.add_resource_path()`, at the root so no theme shadows them. Licenses,
 NOTICEs and a credits file ship with them. Adwaita icons are not vendored.
 
 ## `bar.icon`

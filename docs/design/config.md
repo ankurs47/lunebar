@@ -85,7 +85,7 @@ export default {
 | `blur` | `false` | Blur behind the bar and `.blur` on it; needs `caps.blur` |
 | `errors` | `true` | Add `w.errors` at the end of `right` unless placed |
 | `left`, `center`, `right` | `[]` | Section children |
-| `collapse` | `[]` | Widget names to hide, in order, when sides would overlap the centre |
+| `collapse` | `[]` | Widget names to hide, in order, when sides would overlap the center |
 
 The bar's name is a class on its window (`window.bar.main`). Everything else about looks is CSS.
 
@@ -104,7 +104,7 @@ An output gets every bar whose `output` matches; bars follow hotplug.
 
 ### Sections, groups, collapse
 
-Sections are laid out by a `GtkCenterBox`, so the centre stays centred. A child is anything a
+Sections are laid out by a `GtkCenterBox`, so the center stays centered. A child is anything a
 container accepts ([api.md](api.md#widget-syntax)), including a function called per bar:
 `({ output }) => output.connector === 'eDP-1' ? w.battery() : null`.
 

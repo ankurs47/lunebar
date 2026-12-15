@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icons — Lunebar</title>
+<meta name="description" content="Lunebar icons: the embedded set, bar.icon references, level helpers, app icons and Nerd Font glyphs.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html" class="active">Icons</a>
+      <a href="ipc.html">CLI &amp; IPC</a>
+      <a href="diagnostics.html">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>Icons</h1>
+<p class="lead">Lunebar embeds its own symbolic SVG icons, so every built-in draws without an icon
+theme or a font installed. Config code names them through <code>bar.icon</code>.</p>
+
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+  <li><a href="#embedded">The embedded set</a></li>
+  <li><a href="#bar-icon">bar.icon</a></li>
+  <li><a href="#overrides">Overrides and styles</a></li>
+  <li><a href="#resolving">How an icon is found</a></li>
+</ul>
+</nav>
+
+<h2 id="embedded">The embedded set</h2>
+<p>The icons are Pictogrammers MDI (Apache-2.0), a few Octicons (MIT) and a few drawn for Lunebar —
+about 120 named icons, filled style only, so GTK recolors them with CSS <code>color</code>. Named
+icons skip the system theme, so the bar looks the same everywhere. App icons, by contrast, come
+from your system (desktop entries and the icon theme).</p>
+
+<h2 id="bar-icon">bar.icon</h2>
+<p>A frozen object of icon references, accepted wherever an icon is. References resolve when a
+widget is built, so config overrides apply everywhere.</p>
+<ul>
+  <li>Names are <code>snake_case</code> and describe meaning: <code>cpu</code>,
+  <code>volume_muted</code>, <code>wifi_strength_3</code>, <code>battery_charging_60</code>,
+  <code>github</code>. The list types <code>bar.icon</code>, so editors complete it. An unknown
+  name is an error with a suggestion, raised when a widget shows it.</li>
+  <li>Level helpers return references:
+  <ul>
+    <li><code>bar.icon.battery(percent, { charging })</code> — the battery in steps of ten;
+    <code>null</code> gives the unknown icon, under 5% and discharging the alert icon</li>
+    <li><code>bar.icon.volume(level, muted)</code> — low / medium / high, or the muted icon</li>
+    <li><code>bar.icon.wifi(strength, { lock })</code> — five bars, the lock variant while a VPN
+    is up; <code>null</code> gives Wi-Fi off</li>
+    <li><code>bar.icon.brightness(level)</code> — low / medium / high</li>
+  </ul></li>
+  <li><code>bar.icon.app(app_id)</code> — an installed app's icon, found from its desktop
+  entry.</li>
+  <li><code>bar.icon.glyph(codepoint, fallback)</code> — a Nerd Font glyph, or
+  <code>fallback</code> where no installed font has it.</li>
+</ul>
+
+<h2 id="overrides">Overrides and styles</h2>
+<pre><code>icons: {
+    style: 'glyph',                        // Nerd Font glyphs where a font has them
+    names: {
+        github: { glyph: 0xF02A4 },        // glyph whatever the style
+        cpu: 'my-cpu-symbolic',            // theme name or config icons/ file
+        printer: 'printer-symbolic',       // a new name
+    },
+    apps: { 'org.wezfurlong.wezterm': 'utilities-terminal' },   // or app_id =&gt; name | null
+},</code></pre>
+<p><code>style</code> is <code>'svg'</code> (the default) or <code>'glyph'</code>, which draws Nerd
+Font glyphs wherever an installed Nerd Font covers them. <code>~/.config/lunebar/icons/</code> comes
+first for any name: <code>lunebar-cpu-symbolic.svg</code> replaces the embedded <code>cpu</code>,
+<code>firefox.svg</code> replaces the theme's Firefox icon.</p>
+
+<h2 id="resolving">How an icon is found</h2>
+<table>
+<tr><th>Icon</th><th>Lookup, first found wins</th></tr>
+<tr><td><code>bar.icon.&lt;name&gt;</code></td><td><code>icons.names</code> → glyph (style <code>'glyph'</code>, font covers it) → <code>lunebar-&lt;name&gt;-symbolic</code> (config <code>icons/</code>, then embedded)</td></tr>
+<tr><td>Theme name</td><td>config <code>icons/</code> → icon theme → embedded set → <code>fallback</code> → <code>image-missing</code></td></tr>
+<tr><td><code>bar.icon.app(app_id)</code></td><td><code>icons.apps</code> → desktop entry (exact id, case-insensitive, <code>StartupWMClass</code>, reverse-DNS tail) → its <code>Icon</code> → an icon named <code>app_id</code> → <code>app_generic</code></td></tr>
+<tr><td><code>bar.icon.glyph(cp, fallback)</code></td><td>The glyph if the font has it → <code>fallback</code></td></tr>
+</table>
+<p>Glyphs draw in the same image as SVG icons, sized by <code>-gtk-icon-size</code>. One Nerd Font
+family is chosen once (Symbols Nerd Font, else a <code>* Nerd Font Mono</code>, else any), never
+Pango's fallback. No Nerd Font is logged once.</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>

@@ -37,7 +37,7 @@ Lowest first; a higher priority wins whatever the specificity.
 | The config's `style.css` | `USER + 4` |
 | `bar.css` calls ([api.md](api.md#generated-css)) | `USER + 5` |
 
-The base stylesheet recolours every primitive GTK's theme hardcodes (sliders, switches, level bars,
+The base stylesheet recolors every primitive GTK's theme hardcodes (sliders, switches, level bars,
 check buttons, spinner). It sets no font and no bar `min-height` (which would override a
 bar's `height`).
 
@@ -52,14 +52,14 @@ theme stays. `:root { --accent: #88c0d0; }` is a whole theme. `theme` takes a si
 
 A theme sets variables; the base stylesheet derives everything else. Three layers:
 
-- **Seeds** (`:root`, in the default theme): `--surface`, `--text`, `--accent`. Every other colour
-  derives from these, so a three-colour theme is complete.
-- **Tones and on-colours** (`:root`, in the default theme): `--info`, `--success`, `--warning`,
+- **Seeds** (`:root`, in the default theme): `--surface`, `--text`, `--accent`. Every other color
+  derives from these, so a three-color theme is complete.
+- **Tones and on-colors** (`:root`, in the default theme): `--info`, `--success`, `--warning`,
   `--danger` and `--on-accent`, `--on-info`, `--on-success`, `--on-warning`, `--on-danger`. No
   derivation gives a tone its meaning, so a theme sets them for exact hues.
-- **Derived** (base.css): the greys, surfaces, tints and states, computed from the seeds.
+- **Derived** (base.css): the grays, surfaces, tints and states, computed from the seeds.
 
-base.css never declares a public colour, but `--glow` and `--drop-shadow` (below). On each context
+base.css never declares a public color, but `--glow` and `--drop-shadow` (below). On each context
 root (`:root`, `window.bar`, `popover.dropdown`, `.section` and each `.surface-<level>`) it computes
 a private `--_*` with the public name as its fallback, and the rules read only `--_*`:
 
@@ -68,7 +68,7 @@ a private `--_*` with the public name as its fallback, and the rules read only `
 ```
 
 So a theme sets a public name to override it (`--text-dim: #a9b1d6;`), and a seed overridden on a
-bar or a dropdown re-derives every colour inside it. `--_*` is internal: themes and user CSS set
+bar or a dropdown re-derives every color inside it. `--_*` is internal: themes and user CSS set
 the public names, they never read `--_*`.
 
 | Variable | Default | Role |
@@ -82,7 +82,7 @@ the public names, they never read `--_*`.
 | `--text-faint` | `mix(--text, --surface, 0.75)` | Faintest text |
 | `--info`, `--success`, `--warning`, `--danger` | default theme | `.info`; charging; `.warning`; `.critical`, `.urgent`, `.error` |
 | `--on-accent`, `--on-info`, `--on-success`, `--on-warning`, `--on-danger` | default theme | Text drawn on each tone |
-| `--glow`, `--drop-shadow` | `alpha(--accent, 0.5)`; `alpha(black, 0.35)` (0.15 light) | Shadow colours a theme composes into its own values (`--panel-shadow: 0 0 8px var(--glow)`); declared on `:root`, where a theme's values resolve |
+| `--glow`, `--drop-shadow` | `alpha(--accent, 0.5)`; `alpha(black, 0.35)` (0.15 light) | Shadow colors a theme composes into its own values (`--panel-shadow: 0 0 8px var(--glow)`); declared on `:root`, where a theme's values resolve |
 | `--shadow-1`, `--shadow-2`, `--shadow-3` | `0 1px 3px`, `0 6px 18px`, `0 12px 32px` in `--drop-shadow` | Elevations: raised surfaces, dropdowns, overlays |
 | `--radius-sm`, `--radius`, `--radius-lg` | 4, 8, 12 px | Corners |
 | `--shape-radius` | unset | Four corners every surface takes (sections, groups, modules, `.surface-*`, dropdowns) instead of its own radius. `--shape-radius-top-bar` and `--shape-radius-bottom-bar` override it per bar edge, for shapes that hang from the bar |
@@ -105,7 +105,7 @@ Toned text and icons take the hue themselves; a toned container only passes it d
 reads `--tone`, the accent's with none set (`plain` the text, `tinted` a `--tinted-bg` wash,
 `filled` a `--tone` background with `--on-tone` text, `outline` an `--outline-border`), and the
 data primitives (graphs, progress, sliders, switches) fill with `var(--tone, var(--accent))`, their
-tracks read `--track`. `emphasis` reads the greys (`--text-dim`, `--text-muted`, `--text-faint`),
+tracks read `--track`. `emphasis` reads the grays (`--text-dim`, `--text-muted`, `--text-faint`),
 or on toned text mixes the tone toward the surface by the same amounts; `size` and `surface` read
 `--size-<n>-*` and the surface variables. Text roles are the classes `role-<role>`.
 
@@ -114,7 +114,7 @@ or on toned text mixes the tone toward the surface by the same amounts; `size` a
 | `:hover` | `--hover-bg` (`--surface-raised`), `--hover-shadow` |
 | `:active` (pressed) | `--pressed-bg` (`--surface-sunken`) |
 | `:focus-visible` | `--focus-ring` (`alpha(--accent, 0.6)`) |
-| `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-border` (border colour), `--selected-shadow` |
+| `.selected` | `--selected-bg` (`alpha(--accent, 0.16)`), `--selected-fg` (`--accent`), `--selected-border` (border color), `--selected-shadow` |
 | `.disabled`, `:disabled` | `--disabled-opacity` (0.45) |
 | `.pending`, `.stale`, `.failed` | `--pending-opacity` (0.6), `--pending-animation`, `--stale-opacity` (1), `--failed-opacity` (0.6) |
 
@@ -152,7 +152,7 @@ selector; everything is transparent by default except the bar itself:
 
 | Layer | Variables |
 | --- | --- |
-| Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-edge-border` (only the edge facing windows: the bottom of a top bar), `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-height` (a minimum; the `height` option wins), `--bar-gap` (each side of the centre section), `--bar-font-size`, `--bar-font-weight`, `--shadow-room` |
+| Bar | `--bar-bg` (default `alpha(--surface, --bar-opacity)`), `--bar-opacity` (0.9, 0.7 with `.blur`), `--bar-fg`, `--bar-border`, `--bar-edge-border` (only the edge facing windows: the bottom of a top bar), `--bar-radius`, `--bar-shadow`, `--bar-padding-x` (6 px), `--bar-padding-y`, `--bar-height` (a minimum; the `height` option wins), `--bar-gap` (each side of the center section), `--bar-font-size`, `--bar-font-weight`, `--shadow-room` |
 | Section | `--section-bg`, `--section-border`, `--section-radius`, `--section-shadow`, `--section-padding`, `--section-gap` (`--space-2`) |
 | Group | `--group-bg`, `--group-border`, `--group-radius`, `--group-shadow`, `--group-padding` (bar-scoped, on `window.bar box.group`); `--group-gap` (`--space-2`) spaces a group's children wherever one appears |
 | Module | `--module-bg`, `--module-hover-bg` (`--hover-bg`), `--module-open-bg`, `--module-selected-bg` (`--selected-bg`), `--module-fg`, `--module-border`, `--module-shadow`, `--module-radius`, `--module-padding-x` (8 px), `--module-gap` (`--space-3`, between its icon and text) |
@@ -198,7 +198,7 @@ the public names from Material roles and leaves `--success` and `--warning` to t
 
 **Light and dark:** Lunebar sets each provider's `prefers-color-scheme` from
 `gtk-interface-color-scheme` and updates it on change, so the default theme carries both variants
-with `@media (prefers-color-scheme: light)`, and base.css re-tunes the derived greys and surfaces
+with `@media (prefers-color-scheme: light)`, and base.css re-tunes the derived grays and surfaces
 for a light scheme.
 
 ## Classes and the node tree
@@ -258,7 +258,7 @@ renders a part) may change. A part class is scoped by its component: `.item .tit
 | Instances | the widget's name (`.battery`), `name:`, `class:` and `id:`; `popover.dropdown.<name>`; `window.bar.<bar name>`, `.top`/`.bottom`, `.blur` |
 
 The state vocabulary remains for custom widgets (`.focused`, `.empty`, `.muted`, `.off`,
-`.warning`, `.critical`, `.charging`, `.connected`, `.playing`, …), coloured from the palette; the
+`.warning`, `.critical`, `.charging`, `.connected`, `.playing`, …), colored from the palette; the
 built-ins use the states and the tone classes above, their state classes left only as hooks.
 
 ### The components' variables

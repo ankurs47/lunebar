@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics — Lunebar</title>
+<meta name="description" content="Lunebar diagnostics: the log, log levels, console output and error notifications.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html">Icons</a>
+      <a href="ipc.html">CLI &amp; IPC</a>
+      <a href="diagnostics.html" class="active">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>Diagnostics</h1>
+<p class="lead">One log stream to stderr (or journald when stderr is the journal), with levels you
+can set per source; <code>console</code> from config code; and a desktop notification when an edit
+fails to load.</p>
+
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+  <li><a href="#levels">Levels</a></li>
+  <li><a href="#console">console from config code</a></li>
+  <li><a href="#notify">Failed-edit notifications</a></li>
+  <li><a href="#planned">Planned</a></li>
+</ul>
+</nav>
+
+<h2 id="levels">Levels</h2>
+<p>Levels are <code>debug</code>, <code>info</code>, <code>warn</code> and <code>error</code>, with
+<code>info</code> the default. Set them:</p>
+<ul>
+  <li>for one run: <code>lunebar --log-level &lt;spec&gt;</code>, or</li>
+  <li>in the config: <code>log_level</code>, a level or per-source object
+  (<code>{ '*': 'info', network: 'debug' }</code>)</li>
+</ul>
+<p>A spec is a level, sources' levels (<code>network=debug</code>), or both, comma-separated:
+<code>lunebar --log-level info,network=debug</code>. Sources are <code>core</code>,
+<code>config</code>, the backend name, or a service name.</p>
+<table>
+<tr><th>Level</th><th>Used for</th></tr>
+<tr><td><code>error</code></td><td>Programming errors; a config that fails to load</td></tr>
+<tr><td><code>warn</code></td><td>Operational failures (once per streak, and on recovery); library warnings</td></tr>
+<tr><td><code>info</code></td><td>Startup, reload, bars mapped, services starting and stopping</td></tr>
+<tr><td><code>debug</code></td><td>Feeds, IPC requests, D-Bus and HTTP calls</td></tr>
+</table>
+<p>Lunebar installs GLib's log writer, so GTK's messages go the same way. Library <code>info</code>
+and <code>debug</code> messages are hidden unless their domain is named in
+<code>G_MESSAGES_DEBUG</code>.</p>
+
+<h2 id="console">console from config code</h2>
+<p><code>console.log/warn/error(...)</code> prints to the bar's log, under the source
+<code>config</code>, filtered by the log level like everything else. <code>%s</code>, <code>%d</code>,
+<code>%i</code>, <code>%f</code>, <code>%o</code>, <code>%O</code> and <code>%j</code> format as
+usual; strings print as they are, errors with their stack.</p>
+
+<h2 id="notify">Failed-edit notifications</h2>
+<p>When an edit fails to load, Lunebar sends one desktop notification so a silent break isn't a
+mystery. The running bar keeps its previous config; the notification is withdrawn when a later edit
+loads. Turn it off with <code>notify_errors: false</code>.</p>
+
+<h2 id="planned">Planned</h2>
+<div class="todo">TODO: the <code>w.errors</code> widget (an alert icon on the bar listing caught
+errors), stall detection for slow callbacks, and the inspection commands (<code>msg errors</code>,
+<code>msg stats</code>, <code>msg log</code>, <code>msg heap</code>) are designed but not
+implemented yet.</div>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>

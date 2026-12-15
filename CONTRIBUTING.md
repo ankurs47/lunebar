@@ -24,7 +24,7 @@ when the work is specific to one compositor:
 
 Run `gh label list` for descriptions.
 
-## Licence
+## License
 
 Contributions are MIT-licensed, like the rest of the project. MIT code may be reused with
 attribution, and LGPL libraries (Astal, GNOME's) may be linked; GPL code such as Ashell is read

@@ -145,7 +145,7 @@ stops polls and timers.</p>
 <h2 id="generators">Code that waits</h2>
 <p>Callbacks that wait are generators: <code>yield</code> where <code>async</code> would
 <code>await</code>. Lunebar resumes the generator with its owner set, so every call still belongs to
-the run and is cancelled with it.</p>
+the run and is canceled with it.</p>
 <pre><code>bar.effect(function* () {
     const r = yield bar.http.json(forecast_url(city.get()));  // tracked: read before a yield
     alerts.set(yield bar.http.json(r.alerts));                // still owned by this run

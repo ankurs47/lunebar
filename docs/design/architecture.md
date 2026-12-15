@@ -70,7 +70,7 @@ Config files are watched (debounced 150 ms; editors save by rename). On a change
 Services outlive runtimes: their feeds linger and the new runtime acquires them again without
 reconnecting. JS state doesn't cross a reload; `bar.persist` values do ([api.md](api.md#saved-state)).
 
-| Case | Behaviour |
+| Case | Behavior |
 | --- | --- |
 | Config error at startup | Run the built-in default config and show the error |
 | Config edited into a broken state | Keep the running runtime and show the error |
@@ -102,7 +102,7 @@ read. The gtk-rs crates and `gtk4-layer-shell` move in lockstep: pin one gtk-rs 
 | Secrets | libsecret (`libsecret`), over the same GLib D-Bus |
 
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
-cancelled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
+canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
 tokio-tungstenite and a cache layer, plus channels back to the main context. oo7 for secrets was
 passed over for the same reason, and because it brings a second D-Bus stack (zbus).
 | `pick` | `jaq` on the pool |
@@ -289,7 +289,7 @@ the pool only through host functions.
 ## Calls that end with their owner
 
 Each JS owner has a cancel token (a bridge handle for a `gio::Cancellable`), made on first use and
-cancelled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call is a host
+canceled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call is a host
 `request` or `open` under its owner, which passes the token and rejects with `AbortError` as soon
 as the owner goes; `abortable(start)` does the same for waits that aren't host calls.
 
@@ -317,7 +317,7 @@ left to the smoke tests.
 
 **Screenshot tests** draw fixed values only (no clock, sources stand in for services), with the
 cairo renderer, no animations, DejaVu Sans from `settings.ini` and no settings portal, so a run
-draws the same pixels. The references are CI's captures: a test fails past 100 pixels whose colour
+draws the same pixels. The references are CI's captures: a test fails past 100 pixels whose color
 moved more than 10%, and the failed job keeps its captures and change masks in the `screenshots`
 artifact, for `tools/ci/screenshots.sh` to copy over.
 

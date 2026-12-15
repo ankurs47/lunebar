@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Widgets — Lunebar</title>
-<meta name="description" content="Lunebar widgets: common props, primitives, behaviour widgets, parts, and defining your own.">
+<meta name="description" content="Lunebar widgets: common props, primitives, behavior widgets, parts, and defining your own.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -44,7 +44,7 @@ never in widget options.</p>
   <li><a href="#quick-start">A quick example</a></li>
   <li><a href="#common-props">Common props</a></li>
   <li><a href="#primitives">Primitives</a></li>
-  <li><a href="#behaviour">Behaviour widgets</a></li>
+  <li><a href="#behavior">Behavior widgets</a></li>
   <li><a href="#parts">Parts</a></li>
   <li><a href="#define">Defining widgets</a></li>
   <li><a href="#status">The <code>status:</code> prop</a></li>
@@ -89,7 +89,7 @@ groups — classes stay as hooks for your own CSS.</p>
 <tr><td><code>size</code></td><td><code>sm</code>, <code>md</code>, <code>lg</code>: type, icons and padding scale together</td></tr>
 <tr><td><code>surface</code></td><td><code>none</code>, <code>panel</code>, <code>raised</code>, <code>sunken</code>, <code>overlay</code>: a container's background level</td></tr>
 <tr><td><code>visible</code></td><td>Hide but keep built (compare <a href="#notes"><code>w.show</code></a>)</td></tr>
-<tr><td><code>sensitive</code></td><td><code>false</code> greys out and ignores input</td></tr>
+<tr><td><code>sensitive</code></td><td><code>false</code> grays out and ignores input</td></tr>
 <tr><td><code>min_width</code>, <code>min_height</code></td><td>The widget's minimum size, in px: a dropdown's width, a cell's size</td></tr>
 <tr><td><code>hexpand</code>, <code>vexpand</code>, <code>halign</code>, <code>valign</code></td><td>GTK packing; sizes and spacing are CSS</td></tr>
 </table>
@@ -148,12 +148,12 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <tr><td><code>w.graph</code></td><td><code>(values, { kind, min, max, reference, smooth })</code></td><td>A graph; <code>line</code>, <code>area</code>, <code>bars</code>. Pairs with <code>bar.history</code></td></tr>
 </table>
 
-<h2 id="behaviour">Behaviour widgets</h2>
+<h2 id="behavior">Behavior widgets</h2>
 <p>The shapes most bar widgets share, built from primitives in JS like the built-ins and taking the
 common props. Built-ins use them too (volume's parts, battery and peripherals are meters, power
 profile a cycle).</p>
 <table>
-<tr><th>Widget</th><th>Call</th><th>Behaviour</th></tr>
+<tr><th>Widget</th><th>Call</th><th>Behavior</th></tr>
 <tr><td><code>w.counter</code></td><td><code>(icon, count, { hide_zero })</code></td><td>Icon and count; the count hides at 0, <code>.unread</code> while above; <code>hide_zero</code> hides the whole widget</td></tr>
 <tr><td><code>w.meter</code></td><td><code>(icon, value, { label, levels, below, max, step, format, graph, progress, value_chars })</code></td><td>Icon and value; <code>format</code> is <code>'percent'</code> of <code>max</code> by default, or <code>'bytes'</code>, <code>'duration'</code>, <code>'celsius'</code>, a function, or <code>false</code> for no text. <code>levels</code> (<code>{ warning: 70, critical: 90 }</code>) become exclusive classes, <code>below: true</code> when low is bad; <code>graph: n</code> adds a history graph, <code>progress: true</code> a level bar; <code>step</code> scrolls a writable <code>value</code>, snapping to multiples of the step; <code>max</code> may change (a volume's highest level); <code>value_chars</code> reserves the value's room; its <code>tone</code> reaches the icon; default tooltip</td></tr>
 <tr><td><code>w.toggle</code></td><td><code>(active, { icons, label, on_toggle })</code></td><td>A bar button with <code>icons: [off, on]</code>, the one <code>selected</code> state while on. A click calls <code>on_toggle(!active)</code>, default setting a writable <code>active</code>; once its Promise settles, a poll's <code>refresh()</code> runs</td></tr>
@@ -162,7 +162,7 @@ profile a cycle).</p>
 <tr><td><code>w.menu</code></td><td><code>(icon, items, options)</code></td><td>A button whose dropdown is <code>w.actions(items)</code></td></tr>
 </table>
 <p><code>w.toggle</code> is a bar button; <code>w.switch</code> stays GTK's switch for dropdown
-rows. A built-in rendered as a behaviour widget is one widget with both classes
+rows. A built-in rendered as a behavior widget is one widget with both classes
 (<code>.cycle.power_profile</code>); the props a user gives still replace the built-in's own, but
 for <code>class</code>, which adds to its state classes.</p>
 
@@ -287,10 +287,10 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
   <code>src</code> stays a plain value. Icons are <code>w.icon</code>, never <code>w.image</code>.</li>
   <li><strong><code>w.graph</code></strong> draws the array it's given (<code>bar.history</code>
   keeps samples). <code>min</code>/<code>max</code> default to the data's range; set them to share a
-  scale in a <code>w.overlay</code>. Colour is CSS <code>color</code>; default size 40×16 px.
+  scale in a <code>w.overlay</code>. Color is CSS <code>color</code>; default size 40×16 px.
   One series in v1.</li>
   <li><strong><code>w.progress</code></strong> uses <code>GtkLevelBar</code> for named threshold
-  offsets; the base stylesheet colours <code>.warning</code> and <code>.critical</code> blocks.</li>
+  offsets; the base stylesheet colors <code>.warning</code> and <code>.critical</code> blocks.</li>
 </ul>
 </main>
 <footer class="footer">

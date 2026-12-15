@@ -65,7 +65,7 @@
 <tr><th>Layer</th><th>What it is</th></tr>
 <tr><td>GTK's built-in theme, pinned</td><td>The bar looks the same on every system</td></tr>
 <tr><td><code>~/.config/gtk-4.0/gtk.css</code></td><td>Your desktop-wide GTK CSS</td></tr>
-<tr><td>Base stylesheet</td><td>Lunebar's own: recolours every GTK widget the themes don't reach (sliders, switches, level bars, …). <code>base_style: false</code> drops it</td></tr>
+<tr><td>Base stylesheet</td><td>Lunebar's own: recolors every GTK widget the themes don't reach (sliders, switches, level bars, …). <code>base_style: false</code> drops it</td></tr>
 <tr><td>Default palette</td><td>The built-in <code>default</code> theme, loaded under every theme</td></tr>
 <tr><td>The theme</td><td><code>themes/&lt;name&gt;/theme.css</code></td></tr>
 <tr><td><code>style.css</code></td><td>Yours; always beats the base and the theme</td></tr>
@@ -79,28 +79,28 @@ switching themes is one line: <code>theme: saved_theme</code> where <code>saved_
 signal. (Saving the choice across restarts comes with planned <code>bar.persist</code>.)</p>
 
 <h2 id="contract">The theme contract</h2>
-<p>Three colours seed every other colour; the base stylesheet derives the rest:</p>
+<p>Three colors seed every other color; the base stylesheet derives the rest:</p>
 <ul>
   <li><strong>Seeds</strong> (<code>:root</code>): <code>--surface</code>, <code>--text</code>,
-  <code>--accent</code>. Everything else derives from these, so a three-colour theme is complete.</li>
+  <code>--accent</code>. Everything else derives from these, so a three-color theme is complete.</li>
   <li><strong>Tones</strong> (<code>:root</code>): <code>--info</code>, <code>--success</code>,
-  <code>--warning</code>, <code>--danger</code> and their text colours <code>--on-accent</code>,
+  <code>--warning</code>, <code>--danger</code> and their text colors <code>--on-accent</code>,
   <code>--on-info</code>, <code>--on-success</code>, <code>--on-warning</code>,
   <code>--on-danger</code>. No derivation gives a tone its meaning, so a theme sets them for exact
   hues.</li>
-  <li><strong>Derived</strong> (base.css): the greys, surfaces, tints and states, computed from the
+  <li><strong>Derived</strong> (base.css): the grays, surfaces, tints and states, computed from the
   seeds.</li>
 </ul>
 <p>You can override any derived value with the same name — for example
 <code>--text-dim: #a9b1d6;</code> — and overriding a seed on a bar or a dropdown re-derives every
-colour inside it.</p>
+color inside it.</p>
 <table>
 <tr><th>Variable</th><th>Role</th></tr>
 <tr><td><code>--surface</code>, <code>--text</code>, <code>--accent</code></td><td>Bar and cards; text; active workspace, fills, switches</td></tr>
 <tr><td><code>--surface-sunken</code>, <code>--surface-raised</code></td><td>Tracks and inset tiles; hover and chips</td></tr>
 <tr><td><code>--track</code></td><td>Slider, meter and progress tracks</td></tr>
 <tr><td><code>--text-dim</code>, <code>--text-muted</code>, <code>--text-faint</code></td><td>Secondary; off, muted, empty; faintest text</td></tr>
-<tr><td><code>--glow</code>, <code>--drop-shadow</code></td><td>Shadow colours a theme composes into its own values (<code>--panel-shadow: 0 0 8px var(--glow)</code>)</td></tr>
+<tr><td><code>--glow</code>, <code>--drop-shadow</code></td><td>Shadow colors a theme composes into its own values (<code>--panel-shadow: 0 0 8px var(--glow)</code>)</td></tr>
 <tr><td><code>--shadow-1</code>, <code>--shadow-2</code>, <code>--shadow-3</code></td><td>Elevations: raised surfaces, dropdowns, overlays</td></tr>
 <tr><td><code>--radius-sm</code>, <code>--radius</code>, <code>--radius-lg</code></td><td>Corners (4, 8, 12 px)</td></tr>
 <tr><td><code>--shape-radius</code></td><td>Four corners every surface takes instead of its own radius. <code>--shape-radius-top-bar</code> and <code>--shape-radius-bottom-bar</code> override it per bar edge, for shapes that hang from the bar</td></tr>
@@ -121,7 +121,7 @@ rule each in base.css; a theme changes them with variables, never a selector. <c
 <code>--tone</code> and <code>--on-tone</code>, inherited so the nearest <code>.tone-*</code> wins;
 toned text and icons take the hue themselves, a toned container only passes it down.
 <code>variant</code> reads <code>--tone</code> (the accent's with none set) to paint plain, tinted,
-filled or outline. <code>emphasis</code> reads the greys. Data primitives (graphs, progress,
+filled or outline. <code>emphasis</code> reads the grays. Data primitives (graphs, progress,
 sliders, switches) fill with <code>var(--tone, var(--accent))</code>.</p>
 <table>
 <tr><th>State</th><th>Variables</th></tr>
@@ -237,7 +237,7 @@ may change. A part class is scoped by its component: <code>.item .title</code> a
 </table>
 <p>Custom widgets have their own state vocabulary (<code>.focused</code>, <code>.empty</code>,
 <code>.muted</code>, <code>.off</code>, <code>.warning</code>, <code>.critical</code>,
-<code>.charging</code>, <code>.connected</code>, <code>.playing</code>, …), coloured from the
+<code>.charging</code>, <code>.connected</code>, <code>.playing</code>, …), colored from the
 palette.</p>
 
 <h2 id="components">Components' variables</h2>

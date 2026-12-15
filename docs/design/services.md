@@ -12,7 +12,7 @@ through the bridge; config code sees them as `svc.<name>`, each field a signal
 - **Work follows demand**: a feed runs while any of its fields is read, lingers 10 s, then
   stops. Only intents (Bluetooth discovery, fast DDC/CI) are held explicitly.
 - **State is fields; actions are methods.** Setters are writable fields, not `set_x()` methods.
-- **Data, not presentation:** no icons from thresholds, colours or formatted strings.
+- **Data, not presentation:** no icons from thresholds, colors or formatted strings.
 - **Missing is `available: false`** with neutral values, never an error per update.
 - D-Bus proxies never auto-start a daemon and time out after 5 s. GeoClue is the one exception
 : a system service made to be started on demand, which exits when unused.
@@ -327,25 +327,25 @@ separator, toggle, checked, submenu, children }`), `click_menu(entry_id)` **s**.
 Fields: `available`, `daemon` (`'swaync'`, `'mako'`, `'dunst'`, or `null`), `count` (every
 notification not yet dismissed, as swaync counts: a popup that timed out still counts), `dnd` (**w**), `can` (`{ panel, dnd, history, dismiss, actions }`),
 `history`. Methods: `toggle_panel()`, `dismiss(id)`, `clear()`, `invoke(id, key)`, all **s**, each
-throwing without its ability (`clear` needs `dismiss`). Used by the bell, its centre and the
+throwing without its ability (`clear` needs `dismiss`). Used by the bell, its center and the
 quick-settings DND tile.
 
 - **`history`:** `{ id, app, app_icon, summary, body, time, urgency, actions, live }`, newest
   first; `urgency` is `low`, `normal` or `critical`, `actions` `[{ key, label }]`, `live` true
-  while the daemon shows it. Read only while something reads it (the centre, while open; mako's
+  while the daemon shows it. Read only while something reads it (the center, while open; mako's
   count, which is its length). Empty without `can.history`.
 - **`can.panel`** is true for every supported daemon: swaync's `toggle_panel()` opens swaync's
-  panel; for mako and dunst it toggles Lunebar's centre (`bar.dropdown.toggle('notifications')`).
+  panel; for mako and dunst it toggles Lunebar's center (`bar.dropdown.toggle('notifications')`).
 - **Actions** run on live notifications only: a daemon invokes only what it shows, and the
   sending app has usually stopped listening once its notification closed. After `invoke`, the
   history is read again, since mako answers success for a missing id or key.
 
 **Which daemon.** Lunebar doesn't become one: a bar restarts and reloads far more often than a
 daemon should be down, and popups, timeouts, stacking and replies are a second product. The
-daemon shows popups; Lunebar shows the bell and, where the daemon has none, the centre.
-**mako is the recommendation:** once Lunebar owns the bell and centre, the daemon needs only
+daemon shows popups; Lunebar shows the bell and, where the daemon has none, the center.
+**mako is the recommendation:** once Lunebar owns the bell and center, the daemon needs only
 popups, DND and history, which mako does, at the smallest footprint, over a clean D-Bus
-interface, with no second centre. dunst is a good second (X11, or its rules and pause levels).
+interface, with no second center. dunst is a good second (X11, or its rules and pause levels).
 swaync is for rich popups (inline replies, images) and its own GTK panel over a bar-themed one.
 
 - **Not Rust:** the freedesktop notification spec covers sending only; count, history and DND are
@@ -364,7 +364,7 @@ swaync is for rich popups (inline replies, images) and its own GTK panel over a 
   mako can't drop a past one, so Lunebar hides it, keyed by id and content, for the runtime.
 - **dunst** (`dunst.js`): `org.dunstproject.cmd0` at `/org/freedesktop/Notifications`. `count` is
   `displayedLength` + `waitingLength` + `historyLength`, `dnd` the `paused` property. `history` is
-  `NotificationListHistory`; dunst can't list what it shows, so the centre has only its history.
+  `NotificationListHistory`; dunst can't list what it shows, so the center has only its history.
   No `actions`: dunst invokes only by position or through its menu.
 - Runs only while read: the name watch, the server query, the stream or proxy all stop with the
   last reader.

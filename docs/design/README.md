@@ -12,7 +12,7 @@ The source of truth for decisions; follow-ups live in GitHub issues. Each file o
 | [capabilities.md](capabilities.md) | Compositor capabilities: the set per backend, fallbacks, blur |
 | [widgets.md](widgets.md) | Widget primitives and common props |
 | [builtins.md](builtins.md) | The built-in widgets: options, classes, actions, dropdowns |
-| [dropdowns.md](dropdowns.md) | Declaring dropdowns, behaviour, sizing, keyboard, IPC, popovers |
+| [dropdowns.md](dropdowns.md) | Declaring dropdowns, behavior, sizing, keyboard, IPC, popovers |
 | [icons.md](icons.md) | The embedded icon set, `bar.icon`, Nerd Font glyphs, app icons |
 | [ipc.md](ipc.md) | The CLI, the socket protocol, `bar.ipc.on`, single instance, signals |
 | [diagnostics.md](diagnostics.md) | The log, `console`, the error widget, the watchdog, inspection commands |
@@ -53,7 +53,7 @@ menus, and setting volume and brightness directly (no OSD).
 
 - Rust + GTK4 (gtk4-rs, gtk4-layer-shell); configs, custom widgets and custom services in
   JavaScript run by QuickJS-ng through `rquickjs`. Built-in services are Rust; built-in widgets are
-  JS on the public API. Standalone: not built on Quickshell. MIT licence.
+  JS on the public API. Standalone: not built on Quickshell. MIT license.
 - GTK4 is the only toolkit with both real CSS (R1) and native popovers (R2).
 - The engine sits behind one trait in `src/engine/` ([architecture.md](architecture.md#the-js-engine)).
 

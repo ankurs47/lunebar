@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Development — Lunebar</title>
+<meta name="description" content="Developing Lunebar: architecture, the JS engine, tests, and the contribution workflow.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html">Icons</a>
+      <a href="ipc.html">CLI &amp; IPC</a>
+      <a href="diagnostics.html">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html" class="active">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>Development</h1>
+<p class="lead">For contributors: how the bar is put together, how to test it, and the workflow.
+Design decisions live in <a href="https://github.com/ankurs47/lunebar/tree/main/docs/design">docs/design/</a>.</p>
+
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+  <li><a href="#architecture">Architecture</a></li>
+  <li><a href="#threads">Threads</a></li>
+  <li><a href="#reload">Reload and errors</a></li>
+  <li><a href="#dependencies">Dependencies</a></li>
+  <li><a href="#layout">Source layout</a></li>
+  <li><a href="#tests">Testing</a></li>
+  <li><a href="#contributing">Contributing</a></li>
+</ul>
+</nav>
+
+<h2 id="architecture">Architecture</h2>
+<p>One Rust process, one GTK main loop, one embedded QuickJS-ng runtime per config generation.
+Services and compositor backends are Rust objects on the main loop, talking to daemons through
+<code>gio</code>'s async APIs. JS reaches Rust only through host functions that take and return
+plain values; Rust reaches JS only through one <code>dispatch(id, kind, payload)</code> function.
+GTK and GLib aren't visible to JS. Everything a runtime starts is a <code>u32</code> handle in the
+bridge's table, freed by its owner.</p>
+<pre><code>init.js ──► JS runtime (QuickJS-ng) ──► widgets and dropdowns ──► GTK4 windows (layer-shell)
+              ▲                               ▲
+   plain values, through the bridge          CSS (style.css + theme)
+              │
+          Services (Rust, async) ◄── Compositor backends (Hyprland, Niri, Sway, generic)</code></pre>
+<p>Built-in JS, CSS and themes are embedded with <code>include_str!</code>; icons are a GResource.
+A release is one executable plus GTK4, GLib and gtk4-layer-shell.</p>
+
+<h2 id="threads">Threads</h2>
+<p>JS runs on the main thread only, with no locks. Other threads: a small pool for blocking work
+(image decoding, <code>pick</code>, large reads) and nothing else that touches JS. Rules:</p>
+<ul>
+  <li>The main thread never waits on a worker: no joins, blocking receives or locks held while
+  waiting.</li>
+  <li>Pool tasks never wait on each other; each is one self-contained job, and only returns a value
+  (keep it small).</li>
+  <li>Only the main thread touches what JS can see. Enforced by types: the bridge, GTK objects and
+  services are <code>!Send</code>; pool work is <code>Send + 'static</code>.</li>
+  <li>No synchronous D-Bus, no nested main loops; everything that waits has a timeout.</li>
+</ul>
+
+<h2 id="reload">Reload and errors</h2>
+<p>Config files are watched (debounced; editors save by rename). On a change:</p>
+<ol>
+  <li>A new runtime with its own bridge loads the config and builds each bar's content off-window.</li>
+  <li>If loading fails (syntax error, exception, invalid value), the new runtime is dropped and the
+  running bar stays, with the error shown. Loading is the check.</li>
+  <li>Otherwise the bars swap content. A bar whose window options (output, layer, position, size)
+  are unchanged keeps its window, so its exclusive zone never drops. Then the old runtime shuts
+  down: handles freed, then <code>dispatch</code>, then the runtime.</li>
+</ol>
+<p>Services outlive runtimes: their feeds linger and the new runtime acquires them again without
+reconnecting. JS state doesn't cross a reload. At startup an invalid config runs the built-in
+default and shows the error. The process restarts only on <code>lunebar --replace</code>.</p>
+
+<h2 id="dependencies">Dependencies</h2>
+<table>
+<tr><th>Area</th><th>Choice</th></tr>
+<tr><td>UI</td><td><code>gtk4</code>, <code>gtk4-layer-shell</code> (linked dynamically)</td></tr>
+<tr><td>Scripting</td><td>QuickJS-ng via <code>rquickjs</code>, behind one <code>JsEngine</code> trait</td></tr>
+<tr><td>Reactivity</td><td>alien-signals, vendored unchanged in <code>js/lunebar/vendor/</code></td></tr>
+<tr><td>D-Bus (NetworkManager, UPower, logind, BlueZ, power profiles)</td><td><code>gio::DBusProxy</code>, async</td></tr>
+<tr><td>Tray</td><td>Own StatusNotifierItem host and watcher over <code>gio</code> D-Bus</td></tr>
+<tr><td>Audio</td><td>libpulse on its GLib main loop; serves PipeWire and PulseAudio</td></tr>
+<tr><td>Compositor IPC</td><td>Own clients over <code>gio</code> sockets, <code>serde_json</code></td></tr>
+<tr><td>Generic protocols</td><td><code>wayland-client</code> on GDK's connection</td></tr>
+<tr><td>HTTP, WebSocket</td><td>libsoup 3 on the main context, with its cache</td></tr>
+<tr><td>Secrets</td><td>libsecret over the same GLib D-Bus</td></tr>
+<tr><td><code>pick</code></td><td><code>jaq</code> on the pool</td></tr>
+<tr><td>CLI</td><td><code>clap</code> (derive)</td></tr>
+<tr><td>Files, time</td><td><code>gio::FileMonitor</code>, <code>glib::DateTime</code> (GLib strftime)</td></tr>
+</table>
+<p>Prefer gtk-rs and thin <code>gio</code> proxies; write a small binding only when no maintained
+crate exists. LGPL libraries may be linked dynamically, MIT code reused with attribution, GPL code
+only read. The gtk-rs crates and <code>gtk4-layer-shell</code> move in lockstep: pin one gtk-rs
+release.</p>
+
+<h2 id="layout">Source layout</h2>
+<p>One crate: <code>src/lib.rs</code> is everything but the CLI; <code>src/main.rs</code> parses the
+command line and calls it.</p>
+<pre><code>build.rs        Embedded JS/CSS table; data/icons into a GResource
+src/
+  main.rs, cli.rs   CLI dispatch and parsing
+  app/          Runtimes and reload, bar windows per output, CSS providers and themes
+  log/          The log logger, filter and GLib writer
+  engine/       JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
+  bridge/       One runtime: handle table, deliveries, host functions behind bar.* and w.*
+  host/         Work behind them, testable without a runtime: pool, pick, files, streams, processes
+  services/     Service core; one module per service
+  audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
+  compositor/   The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
+  wayland/      Protocols GTK doesn't bind, on GDK's connection
+  widgets/      Lunebar's own GTK widgets (w.graph)
+  icons/        Embedded set, config overrides, glyphs, installed-apps index
+  ipc/          Socket, protocol, server, lock and --replace, lunebar msg client
+  testing/      Fakes and shared test helpers (test builds only)
+js/             Embedded; imported as lunebar:/&lt;path&gt;
+  lunebar/      The JS layer (import { w, svc } from 'lunebar')
+  widgets/      Built-in widgets and their dropdowns
+  default/      The default config
+data/           base.css, themes, icons
+tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
+types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)</code></pre>
+
+<h2 id="tests">Testing</h2>
+<table>
+<tr><th>Layer</th><th>How</th></tr>
+<tr><td>Rust logic</td><td><code>#[cfg(test)]</code> beside the code, fakes from <code>src/testing/</code>, a fake clock for timing</td></tr>
+<tr><td>Compositor backends</td><td>Recorded IPC replayed by a fake socket server</td></tr>
+<tr><td>D-Bus services</td><td><code>python-dbusmock</code> on a private bus</td></tr>
+<tr><td>JS layer</td><td><code>tests/js/</code> through <code>lunebar --test &lt;file&gt;</code>, which boots the runtime without bars</td></tr>
+<tr><td>Whole bar</td><td><code>tests/smoke/</code> in headless Sway: exclusive zone, hotplug, reload, IPC</td></tr>
+<tr><td>CSS</td><td><code>tests/smoke/screenshots.sh</code>: each config captured with <code>grim</code> and compared with its reference image</td></tr>
+<tr><td>Leaks, performance</td><td>ASan/LSan job; <code>tests/perf/</code> runs startup, idle memory and CPU against fixed budgets</td></tr>
+</table>
+<p>CI runs only headless Sway, with the Sway backend and the generic one; Hyprland and Niri backends
+are tested locally (neither runs well on a GPU-less runner). Every seam has its fake in
+<code>src/testing/</code>, so logic behind a display is unit tested and only thin GTK code is left
+to the smoke tests. No test needs a running desktop session.</p>
+
+<h2 id="contributing">Contributing</h2>
+<ol>
+  <li>Install the build dependencies (README, Building), then <code>pre-commit install</code> once
+  per clone.</li>
+  <li>Pick or open an issue and work on a branch; <code>main</code> only changes through pull
+  requests.</li>
+  <li>If a change alters a design decision, update the relevant file in <code>docs/design/</code> in
+  the same PR.</li>
+  <li>Push the branch and open a pull request with <code>gh pr create</code>; include
+  <code>Closes #N</code> for the issue it finishes.</li>
+  <li><code>CI ok</code> must pass before merging.</li>
+</ol>
+<p>Rust units: <code>cargo test --lib -q [filter]</code>. JS tests: one with
+<code>target/debug/lunebar --test tests/js/&lt;name&gt;.js</code>, all with
+<code>cargo test --test js</code>. Anything needing a display (widget tests, smoke, perf) runs in
+headless Sway via <code>tools/bench/run.sh &lt;cmd&gt;</code>. Lint:
+<code>cargo clippy --all-targets -- -D warnings</code>. Contributions are MIT-licensed, like the
+rest of the project.</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>

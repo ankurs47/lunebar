@@ -6,7 +6,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 ## Decisions
 
 - One form: `w.x(content, options)` ([api.md](api.md#widget-syntax)).
-- **Behaviour widgets** (`w.counter`, `w.meter`, `w.toggle`, `w.cycle`, `w.menu`, `w.actions`)
+- **Behavior widgets** (`w.counter`, `w.meter`, `w.toggle`, `w.cycle`, `w.menu`, `w.actions`)
   package the shapes most widgets share.
 - Every prop except `name`, `id`, `dropdown`, `status` and `on_*` may be a signal or function.
 - **`status:` shows async state the same way everywhere:** a class, a tooltip line and, on a
@@ -37,7 +37,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 | `visible` | Hide but keep built (compare `w.show`) |
 | `tooltip` | Plain text, shown as it is: a window title or SSID needs no escaping |
 | `tooltip_markup` | Pango markup instead of `tooltip`; giving both throws |
-| `sensitive` | `false` greys out and ignores input |
+| `sensitive` | `false` grays out and ignores input |
 | `hexpand`, `vexpand`, `halign`, `valign` | GTK packing; sizes and spacing are CSS |
 | `span` | Columns taken in a `w.grid` |
 | `min_width`, `min_height` | The widget's minimum size, in px (`width_request`): a dropdown's width, a cell's size |
@@ -88,14 +88,14 @@ dot, a pace tick, a span on a shared scale), `w.select`, widget tooltips, virtua
 
 Children also take `bar.icon` references, which become `w.icon` the way strings become labels.
 
-## Behaviour widgets
+## Behavior widgets
 
 The shapes most bar widgets share, built from primitives in JS like the built-ins and taking the
 common props. Built-ins use them too (volume's parts, battery and peripherals are meters, power
 profile a cycle). `levels` are unconditional: a built-in whose levels hold only sometimes reads
 `bar.tone` of a value that is `null` otherwise, and passes it as the meter's `tone`.
 
-| Widget | Call | Behaviour |
+| Widget | Call | Behavior |
 | --- | --- | --- |
 | `w.counter` | `(icon, count, { hide_zero })` | Icon and count; the count hides at 0, `.unread` while above; `hide_zero` hides the whole widget |
 | `w.meter` | `(icon, value, { label, levels, below, max, step, format, graph, progress, value_chars })` | Icon and value (`format` `'percent'` of `max` by default, or `'bytes'`, `'duration'`, `'celsius'`, a function, or `false` for no text); `levels` (`{ warning: 70, critical: 90 }`, percent of `max`) become exclusive classes, `below: true` when low is bad; `graph: n` adds a history graph, `progress: true` a level bar; `step` scrolls a writable `value` within `0..max`, snapping to multiples of the step (47 → 50); `max` may change (a signal or function: a volume's highest level); `value_chars` reserves the value's room; its `tone` reaches the icon; default tooltip |
@@ -105,7 +105,7 @@ profile a cycle). `levels` are unconditional: a built-in whose levels hold only 
 | `w.menu` | `(icon, items, options)` | A button whose dropdown is `w.actions(items)` |
 
 `w.toggle` is a bar button; `w.switch` stays GTK's switch for dropdown rows. A built-in rendered
-as a behaviour widget is one widget with both classes (`.cycle.power_profile`); the props a user
+as a behavior widget is one widget with both classes (`.cycle.power_profile`); the props a user
 gives still replace the built-in's own, but for `class`, which adds to its state classes.
 
 ## Parts
@@ -117,7 +117,7 @@ input sets. A text argument hides its label while it is pending, `null`, `false`
 signal child does. `base.css` styles them with palette tokens; the classes are the styling
 contract.
 
-| Part | Tree | Classes and behaviour |
+| Part | Tree | Classes and behavior |
 | --- | --- | --- |
 | `w.header(title, { subtitle, icon, pill, trailing })` | row: icon in a tinted box, column(title, subtitle), pill (a chip) ?, trailing? | `.header`; `.title`, `.subtitle`; the icon reads `--header-icon-*`; a signal `pill` is a chip with its value as a class, a widget is its own pill (a chip with its tone) |
 | `w.banner(text, { tone })` | label on the status line | `.banner`, `.status_line`; a tone tints it, as a raised notice; hidden while the text is. `status:` writes its own lines with `.status_line` ([Status](#status)) |
@@ -240,7 +240,7 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
 - **Images:** raw pixels from D-Bus are written to PNG files by the service, so `src` stays a
   plain value. Icons are `w.icon`, never `w.image`.
 - **`w.graph`** draws the array it's given (`bar.history` keeps samples). `min`/`max` default to the
-  data's range; set them to share a scale in a `w.overlay`. Colour is CSS `color`; default size
+  data's range; set them to share a scale in a `w.overlay`. Color is CSS `color`; default size
   40×16 px. `smooth` never overshoots. One series in v1.
-- **`w.progress`** uses `GtkLevelBar` for named threshold offsets; the base stylesheet colours
+- **`w.progress`** uses `GtkLevelBar` for named threshold offsets; the base stylesheet colors
   `.warning` and `.critical` blocks.

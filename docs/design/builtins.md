@@ -36,7 +36,7 @@ Services are in [services.md](services.md), primitives in [widgets.md](widgets.m
 - **Hidden, not broken:** a built-in builds nothing while its service is unavailable or a needed
   capability is missing.
 - **Classes carry state, tones and emphasis the look**: a built-in's look is `tone`
-  (thresholds through `bar.tone`), `emphasis` and the one `selected` state, never a colour class;
+  (thresholds through `bar.tone`), `emphasis` and the one `selected` state, never a color class;
   its state classes stay as hooks for a user's own CSS.
 - **`format` options are functions**; the clock alone uses strftime.
 - **Scrolling** moves one `scroll_step` per notch; `up`/`right` raise.
@@ -95,7 +95,7 @@ bars: { main: {
 
 ### `w.workspaces`
 
-- **Shows:** a button per workspace on the bar's output, by index, labelled with its name or index.
+- **Shows:** a button per workspace on the bar's output, by index, labeled with its name or index.
 - **Options:** `output` (`'own'`, `'all'`); `format` (`ws => string`, given the live workspace:
   `ws => ws.name.get() ?? '•'`); `apps` (`false`; window
   icons after the label); `scroll` (`true`).
@@ -400,17 +400,17 @@ w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
 - **Options:** `badge` (`true`), `source`.
 - **Classes:** `.unread`, `.dnd`, `.new` (400 ms on a rise, for a user-side CSS bounce), and the
   daemon (`.swaync`, ...); the bell reads the accent while unread, quiet in DND.
-- **Actions:** click opens Lunebar's centre (its dropdown) where the daemon lists its
+- **Actions:** click opens Lunebar's center (its dropdown) where the daemon lists its
   notifications (`can.history`: mako, dunst), else toggles the daemon's panel (`can.panel`:
   swaync); right click toggles DND when `can.dnd`. A missing ability drops its action and its
   tooltip line. The dropdown opens only from the click (`button: 'none'`), so it can defer to
   swaync's panel.
-- **`bar.dropdowns.notifications`** (the centre): a header (bell, "Notifications", the count as a
+- **`bar.dropdowns.notifications`** (the center): a header (bell, "Notifications", the count as a
   chip, a DND switch, "Clear all"), then a `w.message` card per notification, newest first: app
   icon, summary, relative time, the body cut to about two lines, a dismiss button. An app with
   more than one gets its name as a caption over its cards (`.grouped`). The urgency is the card's
   tone, and stays a class. Every card has a button per action but `default`; a live notification
-  runs `default` on a click, and a closed one's buttons stay, greyed out, so a card's layout
+  runs `default` on a click, and a closed one's buttons stay, grayed out, so a card's layout
   doesn't depend on timing. "No notifications" when empty. Reads `history` only while open;
   reusable in the quick-settings panel.
 - **Tooltip:** "3 notifications" or "Do not disturb", then what each button does.

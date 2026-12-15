@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI &amp; IPC — Lunebar</title>
+<meta name="description" content="The lunebar command line and the socket protocol: commands, custom handlers and single instance.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html">Icons</a>
+      <a href="ipc.html" class="active">CLI &amp; IPC</a>
+      <a href="diagnostics.html">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>CLI &amp; IPC</h1>
+<p class="lead">One executable is both the bar and its client. One bar runs per Wayland display;
+<code>lunebar msg</code> talks to it over a Unix socket.</p>
+
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+  <li><a href="#commands">Commands</a></li>
+  <li><a href="#msg">lunebar msg</a></li>
+  <li><a href="#custom">Custom commands</a></li>
+  <li><a href="#socket">Socket and protocol</a></li>
+  <li><a href="#instance">Single instance</a></li>
+  <li><a href="#planned">Planned</a></li>
+</ul>
+</nav>
+
+<h2 id="commands">Commands</h2>
+<table>
+<tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>lunebar [--config &lt;dir&gt;] [--replace] [--log-level &lt;spec&gt;]</code></td><td>Runs the bar in the foreground. <code>--config</code> defaults to <code>$XDG_CONFIG_HOME/lunebar</code></td></tr>
+<tr><td><code>lunebar check [&lt;dir&gt;]</code></td><td>Loads a config without bars and prints <code>file:line:col: message</code> lines</td></tr>
+<tr><td><code>lunebar init [&lt;dir&gt;] [--types]</code></td><td>Starter config and editor support, keeping files that exist; <code>--types</code> rewrites only <code>types/</code></td></tr>
+<tr><td><code>lunebar secret set|clear &lt;name&gt;</code></td><td>Keyring secret for <code>bar.secret</code>; <code>set</code> reads stdin. A running bar then gets <code>reload</code></td></tr>
+<tr><td><code>lunebar msg &lt;command&gt; ...</code></td><td>One command to the running bar (<a href="#msg">below</a>)</td></tr>
+</table>
+
+<h2 id="msg">lunebar msg</h2>
+<table>
+<tr><th><code>lunebar msg</code></th><th>Does</th></tr>
+<tr><td><code>open|close|toggle &lt;name&gt; [--output &lt;o&gt;]</code></td><td>A dropdown by its widget's <code>name</code></td></tr>
+<tr><td><code>call &lt;name&gt; [&lt;arg&gt;...]</code></td><td>Runs a <code>bar.ipc.on</code> handler and prints its reply; no name lists handlers</td></tr>
+<tr><td><code>reload</code></td><td>Reloads the config; prints load errors</td></tr>
+<tr><td><code>outputs</code></td><td>Each output's match fields and its bars</td></tr>
+<tr><td><code>services [--verbose]</code></td><td>Started services, feeds and subscribers</td></tr>
+<tr><td><code>info</code></td><td>Version, pid, config folder, socket, backend, capabilities</td></tr>
+<tr><td><code>quit</code></td><td>Exit cleanly</td></tr>
+</table>
+<p>Every <code>msg</code> command takes <code>--json</code>. Exit status: 0 ok, 1 the bar reported
+an error, 2 usage error, 3 no bar running. An unknown name lists the known ones with a suggestion.
+For a keybinding:</p>
+<pre><code># Niri
+Mod+N { spawn "lunebar" "msg" "toggle" "notifications"; }</code></pre>
+
+<h2 id="custom">Custom commands</h2>
+<p>Register a handler in config code, call it from anywhere:</p>
+<pre><code>const vpn = bar.state(false);
+bar.ipc.on('vpn', async () =&gt; {
+    await bar.exec(['nmcli', 'connection', vpn.peek() ? 'down' : 'up', 'work']);
+    return vpn.peek() ? 'off' : 'on';
+});
+// $ lunebar msg call vpn</code></pre>
+<ul>
+  <li>Arguments arrive as strings (any JSON over the raw socket).</li>
+  <li>The return value is the reply, awaited up to 10 s: strings print as is, <code>undefined</code>
+  prints nothing, anything else as JSON. A throw is exit status 1.</li>
+  <li>One live handler per name; register at a module's top level (a component would register per
+  bar and throw). Names are <code>snake_case</code>.</li>
+</ul>
+
+<h2 id="socket">Socket and protocol</h2>
+<ul>
+  <li><strong>Path:</strong> <code>$XDG_RUNTIME_DIR/lunebar/&lt;display&gt;.sock</code>
+  (<code>&lt;display&gt;</code> from <code>$WAYLAND_DISPLAY</code>), folder mode 0700;
+  <code>LUNEBAR_SOCKET</code> overrides it and is set for the bar's children.</li>
+  <li><strong>Protocol:</strong> one request per connection; one JSON line each way.</li>
+</ul>
+<pre><code>{"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
+{"ok": true, "result": null}</code></pre>
+<ul>
+  <li><strong>Access:</strong> socket permissions only; nothing reachable goes beyond what the
+  config already does.</li>
+</ul>
+
+<h2 id="instance">Single instance</h2>
+<ul>
+  <li>At start the bar takes <code>flock</code> on <code>&lt;display&gt;.lock</code>. If held,
+  <code>lunebar</code> prints the running pid and exits 1, or with <code>--replace</code> sends
+  <code>quit</code>, waits up to 5 s and starts.</li>
+  <li>A config edit, <code>reload</code> or <code>SIGHUP</code> rebuilds the JS runtime and keeps
+  the process, socket, lock, Wayland connection and services.</li>
+  <li><code>SIGTERM</code>/<code>SIGINT</code> quit.</li>
+</ul>
+
+<h2 id="planned">Planned</h2>
+<div class="todo">TODO: <code>msg bar show|hide|toggle</code> (bar visibility), and the inspection
+commands (<code>errors</code>, <code>stats</code>, <code>log</code>, <code>heap</code>,
+<code>persist</code>) are designed but not implemented yet.</div>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>

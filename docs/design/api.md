@@ -20,7 +20,7 @@ system. This page writes `bar.x` for the export `x`.
   name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
   user's line instead of surfacing later inside Lunebar.
 - **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
-  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof`; a failed
+  `bar.AbortError` (a call canceled with its owner), matched with `instanceof`; a failed
   host call rejects with a real instance of its class. Each, and every host failure, carries
   `e.reason`: a short text to show beside the logged `message` (`'Secrets were required'` for
   `network: join: secrets were required`; stderr's last line for an `ExecError`).
@@ -47,7 +47,7 @@ system. This page writes `bar.x` for the export `x`.
   signals and functions, read when it runs: `on_click: ['xdg-open', q.url]`.
 - **Anything reactive takes a value, a signal or a function** (made into a derive): props,
   children, and helpers' arguments (`bar.levels(() => …)`, `bar.history`, `bar.fields`).
-- **Common shapes get a call:** behaviour widgets ([widgets.md](widgets.md#behaviour-widgets)),
+- **Common shapes get a call:** behavior widgets ([widgets.md](widgets.md#behavior-widgets)),
   `s.choose`/`s.toggle`, `bar.fields`, `bar.levels`, `bar.format`, named parsers.
 
 ## Overview
@@ -57,7 +57,7 @@ system. This page writes `bar.x` for the export `x`.
 | Reactive state | `bar.state`, `.get/peek/set/update/map/ready`, `bar.derive` (plain or async), `bar.action`, `bar.effect`, `bar.on_cleanup`, `bar.source`, `bar.family`, `bar.history`, `bar.persist` |
 | Styles | `bar.css(text \| () => text)` |
 | Time | `bar.poll`, `bar.sleep`, `bar.after`, `bar.every` |
-| Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others cancelled), `bar.all_settled(...)` (`{ value }` or `{ error }` per part once all finish; an abort still aborts the whole call) |
+| Concurrency | `bar.all(...)` (first error cancels the rest), `bar.race(...)` (first wins, others canceled), `bar.all_settled(...)` (`{ value }` or `{ error }` per part once all finish; an abort still aborts the whole call) |
 | Network | `bar.http.request/get/post/put/patch/delete`, `bar.http.json/text`, `bar.ws` |
 | Processes and files | `bar.exec`, `bar.exec.json`, `bar.spawn`, `bar.process`, `bar.socket`, `bar.watch.file`, `bar.read` |
 | D-Bus | `bar.dbus.system/session.proxy`, `p.prop`, `p.call`, `p.on`, `bus.watch_name`, `bus.objects` |
@@ -145,7 +145,7 @@ const counter = ({ output }) => {
 | `s.toggle()` | Sets a writable boolean signal to its opposite |
 | `bar.fields(s)` | A signal of an object as an object of field signals, like a `w.each` row. One level deep: a nested object is `fields()` again. A field holding a writable signal is writable: `set` goes to the current item's, and does nothing while the item is pending or `null` (`w.switch(fields(svc.media.player).shuffle)`) |
 | `bar.levels(value, { warning: 70, critical: 90 }, { below })` | Exclusive threshold classes for `class:`; the most severe level reached wins. `below: true` for low-is-bad values (`{ warning: 20, critical: 10 }`) |
-| `bar.tone(value, { warning: 70, danger: 90 }, { below })` | The most severe tone reached, for the `tone` prop; `null` between levels. It replaces `bar.levels` for colour (widgets.md, "Common props") |
+| `bar.tone(value, { warning: 70, danger: 90 }, { below })` | The most severe tone reached, for the `tone` prop; `null` between levels. It replaces `bar.levels` for color (widgets.md, "Common props") |
 | `bar.format.percent/bytes/duration/celsius(v)` | The text built-ins show; `format: 'bytes'` names one. `null` is `''`; anything but a number throws |
 | `bar.format.rate(bytes_per_s)` | A network rate in decimal units: `'340 KB/s'`, `'1.2 MB/s'`; `null` is `''` |
 | `bar.format.duration(s, { style: 'clock' })` | `'3:45'`, `'1:02:03'`; the default style is `'2 h 10 min'` |
@@ -218,7 +218,7 @@ work that waits and depends on other signals (a forecast for `city.get()`):
   run, and nothing it would have set lands.
 - **Its value** is what the generator returns, compared with `Object.is`. A throw or a rejected
   `yield` keeps the value and sets `.error` (logged once per streak of failures); the next success
-  clears `.error` and sets `.updated` (ms since the epoch, pending until a success). A cancelled
+  clears `.error` and sets `.updated` (ms since the epoch, pending until a success). A canceled
   run's `AbortError` is neither.
 
 A poll is the same, also re-run every interval: `bar.poll` tracks its reads too, so
@@ -325,7 +325,7 @@ bar.effect(function* () {
 ```
 
 Lunebar resumes the generator with the owner set, so every call belongs to the run however many
-waits come first; a cancelled run is ended with `return()` (its `finally` blocks run). Helpers that
+waits come first; a canceled run is ended with `return()` (its `finally` blocks run). Helpers that
 wait are generators called with `yield*`; generator service members return Promises to callers.
 
 `async` functions are accepted for one wait: after the first `await` the code no longer knows its

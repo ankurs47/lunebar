@@ -111,7 +111,7 @@ widget-defaults table: a shared setting is a variable or module.</p>
 <tr><td><code>blur</code></td><td><code>false</code></td><td>Blur behind the bar and <code>.blur</code> on it; needs <code>caps.blur</code></td></tr>
 <tr><td><code>errors</code></td><td><code>true</code></td><td>Add <code>w.errors</code> at the end of <code>right</code> unless placed</td></tr>
 <tr><td><code>left</code>, <code>center</code>, <code>right</code></td><td><code>[]</code></td><td>Section children</td></tr>
-<tr><td><code>collapse</code></td><td><code>[]</code></td><td>Widget names to hide, in order, when sides would overlap the centre</td></tr>
+<tr><td><code>collapse</code></td><td><code>[]</code></td><td>Widget names to hide, in order, when sides would overlap the center</td></tr>
 </table>
 <p>The bar's name is a class on its window (<code>window.bar.main</code>). Everything else about
 looks is CSS.</p>
@@ -129,7 +129,7 @@ looks is CSS.</p>
 warning.</p>
 
 <h2>Sections, groups, collapse</h2>
-<p>Sections are laid out by a <code>GtkCenterBox</code>, so the centre stays centred. A child is
+<p>Sections are laid out by a <code>GtkCenterBox</code>, so the center stays centered. A child is
 anything a container accepts, including a function called per bar:
 <code>({ output }) =&gt; output.connector === 'eDP-1' ? w.battery() : null</code>.</p>
 <p><code>w.group([...])</code> is a row with the <code>group</code> class that hides while none of
