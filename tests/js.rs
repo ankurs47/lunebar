@@ -105,7 +105,9 @@ js_tests!(
     notifications,
     notification_widgets,
     notification_daemons,
-    stocks_example
+    stocks_example,
+    custom_services,
+    service_example
 );
 
 /// The screenshot example over fake grim, slurp, swaymsg and wl-copy, found first on the path;

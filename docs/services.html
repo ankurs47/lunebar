@@ -334,7 +334,7 @@ temperature) are designed but not implemented yet; so are media's <code>seeked</
 
 <h2 id="custom">Custom services</h2>
 <p>You can write your own service in JavaScript, with the same lifecycle as the built-ins. The
-<a href="api.html#services">API page</a> has a small example; the shape is:</p>
+<a href="api.html#services">API page</a> has an example with a polled and a socket feed; the shape is:</p>
 <pre><code>export default bar.service('home_assistant', ({ available, feed, family }) => {
     const states = feed('socket', ({ ready }) => {
         available.set(false);
@@ -355,7 +355,9 @@ temperature) are designed but not implemented yet; so are media's <code>seeked</
   <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
   subscriber; <code>await f.use()</code> runs it for one linger period, for methods. A signal is
   pending until <code>ready()</code>, which gives the ones <code>start</code> hasn't set their
-  <code>init</code>. <code>linger</code> is 10 seconds by default.</li>
+  <code>init</code>. <code>linger</code> is 10 seconds by default. Reading a signal with
+  <code>.peek()</code>, or <code>.get()</code> outside a computation, runs its feed for one linger
+  period.</li>
   <li><code>family(make, { linger })</code>: one signal per key, dropped when unread.</li>
   <li>Subscribe to what the service shows, never the whole stream.</li>
 </ul>

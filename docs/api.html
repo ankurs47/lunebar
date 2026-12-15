@@ -453,14 +453,26 @@ returns it, with an <code>available</code> signal (<code>true</code> by default)
 <code>setup</code> returns. <code>setup</code> runs once, at the call, and only declares; work starts
 while something reads a signal of a feed. What the service logs (<code>console</code>, errors) is
 filed under its name, except in the methods it returns, which log under whoever calls them. See <a href="services.html#custom">Services</a> for the pieces.</p>
-<pre><code>export default bar.service('uptime', ({ feed }) =&gt; {
-    const f = feed('tick', ({ ready }) =&gt; {
-        const started = Date.now();
-        bar.every(1, () =&gt; seconds.set(Math.round((Date.now() - started) / 1000)));
-        ready();
-    }, { linger: '30s' });
-    const seconds = f.state(0);
-    return { seconds };
+<p>A station read over HTTP, with alerts pushed over a WebSocket (each feed runs only while one of
+its signals is read, and the service is unavailable while the socket is down):</p>
+<pre><code>export default bar.service('station', ({ available, feed }) =&gt; {
+    const readings = feed('readings', function* ({ ready }) {
+        while (true) {
+            temp.set((yield bar.http.json(`${API}/readings`)).temp);
+            ready();
+            yield bar.sleep('10m');
+        }
+    });
+    const live = feed('live', ({ ready }) =&gt; {
+        bar.ws(SOCKET, {
+            on_open: () =&gt; { available.set(true); ready(); },
+            on_message: alert =&gt; alerts.update(all =&gt; [...all, alert].slice(-5)),
+            on_close: () =&gt; available.set(false),
+        });
+    });
+    const temp = readings.state(null);
+    const alerts = live.state([]);
+    return { temp, alerts };
 });</code></pre>
 
 <h2 id="environment">Environment</h2>

@@ -190,13 +190,25 @@ test('a failed setup frees its name, and a bad feed is refused', () => {
     );
     const bad_feed = (/** @type {[any, any, any?]} */ ...args) =>
         msg(() =>
-            service(`bad_feed_${Math.random().toString(36).slice(2, 6)}`, ({ feed }) => ({
+            service('bad_feed', ({ feed }) => ({
                 f: feed(...args),
             })),
         );
     assert_eq(bad_feed(1, () => {}).includes('name'), true);
     assert_eq(bad_feed('x', 3).includes('start'), true);
     assert_eq(bad_feed('x', () => {}, { speed: 1 }).includes('not an option'), true);
+});
+
+test('peek and a read outside a computation run the feed for a linger', async () => {
+    const { made, counts } = counted('peeked_service', { linger: '40ms' });
+    made.count.peek();
+    await wait(10);
+    assert_eq(counts.starts, 1, 'a peek starts it');
+    made.count.get();
+    await wait(10);
+    assert_eq(counts.starts, 1, 'a read outside a computation joins the run');
+    await wait(120);
+    assert_eq(counts.stops, 1, 'and it stops after the linger');
 });
 
 await run();

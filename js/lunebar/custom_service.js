@@ -48,8 +48,13 @@ class FeedState extends State {
     }
 
     get() {
-        this.feed.source.readers.read();
+        if (!this.feed.source.readers.read()) this.feed.touch();
         return super.get();
+    }
+
+    peek() {
+        this.feed.touch();
+        return super.peek();
     }
 
     /** @internal Ends the pending, if nothing has been set. */
@@ -77,6 +82,24 @@ class Feed {
         this.name = name;
         this.source = new Source({ linger, start: () => start({ ready: this.#ready_for_run() }) });
     }
+
+    /**
+     * @internal Runs the feed for one linger period, as a built-in's `.peek()` does; asked in a
+     * microtask, since the feed may set signals as it starts, which the reader can't take.
+     */
+    touch() {
+        if (this.#touching) return;
+        this.#touching = true;
+        queueMicrotask(() => {
+            this.use().then(
+                () => (this.#touching = false),
+                // Never ready within the wait: the feed's own problem, logged by it.
+                () => (this.#touching = false),
+            );
+        });
+    }
+
+    #touching = false;
 
     /** @internal `running`, `lingering` with no reader left, or `stopped`. */
     get status() {
