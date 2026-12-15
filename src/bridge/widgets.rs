@@ -9,6 +9,7 @@ use gtk::prelude::*;
 use super::containers::{place, unparent};
 use super::entries;
 use super::events::{connect, emit};
+use super::pictures::set_file;
 use super::properties::{get_property, set_property};
 use super::{Bridge, Handle, add, add_subscription};
 use crate::compositor::caps::Cap;
@@ -20,8 +21,13 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(b.handles.insert(Handle::Widget(make(b, &args.string(0)?)?)).into())
     });
     add(host, weak, "set", |b, args| {
-        let widget = b.widget(args.u32(0)?)?;
-        set_property(b, widget.upcast_ref(), &args.string(1)?, args.get(2))?;
+        let id = args.u32(0)?;
+        let widget = b.widget(id)?;
+        let name = args.string(1)?;
+        match widget.downcast_ref::<gtk::Picture>() {
+            Some(picture) if name == "file" => set_file(b, id, picture, args.get(2))?,
+            _ => set_property(b, widget.upcast_ref(), &name, args.get(2))?,
+        }
         Ok(Value::Null)
     });
     // A freed widget reads as null: an owner may free its widgets before a container forgets them.

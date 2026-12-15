@@ -202,6 +202,7 @@ export interface Functions {
     keyboard_mode(widget: HandleId): 'none' | 'on_demand' | 'exclusive' | null;
     fake_apps(apps: unknown[]): void;
     icon_shown(image: HandleId): { kind: string; value: string | null } | null;
+    picture_shown(picture: HandleId): number | null;
     icon_theme_has(name: string): boolean;
     server_send(server: HandleId, text: string): void;
     server_drop(server: HandleId): void;

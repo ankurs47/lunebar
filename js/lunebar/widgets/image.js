@@ -34,8 +34,7 @@ export const image = define({
         // Clipped to the CSS border-radius, since GTK CSS has no `overflow`.
         const widget = new Widget('picture', { overflow: 'hidden' });
         bind_prop(bp, 'src', mount, (v) => {
-            if (v == null || v === '') widget.set('paintable', null);
-            else widget.set('file', file_of(v));
+            widget.set('file', v == null || v === '' ? null : file_of(v));
         });
         bind_props(widget, bp, mount, { fit: 'content_fit' });
         apply_common(widget, bp, mount);
