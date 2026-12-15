@@ -57,6 +57,17 @@ class FeedState extends State {
         return super.peek();
     }
 
+    // Not through `peek`: a feed updating its own signal (a message arriving) must not count as a
+    // read, or it would hold itself running.
+    /** @param {(value: any) => any} fn */
+    update(fn) {
+        this.set(fn(super.peek()));
+    }
+
+    toggle() {
+        this.set(/** @type {T} */ (!super.peek()));
+    }
+
     /** @internal Ends the pending, if nothing has been set. */
     settle() {
         if (this.value === PENDING) this.write(this.init);

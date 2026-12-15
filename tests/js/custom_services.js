@@ -211,4 +211,30 @@ test('peek and a read outside a computation run the feed for a linger', async ()
     assert_eq(counts.stops, 1, 'and it stops after the linger');
 });
 
+test('a feed updating its own signal does not keep itself running', async () => {
+    /** @type {{ bump: () => void }} */
+    const bumper = { bump: () => {} };
+    let stops = 0;
+    const made = service('self_update_service', ({ feed }) => {
+        const f = feed(
+            'ticks',
+            ({ ready }) => {
+                bumper.bump = () => made_count.update((n) => n + 1);
+                on_cleanup(() => stops++);
+                ready();
+            },
+            { linger: '60ms' },
+        );
+        const made_count = f.state(0);
+        return { count: made_count };
+    });
+    effect(() => made.count.get())();
+    await settle();
+    for (let i = 0; i < 6; i++) {
+        bumper.bump();
+        await wait(20);
+    }
+    assert_eq(stops, 1, 'stopped after its linger despite the updates');
+});
+
 await run();

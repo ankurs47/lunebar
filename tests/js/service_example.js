@@ -33,7 +33,7 @@ const station = service('station', ({ available, feed }) => {
 });
 
 test('a polled feed fills its signal while it is read', async () => {
-    assert_eq(station.temp.pending.get(), true, 'nothing runs until read');
+    assert_eq(station.temp.pending.get(), true, 'pending before it is read');
     effect(() => station.temp.get());
     await until(() => station.temp.peek() === 21);
 });
