@@ -93,4 +93,4 @@ bars: { main: {
 ```
 
 Rows above that aren't implemented yet stay listed because they're the plan: `keyboard_layout`,
-`mode`, `bluetooth`, `media`, `system`, `quick_settings` and `errors` (the site marks them TODO).
+`mode`, `bluetooth`, `system`, `quick_settings` and `errors` (the site marks them TODO).

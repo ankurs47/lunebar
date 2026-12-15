@@ -92,6 +92,15 @@
       </div>
       <div class="tree-section">
         <div class="tree-row">
+          <a class="tree-link sub" href="#media">Media</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Media"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#media-widget">Media</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
           <a class="tree-link sub" href="#brightness">Displays</a>
           <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Displays"></button>
         </div>
@@ -316,6 +325,21 @@ quit).</p>
 <p><strong>Shows</strong> an open or closed eye; click toggles keeping the machine awake (idle
 inhibit). Hidden on compositors that can't do it. Takes no options besides the common props.</p>
 
+<h2 id="media">Media</h2>
+<h3 id="media-widget">Media</h3>
+<p><strong>Shows</strong> an icon and "Artist - Title" for the current player, a play icon while it
+plays; hidden while no player runs. Middle click plays or pauses. Click opens a dropdown with the
+cover, title, artist and album, a seek bar with the times (the position is read only while it's
+open), previous, play or pause and next, shuffle and repeat toggles (shown where the player has
+them), and, with several players, a list whose rows play or pause each: the one that starts
+playing becomes the current player. Also <code>bar.dropdowns.media()</code>.</p>
+<table>
+<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>max_chars</code></td><td><code>40</code></td><td>Characters of the text before it's cut</td></tr>
+</table>
+<div class="todo">TODO: covers served over <code>https</code> (Spotify's) show a music icon; only
+<code>file://</code> covers are drawn, as <code>w.image</code> doesn't fetch yet.</div>
+
 <h2 id="brightness">Displays</h2>
 <h3 id="brightness-widget">Brightness</h3>
 <p><strong>Shows</strong> the display brightness as an icon and percent. Click opens a dropdown with
@@ -343,7 +367,7 @@ urgency colors the card (red for critical, quiet for low). "Clear all" and a DND
 header.</p>
 
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: keyboard layout, binding mode, Bluetooth, media, system stats, quick
+<div class="todo">TODO: keyboard layout, binding mode, Bluetooth, system stats, quick
 settings and the errors widget are designed but not implemented yet.</div>
 </main>
 <footer class="footer">

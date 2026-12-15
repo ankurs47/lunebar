@@ -68,12 +68,14 @@ An async call holds its feed while it runs. A method whose capability is missing
   the linger period (at least 5 s); writes and methods on a stopped service wait for the
   connection (5 s).
 - **Always on:** the compositor, the tray host (from first access), `svc.power.stay_awake`, media's
-  `players` feed.
+  `players` feed (held from the first access: the current player depends on what started playing
+  since, which only a connection that stays up sees).
 - **Holds:** `svc.bluetooth.hold('discovery')`, `svc.brightness.hold('live')`, released with
   their owner. A hold is a feed with no fields, named in the table's `holds`; an unknown intent
   throws.
 - **Events** (`svc.<name>.on(event, fn)`) are for what happened without leaving state; the only
-  built-in one is media's `seeked`. Handlers count as subscribers.
+  built-in one is media's `seeked`. Handlers count as subscribers. Not built yet: `position`
+  covers displays, so `seeked` is only for code that reacts to jumps.
 - `available` comes from watching the bus name, outside any feed (except audio: `devices`, and
   battery: `battery`).
 - `lunebar msg services [--verbose]` shows feeds, subscribers and holds.
@@ -88,8 +90,8 @@ An async call holds its feed while it runs. A method whose capability is missing
 | `bluetooth` | `devices` | all | BlueZ object manager |
 | `battery` | `battery` | all | UPower proxies |
 | `power` | `power` | `profile`, `profiles`, `degraded`, `can` | power-profiles-daemon; logind `Can*` |
-| `media` | `players` (always on) | players and fields | MPRIS names and properties |
-| | `position` | `position` | Each second while playing, plus `Seeked` |
+| `media` | `players` (held for good) | `available`, `players`, `player` | MPRIS names and properties |
+| | `position` | `position` | The backend reads it on start, `Seeked` and status, track or rate changes; the service counts on from it, ticking on each whole second of the track while playing |
 | `system` | `totals` | `cpu`, `memory`, `swap`, `load`, `temperature`, `uptime` | `/proc` every `interval` |
 | | `details` | `cores`, `sensors`, `fans`, `disks` | With totals; disks every 30 s |
 | `brightness` | `levels` | all | Backlight sysfs each second; DDC/CI every 30 s |
@@ -109,7 +111,7 @@ logind actions still work). `bar.caps` is different: fixed at startup, about the
 ```js
 services: {
     audio:      { max_volume: 150 },          // default 100
-    media:      { ignore: [/^playerctld/] },
+    media:      { ignore: [/^playerctld/] },   // planned: `playerctld` is always skipped for now
     brightness: { ddc: true, min: 1 },
     system:     { interval: 2, temperature: { chip: 'k10temp', label: 'Tctl' } },
 },
