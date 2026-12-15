@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,15 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>Widgets</h1>
-<p class="lead">Built-in and custom widgets are made from the same pieces. Everything is
-<code>w.x(content, options)</code> — one form, no alternatives — and every widget takes the
-<a href="#common-props">common props</a>. Looks live in CSS (<a href="theming.html">Theming</a>),
-never in widget options.</p>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -51,6 +42,15 @@ never in widget options.</p>
   <li><a href="#notes">Notes</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>Widgets</h1>
+<p class="lead">Built-in and custom widgets are made from the same pieces. Everything is
+<code>w.x(content, options)</code> — one form, no alternatives — and every widget takes the
+<a href="#common-props">common props</a>. Looks live in CSS (<a href="theming.html">Theming</a>),
+never in widget options.</p>
+
 
 <h2 id="quick-start">A quick example</h2>
 <pre><code>w.row([
@@ -297,5 +297,7 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

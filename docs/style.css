@@ -14,6 +14,7 @@
   --todo-bg: #fffbeb;
   --todo-border: #fde68a;
   --todo-fg: #92400e;
+  --sidebar-bg: #fbfbfc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,12 +34,13 @@
     --todo-bg: #2a2113;
     --todo-border: #5c4a1a;
     --todo-fg: #fbbf24;
+    --sidebar-bg: #17181d;
   }
 }
 
 * { box-sizing: border-box; }
 
-html { scroll-padding-top: 5rem; }
+html { scroll-padding-top: 1.5rem; }
 
 body {
   margin: 0;
@@ -50,60 +52,84 @@ body {
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  padding: 0 1rem;
+.page {
+  display: flex;
+  align-items: flex-start;
+  max-width: 88rem;
+  margin: 0 auto;
 }
 
-.site-header-inner {
-  max-width: 64rem;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  min-height: 3.25rem;
-  flex-wrap: wrap;
+/* The sticky sidebar: the site's pages, then this page's sections. */
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  width: 16rem;
+  flex-shrink: 0;
+  padding: 1.25rem 0.9rem 2rem;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar-bg);
 }
 
 .site-title {
+  display: block;
   font-weight: 700;
   font-size: 1.05rem;
   color: var(--fg);
-  white-space: nowrap;
+  padding: 0 0.5rem;
+  margin-bottom: 0.9rem;
 }
 
 .site-title .tick { color: var(--accent); }
 
 .site-nav {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+  flex-direction: column;
   font-size: 0.9rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .site-nav a {
   color: var(--muted);
-  padding: 0.25rem 0.5rem;
+  padding: 0.22rem 0.5rem;
   border-radius: 6px;
 }
 
 .site-nav a:hover { color: var(--fg); background: var(--code-bg); text-decoration: none; }
 .site-nav a.active { color: var(--accent); font-weight: 600; }
 
-.nav-sep {
+.site-nav .nav-sep { display: none; }
+
+.toc {
+  padding: 0 0.5rem;
+  font-size: 0.88rem;
+}
+
+.toc h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--faint);
-  user-select: none;
-  align-self: center;
+}
+
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.1rem 0; }
+.toc a { color: var(--muted); display: block; padding: 0.14rem 0; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+
+.content {
+  flex: 1;
+  min-width: 0;
 }
 
 main {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 2rem 1rem 4rem;
+  max-width: 56rem;
+  padding: 2rem 2.5rem 3rem;
 }
 
 h1 {
@@ -117,7 +143,7 @@ h1 {
 h2 {
   font-size: 1.2rem;
   margin: 2.5rem 0 0.75rem;
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 1.5rem;
 }
 
 h3 {
@@ -187,38 +213,13 @@ th { background: var(--table-head); font-weight: 600; }
 
 .todo code { background: transparent; border: 1px solid var(--todo-border); color: inherit; }
 
-.toc {
-  background: var(--code-bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.9rem 1.1rem;
-  margin: 1rem 0 2rem;
-  font-size: 0.92rem;
-}
-
-.toc h2 {
-  margin: 0 0 0.5rem;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--faint);
-}
-
-.toc ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 2rem; }
-.toc li { margin: 0.15rem 0; break-inside: avoid; }
-
-@media (max-width: 40rem) {
-  .toc ul { columns: 1; }
-}
-
 .tagline { font-size: 1.15rem; color: var(--muted); margin: 1rem 0 0; }
 
 .lead { color: var(--muted); }
 
 .footer {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  max-width: 56rem;
+  padding: 1.5rem 2.5rem 3rem;
   border-top: 1px solid var(--border);
   color: var(--faint);
   font-size: 0.85rem;
@@ -229,7 +230,26 @@ dt { font-weight: 600; margin-top: 0.6rem; }
 dd { margin: 0.1rem 0 0; color: var(--muted); }
 dd code { color: var(--fg); }
 
-@media (max-width: 40rem) {
-  .site-header-inner { gap: 0.5rem; padding: 0.5rem 0; }
-  main { padding-top: 1.25rem; }
+@media (max-width: 52rem) {
+  .page { display: block; }
+  .sidebar {
+    position: static;
+    height: auto;
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1rem;
+  }
+  .site-nav { flex-direction: row; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.5rem; padding-bottom: 0.5rem; }
+.site-nav .nav-sep {
+  display: block;
+  height: 1px;
+  margin: 0.45rem 0.5rem;
+  background: var(--border);
+  color: transparent;
+  overflow: hidden;
+}
+  .toc { display: none; }
+  main { padding: 1.25rem 1rem 2rem; }
+  .footer { padding: 1.5rem 1rem 2.5rem; }
 }

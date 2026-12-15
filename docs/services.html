@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,15 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>Services</h1>
-<p class="lead">The data behind the widgets. Services talk to the system — NetworkManager,
-UPower, libpulse, the compositor, the notification daemon — and hand config code live values as
-<code>svc.&lt;name&gt;</code>. Each value is a <a href="api.html#signals">signal</a>: read
-<code>svc.network.state</code> anywhere and your widget updates when it changes.</p>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -56,6 +47,15 @@ UPower, libpulse, the compositor, the notification daemon — and hand config co
   <li><a href="#custom">Custom services</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>Services</h1>
+<p class="lead">The data behind the widgets. Services talk to the system — NetworkManager,
+UPower, libpulse, the compositor, the notification daemon — and hand config code live values as
+<code>svc.&lt;name&gt;</code>. Each value is a <a href="api.html#signals">signal</a>: read
+<code>svc.network.state</code> anywhere and your widget updates when it changes.</p>
+
 
 <h2 id="how">How to use them</h2>
 <p>Three kinds of things live on a service, and they look alike across all of them:</p>
@@ -304,5 +304,7 @@ WebSocket API); the shape is:</p>
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

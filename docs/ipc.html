@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,13 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>CLI &amp; IPC</h1>
-<p class="lead">One executable is both the bar and its client. One bar runs per Wayland display;
-<code>lunebar msg</code> talks to it over a Unix socket.</p>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -47,6 +40,13 @@
   <li><a href="#planned">Planned</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>CLI &amp; IPC</h1>
+<p class="lead">One executable is both the bar and its client. One bar runs per Wayland display;
+<code>lunebar msg</code> talks to it over a Unix socket.</p>
+
 
 <h2 id="commands">Commands</h2>
 <table>
@@ -124,5 +124,7 @@ commands (<code>errors</code>, <code>stats</code>, <code>log</code>, <code>heap<
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

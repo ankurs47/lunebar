@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,24 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>Built-in widgets</h1>
-<p class="lead">The standard widgets, written in JavaScript against the same API you configure
-with, and embedded in the binary. Each works with no options at all; each takes one options object,
-which also accepts the <a href="widgets.html#common-props">common props</a>.</p>
-<p>Two general rules:</p>
-<ul>
-  <li><strong>Missing pieces hide the widget, they don't break it.</strong> If a widget's service
-  isn't running (no NetworkManager, no Bluetooth adapter) or your compositor can't do what it needs,
-  the widget builds nothing. Set one up and it appears on the next reload.</li>
-  <li><strong><code>source</code></strong> on any built-in swaps in your own object with the same
-  data shape, so you can feed it your own data instead of the built-in service. <code>name</code>
-  (default: the widget type) distinguishes two of the same widget — for <code>collapse</code>, IPC
-  and CSS.</li>
-</ul>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -69,6 +51,24 @@ which also accepts the <a href="widgets.html#common-props">common props</a>.</p>
   <li><a href="#planned">Planned</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>Built-in widgets</h1>
+<p class="lead">The standard widgets, written in JavaScript against the same API you configure
+with, and embedded in the binary. Each works with no options at all; each takes one options object,
+which also accepts the <a href="widgets.html#common-props">common props</a>.</p>
+<p>Two general rules:</p>
+<ul>
+  <li><strong>Missing pieces hide the widget, they don't break it.</strong> If a widget's service
+  isn't running (no NetworkManager, no Bluetooth adapter) or your compositor can't do what it needs,
+  the widget builds nothing. Set one up and it appears on the next reload.</li>
+  <li><strong><code>source</code></strong> on any built-in swaps in your own object with the same
+  data shape, so you can feed it your own data instead of the built-in service. <code>name</code>
+  (default: the widget type) distinguishes two of the same widget — for <code>collapse</code>, IPC
+  and CSS.</li>
+</ul>
+
 
 <p>The default bar puts them together like this:</p>
 <pre><code>bars: { main: {
@@ -265,5 +265,7 @@ settings and the errors widget are designed but not implemented yet.</div>
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

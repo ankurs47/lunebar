@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,14 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>Diagnostics</h1>
-<p class="lead">One log stream to stderr (or journald when stderr is the journal), with levels you
-can set per source; <code>console</code> from config code; and a desktop notification when an edit
-fails to load.</p>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -46,6 +38,14 @@ fails to load.</p>
   <li><a href="#planned">Planned</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>Diagnostics</h1>
+<p class="lead">One log stream to stderr (or journald when stderr is the journal), with levels you
+can set per source; <code>console</code> from config code; and a desktop notification when an edit
+fails to load.</p>
+
 
 <h2 id="levels">Levels</h2>
 <p>Levels are <code>debug</code>, <code>info</code>, <code>warn</code> and <code>error</code>, with
@@ -90,5 +90,7 @@ implemented yet.</div>
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

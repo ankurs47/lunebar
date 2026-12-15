@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,13 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>Dropdowns</h1>
-<p class="lead">A dropdown is a panel anchored to a bar widget, drawn as GTK popovers on every
-compositor. One is open at a time across all your screens.</p>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -48,6 +41,13 @@ compositor. One is open at a time across all your screens.</p>
   <li><a href="#outside">Opening from outside</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>Dropdowns</h1>
+<p class="lead">A dropdown is a panel anchored to a bar widget, drawn as GTK popovers on every
+compositor. One is open at a time across all your screens.</p>
+
 
 <h2 id="declare">Declaring one</h2>
 <p>The <code>dropdown</code> prop takes a function that builds the content, or a
@@ -149,5 +149,7 @@ Two widgets with one name on a bar are a config error.</p>
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

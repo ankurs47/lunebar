@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="site-header-inner">
-    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-    <nav class="site-nav">
+<div class="page">
+<aside class="sidebar">
+<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+<nav class="site-nav">
       <a href="index.html">Home</a>
       <span class="nav-sep">·</span>
       <a href="installation.html">Installation</a>
@@ -29,13 +29,6 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
-  </div>
-</header>
-<main>
-<h1>Icons</h1>
-<p class="lead">Lunebar embeds its own symbolic SVG icons, so every built-in draws without an icon
-theme or a font installed. Config code names them through <code>bar.icon</code>.</p>
-
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
@@ -45,6 +38,13 @@ theme or a font installed. Config code names them through <code>bar.icon</code>.
   <li><a href="#resolving">How an icon is found</a></li>
 </ul>
 </nav>
+</aside>
+<div class="content">
+<main>
+<h1>Icons</h1>
+<p class="lead">Lunebar embeds its own symbolic SVG icons, so every built-in draws without an icon
+theme or a font installed. Config code names them through <code>bar.icon</code>.</p>
+
 
 <h2 id="embedded">The embedded set</h2>
 <p>The icons are Pictogrammers MDI (Apache-2.0), a few Octicons (MIT) and a few drawn for Lunebar —
@@ -106,5 +106,7 @@ Pango's fallback. No Nerd Font is logged once.</p>
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
   <a href="development.html">Development</a>
 </footer>
+</div>
+</div>
 </body>
 </html>

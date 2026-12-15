@@ -8,8 +8,13 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - `docs/design/` is the source of truth; `docs/design/README.md` indexes it. Each doc opens with a
   Decisions list; for more, list headings with `rg -n '^#' docs/design/<file>.md` and read only
   that section.
+- `docs/` is the public docs site (plain HTML + `style.css`, GitHub Pages; a heading's
+  `id` is the anchor). It documents only what is implemented — check the code, never the design
+  doc; anything planned is a TODO line, not a section. Keep the pages' structure: lead paragraph,
+  "On this page" TOC, sections with a fixed heading level.
 - When a decision changes, update the design doc (and this file, if a rule changes) in the same
   PR. Follow-ups live in GitHub issues.
+- Docs are written in American English.
 
 ## Rules that cut across the code
 
