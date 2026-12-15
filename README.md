@@ -63,8 +63,8 @@ export default {
 };
 ```
 
-The [design docs](docs/design/) are the reference for the API, the built-in widgets and the CSS
-contract.
+The [docs](https://ankurs47.github.io/lunebar/) cover installation, configuration, the API, the
+built-in widgets, services and theming (source in `docs/`).
 
 ## Out of scope
 
