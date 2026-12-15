@@ -17,6 +17,7 @@ export { apps } from './apps.js';
 export { arming } from './arming.js';
 export { caps } from './caps.js';
 export { check } from './check.js';
+export { all, race } from './concurrent.js';
 export { dbus } from './dbus.js';
 export { dropdown } from './dropdowns.js';
 export { effect } from './effect.js';

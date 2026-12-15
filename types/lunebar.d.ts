@@ -749,6 +749,26 @@ declare const check: Readonly<{
     optional: typeof optional;
 }>;
 
+/**
+ * `await bar.all([a, b])`: resolves with every result, in order, once all have; the first
+ * rejection rejects it and cancels the rest. Rejects with an AbortError if the caller's owner is
+ * disposed first.
+ *
+ * @template T
+ * @param {(Promise<T> | Generator<unknown, T>)[]} list Promises or generators, which run as tasks
+ * @returns {Promise<T[]>}
+ */
+declare function all<T>(list: (Promise<T> | Generator<unknown, T>)[]): Promise<T[]>;
+/**
+ * `await bar.race([a, b])`: settles like the first of them to settle, and cancels the others.
+ * Rejects with an AbortError if the caller's owner is disposed first.
+ *
+ * @template T
+ * @param {(Promise<T> | Generator<unknown, T>)[]} list Promises or generators, which run as tasks
+ * @returns {Promise<T>}
+ */
+declare function race<T>(list: (Promise<T> | Generator<unknown, T>)[]): Promise<T>;
+
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 declare class Prop extends Derive {
     /**
@@ -3665,5 +3685,5 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 }): AsyncDerive<T>;
 declare function derive<T>(fn: () => T): Derive<T>;
 
-export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
+export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
 export type { BarConfig, Check, Config, ConfigOverride };

@@ -54,6 +54,7 @@ js_tests!(
     checks,
     sources,
     abortable,
+    concurrent,
     arming,
     blueprints,
     pick,
