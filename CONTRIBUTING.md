@@ -5,8 +5,9 @@ starting on anything sizeable.
 
 ## Workflow
 
-1. Set up once as described in the [README](README.md#development), including `pre-commit install`.
-2. Pick or open an issue and work on a branch (the pre-push hook blocks pushes to `main`).
+1. Install the build dependencies (README, [Building](README.md#building)), then `pre-commit
+   install` once per clone.
+2. Pick or open an issue and work on a branch; `main` only changes through pull requests.
 3. If a change alters a design decision, update the relevant file in `docs/design/` in the same PR.
 4. Push the branch and open a pull request with `gh pr create`. Fill in the template and include
    `Closes #N` for the issue it finishes.

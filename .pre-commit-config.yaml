@@ -1,8 +1,9 @@
 # Install once per clone:
-#   pre-commit install    (installs both the pre-commit and pre-push hooks)
+#   pre-commit install
 # pre-commit downloads and pins every tool below except rustfmt, which comes with the toolchain in
 # rust-toolchain.toml. Rust lint is clippy (`cargo clippy --all-targets -- -D warnings`, CI's build).
-default_install_hook_types: [pre-commit, pre-push]
+# Pushes to main are blocked server-side by a branch ruleset; there is no pre-push hook.
+default_install_hook_types: [pre-commit]
 default_stages: [pre-commit]
 
 repos:
@@ -84,11 +85,4 @@ repos:
         additional_dependencies: ["typescript@7.0.2"]
         entry: tsc -p tools/types/jsconfig.json
         files: ^(js/|types/|tests/types/|tools/types/|data/init/|examples/)
-        pass_filenames: false
-      - id: no-push-to-main
-        name: refuse pushes to main (open a PR instead)
-        language: script
-        entry: tools/hooks/no-push-to-main.sh
-        stages: [pre-push]
-        always_run: true
         pass_filenames: false

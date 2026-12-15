@@ -64,7 +64,7 @@ Config code sees them as `bar.caps`.
   workspaces, and Sway keeps backslashes in a quoted name, so a name is quoted with the quote it
   doesn't contain (one with both can't be focused). `move_to` doesn't follow the window. Checked on
   1.12.
-- `popup_keys` and `entry_keys` are measured (on each compositor, spike #5), not probed. Without
+- `popup_keys` and `entry_keys` are measured per compositor, not probed. Without
   `entry_keys` the bar never leaves keyboard mode `none`.
 - CI runs the Sway backend on headless Sway (workspaces and modes followed live), and the generic
   backend there through `LUNEBAR_BACKEND=generic`: `workspaces`, `windows`, `fullscreen`,

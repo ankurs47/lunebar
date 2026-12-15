@@ -81,7 +81,7 @@ export default {
 | `margin` | `0` | Number or `{ top, right, bottom, left }`; an exclusive bar reserves its vertical margins |
 | `namespace` | `'lunebar'` | Layer-shell namespace for compositor rules |
 | `class` | none | Extra window classes: string, list, or a signal of either |
-| `hide_on_fullscreen` | `false` | Needs `caps.fullscreen` (#52) |
+| `hide_on_fullscreen` | `false` | Needs `caps.fullscreen` |
 | `blur` | `false` | Blur behind the bar and `.blur` on it; needs `caps.blur` |
 | `errors` | `true` | Add `w.errors` at the end of `right` unless placed |
 | `left`, `center`, `right` | `[]` | Section children |
@@ -117,13 +117,13 @@ again when there's room.
 
 Every built-in works with no options and takes one options object, which also accepts the common
 props. `name` tells two instances apart for `collapse`, IPC and CSS; `source` swaps in another
-service. `bar.default_config` (planned, #28) is the fallback config and a starting point:
+service. `bar.default_config` (planned) is the fallback config and a starting point:
 `bar.merge(bar.default_config, { bars: { main: { position: 'bottom' } } })`.
 
 ## Splitting files and per-host overrides
 
 Relative imports work; every loaded file is watched. CSS splits with `@import`. `merge` is
-planned, not exported yet (#201).
+planned, not exported yet.
 
 ```js
 // init.js
@@ -157,7 +157,7 @@ the default; on an edit the running bar stays.
 
 ## Editor support
 
-- `types/lunebar.d.ts` is generated so it can't drift (#95): `tsc` emits the JS layer's
+- `types/lunebar.d.ts` is generated so it can't drift: `tsc` emits the JS layer's
   declarations from its JSDoc and `rollup-plugin-dts` bundles them into one file, holding only
   `index.js`'s exports and the types they reach (`tools/types/generate.sh`). Members tagged
   `@internal` are stripped. Checked in; a pre-commit hook regenerates it, so CI fails when stale;

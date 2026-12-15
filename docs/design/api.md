@@ -14,22 +14,22 @@ system. This page writes `bar.x` for the export `x`.
 - **Options are checked** at every call that takes them, as `w.*` and the config are, including
   `bar.format.*`, `bar.dropdowns.*` and service methods (`network.join`): an unknown key or a
   value of the wrong type throws at the caller's line (`bar.socket: 'on_mesage' is not an option
-  (did you mean 'on_message'?)`). An option left `undefined` counts as not given (#195, #212).
+  (did you mean 'on_message'?)`). An option left `undefined` counts as not given.
 - **Bad arguments throw at the call; failures of the work reject.** Functions, signals, commands,
   durations and URLs are checked when the call is made, and the message starts with the call's
   name (`bar.exec: expected a command like ['foot'], got the string "ls"`), so it points at the
-  user's line instead of surfacing later inside Lunebar (#195).
+  user's line instead of surfacing later inside Lunebar.
 - **Errors are classes, exported:** `bar.HttpError`, `bar.ExecError`, `bar.PickError` and
-  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof` (#195); a failed
+  `bar.AbortError` (a call cancelled with its owner), matched with `instanceof`; a failed
   host call rejects with a real instance of its class. Each, and every host failure, carries
   `e.reason`: a short text to show beside the logged `message` (`'Secrets were required'` for
-  `network: join: secrets were required`; stderr's last line for an `ExecError`) (#210).
+  `network: join: secrets were required`; stderr's last line for an `ExecError`).
 - **Signals are typed by their value:** `Signal<T>`, `State<T>`, `Derive<T>` and `Source<T>` in
   JSDoc, so `bar.state(1)` is a `State<number>` and `.map(fn)` passes `fn` a number. A state that
   starts `null` and later holds something else names its type (`/** @type {State<X | null>} */`).
-  #95's generated types build on these, and type `bar.fields(s)` from `s`'s value type (#195).
+  The generated `lunebar.d.ts` types build on these, and type `bar.fields(s)` from `s`'s value type.
 - **Streams share names:** `bar.socket`, `bar.process` and `bar.ws` deliver with `on_message`, and
-  every handle they return (and `ws.subscribe`'s) stops with `close()` (#195).
+  every handle they return (and `ws.subscribe`'s) stops with `close()`.
 - **Plain values in and out:** strings, numbers, plain objects, arrays, Promises, signals. Never
   handles or wire types.
 - **Cleanup is automatic** through owners; nothing a user starts needs a matching stop.
@@ -39,16 +39,16 @@ system. This page writes `bar.x` for the export `x`.
 - **Fine-grained signals** (alien-signals underneath): nothing is rebuilt or diffed.
 - **"No value" has one representation per meaning:** not known yet is *pending*, a state of the
   signal; doesn't apply, or unset (a secret, a missing file), is `null`. `NaN` is never a value
-  (#209).
-- **Code that waits more than once is a generator** (#90).
+  .)
+- **Code that waits more than once is a generator**.
 - Durations are seconds: a number or a string with a unit (`'500ms'`, `'5s'`, `'2m'`, `'1h'`).
 - **A command is a plain array** wherever work is expected: `on_*` handlers spawn it, `bar.poll`
-  and `bar.follow` run it, an action's `run` spawns it (#175). A handler's command may hold
-  signals and functions, read when it runs: `on_click: ['xdg-open', q.url]` (#213).
+  and `bar.follow` run it, an action's `run` spawns it. A handler's command may hold
+  signals and functions, read when it runs: `on_click: ['xdg-open', q.url]`.
 - **Anything reactive takes a value, a signal or a function** (made into a derive): props,
-  children, and helpers' arguments (`bar.levels(() => …)`, `bar.history`, `bar.fields`) (#213).
+  children, and helpers' arguments (`bar.levels(() => …)`, `bar.history`, `bar.fields`).
 - **Common shapes get a call:** behaviour widgets ([widgets.md](widgets.md#behaviour-widgets)),
-  `s.choose`/`s.toggle`, `bar.fields`, `bar.levels`, `bar.format`, named parsers (#175).
+  `s.choose`/`s.toggle`, `bar.fields`, `bar.levels`, `bar.format`, named parsers.
 
 ## Overview
 
@@ -192,7 +192,7 @@ What waits, and what it shows meanwhile:
   never calls `fn` without a value.
 - **A prop binding** applies the prop's empty value: `''` for text, no icon or tooltip, no
   class from `class: { name: signal }`; a prop with no empty value (a number, a boolean) keeps what
-  it shows (planned: it takes its default instead, #195). **A signal child** hides, as it does for `null`, `false` and `''`.
+  it shows (planned: it takes its default instead). **A signal child** hides, as it does for `null`, `false` and `''`.
 - **`w.show` and `w.match`** show neither branch nor fallback: the fallback means false, not
   unknown. **`w.each`** has no rows.
 - **An effect** ends that run quietly; it re-runs when the value arrives.
@@ -333,18 +333,18 @@ owner, so later calls aren't aborted with the run. JavaScript has no async conte
 QuickJS-ng's promise hooks don't fire around `await` continuations, so owners can't be restored.
 Once the config has loaded, config code that makes something while no owner is set (the root,
 outside any callback Lunebar runs) is warned at its line, once: `made outside any owner (after an
-await?), so nothing will stop it: use function* and yield where it waits` (#195).
+await?), so nothing will stop it: use function* and yield where it waits`.
 
 ### Saved state
 
-Planned (#28). `bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
+Planned. `bar.persist(key, init)` is a writable signal saved in `$XDG_STATE_HOME/lunebar/state.json`. Rust
 holds the values: read once at startup, handed to each new runtime, written 500 ms after the last
 set and on exit, replaced atomically. Values are JSON (anything else throws at `set`). The saved
 value wins over `init`; keys are global. `lunebar msg persist [clear [key]]` lists or resets them.
 
 ### Generated CSS
 
-Planned (#203). `bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
+Planned. `bar.css(() => `:root { --bar-opacity: ${1 - transparency.get()}; }`)` loads CSS built by config
 code, for continuously varying values (not whole stylesheets or animation). Each call is its own
 provider at `USER + 5`, display-wide, re-parsed at most once per flush, removed with its owner. A
 result that doesn't parse keeps the previous CSS and is reported. Don't call it in a per-bar
@@ -368,7 +368,7 @@ a second or more share `timeout_add_seconds` wakeups. HTTP `X-Poll-Interval` str
 **Suspend:** GLib's timers and the monotonic clock stop while the machine sleeps, so a poll counts
 time slept (what the wall clock gained on the monotonic one) as waited. On logind's
 `PrepareForSleep(false)`, every running poll that's waiting reschedules from the clocks: stale
-ones run at once, aligned ones land on the next multiple (#126). `bar.after`, `bar.every` and
+ones run at once, aligned ones land on the next multiple. `bar.after`, `bar.every` and
 `sleep` don't: they're relative delays, and resume where they were.
 A widget hidden with `visible` still reads its polls; `w.show` stops them ([Patterns](#patterns)).
 
@@ -415,7 +415,7 @@ first) and again, with new ids, after each reconnect.
 
 | API | What it does |
 | --- | --- |
-| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status, stderr }`, stdout without its final newline, stderr its last 4 KB in whole lines (all of it is logged too); `pick`'s result is `picked`. `cmd` is an array (no shell). A missing program is status 127 (stderr `'<program>: not found'`). Non-zero rejects with `bar.ExecError` (`e.result`, `e.reason`) unless `check: false`; timeout 10 s; killed with its owner. It waits for stdout and stderr to close, so a program that leaves a child behind holding them (wl-copy) is `bar.spawn`'s. Its stdin is empty (`/dev/null`), so one that reads stdin when it isn't a terminal (slurp) doesn't wait on it; giving it `stdin` and `cwd` waits for #94 |
+| `await bar.exec(cmd, { env, timeout, check, pick })` | Runs to completion: `{ stdout, status, stderr }`, stdout without its final newline, stderr its last 4 KB in whole lines (all of it is logged too); `pick`'s result is `picked`. `cmd` is an array (no shell). A missing program is status 127 (stderr `'<program>: not found'`). Non-zero rejects with `bar.ExecError` (`e.result`, `e.reason`) unless `check: false`; timeout 10 s; killed with its owner. It waits for stdout and stderr to close, so a program that leaves a child behind holding them (wl-copy) is `bar.spawn`'s. Its stdin is empty (`/dev/null`), so one that reads stdin when it isn't a terminal (slurp) doesn't wait on it; `stdin` and `cwd` come later |
 | `await bar.exec.json(cmd, { env, timeout, pick })` | stdout parsed as JSON, or `pick`'s result; non-zero always rejects with `bar.ExecError` |
 | `bar.spawn(cmd)` | Detached; never waited on or stopped |
 | `bar.process(cmd, { env, framing, on_message, on_exit, restart })` | Long-running child, stdout by line; `{ running, write, close }`; `close()` or its owner kills it; `restart: true` restarts with backoff |
@@ -499,7 +499,7 @@ are wrapped per runtime from their field table:
 
 `w.each` passes a live item as it is, and a plain object as a set of field signals.
 
-**Custom services** (planned, #205): `bar.service(name, setup)` follows the same lifecycle as built-ins.
+**Custom services** (planned): `bar.service(name, setup)` follows the same lifecycle as built-ins.
 
 ```js
 export default bar.service('weather', ({ available, feed, family }) => {

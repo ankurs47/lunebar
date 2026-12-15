@@ -7,20 +7,20 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 
 - One form: `w.x(content, options)` ([api.md](api.md#widget-syntax)).
 - **Behaviour widgets** (`w.counter`, `w.meter`, `w.toggle`, `w.cycle`, `w.menu`, `w.actions`)
-  package the shapes most widgets share (#175).
+  package the shapes most widgets share.
 - Every prop except `name`, `id`, `dropdown`, `status` and `on_*` may be a signal or function.
 - **`status:` shows async state the same way everywhere:** a class, a tooltip line and, on a
-  dropdown's content, a line above it (#211).
+  dropdown's content, a line above it.
 - State is expressed as classes; looks are CSS.
 - Inputs are controlled: sliders and switches show their signal, not their own state, and set it
-  when it's writable (#213).
-- A signal child whose value is `null`, `false` or `''` hides, as a static `null` is skipped (#213).
+  when it's writable.
+- A signal child whose value is `null`, `false` or `''` hides, as a static `null` is skipped.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
 - **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
-  a user's dropdown matches the built-ins (#214).
+  a user's dropdown matches the built-ins.
 - **`w.define` makes a widget with options**, checked as a primitive's and taking the common props;
-  the parts are written with it, and users share widgets with it (#214). Its `setup` makes what
-  every mount of one call shares, such as a poll, so two bars don't fetch twice (#237).
+  the parts are written with it, and users share widgets with it. Its `setup` makes what
+  every mount of one call shares, such as a poll, so two bars don't fetch twice.
 - Animation is CSS plus `w.revealer`/`w.stack` transitions; no JS property animation.
 
 ## Common props
@@ -158,7 +158,7 @@ temp('k10temp', { warn: 90, class: 'cpu' })
   check is `(value) => null | 'what was expected'`; `bar.check` has `any`, `number`, `boolean`,
   `string`, `callback`, `command`, `icon`, `signal`, `one_of(...)`, `list_of(check)`,
   `record_of(check)` and `optional(check)`, and a user's own is a plain function.
-- **Checks type the widget** for editors and `tsc` (#95): `w.<type>`'s arguments are typed from
+- **Checks type the widget** for editors and `tsc`: `w.<type>`'s arguments are typed from
   its content and option checks, a reactive one also taking a signal or a function, so a primitive,
   a built-in and a config's own widget are typed alike. `bar.check`'s checks carry their types; a
   user's own is `unknown` unless typed: `/** @type {import('lunebar').Check<number>} */`.

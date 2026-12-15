@@ -1,28 +1,24 @@
 # Built-in widgets
 
-The standard widgets (R6), written in JS against the public API and embedded in the binary. The
-parity reference is the author's Quickshell bar. Services are in [services.md](services.md),
-primitives in [widgets.md](widgets.md).
+The standard widgets (R6), written in JS against the public API and embedded in the binary.
+Services are in [services.md](services.md), primitives in [widgets.md](widgets.md).
 
 ## Decisions
 
 - Twenty-three built-ins (below). A screenshot menu, Niri column dots and the overview button are
-  examples; GitHub, Home Assistant and the like are dogfood custom widgets (#53). Weather started
-  as one (#233) and became a built-in: it needs no account or key, and every desktop wants it.
-  The power menu became one too (#239): logind's actions are `svc.power`'s anyway. Both are in
-  the default bar: nothing else there locks or logs out, and the forecast needs no setup, though
-  it asks Open-Meteo, and Nominatim for a GeoClue fix's name, with the location.
+  examples; GitHub, Home Assistant and the like are dogfood custom widgets. Weather is a built-in:
+  it needs no account or key, and every desktop wants it. The power menu too: logind's actions are
+  `svc.power`'s anyway. Both are in the default bar: nothing else there locks or logs out, and the
+  forecast needs no setup, though it asks Open-Meteo, and Nominatim for a GeoClue fix's name, with
+  the location.
 - **Examples** are folders in `examples/` that a user copies into the config folder: a module
   importing only `'lunebar'`, type-checked and tested in `tests/js/` like the built-ins. **They
-  ship no CSS** (#274): like the built-ins, their look is roles, tones, emphasis, variants, sizes
-  and surfaces, so a theme needs no selector aimed at an example. They show what the API makes
-  easy, so they stay short and use it wherever it can: the screenshot menu (`examples/screenshot/`,
-  for Sway) is one `w.define` whose shot is a `bar.action` running grim and slurp through
-  `bar.exec`, with `pick` finding the focused window, its tiles toned by their mode. The stock
-  watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's spark API through `bar.http`,
-  a quote at a time on the bar (tinted by its change) and a row per stock in its dropdown: the
-  day's `w.graph` against the previous close, the change pill, the day's range and the
-  after-hours price, and a click opening the stock's Yahoo Finance page.
+  ship no CSS:** like the built-ins, their look is roles, tones, emphasis, variants, sizes and
+  surfaces, so a theme needs no selector aimed at an example. They show what the API makes easy,
+  so they stay short: the screenshot menu (`examples/screenshot/`, for Sway) is one `w.define`
+  whose shot is a `bar.action` running grim and slurp through `bar.exec`, with `pick` finding the
+  focused window; the stock watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's
+  spark API with a row per stock and a click through to its page.
 - **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
   imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
@@ -39,7 +35,7 @@ primitives in [widgets.md](widgets.md).
 - **`source`** swaps in any object with the same signals.
 - **Hidden, not broken:** a built-in builds nothing while its service is unavailable or a needed
   capability is missing.
-- **Classes carry state, tones and emphasis the look** (#269): a built-in's look is `tone`
+- **Classes carry state, tones and emphasis the look**: a built-in's look is `tone`
   (thresholds through `bar.tone`), `emphasis` and the one `selected` state, never a colour class;
   its state classes stay as hooks for a user's own CSS.
 - **`format` options are functions**; the clock alone uses strftime.
@@ -48,7 +44,7 @@ primitives in [widgets.md](widgets.md).
   while an open dropdown reads it.
 - **Subscriptions follow being built, not shown.**
 - **Tooltips** say what's shown in full and what other buttons do; `tooltip: null` removes them.
-- **Text entry only where `bar.caps.entry_keys` holds** (#70): the Wi-Fi password. No other key
+- **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - Not v1: key navigation, cava, GPU and process stats.
 
@@ -169,25 +165,21 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 - **Shows:** `'%a %d %b  %H:%M'` by default. **Options:** `format` (GLib strftime),
   `tooltip_format` (`'%A %d %B %Y'`), `timezone`, `calendar` (`{ week_numbers, seconds,
   first_weekday }`, or `false` for none).
-- **`calendar`:** as the reference's: a `w.header` (calendar icon, weekday over the date, the ISO
-  week as a quiet detail at its end); a "Now" section, the time as a `w.display` with its seconds
-  `w.display({ size: 'sm', emphasis: 'muted' })` (none with `seconds: false`) and the day of the
-  year as a `w.detail`; a `w.section` without a title holding the month between arrows, "Today"
-  while another month shows, and the month. Scrolling changes month; no keyboard shortcuts. Also
+- **`calendar`:** a `w.header` (calendar icon, weekday over the date, the ISO week as a quiet
+  detail at its end); a "Now" section with the time (its seconds `size: 'sm', emphasis: 'muted'`)
+  and the day of the year as a `w.detail`; a `w.section` without a title holding the month between
+  arrows, "Today" while another month shows. Scrolling changes month. Also
   `bar.dropdowns.calendar`.
 - **The month is an 8-column `w.grid` of `w.each` cells** (7 with `week_numbers: false`), two-letter
-  weekday headings, the weeks the month needs (up to six; a trailing week of only other months'
-  days is dropped), keyed
-  by position, so changing month rebuilds nothing. The cells are plain controls sized by
-  `min_width`/`min_height`; today is the one `selected` state with `tone: 'accent',
-  variant: 'filled'` and `emphasis: 'strong'`, weekends and the heading read dim, other months'
-  days and the week numbers (`.week`, ISO, of the row's Thursday) faint; `.today`, `.other`,
-  `.weekend` and `.week` stay as hooks. Two clocks on one bar need distinct `name`s, as any two
-  dropdowns do. No `GtkCalendar`: it can't be styled per day nor hold extra content (#48).
+  weekday headings, the weeks the month needs, keyed by position, so changing month rebuilds
+  nothing. Today is the one `selected` state with `tone: 'accent', variant: 'filled'` and
+  `emphasis: 'strong'`; weekends and the heading read dim, other months' days and the week numbers
+  (`.week`, ISO, of the row's Thursday) faint; `.today`, `.other`, `.weekend` and `.week` stay as
+  hooks. Two clocks on one bar need distinct `name`s, as any two dropdowns do. No `GtkCalendar`: it
+  can't be styled per day nor hold extra content.
 - **First weekday:** `first_weekday` (1 Monday ... 7 Sunday), else the locale's. QuickJS has no
-  `Intl` and GLib no call for it, and glibc's `nl_langinfo(_NL_TIME_FIRST_WEEKDAY)` needs `unsafe`
-  and a constant the `libc` crate lacks; so the clock runs `locale week-1stday first_weekday` once
-  when built, Monday until it answers or if it fails.
+  `Intl` and GLib no call for it, so the clock runs `locale week-1stday first_weekday` once
+  when built; Monday until it answers.
 - Ticks on the minute, or the second when the format shows seconds (`%S`, `%T`, `%r`, `%s`, `%c`),
   via `bar.poll(..., { align: true })`. The calendar ticks only while open.
 
@@ -204,20 +196,19 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   default `svc.location`, hidden while it knows none), `units` (`'metric'`, `'imperial'`; default
   the locale's measurement system, `locale measurement`, so travel doesn't flip it), `refresh`
   (`'10m'`), `api` (the endpoints, for a self-hosted Open-Meteo).
-- **Data: Open-Meteo** (#233): no key, free for non-commercial use (CC BY 4.0; the dropdown
+- **Data: Open-Meteo**: no key, free for non-commercial use (CC BY 4.0; the dropdown
   credits it), one request per refresh with current, hourly, 15-minute and daily fields in the
-  place's time zone. wttr.in was rejected (one volunteer host, 3-hourly slots, strings). The
+  place's time zone. wttr.in was rejected: one volunteer host, 3-hourly slots, strings. The
   forecast follows `svc.location` only past 3 km. A GeoClue fix is named through OpenStreetMap's
   Nominatim `reverse` once per move; a time-zone guess, or a failed lookup, by the zone's city.
 - **One forecast per call, shared by every bar:** `w.weather`'s `setup` makes it, and each bar's
-  `render` shows it (#237).
+  `render` shows it.
 - **`weather` dropdown** (also `bar.dropdowns.weather`, with its own forecast while open): a
-  header (the place, "Updated 4 min ago", " · from your time zone" for a time-zone
-  guess, and a "Try again" button only while the last update failed); "Now" (icon, temperature,
-  condition, feels like, and when rain starts or stops in the next six hours from 15-minute
-  amounts); four tiles (humidity, wind with gusts, the day's highest UV index, the next sunrise or
-  sunset); six hourly tiles across midnight with their chance of rain; three days, each with its
-  condition and rain or snow total (`Light showers · 12 mm`), low, high and highest chance.
+  header (the place, "Updated 4 min ago", "Try again" only while the last update failed); "Now"
+  (icon, temperature, condition, feels like, when rain starts or stops in the next six hours);
+  four tiles (humidity, wind with gusts, the day's highest UV index, the next sunrise or sunset);
+  six hourly tiles across midnight with their chance of rain; three days, each with its condition,
+  rain or snow total, low, high and highest chance.
 - **Icons** are embedded MDI weather icons (`bar.icon.weather_*`, `humidity`, `wind`, `uv`,
   `sunrise`, `sunset`, `umbrella` for a chance of rain, `refresh`), conditions picked from one WMO
   code table in the file, so no font is needed; the glyph style ([icons.md](icons.md)) shows their
@@ -242,8 +233,7 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
   then its name; the default device and the port in use are the one `selected` state.
 - **Kind:** from the device's `icon` (`audio-headphones-bluetooth`), else its `form_factor`, else
   the active port's `kind`; `hdmi`, `tv` and displays show `tv`; unknown shows a blank. The bar's
-  icon and the output row's chip stay the level icon: the kind goes only in the device rows
-  (#149, decided against replacing the level).
+  icon and the output row's chip stay the level icon: the kind goes only in the device rows.
 - **Icons:** `bar.icon.volume(level, muted)`; `mic`, `mic_muted`; kinds `headphones`, `headset`,
   `speaker`, `tv`, `mic`.
 
@@ -267,7 +257,7 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
     others (dimmer, lock when secured), by strength. Click joins saved or open networks with a
     spinner and the failure reason under the row. A click on a new WPA2/WPA3 network unfolds a
     password entry under it (folded while it connects, back and emptied on failure) where
-    `entry_keys` holds; elsewhere, and for WEP and enterprise, it says "use the editor" (#70).
+    `entry_keys` holds; elsewhere, and for WEP and enterprise, it says "use the editor".
     Saved ones have a forget button (×) beside the row.
   - The "Network settings" button.
 - **Icons:** `bar.icon.wifi(strength, { lock })`, `ethernet`, `ethernet_lock`, `network_offline`,
@@ -322,10 +312,10 @@ The Sway mode or Hyprland submap (`format`); class `.mode_<name>`; hidden in the
 
 - **Shows:** a power icon; the tooltip names the user and host and says how long it's been up.
 - **Dropdown** (`bar.dropdowns.power_menu`, `.power_actions`): a header with the user's full name
-  (GECOS, else the login), the host and an `up 3d 4h` detail (`/proc/uptime`, each minute while
-  the button is built), then **Session** (Lock, Suspend) and **System** (Log out, Restart, Shut
-  down). Each row: an icon chip, the name and a one-line hint; busy while its action runs, its
-  failure under it. A row that runs closes the dropdown once its action has started.
+  (GECOS, else the login), the host and an `up 3d 4h` detail, then **Session** (Lock, Suspend) and
+  **System** (Log out, Restart, Shut down). Each row: an icon chip, the name and a one-line hint;
+  busy while its action runs, its failure under it. A row that runs closes the dropdown once its
+  action has started.
 - **Confirmation:** Log out, Restart and Shut down run on a second click within 3 s
   (`bar.arming`): the first arms the row (the one `armed` state: the row takes the danger wash,
   the hint reads "Click again to restart", a draining line in the danger tone under it); arming
@@ -418,12 +408,11 @@ w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
 - **`bar.dropdowns.notifications`** (the centre): a header (bell, "Notifications", the count as a
   chip, a DND switch, "Clear all"), then a `w.message` card per notification, newest first: app
   icon, summary, relative time, the body cut to about two lines, a dismiss button. An app with
-  more than one gets its name as a caption over its cards (`.grouped`); a lone one shows it on the
-  card. The urgency is the card's tone (critical red, low muted), and stays a class. Every card
-  has a button per action but `default`; a live notification runs `default` on a click, and once
-  it's closed its buttons stay, greyed out, with a tooltip saying the app no longer listens, so a
-  card's layout doesn't depend on timing. "No notifications" when empty.
-  Reads `history` only while open; reusable in the quick-settings panel (#49).
+  more than one gets its name as a caption over its cards (`.grouped`). The urgency is the card's
+  tone, and stays a class. Every card has a button per action but `default`; a live notification
+  runs `default` on a click, and a closed one's buttons stay, greyed out, so a card's layout
+  doesn't depend on timing. "No notifications" when empty. Reads `history` only while open;
+  reusable in the quick-settings panel.
 - **Tooltip:** "3 notifications" or "Do not disturb", then what each button does.
 - Hidden while no supported daemon runs. In the default bar after the tray.
 

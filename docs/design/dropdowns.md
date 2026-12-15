@@ -6,16 +6,16 @@ A dropdown is a popover anchored to a bar widget.
 
 - **`dropdown` is a prop on any widget, taking a blueprint or a function** that builds the content
   on each open, under an owner disposed on close. A blueprint is built per open like any other;
-  the function is for state per open or `dd` (#175).
+  the function is for state per open or `dd`.
 - **A command handler closes the dropdown it's in** (`on_click: ['systemctl', 'suspend']`).
 - **One dropdown per widget, one open at a time** across all outputs.
 - **Handlers reach their widget's dropdown through `self`,** their last argument:
-  `self.dropdown.open()`; no implicit "current widget" (#213).
-- **An anchor hidden by its own dropdown stays shown until the dropdown closes** (#213).
-- **GtkPopover (xdg_popup with a grab) on every compositor,** Niri included (spike #5). No
+  `self.dropdown.open()`; no implicit "current widget".
+- **An anchor hidden by its own dropdown stays shown until the dropdown closes**.
+- **GtkPopover (xdg_popup with a grab) on every compositor,** Niri included. No
   layer-shell overlays.
 - **Keyboard interactivity `none`, `on-demand` only while an entry shows in the open dropdown**
-  (#70), where `bar.caps.entry_keys` holds; elsewhere the bar never switches.
+  where `bar.caps.entry_keys` holds; elsewhere the bar never switches.
 - **Built-in contents are functions in `bar.dropdowns`**, not string names.
 - **No navigation API:** sub-views are a signal plus `w.stack` or `w.revealer`.
 
@@ -71,7 +71,7 @@ Built-in widgets bring their dropdown; `dropdown: false` removes it, a function 
 - Natural content size; fixed widths are CSS `min-width`.
 - Height capped at the output minus the bar and 16 px, or `max_height`. Every dropdown's content
   is wrapped in a scrolled window that scrolls past the cap.
-- Resizes with its content and stays anchored (checked on Sway and Niri, #35).
+- Resizes with its content and stays anchored.
 
 **Testing:** headless Sway never configures a popup on an xdg_toplevel, so JS tests anchor in a
 layer-shell window (`host.test_window`). Its seat has no pointer; clicks are tested in nested Sway.
@@ -97,17 +97,17 @@ dropdown: dd => {
 With keyboard interactivity `none`, Hyprland still gives the grabbing popover keys (Escape closes,
 Tab and arrows move focus); Niri and Sway don't. `bar.caps.popup_keys` says which.
 
-**Text entries (#70).** A `w.entry` asks for keys as it's mapped in a dropdown: the bar's window
+**Text entries.** A `w.entry` asks for keys as it's mapped in a dropdown: the bar's window
 goes to `on-demand` and the entry takes focus. As the last mapped entry in that dropdown unmaps
 (the dropdown closes, or its page or `w.show` hides it), the bar goes back to `none` and the
 compositor returns focus to the app. Dropdowns without an entry never switch. This is Rust's job
 (`bridge/entries.rs`), not the config's.
 
 - **Hyprland, Niri:** the entry gets keys, and focus returns to the app after Escape or an outside
-  click (spike #5). `entry_keys` is true.
+  click. `entry_keys` is true.
 - **Sway, generic:** `entry_keys` is false and the bar stays at `none`; an entry builds but gets
   no keys. On Sway 1.12 switching after the click gives the entry nothing, and staying at
-  `on-demand` loses keys after an outside click (spike #5). Widgets check `entry_keys` and fall
+  `on-demand` loses keys after an outside click. Widgets check `entry_keys` and fall
   back: the networks list says to use the editor for a new secured network.
 - An entry in the bar itself gets no keys: only dropdowns switch.
 
@@ -119,7 +119,7 @@ open. The default output is the focused one, falling back to the first bar. Two 
 name on a bar are a config error.
 
 A dropdown opened from a keybinding has no fresh input serial; no compositor refuses its grab
-(checked on Sway 1.12, Niri 26.04, Hyprland 0.57.2, #75), so it's the same popover however opened.
+(checked on Sway 1.12, Niri 26.04, Hyprland 0.57.2), so it's the same popover however opened.
 
 The `msg` commands reach JS through built-in handlers registered by boot.js beside `bar.ipc.on`'s;
 a request during a reload goes to the runtime that results.

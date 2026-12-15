@@ -28,7 +28,7 @@ One executable is both the bar and its client.
 | `lunebar msg` | Does |
 | --- | --- |
 | `open\|close\|toggle <name> [--output <o>]` | A dropdown by its widget's `name` |
-| `bar show\|hide\|toggle [<bar>] [--output <o>]` | Bar visibility (#52) |
+| `bar show\|hide\|toggle [<bar>] [--output <o>]` | Bar visibility |
 | `call <name> [<arg>...]` | Runs a `bar.ipc.on` handler and prints its reply; no name lists handlers |
 | `reload` | Reloads the config; prints load errors |
 | `outputs` | Each output's match fields and its bars |

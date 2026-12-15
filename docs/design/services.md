@@ -9,13 +9,13 @@ through the bridge; config code sees them as `svc.<name>`, each field a signal
 - **Built-in services are Rust:** some sources aren't reachable from JS (libpulse, Wayland
   protocols), the field table is a typed contract, services outlive reloads, and parsing stays off
   the interpreter. JS can replace any of them (`source` option).
-- **Work follows demand** (#102): a feed runs while any of its fields is read, lingers 10 s, then
+- **Work follows demand**: a feed runs while any of its fields is read, lingers 10 s, then
   stops. Only intents (Bluetooth discovery, fast DDC/CI) are held explicitly.
 - **State is fields; actions are methods.** Setters are writable fields, not `set_x()` methods.
 - **Data, not presentation:** no icons from thresholds, colours or formatted strings.
 - **Missing is `available: false`** with neutral values, never an error per update.
 - D-Bus proxies never auto-start a daemon and time out after 5 s. GeoClue is the one exception
-  (#234): a system service made to be started on demand, which exits when unused.
+: a system service made to be started on demand, which exits when unused.
 
 ## Conventions
 
@@ -119,7 +119,7 @@ services: {
 
 ## Per service
 
-### `svc.audio` (libpulse, #39)
+### `svc.audio` (libpulse)
 
 Serves pipewire-pulse and PulseAudio. A lost server empties lists, sets `available` false and
 retries every 2 s.
@@ -142,7 +142,7 @@ type in snake_case, `headphones`, `speaker`, `hdmi`, ..., or `null`; libpulse â‰
 Stream: `id`, `app`, `app_id`, `title`, `volume` (**w**), `muted` (**w**), `device`. Methods:
 `move_to(device_id)` **s**.
 
-### `svc.network` (NetworkManager, #41)
+### `svc.network` (NetworkManager)
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -165,15 +165,15 @@ polkit for a system profile).
 Profile: `id` (UUID), `name`, `kind`, `active`; `activate()`, `deactivate()` **a**.
 `svc.network.scan()` **a** (15 s at most).
 
-### `svc.bluetooth` (BlueZ, #42)
+### `svc.bluetooth` (BlueZ)
 
 Fields: `available`, `powered` (**w**), `discovering` (true while held), `devices` (connected,
 then paired, then by name; unnamed left out).
 Device: `id` (address), `name`, `icon`, `paired`, `trusted` (**w**), `connected`, `busy`,
-`battery`. Methods **a**: `connect_device()`, `disconnect_device()`, `pair()` (no PIN until #70),
+`battery`. Methods **a**: `connect_device()`, `disconnect_device()`, `pair()` (no PIN entry yet),
 `forget()`.
 
-### `svc.battery` (UPower, #40)
+### `svc.battery` (UPower)
 
 Fields: `available` (a present laptop battery), `percent`, `state` (`charging`, `discharging`,
 `full`, `not_charging`, `empty`, `unknown`), `on_battery`, `time_to_empty`, `time_to_full`, `rate`
@@ -193,7 +193,7 @@ Methods **a**: `lock()` (logind's `Session.Lock` on the caller's session, which 
 locker answers), `suspend()`, `hibernate()`, `reboot()`, `power_off()` (the manager's, with
 interactive authorization). Logout is `svc.compositor.quit()`.
 
-### `svc.media` (MPRIS, #43)
+### `svc.media` (MPRIS)
 
 Fields: `available` (always, with a session bus), `players` (stopped players with no track and
 `ignore`d names left out), `player` (the selected one, else most recently playing, else last),
@@ -228,7 +228,7 @@ Methods **s**: `workspace.focus()`, `focus_workspace(id)`, `window.focus()`, `wi
 `toggle_overview()`, `power_off_monitors()`, `quit()`, each gated by its capability. No raw
 command method: use `bar.exec` or the compositor's socket.
 
-### `svc.system` (`/proc`, `/sys`, #44)
+### `svc.system` (`/proc`, `/sys`)
 
 Fields: `cpu`, `cores`, `memory` and `swap` (`{ total, used, available, percent }`), `load`
 (1/5/15 min), `temperature` (configured sensor, else CPU package, else `null`), `sensors` (`id`,
@@ -236,7 +236,7 @@ Fields: `cpu`, `cores`, `memory` and `swap` (`{ total, used, available, percent 
 `total`, `used`, `free`), `uptime`. Read every `interval` (2 s). No methods; GPU and processes later.
 Planned: `memory` and `swap` become live items, so `svc.system.memory.percent` is a signal.
 
-### `svc.brightness` (backlight, DDC/CI, #45)
+### `svc.brightness` (backlight, DDC/CI)
 
 Fields: `available`, `level` (**w**; backlight, else first DDC/CI monitor), `displays` (backlight
 first, then monitors by bus). Display: `id` (`backlight:<name>` or `ddc:<bus>`), `name`
@@ -252,13 +252,13 @@ one takes the connected eDP/LVDS/DSI panel).
   failed read, which notices one unplugged); `getvcp 10 --brief` reads, `setvcp 10 <n> --noverify`
   writes. Each is an async subprocess with a timeout (5 s; detect 15 s), never a blocking call. A
   read started before a write is dropped, so a slider doesn't jump back. Without ddcutil, no
-  monitors are listed. A monitor plugged in later shows on the feed's next start (#45 follow-up).
+  monitors are listed. A monitor plugged in later shows on the feed's next start.
 - `hold('live')` reads monitors every 2 s rather than 30 s; it runs the levels with it. Released
   with its owner, then lingers like any feed.
 - Writes coalesce per display (one in flight, the newest waiting) and are clamped to `min`â€“100.
   Options: `ddc` (default `true`) and `min` (default `1`, so a slider never blanks a panel).
 
-### `svc.location` (GeoClue, the time zone, #234)
+### `svc.location` (GeoClue, the time zone)
 
 Where the machine is, for widgets that depend on it (weather; later sunrise and sunset), following
 a laptop as it travels with no config edits.
@@ -270,26 +270,23 @@ and from a coarse one (`source: 'time_zone'`). No methods.
 
 Sources, best first:
 
-1. **GeoClue** (`org.freedesktop.GeoClue2`): the desktop's location service, which finds the
-   location from Wi-Fi, GPS or the IP address, and which the user can switch off or limit
-   system-wide. Lunebar asks for city-level accuracy as desktop id `lunebar`, with a 1 km
-   `DistanceThreshold` so Wi-Fi drift isn't a move (and doesn't refetch a forecast), follows
-   `LocationUpdated`, and calls `Stop` when the feed stops. It may be started by D-Bus activation
-   (the exception in Decisions).
+1. **GeoClue** (`org.freedesktop.GeoClue2`): the desktop's location service (Wi-Fi, GPS or IP),
+   which the user can switch off or limit system-wide. Lunebar asks for city-level accuracy as
+   desktop id `lunebar`, with a 1 km `DistanceThreshold` so Wi-Fi drift isn't a move (and doesn't
+   refetch a forecast), follows `LocationUpdated`, and calls `Stop` when the feed stops. It may be
+   started by D-Bus activation (the exception in Decisions).
 2. **The system time zone**, when GeoClue is missing, refuses, fails, or gives no fix within
-   10 s: the coordinates of the zone's principal city from tzdata's `zone1970.tab` in `$TZDIR`
-   (default `/usr/share/zoneinfo`; `Europe/Berlin` gives Berlin), a link (`Asia/Calcutta`) resolved
-   through `tzdata.zi`. The zone is `TZ` when set, else the system's (`/etc/localtime`, read with
-   the `iana-time-zone` crate). Offline and private; right after a flight once the zone is changed
-   by hand or by automatic tools, blind to travel within one zone. `/etc/localtime` is watched
-   while the feed runs. A zone without a city (`UTC`) means no location.
+   10 s: the coordinates of the zone's principal city from tzdata's `zone1970.tab`. The zone is
+   `TZ` when set, else the system's (`/etc/localtime`, read with the `iana-time-zone` crate).
+   Offline and private; blind to travel within one zone. `/etc/localtime` is watched while the
+   feed runs. A zone without a city (`UTC`) means no location.
 
 A GeoClue fix that comes after the fallback replaces it. No third-party IP lookup: it sends the IP
 elsewhere, is wrong behind a VPN, and GeoClue already uses the IP as its last resort.
 
 **Setup without an agent.** On Hyprland, Niri and Sway no GeoClue agent asks the user, so GeoClue
 refuses apps its config doesn't allow, and Lunebar uses the time zone. To allow it, as root
-(packages ship this file, #146):
+(packaging will ship this file):
 
 ```ini
 # /etc/geoclue/conf.d/90-lunebar.conf
@@ -303,7 +300,7 @@ Wi-Fi lookups also need GeoClue's location provider: Mozilla's ended in 2024, an
 builds default to beaconDB (`[wifi] url=` in `geoclue.conf`). Without one GeoClue falls back to
 the IP address, at city accuracy at best.
 
-### `svc.tray` (StatusNotifierItem, #47)
+### `svc.tray` (StatusNotifierItem)
 
 Fields: `available` (registered as host; runs the watcher if none), `items` (registration order;
 an app registered twice appears once).
@@ -325,13 +322,13 @@ separator, toggle, checked, submenu, children }`), `click_menu(entry_id)` **s**.
 - **Not yet:** items registered with an earlier watcher, menus changing while open,
   `ContextMenu`-only items, overlay icons.
 
-### `svc.notifications` (JS, #244)
+### `svc.notifications` (JS)
 
 Fields: `available`, `daemon` (`'swaync'`, `'mako'`, `'dunst'`, or `null`), `count` (every
 notification not yet dismissed, as swaync counts: a popup that timed out still counts), `dnd` (**w**), `can` (`{ panel, dnd, history, dismiss, actions }`),
 `history`. Methods: `toggle_panel()`, `dismiss(id)`, `clear()`, `invoke(id, key)`, all **s**, each
 throwing without its ability (`clear` needs `dismiss`). Used by the bell, its centre and the
-quick-settings DND tile (#49).
+quick-settings DND tile.
 
 - **`history`:** `{ id, app, app_icon, summary, body, time, urgency, actions, live }`, newest
   first; `urgency` is `low`, `normal` or `critical`, `actions` `[{ key, label }]`, `live` true
@@ -353,31 +350,22 @@ swaync is for rich popups (inline replies, images) and its own GTK panel over a 
 
 - **Not Rust:** the freedesktop notification spec covers sending only; count, history and DND are
   each daemon's own. So one service in JS (`js/lunebar/notifications.js`) with an adapter per
-  daemon, on `bar.dbus` and `bar.follow`. It moves onto `bar.service` with #205.
+  daemon, on `bar.dbus` and `bar.follow`. It moves onto `bar.service` once custom services land.
 - **Detection:** a watch on `org.freedesktop.Notifications`; each new owner's
   `GetServerInformation()` names the daemon and picks the adapter. A daemon without one leaves
   `available` false and is logged once at `info`. Switches are live.
 - **swaync** (`swaync.js`): `swaync-client --subscribe-waybar` through `bar.follow` for `count`
-  (`text`) and `dnd` (`alt` starting `dnd-`); `-dn`/`-df` set DND, `-t -sw` toggles the panel.
-  `can` is `panel` and `dnd`; no history (swaync's isn't listable from outside).
-- **mako** (`mako.js`): `fr.emersion.Mako` at `/fr/emersion/Mako` on mako's connection. The
-  `Notifications` property (invalidated on every add and close; the proxy fetches it) is the shown
-  list; `dnd` is the mode `'do-not-disturb'` (mako's docs' name; an option
-  comes with #205) in `Modes`, set with `SetModes` keeping the other modes. `history` is the shown
-  list plus `ListHistory`, read again on each change, less what Lunebar hides, and `count` is its
-  length. mako gives no time, so `time` is when Lunebar first saw it shown, and `null` (the
-  centre shows none) for what was there before Lunebar started. `invoke` is `InvokeAction(id, key)`. `dismiss` of a shown one runs `makoctl
-  dismiss -n <id> --no-history` (`DismissNotifications` takes the id as a `u` in an `a{sv}`, which
-  `bar.dbus` can't type); mako can't drop a past one, so Lunebar hides it, keyed by id and content
-  (ids restart with mako), for the runtime. `clear` hides the history and dismisses all shown
-  outside it (`DismissNotifications({ all, history: false })`).
-- **dunst** (`dunst.js`): `org.dunstproject.cmd0` at `/org/freedesktop/Notifications`. Its
-  properties announce changes: `count` is `displayedLength` + `waitingLength` + `historyLength`
-  (shown, held back while paused, and past), `dnd` the `paused` property (written to set it; pause levels aren't mapped).
-  `history` is `NotificationListHistory`, read again as `historyLength` changes; dunst can't list
-  what it shows, so the centre has only its history. `time` comes from dunst's boot-clock
-  timestamp and `/proc/uptime`. `dismiss` is `NotificationRemoveFromHistory`, `clear`
-  `NotificationClearHistory`. No `actions`: dunst invokes only by position or through its menu.
+  and `dnd`; `-dn`/`-df` set DND, `-t -sw` toggles the panel. `can` is `panel` and `dnd`; no
+  history (swaync's isn't listable from outside).
+- **mako** (`mako.js`): `fr.emersion.Mako` at `/fr/emersion/Mako` on mako's connection. `dnd` is
+  the mode `'do-not-disturb'` in `Modes`, set with `SetModes` keeping the other modes. `history` is
+  the shown list plus `ListHistory`, less what Lunebar hides; mako gives no time, so `time` is when
+  Lunebar first saw it shown. `dismiss` of a shown one runs `makoctl dismiss -n <id> --no-history`;
+  mako can't drop a past one, so Lunebar hides it, keyed by id and content, for the runtime.
+- **dunst** (`dunst.js`): `org.dunstproject.cmd0` at `/org/freedesktop/Notifications`. `count` is
+  `displayedLength` + `waitingLength` + `historyLength`, `dnd` the `paused` property. `history` is
+  `NotificationListHistory`; dunst can't list what it shows, so the centre has only its history.
+  No `actions`: dunst invokes only by position or through its menu.
 - Runs only while read: the name watch, the server query, the stream or proxy all stop with the
   last reader.
 - **Tests:** each adapter against its daemon's interface scripted on a private bus

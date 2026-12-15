@@ -19,7 +19,7 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
 - **Layout lives in the config, looks in CSS:** GTK CSS has no flex, grid or positioning.
 - **Styles and shapes are variables, not classes:** Quickshell's shape and style axes map onto
   `--shape-radius` and the surface variables, edge-aware through the bar's `position-*` class, so
-  a theme is still only variables (#269).
+  a theme is still only variables.
 - **Reduced motion is GTK's:** `gtk-enable-animations` turns CSS animations off; the
   `prefers-reduced-motion` query needs GTK 4.22, above the 4.20 lunebar targets.
 
@@ -142,7 +142,7 @@ they show.
 
 `selected` is the one current-item state: the active workspace, the open module, the current
 choice, the calendar's today, the connected network, the mixer's default device, the power
-profile's choice — the built-ins all use it (#273).
+profile's choice — the built-ins all use it.
 
 ### The bar and dropdown
 
@@ -259,8 +259,7 @@ renders a part) may change. A part class is scoped by its component: `.item .tit
 
 The state vocabulary remains for custom widgets (`.focused`, `.empty`, `.muted`, `.off`,
 `.warning`, `.critical`, `.charging`, `.connected`, `.playing`, …), coloured from the palette; the
-built-ins have moved onto the states and the tone classes above, their state classes left only as
-hooks.
+built-ins use the states and the tone classes above, their state classes left only as hooks.
 
 ### The components' variables
 
