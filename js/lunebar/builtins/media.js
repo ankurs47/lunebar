@@ -77,12 +77,24 @@ export function toggle(m) {
 }
 
 /**
+ * Runs the control `name` on the current player, if there is one when it's clicked. Not through
+ * `fields()`, which decides on first access whether a name is a method and keeps the answer: one
+ * made while no player ran would never be a method.
+ *
+ * @param {MediaService} m
+ * @param {'previous' | 'play_pause' | 'next'} name
+ */
+function act(m, name) {
+    m.player.peek()?.[name]();
+}
+
+/**
  * The cover's file URI: a local file as it is, `null` for anything a picture can't show yet.
  *
  * @param {string | null} url
  */
 export function cover_of(url) {
-    return url !== null && url.startsWith('file:') ? url : null;
+    return typeof url === 'string' && url.startsWith('file:') ? url : null;
 }
 
 /**
@@ -97,7 +109,7 @@ export function media_card({ source } = {}) {
         [
             w.row([cover(p), titles(p)], { spacing: 12 }),
             seek_bar(m, p),
-            controls(p),
+            controls(m, p),
             players_list(m),
         ],
         { class: 'media', min_width: 300, spacing: 12, visible: () => m.player.get() !== null },
@@ -107,14 +119,17 @@ export function media_card({ source } = {}) {
 /** @param {Record<string, any>} p */
 function cover(p) {
     const file = () => cover_of(p.art_url.get());
+    // The image is built only while there's a cover: `w.image` can't show nothing.
     return w.row([
-        w.image(file, {
-            fit: 'cover',
-            class: 'cover',
-            min_width: 72,
-            min_height: 72,
-            visible: () => file() !== null,
-        }),
+        w.show(
+            () => file() !== null,
+            w.image(() => file() ?? undefined, {
+                fit: 'cover',
+                class: 'cover',
+                min_width: 72,
+                min_height: 72,
+            }),
+        ),
         w.icon(icon.music, { class: 'cover', size: 'lg', visible: () => file() === null }),
     ]);
 }
@@ -161,21 +176,24 @@ function seek_bar(m, p) {
     );
 }
 
-/** @param {Record<string, any>} p */
-function controls(p) {
+/**
+ * @param {MediaService} m
+ * @param {Record<string, any>} p
+ */
+function controls(m, p) {
     const can = (/** @type {string} */ what) => () => p.can.get()?.[what] === true;
     return w.row(
         [
             w.button(w.icon(icon.shuffle), {
                 class: { on: () => p.shuffle.get() === true },
-                visible: () => p.shuffle.get() !== null,
+                visible: () => p.shuffle.get() != null,
                 tooltip: 'Shuffle',
                 on_click: () => p.shuffle.set(p.shuffle.get() !== true),
             }),
             w.button(w.icon(icon.skip_previous), {
                 sensitive: can('previous'),
                 tooltip: 'Previous',
-                on_click: () => p.previous(),
+                on_click: () => act(m, 'previous'),
             }),
             w.button(
                 w.icon(() => (p.status.get() === 'playing' ? icon.pause : icon.play)),
@@ -184,19 +202,19 @@ function controls(p) {
                         p.status.get() === 'playing' ? can('pause')() : can('play')(),
                     class: 'play',
                     tooltip: () => (p.status.get() === 'playing' ? 'Pause' : 'Play'),
-                    on_click: () => p.play_pause(),
+                    on_click: () => act(m, 'play_pause'),
                 },
             ),
             w.button(w.icon(icon.skip_next), {
                 sensitive: can('next'),
                 tooltip: 'Next',
-                on_click: () => p.next(),
+                on_click: () => act(m, 'next'),
             }),
             w.button(
                 w.icon(() => (p.repeat.get() === 'track' ? icon.repeat_once : icon.repeat)),
                 {
                     class: { on: () => (p.repeat.get() ?? 'none') !== 'none' },
-                    visible: () => p.repeat.get() !== null,
+                    visible: () => p.repeat.get() != null,
                     tooltip: () => `Repeat: ${p.repeat.get() ?? 'none'}`,
                     on_click: () => p.repeat.set(next_repeat(p.repeat.get())),
                 },
