@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration — Lunebar</title>
+<meta name="description" content="Lunebar configuration: init.js, bars, outputs, validation and editor support.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html" class="active">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html">Icons</a>
+      <a href="ipc.html">CLI &amp; IPC</a>
+      <a href="diagnostics.html">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>Configuration</h1>
+
+<h2>Getting started</h2>
+<p><code>lunebar init</code> writes starter files into the config folder (default
+<code>~/.config/lunebar/</code>): an <code>init.js</code>, a <code>style.css</code>, a
+<code>jsconfig.json</code> for editor support, and a matugen template. Files that exist are kept.</p>
+<p>JavaScript is the only config language: <code>init.js</code> is an ES module whose default export
+(or a Promise of one) is the config. It may import any module in the config folder; every loaded
+file is watched for changes. Styling is CSS files (<a href="theming.html">Theming</a>).</p>
+
+<h2>Example</h2>
+<pre><code>import { w, poll, http, secret, icon } from 'lunebar';
+
+// Top-level signals are shared by every bar; a poll runs only while something reads it.
+const notifs = poll('2m', function* () {
+    const token = yield secret('gh_token');
+    return yield http.json('https://api.github.com/notifications',
+        { headers: { Authorization: `Bearer ${token}` } });
+}, { init: [] });
+// Shape once; rows only bind fields.
+const items = notifs.map(list =&gt; list.map(n =&gt; ({ id: n.id, title: n.subject.title, url: n.subject.url })));
+
+const github = w.button([w.icon(icon.github), items.map(n =&gt; n.length || '')], {
+    name: 'github',
+    status: notifs,
+    class: { alert: () =&gt; items.get().length &gt; 0 },
+    dropdown: () =&gt; w.column(w.each(items, n =&gt;
+        w.button(w.label(n.title, { max_chars: 60 }), { on_click: ['xdg-open', n.url] }))),
+});
+
+const left = [w.workspaces(), w.focused_window({ max_chars: 50 })];
+const status = w.group([w.volume(), w.network()]);
+
+/** @type {import('lunebar').Config} */
+export default {
+    bars: {
+        main: {
+            output: { model: /U2723QE/ },  // survives connector changes from docks
+            left,
+            center: [w.clock()],
+            right: [github, w.tray(), status],
+            collapse: ['github'],
+        },
+        laptop: { output: 'eDP-1', left, right: [status, w.battery()] },
+    },
+    theme: 'nord',
+    services: { audio: { max_volume: 150 } },
+};</code></pre>
+
+<h2>Top-level keys</h2>
+<table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>bars</code></td><td><code>bar.default_config.bars</code></td><td>Bars by name</td></tr>
+<tr><td><code>theme</code></td><td><code>'default'</code></td><td>Theme name, or a signal of one (<a href="theming.html#themes">Themes</a>)</td></tr>
+<tr><td><code>base_style</code></td><td><code>true</code></td><td><code>false</code> drops the base stylesheet; the palette stays</td></tr>
+<tr><td><code>icons</code></td><td><code>{}</code></td><td><code>{ style, names, apps }</code> (<a href="icons.html#overrides">Icons</a>)</td></tr>
+<tr><td><code>icon_theme</code></td><td>system's</td><td>Icon theme for theme names and app icons</td></tr>
+<tr><td><code>services</code></td><td><code>{}</code></td><td>Options per service (<a href="services.html#options">Services</a>)</td></tr>
+<tr><td><code>log_level</code></td><td><code>'info'</code></td><td>A level or <code>{ '*': 'info', weather: 'debug' }</code> (<a href="diagnostics.html">Diagnostics</a>)</td></tr>
+<tr><td><code>notify_errors</code></td><td><code>true</code></td><td>Desktop notification when an edit fails to load</td></tr>
+</table>
+<p>Global settings sit at the top level; there is no <code>settings</code> key, and no global
+widget-defaults table: a shared setting is a variable or module.</p>
+
+<h2>Bars</h2>
+<table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>output</code></td><td><code>'*'</code></td><td>Which outputs get this bar (<a href="#outputs">below</a>)</td></tr>
+<tr><td><code>position</code></td><td><code>'top'</code></td><td><code>'top'</code> or <code>'bottom'</code>; vertical bars later</td></tr>
+<tr><td><code>height</code></td><td>content's</td><td>Pixels; unset, CSS decides</td></tr>
+<tr><td><code>layer</code></td><td><code>'top'</code></td><td><code>'background'</code>, <code>'bottom'</code>, <code>'top'</code>, <code>'overlay'</code></td></tr>
+<tr><td><code>exclusive</code></td><td><code>true</code></td><td>Reserve space; <code>false</code> floats over windows</td></tr>
+<tr><td><code>margin</code></td><td><code>0</code></td><td>Number or <code>{ top, right, bottom, left }</code></td></tr>
+<tr><td><code>namespace</code></td><td><code>'lunebar'</code></td><td>Layer-shell namespace for compositor rules</td></tr>
+<tr><td><code>class</code></td><td>none</td><td>Extra window classes: string, list, or a signal of either</td></tr>
+<tr><td><code>hide_on_fullscreen</code></td><td><code>false</code></td><td>Needs <code>caps.fullscreen</code></td></tr>
+<tr><td><code>blur</code></td><td><code>false</code></td><td>Blur behind the bar and <code>.blur</code> on it; needs <code>caps.blur</code></td></tr>
+<tr><td><code>errors</code></td><td><code>true</code></td><td>Add <code>w.errors</code> at the end of <code>right</code> unless placed</td></tr>
+<tr><td><code>left</code>, <code>center</code>, <code>right</code></td><td><code>[]</code></td><td>Section children</td></tr>
+<tr><td><code>collapse</code></td><td><code>[]</code></td><td>Widget names to hide, in order, when sides would overlap the centre</td></tr>
+</table>
+<p>The bar's name is a class on its window (<code>window.bar.main</code>). Everything else about
+looks is CSS.</p>
+
+<h3 id="outputs">Matching outputs</h3>
+<p>An output gets every bar whose <code>output</code> matches; bars follow hotplug.</p>
+<table>
+<tr><th><code>output</code></th><th>Matches</th></tr>
+<tr><td><code>'*'</code>, <code>'DP-1'</code>, <code>'DP-*'</code></td><td>Connector name, <code>*</code> wildcard</td></tr>
+<tr><td><code>{ make, model, description, connector }</code></td><td>Every given field; string (exact) or RegExp</td></tr>
+<tr><td><code>out =&gt; boolean</code></td><td>A predicate over those fields</td></tr>
+<tr><td><code>[m1, m2]</code></td><td>Any of them</td></tr>
+</table>
+<p><code>lunebar msg outputs</code> lists the fields. A config whose bars match no output logs a
+warning.</p>
+
+<h2>Sections, groups, collapse</h2>
+<p>Sections are laid out by a <code>GtkCenterBox</code>, so the centre stays centred. A child is
+anything a container accepts, including a function called per bar:
+<code>({ output }) =&gt; output.connector === 'eDP-1' ? w.battery() : null</code>.</p>
+<p><code>w.group([...])</code> is a row with the <code>group</code> class that hides while none of
+its children is visible.</p>
+<p><code>collapse</code> hides the named widgets in order, by natural width, until the sides fit,
+and shows them again when there's room.</p>
+
+<h2>Built-in widget options</h2>
+<p>Every built-in works with no options and takes one options object, which also accepts the common
+props (<a href="widgets.html#common-props">Widgets</a>). <code>name</code> tells two instances apart
+for <code>collapse</code>, IPC and CSS; <code>source</code> swaps in another service.
+<code>bar.default_config</code> is the fallback config and a starting point:
+<code>bar.merge(bar.default_config, { bars: { main: { position: 'bottom' } } })</code>.</p>
+
+<h2>Splitting files and per-host overrides</h2>
+<p>Relative imports work; every loaded file is watched. CSS splits with <code>@import</code>.
+<code>merge</code> is planned, not exported yet.</p>
+<pre><code>// init.js
+import { hostname, merge, try_import } from 'lunebar';
+import bars from './bars.js';
+const host = await try_import(`hosts/${hostname}.js`);   // null if missing
+export default merge({ bars, theme: 'nord' }, host?.default);</code></pre>
+<p><code>bar.merge(...configs)</code> returns a new object: arguments apply left to right,
+<code>null</code>/<code>undefined</code> are skipped, plain objects merge recursively, a key set to
+<code>null</code> removes it (so <code>laptop: null</code> drops a bar), and arrays, widgets,
+functions, signals and RegExps replace.</p>
+<p><code>bar.try_import(path)</code> resolves against the config folder, returns <code>null</code>
+only when the file doesn't exist, and rethrows anything else. Files it loads are watched.</p>
+
+<h2>Validation and <code>lunebar check</code></h2>
+<p>The config is validated before any bar is built, and each widget's options when it's created.
+Unknown keys and options are errors, with <code>file:line:col</code> and a suggestion:</p>
+<pre><code>init.js:31:5: bars.main.positon: unknown key (did you mean 'position'?)
+bars.js:8:12: bars.laptop.height: expected a number of pixels, got the string "32px"</code></pre>
+<p>Reactive values are checked when they produce a value. At startup an invalid config falls back to
+the default; on an edit the running bar stays.</p>
+<p><code>lunebar check [dir]</code> loads the config as a reload would, without bars, prints
+<code>file:line:col: message</code> lines and exits 0 when it loads.</p>
+
+<h2>Editor support</h2>
+<p><code>types/lunebar.d.ts</code> is generated from the JS layer's own types, so it can't drift,
+and ships with the binary (<code>lunebar init --types</code> rewrites it after an upgrade). With the
+<code>jsconfig.json</code> from <code>lunebar init</code>, editors and <code>tsc</code> check the
+config against it; the config is typed with
+<code>/** @type {import('lunebar').Config} */</code> (<code>ConfigOverride</code> for host files).</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>
