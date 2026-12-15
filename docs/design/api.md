@@ -66,5 +66,5 @@ This document also designs calls that don't exist yet; importing one fails. Unti
 | `bar.merge` | #201 |
 | `bar.defaults` | #202 |
 | `bar.css` | #203 |
-| `bar.all`, `bar.race`, `bar.all_settled` | #204 |
+| `bar.all_settled` | #204 |
 | `bar.service` | #205 |

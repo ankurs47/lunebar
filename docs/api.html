@@ -243,6 +243,13 @@ the run and is canceled with it.</p>
 way back to the owner, so later calls aren't aborted with the run. Helpers that wait are generators
 called with <code>yield*</code>. Config code that makes something with no owner set (the root,
 outside any callback Lunebar runs) is warned at its line.</p>
+<p>To wait on several things at once, <code>bar.all([a, b])</code> resolves with every result, in
+order; the first failure rejects it and cancels the rest. <code>bar.race([a, b])</code> settles like
+the first to settle and cancels the others. Items are Promises or generators: a generator runs as a
+task of its own owner, so canceling it aborts the calls it was waiting on, while a Promise already
+running is only ignored.</p>
+<pre><code>const [forecast, alerts] = yield bar.all([bar.http.json(forecast_url), fetch_alerts()]);
+const reply = yield bar.race([bar.http.json(url), timeout_after(5)]);</code></pre>
 
 <h2 id="polls">Polls</h2>
 <p>The workhorse for data that changes over time:</p>
@@ -462,7 +469,7 @@ keyed by <code>id</code>, and methods that return Promises when the outcome matt
 <tr><th>API</th><th>What it will do</th></tr>
 <tr><td><code>bar.persist(key, init)</code></td><td>A writable signal saved in <code>$XDG_STATE_HOME/lunebar/state.json</code>, surviving reloads</td></tr>
 <tr><td><code>bar.css(() =&gt; css)</code></td><td>CSS built by config code, for continuously varying values</td></tr>
-<tr><td><code>bar.all(...)</code>, <code>bar.race(...)</code>, <code>bar.all_settled(...)</code></td><td>Concurrent waits with cancellation</td></tr>
+<tr><td><code>bar.all_settled(...)</code></td><td>Concurrent waits with cancellation</td></tr>
 <tr><td><code>bar.errors</code></td><td>The error widget's entries as a signal</td></tr>
 <tr><td><code>bar.service(name, setup)</code></td><td>Custom services</td></tr>
 <tr><td><code>w.bluetooth</code></td><td>Bluetooth built-in widget</td></tr>

@@ -129,7 +129,7 @@ type Prop$1<T = unknown, R extends boolean = boolean> = {
      */
     reactive: R;
 };
-type Given<P> = P extends Prop$1<infer T, true> ? T | Signal$2<T> | (() => T) : P extends Prop$1<infer T, false> ? T : never;
+type Given$1<P> = P extends Prop$1<infer T, true> ? T | Signal$2<T> | (() => T) : P extends Prop$1<infer T, false> ? T : never;
 
 declare const CODEPOINTS: Readonly<{
     alert: 983080;
@@ -355,10 +355,10 @@ declare class Blueprint {
     #private;
 }
 type Content$1<C extends readonly string[], P extends Record<string, AnyProp>> = {
-    [K in keyof C]?: C[K] extends 'children' ? Children : C[K] extends keyof P ? Given<P[C[K]]> : unknown;
+    [K in keyof C]?: C[K] extends 'children' ? Children : C[K] extends keyof P ? Given$1<P[C[K]]> : unknown;
 };
 type Options$1<P extends Record<string, AnyProp>, C extends readonly string[]> = {
-    [K in Exclude<keyof P, C[number]>]?: Given<P[K]>;
+    [K in Exclude<keyof P, C[number]>]?: Given$1<P[K]>;
 };
 type WidgetFunction<C extends readonly string[], P extends Record<string, AnyProp>> = (...args: [...Content$1<C, P>, Options$1<P, C>?]) => Blueprint;
 
@@ -748,6 +748,29 @@ declare const check: Readonly<{
     record_of: typeof record_of;
     optional: typeof optional;
 }>;
+
+type Item = PromiseLike<any> | Generator<unknown, any, any>;
+type Given<I> = I extends Generator<unknown, infer R, any> ? R : Awaited<I>;
+/**
+ * `await bar.all([a, b])`: resolves with every result, in order, once all have; the first
+ * rejection rejects it and cancels the rest. Rejects with an AbortError if the caller's owner is
+ * disposed first.
+ *
+ * @template {readonly Item[] | []} L
+ * @param {L} list Promises or generators, which run as tasks
+ * @returns {Promise<{ -readonly [K in keyof L]: Given<L[K]> }>}
+ */
+declare function all<L extends readonly Item[] | []>(list: L): Promise<{ -readonly [K in keyof L]: Given<L[K]>; }>;
+/**
+ * `await bar.race([a, b])`: settles like the first of them to settle, and cancels the others.
+ * Rejects with an AbortError if the caller's owner is disposed first; with no items it stays
+ * pending until then.
+ *
+ * @template {readonly Item[] | []} L
+ * @param {L} list Promises or generators, which run as tasks
+ * @returns {Promise<Given<L[number]>>}
+ */
+declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[number]>>;
 
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 declare class Prop extends Derive {
@@ -3665,5 +3688,5 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 }): AsyncDerive<T>;
 declare function derive<T>(fn: () => T): Derive<T>;
 
-export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
+export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
 export type { BarConfig, Check, Config, ConfigOverride };
