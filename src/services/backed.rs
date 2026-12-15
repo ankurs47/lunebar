@@ -17,6 +17,8 @@ pub struct Backed<B: ?Sized + Source> {
     feeds: Rc<Feeds>,
     follow_of: fn(&Feeds) -> B::Follow,
     values: Values<B::Snapshot>,
+    /// Called after each republish and each follow: media's position ticker.
+    after: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl<B: ?Sized + Source + 'static> Backed<B> {
@@ -34,11 +36,13 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
             backend: RefCell::new(backend.clone()),
             follow_of,
             values: Box::new(values),
+            after: RefCell::default(),
         });
         let weak = Rc::downgrade(&backed);
         backed.feeds.listen(move |_, _| {
             if let Some(b) = weak.upgrade() {
                 b.follow();
+                b.updated();
             }
         });
         // Not published: the fields stay pending until the backend's first change.
@@ -78,6 +82,20 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
 
     pub fn republish(&self) {
         self.published.publish((self.values)(&self.backend().snapshot()));
+        self.updated();
+    }
+
+    /// Calls `f` after each republish and each follow, replacing what was set.
+    pub fn after_update(&self, f: impl Fn() + 'static) {
+        self.after.replace(Some(Rc::new(f)));
+    }
+
+    // Outside the borrow: `f` may republish.
+    fn updated(&self) {
+        let after = self.after.borrow().clone();
+        if let Some(f) = after {
+            f();
+        }
     }
 
     fn follow(&self) {

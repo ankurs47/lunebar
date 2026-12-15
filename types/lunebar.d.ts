@@ -1944,12 +1944,108 @@ type NotificationsService = {
      */
     invoke: (id: number, key: string) => void;
 };
+type MediaCan = {
+    play: boolean;
+    pause: boolean;
+    next: boolean;
+    previous: boolean;
+    seek: boolean;
+    /**
+     * brings its window forward
+     */
+    raise: boolean;
+};
+type MediaPlayer = {
+    /**
+     * its bus name
+     */
+    id: string;
+    /**
+     * its own name for itself (`'Spotify'`)
+     */
+    name: Signal<string>;
+    /**
+     * its desktop entry, for `bar.icon.app`
+     */
+    app_id: Signal<string | null>;
+    status: Signal<'playing' | 'paused' | 'stopped'>;
+    title: Signal<string | null>;
+    /**
+     * the artists, joined
+     */
+    artist: Signal<string | null>;
+    album: Signal<string | null>;
+    /**
+     * a `file://` or `https://` URL, for `w.image`
+     */
+    art_url: Signal<string | null>;
+    /**
+     * seconds; `null` for a stream with no end
+     */
+    length: Signal<number | null>;
+    /**
+     * percent; `null` when the player has none
+     */
+    volume: Writable<number | null>;
+    /**
+     * `null` when the player can't
+     */
+    shuffle: Writable<boolean | null>;
+    /**
+     * `null` when the player
+     * can't
+     */
+    repeat: Writable<'none' | 'track' | 'playlist' | null>;
+    /**
+     * the playback speed, 1 for normal
+     */
+    rate: Signal<number>;
+    can: Signal<MediaCan>;
+    play: () => void;
+    pause: () => void;
+    play_pause: () => void;
+    stop: () => void;
+    next: () => void;
+    previous: () => void;
+    raise: () => void;
+};
+type MediaService = {
+    /**
+     * the session bus answers
+     */
+    available: Signal<boolean>;
+    /**
+     * by name
+     */
+    players: Signal<MediaPlayer[]>;
+    /**
+     * the one that started playing last, kept
+     * while it plays or nothing else does
+     */
+    player: Signal<MediaPlayer | null>;
+    /**
+     * seconds into the current player's track,
+     * counted on while it plays; `null` until read. Setting it seeks
+     */
+    position: Writable<number | null>;
+    /**
+     * controls act on the current player
+     */
+    play: () => void;
+    pause: () => void;
+    play_pause: () => void;
+    stop: () => void;
+    next: () => void;
+    previous: () => void;
+    raise: () => void;
+};
 type Services = {
     compositor: CompositorService;
     audio: AudioService;
     battery: BatteryService;
     brightness: BrightnessService;
     location: LocationService;
+    media: MediaService;
     power: PowerService;
     network: NetworkService;
     tray: TrayService;
