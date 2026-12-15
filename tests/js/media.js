@@ -18,9 +18,7 @@ const PLAYERS = [
 
 host.fake_media({ players: PLAYERS });
 const { svc } = await import('lunebar');
-const { summary, cover_of, next_repeat, media_card } = await import(
-    'lunebar:/lunebar/builtins/media.js'
-);
+const { summary, cover_of, next_repeat } = await import('lunebar:/lunebar/builtins/media.js');
 host.service_configure('media', { linger: 0 });
 
 test('the current player and its fields', () => {
