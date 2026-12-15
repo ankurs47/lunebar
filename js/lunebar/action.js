@@ -45,13 +45,22 @@ export function action(fn) {
                 return undefined;
             })
             .finally(() => {
-                current = null;
                 run.dispose();
+                // A cancelled run has already given way to whatever started after it.
+                if (current !== run) return;
+                current = null;
                 running.set(false);
             });
     };
     // Aborts the run going on, as its owner going would: its calls reject, its programs are killed.
-    const cancel = () => current?.dispose();
+    // The action is idle at once, so a call right after starts a new run.
+    const cancel = () => {
+        const run = current;
+        if (!run) return;
+        current = null;
+        running.set(false);
+        run.dispose();
+    };
     return Object.assign(act, { running, error, cancel });
 }
 

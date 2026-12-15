@@ -9,10 +9,13 @@ use gtk::glib::variant::{ObjectPath, ToVariant};
 use gtk::{gio, glib};
 
 use super::super::convert::{self, Model};
+use super::super::profiles::{self, NewSettings, ProfileCalls, Target};
 use super::super::{Outcome, Request};
 use super::NetworkManager;
 use super::waits::{self, Until};
 use crate::dbus::{self, Properties, Props};
+
+const PROFILE_INTERFACE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 
 pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
     Box::pin(async move {
@@ -123,38 +126,70 @@ async fn join(
     let device = model.wireless.keys().next().cloned().ok_or("no Wi-Fi device")?;
     let (ap_path, security) = strongest(&model, ssid).unwrap_or(("/".into(), "open"));
     let saved = model.profiles.iter().find(|(_, s)| s.ssid.as_deref() == Some(ssid));
-    let active = match saved {
-        Some((profile, _)) => {
-            let args = (object(profile)?, object(&device)?, object(&ap_path)?).to_variant();
-            call(&root, "ActivateConnection", args).await?.get::<(ObjectPath,)>().map(|(a,)| a)
-        }
-        None => {
-            let settings = convert::new_wifi(ssid, security, password)?;
-            let args = (settings, object(&device)?, object(&ap_path)?).to_variant();
-            let reply = call(&root, "AddAndActivateConnection", args).await?;
-            reply.get::<(ObjectPath, ObjectPath)>().map(|(_, a)| a)
-        }
+    let target = match saved {
+        Some((profile, _)) => Target::Saved(profile.clone()),
+        None => Target::New(convert::new_wifi(ssid, security, password)?),
     };
-    let path = active.ok_or("NetworkManager gave no connection")?.as_str().to_owned();
-    wait_for(weak, Until::Activated { path, seen: false }).await
+    let calls = DBusProfiles { root, device, access_point: ap_path };
+    let wait = |path| wait_for(weak, Until::Activated { path, seen: false });
+    profiles::join(&calls, target, wait).await
 }
 
 /// Deletes every saved profile for `ssid`. NetworkManager's removal signals update `known`; an
 /// active connection on one goes down with it.
 async fn forget(weak: &Weak<NetworkManager>, ssid: &str) -> Result<(), String> {
-    let proxies: Vec<gio::DBusProxy> = {
-        let nm = live(weak)?;
-        let model = nm.model();
-        let saved = model.profiles.iter().filter(|(_, s)| s.ssid.as_deref() == Some(ssid));
-        saved.filter_map(|(path, _)| nm.kinds.profiles.get(path)).collect()
+    let (root, saved) = {
+        let model = live(weak)?.model();
+        let saved: Vec<String> = (model.profiles.iter())
+            .filter(|(_, s)| s.ssid.as_deref() == Some(ssid))
+            .map(|(path, _)| path.clone())
+            .collect();
+        (root(weak)?, saved)
     };
-    if proxies.is_empty() {
+    if saved.is_empty() {
         return Err("not saved".to_owned());
     }
-    for proxy in &proxies {
-        call(proxy, "Delete", ().to_variant()).await?;
+    let calls = DBusProfiles { root, device: String::new(), access_point: String::new() };
+    profiles::delete_all(&calls, &saved).await
+}
+
+/// `ProfileCalls` over NetworkManager's D-Bus, for the device and access point a join uses.
+struct DBusProfiles {
+    root: gio::DBusProxy,
+    device: String,
+    access_point: String,
+}
+
+impl ProfileCalls for DBusProfiles {
+    async fn add_and_activate(&self, settings: NewSettings) -> Result<(String, String), String> {
+        let args = (settings, object(&self.device)?, object(&self.access_point)?).to_variant();
+        let reply = call(&self.root, "AddAndActivateConnection", args).await?;
+        let (profile, active) =
+            (reply.get::<(ObjectPath, ObjectPath)>()).ok_or("NetworkManager gave no connection")?;
+        Ok((profile.as_str().to_owned(), active.as_str().to_owned()))
     }
-    Ok(())
+
+    async fn activate(&self, profile: &str) -> Result<String, String> {
+        let args = (object(profile)?, object(&self.device)?, object(&self.access_point)?);
+        let reply = call(&self.root, "ActivateConnection", args.to_variant()).await?;
+        let (active,) = reply.get::<(ObjectPath,)>().ok_or("NetworkManager gave no connection")?;
+        Ok(active.as_str().to_owned())
+    }
+
+    async fn delete(&self, profile: &str) -> Result<(), String> {
+        let connection = self.root.connection();
+        let reply = connection.call_future(
+            Some(super::NAME),
+            profile,
+            PROFILE_INTERFACE,
+            "Delete",
+            None,
+            None,
+            gio::DBusCallFlags::NONE,
+            dbus::TIMEOUT_MS,
+        );
+        reply.await.map(|_| ()).map_err(|e| dbus::readable(&e))
+    }
 }
 
 /// The strongest access point of `ssid` and the network's security, where the model has them.
