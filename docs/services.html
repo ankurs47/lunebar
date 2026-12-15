@@ -57,6 +57,7 @@
           <a class="tree-link sub2" href="#audio">Audio</a>
           <a class="tree-link sub2" href="#network">Network</a>
           <a class="tree-link sub2" href="#battery">Battery</a>
+          <a class="tree-link sub2" href="#media">Media</a>
           <a class="tree-link sub2" href="#power">Power</a>
           <a class="tree-link sub2" href="#compositor">Compositor</a>
           <a class="tree-link sub2" href="#brightness">Brightness</a>
@@ -198,6 +199,22 @@ rescans Wi-Fi.</p>
 <tr><td><code>devices</code></td><td>Every battery but AC — mouse, keyboard, headset — laptop first</td></tr>
 </table>
 
+<h3 id="media">Media</h3>
+<p>The MPRIS players on the session bus. <code>player</code> is the one that started playing last,
+and stays current while it plays or nothing else does; <code>playerctld</code> is left out, since
+it mirrors another player.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>The session bus answers</td></tr>
+<tr><td><code>players</code></td><td>Live items by name: <code>id</code> (bus name), <code>name</code>, <code>app_id</code>, <code>status</code> (<code>playing</code>, <code>paused</code>, <code>stopped</code>), <code>title</code>, <code>artist</code>, <code>album</code>, <code>art_url</code>, <code>length</code> (seconds), <code>rate</code>, <code>can</code> (<code>{ play, pause, next, previous, seek, raise }</code>); <code>volume</code> (percent), <code>shuffle</code> and <code>repeat</code> (<code>none</code>, <code>track</code>, <code>playlist</code>) are <strong>writable</strong> and <code>null</code> where the player has none</td></tr>
+<tr><td><code>player</code></td><td>The current player, or <code>null</code></td></tr>
+<tr><td><code>position</code></td><td>Seconds into the current track — <strong>writable</strong>: setting it seeks. Counted on once a second while the current player plays, and only while something reads it; <code>null</code> until read</td></tr>
+</table>
+<p>Methods on the service (the current player) and on each player: <code>play()</code>,
+<code>pause()</code>, <code>play_pause()</code>, <code>stop()</code>, <code>next()</code>,
+<code>previous()</code>, <code>raise()</code>. The service's throw <code>media: no player</code>
+without one.</p>
+
 <h3 id="power">Power</h3>
 <p>Session actions (logind), the power profile (power-profiles-daemon) and staying awake.</p>
 <table>
@@ -311,8 +328,9 @@ smallest footprint; dunst works well too; swaync is for rich popups and its own 
 <code>invoke(id, key)</code> — each throws without its ability.</p>
 
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: <code>svc.bluetooth</code> (BlueZ), <code>svc.media</code> (MPRIS) and
-<code>svc.system</code> (CPU, memory, temperature) are designed but not implemented yet.</div>
+<div class="todo">TODO: <code>svc.bluetooth</code> (BlueZ) and <code>svc.system</code> (CPU, memory,
+temperature) are designed but not implemented yet; so are media's <code>seeked</code> event and its
+<code>ignore</code> option.</div>
 
 <h2 id="custom">Custom services</h2>
 <p>You can write your own service in JavaScript, with the same lifecycle as the built-ins. The

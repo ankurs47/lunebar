@@ -1167,3 +1167,29 @@ scale:disabled,
 switch:disabled {
   opacity: var(--disabled-opacity, 0.45);
 }
+
+/* `w.media`'s dropdown (builtins.md): the cover is a rounded square, the controls are a centered
+   row of round buttons, and the toggles (shuffle, repeat) read selected while on. The bar text
+   dims while the player is paused. */
+.media .cover {
+  border-radius: var(--radius-md, 8px);
+  background: var(--_surface-sunken);
+}
+
+.media .controls button {
+  border-radius: 999px;
+  padding: var(--_space-2);
+}
+
+.media .controls button.on {
+  background: var(--_selected-bg);
+  color: var(--_selected-fg);
+}
+
+.media scale {
+  min-width: 140px;
+}
+
+window.bar .media:not(.playing) label {
+  color: var(--_text-muted);
+}

@@ -272,9 +272,57 @@ import { wrap } from './service.js';
  * @property {() => void} clear dismisses all
  * @property {(id: number, key: string) => void} invoke runs a shown notification's action
  *
+ * @typedef {object} MediaCan what a player lets a client do
+ * @property {boolean} play
+ * @property {boolean} pause
+ * @property {boolean} next
+ * @property {boolean} previous
+ * @property {boolean} seek
+ * @property {boolean} raise brings its window forward
+ *
+ * @typedef {object} MediaPlayer a live item of `svc.media.players`: an MPRIS player
+ * @property {string} id its bus name
+ * @property {Signal<string>} name its own name for itself (`'Spotify'`)
+ * @property {Signal<string | null>} app_id its desktop entry, for `bar.icon.app`
+ * @property {Signal<'playing' | 'paused' | 'stopped'>} status
+ * @property {Signal<string | null>} title
+ * @property {Signal<string | null>} artist the artists, joined
+ * @property {Signal<string | null>} album
+ * @property {Signal<string | null>} art_url a `file://` or `https://` URL, for `w.image`
+ * @property {Signal<number | null>} length seconds; `null` for a stream with no end
+ * @property {Writable<number | null>} volume percent; `null` when the player has none
+ * @property {Writable<boolean | null>} shuffle `null` when the player can't
+ * @property {Writable<'none' | 'track' | 'playlist' | null>} repeat `null` when the player
+ *   can't
+ * @property {Signal<number>} rate the playback speed, 1 for normal
+ * @property {Signal<MediaCan>} can
+ * @property {() => void} play
+ * @property {() => void} pause
+ * @property {() => void} play_pause
+ * @property {() => void} stop
+ * @property {() => void} next
+ * @property {() => void} previous
+ * @property {() => void} raise
+ *
+ * @typedef {object} MediaService
+ * @property {Signal<boolean>} available the session bus answers
+ * @property {Signal<MediaPlayer[]>} players by name
+ * @property {Signal<MediaPlayer | null>} player the one that started playing last, kept
+ *   while it plays or nothing else does
+ * @property {Writable<number | null>} position seconds into the current player's track,
+ *   counted on while it plays; `null` until read. Setting it seeks
+ * @property {() => void} play controls act on the current player
+ * @property {() => void} pause
+ * @property {() => void} play_pause
+ * @property {() => void} stop
+ * @property {() => void} next
+ * @property {() => void} previous
+ * @property {() => void} raise
+ *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
- *   brightness: BrightnessService, location: LocationService, power: PowerService,
- *   network: NetworkService, tray: TrayService, notifications: NotificationsService }} Services
+ *   brightness: BrightnessService, location: LocationService, media: MediaService,
+ *   power: PowerService, network: NetworkService, tray: TrayService,
+ *   notifications: NotificationsService }} Services
  */
 
 /** The services written in JS, by name; the rest are Rust's, wrapped. */
@@ -286,6 +334,7 @@ const NAMES = [
     'battery',
     'brightness',
     'location',
+    'media',
     'power',
     'network',
     'tray',

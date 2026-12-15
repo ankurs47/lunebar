@@ -217,6 +217,9 @@ export interface Functions {
     fake_brightness_on_follow(snapshot: unknown): void;
     brightness_requests(): [string, number][];
     brightness_following(): { levels: boolean; live: boolean };
+    fake_media(snapshot: unknown): void;
+    media_requests(): string[];
+    media_following(): { players: boolean; position: boolean };
     fake_power(snapshot: unknown): void;
     power_requests(): string[];
     fake_network(snapshot: unknown): void;

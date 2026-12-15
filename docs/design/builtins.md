@@ -84,13 +84,14 @@ bars: { main: {
     left:   [w.workspaces(), w.taskbar(), w.focused_window()],
     center: [w.clock(), w.weather()],
     right:  [w.tray(),
+             w.media(),
              w.group([w.volume(), w.brightness()]),
              w.network(),
              w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
              w.notifications(), w.power_menu()],
-    collapse: ['focused_window', 'taskbar'],
+    collapse: ['focused_window', 'taskbar', 'media'],
 } }
 ```
 
 Rows above that aren't implemented yet stay listed because they're the plan: `keyboard_layout`,
-`mode`, `bluetooth`, `media`, `system`, `quick_settings` and `errors` (the site marks them TODO).
+`mode`, `bluetooth`, `system`, `quick_settings` and `errors` (the site marks them TODO).

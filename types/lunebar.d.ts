@@ -1944,12 +1944,108 @@ type NotificationsService = {
      */
     invoke: (id: number, key: string) => void;
 };
+type MediaCan = {
+    play: boolean;
+    pause: boolean;
+    next: boolean;
+    previous: boolean;
+    seek: boolean;
+    /**
+     * brings its window forward
+     */
+    raise: boolean;
+};
+type MediaPlayer = {
+    /**
+     * its bus name
+     */
+    id: string;
+    /**
+     * its own name for itself (`'Spotify'`)
+     */
+    name: Signal<string>;
+    /**
+     * its desktop entry, for `bar.icon.app`
+     */
+    app_id: Signal<string | null>;
+    status: Signal<'playing' | 'paused' | 'stopped'>;
+    title: Signal<string | null>;
+    /**
+     * the artists, joined
+     */
+    artist: Signal<string | null>;
+    album: Signal<string | null>;
+    /**
+     * a `file://` or `https://` URL, for `w.image`
+     */
+    art_url: Signal<string | null>;
+    /**
+     * seconds; `null` for a stream with no end
+     */
+    length: Signal<number | null>;
+    /**
+     * percent; `null` when the player has none
+     */
+    volume: Writable<number | null>;
+    /**
+     * `null` when the player can't
+     */
+    shuffle: Writable<boolean | null>;
+    /**
+     * `null` when the player
+     * can't
+     */
+    repeat: Writable<'none' | 'track' | 'playlist' | null>;
+    /**
+     * the playback speed, 1 for normal
+     */
+    rate: Signal<number>;
+    can: Signal<MediaCan>;
+    play: () => void;
+    pause: () => void;
+    play_pause: () => void;
+    stop: () => void;
+    next: () => void;
+    previous: () => void;
+    raise: () => void;
+};
+type MediaService = {
+    /**
+     * the session bus answers
+     */
+    available: Signal<boolean>;
+    /**
+     * by name
+     */
+    players: Signal<MediaPlayer[]>;
+    /**
+     * the one that started playing last, kept
+     * while it plays or nothing else does
+     */
+    player: Signal<MediaPlayer | null>;
+    /**
+     * seconds into the current player's track,
+     * counted on while it plays; `null` until read. Setting it seeks
+     */
+    position: Writable<number | null>;
+    /**
+     * controls act on the current player
+     */
+    play: () => void;
+    pause: () => void;
+    play_pause: () => void;
+    stop: () => void;
+    next: () => void;
+    previous: () => void;
+    raise: () => void;
+};
 type Services = {
     compositor: CompositorService;
     audio: AudioService;
     battery: BatteryService;
     brightness: BrightnessService;
     location: LocationService;
+    media: MediaService;
     power: PowerService;
     network: NetworkService;
     tray: TrayService;
@@ -2214,6 +2310,21 @@ declare const focused_window: DefinedWidget<[], {
 }, readonly ["max_chars", "icon", "format", "output", "source"]>;
 
 /**
+ * @typedef {import('../svc.js').MediaService} MediaService
+ * @typedef {import('../svc.js').MediaPlayer} MediaPlayer
+ *
+ * @typedef {object} MediaOptions
+ * @property {object} [source] a service in place of `svc.media`
+ */
+/** `w.media({ max_chars, source })`. */
+declare const media: DefinedWidget<[], {
+    max_chars: Check$4<number>;
+    source: Check$4<{
+        player: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["max_chars", "source"]>;
+
+/**
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
  */
@@ -2379,6 +2490,7 @@ declare const ___builtins_all_js_battery: typeof battery;
 declare const ___builtins_all_js_brightness: typeof brightness;
 declare const ___builtins_all_js_clock: typeof clock;
 declare const ___builtins_all_js_focused_window: typeof focused_window;
+declare const ___builtins_all_js_media: typeof media;
 declare const ___builtins_all_js_network: typeof network;
 declare const ___builtins_all_js_notifications: typeof notifications;
 declare const ___builtins_all_js_peripherals: typeof peripherals;
@@ -2397,6 +2509,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_brightness as brightness,
     ___builtins_all_js_clock as clock,
     ___builtins_all_js_focused_window as focused_window,
+    ___builtins_all_js_media as media,
     ___builtins_all_js_network as network,
     ___builtins_all_js_notifications as notifications,
     ___builtins_all_js_peripherals as peripherals,
@@ -3489,6 +3602,7 @@ declare function ws(url: string, opts?: {
 declare const dropdowns: Readonly<{
     brightness: (options?: Record<string, unknown> | undefined) => Blueprint;
     calendar: (options?: Record<string, unknown> | undefined) => Blueprint;
+    media: (options?: Record<string, unknown> | undefined) => Blueprint;
     mixer: (options?: Record<string, unknown> | undefined) => Blueprint;
     network: (options?: Record<string, unknown> | undefined) => Blueprint;
     network_connection: (options?: Record<string, unknown> | undefined) => Blueprint;

@@ -24,6 +24,7 @@ use crate::host::fake_server::{FakeServer, Hit, Route};
 use crate::host::lines::pump;
 use crate::icons::apps::AppEntry;
 use crate::location::fake::{Fake as LocationFake, snapshot_of as location_snapshot};
+use crate::media::fake::{Fake as MediaFake, snapshot_of as media_snapshot};
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
 use crate::tray::fake::Fake as TrayFake;
@@ -171,6 +172,7 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         |b, f| b.options.services.location().use_backend(f),
     );
     host.add("location_following", move |_| Ok(location.following().into()));
+    register_media_fake(host, weak);
     let power = Rc::new(PowerFake::default());
     add_fake(
         host,
@@ -188,6 +190,25 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
     let tray = Rc::new(TrayFake::default());
     add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
     host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
+}
+
+// media_requests(): the requests since the last call, as Rust debug text.
+fn register_media_fake(host: &Host, weak: &Weak<Bridge>) {
+    let media = Rc::new(MediaFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_media",
+        &media,
+        |f, v| f.set(media_snapshot(v)),
+        |b, f| b.options.services.media().use_backend(f),
+    );
+    let requests = media.clone();
+    host.add("media_requests", move |_| Ok(debug_texts(&requests.take_requests())));
+    host.add("media_following", move |_| {
+        let f = media.following();
+        Ok(Value::object([("players", f.players.into()), ("position", f.position.into())]))
+    });
 }
 
 // brightness_requests(): `[id, level]` pairs, `['ddc', 0 or 1]` for the option.

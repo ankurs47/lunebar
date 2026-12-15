@@ -15,6 +15,7 @@ pub mod init;
 pub mod ipc;
 pub mod location;
 pub mod log;
+pub mod media;
 pub mod network;
 pub mod power;
 pub mod services;
