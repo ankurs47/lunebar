@@ -4,6 +4,7 @@
 mod convert;
 pub mod fake;
 mod nm;
+pub(crate) mod profiles;
 mod rates;
 
 use futures_util::future::LocalBoxFuture;

@@ -132,4 +132,21 @@ test('without entry_keys the bar stays at none', async () => {
     dropdown.close();
 });
 
+test('switching between two dropdowns with entries keeps the bar asking for keys', async () => {
+    entry_keys(true);
+    const { mode } = await mount(
+        w.row([
+            w.button('a', { name: 'first', dropdown: () => w.entry(state('')) }),
+            w.button('b', { name: 'second', dropdown: () => w.entry(state('')) }),
+        ]),
+    );
+    dropdown.open('first');
+    await until(() => mode() === 'on_demand');
+    dropdown.open('second');
+    await wait(200);
+    assert_eq(mode(), 'on_demand', "the first dropdown closing took the second's keys");
+    dropdown.close();
+    await until(() => mode() === 'none');
+});
+
 await run();

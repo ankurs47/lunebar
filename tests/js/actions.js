@@ -126,4 +126,19 @@ test('the function is checked at the call', () => {
     assert_eq(thrown(() => action('ls')).message.startsWith('bar.action:'), true);
 });
 
+test('a call right after cancel starts a new run', async () => {
+    let starts = 0;
+    const act = action(function* () {
+        starts++;
+        yield sleep(1000);
+    });
+    const first = act();
+    act.cancel();
+    const second = act();
+    assert_eq(starts, 2, 'the cancelled run no longer blocks a new one');
+    act.cancel();
+    await Promise.all([first, second]);
+    assert_eq(act.running.peek(), false);
+});
+
 await run();
