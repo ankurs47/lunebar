@@ -246,7 +246,7 @@ outside any callback Lunebar runs) is warned at its line.</p>
 <p>To wait on several things at once, <code>bar.all([a, b])</code> resolves with every result, in
 order; the first failure rejects it and cancels the rest. <code>bar.race([a, b])</code> settles like
 the first to settle and cancels the others. Items are Promises or generators: a generator runs as a
-task of its own owner, so cancelling it aborts the calls it was waiting on, while a Promise already
+task of its own owner, so canceling it aborts the calls it was waiting on, while a Promise already
 running is only ignored.</p>
 <pre><code>const [forecast, alerts] = yield bar.all([bar.http.json(forecast_url), fetch_alerts()]);
 const reply = yield bar.race([bar.http.json(url), timeout_after(5)]);</code></pre>

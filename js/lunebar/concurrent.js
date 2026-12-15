@@ -4,11 +4,21 @@
 import { argument } from './arguments.js';
 import { AbortError } from './host.js';
 import { current_owner, Owner } from './owner.js';
+import { is_thenable } from './signal.js';
 import { is_generator, run_task } from './task.js';
+
+/** @typedef {PromiseLike<any> | Generator<unknown, any, any>} Item */
+
+/**
+ * What an item gives: a generator's return value, or a Promise's.
+ *
+ * @template I
+ * @typedef {I extends Generator<unknown, infer R, any> ? R : Awaited<I>} Given
+ */
 
 /** @type {import('./checks.js').Check} */
 const items = (v) =>
-    Array.isArray(v) && v.every((i) => is_generator(i) || i instanceof Promise)
+    Array.isArray(v) && v.every((i) => is_generator(i) || is_thenable(i))
         ? null
         : 'a list of Promises or generators';
 
@@ -17,21 +27,20 @@ const items = (v) =>
  * rejection rejects it and cancels the rest. Rejects with an AbortError if the caller's owner is
  * disposed first.
  *
- * @template T
- * @param {(Promise<T> | Generator<unknown, T>)[]} list Promises or generators, which run as tasks
- * @returns {Promise<T[]>}
+ * @template {readonly Item[] | []} L
+ * @param {L} list Promises or generators, which run as tasks
+ * @returns {Promise<{ -readonly [K in keyof L]: Given<L[K]> }>}
  */
 export function all(list) {
     argument('bar.all', items, list);
     return settle((resolve, reject, start) => {
-        /** @type {T[]} */
         const results = new Array(list.length);
         let left = list.length;
-        if (left === 0) resolve(results);
+        if (left === 0) resolve(/** @type {any} */ (results));
         list.forEach((item, i) => {
             start(item).then((value) => {
                 results[i] = value;
-                if (--left === 0) resolve(results);
+                if (--left === 0) resolve(/** @type {any} */ (results));
             }, reject);
         });
     });
@@ -39,11 +48,12 @@ export function all(list) {
 
 /**
  * `await bar.race([a, b])`: settles like the first of them to settle, and cancels the others.
- * Rejects with an AbortError if the caller's owner is disposed first.
+ * Rejects with an AbortError if the caller's owner is disposed first; with no items it stays
+ * pending until then.
  *
- * @template T
- * @param {(Promise<T> | Generator<unknown, T>)[]} list Promises or generators, which run as tasks
- * @returns {Promise<T>}
+ * @template {readonly Item[] | []} L
+ * @param {L} list Promises or generators, which run as tasks
+ * @returns {Promise<Given<L[number]>>}
  */
 export function race(list) {
     argument('bar.race', items, list);
@@ -53,9 +63,9 @@ export function race(list) {
 }
 
 /**
- * Runs `begin` with a `start` that makes each item a Promise under an owner of its own. Once the
- * result settles, the owners of items still running are disposed. A Promise that was already
- * running keeps running (its own owner decides), but its result is ignored.
+ * Runs `begin` with a `start` that makes each item a Promise under an owner of its own. At the
+ * moment the result settles, the owners of generators still running are disposed. A Promise that
+ * was already running keeps running (its own owner decides), but its result is ignored.
  *
  * @template R
  * @param {(
@@ -70,26 +80,41 @@ function settle(begin) {
     if (caller.disposed) return Promise.reject(new AbortError());
     /** @type {Set<Owner>} owners of the generators still running */
     const running = new Set();
+    let finished = false;
     let forget = () => {};
-    const result = new Promise((resolve, reject) => {
-        forget = caller.on_cleanup(() => reject(new AbortError()));
+    const finish = () => {
+        if (finished) return;
+        finished = true;
+        forget();
+        for (const child of running) child.dispose();
+    };
+    return new Promise((resolve, reject) => {
+        /** @param {unknown} error */
+        const fail = (error) => {
+            finish();
+            reject(error);
+        };
+        /** @param {R} value */
+        const succeed = (value) => {
+            finish();
+            resolve(value);
+        };
+        forget = caller.on_cleanup(() => fail(new AbortError()));
         /** @param {unknown} item */
         const start = (item) => {
             if (!is_generator(item)) return Promise.resolve(item);
             const child = new Owner(caller);
             running.add(child);
             const task = run_task(item, child);
-            const done = () => running.delete(child);
-            task.then(done, done);
+            // A generator that returned leaves its owner under the caller's: what it started lives
+            // as long as that. One that threw stays in `running`, so it is disposed with the rest
+            // and what it started before throwing doesn't outlive the call.
+            task.then(
+                () => running.delete(child),
+                () => {},
+            );
             return task;
         };
-        begin(resolve, reject, start);
+        begin(succeed, fail, start);
     });
-    // A finished generator's owner stays under the caller's: what it started lives as long as that.
-    const finish = () => {
-        forget();
-        for (const child of running) child.dispose();
-    };
-    result.then(finish, finish);
-    return /** @type {Promise<R>} */ (result);
 }
