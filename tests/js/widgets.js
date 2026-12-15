@@ -2,9 +2,10 @@
 // it skips (exit 77) without one; run it in headless Sway: `tools/bench/run.sh cargo test --test js`.
 import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { file_of } from 'lunebar:/lunebar/widgets/image.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { on_cleanup, state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown, until, wait } from './harness.js';
 
 needs_display();
 
@@ -312,18 +313,45 @@ test('an image takes a path relative to the config folder, decoded off the main 
     const picture = mount(w.image('pixel.png', { fit: 'cover' }));
     assert_eq(picture.get('content_fit'), 'cover');
     assert_eq(host.picture_shown(picture.id), null, 'nothing before the pool is done');
-    await wait(500);
-    assert_eq(host.picture_shown(picture.id), 1);
+    await until(() => host.picture_shown(picture.id) === 1);
 });
 
 test('an image whose source is cleared shows nothing', async () => {
     const src = state(/** @type {string | null} */ ('pixel.png'));
     const picture = mount(w.image(src));
-    await wait(500);
-    assert_eq(host.picture_shown(picture.id), 1);
+    await until(() => host.picture_shown(picture.id) === 1);
     src.set(null);
     await settle();
     assert_eq(host.picture_shown(picture.id), null);
+});
+
+test('a load still in flight when the source is cleared or replaced is dropped', async () => {
+    const pixel = file_of('pixel.png');
+    const picture = mount(w.image(undefined));
+    picture.set('file', pixel);
+    picture.set('file', null);
+    await wait(200);
+    assert_eq(host.picture_shown(picture.id), null, 'cleared');
+    picture.set('file', pixel);
+    picture.set('file', file_of('missing.png'));
+    await wait(200);
+    assert_eq(host.picture_shown(picture.id), null, 'replaced by one that fails');
+});
+
+test('an image that fails to load stops showing the one before', async () => {
+    const picture = mount(w.image('pixel.png'));
+    await until(() => host.picture_shown(picture.id) === 1);
+    picture.set('file', file_of('missing.png'));
+    await until(() => host.picture_shown(picture.id) === null);
+});
+
+test('freeing an image while it loads is harmless', async () => {
+    const before = host.handle_counts().widgets ?? 0;
+    const owner = new Owner(current_owner());
+    build(w.image('pixel.png'), new Mount({ owner }));
+    owner.dispose();
+    await wait(200);
+    assert_eq(host.handle_counts().widgets ?? 0, before);
 });
 
 test('widgets are freed with their owner and leave their parent', async () => {
