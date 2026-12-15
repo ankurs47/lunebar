@@ -54,25 +54,19 @@ which also accepts the <a href="widgets.html#common-props">common props</a>.</p>
   <li><a href="#focused-window">Focused window</a></li>
   <li><a href="#taskbar">Taskbar</a></li>
   <li><a href="#urgent">Urgent windows</a></li>
-  <li><a href="#keyboard-layout">Keyboard layout</a></li>
-  <li><a href="#mode">Binding mode</a></li>
   <li><a href="#tray">Tray</a></li>
   <li><a href="#clock">Clock</a></li>
   <li><a href="#weather">Weather</a></li>
   <li><a href="#volume">Volume</a></li>
   <li><a href="#network">Network</a></li>
-  <li><a href="#bluetooth">Bluetooth</a></li>
   <li><a href="#battery">Battery</a></li>
   <li><a href="#peripherals">Peripheral batteries</a></li>
   <li><a href="#power-profile">Power profile</a></li>
   <li><a href="#power-menu">Power menu</a></li>
   <li><a href="#stay-awake">Stay awake</a></li>
-  <li><a href="#media">Media</a></li>
-  <li><a href="#system">System stats</a></li>
   <li><a href="#brightness">Brightness</a></li>
-  <li><a href="#quick-settings">Quick settings</a></li>
   <li><a href="#notifications">Notifications</a></li>
-  <li><a href="#errors">Errors</a></li>
+  <li><a href="#planned">Planned</a></li>
 </ul>
 </nav>
 
@@ -128,25 +122,7 @@ window" and "close all".</p>
 <h2 id="urgent">Urgent windows</h2>
 <p><strong>Shows</strong> an alert icon when any unfocused window is asking for attention, plus a
 small icon for each such app; hidden otherwise. Click focuses the first one; the tooltip lists
-their titles.</p>
-<table>
-<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td colspan="3">None besides the common props.</td></tr>
-</table>
-
-<h2 id="keyboard-layout">Keyboard layout</h2>
-<p><strong>Shows</strong> the current keyboard layout, shortened ("US", "DE"); hidden while only one
-layout is configured. Click or scroll to cycle layouts.</p>
-<table>
-<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>format</code></td><td>first two letters</td><td>A function of the layout name, for the text</td></tr>
-<tr><td><code>names</code></td><td>none</td><td>An object mapping layout names to display names</td></tr>
-<tr><td><code>icon</code></td><td><code>true</code></td><td>Show the keyboard icon</td></tr>
-</table>
-
-<h2 id="mode">Binding mode</h2>
-<p><strong>Shows</strong> the name of the Sway mode or Hyprland submap you're in; hidden in the
-default mode. Takes <code>format</code>, a function of the mode name.</p>
+their titles. Takes no options besides the common props.</p>
 
 <h2 id="tray">Tray</h2>
 <p><strong>Shows</strong> the system tray: one icon per app that registered one, on a soft pill;
@@ -214,18 +190,6 @@ Offline, it reads muted and the tooltip says why.</p>
 <tr><td><code>editor</code></td><td><code>['nm-connection-editor']</code></td><td>The command for the "Network settings" button; <code>null</code> removes the button</td></tr>
 </table>
 
-<h2 id="bluetooth">Bluetooth</h2>
-<p><strong>Shows</strong> the Bluetooth icon and, with more than one, how many devices are
-connected. Click opens a dropdown: power switch, your paired devices (click to connect or
-disconnect, battery shown), a "Scan" button that lists nearby devices to pair, and the manager
-button. Middle-click toggles power.</p>
-<table>
-<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>when_off</code></td><td><code>'show'</code></td><td><code>'hide'</code> hides the widget while Bluetooth is off</td></tr>
-<tr><td><code>count</code></td><td><code>true</code></td><td>Show the connected count</td></tr>
-<tr><td><code>manager</code></td><td><code>['blueman-manager']</code></td><td>The command for the manager button; <code>null</code> removes it</td></tr>
-</table>
-
 <h2 id="battery">Battery</h2>
 <p><strong>Shows</strong> the laptop battery as an icon and a percent; green while charging, the
 icon colours by the level when low. The tooltip has the details: percent, time left or time to
@@ -269,34 +233,6 @@ quit).</p>
 <p><strong>Shows</strong> an open or closed eye; click toggles keeping the machine awake (idle
 inhibit). Hidden on compositors that can't do it. Takes no options besides the common props.</p>
 
-<h2 id="media">Media</h2>
-<p><strong>Shows</strong> a play/pause icon and "title - artist" of what's playing; hidden while
-nothing plays. Click opens a dropdown with the album art, seek slider, and the usual controls
-(shuffle, previous, play/pause, next, loop, volume). Middle-click plays or pauses; scroll changes
-track when enabled.</p>
-<table>
-<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>max_chars</code></td><td><code>38</code></td><td>Text cut to this many characters</td></tr>
-<tr><td><code>format</code></td><td>"title - artist"</td><td>A function of the live player, for the text</td></tr>
-<tr><td><code>art</code></td><td><code>false</code></td><td>Show the album art on the bar</td></tr>
-<tr><td><code>scroll</code></td><td><code>false</code></td><td>Scrolling changes track</td></tr>
-</table>
-
-<h2 id="system">System stats</h2>
-<p><strong>Shows</strong> CPU, memory and temperature, each with an icon, updating live. Click opens
-a dropdown: host and uptime; CPU total, load, per-core bars and a graph; temperature and a graph per
-sensor; fans; memory and swap; disks.</p>
-<table>
-<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>show</code></td><td><code>['cpu', 'memory', 'temperature']</code></td><td>Which stats appear on the bar: any of <code>cpu</code>, <code>memory</code>, <code>swap</code>, <code>temperature</code>, <code>load</code></td></tr>
-<tr><td><code>thresholds</code></td><td><code>{ cpu: [70, 90], memory: [80, 90], temperature: [90, 100] }</code></td><td>The warning and critical percents per stat</td></tr>
-<tr><td><code>history</code></td><td>60 samples</td><td>How many samples the graphs hold, or an object of your own history signals</td></tr>
-<tr><td><code>history_label</code></td><td>none</td><td>A caption for the graphs, e.g. <code>'Last 30 minutes'</code></td></tr>
-</table>
-<p>Feeding your own history (Prometheus, a file) is a matter of replacing the signal:</p>
-<pre><code>w.system({ history: { cpu: prom_range('100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100') },
-           history_label: 'Last 30 minutes' })</code></pre>
-
 <h2 id="brightness">Brightness</h2>
 <p><strong>Shows</strong> the display brightness as an icon and percent. Click opens a dropdown with
 one slider row per display (laptop backlight, then DDC/CI monitors); scroll changes it.</p>
@@ -306,21 +242,6 @@ one slider row per display (laptop backlight, then DDC/CI monitors); scroll chan
 <tr><td><code>scroll_step</code></td><td><code>5</code></td><td>Percent per scroll notch</td></tr>
 <tr><td><code>percent</code></td><td><code>true</code></td><td>Show the percent</td></tr>
 </table>
-
-<h2 id="quick-settings">Quick settings</h2>
-<p><strong>Shows</strong> a gear. Click opens a panel: toggle tiles in a two-column grid (Wi-Fi,
-Bluetooth, do not disturb, stay awake, power profile), then volume and brightness sliders and the
-power profile. A tile whose service or capability is missing is left out.</p>
-<table>
-<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>tiles</code></td><td>the built-in set</td><td>The tiles; a custom one is a plain object:</td></tr>
-</table>
-<pre><code>w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
-    name: 'desk_light', icon: bar.icon.lightbulb, title: 'Desk light',
-    active: () => ha.entity('light.desk').get()?.state === 'on',
-    on_toggle: () => ha.toggle('light.desk'),
-    details: null, wide: false,
-}] })</code></pre>
 
 <h2 id="notifications">Notifications</h2>
 <p><strong>Shows</strong> a bell with a count badge (99+), or a crossed bell while do-not-disturb is
@@ -336,11 +257,9 @@ cut to about two lines, a dismiss button, and a button per action the notificati
 urgency colours the card (red for critical, quiet for low). "Clear all" and a DND switch sit in the
 header.</p>
 
-<h2 id="errors">Errors</h2>
-<p><strong>Shows</strong> an alert icon when the bar caught errors — a config that didn't load, a
-widget callback that threw, the main loop stalling — with the count when there are several. Click
-opens the list with messages, locations and stacks. Added to every bar automatically; give a bar
-<code>errors: false</code> or place <code>w.errors</code> yourself. See <a href="diagnostics.html">Diagnostics</a>.</p>
+<h2 id="planned">Planned</h2>
+<div class="todo">TODO: keyboard layout, binding mode, Bluetooth, media, system stats, quick
+settings and the errors widget are designed but not implemented yet.</div>
 </main>
 <footer class="footer">
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·

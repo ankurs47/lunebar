@@ -310,69 +310,10 @@ it, and a running bar then reloads to read it again; items stored with
 <code>secret-tool store application lunebar name &lt;name&gt;</code> work too.</p>
 
 <h2 id="services">Services</h2>
-<p>Built-in services (<code>svc.audio</code>, <code>network</code>, <code>bluetooth</code>,
-<code>battery</code>, <code>power</code>, <code>media</code>, <code>compositor</code>,
-<code>system</code>, <code>brightness</code>, <code>location</code>, <code>tray</code>) expose each
-field as a signal, lists as live items keyed by <code>id</code>, and methods that return Promises
-when the outcome matters. See <a href="services.html">Services</a>. Custom services follow the same
-shape:</p>
-<pre><code>export default bar.service('weather', ({ available, feed, family }) => {
-    const current = bar.poll('10m', () => bar.http.json(NOW_URL));
-    const live = feed('alerts', ({ ready }) => {
-        bar.ws(ALERTS_URL, { on_message: msg => {
-            for (const a of msg.new) issued.emit(a);   // happened: an event
-            alerts.set(msg.active);                    // is: state
-            ready();
-        } });
-    });
-    const alerts = live.state([]);
-    const issued = live.event('issued');
-    const forecast = family(city => bar.poll('1h', () =>
-        bar.http.json(FORECAST_URL, { query: { city } })));
-    return { current, alerts, forecast, refresh: () => current.refresh() };
-});</code></pre>
-<ul>
-  <li><code>setup</code> runs once, on first access, under an owner that lives for the process. It
-  only declares; work starts when read. <code>name</code> is unique <code>snake_case</code>.</li>
-  <li><code>available</code> is a writable signal, <code>true</code> by default.</li>
-  <li><code>feed(name, start, { linger })</code>: work producing several signals.
-  <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
-  subscriber; <code>await f.use()</code> runs it for one linger period, for methods.
-  <code>f.event(name)</code> returns an emitter; handlers via <code>svc.&lt;name&gt;.on</code> keep
-  the feed running.</li>
-  <li><code>family(make, { linger })</code>: one signal per key, made under the service's owner.
-  <code>when_held(key, fn)</code> runs <code>fn</code> while a <code>hold(key)</code> exists.</li>
-</ul>
-<p>Built-in widgets read services only through these shapes, so <code>w.battery({ source })</code>
-takes any object with the same signals.</p>
-
-<h2 id="environment">Environment</h2>
-<table>
-<tr><th>API</th><th>What it does</th></tr>
-<tr><td><code>bar.caps</code></td><td>Frozen object of what the compositor can do; check this, never the compositor's name</td></tr>
-<tr><td><code>bar.hostname</code>, <code>bar.config_dir</code></td><td>The hostname; the config folder</td></tr>
-<tr><td><code>bar.try_import(path)</code></td><td>Imports from the config folder; <code>null</code> only when the file doesn't exist; loaded files are watched</td></tr>
-<tr><td><code>bar.merge(...configs)</code> (planned)</td><td>Deep-merges config objects; <code>null</code> removes a key</td></tr>
-<tr><td><code>bar.default_config</code> (planned)</td><td>The fallback config and a starting point</td></tr>
-<tr><td><code>bar.defaults</code> (planned)</td><td>Built-in default values to extend</td></tr>
-<tr><td><code>bar.apps.lookup(app_id)</code></td><td>Promise of <code>{ id, name, icon, actions, launch(), launch_action(id) }</code> or <code>null</code></td></tr>
-<tr><td><code>console.*</code></td><td>Logging, with <code>file:line</code> added (<a href="diagnostics.html">Diagnostics</a>)</td></tr>
-</table>
-
-<h2 id="planned">Planned</h2>
-<table>
-<tr><th>API</th><th>What it will do</th></tr>
-<tr><td><code>bar.persist(key, init)</code></td><td>A writable signal saved in <code>$XDG_STATE_HOME/lunebar/state.json</code>, surviving reloads</td></tr>
-<tr><td><code>bar.css(() => css)</code></td><td>CSS built by config code, for continuously varying values</td></tr>
-<tr><td><code>bar.all(...)</code>, <code>bar.race(...)</code>, <code>bar.all_settled(...)</code></td><td>Concurrent waits with cancellation</td></tr>
-<tr><td><code>bar.errors</code></td><td>The error widget's entries as a signal</td></tr>
-<tr><td><code>bar.service(name, setup)</code></td><td>Custom services</td></tr>
-<tr><td><code>w.bluetooth</code></td><td>Bluetooth built-in widget</td></tr>
-</table>
-</main>
-<footer class="footer">
-  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
-  <a href="development.html">Development</a>
-</footer>
-</body>
-</html>
+<p>Built-in services (<code>svc.audio</code>, <code>network</code>, <code>battery</code>,
+<code>power</code>, <code>compositor</code>, <code>brightness</code>, <code>location</code>,
+<code>tray</code>, <code>notifications</code>) expose each field as a signal, lists as live items
+keyed by <code>id</code>, and methods that return Promises when the outcome matters. See
+<a href="services.html">Services</a>.</p>
+<p><strong>Custom services</strong> (<code>bar.service(name, setup)</code>) are planned but not
+implemented yet.</p>
