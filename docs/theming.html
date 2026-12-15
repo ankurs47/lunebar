@@ -32,17 +32,76 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#files">Your files</a></li>
-  <li><a href="#themes">Themes</a></li>
-  <li><a href="#contract">The theme contract</a></li>
-  <li><a href="#primitives">How props paint</a></li>
-  <li><a href="#bar">The bar's variables</a></li>
-  <li><a href="#dropdown">The dropdown's variables</a></li>
-  <li><a href="#classes">Classes and the node tree</a></li>
-  <li><a href="#stable">The stable classes</a></li>
-  <li><a href="#components">Components' variables</a></li>
-  <li><a href="#hot-reload">Hot reload and matugen</a></li>
-  <li><a href="#limits">What GTK CSS can't do</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#files">Your files</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#themes">Themes</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#contract">The theme contract</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of The theme contract"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#contract-seeds">Seeds and tones</a></li>
+<li><a href="#contract-variables">The variables</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#primitives">How props paint</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of How props paint"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#primitives-states">States</a></li>
+<li><a href="#primitives-shapes">Surfaces, shapes and styles</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#bar">The bar's variables</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#dropdown">The dropdown's variables</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#classes">Classes and the node tree</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Classes and the node tree"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#classes-tree">The node tree</a></li>
+<li><a href="#classes-spacing">Spacing</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#stable">The stable classes</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#components">Components' variables</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#hot-reload">Hot reload and matugen</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#limits">What GTK CSS can't do</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -79,6 +138,7 @@ switching themes is one line: <code>theme: saved_theme</code> where <code>saved_
 signal. (Saving the choice across restarts comes with planned <code>bar.persist</code>.)</p>
 
 <h2 id="contract">The theme contract</h2>
+<h3 id="contract-seeds">Seeds and tones</h3>
 <p>Three colors seed every other color; the base stylesheet derives the rest:</p>
 <ul>
   <li><strong>Seeds</strong> (<code>:root</code>): <code>--surface</code>, <code>--text</code>,
@@ -94,6 +154,7 @@ signal. (Saving the choice across restarts comes with planned <code>bar.persist<
 <p>You can override any derived value with the same name — for example
 <code>--text-dim: #a9b1d6;</code> — and overriding a seed on a bar or a dropdown re-derives every
 color inside it.</p>
+<h3 id="contract-variables">The variables</h3>
 <table>
 <tr><th>Variable</th><th>Role</th></tr>
 <tr><td><code>--surface</code>, <code>--text</code>, <code>--accent</code></td><td>Bar and cards; text; active workspace, fills, switches</td></tr>
@@ -123,6 +184,7 @@ toned text and icons take the hue themselves, a toned container only passes it d
 <code>variant</code> reads <code>--tone</code> (the accent's with none set) to paint plain, tinted,
 filled or outline. <code>emphasis</code> reads the grays. Data primitives (graphs, progress,
 sliders, switches) fill with <code>var(--tone, var(--accent))</code>.</p>
+<h3 id="primitives-states">States</h3>
 <table>
 <tr><th>State</th><th>Variables</th></tr>
 <tr><td><code>:hover</code></td><td><code>--hover-bg</code>, <code>--hover-shadow</code></td></tr>
@@ -132,6 +194,7 @@ sliders, switches) fill with <code>var(--tone, var(--accent))</code>.</p>
 <tr><td><code>.disabled</code>, <code>:disabled</code></td><td><code>--disabled-opacity</code> (0.45)</td></tr>
 <tr><td><code>.pending</code>, <code>.stale</code>, <code>.failed</code></td><td><code>--pending-opacity</code>, <code>--pending-animation</code>, <code>--stale-opacity</code>, <code>--failed-opacity</code></td></tr>
 </table>
+<h3 id="primitives-shapes">Surfaces, shapes and styles</h3>
 <p>Surfaces (<code>surface: 'panel'</code> and so on) each have
 <code>--&lt;level&gt;-bg</code>, <code>--&lt;level&gt;-border</code>,
 <code>--&lt;level&gt;-radius</code> and <code>--&lt;level&gt;-shadow</code> for <code>panel</code>,
@@ -190,6 +253,7 @@ A theme sets <code>--bar-bg</code>, not a <code>window.bar</code> background. Th
 <code>--font-size</code>, not the bar's type.</p>
 
 <h2 id="classes">Classes and the node tree</h2>
+<h3 id="classes-tree">The node tree</h3>
 <pre><code>window.bar.&lt;bar name&gt;.position-&lt;top|bottom&gt;[.blur][.&lt;class&gt;…]
 └── box                                      (GtkCenterBox)
     ├── box.left / box.center / box.right
@@ -215,6 +279,7 @@ tooltip                                        (its own surface)
 <tr><td><code>pending</code>, <code>failed</code>, <code>stale</code></td><td>A widget with <code>status:</code></td><td>As its source stands</td></tr>
 <tr><td><code>dropdown</code>, name, <code>class</code></td><td>Popover</td><td>Always</td></tr>
 </table>
+<h3 id="classes-spacing">Spacing</h3>
 <p><strong>Spacing</strong> between a box's children is the theme's: base.css gives <code>.row</code>
 and <code>.column</code> a <code>border-spacing</code> (6 px) that a component's rule overrides, and
 so does a theme or <code>style.css</code>. The <code>spacing</code> prop replaces it for one box or
@@ -307,5 +372,6 @@ itself.</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

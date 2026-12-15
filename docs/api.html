@@ -32,24 +32,132 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#quick-start">A working widget</a></li>
-  <li><a href="#signals">Signals and state</a></li>
-  <li><a href="#pending">Pending: no value yet</a></li>
-  <li><a href="#effects">Effects and owners</a></li>
-  <li><a href="#generators">Code that waits</a></li>
-  <li><a href="#polls">Polls</a></li>
-  <li><a href="#actions">Actions</a></li>
-  <li><a href="#arming">Arming</a></li>
-  <li><a href="#time">Time and formatting</a></li>
-  <li><a href="#http">HTTP</a></li>
-  <li><a href="#ws">WebSockets</a></li>
-  <li><a href="#processes">Processes and files</a></li>
-  <li><a href="#pick">Reducing large results</a></li>
-  <li><a href="#dbus">D-Bus</a></li>
-  <li><a href="#secrets">Secrets</a></li>
-  <li><a href="#services">Services</a></li>
-  <li><a href="#environment">Environment</a></li>
-  <li><a href="#planned">Planned</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#quick-start">A working widget</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#signals">Signals and state</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Signals and state"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#signals-making">Making and reading signals</a></li>
+<li><a href="#signals-rules">Rules that keep the model simple</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#pending">Pending: no value yet</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#effects">Effects and owners</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#generators">Code that waits</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#polls">Polls</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#actions">Actions</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#arming">Arming</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#time">Time and formatting</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Time and formatting"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#time-timers">Timers</a></li>
+<li><a href="#time-format">Formatting and levels</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#http">HTTP</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of HTTP"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#http-making">Making requests</a></li>
+<li><a href="#http-response">Response and errors</a></li>
+<li><a href="#http-cache">Caching and backoff</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#ws">WebSockets</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of WebSockets"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#ws-connecting">Connecting</a></li>
+<li><a href="#ws-members">Members</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#processes">Processes and files</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Processes and files"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#processes-commands">Running commands</a></li>
+<li><a href="#processes-streams">Streams and files</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#pick">Reducing large results</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#dbus">D-Bus</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of D-Bus"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#dbus-proxies">Proxies and properties</a></li>
+<li><a href="#dbus-calls">Calls and object trees</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#secrets">Secrets</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#services">Services</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Services"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#services-builtin">Built-in services</a></li>
+<li><a href="#services-custom">Custom services</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#environment">Environment</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#planned">Planned</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -80,6 +188,7 @@ export default {
 <h2 id="signals">Signals and state</h2>
 <p>Signals are the reactivity primitive. Anything a widget shows that can change is a signal; a
 widget prop takes a value, a signal, or a function that reads signals and is re-run on change.</p>
+<h3 id="signals-making">Making and reading signals</h3>
 <table>
 <tr><th>To</th><th>Use</th></tr>
 <tr><td>Hold a writable value</td><td><code>bar.state(init)</code> — <code>.get()</code>, <code>.peek()</code> (read without subscribing), <code>.set(v)</code>, <code>.update(fn)</code>, <code>.map(fn)</code>, <code>await .ready()</code></td></tr>
@@ -91,7 +200,7 @@ widget prop takes a value, a signal, or a function that reads signals and is re-
 <tr><td>Pick by a boolean</td><td><code>s.choose(a, b)</code></td></tr>
 <tr><td>Flip a boolean</td><td><code>s.toggle()</code></td></tr>
 </table>
-<p>Rules that keep the model simple:</p>
+<h3 id="signals-rules">Rules that keep the model simple</h3>
 <ul>
   <li><strong>Props and plain derives are synchronous</strong> — only effects, polls and async
   derives may wait. A set schedules one update flush, just before GTK redraws.</li>
@@ -206,10 +315,15 @@ w.column(['reboot', 'power_off'].map(key => w.column([
 </ul>
 
 <h2 id="time">Time and formatting</h2>
+<h3 id="time-timers">Timers</h3>
 <table>
 <tr><th>API</th><th>What it does</th></tr>
 <tr><td><code>await bar.sleep(s)</code></td><td>Waits; aborted with its owner</td></tr>
 <tr><td><code>bar.after(s, fn)</code>, <code>bar.every(s, fn)</code></td><td>One-off and repeating timers that stop with their owner; return a cancel function</td></tr>
+</table>
+<h3 id="time-format">Formatting and levels</h3>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
 <tr><td><code>bar.format.percent/bytes/duration/celsius(v)</code></td><td>The text built-ins show; <code>null</code> is <code>''</code></td></tr>
 <tr><td><code>bar.format.rate(bytes_per_s)</code></td><td>A network rate: <code>'340 KB/s'</code></td></tr>
 <tr><td><code>bar.format.duration(s, { style: 'clock' })</code></td><td><code>'3:45'</code>, <code>'1:02:03'</code>; the default style is <code>'2 h 10 min'</code></td></tr>
@@ -220,6 +334,7 @@ w.column(['reboot', 'power_off'].map(key => w.column([
 </table>
 
 <h2 id="http">HTTP</h2>
+<h3 id="http-making">Making requests</h3>
 <pre><code>await bar.http.json(url, opts)            // the body parsed as JSON
 await bar.http.text(url, opts)            // the body as text
 await bar.http.request(url, opts)         // the full response</code></pre>
@@ -229,18 +344,26 @@ await bar.http.request(url, opts)         // the full response</code></pre>
   left out. <code>json</code> is sent with <code>Content-Type: application/json</code>.</li>
   <li><strong>Response:</strong> <code>{ status, reason, ok, headers, text, json, picked }</code>;
   header names in lower case.</li>
+</ul>
+<h3 id="http-response">Response and errors</h3>
+<ul>
   <li><strong>Errors:</strong> a non-2xx status rejects with <code>bar.HttpError</code>
   (<code>e.status</code>, <code>e.response</code>, <code>e.reason</code> like <code>'404 Not
   Found'</code>) unless <code>check: false</code>. Timeout 10 s; every call ends with its owner.</li>
-  <li><strong>Cache and backoff are automatic:</strong> one libsoup session with a 4 MB cache
+</ul>
+<h3 id="http-cache">Caching and backoff</h3>
+<ul>
+  <li>One libsoup session with a 4 MB cache
   (<code>$XDG_CACHE_HOME/lunebar/http</code>), and a <code>429</code>/<code>503</code> with
   <code>Retry-After</code> holds back requests to that host.</li>
 </ul>
 <p>A fetch that refreshes is one line: <code>bar.poll('10m', () => bar.http.json(url))</code>.</p>
 
 <h2 id="ws">WebSockets</h2>
+<h3 id="ws-connecting">Connecting</h3>
 <p><code>bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })</code>
 reconnects with backoff, pings every 30 s, and closes with its owner.</p>
+<h3 id="ws-members">Members</h3>
 <table>
 <tr><th>Member</th><th>What it does</th></tr>
 <tr><td><code>send(msg)</code></td><td>Sends; objects as JSON</td></tr>
@@ -254,11 +377,16 @@ arrive parsed when they're JSON, else as text. Subscriptions go out once <code>o
 finished and again, with new ids, after each reconnect.</p>
 
 <h2 id="processes">Processes and files</h2>
+<h3 id="processes-commands">Running commands</h3>
 <table>
 <tr><th>API</th><th>What it does</th></tr>
 <tr><td><code>await bar.exec(cmd, opts)</code></td><td>Runs to completion: <code>{ stdout, status, stderr }</code>. <code>cmd</code> is an array (no shell). Non-zero rejects with <code>bar.ExecError</code> unless <code>check: false</code>; timeout 10 s; killed with its owner</td></tr>
 <tr><td><code>await bar.exec.json(cmd, opts)</code></td><td>stdout parsed as JSON</td></tr>
 <tr><td><code>bar.spawn(cmd)</code></td><td>Detached; never waited on or stopped</td></tr>
+</table>
+<h3 id="processes-streams">Streams and files</h3>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
 <tr><td><code>bar.process(cmd, { on_message, on_exit, restart })</code></td><td>A long-running child, stdout by line; <code>{ running, write, close }</code>; <code>restart: true</code> restarts with backoff</td></tr>
 <tr><td><code>bar.follow(cmd, { init, parse, linger })</code></td><td>Signal of a long-running child's latest line, parsed; runs only while read</td></tr>
 <tr><td><code>bar.socket(path, { on_open, on_message, on_close })</code></td><td>Unix socket client, <code>'lines'</code> or <code>'json'</code>; reconnects</td></tr>
@@ -281,6 +409,7 @@ exactly one output. Use it only when it shrinks the data:</p>
 <pre><code>const rows = yield bar.http.json(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' });</code></pre>
 
 <h2 id="dbus">D-Bus</h2>
+<h3 id="dbus-proxies">Proxies and properties</h3>
 <pre><code>const upower = yield bar.dbus.system.proxy('org.freedesktop.UPower');   // or .session
 const on_battery = upower.prop('OnBattery');</code></pre>
 <ul>
@@ -290,6 +419,9 @@ const on_battery = upower.prop('OnBattery');</code></pre>
   starts the daemon; its properties are empty while the name has no owner.</li>
   <li><code>p.prop(name)</code>: signal, kept current, <code>null</code> while unset; writable ones
   take <code>await .set(v)</code>.</li>
+</ul>
+<h3 id="dbus-calls">Calls and object trees</h3>
+<ul>
   <li><code>await p.call(method, ...args)</code>: its value; an array for several,
   <code>undefined</code> for none. <code>p.on(signal, fn)</code>: subscribes under the current
   owner.</li>
@@ -310,13 +442,14 @@ it, and a running bar then reloads to read it again; items stored with
 <code>secret-tool store application lunebar name &lt;name&gt;</code> work too.</p>
 
 <h2 id="services">Services</h2>
+<h3 id="services-builtin">Built-in services</h3>
 <p>Built-in services (<code>svc.audio</code>, <code>network</code>, <code>battery</code>,
 <code>power</code>, <code>compositor</code>, <code>brightness</code>, <code>location</code>,
 <code>tray</code>, <code>notifications</code>) expose each field as a signal, lists as live items
 keyed by <code>id</code>, and methods that return Promises when the outcome matters. See
 <a href="services.html">Services</a>.</p>
-<p><strong>Custom services</strong> (<code>bar.service(name, setup)</code>) are planned but not
-implemented yet.</p>
+<h3 id="services-custom">Custom services</h3>
+<p><code>bar.service(name, setup)</code> is planned but not implemented yet.</p>
 
 <h2 id="environment">Environment</h2>
 <table>
@@ -348,5 +481,6 @@ implemented yet.</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

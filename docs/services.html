@@ -32,19 +32,52 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#how">How to use them</a></li>
-  <li><a href="#lifecycle">When they run</a></li>
-  <li><a href="#options">Options</a></li>
-  <li><a href="#audio">Audio</a></li>
-  <li><a href="#network">Network</a></li>
-  <li><a href="#battery">Battery</a></li>
-  <li><a href="#power">Power</a></li>
-  <li><a href="#compositor">Compositor</a></li>
-  <li><a href="#brightness">Brightness</a></li>
-  <li><a href="#location">Location</a></li>
-  <li><a href="#tray">Tray</a></li>
-  <li><a href="#notifications">Notifications</a></li>
-  <li><a href="#custom">Custom services</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#how">How to use them</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of How to use them"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#how-fields">Fields</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#lifecycle">When they run</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#options">Options</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#the-services">The services</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of The services"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#audio">Audio</a></li>
+<li><a href="#network">Network</a></li>
+<li><a href="#battery">Battery</a></li>
+<li><a href="#power">Power</a></li>
+<li><a href="#compositor">Compositor</a></li>
+<li><a href="#brightness">Brightness</a></li>
+<li><a href="#location">Location</a></li>
+<li><a href="#tray">Tray</a></li>
+<li><a href="#notifications">Notifications</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#planned">Planned</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#custom">Custom services</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -58,7 +91,8 @@ UPower, libpulse, the compositor, the notification daemon — and hand config co
 
 
 <h2 id="how">How to use them</h2>
-<p>Three kinds of things live on a service, and they look alike across all of them:</p>
+<h3 id="how-fields">Fields</h3>
+<p>Fields are the current state; they look alike across all services:</p>
 <ul>
   <li><strong>Fields</strong> are signals of the current state: <code>svc.battery.percent</code>,
   <code>svc.network.state</code>. A field you can change (the volume,
@@ -100,7 +134,8 @@ and the values come back.</p>
 last reader, seconds; default 10). Unknown keys fail the config. Per-service options are in each
 section below.</p>
 
-<h2 id="audio">Audio</h2>
+<h2 id="the-services">The services</h2>
+<h3 id="audio">Audio</h3>
 <p>Volume and devices, through libpulse — serves PipeWire-pulse and PulseAudio alike. If the sound
 server dies, everything empties and the service retries until it's back.</p>
 <table>
@@ -121,7 +156,7 @@ server dies, everything empties and the service retries until it's back.</p>
 <code>device.make_default()</code>, <code>stream.move_to(device_id)</code>.</p>
 <p><strong>Option:</strong> <code>max_volume</code> (100).</p>
 
-<h2 id="network">Network</h2>
+<h3 id="network">Network</h3>
 <p>Connections and Wi-Fi, from NetworkManager.</p>
 <table>
 <tr><th>Field</th><th>What it is</th></tr>
@@ -143,7 +178,7 @@ A network has <code>ssid</code>, <code>strength</code>, <code>security</code> (<
 refuse: use the connection editor) and <code>forget()</code>. <code>svc.network.scan()</code>
 rescans Wi-Fi.</p>
 
-<h2 id="battery">Battery</h2>
+<h3 id="battery">Battery</h3>
 <p>Laptop and device batteries, from UPower.</p>
 <table>
 <tr><th>Field</th><th>What it is</th></tr>
@@ -156,7 +191,7 @@ rescans Wi-Fi.</p>
 <tr><td><code>devices</code></td><td>Every battery but AC — mouse, keyboard, headset — laptop first</td></tr>
 </table>
 
-<h2 id="power">Power</h2>
+<h3 id="power">Power</h3>
 <p>Session actions (logind), the power profile (power-profiles-daemon) and staying awake.</p>
 <table>
 <tr><th>Field</th><th>What it is</th></tr>
@@ -171,7 +206,7 @@ rescans Wi-Fi.</p>
 <code>hibernate()</code>, <code>reboot()</code>, <code>power_off()</code>. Logout is
 <code>svc.compositor.quit()</code>.</p>
 
-<h2 id="compositor">Compositor</h2>
+<h3 id="compositor">Compositor</h3>
 <p>Workspaces, windows and what your compositor can do, whatever the compositor. Widgets should
 check <code>bar.caps</code> rather than this service's name.</p>
 <table>
@@ -195,7 +230,7 @@ check <code>bar.caps</code> rather than this service's name.</p>
 <code>toggle_overview()</code>, <code>power_off_monitors()</code>, <code>quit()</code> — each throws
 on a compositor that can't do it. No raw command method: use <code>bar.exec</code>.</p>
 
-<h2 id="brightness">Brightness</h2>
+<h3 id="brightness">Brightness</h3>
 <p>Display brightness: the laptop backlight (through logind, no special permissions) and external
 DDC/CI monitors (through <code>ddcutil</code>).</p>
 <table>
@@ -212,7 +247,7 @@ simply don't appear. <code>svc.brightness.hold('live')</code> polls monitors eve
 <p><strong>Options:</strong> <code>ddc</code> (<code>true</code>), <code>min</code>
 (<code>1</code> — a slider never blanks the panel).</p>
 
-<h2 id="location">Location</h2>
+<h3 id="location">Location</h3>
 <p>Where the machine is, for widgets that need it (weather). Follows a laptop as it travels, with
 no config edits. Sources, best first: GeoClue (the desktop's location service — Wi-Fi, GPS or IP,
 which you can switch off or limit system-wide), then the system time zone, which needs no network
@@ -237,7 +272,7 @@ users=</code></pre>
 builds default to beaconDB. Without one GeoClue falls back to the IP address, at city accuracy at
 best.</p>
 
-<h2 id="tray">Tray</h2>
+<h3 id="tray">Tray</h3>
 <p>The system tray host: Lunebar registers as the StatusNotifier host, so apps hide into the bar
 instead of closing. It runs the watcher if no other app does.</p>
 <table>
@@ -251,7 +286,7 @@ instead of closing. It runs the watcher if no other app does.</p>
 <code>activate()</code>, <code>secondary_activate()</code>, <code>scroll(dir)</code>,
 <code>menu(parent?)</code>, <code>click_menu(entry_id)</code>.</p>
 
-<h2 id="notifications">Notifications</h2>
+<h3 id="notifications">Notifications</h3>
 <p>The bell's data, over mako, dunst or swaync. Lunebar is not a notification daemon — the daemon
 shows the popups; Lunebar shows the bell, the count and, where the daemon has no history list, the
 center. <strong>mako is the recommendation</strong>: it does popups, DND and history at the
@@ -306,5 +341,6 @@ WebSocket API); the shape is:</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

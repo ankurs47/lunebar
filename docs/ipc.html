@@ -32,12 +32,45 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#commands">Commands</a></li>
-  <li><a href="#msg">lunebar msg</a></li>
-  <li><a href="#custom">Custom commands</a></li>
-  <li><a href="#socket">Socket and protocol</a></li>
-  <li><a href="#instance">Single instance</a></li>
-  <li><a href="#planned">Planned</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#commands">Commands</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#msg">lunebar msg</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#custom">Custom commands</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Custom commands"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#custom-register">Registering a handler</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#socket">Socket and protocol</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Socket and protocol"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#socket-path">The socket</a></li>
+<li><a href="#socket-protocol">The protocol</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#instance">Single instance</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#planned">Planned</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -76,6 +109,7 @@ For a keybinding:</p>
 Mod+N { spawn "lunebar" "msg" "toggle" "notifications"; }</code></pre>
 
 <h2 id="custom">Custom commands</h2>
+<h3 id="custom-register">Registering a handler</h3>
 <p>Register a handler in config code, call it from anywhere:</p>
 <pre><code>const vpn = bar.state(false);
 bar.ipc.on('vpn', async () =&gt; {
@@ -92,18 +126,18 @@ bar.ipc.on('vpn', async () =&gt; {
 </ul>
 
 <h2 id="socket">Socket and protocol</h2>
+<h3 id="socket-path">The socket</h3>
 <ul>
   <li><strong>Path:</strong> <code>$XDG_RUNTIME_DIR/lunebar/&lt;display&gt;.sock</code>
   (<code>&lt;display&gt;</code> from <code>$WAYLAND_DISPLAY</code>), folder mode 0700;
   <code>LUNEBAR_SOCKET</code> overrides it and is set for the bar's children.</li>
-  <li><strong>Protocol:</strong> one request per connection; one JSON line each way.</li>
-</ul>
-<pre><code>{"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
-{"ok": true, "result": null}</code></pre>
-<ul>
   <li><strong>Access:</strong> socket permissions only; nothing reachable goes beyond what the
   config already does.</li>
 </ul>
+<h3 id="socket-protocol">The protocol</h3>
+<p>One request per connection; one JSON line each way.</p>
+<pre><code>{"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
+{"ok": true, "result": null}</code></pre>
 
 <h2 id="instance">Single instance</h2>
 <ul>
@@ -126,5 +160,6 @@ commands (<code>errors</code>, <code>stats</code>, <code>log</code>, <code>heap<
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

@@ -29,14 +29,66 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#why-lunebar">Why Lunebar</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#what-it-does">What it does</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of What it does"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#a-bar-you-configure">A bar you configure</a></li>
+<li><a href="#rich-dropdowns">Rich dropdowns</a></li>
+<li><a href="#custom-widgets-in-javascript">Custom widgets in JavaScript</a></li>
+<li><a href="#real-css-theming">Real CSS theming</a></li>
+<li><a href="#compositor-aware">Compositor-aware</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#compositors">Compositors</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#a-first-config">A first config</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#out-of-scope">Out of scope</a>
+</div>
+</li>
+</ul>
+</nav>
 </aside>
 <div class="content">
 <main>
-<h1>Lunebar</h1>
-<p class="tagline"><strong>A Wayland status bar configured in JavaScript and styled with CSS.</strong></p>
+<section class="hero">
+<h1>Lunebar<span class="tick">.</span></h1>
+<p class="tagline"><strong>A Wayland status bar configured in JavaScript and styled with
+CSS.</strong></p>
 <p class="lead">Lunebar is written in Rust with GTK4 and embeds a JavaScript engine (QuickJS-ng).
 Standard widgets work out of the box; custom widgets, dropdowns and data sources are JavaScript
 running inside the bar.</p>
+<div class="hero-actions">
+  <a class="button" href="installation.html">Get started</a>
+  <a class="button secondary" href="config.html">See a config</a>
+  <a class="button secondary" href="https://github.com/ankurs47/lunebar">Source on GitHub</a>
+</div>
+<p class="hero-meta">
+  <span>Rust</span>
+  <span>GTK4</span>
+  <span>QuickJS-ng</span>
+  <span>MIT licensed</span>
+</p>
+</section>
 
 <div class="callout">
 <p><strong>Status: early.</strong> Bars per output, widget primitives, CSS theming and in-process
@@ -44,29 +96,41 @@ config reload work; built-in widgets and services are still landing. The API wil
 1.0.</p>
 </div>
 
-<h2>Why Lunebar</h2>
+<h2 id="why-lunebar">Why Lunebar</h2>
 <p>A status bar should be config, not a program: pick the standard widgets, lay them out, and move
 on. When a widget doesn't exist, write it in the same language as the config, with the same
 primitives the built-ins use. And it should look right: real CSS, not theme variables bolted onto a
 widget toolkit.</p>
 
-<h2>What it does</h2>
-<ul>
-  <li><strong>A bar you configure.</strong> Built-in widgets cover workspaces, the focused window,
-  taskbar, tray, clock and calendar, weather, audio, network, Bluetooth, battery, power profiles,
-  media, system stats, brightness (backlight and DDC/CI), notifications and more.</li>
-  <li><strong>Rich dropdowns.</strong> Anchored panels with sliders, toggles and live lists, styled
-  with the same CSS as the bar.</li>
-  <li><strong>Custom widgets and services in JavaScript, in process.</strong> Timers, file watches,
-  sockets, HTTP, WebSockets and D-Bus through a friendly API, with no shell subprocess on every
-  tick. Built-in widgets use the same API.</li>
-  <li><strong>Real CSS theming.</strong> GTK CSS with custom-property palettes and hot reload,
-  matugen-friendly.</li>
-  <li><strong>Compositor-aware, not compositor-named.</strong> Widgets check what the compositor can
-  do and degrade gracefully, so a new compositor needs only a backend.</li>
-</ul>
+<h2 id="what-it-does">What it does</h2>
+<div class="cards">
+  <div class="card">
+    <h3 id="a-bar-you-configure">A bar you configure</h3>
+    <p>Built-in widgets cover workspaces, the focused window, taskbar, tray, clock and calendar,
+    weather, audio, network, battery, power and more.</p>
+  </div>
+  <div class="card">
+    <h3 id="rich-dropdowns">Rich dropdowns</h3>
+    <p>Anchored panels with sliders, toggles and live lists, styled with the same CSS as the
+    bar.</p>
+  </div>
+  <div class="card">
+    <h3 id="custom-widgets-in-javascript">Custom widgets in JavaScript</h3>
+    <p>Timers, file watches, sockets, HTTP, WebSockets and D-Bus through a friendly API, run
+    in-process. Built-in widgets use the same API.</p>
+  </div>
+  <div class="card">
+    <h3 id="real-css-theming">Real CSS theming</h3>
+    <p>GTK CSS with custom-property palettes and hot reload, matugen-friendly.</p>
+  </div>
+  <div class="card">
+    <h3 id="compositor-aware">Compositor-aware</h3>
+    <p>Widgets check what the compositor can do and degrade gracefully, so a new compositor needs
+    only a backend.</p>
+  </div>
+</div>
 
-<h2>Compositors</h2>
+<h2 id="compositors">Compositors</h2>
 <table>
 <tr><th>Compositor</th><th>Support</th></tr>
 <tr><td>Hyprland</td><td>First target, through its IPC sockets</td></tr>
@@ -75,7 +139,7 @@ widget toolkit.</p>
 <tr><td>Others</td><td>A generic backend through <code>ext-workspace</code> and <code>foreign-toplevel</code></td></tr>
 </table>
 
-<h2>A first config</h2>
+<h2 id="a-first-config">A first config</h2>
 <p><code>~/.config/lunebar/init.js</code> is the entry point and may <code>import</code> other
 files. The config reloads in process when any loaded file changes; stylesheets reload in place.</p>
 <pre><code>import { w } from 'lunebar';
@@ -94,7 +158,7 @@ export default {
 <p>See <a href="installation.html">Installation</a> to build and run, then
 <a href="config.html">Configuration</a>.</p>
 
-<h2>Out of scope</h2>
+<h2 id="out-of-scope">Out of scope</h2>
 <p>Lunebar is only a bar. Use separate programs for the lock screen (hyprlock), idle (hypridle),
 notifications (swaync), the polkit agent, the launcher, clipboard history (cliphist + fuzzel) and
 volume/brightness OSD (swayosd).</p>
@@ -105,5 +169,6 @@ volume/brightness OSD (swayosd).</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

@@ -29,18 +29,64 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#requirements">Requirements</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Requirements"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#requirements-required">Required</a></li>
+<li><a href="#requirements-optional">Optional at runtime</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#building-from-source">Building from source</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#packages">Packages</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#running">Running</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Running"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#running-start">Starting the bar</a></li>
+<li><a href="#running-starter">Starter files</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#autostart">Autostart</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#updating">Updating</a>
+</div>
+</li>
+</ul>
+</nav>
 </aside>
 <div class="content">
 <main>
 <h1>Installation</h1>
 
-<h2>Requirements</h2>
+<h2 id="requirements">Requirements</h2>
+<h3 id="requirements-required">Required</h3>
 <ul>
   <li>Rust (the pinned toolchain installs itself on first build; <code>rustup</code> recommended)</li>
   <li>GTK 4.20 or later, with <code>gtk4-layer-shell</code> 1.3 or later</li>
   <li>A Wayland compositor: Hyprland, Niri or Sway, or any compositor with the generic protocols</li>
 </ul>
-<p>Optional, at runtime:</p>
+<h3 id="requirements-optional">Optional at runtime</h3>
 <ul>
   <li>NetworkManager, BlueZ, UPower, power-profiles-daemon, logind and libpulse (PipeWire-pulse works)
   for the matching services; a widget whose service is missing hides itself</li>
@@ -49,7 +95,7 @@
   <li>A notification daemon (mako, dunst or swaync) for the notifications bell</li>
 </ul>
 
-<h2>Building from source</h2>
+<h2 id="building-from-source">Building from source</h2>
 <p>On Fedora:</p>
 <pre><code>sudo dnf install rustup gcc gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel dbus-daemon
 rustup-init -y
@@ -58,24 +104,25 @@ cargo build --release</code></pre>
 <p>The result is one executable, <code>target/release/lunebar</code>, which is both the bar and its
 client.</p>
 
-<h2>Packages</h2>
+<h2 id="packages">Packages</h2>
 <div class="todo">TODO: distro packages do not exist yet (planned: a Fedora COPR first).</div>
 
-<h2>Running</h2>
+<h2 id="running">Running</h2>
+<h3 id="running-start">Starting the bar</h3>
 <pre><code>lunebar            # the bar, in the foreground
 lunebar --replace  # take over from a running instance</code></pre>
 <p>It reads <code>$XDG_CONFIG_HOME/lunebar/init.js</code> (default
 <code>~/.config/lunebar/init.js</code>). Without a config it runs a built-in default, so a first
 launch works as is.</p>
-<p>Get started with the starter files:</p>
+<h3 id="running-starter">Starter files</h3>
 <pre><code>lunebar init       # writes init.js, style.css, jsconfig.json and a matugen template
 lunebar check      # type-validates the config without starting bars</code></pre>
 
-<h2>Autostart</h2>
+<h2 id="autostart">Autostart</h2>
 <div class="todo">TODO: document autostart from Hyprland, Niri and Sway, and the packaged
 <code>lunebar.service</code> user unit.</div>
 
-<h2>Updating</h2>
+<h2 id="updating">Updating</h2>
 <p>After upgrading Lunebar, refresh the generated editor-support files with
 <code>lunebar init --types</code>; existing config files are left alone.</p>
 </main>
@@ -85,5 +132,6 @@ lunebar check      # type-validates the config without starting bars</code></pre
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

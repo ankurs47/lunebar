@@ -32,13 +32,54 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#architecture">Architecture</a></li>
-  <li><a href="#threads">Threads</a></li>
-  <li><a href="#reload">Reload and errors</a></li>
-  <li><a href="#dependencies">Dependencies</a></li>
-  <li><a href="#layout">Source layout</a></li>
-  <li><a href="#tests">Testing</a></li>
-  <li><a href="#contributing">Contributing</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#architecture">Architecture</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Architecture"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#architecture-process">The process</a></li>
+<li><a href="#architecture-ships">What ships</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#threads">Threads</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#reload">Reload and errors</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#dependencies">Dependencies</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#layout">Source layout</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#tests">Testing</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Testing"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#tests-layers">The layers</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#contributing">Contributing</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Contributing"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#contributing-workflow">Workflow</a></li>
+</ul>
+</li>
 </ul>
 </nav>
 </aside>
@@ -50,6 +91,7 @@ Design decisions live in <a href="https://github.com/ankurs47/lunebar/tree/main/
 
 
 <h2 id="architecture">Architecture</h2>
+<h3 id="architecture-process">The process</h3>
 <p>One Rust process, one GTK main loop, one embedded QuickJS-ng runtime per config generation.
 Services and compositor backends are Rust objects on the main loop, talking to daemons through
 <code>gio</code>'s async APIs. JS reaches Rust only through host functions that take and return
@@ -61,6 +103,7 @@ bridge's table, freed by its owner.</p>
    plain values, through the bridge          CSS (style.css + theme)
               │
           Services (Rust, async) ◄── Compositor backends (Hyprland, Niri, Sway, generic)</code></pre>
+<h3 id="architecture-ships">What ships</h3>
 <p>Built-in JS, CSS and themes are embedded with <code>include_str!</code>; icons are a GResource.
 A release is one executable plus GTK4, GLib and gtk4-layer-shell.</p>
 
@@ -141,6 +184,7 @@ tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
 types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)</code></pre>
 
 <h2 id="tests">Testing</h2>
+<h3 id="tests-layers">The layers</h3>
 <table>
 <tr><th>Layer</th><th>How</th></tr>
 <tr><td>Rust logic</td><td><code>#[cfg(test)]</code> beside the code, fakes from <code>src/testing/</code>, a fake clock for timing</td></tr>
@@ -157,6 +201,7 @@ are tested locally (neither runs well on a GPU-less runner). Every seam has its 
 to the smoke tests. No test needs a running desktop session.</p>
 
 <h2 id="contributing">Contributing</h2>
+<h3 id="contributing-workflow">Workflow</h3>
 <ol>
   <li>Install the build dependencies (README, Building), then <code>pre-commit install</code> once
   per clone.</li>
@@ -181,5 +226,6 @@ rest of the project.</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

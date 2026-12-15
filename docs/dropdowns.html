@@ -32,13 +32,54 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#declare">Declaring one</a></li>
-  <li><a href="#options">Options</a></li>
-  <li><a href="#behavior">Behavior</a></li>
-  <li><a href="#sizing">Sizing</a></li>
-  <li><a href="#subviews">Sub-views</a></li>
-  <li><a href="#keyboard">Keyboard and text entry</a></li>
-  <li><a href="#outside">Opening from outside</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#declare">Declaring one</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Declaring one"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#declare-content">The content function</a></li>
+<li><a href="#declare-fresh">Starts fresh, costs nothing</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#options">Options</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#behavior">Behavior</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Behavior"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#behaviour-closes">What closes it</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#sizing">Sizing</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#subviews">Sub-views</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Sub-views"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#subviews-unfold">Unfolding and pages</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#keyboard">Keyboard and text entry</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#outside">Opening from outside</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -50,6 +91,7 @@ compositor. One is open at a time across all your screens.</p>
 
 
 <h2 id="declare">Declaring one</h2>
+<h3 id="declare-content">The content function</h3>
 <p>The <code>dropdown</code> prop takes a function that builds the content, or a
 <code>w.dropdown(fn, options)</code>. The function is called on every open, with <code>dd</code> as
 its argument, and everything it makes is disposed on close — so nothing runs for a closed
@@ -62,6 +104,7 @@ dropdown:</p>
             w.each(svc.audio.sinks, sink_row),
         ]),
 });</code></pre>
+<h3 id="declare-fresh">Starts fresh, costs nothing</h3>
 <ul>
   <li>Nothing is built before the first open; a closed dropdown holds no subscriptions, so data
   only it reads stops shortly after it closes (that's how the Wi-Fi scan runs only while open).</li>
@@ -84,6 +127,7 @@ replaces it, and <code>bar.dropdowns.&lt;name&gt;(opts)</code> reuses one elsewh
 <code>bar.dropdowns.calendar</code> or <code>bar.dropdowns.power_menu</code>).</p>
 
 <h2 id="behavior">Behavior</h2>
+<h3 id="behaviour-closes">What closes it</h3>
 <ul>
   <li><strong>One open at a time</strong> across all outputs; opening another closes the first.</li>
   <li><strong>Closes on:</strong> an outside click (any output); a click on its anchor (the click
@@ -113,6 +157,7 @@ replaces it, and <code>bar.dropdowns.&lt;name&gt;(opts)</code> reuses one elsewh
 </ul>
 
 <h2 id="subviews">Sub-views</h2>
+<h3 id="subviews-unfold">Unfolding and pages</h3>
 <ul>
   <li><strong>Unfold in place:</strong> a signal of the unfolded row and a <code>w.revealer</code>
   per row (or <code>w.show</code>).</li>
@@ -151,5 +196,6 @@ Two widgets with one name on a bar are a config error.</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

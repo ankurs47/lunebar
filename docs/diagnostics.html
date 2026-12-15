@@ -32,10 +32,31 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#levels">Levels</a></li>
-  <li><a href="#console">console from config code</a></li>
-  <li><a href="#notify">Failed-edit notifications</a></li>
-  <li><a href="#planned">Planned</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#levels">Levels</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Levels"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#levels-set">Setting levels</a></li>
+<li><a href="#levels-meaning">What each level means</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#console">console from config code</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#notify">Failed-edit notifications</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#planned">Planned</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -48,6 +69,7 @@ fails to load.</p>
 
 
 <h2 id="levels">Levels</h2>
+<h3 id="levels-set">Setting levels</h3>
 <p>Levels are <code>debug</code>, <code>info</code>, <code>warn</code> and <code>error</code>, with
 <code>info</code> the default. Set them:</p>
 <ul>
@@ -58,6 +80,7 @@ fails to load.</p>
 <p>A spec is a level, sources' levels (<code>network=debug</code>), or both, comma-separated:
 <code>lunebar --log-level info,network=debug</code>. Sources are <code>core</code>,
 <code>config</code>, the backend name, or a service name.</p>
+<h3 id="levels-meaning">What each level means</h3>
 <table>
 <tr><th>Level</th><th>Used for</th></tr>
 <tr><td><code>error</code></td><td>Programming errors; a config that fails to load</td></tr>
@@ -92,5 +115,6 @@ implemented yet.</div>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

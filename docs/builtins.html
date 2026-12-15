@@ -32,23 +32,83 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#workspaces">Workspaces</a></li>
-  <li><a href="#focused-window">Focused window</a></li>
-  <li><a href="#taskbar">Taskbar</a></li>
-  <li><a href="#urgent">Urgent windows</a></li>
-  <li><a href="#tray">Tray</a></li>
-  <li><a href="#clock">Clock</a></li>
-  <li><a href="#weather">Weather</a></li>
-  <li><a href="#volume">Volume</a></li>
-  <li><a href="#network">Network</a></li>
-  <li><a href="#battery">Battery</a></li>
-  <li><a href="#peripherals">Peripheral batteries</a></li>
-  <li><a href="#power-profile">Power profile</a></li>
-  <li><a href="#power-menu">Power menu</a></li>
-  <li><a href="#stay-awake">Stay awake</a></li>
-  <li><a href="#brightness">Brightness</a></li>
-  <li><a href="#notifications">Notifications</a></li>
-  <li><a href="#planned">Planned</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#windows-workspaces">Workspaces and windows</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Workspaces and windows"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#workspaces">Workspaces</a></li>
+<li><a href="#focused-window">Focused window</a></li>
+<li><a href="#taskbar">Taskbar</a></li>
+<li><a href="#urgent">Urgent windows</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#tray">Tray</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Tray"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#tray-widget">The tray widget</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#clock">Time and weather</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Time and weather"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#clock-widget">Clock</a></li>
+<li><a href="#weather">Weather</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#volume">Audio and network</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Audio and network"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#volume-widget">Volume</a></li>
+<li><a href="#network">Network</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#battery">Power</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Power"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#battery-widget">Battery</a></li>
+<li><a href="#peripherals">Peripheral batteries</a></li>
+<li><a href="#power-profile">Power profile</a></li>
+<li><a href="#power-menu">Power menu</a></li>
+<li><a href="#stay-awake">Stay awake</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#brightness">Displays</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Displays"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#brightness-widget">Brightness</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#notifications">Notifications</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Notifications"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#notifications-widget">The bell</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#planned">Planned</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -82,7 +142,8 @@ which also accepts the <a href="widgets.html#common-props">common props</a>.</p>
     collapse: ['focused_window', 'taskbar'],
 } }</code></pre>
 
-<h2 id="workspaces">Workspaces</h2>
+<h2 id="windows-workspaces">Workspaces and windows</h2>
+<h3 id="workspaces">Workspaces</h3>
 <p><strong>Shows</strong> a button for each workspace on this screen, labeled with its name or
 number. The workspace you're on is highlighted; click a workspace to switch to it, or scroll to move
 to the next one on this screen.</p>
@@ -97,7 +158,7 @@ to the next one on this screen.</p>
 <code>.focused</code>, <code>.urgent</code> (a workspace asking for attention) or <code>.empty</code>
 (no windows).</p>
 
-<h2 id="focused-window">Focused window</h2>
+<h3 id="focused-window">Focused window</h3>
 <p><strong>Shows</strong> the focused window's app icon and title; hidden while nothing is focused.
 Middle-click closes the window. The tooltip is the full title.</p>
 <table>
@@ -108,7 +169,7 @@ Middle-click closes the window. The tooltip is the full title.</p>
 <tr><td><code>output</code></td><td><code>'any'</code></td><td><code>'any'</code>: the focused window anywhere; <code>'own'</code>: only windows on this screen</td></tr>
 </table>
 
-<h2 id="taskbar">Taskbar</h2>
+<h3 id="taskbar">Taskbar</h3>
 <p><strong>Shows</strong> one icon per open app (windows of one app are grouped together), in the
 order the apps first appeared; hidden while nothing is open. Click an icon to focus the app, click
 again to cycle its windows; right-click opens a menu of its windows, with "bring here", "new
@@ -119,12 +180,13 @@ window" and "close all".</p>
 <tr><td><code>filter</code></td><td><code>'all'</code></td><td>Which windows appear: <code>'all'</code>, <code>'output'</code> (this screen), <code>'workspace'</code> (this workspace)</td></tr>
 </table>
 
-<h2 id="urgent">Urgent windows</h2>
+<h3 id="urgent">Urgent windows</h3>
 <p><strong>Shows</strong> an alert icon when any unfocused window is asking for attention, plus a
 small icon for each such app; hidden otherwise. Click focuses the first one; the tooltip lists
 their titles. Takes no options besides the common props.</p>
 
 <h2 id="tray">Tray</h2>
+<h3 id="tray-widget">The tray widget</h3>
 <p><strong>Shows</strong> the system tray: one icon per app that registered one, on a soft pill;
 hidden while empty. Click an item to activate it (or open its menu), right-click for its menu,
 middle-click for its secondary action, scroll to scroll it. The menu is drawn in the bar's style.</p>
@@ -134,7 +196,8 @@ middle-click for its secondary action, scroll to scroll it. The menu is drawn in
 <tr><td><code>passive</code></td><td><code>true</code></td><td>Show passive (background) items, fainter</td></tr>
 </table>
 
-<h2 id="clock">Clock</h2>
+<h2 id="clock">Time and weather</h2>
+<h3 id="clock-widget">Clock</h3>
 <p><strong>Shows</strong> the date and time, ticking on the minute (or the second when the format
 shows seconds). Click opens a calendar dropdown: the current day and week, "Now" with the time and
 the day of the year, and a month grid you scroll through.</p>
@@ -146,7 +209,7 @@ the day of the year, and a month grid you scroll through.</p>
 <tr><td><code>calendar</code></td><td><code>{}</code></td><td><code>false</code> removes the dropdown; otherwise <code>{ week_numbers, seconds, first_weekday }</code> (week numbers in the margin, a ticking seconds display, and the week's first day, 1 = Monday)</td></tr>
 </table>
 
-<h2 id="weather">Weather</h2>
+<h3 id="weather">Weather</h3>
 <p><strong>Shows</strong> the current condition as an icon and the temperature ("8°C"), from
 Open-Meteo (no key or account). The icon shows a moon at night. It follows your location
 automatically, or a place you pin. Click opens a dropdown: current conditions and feels-like, when
@@ -162,7 +225,8 @@ three days.</p>
 <p>Data comes from Open-Meteo, which is free for non-commercial use (CC BY 4.0; the dropdown credits
 it). The forecast only follows your location when you move more than 3 km.</p>
 
-<h2 id="volume">Volume</h2>
+<h2 id="volume">Audio and network</h2>
+<h3 id="volume-widget">Volume</h3>
 <p><strong>Shows</strong> the output volume as a speaker icon and a percent, with the microphone
 beside it per <code>mic</code>. Click opens the mixer: output and input devices with sliders and
 ports, and one row per app playing or recording. Middle-click mutes what you clicked; scroll
@@ -176,7 +240,7 @@ changes it.</p>
 <tr><td><code>inputs</code></td><td><code>true</code></td><td>Show inputs in the mixer</td></tr>
 </table>
 
-<h2 id="network">Network</h2>
+<h3 id="network">Network</h3>
 <p><strong>Shows</strong> an icon for Wi-Fi strength, Ethernet, offline, or Wi-Fi turned off; a lock
 badge while a VPN is up. Click opens a dropdown: a Wi-Fi on/off switch, this connection's addresses
 and live speeds, VPN switches, and the list of Wi-Fi networks — click one to join (saved ones have
@@ -190,7 +254,8 @@ Offline, it reads muted and the tooltip says why.</p>
 <tr><td><code>editor</code></td><td><code>['nm-connection-editor']</code></td><td>The command for the "Network settings" button; <code>null</code> removes the button</td></tr>
 </table>
 
-<h2 id="battery">Battery</h2>
+<h2 id="battery">Power</h2>
+<h3 id="battery-widget">Battery</h3>
 <p><strong>Shows</strong> the laptop battery as an icon and a percent; green while charging, the
 icon colors by the level when low. The tooltip has the details: percent, time left or time to
 full, and draw. No dropdown.</p>
@@ -202,13 +267,13 @@ full, and draw. No dropdown.</p>
 <tr><td><code>format</code></td><td>the percent</td><td>A function of the live battery, for the text</td></tr>
 </table>
 
-<h2 id="peripherals">Peripheral batteries</h2>
+<h3 id="peripherals">Peripheral batteries</h3>
 <p><strong>Shows</strong> one fixed icon while any wireless device (mouse, keyboard, headset) has a
 battery; the icon colors by the lowest level that isn't charging, green while anything charges.
 The tooltip lists each device; the dropdown shows a row per device with its kind icon, model and
 level. Takes <code>warning</code> and <code>critical</code> like <a href="#battery">Battery</a>.</p>
 
-<h2 id="power-profile">Power profile</h2>
+<h3 id="power-profile">Power profile</h3>
 <p><strong>Shows</strong> the power profile as an icon and short name (Saver, Bal, Perf). Click
 cycles through the profiles; scroll moves in a direction. The icon reads green for power-saver,
 cool for balanced, red for performance.</p>
@@ -218,7 +283,7 @@ cool for balanced, red for performance.</p>
 <tr><td><code>names</code></td><td>built-in</td><td>An object mapping profile names to display names</td></tr>
 </table>
 
-<h2 id="power-menu">Power menu</h2>
+<h3 id="power-menu">Power menu</h3>
 <p><strong>Shows</strong> a power icon; the tooltip names you, your machine and how long it's been
 up. Click opens the menu: Session (Lock, Suspend) and System (Log out, Restart, Shut down). Log
 out, Restart and Shut down ask for a second click within 3 seconds, so one stray click can't kill
@@ -229,11 +294,12 @@ quit).</p>
 <tr><td><code>commands</code></td><td>none</td><td>Run a command instead of an action's own: <code>commands: { logout: ['hyprshutdown'] }</code>; keys <code>lock</code>, <code>suspend</code>, <code>logout</code>, <code>reboot</code>, <code>power_off</code></td></tr>
 </table>
 
-<h2 id="stay-awake">Stay awake</h2>
+<h3 id="stay-awake">Stay awake</h3>
 <p><strong>Shows</strong> an open or closed eye; click toggles keeping the machine awake (idle
 inhibit). Hidden on compositors that can't do it. Takes no options besides the common props.</p>
 
-<h2 id="brightness">Brightness</h2>
+<h2 id="brightness">Displays</h2>
+<h3 id="brightness-widget">Brightness</h3>
 <p><strong>Shows</strong> the display brightness as an icon and percent. Click opens a dropdown with
 one slider row per display (laptop backlight, then DDC/CI monitors); scroll changes it.</p>
 <table>
@@ -244,6 +310,7 @@ one slider row per display (laptop backlight, then DDC/CI monitors); scroll chan
 </table>
 
 <h2 id="notifications">Notifications</h2>
+<h3 id="notifications-widget">The bell</h3>
 <p><strong>Shows</strong> a bell with a count badge (99+), or a crossed bell while do-not-disturb is
 on; hidden while no supported daemon runs (mako, dunst or swaync). Click opens Lunebar's own
 notification center where the daemon lists its history — with mako or dunst, which keep a history;
@@ -267,5 +334,6 @@ settings and the errors widget are designed but not implemented yet.</div>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

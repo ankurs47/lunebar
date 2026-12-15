@@ -29,12 +29,70 @@
       <span class="nav-sep">·</span>
       <a href="development.html">Development</a>
     </nav>
+<nav class="toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#getting-started">Getting started</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#example">Example</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#top-level-keys">Top-level keys</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#bars">Bars</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Bars"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#outputs">Matching outputs</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#sections-groups-collapse">Sections, groups, collapse</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#built-in-widget-options">Built-in widget options</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#splitting-files-and-per-host-overrides">Splitting files and per-host overrides</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#validation-and-lunebar-check">Validation and <code>lunebar check</code></a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Validation and lunebar check"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#validation-checked">What is checked</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#editor-support">Editor support</a>
+</div>
+</li>
+</ul>
+</nav>
 </aside>
 <div class="content">
 <main>
 <h1>Configuration</h1>
 
-<h2>Getting started</h2>
+<h2 id="getting-started">Getting started</h2>
 <p><code>lunebar init</code> writes starter files into the config folder (default
 <code>~/.config/lunebar/</code>): an <code>init.js</code>, a <code>style.css</code>, a
 <code>jsconfig.json</code> for editor support, and a matugen template. Files that exist are kept.</p>
@@ -42,7 +100,7 @@
 (or a Promise of one) is the config. It may import any module in the config folder; every loaded
 file is watched for changes. Styling is CSS files (<a href="theming.html">Theming</a>).</p>
 
-<h2>Example</h2>
+<h2 id="example">Example</h2>
 <pre><code>import { w, poll, http, secret, icon } from 'lunebar';
 
 // Top-level signals are shared by every bar; a poll runs only while something reads it.
@@ -81,7 +139,7 @@ export default {
     services: { audio: { max_volume: 150 } },
 };</code></pre>
 
-<h2>Top-level keys</h2>
+<h2 id="top-level-keys">Top-level keys</h2>
 <table>
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>bars</code></td><td><code>bar.default_config.bars</code></td><td>Bars by name</td></tr>
@@ -96,7 +154,7 @@ export default {
 <p>Global settings sit at the top level; there is no <code>settings</code> key, and no global
 widget-defaults table: a shared setting is a variable or module.</p>
 
-<h2>Bars</h2>
+<h2 id="bars">Bars</h2>
 <table>
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>output</code></td><td><code>'*'</code></td><td>Which outputs get this bar (<a href="#outputs">below</a>)</td></tr>
@@ -128,7 +186,7 @@ looks is CSS.</p>
 <p><code>lunebar msg outputs</code> lists the fields. A config whose bars match no output logs a
 warning.</p>
 
-<h2>Sections, groups, collapse</h2>
+<h2 id="sections-groups-collapse">Sections, groups, collapse</h2>
 <p>Sections are laid out by a <code>GtkCenterBox</code>, so the center stays centered. A child is
 anything a container accepts, including a function called per bar:
 <code>({ output }) =&gt; output.connector === 'eDP-1' ? w.battery() : null</code>.</p>
@@ -137,14 +195,14 @@ its children is visible.</p>
 <p><code>collapse</code> hides the named widgets in order, by natural width, until the sides fit,
 and shows them again when there's room.</p>
 
-<h2>Built-in widget options</h2>
+<h2 id="built-in-widget-options">Built-in widget options</h2>
 <p>Every built-in works with no options and takes one options object, which also accepts the common
 props (<a href="widgets.html#common-props">Widgets</a>). <code>name</code> tells two instances apart
 for <code>collapse</code>, IPC and CSS; <code>source</code> swaps in another service.
 <code>bar.default_config</code> is the fallback config and a starting point:
 <code>bar.merge(bar.default_config, { bars: { main: { position: 'bottom' } } })</code>.</p>
 
-<h2>Splitting files and per-host overrides</h2>
+<h2 id="splitting-files-and-per-host-overrides">Splitting files and per-host overrides</h2>
 <p>Relative imports work; every loaded file is watched. CSS splits with <code>@import</code>.
 <code>merge</code> is planned, not exported yet.</p>
 <pre><code>// init.js
@@ -159,7 +217,8 @@ functions, signals and RegExps replace.</p>
 <p><code>bar.try_import(path)</code> resolves against the config folder, returns <code>null</code>
 only when the file doesn't exist, and rethrows anything else. Files it loads are watched.</p>
 
-<h2>Validation and <code>lunebar check</code></h2>
+<h2 id="validation-and-lunebar-check">Validation and <code>lunebar check</code></h2>
+<h3 id="validation-checked">What is checked</h3>
 <p>The config is validated before any bar is built, and each widget's options when it's created.
 Unknown keys and options are errors, with <code>file:line:col</code> and a suggestion:</p>
 <pre><code>init.js:31:5: bars.main.positon: unknown key (did you mean 'position'?)
@@ -169,7 +228,7 @@ the default; on an edit the running bar stays.</p>
 <p><code>lunebar check [dir]</code> loads the config as a reload would, without bars, prints
 <code>file:line:col: message</code> lines and exits 0 when it loads.</p>
 
-<h2>Editor support</h2>
+<h2 id="editor-support">Editor support</h2>
 <p><code>types/lunebar.d.ts</code> is generated from the JS layer's own types, so it can't drift,
 and ships with the binary (<code>lunebar init --types</code> rewrites it after an upgrade). With the
 <code>jsconfig.json</code> from <code>lunebar init</code>, editors and <code>tsc</code> check the
@@ -182,5 +241,6 @@ config against it; the config is typed with
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

@@ -32,14 +32,64 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#quick-start">A quick example</a></li>
-  <li><a href="#common-props">Common props</a></li>
-  <li><a href="#primitives">Primitives</a></li>
-  <li><a href="#behavior">Behavior widgets</a></li>
-  <li><a href="#parts">Parts</a></li>
-  <li><a href="#define">Defining widgets</a></li>
-  <li><a href="#status">The <code>status:</code> prop</a></li>
-  <li><a href="#notes">Notes</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#quick-start">A quick example</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#common-props">Common props</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Common props"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#identity">Identity</a></li>
+<li><a href="#look">Look</a></li>
+<li><a href="#interaction">Interaction</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#primitives">Primitives</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Primitives"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#layout">Layout</a></li>
+<li><a href="#text-icons-and-media">Text, icons and media</a></li>
+<li><a href="#controls-and-data">Controls and data</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#behavior">Behavior widgets</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#parts">Parts</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Parts"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#structure">Structure</a></li>
+<li><a href="#data">Data</a></li>
+<li><a href="#controls">Controls</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#define">Defining widgets</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#status">The <code>status:</code> prop</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#notes">Notes</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -74,13 +124,13 @@ never in widget options.</p>
 <h2 id="common-props">Common props</h2>
 <p>Every widget accepts these, plus its own. The look of a widget is props from the first three
 groups — classes stay as hooks for your own CSS.</p>
-<h3>Identity</h3>
+<h3 id="identity">Identity</h3>
 <table>
 <tr><th>Prop</th><th>Meaning</th></tr>
 <tr><td><code>name</code></td><td>A class, the dropdown's class, and the name IPC uses to open its dropdown</td></tr>
 <tr><td><code>class</code>, <code>id</code></td><td>Extra classes (<code>'a b'</code>, <code>{ critical: low, charging }</code>, or a list of those and string signals) and the CSS id</td></tr>
 </table>
-<h3>Look</h3>
+<h3 id="look">Look</h3>
 <table>
 <tr><th>Prop</th><th>Meaning</th></tr>
 <tr><td><code>tone</code></td><td><code>neutral</code>, <code>accent</code>, <code>info</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, or <code>bar.tone(...)</code> (which is <code>null</code> between levels). Sets <code>--tone</code> and <code>--on-tone</code>, inherited, so the nearest wins</td></tr>
@@ -93,7 +143,7 @@ groups — classes stay as hooks for your own CSS.</p>
 <tr><td><code>min_width</code>, <code>min_height</code></td><td>The widget's minimum size, in px: a dropdown's width, a cell's size</td></tr>
 <tr><td><code>hexpand</code>, <code>vexpand</code>, <code>halign</code>, <code>valign</code></td><td>GTK packing; sizes and spacing are CSS</td></tr>
 </table>
-<h3>Interaction</h3>
+<h3 id="interaction">Interaction</h3>
 <table>
 <tr><th>Prop</th><th>Meaning</th></tr>
 <tr><td><code>on_click(self)</code>, <code>on_right_click(self)</code>, <code>on_middle_click(self)</code></td><td>On any widget; a command array is spawned, its signals and functions read then (and closes the dropdown it's in)</td></tr>
@@ -112,7 +162,7 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <h2 id="primitives">Primitives</h2>
 <p>The building blocks. Each is one GTK widget, so CSS selectors follow GTK's node names
 (<code>scale trough highlight</code>, <code>levelbar block</code>).</p>
-<h3>Layout</h3>
+<h3 id="layout">Layout</h3>
 <table>
 <tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
 <tr><td><code>w.row</code>, <code>w.column</code></td><td><code>(children, { spacing, homogeneous })</code></td><td>Horizontal / vertical box; spacing from the theme unless given</td></tr>
@@ -128,7 +178,7 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <tr><td><code>w.show</code></td><td><code>(when, child, fallback)</code></td><td>Builds a branch only while <code>when</code> is truthy; disposes it after</td></tr>
 <tr><td><code>w.match</code></td><td><code>(value, { [v]: child }, fallback)</code></td><td>Like <code>w.show</code>, picking the child by value</td></tr>
 </table>
-<h3>Text, icons and media</h3>
+<h3 id="text-icons-and-media">Text, icons and media</h3>
 <table>
 <tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
 <tr><td><code>w.label</code></td><td><code>(text, { markup, max_chars, min_chars, wrap, xalign })</code></td><td>Text; <code>min_chars</code> reserves room for n characters, as a value's "100%"</td></tr>
@@ -136,7 +186,7 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <tr><td><code>w.icon</code></td><td><code>(icon)</code></td><td>An icon: a <code>bar.icon</code> reference or theme name (<a href="icons.html">Icons</a>)</td></tr>
 <tr><td><code>w.image</code></td><td><code>(src, { fit })</code></td><td>An image: path, <code>file://</code> or <code>https://</code> (cached); clips to <code>border-radius</code></td></tr>
 </table>
-<h3>Controls and data</h3>
+<h3 id="controls-and-data">Controls and data</h3>
 <table>
 <tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
 <tr><td><code>w.button</code></td><td><code>(content, { on_click })</code></td><td>A clickable button</td></tr>
@@ -171,7 +221,7 @@ for <code>class</code>, which adds to its state classes.</p>
 <code>w.define</code>, so each takes the common props too and carries its type as a class. Use them
 so your dropdowns look like the built-ins'. Every content argument and option is reactive (a value,
 a signal or a function) except children, handlers and the writable signals an input sets.</p>
-<h3>Structure</h3>
+<h3 id="structure">Structure</h3>
 <table>
 <tr><th>Part</th><th>What it is</th></tr>
 <tr><td><code>w.header(title, { subtitle, icon, pill, trailing })</code></td><td>Icon in a tinted box, title over subtitle, optional pill and trailing widget; <code>.header</code></td></tr>
@@ -183,7 +233,7 @@ a signal or a function) except children, handlers and the writable signals an in
 <tr><td><code>w.strip(items, row, { key })</code></td><td>The bar's row of selectable buttons (workspaces, the taskbar, the tray): the one <code>selected</code> state and <code>urgent</code>; <code>.strip</code></td></tr>
 <tr><td><code>w.module(children)</code></td><td>The bar's unit: an icon and text, optionally a small graph or bar. Every bar child is one already; <code>w.module</code> is the explicit form for a user's own bar widget; <code>.module</code></td></tr>
 </table>
-<h3>Data</h3>
+<h3 id="data">Data</h3>
 <table>
 <tr><th>Part</th><th>What it is</th></tr>
 <tr><td><code>w.item({ icon, mark, checked, title, subtitle, trailing, selected, busy, error, expanded, body, on_click, sensitive })</code></td><td>A clickable row: icon, title over subtitle, spinner while busy, trailing widget, error line; <code>.item</code>, <code>.busy</code>. <code>error</code> takes an error (its <code>reason</code>) or text: <code>busy: join.running, error: join.error</code></td></tr>
@@ -193,7 +243,7 @@ a signal or a function) except children, handlers and the writable signals an in
 <tr><td><code>w.gauge(value, { caption, low, high, min, max, marks, format })</code></td><td>A caption over the bar and its value, or a range's bounds on each side; <code>.gauge</code></td></tr>
 <tr><td><code>w.ranked(name, figure, { max, format })</code></td><td>Name, figure, bar of its share; <code>.ranked</code></td></tr>
 </table>
-<h3>Controls</h3>
+<h3 id="controls">Controls</h3>
 <table>
 <tr><th>Part</th><th>What it is</th></tr>
 <tr><td><code>w.message({ icon, title, body, time, source, actions, dismiss, dismissable, on_click, sensitive })</code></td><td>A card on the panel's surface; its tone draws the bar at its start; <code>actions</code> a list of <code>{ key, label, run, tooltip }</code>; the main area runs <code>on_click</code>, <code>dismiss</code> the close button; <code>.message</code></td></tr>
@@ -299,5 +349,6 @@ w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.co
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>

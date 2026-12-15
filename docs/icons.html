@@ -32,10 +32,32 @@
 <nav class="toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-  <li><a href="#embedded">The embedded set</a></li>
-  <li><a href="#bar-icon">bar.icon</a></li>
-  <li><a href="#overrides">Overrides and styles</a></li>
-  <li><a href="#resolving">How an icon is found</a></li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#embedded">The embedded set</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#bar-icon">bar.icon</a>
+<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of bar.icon"></button>
+</div>
+<ul class="toc-sub" hidden>
+<li><a href="#bar-icon-names">Names</a></li>
+<li><a href="#bar-icon-levels">Level helpers</a></li>
+<li><a href="#bar-icon-others">App icons and glyphs</a></li>
+</ul>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#overrides">Overrides and styles</a>
+</div>
+</li>
+<li class="toc-entry">
+<div class="toc-row">
+<a class="toc-link" href="#resolving">How an icon is found</a>
+</div>
+</li>
 </ul>
 </nav>
 </aside>
@@ -55,11 +77,13 @@ from your system (desktop entries and the icon theme).</p>
 <h2 id="bar-icon">bar.icon</h2>
 <p>A frozen object of icon references, accepted wherever an icon is. References resolve when a
 widget is built, so config overrides apply everywhere.</p>
+<h3 id="bar-icon-names">Names</h3>
 <ul>
   <li>Names are <code>snake_case</code> and describe meaning: <code>cpu</code>,
   <code>volume_muted</code>, <code>wifi_strength_3</code>, <code>battery_charging_60</code>,
   <code>github</code>. The list types <code>bar.icon</code>, so editors complete it. An unknown
   name is an error with a suggestion, raised when a widget shows it.</li>
+<h3 id="bar-icon-levels">Level helpers</h3>
   <li>Level helpers return references:
   <ul>
     <li><code>bar.icon.battery(percent, { charging })</code> — the battery in steps of ten;
@@ -69,6 +93,9 @@ widget is built, so config overrides apply everywhere.</p>
     is up; <code>null</code> gives Wi-Fi off</li>
     <li><code>bar.icon.brightness(level)</code> — low / medium / high</li>
   </ul></li>
+  </ul>
+<h3 id="bar-icon-others">App icons and glyphs</h3>
+<ul>
   <li><code>bar.icon.app(app_id)</code> — an installed app's icon, found from its desktop
   entry.</li>
   <li><code>bar.icon.glyph(codepoint, fallback)</code> — a Nerd Font glyph, or
@@ -108,5 +135,6 @@ Pango's fallback. No Nerd Font is logged once.</p>
 </footer>
 </div>
 </div>
+<script src="site.js" defer></script>
 </body>
 </html>
