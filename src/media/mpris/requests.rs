@@ -18,10 +18,16 @@ pub(super) fn send(mpris: &Mpris, request: Request, done: Done) {
     };
     let proxies = mpris.players.borrow().get(&id).map(|e| (e.root_proxy(), e.player_proxy()));
     let Some((root, player)) = proxies else { return done(false) };
+    let seeks = matches!(request, Request::Position(..));
+    let weak = mpris.weak.clone();
     glib::spawn_future_local(async move {
         let result = run(&root, &player, request).await;
         if let Err(e) = &result {
             log::warn!(target: "media", "{id}: {}", dbus::readable(e));
+        }
+        // Not every player says `Seeked` after `SetPosition`.
+        if let (true, true, Some(m)) = (seeks, result.is_ok(), weak.upgrade()) {
+            m.sync_position(&id);
         }
         done(result.is_ok());
     });

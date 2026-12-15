@@ -7,8 +7,11 @@
 mod player;
 mod requests;
 
+#[cfg(test)]
+mod tests;
+
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -35,7 +38,9 @@ pub struct Mpris {
     subscription: RefCell<Option<gio::SignalSubscription>>,
     players: RefCell<BTreeMap<String, Entry>>,
     /// Players whose proxies are being made.
-    arriving: RefCell<BTreeSet<String>>,
+    arriving: RefCell<BTreeMap<String, u64>>,
+    /// Numbers each arrival, so a stale one's proxies are dropped.
+    tickets: Cell<u64>,
     current: RefCell<Current>,
     snapshot: RefCell<Snapshot>,
     notifier: Notifier,
@@ -61,6 +66,7 @@ impl Mpris {
             subscription: RefCell::default(),
             players: RefCell::default(),
             arriving: RefCell::default(),
+            tickets: Cell::default(),
             current: RefCell::default(),
             snapshot: RefCell::default(),
             notifier: Notifier::default(),
@@ -91,7 +97,11 @@ impl Mpris {
             let Some(m) = Self::current_start(&weak, generation) else { return };
             match connected {
                 Ok(connection) => m.connected(connection, generation),
-                Err(e) => log::warn!(target: "media", "can't reach the session bus: {e}"),
+                Err(e) => {
+                    log::warn!(target: "media", "can't reach the session bus: {e}");
+                    // Publishes `available: false`, so the fields aren't pending for good.
+                    m.refresh();
+                }
             }
         });
     }
@@ -173,18 +183,24 @@ impl Mpris {
 
     fn add_player(&self, name: &str, generation: u64) {
         let Some(connection) = self.connection.borrow().clone() else { return };
-        if !self.arriving.borrow_mut().insert(name.to_owned()) {
+        // Already here, or on its way: `ListNames` and `NameOwnerChanged` may both say so.
+        if self.players.borrow().contains_key(name) || self.arriving.borrow().contains_key(name) {
             return;
         }
+        let ticket = self.tickets.get() + 1;
+        self.tickets.set(ticket);
+        self.arriving.borrow_mut().insert(name.to_owned(), ticket);
         let weak = self.weak.clone();
         let name = name.to_owned();
         glib::spawn_future_local(async move {
             let entry = Entry::connect(&connection, &name).await;
             let Some(m) = Self::current_start(&weak, generation) else { return };
-            // Gone, or replaced by another owner's, while its proxies were made.
-            if !m.arriving.borrow_mut().remove(&name) {
+            // Gone, or replaced by another owner's, while its proxies were made: only the
+            // latest ticket counts.
+            if m.arriving.borrow().get(&name) != Some(&ticket) {
                 return;
             }
+            m.arriving.borrow_mut().remove(&name);
             let Some(entry) = entry else { return };
             entry.watch(&m.weak, &name, generation);
             m.players.borrow_mut().insert(name.clone(), entry);
@@ -203,8 +219,12 @@ impl Mpris {
         glib::spawn_future_local(async move {
             let position = player::read_position(&entry).await;
             let Some(m) = Self::current_start(&weak, generation) else { return };
+            // Positions may have stopped being followed while the read was out.
+            if !m.follow.get().position {
+                return;
+            }
             if let Some(entry) = m.players.borrow_mut().get_mut(&name) {
-                entry.position = position;
+                entry.set_position(position);
             }
             m.refresh();
         });

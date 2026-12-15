@@ -21,20 +21,49 @@ pub struct Entry {
     player: gio::DBusProxy,
     /// Read while positions are followed.
     pub position: Option<Position>,
+    /// How fast `position` was counting on when it was read: the rate while playing, else 0.
+    counted_rate: f64,
 }
 
 impl Entry {
-    /// The proxies for the player at bus name `name`; `None` when it went before they were made.
+    /// The proxies for the player at bus name `name`; `None` when it went, or didn't answer in
+    /// time, before they were made.
     pub async fn connect(connection: &gio::DBusConnection, name: &str) -> Option<Self> {
         let proxy = |interface| async move {
             let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START;
             let made =
                 gio::DBusProxy::new_future(connection, flags, None, Some(name), PATH, interface);
-            let proxy = made.await.ok()?;
+            let timeout = std::time::Duration::from_millis(dbus::TIMEOUT_MS as u64);
+            let proxy = glib::future_with_timeout(timeout, made).await.ok()?.ok()?;
             proxy.set_default_timeout(dbus::TIMEOUT_MS);
             Some(proxy)
         };
-        Some(Self { root: proxy(ROOT).await?, player: proxy(PLAYER).await?, position: None })
+        let (root, player) = (proxy(ROOT).await?, proxy(PLAYER).await?);
+        Some(Self { root, player, position: None, counted_rate: 0.0 })
+    }
+
+    /// Stores a reading of the position, counted on from now at the player's current rate.
+    pub fn set_position(&mut self, position: Option<Position>) {
+        self.position = position;
+        self.counted_rate = self.rate_now();
+    }
+
+    /// Moves the reading forward to now at the rate it was counting on at, before a change of
+    /// status, track or rate: until the player is asked again, the position then holds where it
+    /// was, instead of jumping back to where the reading was taken.
+    pub fn reanchor(&mut self) {
+        let now = Instant::now();
+        let rate = self.counted_rate;
+        if let Some(p) = &mut self.position {
+            p.seconds += now.saturating_duration_since(p.at).as_secs_f64() * rate;
+            p.at = now;
+        }
+        self.counted_rate = self.rate_now();
+    }
+
+    fn rate_now(&self) -> f64 {
+        let player = self.player();
+        if player.status == "playing" { player.rate } else { 0.0 }
     }
 
     /// Refreshes the snapshot when either proxy's properties change, and reads the position again
@@ -91,6 +120,9 @@ fn changed(
         let dict = keys.map(|k| glib::VariantDict::new(Some(&k)));
         let moved = dict.is_some_and(|d| MOVES.iter().any(|key| d.contains(key)));
         if player && moved {
+            if let Some(entry) = m.players.borrow_mut().get_mut(&name) {
+                entry.reanchor();
+            }
             m.sync_position(&name);
         }
         m.refresh();

@@ -116,6 +116,10 @@ impl MediaService {
         let player = snapshot.players.iter().find(|p| Some(&p.id) == snapshot.current.as_ref())?;
         let now = (self.clock.borrow())();
         let seconds = position(&snapshot, now).filter(|_| player.status == "playing")?;
+        // At the end of the track there's nothing to count on to, whatever the player says.
+        if player.length.is_some_and(|length| seconds >= length) {
+            return None;
+        }
         // A margin past the second, so the tick reads it rather than the one before.
         let wait = (1.0 - seconds.fract()) / player.rate + 0.02;
         Some(Duration::from_secs_f64(wait.clamp(0.05, 1.0)))
@@ -123,7 +127,7 @@ impl MediaService {
 
     fn send(&self, request: Request, feed: &str) {
         self.backed.feeds().touch(feed);
-        self.backed.backend().send(request, Box::new(log_failure));
+        self.backed.backend().send(request, Box::new(|_| {}));
     }
 
     fn current_id(&self) -> Result<String, HostError> {
@@ -183,14 +187,11 @@ impl Service for MediaService {
         field: &str,
         value: &Value,
     ) -> Result<(), HostError> {
-        let key = writes::key_of(list, id, field)?;
+        let key = writes::key_of(list, id, field, self.current_id())?;
         let value = checked(&key, value).ok_or_else(|| {
             HostError::invalid(format!("media: {field}: {}", writes::expected(&key)))
         })?;
-        if matches!(key, Key::Position) {
-            self.current_id()?;
-        }
-        self.backed.feeds().touch(if matches!(key, Key::Position) {
+        self.backed.feeds().touch(if matches!(key, Key::Position(_)) {
             "position"
         } else {
             "players"
@@ -208,19 +209,8 @@ fn sender(weak: Weak<MediaService>) -> impl Fn(&Key, &Value, super::setter::Done
         let Some(service) = weak.upgrade() else { return done() };
         let request = request_of(key, value, &service.backed.backend().snapshot());
         let Some(request) = request else { return done() };
-        service.backed.backend().send(
-            request,
-            Box::new(move |ok| {
-                log_failure(ok);
-                done();
-            }),
-        );
-    }
-}
-
-fn log_failure(ok: bool) {
-    if !ok {
-        log::warn!(target: "media", "a player refused a request");
+        // The backend logs why a player refused.
+        service.backed.backend().send(request, Box::new(move |_| done()));
     }
 }
 
@@ -229,6 +219,7 @@ mod tests {
     use super::*;
     use crate::media::fake::Fake;
     use crate::media::{Player, Position, Snapshot};
+    use crate::testing::on_main_context;
     use crate::testing::typedefs::assert_typedefs_match;
 
     fn player(id: &str, status: &'static str) -> Player {
@@ -272,67 +263,120 @@ mod tests {
 
     #[test]
     fn players_and_the_current_one_are_published() {
-        let (service, _, _) = faked();
-        assert_eq!(value(&service, "player"), Value::from("a"));
-        let Value::Array(players) = value(&service, "players") else { panic!("a list") };
-        assert_eq!(players.len(), 2);
-        assert_eq!(*players[0].get("status"), Value::from("playing"));
-        assert_eq!(*players[0].get("artist"), Value::Null);
-        assert_eq!(*players[0].get("length"), Value::from(200.0));
+        on_main_context(|| {
+            let (service, _, _) = faked();
+            assert_eq!(value(&service, "player"), Value::from("a"));
+            let Value::Array(players) = value(&service, "players") else { panic!("a list") };
+            assert_eq!(players.len(), 2);
+            assert_eq!(*players[0].get("status"), Value::from("playing"));
+            assert_eq!(*players[0].get("artist"), Value::Null);
+            assert_eq!(*players[0].get("length"), Value::from(200.0));
+        });
     }
 
     #[test]
     fn the_players_feed_is_held_and_the_position_feed_follows_its_readers() {
-        let (service, fake, _) = faked();
-        assert_eq!(fake.following(), Follow { players: true, position: false });
-        let lease = service.backed.feeds().acquire("position");
-        assert_eq!(fake.following(), Follow { players: true, position: true });
-        drop(lease);
-        assert!(!fake.following().position);
+        on_main_context(|| {
+            let (service, fake, _) = faked();
+            assert_eq!(fake.following(), Follow { players: true, position: false });
+            let lease = service.backed.feeds().acquire("position");
+            assert_eq!(fake.following(), Follow { players: true, position: true });
+            drop(lease);
+            assert!(!fake.following().position);
+        });
     }
 
     #[test]
     fn the_position_counts_on_from_the_reading_while_playing() {
-        let (service, _, _) = faked();
-        assert_eq!(value(&service, "position"), Value::from(34.0));
+        on_main_context(|| {
+            let (service, _, _) = faked();
+            assert_eq!(value(&service, "position"), Value::from(34.0));
+        });
     }
 
     #[test]
     fn commands_go_to_the_current_player_or_the_one_named() {
-        let (service, fake, _) = faked();
-        service.call("pause", &[]).expect("pause");
-        service.call("next_player", &["b".into()]).expect("next");
-        assert_eq!(
-            fake.take_requests(),
-            [
-                Request::Command("a".into(), Command::Pause),
-                Request::Command("b".into(), Command::Next)
-            ]
-        );
-        let e = service.call("play_player", &[]).expect_err("an id is needed");
-        assert_eq!(e.message, "media: play_player: argument 1 must be an id");
-        fake.set(Snapshot::default());
-        let e = service.call("play", &[]).expect_err("no player");
-        assert_eq!(e.message, "media: no player");
+        on_main_context(|| {
+            let (service, fake, _) = faked();
+            service.call("pause", &[]).expect("pause");
+            service.call("next_player", &["b".into()]).expect("next");
+            assert_eq!(
+                fake.take_requests(),
+                [
+                    Request::Command("a".into(), Command::Pause),
+                    Request::Command("b".into(), Command::Next)
+                ]
+            );
+            let e = service.call("play_player", &[]).expect_err("an id is needed");
+            assert_eq!(e.message, "media: play_player: argument 1 must be an id");
+            fake.set(Snapshot::default());
+            let e = service.call("play", &[]).expect_err("no player");
+            assert_eq!(e.message, "media: no player");
+        });
     }
 
     #[test]
     fn writes_are_checked_and_reach_the_player() {
-        let (service, fake, _) = faked();
-        service.write(Some("players"), &"a".into(), "volume", &70.0.into()).expect("volume");
-        service.write(Some("players"), &"a".into(), "repeat", &"track".into()).expect("repeat");
-        service.write(None, &Value::Null, "position", &90.0.into()).expect("seek");
-        assert_eq!(
-            fake.take_requests(),
-            [
-                Request::Volume("a".into(), 70.0),
-                Request::Repeat("a".into(), "track"),
-                Request::Position("a".into(), 90.0)
-            ]
-        );
-        let bad = service.write(Some("players"), &"a".into(), "repeat", &"twice".into());
-        assert!(bad.expect_err("not a mode").message.contains("none, track or playlist"));
-        assert!(service.write(Some("players"), &"a".into(), "title", &"x".into()).is_err());
+        on_main_context(|| {
+            let (service, fake, _) = faked();
+            service.write(Some("players"), &"a".into(), "volume", &70.0.into()).expect("volume");
+            service.write(Some("players"), &"a".into(), "repeat", &"track".into()).expect("repeat");
+            service.write(None, &Value::Null, "position", &90.0.into()).expect("seek");
+            assert_eq!(
+                fake.take_requests(),
+                [
+                    Request::Volume("a".into(), 70.0),
+                    Request::Repeat("a".into(), "track"),
+                    Request::Position("a".into(), 90.0)
+                ]
+            );
+            let bad = service.write(Some("players"), &"a".into(), "repeat", &"twice".into());
+            assert!(bad.expect_err("not a mode").message.contains("none, track or playlist"));
+            assert!(service.write(Some("players"), &"a".into(), "title", &"x".into()).is_err());
+        });
+    }
+
+    #[test]
+    fn a_tick_is_due_on_the_next_whole_second_and_never_at_the_end_of_the_track() {
+        on_main_context(|| {
+            let (service, fake, start) = faked();
+            assert_eq!(service.next_tick(), None, "positions aren't followed");
+            let _lease = service.backed.feeds().acquire("position");
+            assert_eq!(service.next_tick(), Some(Duration::from_secs(1)));
+            let mut ended = snapshot(start);
+            ended.players[0].length = Some(34.0);
+            fake.set(ended);
+            assert_eq!(service.next_tick(), None, "nothing to count on to");
+            let mut paused = snapshot(start);
+            paused.players[0].status = "paused";
+            fake.set(paused);
+            assert_eq!(service.next_tick(), None, "not playing");
+        });
+    }
+
+    #[test]
+    fn a_seek_is_written_to_the_player_that_was_current() {
+        on_main_context(|| {
+            let (service, fake, _) = faked();
+            service.write(None, &Value::Null, "position", &90.0.into()).expect("seek");
+            assert_eq!(fake.take_requests(), [Request::Position("a".into(), 90.0)]);
+            fake.set(Snapshot::default());
+            let e = service.write(None, &Value::Null, "position", &90.0.into()).expect_err("none");
+            assert_eq!(e.message, "media: no player");
+        });
+    }
+
+    #[test]
+    fn the_service_is_freed() {
+        on_main_context(|| {
+            let (service, fake, _) = faked();
+            let _lease = service.backed.feeds().acquire("position");
+            let weak = Rc::downgrade(&service);
+            drop(_lease);
+            drop(service);
+            assert!(weak.upgrade().is_none());
+            fake.set(Snapshot::default());
+        });
     }
 
     #[test]

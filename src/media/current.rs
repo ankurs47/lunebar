@@ -15,8 +15,9 @@ impl Current {
     pub fn pick(&mut self, players: &[Player]) -> Option<String> {
         let playing: BTreeSet<String> =
             players.iter().filter(|p| p.status == "playing").map(|p| p.id.clone()).collect();
+        // Of several that started at once, the first, as when none stays.
         let started =
-            players.iter().rev().find(|p| playing.contains(&p.id) && !self.playing.contains(&p.id));
+            players.iter().find(|p| playing.contains(&p.id) && !self.playing.contains(&p.id));
         if let Some(player) = started {
             self.chosen = Some(player.id.clone());
         } else if !self.keeps(players, &playing) {

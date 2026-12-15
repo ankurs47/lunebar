@@ -25,7 +25,7 @@ pub fn player(id: &str, root: impl Properties, player: impl Properties) -> Playe
         volume: player
             .value::<f64>("Volume")
             .filter(|v| v.is_finite())
-            .map(|v| (v * 100.0).round()),
+            .map(|v| (v.max(0.0) * 100.0).round()),
         shuffle: player.value("Shuffle"),
         repeat: player.value::<String>("LoopStatus").as_deref().and_then(repeat),
         rate: player.value::<f64>("Rate").filter(|r| r.is_finite() && *r > 0.0).unwrap_or(1.0),
@@ -89,7 +89,7 @@ fn seconds(v: &glib::Variant) -> Option<f64> {
         .or_else(|| v.get::<u32>().map(f64::from))
         .or_else(|| v.get::<f64>())
         .or_else(|| v.get::<String>().and_then(|s| s.parse().ok()))?;
-    Some(micros / 1e6)
+    Some(micros / 1e6).filter(|s| s.is_finite())
 }
 
 // `xesam:artist` is a list of strings, which a few players send as one.
@@ -155,6 +155,15 @@ mod tests {
             (None, None, None, None, None)
         );
         assert_eq!(p.can, Can::default());
+    }
+
+    #[test]
+    fn infinite_times_are_unknown_and_a_negative_volume_is_silence() {
+        let meta = metadata(&[("mpris:length", "inf".to_variant())]);
+        let state = props(&[("Metadata", meta), ("Volume", (-0.5f64).to_variant())]);
+        let p = player("x", props(&[]), state);
+        assert_eq!((p.length, p.volume), (None, Some(0.0)));
+        assert_eq!(position(&f64::INFINITY.to_variant()), None);
     }
 
     #[test]
