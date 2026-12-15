@@ -63,10 +63,6 @@ export const message = define_widget('message', {
  *   dismissable
  */
 function open_row(lead_icon, texts, on_click, dismiss, dismissable) {
-    const dismiss_on = () => {
-        const can = current(dismissable);
-        return can === undefined || can === true;
-    };
     return row([
         button(
             row([
@@ -86,7 +82,7 @@ function open_row(lead_icon, texts, on_click, dismiss, dismissable) {
                 class: 'dismiss',
                 valign: 'start',
                 tooltip: 'Dismiss',
-                visible: dismiss_on,
+                visible: () => current(dismissable) !== false,
                 on_click: dismiss,
             }),
     ]);

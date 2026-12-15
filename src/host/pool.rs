@@ -12,15 +12,12 @@ type Job = Box<dyn FnOnce() + Send>;
 
 const MAX_THREADS: usize = 4;
 
-static JOBS: LazyLock<Mutex<Option<Sender<Job>>>> = LazyLock::new(|| Mutex::new(start_workers()));
+static JOBS: LazyLock<Mutex<Option<Sender<Job>>>> =
+    LazyLock::new(|| Mutex::new(start_workers(spawn_worker)));
 
 // None when no worker started: `run` then fails at once instead of awaiting a job no one takes.
-fn start_workers() -> Option<Sender<Job>> {
-    start_workers_with(spawn_worker)
-}
-
-// The seam the all-spawns-fail test uses; production always passes `spawn_worker`.
-fn start_workers_with(
+// `spawn` is the seam the all-spawns-fail test uses; production passes `spawn_worker`.
+fn start_workers(
     spawn: impl Fn(usize, &Arc<Mutex<Receiver<Job>>>) -> io::Result<()>,
 ) -> Option<Sender<Job>> {
     let (sender, receiver) = channel::<Job>();
@@ -125,7 +122,7 @@ mod tests {
 
     #[test]
     fn a_pool_whose_workers_all_fail_to_start_reports_no_worker() {
-        let pool = Mutex::new(start_workers_with(|_, _| Err(io::Error::other("no thread"))));
+        let pool = Mutex::new(start_workers(|_, _| Err(io::Error::other("no thread"))));
         assert_eq!(submit(&pool, Box::new(|| {})), Err(Failed::NoWorker));
     }
 }

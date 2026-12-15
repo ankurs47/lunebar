@@ -48,8 +48,8 @@ export function wifi_networks({ source } = {}) {
  * @param {WifiNetwork[]} networks
  */
 export function ordered(networks) {
-    const rank = (/** @type {WifiNetwork} */ w) => (w.active.get() ? 0 : w.known.get() ? 1 : 2);
-    const strength = (/** @type {WifiNetwork} */ w) => w.strength.get() || 0;
+    const rank = (/** @type {WifiNetwork} */ n) => (n.active.get() ? 0 : n.known.get() ? 1 : 2);
+    const strength = (/** @type {WifiNetwork} */ n) => n.strength.get() || 0;
     return [...networks].sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a));
 }
 
