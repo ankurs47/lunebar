@@ -15,4 +15,8 @@ test('the object is frozen', () => {
     assert_eq(Object.isFrozen(env), true);
 });
 
+test('GTK_THEME is as the bar was started with', () => {
+    assert_eq(env.GTK_THEME, 'Adwaita:dark');
+});
+
 await run();

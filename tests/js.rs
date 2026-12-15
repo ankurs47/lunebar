@@ -127,3 +127,8 @@ fn dbus_unreachable() {
     let env = [("DBUS_SYSTEM_BUS_ADDRESS", nowhere), ("DBUS_SESSION_BUS_ADDRESS", nowhere)];
     run_with("dbus_unreachable", &env);
 }
+
+#[test]
+fn env() {
+    run_with("env", &[("GTK_THEME", "Adwaita:dark")]);
+}
