@@ -452,7 +452,7 @@ keyed by <code>id</code>, and methods that return Promises when the outcome matt
 returns it, with an <code>available</code> signal (<code>true</code> by default) added to what
 <code>setup</code> returns. <code>setup</code> runs once, at the call, and only declares; work starts
 while something reads a signal of a feed. What the service logs (<code>console</code>, errors) is
-filed under its name. See <a href="services.html#custom">Services</a> for the pieces.</p>
+filed under its name, except in the methods it returns, which log under whoever calls them. See <a href="services.html#custom">Services</a> for the pieces.</p>
 <pre><code>export default bar.service('uptime', ({ feed }) =&gt; {
     const f = feed('tick', ({ ready }) =&gt; {
         const started = Date.now();

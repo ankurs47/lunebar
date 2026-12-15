@@ -772,46 +772,9 @@ declare function all<L extends readonly Item[] | []>(list: L): Promise<{ -readon
  */
 declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[number]>>;
 
-/**
- * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
- * gives it `init` if the feed hasn't set it by then. Reading it counts as reading the feed.
- *
- * @template [T=any]
- * @extends {State<T>}
- */
-declare class FeedState<T = any> extends State$1<T> {
-    init: T;
-    feed: Feed;
-    /**
-     * @param {T} init
-     * @param {Feed} feed
-     */
-    constructor(init: T, feed: Feed);
-    get(): T;
-    /** Ends the pending, if nothing has been set. */
-    settle(): void;
-}
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
 declare class Feed {
-    service: string;
-    name: string;
-    /** @type {FeedState[]} */
-    states: FeedState[];
-    /** @type {Source<boolean>} the feed's lifecycle: running while any of its signals is read */
-    source: Source<boolean>;
-    /**
-     * @param {string} service
-     * @param {string} name
-     * @param {(feed: { ready: () => void }) => unknown} start
-     * @param {number | string} linger
-     */
-    constructor(service: string, name: string, start: (feed: {
-        ready: () => void;
-    }) => unknown, linger: number | string);
-    /** `running`, `lingering` with no reader left, or `stopped`. */
-    get status(): "lingering" | "running" | "stopped";
-    /** The feed's first values are in: what it hasn't set takes its initial value. */
-    ready: () => void;
+    #private;
     /**
      * A signal the feed fills: `start` sets it, readers keep the feed running.
      *

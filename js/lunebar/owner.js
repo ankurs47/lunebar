@@ -98,7 +98,7 @@ export class Owner {
         if (this.#token !== 0) host.free(this.#token);
         this.#token = 0;
         for (const child of [...this.#children].reverse()) child.dispose();
-        for (const fn of this.#cleanups.splice(0).reverse()) run_cleanup(fn);
+        for (const fn of this.#cleanups.splice(0).reverse()) this.run(() => run_cleanup(fn));
     }
 
     dispose() {

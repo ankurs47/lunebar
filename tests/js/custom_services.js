@@ -107,4 +107,96 @@ test('the listing shows each feed running, lingering and stopped', async () => {
     assert_eq([feeds(), counts.stops], [[['socket', 'stopped', 0]], 1]);
 });
 
+test('a signal is pending until an async ready, then takes its init', async () => {
+    const made = service('async_ready_service', ({ feed }) => {
+        const f = feed('late', ({ ready }) => {
+            setTimeout(ready, 20);
+        });
+        return { value: f.state('init') };
+    });
+    effect(() => made.value.get());
+    assert_eq(made.value.pending.get(), true, 'pending before ready');
+    await wait(60);
+    assert_eq([made.value.pending.get(), made.value.peek()], [false, 'init']);
+});
+
+test('use() while lingering holds the feed for a whole linger', async () => {
+    const { made, counts } = counted('lingering_use_service', { linger: '100ms' });
+    const stop = effect(() => made.count.get());
+    stop();
+    await wait(70);
+    await made.connect();
+    await wait(70);
+    assert_eq(counts.stops, 0, 'the earlier linger would have ended by now');
+    await wait(100);
+    assert_eq(counts.stops, 1);
+});
+
+test('a late ready from a stopped run does not mark the next run fresh', async () => {
+    /** @type {(() => void)[]} */
+    const readies = [];
+    let runs = 0;
+    const made = service('stale_ready_service', ({ feed }) => {
+        const f = feed(
+            'slow',
+            ({ ready }) => {
+                runs++;
+                readies.push(ready);
+            },
+            { linger: 0 },
+        );
+        return { value: f.state(1), connect: () => f.use() };
+    });
+    const stop = effect(() => made.value.get());
+    stop();
+    await settle();
+    readies[0]();
+    /** @type {boolean} */
+    let used = false;
+    const pending = made.connect().then(() => (used = true));
+    await wait(20);
+    assert_eq([runs, used], [2, false], 'use() waits for the second run');
+    readies[1]();
+    await pending;
+});
+
+test('available can be set, and family works in setup', () => {
+    const made = service('family_service', ({ available, family }) => {
+        available.set(false);
+        return { square: family((/** @type {number} */ n) => derive(() => n * n)) };
+    });
+    const square = made.square(3);
+    effect(() => square.get());
+    assert_eq([made.available.get(), square.peek()], [false, 9]);
+});
+
+test('a failed setup frees its name, and a bad feed is refused', () => {
+    assert_eq(
+        msg(() =>
+            service('failing_service', () => {
+                throw new Error('boom');
+            }),
+        ),
+        'boom',
+    );
+    service('failing_service', () => ({}));
+    assert_eq(
+        msg(() => service('arrays_service', () => /** @type {any} */ ([]))).includes('an object'),
+        true,
+    );
+    assert_eq(
+        msg(() => service('null_service', () => /** @type {any} */ (null))).includes('an object'),
+        true,
+    );
+    const bad_feed = (/** @type {[any, any, any?]} */ ...args) =>
+        msg(() =>
+            service(`bad_feed_${Math.random().toString(36).slice(2, 6)}`, ({ feed }) => ({
+                f: feed(...args),
+            })),
+        );
+    assert_eq(bad_feed(1, () => {}).includes('name'), true);
+    assert_eq(bad_feed('x', 3).includes('start'), true);
+    assert_eq(bad_feed('x', () => {}, { speed: 1 }).includes('not an option'), true);
+});
+
 await run();

@@ -4,7 +4,8 @@
 // last reader goes. What the service logs is filed under its name.
 import { argument, argument_error, check_options } from './arguments.js';
 import { callback, duration, string } from './checks.js';
-import { Owner, root } from './owner.js';
+import { is_plain_object } from './config.js';
+import { current_owner, Owner, root } from './owner.js';
 import { PENDING, State } from './signal.js';
 import { family, Source } from './source.js';
 
@@ -29,15 +30,21 @@ const made = new Map();
  * @extends {State<T>}
  */
 class FeedState extends State {
+    /** @internal */
+    init;
+    /** @internal */
+    feed;
+
     /**
+     * @internal
      * @param {T} init
      * @param {Feed} feed
      */
     constructor(init, feed) {
         super(/** @type {T} */ (/** @type {unknown} */ (PENDING)));
         this.init = init;
-        feed.states.push(this);
         this.feed = feed;
+        feed.states.push(this);
     }
 
     get() {
@@ -45,7 +52,7 @@ class FeedState extends State {
         return super.get();
     }
 
-    /** Ends the pending, if nothing has been set. */
+    /** @internal Ends the pending, if nothing has been set. */
     settle() {
         if (this.value === PENDING) this.write(this.init);
     }
@@ -53,38 +60,44 @@ class FeedState extends State {
 
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
 class Feed {
-    /** @type {FeedState[]} */
+    /** @internal @type {FeedState[]} */
     states = [];
-    /** @type {Source<boolean>} the feed's lifecycle: running while any of its signals is read */
+    /** @internal @type {Source<boolean>} running while any of the feed's signals is read */
     source;
+    /** @internal @type {string} */
+    name;
 
     /**
-     * @param {string} service
+     * @internal
      * @param {string} name
      * @param {(feed: { ready: () => void }) => unknown} start
      * @param {number | string} linger
      */
-    constructor(service, name, start, linger) {
-        this.service = service;
+    constructor(name, start, linger) {
         this.name = name;
-        made.get(service)?.push(this);
-        this.source = new Source({
-            linger,
-            start: () => start({ ready: this.ready }),
-        });
+        this.source = new Source({ linger, start: () => start({ ready: this.#ready_for_run() }) });
     }
 
-    /** `running`, `lingering` with no reader left, or `stopped`. */
+    /** @internal `running`, `lingering` with no reader left, or `stopped`. */
     get status() {
         if (!this.source.running) return 'stopped';
         return this.source.readers.count === 0 ? 'lingering' : 'running';
     }
 
-    /** The feed's first values are in: what it hasn't set takes its initial value. */
-    ready = () => {
-        for (const state of this.states) state.settle();
-        this.source.set(true);
-    };
+    /**
+     * The `ready` of the run starting now: once the run is over, a late call does nothing, so it
+     * can't make the next run look fresh.
+     *
+     * @returns {() => void}
+     */
+    #ready_for_run() {
+        const run = current_owner();
+        return () => {
+            if (run.disposed) return;
+            for (const state of this.states) state.settle();
+            this.source.set(true);
+        };
+    }
 
     /**
      * A signal the feed fills: `start` sets it, readers keep the feed running.
@@ -104,25 +117,34 @@ class Feed {
      * @returns {Promise<void>}
      */
     async use() {
-        await this.source.ready();
+        // Held until it is ready, so a feed near the end of its linger isn't stopped under the
+        // method; releasing it starts a full linger.
+        const release = this.source.readers.add();
+        try {
+            await this.source.ready();
+        } finally {
+            release();
+        }
     }
 }
 
 /**
  * `feed(name, start, { linger })` of a service.
  *
- * @param {string} service
+ * @param {Feed[]} feeds the service's, which this one joins
  * @param {string} name
  * @param {(feed: { ready: () => void }) => unknown} start
  * @param {{ linger?: number | string }} [opts]
  * @returns {Feed}
  */
-function feed(service, name, start, opts = {}) {
+function feed(feeds, name, start, opts = {}) {
     const api = 'feed';
     argument(api, string, name, 'name');
     argument(api, callback, start, 'start');
     const { linger = LINGER_S } = check_options(api, { linger: duration }, opts);
-    return new Feed(service, name, start, linger);
+    const made_feed = new Feed(name, start, linger);
+    feeds.push(made_feed);
+    return made_feed;
 }
 
 /**
@@ -134,25 +156,33 @@ function feed(service, name, start, opts = {}) {
  * @returns {Readonly<T & { available: State<boolean> }>}
  */
 export function service(name, setup) {
-    argument('bar.service', callback, setup, 'setup');
     check_name(name);
-    made.set(name, []);
+    argument('bar.service', callback, setup, 'setup');
     const available = new State(true);
     const owner = new Owner(root, name);
+    /** @type {Feed[]} */
+    const feeds = [];
     const tools = {
         available,
         feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
-            feed(name, n, start, opts),
+            feed(feeds, n, start, opts),
         family,
     };
-    const declared = owner.run(() => setup(tools));
-    if (declared === null || typeof declared !== 'object' || 'available' in declared) {
-        throw argument_error(
-            'bar.service',
-            "setup returns an object of the service's fields, without an 'available'",
-        );
+    try {
+        const declared = owner.run(() => setup(tools));
+        if (!is_plain_object(declared) || 'available' in declared) {
+            throw argument_error(
+                'bar.service',
+                "setup returns an object of the service's fields, without an 'available'",
+            );
+        }
+        // Named only now: a setup that failed leaves the name free for the fix on reload.
+        made.set(name, feeds);
+        return Object.freeze({ ...declared, available });
+    } catch (e) {
+        owner.dispose();
+        throw e;
     }
-    return Object.freeze({ ...declared, available });
 }
 
 /** @param {string} name */
