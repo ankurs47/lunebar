@@ -349,16 +349,19 @@ WebSocket API); the shape is:</p>
     };
 });</code></pre>
 <ul>
-  <li><code>setup</code> runs once, on first access, under an owner that lives for the process. It
+  <li><code>setup</code> runs once, at the call, under an owner that lives for the process. It
   only declares; work starts when read. <code>name</code> is unique <code>snake_case</code>.</li>
   <li><code>available</code> is a writable signal, <code>true</code> by default.</li>
   <li><code>feed(name, start, { linger })</code>: work producing several signals.
   <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
-  subscriber; <code>await f.use()</code> runs it for one linger period, for methods.
-  <code>f.event(name)</code> returns an emitter.</li>
+  subscriber; <code>await f.use()</code> runs it for one linger period, for methods. A signal is
+  pending until <code>ready()</code>, which gives the ones <code>start</code> hasn't set their
+  <code>init</code>. <code>linger</code> is 10 seconds by default.</li>
   <li><code>family(make, { linger })</code>: one signal per key, dropped when unread.</li>
   <li>Subscribe to what the service shows, never the whole stream.</li>
 </ul>
+<div class="todo">TODO: <code>f.event(name)</code>, an emitter for what happened without leaving state, and
+<code>available</code> making the service's methods throw.</div>
 </main>
 <footer class="footer">
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·

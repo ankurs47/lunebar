@@ -772,6 +772,80 @@ declare function all<L extends readonly Item[] | []>(list: L): Promise<{ -readon
  */
 declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[number]>>;
 
+/**
+ * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
+ * gives it `init` if the feed hasn't set it by then. Reading it counts as reading the feed.
+ *
+ * @template [T=any]
+ * @extends {State<T>}
+ */
+declare class FeedState<T = any> extends State$1<T> {
+    init: T;
+    feed: Feed;
+    /**
+     * @param {T} init
+     * @param {Feed} feed
+     */
+    constructor(init: T, feed: Feed);
+    get(): T;
+    /** Ends the pending, if nothing has been set. */
+    settle(): void;
+}
+/** What `feed(name, start)` returns: the work, and the signals it fills. */
+declare class Feed {
+    service: string;
+    name: string;
+    /** @type {FeedState[]} */
+    states: FeedState[];
+    /** @type {Source<boolean>} the feed's lifecycle: running while any of its signals is read */
+    source: Source<boolean>;
+    /**
+     * @param {string} service
+     * @param {string} name
+     * @param {(feed: { ready: () => void }) => unknown} start
+     * @param {number | string} linger
+     */
+    constructor(service: string, name: string, start: (feed: {
+        ready: () => void;
+    }) => unknown, linger: number | string);
+    /** The feed's first values are in: what it hasn't set takes its initial value. */
+    ready: () => void;
+    /**
+     * A signal the feed fills: `start` sets it, readers keep the feed running.
+     *
+     * @template T
+     * @param {T} init its value once `ready()` is called without it being set
+     * @returns {State<T>}
+     */
+    state<T>(init: T): State$1<T>;
+    /**
+     * Runs the feed for one linger period, resolving at its `ready()`: for a method that needs
+     * the connection.
+     *
+     * @returns {Promise<void>}
+     */
+    use(): Promise<void>;
+}
+/**
+ * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
+ *
+ * @template {Record<string, unknown>} T
+ * @param {string} name unique, `snake_case`
+ * @param {(tools: { available: State<boolean>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @returns {Readonly<T & { available: State<boolean> }>}
+ */
+declare function service<T extends Record<string, unknown>>(name: string, setup: (tools: {
+    available: State$1<boolean>;
+    feed: (name: string, start: (feed: {
+        ready: () => void;
+    }) => unknown, opts?: {
+        linger?: number | string;
+    }) => Feed;
+    family: typeof family;
+}) => T): Readonly<T & {
+    available: State$1<boolean>;
+}>;
+
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 declare class Prop extends Derive {
     /**
@@ -3688,5 +3762,5 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 }): AsyncDerive<T>;
 declare function derive<T>(fn: () => T): Derive<T>;
 
-export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
+export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, service, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
 export type { BarConfig, Check, Config, ConfigOverride };

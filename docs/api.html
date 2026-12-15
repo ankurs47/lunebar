@@ -448,7 +448,20 @@ it, and a running bar then reloads to read it again; items stored with
 keyed by <code>id</code>, and methods that return Promises when the outcome matters. See
 <a href="services.html">Services</a>.</p>
 <h3 id="services-custom">Custom services</h3>
-<p><code>bar.service(name, setup)</code> is planned but not implemented yet.</p>
+<p><code>bar.service(name, setup)</code> makes a service with the built-ins' lifecycle and
+returns it, with an <code>available</code> signal (<code>true</code> by default) added to what
+<code>setup</code> returns. <code>setup</code> runs once, at the call, and only declares; work starts
+while something reads a signal of a feed. What the service logs (<code>console</code>, errors) is
+filed under its name. See <a href="services.html#custom">Services</a> for the pieces.</p>
+<pre><code>export default bar.service('uptime', ({ feed }) =&gt; {
+    const f = feed('tick', ({ ready }) =&gt; {
+        const started = Date.now();
+        bar.every(1, () =&gt; seconds.set(Math.round((Date.now() - started) / 1000)));
+        ready();
+    }, { linger: '30s' });
+    const seconds = f.state(0);
+    return { seconds };
+});</code></pre>
 
 <h2 id="environment">Environment</h2>
 <table>
@@ -471,7 +484,6 @@ keyed by <code>id</code>, and methods that return Promises when the outcome matt
 <tr><td><code>bar.css(() =&gt; css)</code></td><td>CSS built by config code, for continuously varying values</td></tr>
 <tr><td><code>bar.all_settled(...)</code></td><td>Concurrent waits with cancellation</td></tr>
 <tr><td><code>bar.errors</code></td><td>The error widget's entries as a signal</td></tr>
-<tr><td><code>bar.service(name, setup)</code></td><td>Custom services</td></tr>
 <tr><td><code>w.bluetooth</code></td><td>Bluetooth built-in widget</td></tr>
 </table>
 </main>

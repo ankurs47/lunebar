@@ -1,6 +1,7 @@
 // Errors in config code that Lunebar called (a derive, an effect, a cleanup), logged at their file
 // and line under the source `config`. The error widget and `.error` on widgets come with #91.
 import { AbortError, host } from './host.js';
+import { log_source } from './owner.js';
 import { display_name } from './paths.js';
 
 /**
@@ -111,7 +112,8 @@ export function report(e, what) {
 }
 
 /**
- * Logs `message` under the source `config`, at `file:line` when known.
+ * Logs `message` under the source `config`, or the custom service whose code is running, at
+ * `file:line` when known.
  *
  * @param {'debug' | 'info' | 'warn' | 'error'} level
  * @param {string | null} file a module name, shown relative to the config folder
@@ -119,5 +121,5 @@ export function report(e, what) {
  * @param {string} message
  */
 export function log_config(level, file, line, message) {
-    host.log(level, 'config', null, file ? display_name(file) : null, line, message);
+    host.log(level, log_source(), null, file ? display_name(file) : null, line, message);
 }

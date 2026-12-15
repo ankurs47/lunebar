@@ -25,10 +25,17 @@ export class Owner {
     /** @type {number} the cancel token's handle; 0 until made */
     #token = 0;
     disposed = false;
+    /** @type {string | null} */
+    service;
 
-    /** @param {Owner | null} parent */
-    constructor(parent = current) {
+    /**
+     * @param {Owner | null} parent
+     * @param {string | null} service the custom service whose code this owner runs, which its
+     *   logs are filed under; without one, the parent's
+     */
+    constructor(parent = current, service = null) {
         this.#parent = parent;
+        this.service = service ?? parent?.service ?? null;
         if (parent) parent.#children.add(this);
     }
 
@@ -105,6 +112,11 @@ export class Owner {
 /** The owner of everything made at a module's top level; it lives as long as the process. */
 export const root = new Owner(null);
 current = root;
+
+/** The log source of the code running now: its custom service's name, else `config`. */
+export function log_source() {
+    return current?.service ?? 'config';
+}
 
 /**
  * The owner things made now belong to: the root at a module's top level.
