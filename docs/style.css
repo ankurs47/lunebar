@@ -1,0 +1,211 @@
+:root {
+  --bg: #f7f7f8;
+  --fg: #1c1d21;
+  --muted: #5c5f66;
+  --faint: #8b8e96;
+  --accent: #4f46e5;
+  --accent-fg: #ffffff;
+  --link: #4338ca;
+  --border: #e2e3e7;
+  --code-bg: #f0f1f4;
+  --table-head: #f0f1f4;
+  --callout-bg: #eef2ff;
+  --callout-border: #c7d2fe;
+  --todo-bg: #fffbeb;
+  --todo-border: #fde68a;
+  --todo-fg: #92400e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141519;
+    --fg: #e6e7ea;
+    --muted: #a6a9b2;
+    --faint: #767984;
+    --accent: #818cf8;
+    --accent-fg: #141519;
+    --link: #a5b4fc;
+    --border: #2c2e36;
+    --code-bg: #1d1f26;
+    --table-head: #1d1f26;
+    --callout-bg: #1e2140;
+    --callout-border: #3b4080;
+    --todo-bg: #2a2113;
+    --todo-border: #5c4a1a;
+    --todo-fg: #fbbf24;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-padding-top: 5rem; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 1rem;
+}
+
+.site-header-inner {
+  max-width: 64rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 3.25rem;
+  flex-wrap: wrap;
+}
+
+.site-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.site-title .tick { color: var(--accent); }
+
+.site-nav {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+
+.site-nav a {
+  color: var(--muted);
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+}
+
+.site-nav a:hover { color: var(--fg); background: var(--code-bg); text-decoration: none; }
+.site-nav a.active { color: var(--accent); font-weight: 600; }
+
+.nav-sep {
+  color: var(--faint);
+  user-select: none;
+  align-self: center;
+}
+
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  font-size: 1.7rem;
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.4rem;
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.2rem;
+  margin: 2.5rem 0 0.75rem;
+  scroll-margin-top: 5rem;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 1.75rem 0 0.5rem;
+}
+
+h2 code, h3 code, h1 code { font-size: 0.95em; }
+
+p, li { color: var(--fg); }
+h2 ~ p, h3 ~ p { margin-top: 0.5rem; }
+
+code {
+  font: 0.88em/1.5 ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  border-radius: 4px;
+  padding: 0.12em 0.35em;
+}
+
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+}
+
+pre code { background: none; padding: 0; font-size: 0.85rem; }
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+  font-size: 0.92rem;
+}
+
+th, td {
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+th { background: var(--table-head); font-weight: 600; }
+
+.callout {
+  background: var(--callout-bg);
+  border: 1px solid var(--callout-border);
+  border-radius: 8px;
+  padding: 0.8rem 1rem;
+  margin: 1rem 0;
+}
+
+.callout p { margin: 0.3rem 0; }
+.callout p:first-child { margin-top: 0; }
+.callout p:last-child { margin-bottom: 0; }
+
+.todo {
+  background: var(--todo-bg);
+  border: 1px solid var(--todo-border);
+  color: var(--todo-fg);
+  border-radius: 8px;
+  padding: 0.8rem 1rem;
+  margin: 1rem 0;
+  font-weight: 500;
+}
+
+.todo code { background: transparent; border: 1px solid var(--todo-border); color: inherit; }
+
+.tagline { font-size: 1.15rem; color: var(--muted); margin: 1rem 0 0; }
+
+.lead { color: var(--muted); }
+
+.footer {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  border-top: 1px solid var(--border);
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+
+dl { margin: 0.5rem 0; }
+dt { font-weight: 600; margin-top: 0.6rem; }
+dd { margin: 0.1rem 0 0; color: var(--muted); }
+dd code { color: var(--fg); }
+
+@media (max-width: 40rem) {
+  .site-header-inner { gap: 0.5rem; padding: 0.5rem 0; }
+  main { padding-top: 1.25rem; }
+}

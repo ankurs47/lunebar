@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunebar — a Wayland status bar</title>
+<meta name="description" content="Lunebar: a Wayland status bar written in Rust with GTK4, configured in JavaScript and styled with CSS.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html" class="active">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html">Icons</a>
+      <a href="ipc.html">CLI &amp; IPC</a>
+      <a href="diagnostics.html">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>Lunebar</h1>
+<p class="tagline"><strong>A Wayland status bar configured in JavaScript and styled with CSS.</strong></p>
+<p class="lead">Lunebar is written in Rust with GTK4 and embeds a JavaScript engine (QuickJS-ng).
+Standard widgets work out of the box; custom widgets, dropdowns and data sources are JavaScript
+running inside the bar.</p>
+
+<div class="callout">
+<p><strong>Status: early.</strong> Bars per output, widget primitives, CSS theming and in-process
+config reload work; built-in widgets and services are still landing. The API will change before
+1.0.</p>
+</div>
+
+<h2>Why Lunebar</h2>
+<p>A status bar should be config, not a program: pick the standard widgets, lay them out, and move
+on. When a widget doesn't exist, write it in the same language as the config, with the same
+primitives the built-ins use. And it should look right: real CSS, not theme variables bolted onto a
+widget toolkit.</p>
+
+<h2>What it does</h2>
+<ul>
+  <li><strong>A bar you configure.</strong> Built-in widgets cover workspaces, the focused window,
+  taskbar, tray, clock and calendar, weather, audio, network, Bluetooth, battery, power profiles,
+  media, system stats, brightness (backlight and DDC/CI), notifications and more.</li>
+  <li><strong>Rich dropdowns.</strong> Anchored panels with sliders, toggles and live lists, styled
+  with the same CSS as the bar.</li>
+  <li><strong>Custom widgets and services in JavaScript, in process.</strong> Timers, file watches,
+  sockets, HTTP, WebSockets and D-Bus through a friendly API, with no shell subprocess on every
+  tick. Built-in widgets use the same API.</li>
+  <li><strong>Real CSS theming.</strong> GTK CSS with custom-property palettes and hot reload,
+  matugen-friendly.</li>
+  <li><strong>Compositor-aware, not compositor-named.</strong> Widgets check what the compositor can
+  do and degrade gracefully, so a new compositor needs only a backend.</li>
+</ul>
+
+<h2>Compositors</h2>
+<table>
+<tr><th>Compositor</th><th>Support</th></tr>
+<tr><td>Hyprland</td><td>First target, through its IPC sockets</td></tr>
+<tr><td>Niri</td><td>Second, with fallbacks where protocols are missing</td></tr>
+<tr><td>Sway</td><td>Third, through i3 IPC</td></tr>
+<tr><td>Others</td><td>A generic backend through <code>ext-workspace</code> and <code>foreign-toplevel</code></td></tr>
+</table>
+
+<h2>A first config</h2>
+<p><code>~/.config/lunebar/init.js</code> is the entry point and may <code>import</code> other
+files. The config reloads in process when any loaded file changes; stylesheets reload in place.</p>
+<pre><code>import { w } from 'lunebar';
+
+export default {
+    bars: {
+        main: {
+            output: '*', position: 'top',
+            left:   [w.workspaces(), w.focused_window({ max_chars: 50 })],
+            center: [w.clock({ format: '%a %d %b  %H:%M' })],
+            right:  [w.tray(), w.volume(), w.network(), w.battery()],
+        },
+    },
+    theme: 'nord',
+};</code></pre>
+<p>See <a href="installation.html">Installation</a> to build and run, then
+<a href="config.html">Configuration</a>.</p>
+
+<h2>Out of scope</h2>
+<p>Lunebar is only a bar. Use separate programs for the lock screen (hyprlock), idle (hypridle),
+notifications (swaync), the polkit agent, the launcher, clipboard history (cliphist + fuzzel) and
+volume/brightness OSD (swayosd).</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>
