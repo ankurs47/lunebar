@@ -2310,6 +2310,21 @@ declare const focused_window: DefinedWidget<[], {
 }, readonly ["max_chars", "icon", "format", "output", "source"]>;
 
 /**
+ * @typedef {import('../svc.js').MediaService} MediaService
+ * @typedef {import('../svc.js').MediaPlayer} MediaPlayer
+ *
+ * @typedef {object} MediaOptions
+ * @property {object} [source] a service in place of `svc.media`
+ */
+/** `w.media({ max_chars, source })`. */
+declare const media: DefinedWidget<[], {
+    max_chars: Check$4<number>;
+    source: Check$4<{
+        player: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["max_chars", "source"]>;
+
+/**
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
  */
@@ -2475,6 +2490,7 @@ declare const ___builtins_all_js_battery: typeof battery;
 declare const ___builtins_all_js_brightness: typeof brightness;
 declare const ___builtins_all_js_clock: typeof clock;
 declare const ___builtins_all_js_focused_window: typeof focused_window;
+declare const ___builtins_all_js_media: typeof media;
 declare const ___builtins_all_js_network: typeof network;
 declare const ___builtins_all_js_notifications: typeof notifications;
 declare const ___builtins_all_js_peripherals: typeof peripherals;
@@ -2493,6 +2509,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_brightness as brightness,
     ___builtins_all_js_clock as clock,
     ___builtins_all_js_focused_window as focused_window,
+    ___builtins_all_js_media as media,
     ___builtins_all_js_network as network,
     ___builtins_all_js_notifications as notifications,
     ___builtins_all_js_peripherals as peripherals,
@@ -3585,6 +3602,7 @@ declare function ws(url: string, opts?: {
 declare const dropdowns: Readonly<{
     brightness: (options?: Record<string, unknown> | undefined) => Blueprint;
     calendar: (options?: Record<string, unknown> | undefined) => Blueprint;
+    media: (options?: Record<string, unknown> | undefined) => Blueprint;
     mixer: (options?: Record<string, unknown> | undefined) => Blueprint;
     network: (options?: Record<string, unknown> | undefined) => Blueprint;
     network_connection: (options?: Record<string, unknown> | undefined) => Blueprint;

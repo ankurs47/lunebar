@@ -81,6 +81,7 @@ js_tests!(
     icon_widgets,
     window_builtins,
     power,
+    media,
     power_widgets,
     behaviours,
     behaviour_widgets,

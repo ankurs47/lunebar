@@ -6,6 +6,7 @@
 import { check_options } from './arguments.js';
 import { brightness_list } from './builtins/brightness.js';
 import { calendar, weekday_check } from './builtins/calendar.js';
+import { media_card } from './builtins/media.js';
 import { mixer } from './builtins/mixer.js';
 import { network_connection } from './builtins/network_connection.js';
 import { network_details } from './builtins/network_details.js';
@@ -44,6 +45,7 @@ export const dropdowns = Object.freeze({
         first_weekday: weekday_check,
         timezone: time_zone,
     }),
+    media: checked('media', media_card, {}),
     mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
     network: checked('network', network_details, {
         editor: (v) => (v === null ? null : command(v)),

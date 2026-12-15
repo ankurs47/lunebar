@@ -288,7 +288,7 @@ mod tests {
         let lease = service.backed.feeds().acquire("position");
         assert_eq!(fake.following(), Follow { players: true, position: true });
         drop(lease);
-        assert_eq!(fake.following().position, false);
+        assert!(!fake.following().position);
     }
 
     #[test]
