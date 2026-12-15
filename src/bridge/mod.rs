@@ -14,6 +14,7 @@ mod icons;
 mod io;
 mod ipc;
 mod methods;
+mod pictures;
 mod properties;
 mod services;
 mod testing;
@@ -68,6 +69,7 @@ pub struct Bridge {
     options: Options,
     tracked: RefCell<Vec<String>>,
     icons: icons::Icons,
+    pictures: pictures::Pictures,
     ipc: Rc<ipc::IpcHandlers>,
 }
 
@@ -88,6 +90,7 @@ impl Bridge {
                 buses: Buses::default(),
                 icons: icons::Icons::new(options.config_dir.join("icons")),
                 options,
+                pictures: pictures::Pictures::default(),
                 tracked: RefCell::default(),
                 ipc: Rc::default(),
             }

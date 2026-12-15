@@ -4,7 +4,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { on_cleanup, state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test, thrown } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
 needs_display();
 
@@ -308,10 +308,22 @@ test('w.match picks a case by value, else the fallback', async () => {
     assert_eq(texts(box), ['?']);
 });
 
-test('an image takes a path relative to the config folder', () => {
-    const picture = mount(w.image('harness.js', { fit: 'cover' }));
-    assert_eq(String(picture.get('file')).endsWith('/tests/js/harness.js'), true);
+test('an image takes a path relative to the config folder, decoded off the main thread', async () => {
+    const picture = mount(w.image('pixel.png', { fit: 'cover' }));
     assert_eq(picture.get('content_fit'), 'cover');
+    assert_eq(host.picture_shown(picture.id), null, 'nothing before the pool is done');
+    await wait(500);
+    assert_eq(host.picture_shown(picture.id), 1);
+});
+
+test('an image whose source is cleared shows nothing', async () => {
+    const src = state(/** @type {string | null} */ ('pixel.png'));
+    const picture = mount(w.image(src));
+    await wait(500);
+    assert_eq(host.picture_shown(picture.id), 1);
+    src.set(null);
+    await settle();
+    assert_eq(host.picture_shown(picture.id), null);
 });
 
 test('widgets are freed with their owner and leave their parent', async () => {

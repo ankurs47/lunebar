@@ -114,6 +114,12 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let image = b.widget(args.u32(0)?)?.downcast::<gtk::Image>().ok();
         Ok(image.as_ref().map_or(Value::Null, icon_shown))
     });
+    // picture_shown(picture): the width of what a GtkPicture shows, or null when it shows nothing.
+    add(host, weak, "picture_shown", |b, args| {
+        let picture = b.widget(args.u32(0)?)?.downcast::<gtk::Picture>().ok();
+        let width = picture.and_then(|p| p.paintable()).map(|p| p.intrinsic_width());
+        Ok(width.map_or(Value::Null, |w| i64::from(w).into()))
+    });
     host.add("icon_theme_has", |args| {
         let display =
             gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
