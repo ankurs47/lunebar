@@ -187,6 +187,30 @@ th { background: var(--table-head); font-weight: 600; }
 
 .todo code { background: transparent; border: 1px solid var(--todo-border); color: inherit; }
 
+.toc {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  margin: 1rem 0 2rem;
+  font-size: 0.92rem;
+}
+
+.toc h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+}
+
+.toc ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 2rem; }
+.toc li { margin: 0.15rem 0; break-inside: avoid; }
+
+@media (max-width: 40rem) {
+  .toc ul { columns: 1; }
+}
+
 .tagline { font-size: 1.15rem; color: var(--muted); margin: 1rem 0 0; }
 
 .lead { color: var(--muted); }
