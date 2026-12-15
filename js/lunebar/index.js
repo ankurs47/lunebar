@@ -60,6 +60,14 @@ export const version = info.version;
 /** The machine's host name, for per-host files: `` try_import(`hosts/${hostname}.js`) ``. */
 export const hostname = info.hostname;
 
+/**
+ * The environment the bar was started with, read once: `` env.XDG_RUNTIME_DIR ``; a variable that
+ * isn't set is `undefined`.
+ *
+ * @type {Readonly<Record<string, string | undefined>>}
+ */
+export const env = Object.freeze(info.env);
+
 /** The config folder: `--config`, else `$XDG_CONFIG_HOME/lunebar`. */
 export const config_dir = info.config_dir;
 

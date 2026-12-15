@@ -3633,6 +3633,13 @@ type Check<T = unknown> = Check$4<T>;
 declare const version: string;
 /** The machine's host name, for per-host files: `` try_import(`hosts/${hostname}.js`) ``. */
 declare const hostname: string;
+/**
+ * The environment the bar was started with, read once: `` env.XDG_RUNTIME_DIR ``; a variable that
+ * isn't set is `undefined`.
+ *
+ * @type {Readonly<Record<string, string | undefined>>}
+ */
+declare const env: Readonly<Record<string, string | undefined>>;
 /** The config folder: `--config`, else `$XDG_CONFIG_HOME/lunebar`. */
 declare const config_dir: string;
 /**
@@ -3658,5 +3665,5 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 }): AsyncDerive<T>;
 declare function derive<T>(fn: () => T): Derive<T>;
 
-export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
+export { AbortError, ExecError, HttpError, PickError, action, after, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
 export type { BarConfig, Check, Config, ConfigOverride };

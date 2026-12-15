@@ -7,6 +7,7 @@ use gtk::glib;
 
 use super::{Bridge, add};
 use crate::engine::{Host, HostError, Value};
+use crate::host::streams::USER_GTK_THEME;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "info", |b, _| Ok(info(b)));
@@ -69,7 +70,51 @@ fn info(b: &Bridge) -> Value {
         ("config_dir", path(&b.options.config_dir)),
         ("home_dir", path(&glib::home_dir())),
         ("hostname", glib::host_name().to_string().into()),
+        (
+            "env",
+            environment(
+                std::env::vars_os()
+                    .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))),
+                USER_GTK_THEME.get().map(String::as_str),
+            ),
+        ),
         ("test_file", b.options.test_file.as_deref().map_or(Value::Null, path)),
         ("display", (gtk::is_initialized() && gtk::gdk::Display::default().is_some()).into()),
     ])
+}
+
+// The environment as the user started the bar with it: `GTK_THEME` was taken out of the process's
+// own (main.rs), so it is put back. Names or values that aren't UTF-8 are skipped.
+fn environment(
+    vars: impl IntoIterator<Item = (String, String)>,
+    user_gtk_theme: Option<&str>,
+) -> Value {
+    let theme = user_gtk_theme.map(|t| ("GTK_THEME".to_owned(), t.to_owned()));
+    Value::object(vars.into_iter().chain(theme).map(|(k, v)| (k, Value::from(v))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pair(k: &str, v: &str) -> (String, String) {
+        (k.to_owned(), v.to_owned())
+    }
+
+    #[test]
+    fn environment_restores_the_users_gtk_theme() {
+        let value = environment([pair("HOME", "/home/a")], Some("Adwaita:dark"));
+        let Value::Object(fields) = value else { panic!("not an object") };
+        let get = |name: &str| fields.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
+        assert_eq!(get("HOME"), Some(Value::from("/home/a".to_owned())));
+        assert_eq!(get("GTK_THEME"), Some(Value::from("Adwaita:dark".to_owned())));
+    }
+
+    #[test]
+    fn environment_without_a_user_theme_has_none() {
+        let Value::Object(fields) = environment([pair("A", "1")], None) else {
+            panic!("not an object")
+        };
+        assert_eq!(fields.len(), 1);
+    }
 }

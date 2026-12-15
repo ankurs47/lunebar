@@ -35,6 +35,7 @@ export interface Info {
     config_dir: string;
     home_dir: string;
     hostname: string;
+    env: Record<string, string>;
     test_file: string | null;
     display: boolean;
 }

@@ -448,6 +448,7 @@ keyed by <code>id</code>, and methods that return Promises when the outcome matt
 <tr><th>API</th><th>What it does</th></tr>
 <tr><td><code>bar.caps</code></td><td>Frozen object of what the compositor can do; check this, never the compositor's name</td></tr>
 <tr><td><code>bar.hostname</code>, <code>bar.config_dir</code></td><td>The hostname; the config folder</td></tr>
+<tr><td><code>bar.env</code></td><td>Frozen plain object of the environment the bar was started with (including <code>GTK_THEME</code>); a missing variable is <code>undefined</code></td></tr>
 <tr><td><code>bar.try_import(path)</code></td><td>Imports from the config folder; <code>null</code> only when the file doesn't exist; loaded files are watched</td></tr>
 <tr><td><code>bar.merge(...configs)</code> (planned)</td><td>Deep-merges config objects; <code>null</code> removes a key</td></tr>
 <tr><td><code>bar.default_config</code> (planned)</td><td>The fallback config and a starting point</td></tr>
