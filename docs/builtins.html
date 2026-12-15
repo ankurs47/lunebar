@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Built-in widgets — Lunebar</title>
+<meta name="description" content="Lunebar's built-in widgets: workspaces, taskbar, tray, clock, weather, audio, network, Bluetooth, power, media, system and more.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
+    <nav class="site-nav">
+      <a href="index.html">Home</a>
+      <span class="nav-sep">·</span>
+      <a href="installation.html">Installation</a>
+      <a href="config.html">Configuration</a>
+      <span class="nav-sep">·</span>
+      <a href="api.html">API</a>
+      <a href="widgets.html">Widgets</a>
+      <a href="builtins.html" class="active">Built-ins</a>
+      <a href="services.html">Services</a>
+      <a href="theming.html">Theming</a>
+      <a href="dropdowns.html">Dropdowns</a>
+      <a href="icons.html">Icons</a>
+      <a href="ipc.html">CLI &amp; IPC</a>
+      <a href="diagnostics.html">Diagnostics</a>
+      <span class="nav-sep">·</span>
+      <a href="development.html">Development</a>
+    </nav>
+  </div>
+</header>
+<main>
+<h1>Built-in widgets</h1>
+<p>The standard widgets, written in JS against the public API and embedded in the binary. Every one
+works with no options and takes one options object, which also accepts the <a href="widgets.html#common-props">common props</a>.
+A built-in whose service is unavailable or whose needed capability is missing builds nothing.</p>
+
+<h2>The set</h2>
+<table>
+<tr><th>Widget</th><th>Shows</th><th>Needs</th><th>Dropdown</th></tr>
+<tr><td><code>w.workspaces</code></td><td>The output's workspaces</td><td><code>workspaces</code></td><td></td></tr>
+<tr><td><code>w.focused_window</code></td><td>Focused window's icon and title</td><td><code>windows</code></td><td></td></tr>
+<tr><td><code>w.taskbar</code></td><td>An icon per open app</td><td><code>windows</code></td><td><code>app_menu</code> (right click)</td></tr>
+<tr><td><code>w.urgent</code></td><td>Windows asking for attention</td><td><code>windows</code>, <code>urgent</code></td><td></td></tr>
+<tr><td><code>w.keyboard_layout</code></td><td>Current layout</td><td><code>keyboard_layout</code></td><td></td></tr>
+<tr><td><code>w.mode</code></td><td>Binding mode or submap</td><td><code>modes</code></td><td></td></tr>
+<tr><td><code>w.tray</code></td><td>StatusNotifierItems</td><td><code>svc.tray</code></td><td>each item's menu</td></tr>
+<tr><td><code>w.clock</code></td><td>Date and time</td><td></td><td><code>calendar</code></td></tr>
+<tr><td><code>w.weather</code></td><td>Condition and temperature</td><td>network; <code>svc.location</code> unless pinned</td><td><code>weather</code></td></tr>
+<tr><td><code>w.volume</code></td><td>Output (and mic) level</td><td><code>svc.audio</code></td><td><code>mixer</code></td></tr>
+<tr><td><code>w.network</code></td><td>Connection and signal</td><td><code>svc.network</code></td><td><code>network</code></td></tr>
+<tr><td><code>w.bluetooth</code></td><td>Adapter and connected devices</td><td><code>svc.bluetooth</code></td><td><code>bluetooth</code></td></tr>
+<tr><td><code>w.battery</code></td><td>Laptop charge</td><td><code>svc.battery</code></td><td></td></tr>
+<tr><td><code>w.peripherals</code></td><td>Device batteries</td><td><code>svc.battery.devices</code></td><td><code>peripherals</code></td></tr>
+<tr><td><code>w.power_profile</code></td><td>Power profile</td><td><code>svc.power.profile</code></td><td>(<code>bar.dropdowns.power_profiles</code>)</td></tr>
+<tr><td><code>w.power_menu</code></td><td>A power icon</td><td></td><td><code>power_menu</code></td></tr>
+<tr><td><code>w.media</code></td><td>What's playing</td><td><code>svc.media.player</code></td><td><code>media</code></td></tr>
+<tr><td><code>w.system</code></td><td>CPU, memory, temperature</td><td><code>svc.system</code></td><td><code>system</code></td></tr>
+<tr><td><code>w.brightness</code></td><td>Display brightness</td><td><code>svc.brightness</code></td><td><code>brightness</code></td></tr>
+<tr><td><code>w.stay_awake</code></td><td>Idle inhibit</td><td><code>svc.power</code></td><td></td></tr>
+<tr><td><code>w.quick_settings</code></td><td>A gear</td><td></td><td><code>quick_settings</code></td></tr>
+<tr><td><code>w.notifications</code></td><td>Unread count and DND</td><td><code>svc.notifications</code></td><td><code>notifications</code> (swaync: its own panel)</td></tr>
+<tr><td><code>w.errors</code></td><td>Caught errors</td><td></td><td><code>errors</code></td></tr>
+</table>
+<p>The default bar:</p>
+<pre><code>bars: { main: {
+    left:   [w.workspaces(), w.taskbar(), w.focused_window()],
+    center: [w.clock(), w.weather()],
+    right:  [w.tray(),
+             w.group([w.volume(), w.brightness()]),
+             w.network(),
+             w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
+             w.notifications(), w.power_menu()],
+    collapse: ['focused_window', 'taskbar'],
+} }</code></pre>
+<p><code>bar.default_config</code> is the fallback config and a starting point:
+<code>bar.merge(bar.default_config, { bars: { main: { position: 'bottom' } } })</code>.</p>
+
+<h2>Compositor</h2>
+<h3><code>w.workspaces</code></h3>
+<ul>
+  <li><strong>Shows:</strong> a button per workspace on the bar's output, by index, labelled with
+  its name or index.</li>
+  <li><strong>Options:</strong> <code>output</code> (<code>'own'</code>, <code>'all'</code>);
+  <code>format</code> (<code>ws =&gt; string</code>, given the live workspace:
+  <code>ws =&gt; ws.name.get() ?? '•'</code>); <code>apps</code> (<code>false</code>; window icons
+  after the label); <code>scroll</code> (<code>true</code>).</li>
+  <li><strong>Classes</strong> per button: <code>selected</code>, <code>.focused</code>,
+  <code>.urgent</code>, <code>.empty</code> (needs <code>caps.windows</code> and known
+  <code>window.workspace</code>); the active and urgent ones speak up, the rest read
+  <code>emphasis: 'dim'</code>.</li>
+  <li><strong>Actions:</strong> click focuses; scroll moves to the next/previous on this output,
+  stopping at ends.</li>
+</ul>
+<h3><code>w.focused_window</code></h3>
+<ul>
+  <li><strong>Shows:</strong> the focused window's app icon and title; hidden with no focus.</li>
+  <li><strong>Options:</strong> <code>max_chars</code> (50), <code>icon</code> (<code>true</code>),
+  <code>format</code> (<code>win =&gt; string</code>, given the live window:
+  <code>win =&gt; win.app_id.get()</code>), <code>output</code> (<code>'any'</code> or
+  <code>'own'</code>).</li>
+  <li><strong>Classes:</strong> <code>.floating</code>, <code>.fullscreen</code>.
+  <strong>Actions:</strong> middle click closes; tooltip is the title.</li>
+</ul>
+<h3><code>w.taskbar</code></h3>
+<ul>
+  <li><strong>Shows:</strong> an icon per app (grouped by <code>app_id</code>, first-appearance
+  order); hidden when empty.</li>
+  <li><strong>Options:</strong> <code>group</code> (<code>true</code>; <code>false</code> = one per
+  window), <code>filter</code> (<code>'all'</code>, <code>'output'</code>,
+  <code>'workspace'</code>).</li>
+  <li><strong>Classes:</strong> <code>.focused</code>, <code>.urgent</code>, <code>.open</code>.</li>
+  <li><strong>Actions:</strong> click focuses the app or cycles its windows; right click opens
+  <code>app_menu</code>.</li>
+  <li><strong><code>app_menu</code>:</strong> name and window count; each window (title, workspace;
+  click focuses; "bring here" with <code>move_windows</code>; × closes); "New window" and desktop
+  actions (<code>bar.apps.lookup</code>); "Close all". Closes when the app's last window goes.</li>
+</ul>
+<h3><code>w.urgent</code></h3>
+<p>Alert icon plus icons of unfocused urgent windows anywhere; hidden when none. Click focuses the
+first; tooltip lists titles. Class <code>.urgent</code>.</p>
+<h3><code>w.keyboard_layout</code></h3>
+<p>Current layout, shortened (<code>format</code>, default the language's first two letters;
+<code>names</code> overrides; <code>icon: false</code>). Click: next; scroll: next/previous. Hidden
+with one layout. Icon <code>keyboard</code>.</p>
+<h3><code>w.mode</code></h3>
+<p>The Sway mode or Hyprland submap (<code>format</code>); class <code>.mode_&lt;name&gt;</code>;
+hidden in the default mode.</p>
+
+<h2>Tray</h2>
+<h3><code>w.tray</code></h3>
+<ul>
+  <li><strong>Shows:</strong> an icon per item, in registration order, on a soft panel pill; hidden
+  when empty.</li>
+  <li><strong>Options:</strong> <code>hidden</code> (ids, <code>sni_id</code>s, titles or RegExps),
+  <code>passive</code> (<code>true</code>), <code>source</code>.</li>
+  <li><strong>Classes:</strong> <code>.attention</code>, <code>.passive</code>, <code>.open</code>
+  as hooks; an item needing attention reads <code>tone: 'accent'</code> tinted, a passive one
+  faint.</li>
+  <li><strong>Actions:</strong> click <code>activate()</code> (the menu for <code>menu_only</code>
+  items or when it resolves <code>false</code>); right click the menu; middle click
+  <code>secondary_activate()</code>; scroll <code>scroll(dir)</code>.</li>
+  <li><strong>Menu:</strong> the dbusmenu drawn in the bar's style in a dropdown classed
+  <code>tray</code>: app icon and title, entries with icons, check/radio marks and separators;
+  submenus open in place with a Back row. Read on open.</li>
+</ul>
+
+<h2>Time</h2>
+<h3><code>w.clock</code></h3>
+<ul>
+  <li><strong>Shows:</strong> <code>'%a %d %b  %H:%M'</code> by default. <strong>Options:</strong>
+  <code>format</code> (GLib strftime), <code>tooltip_format</code> (<code>'%A %d %B %Y'</code>),
+  <code>timezone</code>, <code>calendar</code> (<code>{ week_numbers, seconds, first_weekday }</code>,
+  or <code>false</code> for none).</li>
+  <li><strong><code>calendar</code>:</strong> a <code>w.header</code> (calendar icon, weekday over
+  the date, the ISO week as a quiet detail at its end); a "Now" section with the time and the day
+  of the year; the month between arrows, "Today" while another month shows. Scrolling changes
+  month. Also <code>bar.dropdowns.calendar</code>.</li>
+  <li><strong>The month is an 8-column <code>w.grid</code> of <code>w.each</code> cells</strong>
+  (7 with <code>week_numbers: false</code>), two-letter weekday headings, keyed by position, so
+  changing month rebuilds nothing. Today is the one <code>selected</code> state with
+  <code>tone: 'accent', variant: 'filled'</code> and <code>emphasis: 'strong'</code>; weekends and
+  the heading read dim, other months' days and the week numbers faint; <code>.today</code>,
+  <code>.other</code>, <code>.weekend</code> and <code>.week</code> stay as hooks.</li>
+  <li><strong>First weekday:</strong> <code>first_weekday</code> (1 Monday ... 7 Sunday), else the
+  locale's.</li>
+  <li>Ticks on the minute, or the second when the format shows seconds (<code>%S</code>,
+  <code>%T</code>, <code>%r</code>, <code>%s</code>, <code>%c</code>), via
+  <code>bar.poll(..., { align: true })</code>. The calendar ticks only while open.</li>
+</ul>
+<h3><code>w.weather</code></h3>
+<ul>
+  <li><strong>Shows:</strong> the condition's icon (night variant between sunset and sunrise) and
+  the temperature, <code>8°C</code>. The icon reads the condition's meaning as a <code>tone</code>
+  (storms danger, a clear day's sun warning, rain, snow and a clear night info; cloud and fog dim);
+  <code>.clear</code>, <code>.cloudy</code>, <code>.fog</code>, <code>.rain</code>,
+  <code>.snow</code>, <code>.storm</code> and <code>.night</code> stay as hooks.
+  <code>status:</code> gives <code>.pending</code>, <code>.stale</code> and <code>.failed</code>,
+  the <code>alert</code> icon and "—" with no data after a failure. Tooltip:
+  <code>Berlin, State of Berlin: Light rain, 8°C, feels like 4°</code> over the rain outlook.</li>
+  <li><strong>Options:</strong> <code>location</code> (a place name, geocoded once, or
+  <code>{ latitude, longitude, name }</code>; default <code>svc.location</code>, hidden while it
+  knows none), <code>units</code> (<code>'metric'</code>, <code>'imperial'</code>; default the
+  locale's measurement system, so travel doesn't flip it), <code>refresh</code> (<code>'10m'</code>),
+  <code>api</code> (the endpoints, for a self-hosted Open-Meteo).</li>
+  <li><strong>Data: Open-Meteo</strong>: no key, free for non-commercial use (CC BY 4.0; the
+  dropdown credits it), one request per refresh with current, hourly, 15-minute and daily fields in
+  the place's time zone. The forecast follows <code>svc.location</code> only past 3 km.</li>
+  <li><strong>One forecast per call, shared by every bar.</strong></li>
+  <li><strong><code>weather</code> dropdown</strong> (also <code>bar.dropdowns.weather</code>, with
+  its own forecast while open): a header (the place, "Updated 4 min ago", "Try again" only while the
+  last update failed); "Now" (icon, temperature, condition, feels like, when rain starts or stops in
+  the next six hours); four tiles (humidity, wind with gusts, the day's highest UV index, the next
+  sunrise or sunset); six hourly tiles across midnight with their chance of rain; three days, each
+  with its condition, rain or snow total, low, high and highest chance.</li>
+  <li><strong>Icons</strong> are embedded MDI weather icons; conditions picked from one WMO code
+  table in the file, so no font is needed.</li>
+</ul>
+
+<h2>Audio, network, Bluetooth</h2>
+<h3><code>w.volume</code></h3>
+<ul>
+  <li><strong>Shows:</strong> the output level as icon and percent; the mic beside it per
+  <code>mic</code>.</li>
+  <li><strong>Options:</strong> <code>scroll_step</code> (5), <code>mic</code>
+  (<code>'recording'</code>: only while an app records; <code>true</code>; <code>false</code>),
+  <code>percent</code> (<code>true</code>), <code>streams</code>, <code>inputs</code>,
+  <code>source</code>.</li>
+  <li><strong>Classes:</strong> <code>.mic_muted</code> and <code>.recording</code> as hooks; parts
+  <code>.output</code> and <code>.mic</code>, each a <code>w.meter</code>. A muted part reads
+  <code>emphasis: 'muted'</code>; the mic reads <code>tone: 'danger'</code> while an app records.</li>
+  <li><strong>Actions:</strong> click opens the mixer; middle click mutes the part clicked; scroll
+  changes it.</li>
+  <li><strong><code>mixer</code>:</strong> an output row (mute chip, name over slider, percent, a
+  chevron that turns down unfolding the details); "Play on" with sinks and ports; "Input" and its
+  sources; "Applications", a row per stream. Sliders reach <code>max_volume</code>. The default
+  device and the port in use are the one <code>selected</code> state.</li>
+  <li><strong>Icons:</strong> <code>bar.icon.volume(level, muted)</code>; <code>mic</code>,
+  <code>mic_muted</code>; kinds <code>headphones</code>, <code>headset</code>, <code>speaker</code>,
+  <code>tv</code>, <code>mic</code>.</li>
+</ul>
+<h3><code>w.network</code></h3>
+<ul>
+  <li><strong>Shows:</strong> an icon for Wi-Fi strength, Ethernet, offline or Wi-Fi off; a VPN
+  swaps in the lock variant. The name with <code>label: true</code>, always in the tooltip.</li>
+  <li><strong>Options:</strong> <code>label</code> (<code>false</code>), <code>max_chars</code>
+  (20), <code>format</code> (<code>link =&gt; string</code>), <code>editor</code>
+  (<code>['nm-connection-editor']</code>, <code>null</code> drops the button), <code>source</code>.</li>
+  <li><strong>Classes:</strong> <code>.wifi</code>, <code>.ethernet</code>, <code>.vpn</code>,
+  <code>.disconnected</code>, <code>.connecting</code>, <code>.limited</code>, <code>.off</code> as
+  hooks; offline reads <code>emphasis: 'muted'</code>, a connection short of the internet cautions
+  in the icon.</li>
+  <li><strong><code>network</code>:</strong> a header with the connection and a Wi-Fi switch, then
+  parts each exported with <code>{ source }</code>:
+  <ul>
+    <li><code>network_connection</code>: addresses, gateway, DNS, MAC, live rates; hidden
+    offline.</li>
+    <li><code>vpn_profiles</code>: a switch per VPN; one at a time unless
+    <code>{ exclusive: false }</code>; a failed switch goes back.</li>
+    <li><code>wifi_networks</code>: connected first (the one <code>selected</code> state,
+    "Connected", tick), then saved (bookmark), then others, by strength. Click joins saved or open
+    networks with a spinner and the failure reason under the row. A click on a new WPA2/WPA3 network
+    unfolds a password entry under it where <code>entry_keys</code> holds; elsewhere, and for WEP
+    and enterprise, it says "use the editor". Saved ones have a forget button (×) beside the
+    row.</li>
+    <li>The "Network settings" button.</li>
+  </ul></li>
+  <li><strong>Icons:</strong> <code>bar.icon.wifi(strength, { lock })</code>, <code>ethernet</code>,
+  <code>ethernet_lock</code>, <code>network_offline</code>, <code>lock</code>, <code>saved</code>,
+  <code>check</code>, <code>settings</code>.</li>
+</ul>
+<h3><code>w.bluetooth</code></h3>
+<ul>
+  <li><strong>Shows:</strong> the Bluetooth icon and, with more than one, the connected count.</li>
+  <li><strong>Options:</strong> <code>when_off</code> (<code>'show'</code> or <code>'hide'</code>),
+  <code>count</code> (<code>true</code>), <code>manager</code> (<code>['blueman-manager']</code>,
+  <code>null</code> drops it).</li>
+  <li><strong>Classes:</strong> <code>.off</code>, <code>.connected</code>.
+  <strong>Actions:</strong> click opens; middle click toggles power.</li>
+  <li><strong><code>bluetooth</code>:</strong> power switch; "Paired" (kind icon, name, battery,
+  spinner while <code>busy</code>, tick while connected; click connects or disconnects; errors under
+  the row); "Scan" holds discovery and lists new devices (click pairs and connects); the manager
+  button.</li>
+</ul>
+
+<h2>Power</h2>
+<h3><code>w.battery</code></h3>
+<ul>
+  <li><strong>Shows:</strong> the laptop battery's icon and percent; no dropdown (the tooltip has
+  details).</li>
+  <li><strong>Options:</strong> <code>warning</code> (20), <code>critical</code> (10),
+  <code>percent</code> (<code>true</code>), <code>format</code>, <code>source</code>.</li>
+  <li><strong>Tone:</strong> the icon reads <code>success</code> on AC (charging or not), else
+  <code>bar.tone</code> of the level (the <code>critical</code> option is the <code>danger</code>
+  tone), low only on battery; <code>.plugged</code> stays as a hook. A <code>w.meter</code>
+  (<code>.meter</code>, percent <code>.value</code>).</li>
+  <li><strong>Tooltip:</strong> "Battery 54% · 2 h 10 min left · 9.5 W", "· full in 40 min",
+  "Battery full".</li>
+</ul>
+<h3><code>w.peripherals</code></h3>
+<ul>
+  <li><strong>Shows:</strong> one fixed <code>devices</code> icon while any non-laptop battery is
+  listed.</li>
+  <li><strong>Options:</strong> <code>warning</code>, <code>critical</code>, <code>source</code>.</li>
+  <li><strong>Tone:</strong> the icon reads <code>bar.tone</code> of the lowest level that isn't
+  charging, or <code>success</code> while any device charges. A <code>w.meter</code> of the lowest
+  level.</li>
+  <li><strong>Tooltip:</strong> a line per device. <strong><code>peripherals</code>:</strong> a
+  <code>w.section</code>, a row per device: kind icon, model, level.</li>
+</ul>
+<h3><code>w.power_profile</code></h3>
+<ul>
+  <li><strong>Shows:</strong> the profile's icon and short name (Saver, Bal, Perf), fixed width.</li>
+  <li><strong>Options:</strong> <code>label</code> (<code>true</code>), <code>names</code>,
+  <code>source</code>.</li>
+  <li><strong>Classes:</strong> <code>.power-saver</code>, <code>.balanced</code>,
+  <code>.performance</code>, <code>.degraded</code>; the icon reads the profile's meaning as a
+  <code>tone</code> (saving green, balanced cool, performance danger), caution while the daemon
+  holds one back.</li>
+  <li><strong>Actions:</strong> click cycles; scroll moves toward saver or performance. No dropdown;
+  <code>bar.dropdowns.power_profiles</code> is the picker for panels.</li>
+</ul>
+<h3><code>w.power_menu</code></h3>
+<ul>
+  <li><strong>Shows:</strong> a power icon; the tooltip names the user and host and says how long
+  it's been up.</li>
+  <li><strong>Dropdown</strong> (<code>bar.dropdowns.power_menu</code>, <code>.power_actions</code>):
+  a header with the user's full name, the host and an <code>up 3d 4h</code> detail, then
+  <strong>Session</strong> (Lock, Suspend) and <strong>System</strong> (Log out, Restart, Shut
+  down). Each row: an icon chip, the name and a one-line hint; busy while its action runs, its
+  failure under it.</li>
+  <li><strong>Confirmation:</strong> Log out, Restart and Shut down run on a second click within 3 s
+  (<code>bar.arming</code>): the first arms the row (the one <code>armed</code> state, the hint
+  reads "Click again to restart", a draining line in the danger tone under it); arming another
+  disarms the first; closing disarms all.</li>
+  <li><strong>Actions:</strong> <code>svc.power.lock()</code>, <code>suspend()</code>,
+  <code>reboot()</code>, <code>power_off()</code>; Log out is <code>svc.compositor.quit()</code>. A
+  row is hidden unless <code>svc.power.can</code> allows it.</li>
+  <li><strong>Options:</strong> <code>commands: { logout: ['hyprshutdown'] }</code> runs a command
+  (detached) in place of an action's own (<code>lock</code>, <code>suspend</code>,
+  <code>logout</code>, <code>reboot</code>, <code>power_off</code>); <code>source</code> stands in
+  for <code>svc.power</code>.</li>
+</ul>
+<h3><code>w.stay_awake</code></h3>
+<p>An open or closed eye; <code>selected</code> while on; click toggles
+<code>svc.power.stay_awake</code>. Builds nothing without <code>bar.caps.stay_awake</code>.</p>
+
+<h2>Media and system</h2>
+<h3><code>w.media</code></h3>
+<ul>
+  <li><strong>Shows:</strong> play/pause icon and "title - artist" (<code>max_chars</code> 38,
+  <code>format</code>, <code>art: false</code>); hidden with no player.</li>
+  <li><strong>Classes:</strong> <code>.playing</code>, <code>.paused</code>.
+  <strong>Actions:</strong> click opens; middle click play/pause; scroll changes track only with
+  <code>scroll: true</code>.</li>
+  <li><strong><code>media</code>:</strong> player chips when several; album art or placeholder;
+  title, artist, album; seek slider (when length and <code>can.seek</code> allow); shuffle,
+  previous, play/pause, next, loop; the player's volume.</li>
+</ul>
+<h3><code>w.system</code></h3>
+<ul>
+  <li><strong>Shows:</strong> CPU, memory and temperature, each with an icon.</li>
+  <li><strong>Options:</strong> <code>show</code> (any of <code>cpu</code>, <code>memory</code>,
+  <code>swap</code>, <code>temperature</code>, <code>load</code>), <code>thresholds</code>
+  (<code>{ cpu: [70, 90], memory: [80, 90], temperature: [90, 100] }</code>), <code>history</code>
+  (60 samples, or an object of signals replacing graphs), <code>history_label</code>.</li>
+  <li><strong>Classes:</strong> per part and on the widget (worst): <code>.warning</code>,
+  <code>.critical</code>.</li>
+  <li><strong><code>system</code>:</strong> host and uptime; CPU total, load, per-core bars, graph;
+  temperature and graph, every sensor; fans; memory and swap as <code>w.progress</code> with marks;
+  disks.</li>
+  <li>History is sampled from when the widget is built, so graphs open full. An outside
+  <code>history</code> signal (Prometheus, a file) is read only while the dropdown shows it:</li>
+</ul>
+<pre><code>w.system({ history: { cpu: prom_range('100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100') },
+           history_label: 'Last 30 minutes' })</code></pre>
+<h3><code>w.brightness</code></h3>
+<ul>
+  <li><strong>Shows:</strong> icon and percent. <strong>Options:</strong> <code>display</code>
+  (<code>'own'</code>, <code>'primary'</code> or an id), <code>scroll_step</code> (5),
+  <code>percent</code>.</li>
+  <li><strong>Classes:</strong> <code>.backlight</code>, <code>.ddc</code>.
+  <strong>Actions:</strong> click opens; scroll changes.</li>
+  <li><strong><code>brightness</code>:</strong> a <code>w.level</code> row per display (holds
+  <code>live</code>), styled as the mixer's.</li>
+</ul>
+
+<h2>Panels</h2>
+<h3><code>w.quick_settings</code></h3>
+<ul>
+  <li><strong>Shows:</strong> a gear. <strong>Options:</strong> <code>tiles</code>, default
+  <code>bar.defaults.quick_settings_tiles</code>
+  (<code>['wifi', 'bluetooth', 'dnd', 'stay_awake', 'power_profile', 'volume', 'brightness']</code>).</li>
+  <li><strong><code>quick_settings</code>:</strong> toggle tiles in a two-column grid (icon, title,
+  subtitle, lit while on; a chevron unfolds details and folds others), then full-width rows: power
+  profile segments, volume and brightness sliders. Tiles whose service or capability is missing are
+  left out.</li>
+  <li>A custom tile is a plain object:</li>
+</ul>
+<pre><code>w.quick_settings({ tiles: [...bar.defaults.quick_settings_tiles, {
+    name: 'desk_light', icon: bar.icon.lightbulb, title: 'Desk light',
+    active: () =&gt; ha.entity('light.desk').get()?.state === 'on',
+    on_toggle: () =&gt; ha.toggle('light.desk'),
+    details: null, wide: false,
+}] })</code></pre>
+<h3><code>w.notifications</code></h3>
+<ul>
+  <li><strong>Shows:</strong> a bell with a count badge (99+), or a crossed bell in DND.</li>
+  <li><strong>Options:</strong> <code>badge</code> (<code>true</code>), <code>source</code>.</li>
+  <li><strong>Classes:</strong> <code>.unread</code>, <code>.dnd</code>, <code>.new</code> (400 ms on
+  a rise, for a user-side CSS bounce), and the daemon (<code>.swaync</code>, ...); the bell reads
+  the accent while unread, quiet in DND.</li>
+  <li><strong>Actions:</strong> click opens Lunebar's centre (its dropdown) where the daemon lists
+  its notifications (<code>can.history</code>: mako, dunst), else toggles the daemon's panel
+  (<code>can.panel</code>: swaync); right click toggles DND when <code>can.dnd</code>. A missing
+  ability drops its action and its tooltip line. The dropdown opens only from the click
+  (<code>button: 'none'</code>), so it can defer to swaync's panel.</li>
+  <li><strong><code>bar.dropdowns.notifications</code></strong> (the centre): a header (bell,
+  "Notifications", the count as a chip, a DND switch, "Clear all"), then a <code>w.message</code>
+  card per notification, newest first: app icon, summary, relative time, the body cut to about two
+  lines, a dismiss button. An app with more than one gets its name as a caption over its cards
+  (<code>.grouped</code>). The urgency is the card's tone, and stays a class. Every card has a
+  button per action but <code>default</code>; a live notification runs <code>default</code> on a
+  click, and a closed one's buttons stay, greyed out. "No notifications" when empty.</li>
+  <li><strong>Tooltip:</strong> "3 notifications" or "Do not disturb", then what each button
+  does.</li>
+  <li>Hidden while no supported daemon runs. In the default bar after the tray.</li>
+</ul>
+
+<h2>Diagnostics</h2>
+<h3><code>w.errors</code></h3>
+<p>Shows <code>alert</code> and the count when more than one; <code>.warning</code> while only
+stalls are listed; added to each bar unless placed or <code>errors: false</code>. See
+<a href="diagnostics.html#error-widget">Diagnostics</a>.</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</body>
+</html>
