@@ -119,20 +119,29 @@ export function media_card({ source } = {}) {
 /** @param {Record<string, any>} p */
 function cover(p) {
     const file = () => cover_of(p.art_url.get());
-    // The image is built only while there's a cover: `w.image` can't show nothing.
-    return w.row([
-        w.show(
-            () => file() !== null,
-            w.image(() => file() ?? undefined, {
-                fit: 'cover',
-                class: 'cover',
-                min_width: 72,
-                min_height: 72,
+    // A fixed square: the empty base gives the overlay its size, and the picture, whose own size
+    // is the image's, is laid over it at that size and cropped to fill it.
+    return w.overlay(
+        [
+            w.row([], { class: 'cover', min_width: COVER_SIZE, min_height: COVER_SIZE }),
+            // Built only while there's a cover: `w.image` can't show nothing.
+            w.show(
+                () => file() !== null,
+                w.image(() => file() ?? undefined, { fit: 'cover', class: 'cover' }),
+            ),
+            w.icon(icon.music, {
+                size: 'lg',
+                halign: 'center',
+                valign: 'center',
+                visible: () => file() === null,
             }),
-        ),
-        w.icon(icon.music, { class: 'cover', size: 'lg', visible: () => file() === null }),
-    ]);
+        ],
+        { halign: 'start', valign: 'center' },
+    );
 }
+
+/** The cover's side, in pixels. */
+const COVER_SIZE = 72;
 
 /** @param {Record<string, any>} p */
 function titles(p) {

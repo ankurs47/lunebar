@@ -1176,11 +1176,6 @@ switch:disabled {
   background: var(--_surface-sunken);
 }
 
-.media image.cover {
-  min-width: 72px;
-  min-height: 72px;
-}
-
 .media .controls button {
   border-radius: 999px;
   padding: var(--_space-2);
