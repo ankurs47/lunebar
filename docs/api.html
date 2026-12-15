@@ -222,6 +222,12 @@ stops polls and timers.</p>
 <tr><td><code>bar.on_cleanup(fn)</code></td><td>Runs when the current owner is disposed or the effect re-runs</td></tr>
 <tr><td><code>bar.source(start, { init, linger })</code></td><td>A push-based signal: <code>start(set)</code> runs while subscribed, stopped <code>linger</code> s (default 0) after</td></tr>
 </table>
+<p>An effect that holds a connection while the bar runs:</p>
+<pre><code>const status = bar.state(null);
+bar.effect(() =&gt; {
+    const ws = bar.ws(STATUS_URL, { on_message: m =&gt; status.set(m.status) });
+    bar.on_cleanup(() =&gt; ws.close());   // runs when the owner goes, or the effect re-runs
+});</code></pre>
 <p><code>visible: false</code> keeps a widget built and its work running;
 <a href="widgets.html#notes"><code>w.show</code></a> disposes the hidden branch and stops it.</p>
 
@@ -331,12 +337,20 @@ await bar.http.request(url, opts)         // the full response</code></pre>
   (<code>$XDG_CACHE_HOME/lunebar/http</code>), and a <code>429</code>/<code>503</code> with
   <code>Retry-After</code> holds back requests to that host.</li>
 </ul>
-<p>A fetch that refreshes is one line: <code>bar.poll('10m', () => bar.http.json(url))</code>.</p>
+<p>A fetch that refreshes is one line: <code>bar.poll('10m', () => bar.http.json(url))</code>.
+Writing is the same shape:</p>
+<pre><code>const reply = yield bar.http.request(API, { method: 'POST', json: { name: 'desk' } });
+if (reply.ok) console.log('created', reply.json);</code></pre>
 
 <h2 id="ws">WebSockets</h2>
 <h3 id="ws-connecting">Connecting</h3>
 <p><code>bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })</code>
 reconnects with backoff, pings every 30 s, and closes with its owner.</p>
+<p>In practice:</p>
+<pre><code>bar.ws('wss://example.com/stream', {
+    on_open: s =&gt; s.send({ type: 'hello' }),
+    on_message: msg =&gt; events.set(msg),
+});</code></pre>
 <h3 id="ws-members">Members</h3>
 <table>
 <tr><th>Member</th><th>What it does</th></tr>
@@ -374,6 +388,9 @@ finished and again, with new ids, after each reconnect.</p>
   events. Streams are callbacks, not signals, so no message is dropped in a flush.</li>
   <li>Backoff doubles from 0.5 s to 30 s and resets after 10 s up.</li>
 </ul>
+<p>In practice:</p>
+<pre><code>const load = bar.follow(['cat', '/proc/loadavg'], { parse: 'lines' });   // latest line, as a signal
+const names = yield bar.exec(['hyprctl', 'monitors'], { pick: '.[].name' });   // pick shrinks the output</code></pre>
 
 <h2 id="pick">Reducing large results</h2>
 <p><code>pick</code> is a jq program (<code>jaq</code>) run on the pool on the parsed payload, so
@@ -385,7 +402,8 @@ exactly one output. Use it only when it shrinks the data:</p>
 <h2 id="dbus">D-Bus</h2>
 <h3 id="dbus-proxies">Proxies and properties</h3>
 <pre><code>const upower = yield bar.dbus.system.proxy('org.freedesktop.UPower');   // or .session
-const on_battery = upower.prop('OnBattery');</code></pre>
+const on_battery = upower.prop('OnBattery');
+await upower.call('Suspend');                       // a method call</code></pre>
 <ul>
   <li><code>proxy(name, { path, iface })</code> introspects the object on first use, so calls need
   no signatures. <code>path</code> and <code>iface</code> default from <code>name</code>

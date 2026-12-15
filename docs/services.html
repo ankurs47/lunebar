@@ -108,6 +108,11 @@ UPower, libpulse, the compositor, the notification daemon — and hand config co
   <code>svc.compositor.windows</code>. Each item's fields are
   their own signals, so a row in a list updates in place.</li>
 </ul>
+<p>In practice:</p>
+<pre><code>w.slider(svc.audio.volume)                       // a writable field, driven both ways
+w.button('Mute', { on_click: () =&gt; svc.audio.muted.set(true) })
+w.each(svc.network.networks, n =&gt;                // a list of live items
+    w.item({ title: n.ssid, on_click: () =&gt; n.join() }))</code></pre>
 <p>Every service has <code>available</code>: <code>true</code> while its daemon answers, with all
 values neutral (<code>null</code>, <code>false</code>, empty lists) while not, and methods throwing
 <code>"&lt;service&gt;: unavailable"</code>. Availability follows the daemon live — start the daemon

@@ -47,52 +47,12 @@ Every `msg` command takes `--json`. Exit status: 0 ok, 1 the bar reported an err
 Mod+N { spawn "lunebar" "msg" "toggle" "notifications"; }
 ```
 
-## Custom commands
+## Custom commands and the rest
 
-```js
-const vpn = bar.state(false);
-bar.ipc.on('vpn', async () => {
-    await bar.exec(['nmcli', 'connection', vpn.peek() ? 'down' : 'up', 'work']);
-    return vpn.peek() ? 'off' : 'on';
-});
-// $ lunebar msg call vpn
-```
+Commands, `msg` and custom handlers are the docs site's reference:
+[docs/ipc.html](../ipc.html). The internals worth keeping here:
 
-- Arguments arrive as strings (any JSON over the raw socket).
-- The return value is the reply, awaited up to 10 s: strings print as is, `undefined` prints
-  nothing, anything else as JSON. A throw is exit status 1.
-- One live handler per name; register at a module's top level (a component would register per bar
-  and throw). Names are `snake_case`.
-
-## Socket and protocol
-
-- **Path:** `$XDG_RUNTIME_DIR/lunebar/<display>.sock` (`<display>` from `$WAYLAND_DISPLAY`), folder
-  mode 0700; `LUNEBAR_SOCKET` overrides it and is set for the bar's children.
-- **Protocol:** one request per connection; one JSON line each way.
-
-  ```json
-  {"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
-  {"ok": true, "result": null}
-  ```
-
-  `bar show` is `"bar.show"`; `result` is what `--json` prints.
-- **Timeouts:** client 5 s to connect, 15 s for a reply; the bar drops a connection that sends
-  nothing complete within 1 s. Handled with GIO's async socket APIs on the main loop.
-- **Access:** socket permissions only; nothing reachable goes beyond what the config already does.
-
-## Single instance and restarts
-
-- At start the bar takes `flock` on `<display>.lock`. If held, `lunebar` prints the running pid and
-  exits 1, or with `--replace` sends `quit`, waits up to 5 s and starts. Holding the lock, it
-  removes a stale socket and binds.
-- A config edit, `reload` or `SIGHUP` rebuilds the JS runtime and keeps the process, socket, lock,
-  Wayland connection and services. `bar.persist` values, manual bar visibility and unchanged bar
-  windows cross a reload; JS state and the open dropdown don't.
-- `SIGTERM`/`SIGINT` quit; `SIGHUP` reloads (`ExecReload=kill -HUP $MAINPID`).
-- A packaged user unit `lunebar.service` is `PartOf=graphical-session.target`.
-
-## Visibility
-
-`msg bar hide` unmaps the layer surface, exclusive zone included. Manual hiding and
-`hide_on_fullscreen` combine: a bar shows only when neither hides it. A dropdown on a bar that hides
-closes. Config code has no visibility API in v1.
+- A request during a reload goes to the runtime that results; the socket, lock and Wayland
+  connection survive a reload, only the JS runtime is rebuilt.
+- `msg bar show|hide|toggle` and the inspection commands (`errors`, `stats`, `log`, `heap`,
+  `persist`) are planned.

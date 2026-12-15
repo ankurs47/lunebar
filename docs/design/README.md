@@ -63,7 +63,7 @@ menus, and setting volume and brightness directly (no OSD).
 takes 3.7 µs and a host call about 110 ns.
 
 **Costs accepted:** hand-written bindings (kept short by the bridge), the generator rule for code
-that waits ([api.md](api.md#generators)), re-entry queueing in the bridge, slow cold Rust builds.
+that waits ([api.md](api.md), Decisions), re-entry queueing in the bridge, slow cold Rust builds.
 
 | Rejected | Why |
 | --- | --- |

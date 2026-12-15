@@ -156,6 +156,11 @@ groups — classes stay as hooks for your own CSS.</p>
 <code>surface</code> are closed sets: like every prop except the fixed names they may be a signal or
 a function, and an unknown name is an error at the <code>w.*</code> call. <code>null</code> is none,
 removing the class. Handlers may wait (generators or <code>async</code>).</p>
+<p>The look props at work — a filled, danger-toned mute button on the bar:</p>
+<pre><code>w.button('Mute', {
+    tone: 'danger', variant: 'filled', size: 'sm',
+    on_click: ['wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '1'],
+})</code></pre>
 
 <h2 id="primitives">Primitives</h2>
 <p>The building blocks. Each is one GTK widget, so CSS selectors follow GTK's node names
@@ -219,6 +224,13 @@ for <code>class</code>, which adds to its state classes.</p>
 <code>w.define</code>, so each takes the common props too and carries its type as a class. Use them
 so your dropdowns look like the built-ins'. Every content argument and option is reactive (a value,
 a signal or a function) except children, handlers and the writable signals an input sets.</p>
+<p>Composed, they read like a page of an app:</p>
+<pre><code>w.column([
+    w.header('Wi-Fi', { icon: bar.icon.wifi(60), subtitle: '2 networks in range' }),
+    w.list(svc.network.networks, n =&gt;
+        w.item({ title: n.ssid, trailing: n.strength.map(p =&gt; `${p}%`),
+                 on_click: () =&gt; n.join() })),
+])</code></pre>
 <h3 id="structure">Structure</h3>
 <table>
 <tr><th>Part</th><th>What it is</th></tr>

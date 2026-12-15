@@ -168,6 +168,8 @@ to the next one on this screen.</p>
 <tr><td><code>apps</code></td><td><code>false</code></td><td><code>true</code> shows an app icon for each open window in the workspace</td></tr>
 <tr><td><code>scroll</code></td><td><code>true</code></td><td>Scrolling moves between workspaces</td></tr>
 </table>
+<p>A dot for unnamed workspaces, a name where one is set:</p>
+<pre><code>w.workspaces({ format: ws =&gt; ws.name.get() ?? '•' })</code></pre>
 <p>Each button gets the CSS class <code>.selected</code> (this screen's active workspace),
 <code>.focused</code>, <code>.urgent</code> (a workspace asking for attention) or <code>.empty</code>
 (no windows).</p>
@@ -253,6 +255,8 @@ changes it.</p>
 <tr><td><code>streams</code></td><td><code>true</code></td><td>Show apps in the mixer</td></tr>
 <tr><td><code>inputs</code></td><td><code>true</code></td><td>Show inputs in the mixer</td></tr>
 </table>
+<p>Always show the mic, and finer scrolling:</p>
+<pre><code>w.volume({ mic: true, scroll_step: 2 })</code></pre>
 
 <h3 id="network">Network</h3>
 <p><strong>Shows</strong> an icon for Wi-Fi strength, Ethernet, offline, or Wi-Fi turned off; a lock

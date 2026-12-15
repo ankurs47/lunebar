@@ -137,6 +137,9 @@ signal. (Saving the choice across restarts comes with planned <code>bar.persist<
   <li><strong>Derived</strong> (base.css): the grays, surfaces, tints and states, computed from the
   seeds.</li>
 </ul>
+<p>A minimal theme is three lines:</p>
+<pre><code>/* themes/custom/theme.css */
+:root { --accent: #88c0d0; }</code></pre>
 <p>You can override any derived value with the same name — for example
 <code>--text-dim: #a9b1d6;</code> — and overriding a seed on a bar or a dropdown re-derives every
 color inside it.</p>
@@ -227,6 +230,15 @@ A theme sets <code>--bar-bg</code>, not a <code>window.bar</code> background. Th
   <code>--section-bg</code>/<code>--section-radius</code> set.</li>
   <li><strong>Leaves:</strong> <code>--bar-bg: transparent</code> and <code>--group-bg</code> set.</li>
 </ul>
+<p>For example, a floating bar is a handful of variables in <code>style.css</code>, plus the bar's
+<code>margin</code> in the config:</p>
+<pre><code>/* style.css */
+:root {
+    --bar-bg: var(--surface);
+    --bar-radius: 12px;
+    --bar-shadow: 0 2px 8px var(--drop-shadow);
+    --shadow-room: 8px;          /* room for the shadow to show */
+}</code></pre>
 
 <h2 id="dropdown">The dropdown's variables</h2>
 <p>Dropdowns are <code>popover.dropdown &gt; contents</code>: <code>--dropdown-bg</code>,
