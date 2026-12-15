@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets — Lunebar</title>
+<meta name="description" content="Lunebar widgets: common props, primitives, behavior widgets, parts, and defining your own.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link active" href="widgets.html">Widgets</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#quick-start">A quick example</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#common-props">Common props</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Common props"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#identity">Identity</a>
+          <a class="tree-link sub2" href="#look">Look</a>
+          <a class="tree-link sub2" href="#interaction">Interaction</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#primitives">Primitives</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Primitives"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#layout">Layout</a>
+          <a class="tree-link sub2" href="#text-icons-and-media">Text, icons and media</a>
+          <a class="tree-link sub2" href="#controls-and-data">Controls and data</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#behavior">Behavior widgets</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#parts">Parts</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Parts"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#structure">Structure</a>
+          <a class="tree-link sub2" href="#data">Data</a>
+          <a class="tree-link sub2" href="#controls">Controls</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#define">Defining widgets</a>
+      <a class="tree-link sub" href="#status">The <code>status:</code> prop</a>
+      <a class="tree-link sub" href="#notes">Notes</a>
+    </div>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Widgets</h1>
+<p class="lead">Built-in and custom widgets are made from the same pieces. Everything is
+<code>w.x(content, options)</code> — one form, no alternatives — and every widget takes the
+<a href="#common-props">common props</a>. Looks live in CSS (<a href="theming.html">Theming</a>),
+never in widget options.</p>
+
+
+<h2 id="quick-start">A quick example</h2>
+<pre><code>w.row([
+    w.icon(bar.icon.cpu),
+    cpu.map(c => `${Math.round(c)}%`),          // a signal child becomes a label
+    w.graph(bar.history(cpu, 30), { kind: 'area' }),
+], { spacing: 4, class: 'cpu' })</code></pre>
+<ul>
+  <li>Any prop may be a value, a signal, or a function re-run when what it reads changes (except
+  <code>name</code>, <code>id</code>, <code>dropdown</code>, <code>on_*</code>).</li>
+  <li>Children: widgets; strings, numbers and signals (labels); <code>bar.icon</code> references
+  (icons); <code>null</code>/<code>false</code>/<code>undefined</code> (skipped); nested arrays
+  (flattened); functions (components).</li>
+  <li>Handlers get the widget last: <code>on_click: (self) => self.dropdown.open()</code>.
+  <code>self.dropdown</code> has <code>open()</code> and <code>close()</code>, and is
+  <code>null</code> without a dropdown.</li>
+  <li><code>w.*</code> returns a frozen description built into GTK widgets on each mount: per bar,
+  per dropdown open, per <code>w.each</code> row. One config serves every output and hotplug.</li>
+</ul>
+
+<h2 id="common-props">Common props</h2>
+<p>Every widget accepts these, plus its own. The look of a widget is props from the first three
+groups — classes stay as hooks for your own CSS.</p>
+<h3 id="identity">Identity</h3>
+<table>
+<tr><th>Prop</th><th>Meaning</th></tr>
+<tr><td><code>name</code></td><td>A class, the dropdown's class, and the name IPC uses to open its dropdown</td></tr>
+<tr><td><code>class</code>, <code>id</code></td><td>Extra classes (<code>'a b'</code>, <code>{ critical: low, charging }</code>, or a list of those and string signals) and the CSS id</td></tr>
+</table>
+<h3 id="look">Look</h3>
+<table>
+<tr><th>Prop</th><th>Meaning</th></tr>
+<tr><td><code>tone</code></td><td><code>neutral</code>, <code>accent</code>, <code>info</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, or <code>bar.tone(...)</code> (which is <code>null</code> between levels). Sets <code>--tone</code> and <code>--on-tone</code>, inherited, so the nearest wins</td></tr>
+<tr><td><code>emphasis</code></td><td><code>strong</code>, <code>normal</code>, <code>dim</code>, <code>muted</code>, <code>faint</code>: loudness, apart from hue</td></tr>
+<tr><td><code>variant</code></td><td><code>plain</code>, <code>tinted</code>, <code>filled</code>, <code>outline</code>: how the tone is applied</td></tr>
+<tr><td><code>size</code></td><td><code>sm</code>, <code>md</code>, <code>lg</code>: type, icons and padding scale together</td></tr>
+<tr><td><code>surface</code></td><td><code>none</code>, <code>panel</code>, <code>raised</code>, <code>sunken</code>, <code>overlay</code>: a container's background level</td></tr>
+<tr><td><code>visible</code></td><td>Hide but keep built (compare <a href="#notes"><code>w.show</code></a>)</td></tr>
+<tr><td><code>sensitive</code></td><td><code>false</code> grays out and ignores input</td></tr>
+<tr><td><code>min_width</code>, <code>min_height</code></td><td>The widget's minimum size, in px: a dropdown's width, a cell's size</td></tr>
+<tr><td><code>hexpand</code>, <code>vexpand</code>, <code>halign</code>, <code>valign</code></td><td>GTK packing; sizes and spacing are CSS</td></tr>
+</table>
+<h3 id="interaction">Interaction</h3>
+<table>
+<tr><th>Prop</th><th>Meaning</th></tr>
+<tr><td><code>on_click(self)</code>, <code>on_right_click(self)</code>, <code>on_middle_click(self)</code></td><td>On any widget; a command array is spawned, its signals and functions read then (and closes the dropdown it's in)</td></tr>
+<tr><td><code>on_scroll(dir, self)</code></td><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>; touchpad accumulated into steps</td></tr>
+<tr><td><code>on_hover(inside, self)</code></td><td>Pointer enters or leaves</td></tr>
+<tr><td><code>dropdown</code></td><td>A content function, <code>w.dropdown(fn, options)</code>, or <code>false</code> (<a href="dropdowns.html">Dropdowns</a>)</td></tr>
+<tr><td><code>tooltip</code></td><td>Plain text, shown as it is: a window title or SSID needs no escaping</td></tr>
+<tr><td><code>tooltip_markup</code></td><td>Pango markup instead of <code>tooltip</code>; giving both throws</td></tr>
+<tr><td><code>status</code></td><td>A poll, async derive, source, <code>bar.follow</code> or <code>bar.action</code> whose state the widget shows (<a href="#status">below</a>)</td></tr>
+</table>
+<p><code>tone</code>, <code>emphasis</code>, <code>variant</code>, <code>size</code> and
+<code>surface</code> are closed sets: like every prop except the fixed names they may be a signal or
+a function, and an unknown name is an error at the <code>w.*</code> call. <code>null</code> is none,
+removing the class. Handlers may wait (generators or <code>async</code>).</p>
+<p>The look props at work — a filled, danger-toned mute button on the bar:</p>
+<pre><code>w.button('Mute', {
+    tone: 'danger', variant: 'filled', size: 'sm',
+    on_click: ['wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '1'],
+})</code></pre>
+
+<h2 id="primitives">Primitives</h2>
+<p>The building blocks. Each is one GTK widget, so CSS selectors follow GTK's node names
+(<code>scale trough highlight</code>, <code>levelbar block</code>).</p>
+<h3 id="layout">Layout</h3>
+<table>
+<tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
+<tr><td><code>w.row</code>, <code>w.column</code></td><td><code>(children, { spacing, homogeneous })</code></td><td>Horizontal / vertical box; spacing from the theme unless given</td></tr>
+<tr><td><code>w.group</code></td><td><code>(children, { spacing })</code></td><td>A row that hides while no child is visible</td></tr>
+<tr><td><code>w.grid</code></td><td><code>(children, { columns, spacing })</code></td><td>A grid, default 2 columns; <code>span</code> on children</td></tr>
+<tr><td><code>w.flow</code></td><td><code>(children, { max_per_line, spacing })</code></td><td>Wrapping chips</td></tr>
+<tr><td><code>w.scroll</code></td><td><code>(child, { max_height, max_width, horizontal })</code></td><td>A scrollable area</td></tr>
+<tr><td><code>w.overlay</code></td><td><code>([base, ...overlays])</code></td><td>Overlays; badges placed with <code>halign</code>/<code>valign</code></td></tr>
+<tr><td><code>w.stack</code></td><td><code>(page, { name: widget }, { transition })</code></td><td>Switches between pages by a signal</td></tr>
+<tr><td><code>w.revealer</code></td><td><code>(reveal, child, { transition, duration })</code></td><td>Shows and hides its child with a transition</td></tr>
+<tr><td><code>w.separator</code></td><td><code>({ orientation })</code></td><td>A divider</td></tr>
+<tr><td><code>w.each</code></td><td><code>(items, row, { key })</code></td><td>One child per item; key <code>'id'</code>, a field name or <code>(item, index) =&gt; key</code></td></tr>
+<tr><td><code>w.show</code></td><td><code>(when, child, fallback)</code></td><td>Builds a branch only while <code>when</code> is truthy; disposes it after</td></tr>
+<tr><td><code>w.match</code></td><td><code>(value, { [v]: child }, fallback)</code></td><td>Like <code>w.show</code>, picking the child by value</td></tr>
+</table>
+<h3 id="text-icons-and-media">Text, icons and media</h3>
+<table>
+<tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
+<tr><td><code>w.label</code></td><td><code>(text, { markup, max_chars, min_chars, wrap, xalign })</code></td><td>Text; <code>min_chars</code> reserves room for n characters, as a value's "100%"</td></tr>
+<tr><td><code>w.text</code></td><td><code>(text, { role, markup, max_chars, wrap, xalign })</code></td><td>Text with a role (<code>display</code>, <code>title</code>, <code>body</code>, <code>detail</code>, <code>caption</code>, <code>note</code>), added as the class <code>role-&lt;role&gt;</code>. Shorthands <code>w.title</code>, <code>w.caption</code>, <code>w.detail</code>, <code>w.note</code>, <code>w.display</code> fix the role</td></tr>
+<tr><td><code>w.icon</code></td><td><code>(icon)</code></td><td>An icon: a <code>bar.icon</code> reference or theme name (<a href="icons.html">Icons</a>)</td></tr>
+<tr><td><code>w.image</code></td><td><code>(src, { fit })</code></td><td>An image: path, <code>file://</code> or <code>https://</code> (cached); clips to <code>border-radius</code></td></tr>
+</table>
+<h3 id="controls-and-data">Controls and data</h3>
+<table>
+<tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
+<tr><td><code>w.button</code></td><td><code>(content, { on_click })</code></td><td>A clickable button</td></tr>
+<tr><td><code>w.slider</code></td><td><code>(value, { min, max, step, orientation, live })</code></td><td>Sets a writable <code>value</code>, or <code>on_change(v)</code></td></tr>
+<tr><td><code>w.switch</code></td><td><code>(active)</code></td><td>Sets a writable <code>active</code>, or <code>on_toggle(active)</code></td></tr>
+<tr><td><code>w.entry</code></td><td><code>(text, { placeholder, password, on_submit })</code></td><td>Text input; sets a writable <code>text</code>, or <code>on_change(text)</code>; Enter calls <code>on_submit(text)</code>. Gets keys in a dropdown where <code>bar.caps.entry_keys</code> holds (<a href="dropdowns.html#keyboard">Dropdowns</a>)</td></tr>
+<tr><td><code>w.progress</code></td><td><code>(value, { min, max, marks, orientation })</code></td><td>A level bar; <code>marks: { warning: 70 }</code> become block classes</td></tr>
+<tr><td><code>w.spinner</code></td><td><code>(spinning)</code></td><td>A busy spinner</td></tr>
+<tr><td><code>w.graph</code></td><td><code>(values, { kind, min, max, reference, smooth })</code></td><td>A graph; <code>line</code>, <code>area</code>, <code>bars</code>. Pairs with <code>bar.history</code></td></tr>
+</table>
+
+<h2 id="behavior">Behavior widgets</h2>
+<p>The shapes most bar widgets share, built from primitives in JS like the built-ins and taking the
+common props. Built-ins use them too (volume's parts, battery and peripherals are meters, power
+profile a cycle).</p>
+<table>
+<tr><th>Widget</th><th>Call</th><th>Behavior</th></tr>
+<tr><td><code>w.counter</code></td><td><code>(icon, count, { hide_zero })</code></td><td>Icon and count; the count hides at 0, <code>.unread</code> while above; <code>hide_zero</code> hides the whole widget</td></tr>
+<tr><td><code>w.meter</code></td><td><code>(icon, value, { label, levels, below, max, step, format, graph, progress, value_chars })</code></td><td>Icon and value; <code>format</code> is <code>'percent'</code> of <code>max</code> by default, or <code>'bytes'</code>, <code>'duration'</code>, <code>'celsius'</code>, a function, or <code>false</code> for no text. <code>levels</code> (<code>{ warning: 70, critical: 90 }</code>) become exclusive classes, <code>below: true</code> when low is bad; <code>graph: n</code> adds a history graph, <code>progress: true</code> a level bar; <code>step</code> scrolls a writable <code>value</code>, snapping to multiples of the step; <code>max</code> may change (a volume's highest level); <code>value_chars</code> reserves the value's room; its <code>tone</code> reaches the icon; default tooltip</td></tr>
+<tr><td><code>w.toggle</code></td><td><code>(active, { icons, label, on_toggle })</code></td><td>A bar button with <code>icons: [off, on]</code>, the one <code>selected</code> state while on. A click calls <code>on_toggle(!active)</code>, default setting a writable <code>active</code>; once its Promise settles, a poll's <code>refresh()</code> runs</td></tr>
+<tr><td><code>w.cycle</code></td><td><code>(value, choices, { names, icons, tones, label, label_chars, on_change })</code></td><td>Icon and name of <code>value</code>, which is also a class; a click picks the next choice (round), scrolling steps and stops at the ends; hidden while <code>null</code>. <code>w.power_profile</code> is one</td></tr>
+<tr><td><code>w.actions</code></td><td><code>(items)</code></td><td>A column of <code>{ label, icon, detail, tooltip, run }</code> buttons; <code>items</code> may be a signal. A click runs <code>run</code> (a command or function) and closes the dropdown</td></tr>
+<tr><td><code>w.menu</code></td><td><code>(icon, items, options)</code></td><td>A button whose dropdown is <code>w.actions(items)</code></td></tr>
+</table>
+<p><code>w.toggle</code> is a bar button; <code>w.switch</code> stays GTK's switch for dropdown
+rows. A built-in rendered as a behavior widget is one widget with both classes
+(<code>.cycle.power_profile</code>); the props a user gives still replace the built-in's own, but
+for <code>class</code>, which adds to its state classes.</p>
+
+<h2 id="parts">Parts</h2>
+<p>The layouts the built-ins' dropdowns share, exported from <code>w</code> and written with
+<code>w.define</code>, so each takes the common props too and carries its type as a class. Use them
+so your dropdowns look like the built-ins'. Every content argument and option is reactive (a value,
+a signal or a function) except children, handlers and the writable signals an input sets.</p>
+<p>Composed, they read like a page of an app:</p>
+<pre><code>w.column([
+    w.header('Wi-Fi', { icon: bar.icon.wifi(60), subtitle: '2 networks in range' }),
+    w.list(svc.network.networks, n =&gt;
+        w.item({ title: n.ssid, trailing: n.strength.map(p =&gt; `${p}%`),
+                 on_click: () =&gt; n.join() })),
+])</code></pre>
+<h3 id="structure">Structure</h3>
+<table>
+<tr><th>Part</th><th>What it is</th></tr>
+<tr><td><code>w.header(title, { subtitle, icon, pill, trailing })</code></td><td>Icon in a tinted box, title over subtitle, optional pill and trailing widget; <code>.header</code></td></tr>
+<tr><td><code>w.section(title, children)</code></td><td>A caption over its children; hides while every child is hidden; <code>.section</code></td></tr>
+<tr><td><code>w.banner(text, { tone })</code></td><td>A raised notice on the status line, tinted by tone; hidden while the text is; <code>.banner</code></td></tr>
+<tr><td><code>w.chip(text, { icon, on_click })</code></td><td>A pill, optionally clickable; <code>.chip</code></td></tr>
+<tr><td><code>w.empty(icon, title, { note, loading })</code></td><td>What a list shows while there's nothing in it; icon becomes a spinner while <code>loading</code>; <code>.empty</code></td></tr>
+<tr><td><code>w.list(items, row, { key, empty, empty_icon, status, spacing })</code></td><td>Status line, then <code>w.empty</code> once there are no items, then <code>w.each</code>; <code>.list</code></td></tr>
+<tr><td><code>w.strip(items, row, { key })</code></td><td>The bar's row of selectable buttons (workspaces, the taskbar, the tray): the one <code>selected</code> state and <code>urgent</code>; <code>.strip</code></td></tr>
+<tr><td><code>w.module(children)</code></td><td>The bar's unit: an icon and text, optionally a small graph or bar. Every bar child is one already; <code>w.module</code> is the explicit form for a user's own bar widget; <code>.module</code></td></tr>
+</table>
+<h3 id="data">Data</h3>
+<table>
+<tr><th>Part</th><th>What it is</th></tr>
+<tr><td><code>w.item({ icon, mark, checked, title, subtitle, trailing, selected, busy, error, expanded, body, on_click, sensitive })</code></td><td>A clickable row: icon, title over subtitle, spinner while busy, trailing widget, error line; <code>.item</code>, <code>.busy</code>. <code>error</code> takes an error (its <code>reason</code>) or text: <code>busy: join.running, error: join.error</code></td></tr>
+<tr><td><code>w.facts(entries, { key, spacing })</code></td><td><code>[key, value]</code> pairs in a two-column grid; <code>.facts</code>, <code>.key</code>, <code>.value</code></td></tr>
+<tr><td><code>w.table(rows, { columns, keys, key, spacing })</code></td><td>A grid; each row a list of cells; first-column text is <code>.key</code> when <code>keys</code>; <code>.table</code></td></tr>
+<tr><td><code>w.stat(caption, value, { detail, note, progress, max, marks, chart, chart_kind, compact })</code></td><td>A figure over or beside its caption, with optional detail, note, progress bar and chart; <code>compact</code> stacks it as a tile; <code>.stat</code>, <code>.figure</code></td></tr>
+<tr><td><code>w.gauge(value, { caption, low, high, min, max, marks, format })</code></td><td>A caption over the bar and its value, or a range's bounds on each side; <code>.gauge</code></td></tr>
+<tr><td><code>w.ranked(name, figure, { max, format })</code></td><td>Name, figure, bar of its share; <code>.ranked</code></td></tr>
+</table>
+<h3 id="controls">Controls</h3>
+<table>
+<tr><th>Part</th><th>What it is</th></tr>
+<tr><td><code>w.message({ icon, title, body, time, source, actions, dismiss, dismissable, on_click, sensitive })</code></td><td>A card on the panel's surface; its tone draws the bar at its start; <code>actions</code> a list of <code>{ key, label, run, tooltip }</code>; the main area runs <code>on_click</code>, <code>dismiss</code> the close button; <code>.message</code></td></tr>
+<tr><td><code>w.level(value, { icon, name, subtitle, muted, max, step })</code></td><td>A mute button, name over a slider, percent; the slider sets the writable <code>value</code>, the button toggles a writable <code>muted</code>; <code>.level</code></td></tr>
+<tr><td><code>w.choices(value, options, { names, icons })</code></td><td>A homogeneous row of buttons, the current one <code>.selected</code>; a click sets the writable <code>value</code>; <code>.choices</code></td></tr>
+</table>
+
+<h2 id="define">Defining widgets</h2>
+<p><code>w.define(type, { content, options, fixed, setup, render })</code> returns the
+<code>w.&lt;type&gt;(content..., options)</code> function, with the same checks and common-prop
+handling as the parts and built-ins:</p>
+<pre><code>const temp = w.define('temp', {
+    content: [bar.check.string],
+    options: { warn: bar.check.number, unit: bar.check.one_of('c', 'f') },
+    render([sensor], { warn = 80, unit = 'c' }, { output }) {
+        const t = bar.poll(5, () => read(sensor));
+        return w.label(() => `${t.get()}°`, { class: { hot: () => t.get() > warn } });
+    },
+});
+temp('k10temp', { warn: 90, class: 'cpu' })</code></pre>
+<ul>
+  <li><code>content</code> checks the arguments before the options, in order; <code>options</code>
+  the widget's own. A check is <code>(value) =&gt; null | 'what was expected'</code>;
+  <code>bar.check</code> has <code>any</code>, <code>number</code>, <code>boolean</code>,
+  <code>string</code>, <code>callback</code>, <code>command</code>, <code>icon</code>,
+  <code>signal</code>, <code>one_of(...)</code>, <code>list_of(check)</code>,
+  <code>record_of(check)</code> and <code>optional(check)</code>, and a user's own is a plain
+  function.</li>
+  <li><strong>Checks type the widget</strong> for editors and <code>tsc</code>:
+  <code>w.&lt;type&gt;</code>'s arguments are typed from its checks, so a primitive, a built-in and
+  a config's own widget are typed alike.</li>
+  <li>Content and options are reactive unless <code>fixed</code> names them (options by name,
+  content by index): callbacks, children and the writable signals an input sets. A reactive one's
+  signal or function passes at the call, and each value it produces is checked, a bad one logged at
+  the call.</li>
+  <li>At the call, a bad value or unknown option (with a suggestion) throws at the caller's line,
+  prefixed <code>w.&lt;type&gt;:</code>.</li>
+  <li><code>setup(content, options)</code>, if given, runs once per call, after the checks and under
+  the caller's owner. What it returns is shared by every mount of that call, and freed with the
+  caller's owner: one poll for every bar, where <code>render</code> would make one per bar.</li>
+  <li><code>render(content, options, { output, bar }, shared)</code> runs once per mount under its
+  owner, so state it makes is per mount and freed with it; <code>shared</code> is what
+  <code>setup</code> returned. It returns one child, the root, or <code>null</code> to build nothing
+  at all (a capability the widget needs is missing: <code>if (!bar.caps.windows) return null</code>).</li>
+  <li>The common props given replace the root's own, except <code>class</code>, which adds; the root
+  gets <code>type</code> as a class, and <code>name</code> defaults to <code>type</code>.</li>
+</ul>
+
+<h2 id="status">The <code>status:</code> prop</h2>
+<p><code>status: s</code> takes a poll, an async derive, a source, <code>bar.follow</code> or an
+action; anything else is an error at the <code>w.*</code> call. The widget has one of these classes
+at a time, or none:</p>
+<table>
+<tr><th>Class</th><th>When</th></tr>
+<tr><td><code>.pending</code></td><td>No value yet and no error; an action: running</td></tr>
+<tr><td><code>.failed</code></td><td>No value and the last run failed; an action: its last run failed</td></tr>
+<tr><td><code>.stale</code></td><td>A value, and the last run failed</td></tr>
+</table>
+<p>While <code>.failed</code> or <code>.stale</code>, a line follows the tooltip prop's text (or is
+the tooltip): <code>Update failed 5 min ago: &lt;reason&gt;</code>, re-rendered each minute; an
+action's is <code>Failed: &lt;reason&gt;</code>. The reason is the error's <code>reason</code>, else
+its message.</p>
+<p>On a dropdown's content, <code>status</code> also puts a label with <code>.status_line</code>
+first: "Loading…" with <code>.pending</code>, or "Update failed: &lt;reason&gt;" with
+<code>.failed</code> or <code>.stale</code>; hidden otherwise.</p>
+<pre><code>const weather = bar.poll('10m', () => bar.http.json(url));
+w.label(() => `${weather.get().temp}°`, { status: weather, dropdown: () => w.column(rows, { status: weather }) })</code></pre>
+
+<h2 id="notes">Notes</h2>
+<ul>
+  <li><strong><code>visible</code> hides; <code>w.show</code> stops.</strong> <code>visible</code>
+  keeps the widget built, its props subscribed and its polls running. <code>w.show</code> and
+  <code>w.match</code> build a branch only when chosen and dispose it after (<a href="api.html#effects">API</a>).</li>
+  <li><strong><code>w.each</code></strong> keeps rows whose key is unchanged; <code>row</code> is
+  called once per key. Items are keyed by <code>id</code>; a plain object without one, and a number,
+  by its index; a string by its value. A key function gets <code>(item, index)</code>. A plain
+  item's fields arrive as signals (updated when the item under that key changes), then the item's
+  signal. A row may return an array, which in a <code>w.grid</code> is that many cells in order.
+  Duplicate keys are an error (first kept).</li>
+  <li><strong>Option errors</strong> throw at the <code>w.*</code> call with a suggestion; a
+  reactive value is checked per value and a bad one is logged and not applied. Component functions
+  must return widgets, not Promises.</li>
+  <li><strong>Controlled inputs.</strong> <code>w.slider</code> and <code>w.switch</code> set a
+  writable value (a state, a service's writable field, a <code>fields()</code> field), as
+  <code>w.toggle</code> and <code>w.cycle</code> do; <code>on_change</code>/<code>on_toggle</code>
+  replaces that, and with neither and a read-only value the call throws. While the pointer holds a
+  slider, incoming values are ignored; its sets are throttled to 50 ms; <code>live: false</code>
+  sets once on release instead (a media seek). An <code>on_toggle</code> returning a Promise is
+  awaited, then the switch shows its signal, so a failed flip goes back.</li>
+  <li><strong>Images:</strong> raw pixels from D-Bus are written to PNG files by the service, so
+  <code>src</code> stays a plain value. Icons are <code>w.icon</code>, never <code>w.image</code>.</li>
+  <li><strong><code>w.graph</code></strong> draws the array it's given (<code>bar.history</code>
+  keeps samples). <code>min</code>/<code>max</code> default to the data's range; set them to share a
+  scale in a <code>w.overlay</code>. Color is CSS <code>color</code>; default size 40×16 px.
+  One series in v1.</li>
+  <li><strong><code>w.progress</code></strong> uses <code>GtkLevelBar</code> for named threshold
+  offsets; the base stylesheet colors <code>.warning</code> and <code>.critical</code> blocks.</li>
+</ul>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunebar — a Wayland status bar</title>
+<meta name="description" content="Lunebar: a Wayland status bar written in Rust with GTK4, configured in JavaScript and styled with CSS.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link active" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Reference</button>
+<div class="tree-branch">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<section class="hero">
+<h1>Lunebar<span class="tick">.</span></h1>
+<p class="tagline"><strong>A Wayland status bar configured in JavaScript and styled with
+CSS.</strong></p>
+<p class="lead">Lunebar is written in Rust with GTK4 and embeds a JavaScript engine (QuickJS-ng).
+Standard widgets work out of the box; custom widgets, dropdowns and data sources are JavaScript
+running inside the bar.</p>
+<div class="hero-actions">
+  <a class="button" href="installation.html">Get started</a>
+  <a class="button secondary" href="config.html">See a config</a>
+  <a class="button secondary" href="https://github.com/ankurs47/lunebar">Source on GitHub</a>
+</div>
+<p class="hero-meta">
+  <span>Rust</span>
+  <span>GTK4</span>
+  <span>QuickJS-ng</span>
+  <span>MIT licensed</span>
+</p>
+</section>
+
+<div class="callout">
+<p><strong>Status: early.</strong> Bars per output, widget primitives, CSS theming and in-process
+config reload work; built-in widgets and services are still landing. The API will change before
+1.0.</p>
+</div>
+
+<h2 id="why-lunebar">Why Lunebar</h2>
+<p>A status bar should be config, not a program: pick the standard widgets, lay them out, and move
+on. When a widget doesn't exist, write it in the same language as the config, with the same
+primitives the built-ins use. And it should look right: real CSS, not theme variables bolted onto a
+widget toolkit.</p>
+
+<h2 id="what-it-does">What it does</h2>
+<div class="cards">
+  <div class="card">
+    <h3 id="a-bar-you-configure">A bar you configure</h3>
+    <p>Built-in widgets cover workspaces, the focused window, taskbar, tray, clock and calendar,
+    weather, audio, network, battery, power and more.</p>
+  </div>
+  <div class="card">
+    <h3 id="rich-dropdowns">Rich dropdowns</h3>
+    <p>Anchored panels with sliders, toggles and live lists, styled with the same CSS as the
+    bar.</p>
+  </div>
+  <div class="card">
+    <h3 id="custom-widgets-in-javascript">Custom widgets in JavaScript</h3>
+    <p>Timers, file watches, sockets, HTTP, WebSockets and D-Bus through a friendly API, run
+    in-process. Built-in widgets use the same API.</p>
+  </div>
+  <div class="card">
+    <h3 id="real-css-theming">Real CSS theming</h3>
+    <p>GTK CSS with custom-property palettes and hot reload, matugen-friendly.</p>
+  </div>
+  <div class="card">
+    <h3 id="compositor-aware">Compositor-aware</h3>
+    <p>Widgets check what the compositor can do and degrade gracefully, so a new compositor needs
+    only a backend.</p>
+  </div>
+</div>
+
+<h2 id="compositors">Compositors</h2>
+<table>
+<tr><th>Compositor</th><th>Support</th></tr>
+<tr><td>Hyprland</td><td>First target, through its IPC sockets</td></tr>
+<tr><td>Niri</td><td>Second, with fallbacks where protocols are missing</td></tr>
+<tr><td>Sway</td><td>Third, through i3 IPC</td></tr>
+<tr><td>Others</td><td>A generic backend through <code>ext-workspace</code> and <code>foreign-toplevel</code></td></tr>
+</table>
+
+<h2 id="a-first-config">A first config</h2>
+<p><code>~/.config/lunebar/init.js</code> is the entry point and may <code>import</code> other
+files. The config reloads in process when any loaded file changes; stylesheets reload in place.</p>
+<pre><code>import { w } from 'lunebar';
+
+export default {
+    bars: {
+        main: {
+            output: '*', position: 'top',
+            left:   [w.workspaces(), w.focused_window({ max_chars: 50 })],
+            center: [w.clock({ format: '%a %d %b  %H:%M' })],
+            right:  [w.tray(), w.volume(), w.network(), w.battery()],
+        },
+    },
+    theme: 'nord',
+};</code></pre>
+<p>See <a href="installation.html">Installation</a> to build and run, then
+<a href="config.html">Configuration</a>.</p>
+
+<h2 id="out-of-scope">Out of scope</h2>
+<p>Lunebar is only a bar. Use separate programs for the lock screen (hyprlock), idle (hypridle),
+notifications (swaync), the polkit agent, the launcher, clipboard history (cliphist + fuzzel) and
+volume/brightness OSD (swayosd).</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

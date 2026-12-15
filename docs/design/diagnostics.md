@@ -50,60 +50,7 @@ add to the error widget. It reaches Rust through an undocumented `log` host func
 `log::Log` in `src/log/` forwards to GLib's structured log. Tests check output with
 `log::capture()`.
 
-## The error widget
+## The error widget and the rest
 
-`w.errors` builds nothing while there are no errors; each bar gets one at the end of `right` unless
-placed or `errors: false`. `.error` (singular) is the state class on a widget whose callback threw.
-
-| Kind | Example | Clears |
-| --- | --- | --- |
-| `config` | Config failed at startup or on an edit | On the next config that loads |
-| `css` | A CSS file failed to parse | When it parses |
-| `validation` | A reactive value failed its check | By "Clear" |
-| `exception` | A prop, derive, effect, handler, poll, timer, IPC handler or setup threw | By "Clear" |
-| `rejection` | An unhandled promise rejected | By "Clear" |
-| `stall` | The main loop stalled over 1 s | By "Clear" |
-
-- A programming error is a `TypeError`, `ReferenceError`, `RangeError`, `SyntaxError`, a plain
-  `Error` from config code, or API misuse. Host I/O errors, `HttpError` and `AbortError` are
-  operational.
-- Lunebar wraps everything it calls, so most errors carry their widget and `file:line`; floating
-  promises are caught by the engine's rejection tracker.
-- Entries deduplicate by kind, `file:line` and message (count and last time); at most 50. A
-  successful reload drops runtime entries.
-- The widget shows `alert` and the count; `.warning` while only stalls are listed; tooltip is the
-  newest message.
-- The dropdown lists entries newest first: message, `file:line:col`, kind, widget, count, time, a
-  revealer with the stack, "Copy" per entry and "Clear" for runtime entries.
-- `bar.errors` is the same list as a signal of frozen entries
-  `{ kind, message, file, line, column, stack, widget, count, first, last }`, with `clear()`.
-- An edit that fails to load sends one notification, replaced by later failures and withdrawn when
-  a load succeeds. Runtime errors don't notify.
-
-## Slow callbacks and the watchdog
-
-Every callback entered from the main loop goes through one wrapper that records its site and start
-time in an atomic, and its duration on return (always on; tens of nanoseconds).
-
-| Threshold | Action |
-| --- | --- |
-| 16 ms | `debug` log |
-| 50 ms | `warn`: `slow callback 84 ms in widgets/github.js:12 (on_click, github)` |
-| 1 s | Watchdog logs while stuck (again at 5 s, 30 s); on return an `error` and a `stall` entry |
-| 5 s in JS | Interrupted (`JsEngine::set_deadline`): an uncatchable error, reported as `exception` |
-
-The watchdog thread wakes every 500 ms and touches no GTK or JS state. Time inside a host function
-or GTK can't be interrupted, only named. GTK's own layout and drawing aren't wrapped
-(`GDK_DEBUG=frames`). The wrapper also totals time per site for `msg stats`.
-
-## Looking inside a running bar
-
-All take `--json`.
-
-| Command | Prints |
-| --- | --- |
-| `info`, `outputs`, `services` | See [ipc.md](ipc.md#commands) |
-| `errors [clear]` | The error widget's entries with stacks |
-| `stats` | RSS and PSS; live signals, effects, owners, mounts per bar; polls and timers with `file:line` and last duration; child processes; stalls and the ten busiest sites |
-| `log <level> [<source>]` | Sets the level until exit, across reloads |
-| `heap` | JS memory by kind per runtime, and the bridge's live handles by kind |
+The error widget, stall handling and the inspection commands are planned (the site marks them
+TODO); the log and `console` are the site's reference: [docs/diagnostics.html](../diagnostics.html).

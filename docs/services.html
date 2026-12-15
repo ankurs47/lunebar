@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Services — Lunebar</title>
+<meta name="description" content="Lunebar services: the data behind the widgets — audio, network, battery, power, brightness, location, tray and notifications.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link active" href="services.html">Services</a>
+    <div class="tree-sections">
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#how">How to use them</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of How to use them"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#how-fields">Fields</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#lifecycle">When they run</a>
+      <a class="tree-link sub" href="#options">Options</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#the-services">The services</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of The services"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#audio">Audio</a>
+          <a class="tree-link sub2" href="#network">Network</a>
+          <a class="tree-link sub2" href="#battery">Battery</a>
+          <a class="tree-link sub2" href="#power">Power</a>
+          <a class="tree-link sub2" href="#compositor">Compositor</a>
+          <a class="tree-link sub2" href="#brightness">Brightness</a>
+          <a class="tree-link sub2" href="#location">Location</a>
+          <a class="tree-link sub2" href="#tray">Tray</a>
+          <a class="tree-link sub2" href="#notifications">Notifications</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#planned">Planned</a>
+      <a class="tree-link sub" href="#custom">Custom services</a>
+    </div>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Services</h1>
+<p class="lead">The data behind the widgets. Services talk to the system — NetworkManager,
+UPower, libpulse, the compositor, the notification daemon — and hand config code live values as
+<code>svc.&lt;name&gt;</code>. Each value is a <a href="api.html#signals">signal</a>: read
+<code>svc.network.state</code> anywhere and your widget updates when it changes.</p>
+
+
+<h2 id="how">How to use them</h2>
+<h3 id="how-fields">Fields</h3>
+<p>Fields are the current state; they look alike across all services:</p>
+<ul>
+  <li><strong>Fields</strong> are signals of the current state: <code>svc.battery.percent</code>,
+  <code>svc.network.state</code>. A field you can change (the volume,
+  a switch) is <em>writable</em>: <code>svc.audio.volume.set(70)</code>, and the value moves when
+  the system confirms the change. Fields are <a href="api.html#pending">pending</a> before the first
+  answer, and <code>null</code> when they don't apply (no battery, no wired link's strength).</li>
+  <li><strong>Methods</strong> act on the system: <code>svc.power.lock()</code>. One whose
+  outcome matters returns a Promise that rejects with
+  <code>"&lt;service&gt;: &lt;action&gt;: &lt;reason&gt;"</code> on failure.</li>
+  <li><strong>Lists</strong> are signals of live items, one object per id: <code>svc.audio.sinks</code>,
+  <code>svc.compositor.windows</code>. Each item's fields are
+  their own signals, so a row in a list updates in place.</li>
+</ul>
+<p>In practice:</p>
+<pre><code>w.slider(svc.audio.volume)                       // a writable field, driven both ways
+w.button('Mute', { on_click: () =&gt; svc.audio.muted.set(true) })
+w.each(svc.network.networks, n =&gt;                // a list of live items
+    w.item({ title: n.ssid, on_click: () =&gt; n.join() }))</code></pre>
+<p>Every service has <code>available</code>: <code>true</code> while its daemon answers, with all
+values neutral (<code>null</code>, <code>false</code>, empty lists) while not, and methods throwing
+<code>"&lt;service&gt;: unavailable"</code>. Availability follows the daemon live — start the daemon
+and the values come back.</p>
+
+<h2 id="lifecycle">When they run</h2>
+<p>Services are lazy, so an unused service costs nothing:</p>
+<ul>
+  <li>A service connects only while something on your bar reads it. A closed dropdown or an
+  unplugged screen stops reading, and the service disconnects about 10 seconds later
+  (<code>linger</code>, see <a href="#options">Options</a>). Last values stay shown until a fresh
+  answer replaces them.</li>
+  <li>Reading is subscribing: a widget subscribes while built, even if <code>visible: false</code> —
+  use <a href="widgets.html#notes"><code>w.show</code></a> to stop it. A one-off <code>.peek()</code>
+  or a write runs the service briefly.</li>
+  <li>A few stay on: the compositor, the tray and stay-awake.</li>
+  <li><code>lunebar msg services [--verbose]</code> shows what's connected and who's reading it.</li>
+</ul>
+
+<h2 id="options">Options</h2>
+<pre><code>services: {
+    audio:      { max_volume: 150 },          // default 100
+    brightness: { ddc: true, min: 1 },
+},</code></pre>
+<p><code>linger</code> applies to any service with feeds (how long it stays connected after the
+last reader, seconds; default 10). Unknown keys fail the config. Per-service options are in each
+section below.</p>
+
+<h2 id="the-services">The services</h2>
+<h3 id="audio">Audio</h3>
+<p>Volume and devices, through libpulse — serves PipeWire-pulse and PulseAudio alike. If the sound
+server dies, everything empties and the service retries until it's back.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>The sound server answers</td></tr>
+<tr><td><code>sink</code>, <code>source</code></td><td>The default output / input device</td></tr>
+<tr><td><code>volume</code>, <code>muted</code></td><td>The default output's volume (0–100) and mute — <strong>writable</strong></td></tr>
+<tr><td><code>mic_volume</code>, <code>mic_muted</code></td><td>The same for the default input — <strong>writable</strong></td></tr>
+<tr><td><code>sinks</code>, <code>sources</code></td><td>The output / input devices, by name</td></tr>
+<tr><td><code>streams</code>, <code>recordings</code></td><td>The apps playing / recording</td></tr>
+<tr><td><code>max_volume</code></td><td>From options; volume writes clamp to it</td></tr>
+</table>
+<p>A device has <code>id</code>, <code>name</code>, <code>icon</code>, <code>form_factor</code>
+(<code>headphone</code>, <code>headset</code>, <code>speaker</code>, <code>tv</code>, …),
+<code>volume</code> and <code>muted</code> (writable), <code>default</code>, <code>ports</code> and
+<code>port</code> (writable). A stream has <code>id</code>, <code>app</code>, <code>title</code>,
+<code>volume</code> and <code>muted</code> (writable). Methods:
+<code>device.make_default()</code>, <code>stream.move_to(device_id)</code>.</p>
+<p><strong>Option:</strong> <code>max_volume</code> (100).</p>
+
+<h3 id="network">Network</h3>
+<p>Connections and Wi-Fi, from NetworkManager.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>state</code></td><td><code>connected</code>, <code>connecting</code>, <code>disconnected</code>, <code>asleep</code></td></tr>
+<tr><td><code>connectivity</code></td><td><code>full</code>, <code>limited</code>, <code>portal</code>, <code>none</code>, <code>unknown</code> — whether the internet works, not just the link</td></tr>
+<tr><td><code>primary</code></td><td>The link carrying the default route</td></tr>
+<tr><td><code>links</code></td><td>The active connections, VPNs included; the primary first</td></tr>
+<tr><td><code>has_wifi</code>, <code>wifi_enabled</code></td><td>Wi-Fi hardware and its on/off — <code>wifi_enabled</code> <strong>writable</strong></td></tr>
+<tr><td><code>networks</code></td><td>The Wi-Fi networks in range, one per SSID; the active one first, then by strength</td></tr>
+<tr><td><code>connections</code></td><td>The saved profiles</td></tr>
+<tr><td><code>rx_rate</code>, <code>tx_rate</code></td><td>Live speed on the primary link, bytes/s</td></tr>
+</table>
+<p>A link has <code>id</code>, <code>kind</code> (<code>wifi</code>, <code>ethernet</code>,
+<code>vpn</code>), <code>name</code>, <code>device</code>, <code>strength</code>,
+<code>addresses</code>, <code>gateway</code>, <code>dns</code>; method <code>deactivate()</code>.
+A network has <code>ssid</code>, <code>strength</code>, <code>security</code> (<code>open</code>,
+<code>wep</code>, <code>wpa2</code>, <code>wpa3</code>, <code>enterprise</code>),
+<code>active</code>, <code>known</code>; methods <code>join({ password })</code> (WEP and enterprise
+refuse: use the connection editor) and <code>forget()</code>. <code>svc.network.scan()</code>
+rescans Wi-Fi.</p>
+
+<h3 id="battery">Battery</h3>
+<p>Laptop and device batteries, from UPower.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>A laptop battery is present</td></tr>
+<tr><td><code>percent</code></td><td>Charge, 0–100</td></tr>
+<tr><td><code>state</code></td><td><code>charging</code>, <code>discharging</code>, <code>full</code>, <code>not_charging</code>, <code>empty</code>, <code>unknown</code></td></tr>
+<tr><td><code>on_battery</code></td><td>Running on battery, not AC</td></tr>
+<tr><td><code>time_to_empty</code>, <code>time_to_full</code></td><td>Seconds; <code>null</code> while they don't apply</td></tr>
+<tr><td><code>rate</code></td><td>Draw in watts</td></tr>
+<tr><td><code>devices</code></td><td>Every battery but AC — mouse, keyboard, headset — laptop first</td></tr>
+</table>
+
+<h3 id="power">Power</h3>
+<p>Session actions (logind), the power profile (power-profiles-daemon) and staying awake.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>logind answers</td></tr>
+<tr><td><code>profile</code></td><td><code>power-saver</code>, <code>balanced</code>, <code>performance</code>, or <code>null</code> without the daemon — <strong>writable</strong></td></tr>
+<tr><td><code>profiles</code></td><td>The profiles the daemon offers</td></tr>
+<tr><td><code>degraded</code></td><td>Why a profile is held back, or <code>null</code> (e.g. on battery)</td></tr>
+<tr><td><code>can</code></td><td><code>{ suspend, hibernate, reboot, power_off }</code> — which actions logind allows</td></tr>
+<tr><td><code>stay_awake</code></td><td>Keep the machine awake while <code>true</code> — <strong>writable</strong>; survives reloads until written <code>false</code></td></tr>
+</table>
+<p>Methods: <code>lock()</code> (the session's locker answers), <code>suspend()</code>,
+<code>hibernate()</code>, <code>reboot()</code>, <code>power_off()</code>. Logout is
+<code>svc.compositor.quit()</code>.</p>
+
+<h3 id="compositor">Compositor</h3>
+<p>Workspaces, windows and what your compositor can do, whatever the compositor. Widgets should
+check <code>bar.caps</code> rather than this service's name.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>name</code></td><td><code>hyprland</code>, <code>niri</code>, <code>sway</code>, <code>generic</code></td></tr>
+<tr><td><code>outputs</code></td><td>The screens, in the compositor's order</td></tr>
+<tr><td><code>workspaces</code></td><td>By screen, then index</td></tr>
+<tr><td><code>windows</code></td><td>The open windows</td></tr>
+<tr><td><code>focused_output</code>, <code>focused_workspace</code>, <code>focused_window</code></td><td>The focused one of each, or <code>null</code></td></tr>
+<tr><td><code>keyboard_layout</code>, <code>keyboard_layouts</code></td><td>The active layout and all of them</td></tr>
+<tr><td><code>mode</code></td><td>Sway mode or Hyprland submap; <code>null</code> for the default</td></tr>
+<tr><td><code>overview</code></td><td>Niri's overview is open</td></tr>
+</table>
+<p>A workspace has <code>id</code>, <code>index</code>, <code>name</code>, <code>output</code>,
+<code>active</code>, <code>focused</code>, <code>urgent</code>. A window has <code>id</code>,
+<code>title</code>, <code>app_id</code>, <code>workspace</code>, <code>output</code>,
+<code>focused</code>, <code>urgent</code>, <code>floating</code>, <code>fullscreen</code>.</p>
+<p>Methods: <code>workspace.focus()</code>, <code>focus_workspace(id)</code>,
+<code>window.focus()</code>, <code>window.close()</code>, <code>window.move_to(workspace_id)</code>,
+<code>set_keyboard_layout_index(i)</code>, <code>next_keyboard_layout()</code>,
+<code>toggle_overview()</code>, <code>power_off_monitors()</code>, <code>quit()</code> — each throws
+on a compositor that can't do it. No raw command method: use <code>bar.exec</code>.</p>
+
+<h3 id="brightness">Brightness</h3>
+<p>Display brightness: the laptop backlight (through logind, no special permissions) and external
+DDC/CI monitors (through <code>ddcutil</code>).</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>A controllable display exists</td></tr>
+<tr><td><code>level</code></td><td>The backlight's, else the first monitor's brightness, 0–100 — <strong>writable</strong></td></tr>
+<tr><td><code>displays</code></td><td>The displays: backlight first, then monitors</td></tr>
+</table>
+<p>A display has <code>id</code>, <code>name</code> (<code>Built-in display</code> or the monitor's
+model), <code>kind</code> (<code>backlight</code>, <code>ddc</code>), <code>level</code>
+(<strong>writable</strong>), <code>output</code>. Without <code>ddcutil</code>, external monitors
+simply don't appear. <code>svc.brightness.hold('live')</code> polls monitors every 2 s instead of
+30 s, for a slider while open.</p>
+<p><strong>Options:</strong> <code>ddc</code> (<code>true</code>), <code>min</code>
+(<code>1</code> — a slider never blanks the panel).</p>
+
+<h3 id="location">Location</h3>
+<p>Where the machine is, for widgets that need it (weather). Follows a laptop as it travels, with
+no config edits. Sources, best first: GeoClue (the desktop's location service — Wi-Fi, GPS or IP,
+which you can switch off or limit system-wide), then the system time zone, which needs no network
+and gives the principal city of the zone. A GeoClue fix that arrives later replaces the time-zone
+guess.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td><code>false</code>: no source knows a location</td></tr>
+<tr><td><code>latitude</code>, <code>longitude</code></td><td>Degrees</td></tr>
+<tr><td><code>accuracy</code></td><td>Metres; <code>null</code> for the time zone (which has none)</td></tr>
+<tr><td><code>source</code></td><td><code>'geoclue'</code> or <code>'time_zone'</code></td></tr>
+</table>
+<p><strong>If GeoClue refuses Lunebar</strong> (on Hyprland, Niri and Sway there is no agent to ask
+you, so GeoClue only allows apps its config lists), the bar uses the time zone. To allow GeoClue,
+as root (packaging will ship this file):</p>
+<pre><code># /etc/geoclue/conf.d/90-lunebar.conf
+[lunebar]
+allowed=true
+system=false
+users=</code></pre>
+<p>Wi-Fi lookups also need GeoClue's location provider: Mozilla's ended in 2024, and current GeoClue
+builds default to beaconDB. Without one GeoClue falls back to the IP address, at city accuracy at
+best.</p>
+
+<h3 id="tray">Tray</h3>
+<p>The system tray host: Lunebar registers as the StatusNotifier host, so apps hide into the bar
+instead of closing. It runs the watcher if no other app does.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>Registered as host</td></tr>
+<tr><td><code>items</code></td><td>The tray items, in registration order</td></tr>
+</table>
+<p>An item has <code>id</code>, <code>sni_id</code>, <code>title</code>, <code>icon</code>,
+<code>status</code> (<code>active</code>, <code>passive</code>, <code>attention</code>),
+<code>tooltip</code>, <code>has_menu</code>, <code>menu_only</code>. Methods:
+<code>activate()</code>, <code>secondary_activate()</code>, <code>scroll(dir)</code>,
+<code>menu(parent?)</code>, <code>click_menu(entry_id)</code>.</p>
+
+<h3 id="notifications">Notifications</h3>
+<p>The bell's data, over mako, dunst or swaync. Lunebar is not a notification daemon — the daemon
+shows the popups; Lunebar shows the bell, the count and, where the daemon has no history list, the
+center. <strong>mako is the recommendation</strong>: it does popups, DND and history at the
+smallest footprint; dunst works well too; swaync is for rich popups and its own panel.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>A supported daemon runs</td></tr>
+<tr><td><code>daemon</code></td><td><code>'swaync'</code>, <code>'mako'</code>, <code>'dunst'</code>, or <code>null</code></td></tr>
+<tr><td><code>count</code></td><td>Notifications not yet dismissed</td></tr>
+<tr><td><code>dnd</code></td><td>Do not disturb — <strong>writable</strong></td></tr>
+<tr><td><code>can</code></td><td><code>{ panel, dnd, history, dismiss, actions }</code> — what the daemon supports</td></tr>
+<tr><td><code>history</code></td><td>The past notifications, newest first: <code>{ id, app, app_icon, summary, body, time, urgency, actions, live }</code>; empty without <code>can.history</code></td></tr>
+</table>
+<p>Methods: <code>toggle_panel()</code>, <code>dismiss(id)</code>, <code>clear()</code>,
+<code>invoke(id, key)</code> — each throws without its ability.</p>
+
+<h2 id="planned">Planned</h2>
+<div class="todo">TODO: <code>svc.bluetooth</code> (BlueZ), <code>svc.media</code> (MPRIS) and
+<code>svc.system</code> (CPU, memory, temperature) are designed but not implemented yet.</div>
+
+<h2 id="custom">Custom services</h2>
+<p>You can write your own service in JavaScript, with the same lifecycle as the built-ins. The
+<a href="api.html#services">API page</a> has the full example (a Home Assistant service over its
+WebSocket API); the shape is:</p>
+<pre><code>export default bar.service('home_assistant', ({ available, feed, family }) => {
+    const states = feed('socket', ({ ready }) => {
+        available.set(false);
+        const ws = bar.ws(URL, { /* ... */ on_close: () => available.set(false) });
+        /* ... */
+        ready();
+    }).state({});
+    return {
+        states,
+        entity: family(id => states.map(all => all[id] ?? null)),
+    };
+});</code></pre>
+<ul>
+  <li><code>setup</code> runs once, on first access, under an owner that lives for the process. It
+  only declares; work starts when read. <code>name</code> is unique <code>snake_case</code>.</li>
+  <li><code>available</code> is a writable signal, <code>true</code> by default.</li>
+  <li><code>feed(name, start, { linger })</code>: work producing several signals.
+  <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
+  subscriber; <code>await f.use()</code> runs it for one linger period, for methods.
+  <code>f.event(name)</code> returns an emitter.</li>
+  <li><code>family(make, { linger })</code>: one signal per key, dropped when unread.</li>
+  <li>Subscribe to what the service shows, never the whole stream.</li>
+</ul>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

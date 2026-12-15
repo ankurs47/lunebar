@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI &amp; IPC — Lunebar</title>
+<meta name="description" content="The lunebar command line and the socket protocol: commands, custom handlers and single instance.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link active" href="ipc.html">CLI &amp; IPC</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#commands">Commands</a>
+      <a class="tree-link sub" href="#msg">lunebar msg</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#custom">Custom commands</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Custom commands"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#custom-register">Registering a handler</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#socket">Socket and protocol</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Socket and protocol"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#socket-path">The socket</a>
+          <a class="tree-link sub2" href="#socket-protocol">The protocol</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#instance">Single instance</a>
+      <a class="tree-link sub" href="#planned">Planned</a>
+    </div>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>CLI &amp; IPC</h1>
+<p class="lead">One executable is both the bar and its client. One bar runs per Wayland display;
+<code>lunebar msg</code> talks to it over a Unix socket.</p>
+
+
+<h2 id="commands">Commands</h2>
+<table>
+<tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>lunebar [--config &lt;dir&gt;] [--replace] [--log-level &lt;spec&gt;]</code></td><td>Runs the bar in the foreground. <code>--config</code> defaults to <code>$XDG_CONFIG_HOME/lunebar</code></td></tr>
+<tr><td><code>lunebar check [&lt;dir&gt;]</code></td><td>Loads a config without bars and prints <code>file:line:col: message</code> lines</td></tr>
+<tr><td><code>lunebar init [&lt;dir&gt;] [--types]</code></td><td>Starter config and editor support, keeping files that exist; <code>--types</code> rewrites only <code>types/</code></td></tr>
+<tr><td><code>lunebar secret set|clear &lt;name&gt;</code></td><td>Keyring secret for <code>bar.secret</code>; <code>set</code> reads stdin. A running bar then gets <code>reload</code></td></tr>
+<tr><td><code>lunebar msg &lt;command&gt; ...</code></td><td>One command to the running bar (<a href="#msg">below</a>)</td></tr>
+</table>
+
+<h2 id="msg">lunebar msg</h2>
+<table>
+<tr><th><code>lunebar msg</code></th><th>Does</th></tr>
+<tr><td><code>open|close|toggle &lt;name&gt; [--output &lt;o&gt;]</code></td><td>A dropdown by its widget's <code>name</code></td></tr>
+<tr><td><code>call &lt;name&gt; [&lt;arg&gt;...]</code></td><td>Runs a <code>bar.ipc.on</code> handler and prints its reply; no name lists handlers</td></tr>
+<tr><td><code>reload</code></td><td>Reloads the config; prints load errors</td></tr>
+<tr><td><code>outputs</code></td><td>Each output's match fields and its bars</td></tr>
+<tr><td><code>services [--verbose]</code></td><td>Started services, feeds and subscribers</td></tr>
+<tr><td><code>info</code></td><td>Version, pid, config folder, socket, backend, capabilities</td></tr>
+<tr><td><code>quit</code></td><td>Exit cleanly</td></tr>
+</table>
+<p>Every <code>msg</code> command takes <code>--json</code>. Exit status: 0 ok, 1 the bar reported
+an error, 2 usage error, 3 no bar running. An unknown name lists the known ones with a suggestion.
+For a keybinding:</p>
+<pre><code># Niri
+Mod+N { spawn "lunebar" "msg" "toggle" "notifications"; }</code></pre>
+
+<h2 id="custom">Custom commands</h2>
+<h3 id="custom-register">Registering a handler</h3>
+<p>Register a handler in config code, call it from anywhere:</p>
+<pre><code>const vpn = bar.state(false);
+bar.ipc.on('vpn', async () =&gt; {
+    await bar.exec(['nmcli', 'connection', vpn.peek() ? 'down' : 'up', 'work']);
+    return vpn.peek() ? 'off' : 'on';
+});
+// $ lunebar msg call vpn</code></pre>
+<ul>
+  <li>Arguments arrive as strings (any JSON over the raw socket).</li>
+  <li>The return value is the reply, awaited up to 10 s: strings print as is, <code>undefined</code>
+  prints nothing, anything else as JSON. A throw is exit status 1.</li>
+  <li>One live handler per name; register at a module's top level (a component would register per
+  bar and throw). Names are <code>snake_case</code>.</li>
+</ul>
+
+<h2 id="socket">Socket and protocol</h2>
+<h3 id="socket-path">The socket</h3>
+<ul>
+  <li><strong>Path:</strong> <code>$XDG_RUNTIME_DIR/lunebar/&lt;display&gt;.sock</code>
+  (<code>&lt;display&gt;</code> from <code>$WAYLAND_DISPLAY</code>), folder mode 0700;
+  <code>LUNEBAR_SOCKET</code> overrides it and is set for the bar's children.</li>
+  <li><strong>Access:</strong> socket permissions only; nothing reachable goes beyond what the
+  config already does.</li>
+</ul>
+<h3 id="socket-protocol">The protocol</h3>
+<p>One request per connection; one JSON line each way.</p>
+<pre><code>{"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
+{"ok": true, "result": null}</code></pre>
+
+<h2 id="instance">Single instance</h2>
+<ul>
+  <li>At start the bar takes <code>flock</code> on <code>&lt;display&gt;.lock</code>. If held,
+  <code>lunebar</code> prints the running pid and exits 1, or with <code>--replace</code> sends
+  <code>quit</code>, waits up to 5 s and starts.</li>
+  <li>A config edit, <code>reload</code> or <code>SIGHUP</code> rebuilds the JS runtime and keeps
+  the process, socket, lock, Wayland connection and services.</li>
+  <li><code>SIGTERM</code>/<code>SIGINT</code> quit.</li>
+</ul>
+
+<h2 id="planned">Planned</h2>
+<div class="todo">TODO: <code>msg bar show|hide|toggle</code> (bar visibility), and the inspection
+commands (<code>errors</code>, <code>stats</code>, <code>log</code>, <code>heap</code>,
+<code>persist</code>) are designed but not implemented yet.</div>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

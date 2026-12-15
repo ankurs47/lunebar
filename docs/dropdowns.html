@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dropdowns — Lunebar</title>
+<meta name="description" content="Lunebar dropdowns: anchoring panels to bar widgets, options, keyboard entry and opening from outside.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link active" href="dropdowns.html">Dropdowns</a>
+    <div class="tree-sections">
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#declare">Declaring one</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Declaring one"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#declare-content">The content function</a>
+          <a class="tree-link sub2" href="#declare-fresh">Starts fresh, costs nothing</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#options">Options</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#behavior">Behavior</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Behavior"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#behaviour-closes">What closes it</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#sizing">Sizing</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#subviews">Sub-views</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Sub-views"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#subviews-unfold">Unfolding and pages</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#keyboard">Keyboard and text entry</a>
+      <a class="tree-link sub" href="#outside">Opening from outside</a>
+    </div>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Dropdowns</h1>
+<p class="lead">A dropdown is a panel anchored to a bar widget, drawn as GTK popovers on every
+compositor. One is open at a time across all your screens.</p>
+
+
+<h2 id="declare">Declaring one</h2>
+<h3 id="declare-content">The content function</h3>
+<p>The <code>dropdown</code> prop takes a function that builds the content, or a
+<code>w.dropdown(fn, options)</code>. The function is called on every open, with <code>dd</code> as
+its argument, and everything it makes is disposed on close — so nothing runs for a closed
+dropdown:</p>
+<pre><code>w.button(w.icon(bar.icon.volume_high), {
+    name: 'mixer',
+    dropdown: dd =&gt;                  // dd.close(), dd.output, dd.bar
+        w.column([
+            w.slider(svc.audio.volume),     // a drag sets the writable volume
+            w.each(svc.audio.sinks, sink_row),
+        ]),
+});</code></pre>
+<h3 id="declare-fresh">Starts fresh, costs nothing</h3>
+<ul>
+  <li>Nothing is built before the first open; a closed dropdown holds no subscriptions, so data
+  only it reads stops shortly after it closes (that's how the Wi-Fi scan runs only while open).</li>
+  <li>Every open starts fresh: first page, rows folded, scrolled to top. State that should survive
+  a close lives in a signal outside the function.</li>
+</ul>
+
+<h2 id="options">Options</h2>
+<p><code>w.dropdown(fn, options)</code> takes:</p>
+<table>
+<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>align</code></td><td><code>'auto'</code></td><td><code>start</code>, <code>center</code>, <code>end</code>; <code>auto</code> picks by the anchor's position</td></tr>
+<tr><td><code>arrow</code></td><td><code>false</code></td><td>GTK's popover arrow</td></tr>
+<tr><td><code>class</code></td><td>none</td><td>Extra popover classes besides <code>dropdown</code> and the widget's <code>name</code></td></tr>
+<tr><td><code>max_height</code></td><td>output height</td><td>Height before the content scrolls</td></tr>
+<tr><td><code>button</code></td><td><code>'left'</code></td><td>The mouse button that opens it (<code>'left'</code>, <code>'right'</code>, <code>'middle'</code>); <code>'none'</code> opens it only from handlers, IPC or config code</td></tr>
+</table>
+<p>Built-in widgets bring their dropdown; <code>dropdown: false</code> removes it, a function
+replaces it, and <code>bar.dropdowns.&lt;name&gt;(opts)</code> reuses one elsewhere (for example
+<code>bar.dropdowns.calendar</code> or <code>bar.dropdowns.power_menu</code>).</p>
+
+<h2 id="behavior">Behavior</h2>
+<h3 id="behaviour-closes">What closes it</h3>
+<ul>
+  <li><strong>One open at a time</strong> across all outputs; opening another closes the first.</li>
+  <li><strong>Closes on:</strong> an outside click (any output); a click on its anchor (the click
+  isn't passed on, so the anchor toggles); <code>dd.close()</code>;
+  <code>self.dropdown.close()</code> in the anchor's handlers; IPC or config code; Escape where keys
+  arrive; the anchor disposed; its output removed; a reload.</li>
+  <li><strong>An anchor hidden by its own dropdown stays until it closes.</strong> Turning Bluetooth
+  off from its dropdown, with the widget hidden while off, would otherwise close the dropdown under
+  the pointer: the anchor's <code>visible</code> going false waits for the close, then applies.</li>
+  <li><strong>Opening from a handler:</strong>
+  <code>on_click: (self) =&gt; item.menu_only.get() ? self.dropdown.open() : item.activate()</code>,
+  for a dropdown opened on a condition or from another button.</li>
+  <li>Clicking another bar widget while one is open only closes the open one, as in GTK apps.</li>
+  <li>The anchor gets <code>.open</code>; <code>bar.dropdown.current</code> is the open dropdown's
+  name or <code>null</code>.</li>
+  <li>No built-in animation; the base CSS fades contents in over 150 ms.</li>
+</ul>
+
+<h2 id="sizing">Sizing</h2>
+<ul>
+  <li>Opens away from the bar's edge; the gap is CSS <code>margin</code>. The compositor keeps it
+  on the output.</li>
+  <li>Natural content size; fixed widths are CSS <code>min-width</code>.</li>
+  <li>Height capped at the output minus the bar, or <code>max_height</code>; the content scrolls
+  past the cap.</li>
+  <li>Resizes with its content and stays anchored.</li>
+</ul>
+
+<h2 id="subviews">Sub-views</h2>
+<h3 id="subviews-unfold">Unfolding and pages</h3>
+<ul>
+  <li><strong>Unfold in place:</strong> a signal of the unfolded row and a <code>w.revealer</code>
+  per row (or <code>w.show</code>).</li>
+  <li><strong>Pages:</strong> a signal of the page name and a <code>w.stack</code>; reopening
+  starts on the first page.</li>
+</ul>
+<pre><code>dropdown: dd =&gt; {
+    const page = bar.state('main');
+    return w.stack(page, {
+        main: w.button('Wi-Fi  ›', { on_click: () =&gt; page.set('wifi') }),
+        wifi: w.column([w.button('‹ Back', { on_click: () =&gt; page.set('main') }),
+                        bar.dropdowns.network()]),
+    }, { transition: 'slide_left_right' });
+},</code></pre>
+
+<h2 id="keyboard">Keyboard and text entry</h2>
+<ul>
+  <li>Hyprland gives the grabbing popover keys (Escape closes, Tab and arrows move focus); Niri and
+  Sway don't. Check <code>bar.caps.popup_keys</code>.</li>
+  <li><strong>Text entries:</strong> a <code>w.entry</code> in a dropdown takes keyboard focus on
+  Hyprland and Niri, and the compositor returns focus to the app when the dropdown closes. Check
+  <code>bar.caps.entry_keys</code>: elsewhere the bar never switches keyboard modes, and an entry
+  builds but gets no keys — the built-ins fall back accordingly (the Wi-Fi list says to use the
+  editor for a new secured network).</li>
+</ul>
+
+<h2 id="outside">Opening from outside</h2>
+<p><code>lunebar msg open|close|toggle &lt;name&gt; [--output &lt;o&gt;]</code> and
+<code>bar.dropdown.open/close/toggle(name, { output })</code>; <code>close()</code> with no name
+closes whichever is open. The default output is the focused one, falling back to the first bar.
+Two widgets with one name on a bar are a config error.</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

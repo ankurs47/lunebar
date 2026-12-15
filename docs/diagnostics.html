@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics — Lunebar</title>
+<meta name="description" content="Lunebar diagnostics: the log, log levels, console output and error notifications.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link active" href="diagnostics.html">Diagnostics</a>
+    <div class="tree-sections">
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#levels">Levels</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Levels"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#levels-set">Setting levels</a>
+          <a class="tree-link sub2" href="#levels-meaning">What each level means</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#console">console from config code</a>
+      <a class="tree-link sub" href="#notify">Failed-edit notifications</a>
+      <a class="tree-link sub" href="#planned">Planned</a>
+    </div>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Diagnostics</h1>
+<p class="lead">One log stream to stderr (or journald when stderr is the journal), with levels you
+can set per source; <code>console</code> from config code; and a desktop notification when an edit
+fails to load.</p>
+
+
+<h2 id="levels">Levels</h2>
+<h3 id="levels-set">Setting levels</h3>
+<p>Levels are <code>debug</code>, <code>info</code>, <code>warn</code> and <code>error</code>, with
+<code>info</code> the default. Set them:</p>
+<ul>
+  <li>for one run: <code>lunebar --log-level &lt;spec&gt;</code>, or</li>
+  <li>in the config: <code>log_level</code>, a level or per-source object
+  (<code>{ '*': 'info', network: 'debug' }</code>)</li>
+</ul>
+<p>A spec is a level, sources' levels (<code>network=debug</code>), or both, comma-separated:
+<code>lunebar --log-level info,network=debug</code>. Sources are <code>core</code>,
+<code>config</code>, the backend name, or a service name.</p>
+<h3 id="levels-meaning">What each level means</h3>
+<table>
+<tr><th>Level</th><th>Used for</th></tr>
+<tr><td><code>error</code></td><td>Programming errors; a config that fails to load</td></tr>
+<tr><td><code>warn</code></td><td>Operational failures (once per streak, and on recovery); library warnings</td></tr>
+<tr><td><code>info</code></td><td>Startup, reload, bars mapped, services starting and stopping</td></tr>
+<tr><td><code>debug</code></td><td>Feeds, IPC requests, D-Bus and HTTP calls</td></tr>
+</table>
+<p>Lunebar installs GLib's log writer, so GTK's messages go the same way. Library <code>info</code>
+and <code>debug</code> messages are hidden unless their domain is named in
+<code>G_MESSAGES_DEBUG</code>.</p>
+
+<h2 id="console">console from config code</h2>
+<p><code>console.log/warn/error(...)</code> prints to the bar's log, under the source
+<code>config</code>, filtered by the log level like everything else. <code>%s</code>, <code>%d</code>,
+<code>%i</code>, <code>%f</code>, <code>%o</code>, <code>%O</code> and <code>%j</code> format as
+usual; strings print as they are, errors with their stack.</p>
+
+<h2 id="notify">Failed-edit notifications</h2>
+<p>When an edit fails to load, Lunebar sends one desktop notification so a silent break isn't a
+mystery. The running bar keeps its previous config; the notification is withdrawn when a later edit
+loads. Turn it off with <code>notify_errors: false</code>.</p>
+
+<h2 id="planned">Planned</h2>
+<div class="todo">TODO: the <code>w.errors</code> widget (an alert icon on the bar listing caught
+errors), stall detection for slow callbacks, and the inspection commands (<code>msg errors</code>,
+<code>msg stats</code>, <code>msg log</code>, <code>msg heap</code>) are designed but not
+implemented yet.</div>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

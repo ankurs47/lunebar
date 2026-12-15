@@ -12,7 +12,7 @@ The source of truth for decisions; follow-ups live in GitHub issues. Each file o
 | [capabilities.md](capabilities.md) | Compositor capabilities: the set per backend, fallbacks, blur |
 | [widgets.md](widgets.md) | Widget primitives and common props |
 | [builtins.md](builtins.md) | The built-in widgets: options, classes, actions, dropdowns |
-| [dropdowns.md](dropdowns.md) | Declaring dropdowns, behaviour, sizing, keyboard, IPC, popovers |
+| [dropdowns.md](dropdowns.md) | Declaring dropdowns, behavior, sizing, keyboard, IPC, popovers |
 | [icons.md](icons.md) | The embedded icon set, `bar.icon`, Nerd Font glyphs, app icons |
 | [ipc.md](ipc.md) | The CLI, the socket protocol, `bar.ipc.on`, single instance, signals |
 | [diagnostics.md](diagnostics.md) | The log, `console`, the error widget, the watchdog, inspection commands |
@@ -36,7 +36,7 @@ menus, and setting volume and brightness directly (no OSD).
 | # | Requirement | Priority |
 | --- | --- | --- |
 | R1 | CSS theming: selectors, state classes, transitions, palette variables, hot reload | Must |
-| R2 | Dropdowns: anchored panels with sliders, toggles, live lists; close on outside click; text entries where the compositor allows (#70) | Must |
+| R2 | Dropdowns: anchored panels with sliders, toggles, live lists; close on outside click; text entries where the compositor allows | Must |
 | R3 | Graphs, images, progress bars, animation | Must |
 | R4 | Custom widgets from the same primitives as built-ins | Must |
 | R5 | Timers, file watches, sockets, HTTP and D-Bus from config code, no subprocess per tick | Must |
@@ -53,18 +53,17 @@ menus, and setting volume and brightness directly (no OSD).
 
 - Rust + GTK4 (gtk4-rs, gtk4-layer-shell); configs, custom widgets and custom services in
   JavaScript run by QuickJS-ng through `rquickjs`. Built-in services are Rust; built-in widgets are
-  JS on the public API. Standalone: not built on Quickshell. MIT licence.
+  JS on the public API. Standalone: not built on Quickshell. MIT license.
 - GTK4 is the only toolkit with both real CSS (R1) and native popovers (R2).
 - The engine sits behind one trait in `src/engine/` ([architecture.md](architecture.md#the-js-engine)).
 
-**Why QuickJS-ng.** The author writes JS daily; the engine is about 2 MB and an idle bar 23 MiB PSS;
-a fresh runtime costs about 1 ms, so config edits rebuild it in process; one binary with GTK as the
-only runtime dependency; Rust's `Send` rules enforce "only the main thread touches what JS sees".
-A signal update reaching a label takes 3.7 µs and a host call about 110 ns
-(`docs/research/js-engine-benchmarks.md`).
+**Why QuickJS-ng.** About 2 MB of engine, an idle bar at 23 MiB PSS, a fresh runtime in about 1 ms
+(config edits rebuild it in process); one binary with GTK as the only runtime dependency; Rust's
+`Send` rules enforce "only the main thread touches what JS sees". A signal update reaching a label
+takes 3.7 µs and a host call about 110 ns.
 
 **Costs accepted:** hand-written bindings (kept short by the bridge), the generator rule for code
-that waits ([api.md](api.md#generators)), re-entry queueing in the bridge, slow cold Rust builds.
+that waits ([api.md](api.md), Decisions), re-entry queueing in the bridge, slow cold Rust builds.
 
 | Rejected | Why |
 | --- | --- |
@@ -74,4 +73,4 @@ that waits ([api.md](api.md#generators)), re-entry queueing in the bridge, slow 
 | Boa | Slower than QuickJS-ng everywhere, 13 MB binary |
 | Iced, Qt | No CSS (Iced: no native popovers either) |
 | Tauri / WebKitGTK | 150 MB+ RAM; awkward layer-shell |
-| TOML or other declarative configs | Cap flexibility; need a second language for logic |
+| Declarative configs (TOML, YAML, …) | Can't hold custom widgets without a second language |

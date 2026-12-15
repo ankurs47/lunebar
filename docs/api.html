@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API — Lunebar</title>
+<meta name="description" content="The Lunebar JavaScript API: signals, polling, HTTP, WebSockets, processes, D-Bus and secrets.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link active" href="api.html">API</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#quick-start">A working widget</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#signals">Signals and state</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Signals and state"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#signals-making">Making and reading signals</a>
+          <a class="tree-link sub2" href="#signals-rules">Rules that keep the model simple</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#pending">Pending: no value yet</a>
+      <a class="tree-link sub" href="#effects">Effects and owners</a>
+      <a class="tree-link sub" href="#generators">Code that waits</a>
+      <a class="tree-link sub" href="#polls">Polls</a>
+      <a class="tree-link sub" href="#actions">Actions</a>
+      <a class="tree-link sub" href="#arming">Arming</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#time">Time and formatting</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Time and formatting"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#time-timers">Timers</a>
+          <a class="tree-link sub2" href="#time-format">Formatting and levels</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#http">HTTP</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of HTTP"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#http-making">Making requests</a>
+          <a class="tree-link sub2" href="#http-response">Response and errors</a>
+          <a class="tree-link sub2" href="#http-cache">Caching and backoff</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#ws">WebSockets</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of WebSockets"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#ws-connecting">Connecting</a>
+          <a class="tree-link sub2" href="#ws-members">Members</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#processes">Processes and files</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Processes and files"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#processes-commands">Running commands</a>
+          <a class="tree-link sub2" href="#processes-streams">Streams and files</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#pick">Reducing large results</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#dbus">D-Bus</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of D-Bus"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#dbus-proxies">Proxies and properties</a>
+          <a class="tree-link sub2" href="#dbus-calls">Calls and object trees</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#secrets">Secrets</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#services">Services</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Services"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#services-builtin">Built-in services</a>
+          <a class="tree-link sub2" href="#services-custom">Custom services</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#environment">Environment</a>
+      <a class="tree-link sub" href="#planned">Planned</a>
+    </div>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>API</h1>
+<p class="lead">The JavaScript API config code is written against:
+<code>import { w, svc } from 'lunebar'</code>. It is a thin layer over Rust host functions, and
+config code's only way to the system. The API is a draft and will change before 1.0; calls marked
+<em>planned</em> are designed but not exported yet.</p>
+
+
+<h2 id="quick-start">A working widget</h2>
+<p>The core loop: a <em>signal</em> holds a value, a <em>poll</em> refreshes it on a timer, and a
+widget redraws when it changes. That's the whole model.</p>
+<pre><code>import { w, poll, http } from 'lunebar';
+
+const now = poll('1m', () => http.json('https://worldtimeapi.org/api/ip'), { init: null });
+
+export default {
+    bars: {
+        main: {
+            left: [w.label(() => now.get()?.datetime ?? '…')],
+        },
+    },
+};</code></pre>
+
+<h2 id="signals">Signals and state</h2>
+<p>Signals are the reactivity primitive. Anything a widget shows that can change is a signal; a
+widget prop takes a value, a signal, or a function that reads signals and is re-run on change.</p>
+<h3 id="signals-making">Making and reading signals</h3>
+<table>
+<tr><th>To</th><th>Use</th></tr>
+<tr><td>Hold a writable value</td><td><code>bar.state(init)</code> — <code>.get()</code>, <code>.peek()</code> (read without subscribing), <code>.set(v)</code>, <code>.update(fn)</code>, <code>.map(fn)</code>, <code>await .ready()</code></td></tr>
+<tr><td>Compute from other signals</td><td><code>bar.derive(fn)</code> — cached, lazy, read-only</td></tr>
+<tr><td>Run work that waits, or refresh on a timer</td><td>an <a href="#polls">async derive or poll</a></td></tr>
+<tr><td>Split an object into per-field signals</td><td><code>bar.fields(s)</code> — each field a signal; writable fields stay writable</td></tr>
+<tr><td>Share one signal per key</td><td><code>bar.family(make, { linger })</code> — dropped when unread</td></tr>
+<tr><td>Keep the last <em>n</em> values</td><td><code>bar.history(value, n)</code> — for <code>w.graph</code></td></tr>
+<tr><td>Pick by a boolean</td><td><code>s.choose(a, b)</code></td></tr>
+<tr><td>Flip a boolean</td><td><code>s.toggle()</code></td></tr>
+</table>
+<h3 id="signals-rules">Rules that keep the model simple</h3>
+<ul>
+  <li><strong>Props and plain derives are synchronous</strong> — only effects, polls and async
+  derives may wait. A set schedules one update flush, just before GTK redraws.</li>
+  <li><strong>Sets come from outside the graph</strong> (handlers, sources, polls, feeds, timers).
+  Setting inside a derive or prop is an error, so data flows one way.</li>
+  <li><strong>Equality is <code>Object.is</code>:</strong> replace objects, don't mutate them.
+  <code>w.each</code> keys rows, so a replaced list builds only new rows.</li>
+  <li><strong>Errors:</strong> a throwing computation is logged with <code>file:line</code>; the
+  widget keeps its last value.</li>
+</ul>
+<p><strong>Shape once, bind fields.</strong> Put a provider's quirks in one <code>map</code>;
+widgets bind plain fields:</p>
+<pre><code>const weather = bar.poll('10m', () => bar.http.json(url));
+const now = bar.fields(weather.map(r => ({ temp: Math.round(Number(r.current.temp)), sky: r.current.weather[0].main })));
+w.row([now.sky, now.temp.map(t => `${t}°`)], { status: weather })</code></pre>
+<p>Name the poll for <code>status:</code> and a Refresh button — <code>bar.fields(poll)</code> loses
+<code>.error</code>, <code>.pending</code>, <code>.updated</code> and <code>.refresh</code>.</p>
+
+<h2 id="pending">Pending: no value yet</h2>
+<p>A signal is <strong>pending</strong> before its first value: a <code>bar.state()</code> or poll
+made without <code>init</code>, a service field before its first snapshot, a derive whose latest
+run read a pending signal. It is not an error; it is "don't know yet".</p>
+<table>
+<tr><th>Read</th><th>While pending</th></tr>
+<tr><td><code>s.get()</code> inside a computation (derive, prop, effect before its first <code>yield</code>)</td><td>Waits quietly; the computation re-runs when the value arrives</td></tr>
+<tr><td><code>s.get()</code> anywhere else (handlers, timers)</td><td><code>undefined</code></td></tr>
+<tr><td><code>s.peek()</code></td><td><code>undefined</code></td></tr>
+<tr><td><code>s.pending.get()</code></td><td><code>true</code></td></tr>
+</table>
+<p>While pending: a prop shows its empty value (<code>''</code> for text), a signal child hides,
+<code>w.show</code>/<code>w.match</code> show neither branch, <code>w.each</code> has no rows. Give
+<code>init</code> to show a value meanwhile, or show it explicitly:
+<code>w.show(report.pending, 'Loading…')</code>. A cell stops being pending at its first set and
+never returns to it. Don't wrap signal reads in <code>try { … } catch {}</code> — the wait works by
+a read throwing an internal value.</p>
+
+<h2 id="effects">Effects and owners</h2>
+<p>An <strong>owner</strong> is the lifetime everything belongs to: the config root, a bar on an
+output, a component, a <code>w.show</code> branch, a <code>w.each</code> row, a dropdown's content,
+a running effect. Disposing an owner drops subscriptions, runs cleanups, aborts pending calls and
+stops polls and timers.</p>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
+<tr><td><code>bar.effect(fn)</code></td><td>Runs now and when what it reads changes; may wait; returns a stop function</td></tr>
+<tr><td><code>bar.on_cleanup(fn)</code></td><td>Runs when the current owner is disposed or the effect re-runs</td></tr>
+<tr><td><code>bar.source(start, { init, linger })</code></td><td>A push-based signal: <code>start(set)</code> runs while subscribed, stopped <code>linger</code> s (default 0) after</td></tr>
+</table>
+<p>An effect that holds a connection while the bar runs:</p>
+<pre><code>const status = bar.state(null);
+bar.effect(() =&gt; {
+    const ws = bar.ws(STATUS_URL, { on_message: m =&gt; status.set(m.status) });
+    bar.on_cleanup(() =&gt; ws.close());   // runs when the owner goes, or the effect re-runs
+});</code></pre>
+<p><code>visible: false</code> keeps a widget built and its work running;
+<a href="widgets.html#notes"><code>w.show</code></a> disposes the hidden branch and stops it.</p>
+
+<h2 id="generators">Code that waits</h2>
+<p>Callbacks that wait are generators: <code>yield</code> where <code>async</code> would
+<code>await</code>. Lunebar resumes the generator with its owner set, so every call still belongs to
+the run and is canceled with it.</p>
+<pre><code>bar.effect(function* () {
+    const r = yield bar.http.json(forecast_url(city.get()));  // tracked: read before a yield
+    alerts.set(yield bar.http.json(r.alerts));                // still owned by this run
+});</code></pre>
+<p><code>async</code> works for one wait only: after the first <code>await</code>, JavaScript has no
+way back to the owner, so later calls aren't aborted with the run. Helpers that wait are generators
+called with <code>yield*</code>. Config code that makes something with no owner set (the root,
+outside any callback Lunebar runs) is warned at its line.</p>
+
+<h2 id="polls">Polls</h2>
+<p>The workhorse for data that changes over time:</p>
+<pre><code>bar.poll('10m', () => bar.http.json(url))                     // a function
+bar.poll('5s', ['cat', '/proc/loadavg'], { parse: 'lines' })  // a command</code></pre>
+<ul>
+  <li><strong>Lazy:</strong> runs only while read (and <code>linger</code>, default 0, after);
+  unread it keeps its last value and refetches at once if stale.</li>
+  <li><strong>No overlaps:</strong> the next tick waits for a run to end; a tracked change or
+  <code>refresh()</code> cancels the run going on. <code>.refresh()</code> is bound
+  (<code>on_click: p.refresh</code>); <code>.error</code> and <code>.updated</code> report
+  failures and the last success.</li>
+  <li><strong><code>align: true</code></strong> ticks on wall-clock multiples, so a minute poll
+  lands on the minute.</li>
+  <li><strong>Suspend:</strong> on wake, waiting polls reschedule from the clocks; relative
+  timers (<code>bar.after</code>, <code>bar.every</code>, <code>sleep</code>) resume where they
+  were.</li>
+  <li>An HTTP <code>X-Poll-Interval</code> header stretches the interval.</li>
+</ul>
+
+<h2 id="actions">Actions</h2>
+<p>Work the user starts — joining a network, a toggle that calls a daemon. One run at a time,
+bound to the owner it was made in:</p>
+<pre><code>const join = bar.action(function* () { yield net.join(); });
+w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join })</code></pre>
+<ul>
+  <li>Runs <code>fn</code> with its arguments (a handler's, <code>self</code> last); a run started
+  from a row's click outlives the click.</li>
+  <li><code>.running</code> is <code>true</code> during a run; <code>.error</code> holds the
+  failure, <code>null</code> while running.</li>
+  <li>The returned Promise resolves with the result, or <code>undefined</code> on failure or abort;
+  it never rejects. A call while running is ignored. <code>.cancel()</code> aborts the run going
+  on.</li>
+</ul>
+
+<h2 id="arming">Arming</h2>
+<p>Confirm destructive actions by a second press within <code>timeout</code> (3 s):</p>
+<pre><code>const confirm = bar.arming();
+w.column(['reboot', 'power_off'].map(key => w.column([
+    w.item({ title: key, subtitle: () => confirm.armed.get() === key ? 'Click again' : '',
+             on_click: () => confirm.press(key, () => svc.power[key]()) }),
+    confirm.line(key),
+], { class: { armed: () => confirm.armed.get() === key } })));</code></pre>
+<ul>
+  <li><code>press(key, fn)</code> arms <code>key</code>, or runs <code>fn</code> and disarms if
+  <code>key</code> is armed. One key is armed at a time; a lone button uses any key.</li>
+  <li><code>.armed</code> is the armed key or <code>null</code>; the timeout or
+  <code>.disarm()</code> sets it back. <code>.line(key)</code> is a progress line that drains over
+  the timeout.</li>
+</ul>
+
+<h2 id="time">Time and formatting</h2>
+<h3 id="time-timers">Timers</h3>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
+<tr><td><code>await bar.sleep(s)</code></td><td>Waits; aborted with its owner</td></tr>
+<tr><td><code>bar.after(s, fn)</code>, <code>bar.every(s, fn)</code></td><td>One-off and repeating timers that stop with their owner; return a cancel function</td></tr>
+</table>
+<h3 id="time-format">Formatting and levels</h3>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
+<tr><td><code>bar.format.percent/bytes/duration/celsius(v)</code></td><td>The text built-ins show; <code>null</code> is <code>''</code></td></tr>
+<tr><td><code>bar.format.rate(bytes_per_s)</code></td><td>A network rate: <code>'340 KB/s'</code></td></tr>
+<tr><td><code>bar.format.duration(s, { style: 'clock' })</code></td><td><code>'3:45'</code>, <code>'1:02:03'</code>; the default style is <code>'2 h 10 min'</code></td></tr>
+<tr><td><code>bar.format.ago(ms, now)</code></td><td><code>'just now'</code>, <code>'5 min ago'</code>, <code>'3 h ago'</code>, <code>'2 d ago'</code></td></tr>
+<tr><td><code>bar.format.time(when, strftime, { timezone })</code></td><td>GLib's strftime, localized (QuickJS has no <code>Intl</code>). <code>when</code> is ms since the epoch, or <code>'YYYY-MM-DD'</code>, that day's local midnight; <code>timezone</code> an IANA name</td></tr>
+<tr><td><code>bar.levels(value, { warning: 70, critical: 90 }, { below })</code></td><td>Exclusive threshold classes for <code>class:</code>; the most severe level reached wins. <code>below: true</code> for low-is-bad values</td></tr>
+<tr><td><code>bar.tone(value, { warning: 70, danger: 90 }, { below })</code></td><td>The most severe tone reached, for the <code>tone</code> prop; <code>null</code> between levels</td></tr>
+</table>
+
+<h2 id="http">HTTP</h2>
+<h3 id="http-making">Making requests</h3>
+<pre><code>await bar.http.json(url, opts)            // the body parsed as JSON
+await bar.http.text(url, opts)            // the body as text
+await bar.http.request(url, opts)         // the full response</code></pre>
+<ul>
+  <li><strong>Options:</strong> <code>{ method, query, headers, body, json, timeout, check,
+  pick }</code>. <code>query</code> values are encoded; arrays repeat the key, <code>null</code> is
+  left out. <code>json</code> is sent with <code>Content-Type: application/json</code>.</li>
+  <li><strong>Response:</strong> <code>{ status, reason, ok, headers, text, json, picked }</code>;
+  header names in lower case.</li>
+</ul>
+<h3 id="http-response">Response and errors</h3>
+<ul>
+  <li><strong>Errors:</strong> a non-2xx status rejects with <code>bar.HttpError</code>
+  (<code>e.status</code>, <code>e.response</code>, <code>e.reason</code> like <code>'404 Not
+  Found'</code>) unless <code>check: false</code>. Timeout 10 s; every call ends with its owner.</li>
+</ul>
+<h3 id="http-cache">Caching and backoff</h3>
+<ul>
+  <li>One libsoup session with a 4 MB cache
+  (<code>$XDG_CACHE_HOME/lunebar/http</code>), and a <code>429</code>/<code>503</code> with
+  <code>Retry-After</code> holds back requests to that host.</li>
+</ul>
+<p>A fetch that refreshes is one line: <code>bar.poll('10m', () => bar.http.json(url))</code>.
+Writing is the same shape:</p>
+<pre><code>const reply = yield bar.http.request(API, { method: 'POST', json: { name: 'desk' } });
+if (reply.ok) console.log('created', reply.json);</code></pre>
+
+<h2 id="ws">WebSockets</h2>
+<h3 id="ws-connecting">Connecting</h3>
+<p><code>bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })</code>
+reconnects with backoff, pings every 30 s, and closes with its owner.</p>
+<p>In practice:</p>
+<pre><code>bar.ws('wss://example.com/stream', {
+    on_open: s =&gt; s.send({ type: 'hello' }),
+    on_message: msg =&gt; events.set(msg),
+});</code></pre>
+<h3 id="ws-members">Members</h3>
+<table>
+<tr><th>Member</th><th>What it does</th></tr>
+<tr><td><code>send(msg)</code></td><td>Sends; objects as JSON</td></tr>
+<tr><td><code>await request(msg, { timeout })</code></td><td>Resolves with the first reply carrying the request id</td></tr>
+<tr><td><code>subscribe(msg, fn)</code></td><td><code>{ ready, close() }</code>; <code>fn</code> gets each message with the subscription id</td></tr>
+<tr><td><code>await wait(match, { timeout })</code></td><td>Resolves with the first message <code>match(msg)</code> accepts — for handshakes in <code>on_open</code></td></tr>
+<tr><td><code>connected</code> (signal), <code>close()</code></td><td>Connection state and shutdown</td></tr>
+</table>
+<p><code>request_id</code> is the field the ids go in (<code>'id'</code> by default); messages
+arrive parsed when they're JSON, else as text. Subscriptions go out once <code>on_open</code> has
+finished and again, with new ids, after each reconnect.</p>
+
+<h2 id="processes">Processes and files</h2>
+<h3 id="processes-commands">Running commands</h3>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
+<tr><td><code>await bar.exec(cmd, opts)</code></td><td>Runs to completion: <code>{ stdout, status, stderr }</code>. <code>cmd</code> is an array (no shell). Non-zero rejects with <code>bar.ExecError</code> unless <code>check: false</code>; timeout 10 s; killed with its owner</td></tr>
+<tr><td><code>await bar.exec.json(cmd, opts)</code></td><td>stdout parsed as JSON</td></tr>
+<tr><td><code>bar.spawn(cmd)</code></td><td>Detached; never waited on or stopped</td></tr>
+</table>
+<h3 id="processes-streams">Streams and files</h3>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
+<tr><td><code>bar.process(cmd, { on_message, on_exit, restart })</code></td><td>A long-running child, stdout by line; <code>{ running, write, close }</code>; <code>restart: true</code> restarts with backoff</td></tr>
+<tr><td><code>bar.follow(cmd, { init, parse, linger })</code></td><td>Signal of a long-running child's latest line, parsed; runs only while read</td></tr>
+<tr><td><code>bar.socket(path, { on_open, on_message, on_close })</code></td><td>Unix socket client, <code>'lines'</code> or <code>'json'</code>; reconnects</td></tr>
+<tr><td><code>bar.watch.file(path, { format, pick })</code></td><td>Signal of a file's contents, re-read on save; <code>null</code> while missing</td></tr>
+<tr><td><code>await bar.read(path, { format, pick })</code></td><td>A file's contents once — for <code>/proc</code> and <code>/sys</code>, which never signal a save</td></tr>
+</table>
+<ul>
+  <li><code>parse</code> is <code>'text'</code> (the default), <code>'json'</code>,
+  <code>'lines'</code> (non-empty ones), <code>'number'</code> or a function of the text.</li>
+  <li><code>bar.follow</code> is for state (the latest message wins), <code>bar.process</code> for
+  events. Streams are callbacks, not signals, so no message is dropped in a flush.</li>
+  <li>Backoff doubles from 0.5 s to 30 s and resets after 10 s up.</li>
+</ul>
+<p>In practice:</p>
+<pre><code>const load = bar.follow(['cat', '/proc/loadavg'], { parse: 'lines' });   // latest line, as a signal
+const names = yield bar.exec(['hyprctl', 'monitors'], { pick: '.[].name' });   // pick shrinks the output</code></pre>
+
+<h2 id="pick">Reducing large results</h2>
+<p><code>pick</code> is a jq program (<code>jaq</code>) run on the pool on the parsed payload, so
+only the small result reaches JS. Taken by <code>bar.http</code>, <code>bar.exec</code>,
+<code>bar.watch.file</code>, <code>bar.read</code> and <code>bus.objects</code>; it must produce
+exactly one output. Use it only when it shrinks the data:</p>
+<pre><code>const rows = yield bar.http.json(GITHUB, { pick: '[.[] | { id, title: .subject.title }]' });</code></pre>
+
+<h2 id="dbus">D-Bus</h2>
+<h3 id="dbus-proxies">Proxies and properties</h3>
+<pre><code>const upower = yield bar.dbus.system.proxy('org.freedesktop.UPower');   // or .session
+const on_battery = upower.prop('OnBattery');
+await upower.call('Suspend');                       // a method call</code></pre>
+<ul>
+  <li><code>proxy(name, { path, iface })</code> introspects the object on first use, so calls need
+  no signatures. <code>path</code> and <code>iface</code> default from <code>name</code>
+  (<code>org.freedesktop.UPower</code> → <code>/org/freedesktop/UPower</code>). A proxy never
+  starts the daemon; its properties are empty while the name has no owner.</li>
+  <li><code>p.prop(name)</code>: signal, kept current, <code>null</code> while unset; writable ones
+  take <code>await .set(v)</code>.</li>
+</ul>
+<h3 id="dbus-calls">Calls and object trees</h3>
+<ul>
+  <li><code>await p.call(method, ...args)</code>: its value; an array for several,
+  <code>undefined</code> for none. <code>p.on(signal, fn)</code>: subscribes under the current
+  owner.</li>
+  <li><code>bus.watch_name(name)</code>: signal of whether the name has an owner.
+  <code>bus.objects(name, path, { pick })</code>: signal of an ObjectManager tree.</li>
+  <li>Values arrive as JSON would carry them: object paths and signatures as strings, tuples as
+  arrays, dictionaries as objects, variants unboxed.</li>
+</ul>
+
+<h2 id="secrets">Secrets</h2>
+<p><code>await bar.secret(name)</code> reads the keyring (<code>{ application: 'lunebar', name }</code>),
+then the config folder's <code>secrets/&lt;name&gt;</code>, without its last line break; a file
+group or others can access is refused. It resolves <code>null</code> when neither has it. Secrets
+are never logged and never appear in an error. The keyring lookup waits up to 2 minutes, for an
+unlock prompt.</p>
+<p><code>lunebar secret set &lt;name&gt;</code> stores one from stdin, <code>clear</code> removes
+it, and a running bar then reloads to read it again; items stored with
+<code>secret-tool store application lunebar name &lt;name&gt;</code> work too.</p>
+
+<h2 id="services">Services</h2>
+<h3 id="services-builtin">Built-in services</h3>
+<p>Built-in services (<code>svc.audio</code>, <code>network</code>, <code>battery</code>,
+<code>power</code>, <code>compositor</code>, <code>brightness</code>, <code>location</code>,
+<code>tray</code>, <code>notifications</code>) expose each field as a signal, lists as live items
+keyed by <code>id</code>, and methods that return Promises when the outcome matters. See
+<a href="services.html">Services</a>.</p>
+<h3 id="services-custom">Custom services</h3>
+<p><code>bar.service(name, setup)</code> is planned but not implemented yet.</p>
+
+<h2 id="environment">Environment</h2>
+<table>
+<tr><th>API</th><th>What it does</th></tr>
+<tr><td><code>bar.caps</code></td><td>Frozen object of what the compositor can do; check this, never the compositor's name</td></tr>
+<tr><td><code>bar.hostname</code>, <code>bar.config_dir</code></td><td>The hostname; the config folder</td></tr>
+<tr><td><code>bar.try_import(path)</code></td><td>Imports from the config folder; <code>null</code> only when the file doesn't exist; loaded files are watched</td></tr>
+<tr><td><code>bar.merge(...configs)</code> (planned)</td><td>Deep-merges config objects; <code>null</code> removes a key</td></tr>
+<tr><td><code>bar.default_config</code> (planned)</td><td>The fallback config and a starting point</td></tr>
+<tr><td><code>bar.defaults</code> (planned)</td><td>Built-in default values to extend</td></tr>
+<tr><td><code>bar.apps.lookup(app_id)</code></td><td>Promise of <code>{ id, name, icon, actions, launch(), launch_action(id) }</code> or <code>null</code></td></tr>
+<tr><td><code>console.*</code></td><td>Logging, with <code>file:line</code> added (<a href="diagnostics.html">Diagnostics</a>)</td></tr>
+</table>
+
+<h2 id="planned">Planned</h2>
+<table>
+<tr><th>API</th><th>What it will do</th></tr>
+<tr><td><code>bar.persist(key, init)</code></td><td>A writable signal saved in <code>$XDG_STATE_HOME/lunebar/state.json</code>, surviving reloads</td></tr>
+<tr><td><code>bar.css(() =&gt; css)</code></td><td>CSS built by config code, for continuously varying values</td></tr>
+<tr><td><code>bar.all(...)</code>, <code>bar.race(...)</code>, <code>bar.all_settled(...)</code></td><td>Concurrent waits with cancellation</td></tr>
+<tr><td><code>bar.errors</code></td><td>The error widget's entries as a signal</td></tr>
+<tr><td><code>bar.service(name, setup)</code></td><td>Custom services</td></tr>
+<tr><td><code>w.bluetooth</code></td><td>Bluetooth built-in widget</td></tr>
+</table>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

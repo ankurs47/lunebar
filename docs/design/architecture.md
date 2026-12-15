@@ -70,7 +70,7 @@ Config files are watched (debounced 150 ms; editors save by rename). On a change
 Services outlive runtimes: their feeds linger and the new runtime acquires them again without
 reconnecting. JS state doesn't cross a reload; `bar.persist` values do ([api.md](api.md#saved-state)).
 
-| Case | Behaviour |
+| Case | Behavior |
 | --- | --- |
 | Config error at startup | Run the built-in default config and show the error |
 | Config edited into a broken state | Keep the running runtime and show the error |
@@ -98,11 +98,11 @@ read. The gtk-rs crates and `gtk4-layer-shell` move in lockstep: pin one gtk-rs 
 | Audio | libpulse on its GLib main loop (`libpulse-binding`, `libpulse-glib-binding`); serves PipeWire and PulseAudio |
 | Compositor IPC | Own clients over `gio` sockets, `serde_json` |
 | Generic protocols | `wayland-client` on GDK's connection (`gdk4-wayland`) |
-| HTTP, WebSocket | libsoup 3 (`soup3`) on the main context, with its cache (#94) |
-| Secrets | libsecret (`libsecret`), over the same GLib D-Bus (#94) |
+| HTTP, WebSocket | libsoup 3 (`soup3`) on the main context, with its cache |
+| Secrets | libsecret (`libsecret`), over the same GLib D-Bus |
 
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
-cancelled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
+canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
 tokio-tungstenite and a cache layer, plus channels back to the main context. oo7 for secrets was
 passed over for the same reason, and because it brings a second D-Bus stack (zbus).
 | `pick` | `jaq` on the pool |
@@ -262,7 +262,7 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
 
 - One instance per process, made on first access, kept across reloads.
 - **A field table** per service: fields (name, type, feed, writable), items' fields, methods, async
-  methods, events. The JS wrapper reads it; `svc.js`'s typedefs are tested against it (#95).
+  methods, events. The JS wrapper reads it; `svc.js`'s typedefs are tested against it.
 - **Feeds** with `acquire`/`release`, linger timers, "connected while any feed runs". A lease is a
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,
@@ -289,7 +289,7 @@ the pool only through host functions.
 ## Calls that end with their owner
 
 Each JS owner has a cancel token (a bridge handle for a `gio::Cancellable`), made on first use and
-cancelled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call is a host
+canceled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call is a host
 `request` or `open` under its owner, which passes the token and rejects with `AbortError` as soon
 as the owner goes; `abortable(start)` does the same for waits that aren't host calls.
 
@@ -311,16 +311,15 @@ On the Rust side a GLib id an object holds is a guard field, so dropping the obj
 | Performance | `tests/perf/budget.sh`: startup, idle PSS and CPU against fixed budgets |
 
 CI runs only headless Sway, with the Sway backend and the generic one; Hyprland and Niri backends
-are tested locally (neither runs well on a GPU-less runner, #7). Every seam (backends, proxies, clock, bar factory) has
+are tested locally (neither runs well on a GPU-less runner). Every seam (backends, proxies, clock, bar factory) has
 its fake in `src/testing/`, so logic behind a display is unit tested and only thin GTK code is
 left to the smoke tests.
 
-**Screenshot tests** draw fixed values only (sources stand in for services; no clock), with the
+**Screenshot tests** draw fixed values only (no clock, sources stand in for services), with the
 cairo renderer, no animations, DejaVu Sans from `settings.ini` and no settings portal, so a run
-draws the same pixels. The references are CI's captures, since fonts and pixman differ between
-distributions: a test fails past 100 pixels whose colour moved more than 10%, and the failed job
-keeps its captures and change masks in the `screenshots` artifact. To add or update a reference,
-push, look at the captures, and copy them over with `tools/ci/screenshots.sh`.
+draws the same pixels. The references are CI's captures: a test fails past 100 pixels whose color
+moved more than 10%, and the failed job keeps its captures and change masks in the `screenshots`
+artifact, for `tools/ci/screenshots.sh` to copy over.
 
 **Memory baseline:** 23 MiB PSS idle in headless Sway (cairo renderer); GTK is the floor.
 Re-measure live (#64).

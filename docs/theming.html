@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theming — Lunebar</title>
+<meta name="description" content="Lunebar theming: GTK CSS layers, themes, the variable contract, and the classes you can target.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link active" href="theming.html">Theming</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#files">Your files</a>
+      <a class="tree-link sub" href="#themes">Themes</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#contract">The theme contract</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of The theme contract"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#contract-seeds">Seeds and tones</a>
+          <a class="tree-link sub2" href="#contract-variables">The variables</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#primitives">How props paint</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of How props paint"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#primitives-states">States</a>
+          <a class="tree-link sub2" href="#primitives-shapes">Surfaces, shapes and styles</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#bar">The bar's variables</a>
+      <a class="tree-link sub" href="#dropdown">The dropdown's variables</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#classes">Classes and the node tree</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Classes and the node tree"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#classes-tree">The node tree</a>
+          <a class="tree-link sub2" href="#classes-spacing">Spacing</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#stable">The stable classes</a>
+      <a class="tree-link sub" href="#components">Components' variables</a>
+      <a class="tree-link sub" href="#hot-reload">Hot reload and matugen</a>
+      <a class="tree-link sub" href="#limits">What GTK CSS can't do</a>
+    </div>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Theming</h1>
+<p class="lead">The bar is styled with plain GTK CSS, reloaded in place when you save. Needs GTK
+4.20 or later.</p>
+
+
+<h2 id="files">Your files</h2>
+<p>Two files in the config folder, nothing to enable:</p>
+<ul>
+  <li><code>themes/&lt;name&gt;/theme.css</code> — the theme named by the config's
+  <code>theme</code> key</li>
+  <li><code>style.css</code> — your own rules, loaded above the theme</li>
+</ul>
+<p>The load order, lowest priority first; a higher layer wins whatever the specificity:</p>
+<table>
+<tr><th>Layer</th><th>What it is</th></tr>
+<tr><td>GTK's built-in theme, pinned</td><td>The bar looks the same on every system</td></tr>
+<tr><td><code>~/.config/gtk-4.0/gtk.css</code></td><td>Your desktop-wide GTK CSS</td></tr>
+<tr><td>Base stylesheet</td><td>Lunebar's own: recolors every GTK widget the themes don't reach (sliders, switches, level bars, …). <code>base_style: false</code> drops it</td></tr>
+<tr><td>Default palette</td><td>The built-in <code>default</code> theme, loaded under every theme</td></tr>
+<tr><td>The theme</td><td><code>themes/&lt;name&gt;/theme.css</code></td></tr>
+<tr><td><code>style.css</code></td><td>Yours; always beats the base and the theme</td></tr>
+</table>
+
+<h2 id="themes">Themes</h2>
+<p>A theme is a folder of CSS. The built-in <code>default</code> palette loads under every theme, so
+a theme sets only what it changes — <code>:root { --accent: #88c0d0; }</code> is a whole theme.
+An unknown name is logged and the current theme stays. <code>theme</code> may be a signal, so
+switching themes is one line: <code>theme: saved_theme</code> where <code>saved_theme</code> is a
+signal. (Saving the choice across restarts comes with planned <code>bar.persist</code>.)</p>
+
+<h2 id="contract">The theme contract</h2>
+<h3 id="contract-seeds">Seeds and tones</h3>
+<p>Three colors seed every other color; the base stylesheet derives the rest:</p>
+<ul>
+  <li><strong>Seeds</strong> (<code>:root</code>): <code>--surface</code>, <code>--text</code>,
+  <code>--accent</code>. Everything else derives from these, so a three-color theme is complete.</li>
+  <li><strong>Tones</strong> (<code>:root</code>): <code>--info</code>, <code>--success</code>,
+  <code>--warning</code>, <code>--danger</code> and their text colors <code>--on-accent</code>,
+  <code>--on-info</code>, <code>--on-success</code>, <code>--on-warning</code>,
+  <code>--on-danger</code>. No derivation gives a tone its meaning, so a theme sets them for exact
+  hues.</li>
+  <li><strong>Derived</strong> (base.css): the grays, surfaces, tints and states, computed from the
+  seeds.</li>
+</ul>
+<p>A minimal theme is three lines:</p>
+<pre><code>/* themes/custom/theme.css */
+:root { --accent: #88c0d0; }</code></pre>
+<p>You can override any derived value with the same name — for example
+<code>--text-dim: #a9b1d6;</code> — and overriding a seed on a bar or a dropdown re-derives every
+color inside it.</p>
+<h3 id="contract-variables">The variables</h3>
+<table>
+<tr><th>Variable</th><th>Role</th></tr>
+<tr><td><code>--surface</code>, <code>--text</code>, <code>--accent</code></td><td>Bar and cards; text; active workspace, fills, switches</td></tr>
+<tr><td><code>--surface-sunken</code>, <code>--surface-raised</code></td><td>Tracks and inset tiles; hover and chips</td></tr>
+<tr><td><code>--track</code></td><td>Slider, meter and progress tracks</td></tr>
+<tr><td><code>--text-dim</code>, <code>--text-muted</code>, <code>--text-faint</code></td><td>Secondary; off, muted, empty; faintest text</td></tr>
+<tr><td><code>--glow</code>, <code>--drop-shadow</code></td><td>Shadow colors a theme composes into its own values (<code>--panel-shadow: 0 0 8px var(--glow)</code>)</td></tr>
+<tr><td><code>--shadow-1</code>, <code>--shadow-2</code>, <code>--shadow-3</code></td><td>Elevations: raised surfaces, dropdowns, overlays</td></tr>
+<tr><td><code>--radius-sm</code>, <code>--radius</code>, <code>--radius-lg</code></td><td>Corners (4, 8, 12 px)</td></tr>
+<tr><td><code>--shape-radius</code></td><td>Four corners every surface takes instead of its own radius. <code>--shape-radius-top-bar</code> and <code>--shape-radius-bottom-bar</code> override it per bar edge, for shapes that hang from the bar</td></tr>
+<tr><td><code>--border-width</code></td><td>Outlines, the dropdown's and the overlay's borders (1 px)</td></tr>
+<tr><td><code>--space</code>, <code>--density</code></td><td>Spacing unit (4 px) and a multiplier; <code>--space-1</code> … <code>--space-4</code> are the steps</td></tr>
+<tr><td><code>--font-family</code>, <code>--font-size</code></td><td>The dropdowns' type; the bar's is <code>--bar-font-size</code></td></tr>
+<tr><td><code>--font-sm</code>, <code>--font-lg</code>, <code>--font-display</code>, <code>--font-caption</code></td><td>The type sizes beyond the default</td></tr>
+<tr><td><code>--weight-strong</code>, <code>--weight-display</code></td><td>Title and display weights (700, 800)</td></tr>
+<tr><td><code>--caption-case</code>, <code>--caption-tracking</code></td><td><code>text-transform</code> and <code>letter-spacing</code> of captions</td></tr>
+<tr><td><code>--icon-sm</code>, <code>--icon-md</code>, <code>--icon-lg</code></td><td>Icon size per <code>size</code> (14, 18, 24 px)</td></tr>
+<tr><td><code>--track-height</code>, <code>--track-radius</code>, <code>--thumb-size</code></td><td>Slider, meter and progress geometry</td></tr>
+<tr><td><code>--duration</code>, <code>--easing</code></td><td>Transitions and the dropdown's animation (150ms, ease-out)</td></tr>
+</table>
+
+<h2 id="primitives">How props paint</h2>
+<p>The common props (<a href="widgets.html#common-props">Widgets</a>) are classes, painted by one
+rule each in base.css; a theme changes them with variables, never a selector. <code>tone</code> sets
+<code>--tone</code> and <code>--on-tone</code>, inherited so the nearest <code>.tone-*</code> wins;
+toned text and icons take the hue themselves, a toned container only passes it down.
+<code>variant</code> reads <code>--tone</code> (the accent's with none set) to paint plain, tinted,
+filled or outline. <code>emphasis</code> reads the grays. Data primitives (graphs, progress,
+sliders, switches) fill with <code>var(--tone, var(--accent))</code>.</p>
+<h3 id="primitives-states">States</h3>
+<table>
+<tr><th>State</th><th>Variables</th></tr>
+<tr><td><code>:hover</code></td><td><code>--hover-bg</code>, <code>--hover-shadow</code></td></tr>
+<tr><td><code>:active</code> (pressed)</td><td><code>--pressed-bg</code></td></tr>
+<tr><td><code>:focus-visible</code></td><td><code>--focus-ring</code></td></tr>
+<tr><td><code>.selected</code></td><td><code>--selected-bg</code>, <code>--selected-fg</code>, <code>--selected-border</code>, <code>--selected-shadow</code> — the one current-item state: the active workspace, the open module, the connected network, the calendar's today</td></tr>
+<tr><td><code>.disabled</code>, <code>:disabled</code></td><td><code>--disabled-opacity</code> (0.45)</td></tr>
+<tr><td><code>.pending</code>, <code>.stale</code>, <code>.failed</code></td><td><code>--pending-opacity</code>, <code>--pending-animation</code>, <code>--stale-opacity</code>, <code>--failed-opacity</code></td></tr>
+</table>
+<h3 id="primitives-shapes">Surfaces, shapes and styles</h3>
+<p>Surfaces (<code>surface: 'panel'</code> and so on) each have
+<code>--&lt;level&gt;-bg</code>, <code>--&lt;level&gt;-border</code>,
+<code>--&lt;level&gt;-radius</code> and <code>--&lt;level&gt;-shadow</code> for <code>panel</code>,
+<code>raised</code>, <code>sunken</code> and <code>overlay</code>. These variables are the whole
+shape-and-style system:</p>
+<table>
+<tr><th>Look</th><th>Variables</th></tr>
+<tr><td>Filled</td><td><code>--panel-bg</code></td></tr>
+<tr><td>Outline</td><td><code>--panel-bg: transparent; --panel-border: var(--border-width) solid var(--accent)</code></td></tr>
+<tr><td>Glow</td><td><code>--panel-shadow: 0 0 8px var(--glow)</code></td></tr>
+<tr><td>Elevated</td><td><code>--panel-shadow: 0 2px 8px var(--drop-shadow)</code></td></tr>
+<tr><td>Brutalist</td><td><code>--panel-shadow: 2px 2px 0 var(--accent)</code></td></tr>
+</table>
+<p>And a shape is one <code>border-radius</code> value (corners: top-left, top-right, bottom-right,
+bottom-left): sharp <code>0</code>, rounded <code>12px</code>, pill <code>999px</code>, leaf
+<code>12px 0 12px 0</code>, mirrored <code>0 12px 0 12px</code>, drop
+<code>0 12px 12px 12px</code>. Set one with <code>--shape-radius</code>.</p>
+
+<h2 id="bar">The bar's variables</h2>
+<p>The bar is four nested layers — <code>window.bar</code> → <code>box.left</code> /
+<code>box.center</code> / <code>box.right</code> → <code>box.group</code> → <code>.module</code> —
+each with its own surface variables, so a theme picks the bar's form without a selector. Everything
+is transparent by default except the bar itself:</p>
+<table>
+<tr><th>Layer</th><th>Variables</th></tr>
+<tr><td>Bar</td><td><code>--bar-bg</code>, <code>--bar-opacity</code> (0.9; 0.7 with <code>.blur</code>), <code>--bar-fg</code>, <code>--bar-border</code>, <code>--bar-edge-border</code> (only the edge facing windows), <code>--bar-radius</code>, <code>--bar-shadow</code>, <code>--bar-padding-x</code> (6 px), <code>--bar-padding-y</code>, <code>--bar-height</code> (a minimum; the <code>height</code> option wins), <code>--bar-gap</code>, <code>--bar-font-size</code>, <code>--bar-font-weight</code>, <code>--shadow-room</code></td></tr>
+<tr><td>Section</td><td><code>--section-bg</code>, <code>--section-border</code>, <code>--section-radius</code>, <code>--section-shadow</code>, <code>--section-padding</code>, <code>--section-gap</code></td></tr>
+<tr><td>Group</td><td><code>--group-bg</code>, <code>--group-border</code>, <code>--group-radius</code>, <code>--group-shadow</code>, <code>--group-padding</code>, <code>--group-gap</code></td></tr>
+<tr><td>Module</td><td><code>--module-bg</code>, <code>--module-hover-bg</code>, <code>--module-open-bg</code>, <code>--module-selected-bg</code>, <code>--module-fg</code>, <code>--module-border</code>, <code>--module-shadow</code>, <code>--module-radius</code>, <code>--module-padding-x</code> (8 px), <code>--module-gap</code></td></tr>
+</table>
+<p>On the bar, <code>--bar-hover-bg</code>, <code>--bar-pressed-bg</code> and
+<code>--bar-density</code> override the hover and pressed backgrounds and the density (falling back
+to the global ones), so the bar can be dense and quiet while dropdowns stay roomy — no selector
+needed. The bar's window has the class <code>position-top</code> or <code>position-bottom</code>,
+which puts <code>--bar-edge-border</code> and <code>--shape-radius-*-bar</code> on the right side.
+A theme sets <code>--bar-bg</code>, not a <code>window.bar</code> background. The classic forms:</p>
+<ul>
+  <li><strong>Full-width bar:</strong> <code>--bar-bg</code> set, the rest transparent (the
+  default).</li>
+  <li><strong>Floating bar:</strong> plus <code>--bar-radius</code>, <code>--bar-shadow</code> (with
+  <code>--shadow-room</code> for it to show), <code>--bar-border</code>, and the bar's
+  <code>margin</code>.</li>
+  <li><strong>Islands:</strong> <code>--bar-bg: transparent</code> and
+  <code>--section-bg</code>/<code>--section-radius</code> set.</li>
+  <li><strong>Leaves:</strong> <code>--bar-bg: transparent</code> and <code>--group-bg</code> set.</li>
+</ul>
+<p>For example, a floating bar is a handful of variables in <code>style.css</code>, plus the bar's
+<code>margin</code> in the config:</p>
+<pre><code>/* style.css */
+:root {
+    --bar-bg: var(--surface);
+    --bar-radius: 12px;
+    --bar-shadow: 0 2px 8px var(--drop-shadow);
+    --shadow-room: 8px;          /* room for the shadow to show */
+}</code></pre>
+
+<h2 id="dropdown">The dropdown's variables</h2>
+<p>Dropdowns are <code>popover.dropdown &gt; contents</code>: <code>--dropdown-bg</code>,
+<code>--dropdown-opacity</code> (0.95), <code>--dropdown-border</code>,
+<code>--dropdown-radius</code> (<code>--shape-radius</code>, else <code>--radius-lg</code>),
+<code>--dropdown-shadow</code> (<code>--shadow-2</code>), <code>--dropdown-padding</code> (12 px),
+<code>--dropdown-gap</code>, <code>--dropdown-min-width</code>, <code>--dropdown-animation</code>
+(<code>dropdown_in</code>; <code>pulse</code> and <code>spin</code> also ship) and
+<code>--dropdown-duration</code>. Dropdowns take <code>--font-family</code> and
+<code>--font-size</code>, not the bar's type.</p>
+
+<h2 id="classes">Classes and the node tree</h2>
+<h3 id="classes-tree">The node tree</h3>
+<pre><code>window.bar.&lt;bar name&gt;.position-&lt;top|bottom&gt;[.blur][.&lt;class&gt;…]
+└── box                                      (GtkCenterBox)
+    ├── box.left / box.center / box.right
+    │   ├── &lt;node&gt;.module.&lt;type&gt;[.&lt;name&gt;][.clickable][.open][.&lt;state&gt;…]
+    │   └── box.group &gt; &lt;node&gt;.module…
+popover.dropdown.&lt;widget name&gt;[.&lt;class&gt;…]
+└── contents &gt; scrolledwindow.dropdown_scroll &gt; viewport &gt; &lt;node&gt;.dropdown_root
+tooltip                                        (its own surface)
+</code></pre>
+<table>
+<tr><th>Class</th><th>On</th><th>When</th></tr>
+<tr><td><code>bar</code>, bar name, <code>class</code></td><td>Bar window</td><td>Always</td></tr>
+<tr><td><code>position-top</code>, <code>position-bottom</code></td><td>Bar window</td><td>The edge it sits on</td></tr>
+<tr><td><code>blur</code></td><td>Bar window</td><td>Blur is on</td></tr>
+<tr><td><code>dropdown_root</code></td><td>A dropdown's content</td><td>Always</td></tr>
+<tr><td><code>module</code></td><td>Each section or group child</td><td>Always</td></tr>
+<tr><td><code>group</code></td><td><code>w.group</code></td><td>Always</td></tr>
+<tr><td><code>row</code>, <code>column</code>, <code>own_spacing</code></td><td><code>w.row</code>, <code>w.column</code>, <code>w.group</code> with a <code>spacing</code></td><td>Always</td></tr>
+<tr><td>type and <code>name</code></td><td>Built-ins; <code>name</code> on any widget</td><td>Always</td></tr>
+<tr><td><code>clickable</code></td><td>Widgets with click, scroll or dropdown</td><td>Always</td></tr>
+<tr><td><code>open</code></td><td>Anchor, tray item, taskbar icon</td><td>While its dropdown is open</td></tr>
+<tr><td><code>error</code></td><td>A widget whose callback threw</td><td>Until it next succeeds</td></tr>
+<tr><td><code>pending</code>, <code>failed</code>, <code>stale</code></td><td>A widget with <code>status:</code></td><td>As its source stands</td></tr>
+<tr><td><code>dropdown</code>, name, <code>class</code></td><td>Popover</td><td>Always</td></tr>
+</table>
+<h3 id="classes-spacing">Spacing</h3>
+<p><strong>Spacing</strong> between a box's children is the theme's: base.css gives <code>.row</code>
+and <code>.column</code> a <code>border-spacing</code> (6 px) that a component's rule overrides, and
+so does a theme or <code>style.css</code>. The <code>spacing</code> prop replaces it for one box or
+grid (the class <code>.own_spacing</code>). The bar uses the system font with
+<code>tabular-nums</code>.</p>
+
+<h2 id="stable">The stable classes</h2>
+<p>The classes you may target in overrides, documented and kept across releases
+(<a href="https://github.com/ankurs47/lunebar/issues/269">#269</a>). Anything else in the node tree
+may change. A part class is scoped by its component: <code>.item .title</code> and
+<code>.header .title</code> are separate hooks.</p>
+<table>
+<tr><th>Kind</th><th>Classes</th></tr>
+<tr><td>Components</td><td><code>.header</code>, <code>.status_line</code>, <code>.section</code>, <code>.empty</code>, <code>.separator</code>, <code>.item</code>, <code>.level</code>, <code>.gauge</code>, <code>.table</code>, <code>.message</code>, <code>.stat</code>, <code>graph</code>, <code>.progress</code>, <code>.ranked</code>, <code>.button</code>, <code>.choices</code>, <code>.switch</code>, <code>.entry</code>, <code>.chip</code>; on the bar <code>.module</code>, <code>.strip</code>, <code>.toggle</code>, <code>.group</code>, and <code>left</code>/<code>center</code>/<code>right</code> sections</td></tr>
+<tr><td>Parts</td><td><code>.icon</code>, <code>.title</code>, <code>.subtitle</code>, <code>.caption</code>, <code>.body</code>, <code>.detail</code>, <code>.note</code>, <code>.display</code>, <code>.figure</code>, <code>.value</code>, <code>.key</code>, <code>.trailing</code>, <code>.lead</code>, <code>.actions</code>, <code>.choice</code>, <code>.track</code>, <code>.fill</code></td></tr>
+<tr><td>Roles</td><td><code>.role-&lt;role&gt;</code> alongside the part class</td></tr>
+<tr><td>Options</td><td><code>.tone-&lt;tone&gt;</code>, <code>.emphasis-&lt;level&gt;</code>, <code>.variant-&lt;variant&gt;</code>, <code>.size-&lt;size&gt;</code>, <code>.surface-&lt;level&gt;</code></td></tr>
+<tr><td>States</td><td><code>.selected</code>, <code>.disabled</code>, <code>.busy</code>, <code>.armed</code>, <code>.open</code>, <code>.expanded</code>, <code>.pending</code>, <code>.stale</code>, <code>.failed</code>, <code>.urgent</code>; GTK's <code>:hover</code>, <code>:active</code>, <code>:focus-visible</code>, <code>:checked</code></td></tr>
+<tr><td>Instances</td><td>the widget's name (`.battery`), <code>name:</code>, <code>class:</code> and <code>id:</code>; <code>popover.dropdown.&lt;name&gt;</code>; <code>window.bar.&lt;bar name&gt;</code>, <code>.top</code>/<code>.bottom</code>, <code>.blur</code></td></tr>
+</table>
+<p>Custom widgets have their own state vocabulary (<code>.focused</code>, <code>.empty</code>,
+<code>.muted</code>, <code>.off</code>, <code>.warning</code>, <code>.critical</code>,
+<code>.charging</code>, <code>.connected</code>, <code>.playing</code>, …), colored from the
+palette.</p>
+
+<h2 id="components">Components' variables</h2>
+<p>Each component defaults from the global ones; a theme sets the global ones and overrides a
+component only if it wants to. Every component takes <code>tone</code>, <code>emphasis</code>,
+<code>size</code> and <code>surface</code> through to its primitives.</p>
+<table>
+<tr><th>Component</th><th>Variables</th></tr>
+<tr><td><code>.header</code></td><td><code>--header-icon-size</code>, <code>--header-icon-bg</code>, <code>--header-icon-radius</code>, <code>--header-icon-padding</code>, <code>--header-gap</code></td></tr>
+<tr><td><code>.status_line</code></td><td><code>--status-padding</code>, <code>--status-bg</code>, <code>--status-radius</code>, <code>--status-font-size</code></td></tr>
+<tr><td><code>.section</code></td><td><code>--panel-bg</code>, <code>--panel-border</code>, <code>--panel-radius</code>, <code>--panel-shadow</code>, <code>--panel-padding</code>, <code>--panel-gap</code></td></tr>
+<tr><td><code>.empty</code></td><td><code>--empty-icon-size</code>, <code>--empty-padding</code>, <code>--empty-gap</code></td></tr>
+<tr><td><code>.separator</code></td><td><code>--separator-color</code>, <code>--separator-margin</code></td></tr>
+<tr><td><code>.item</code></td><td><code>--row-padding</code>, <code>--row-radius</code>, <code>--row-gap</code>, <code>--row-hover-bg</code>, <code>--row-selected-bg</code>, <code>--row-icon-size</code>, <code>--row-body-margin</code></td></tr>
+<tr><td><code>.level</code></td><td><code>--level-gap</code>, <code>--level-names-gap</code>, <code>--level-mute-size</code>; the mute button reads the control variables, the slider the track variables</td></tr>
+<tr><td><code>.gauge</code></td><td><code>--gauge-gap</code>, <code>--gauge-label-width</code>; the track variables</td></tr>
+<tr><td><code>.table</code>, <code>.facts</code></td><td><code>--table-row-gap</code>, <code>--table-col-gap</code></td></tr>
+<tr><td><code>.message</code></td><td><code>--message-padding</code>, <code>--message-gap</code>, <code>--message-accent</code>, <code>--message-icon-size</code>, <code>--message-actions-gap</code>; the panel variables</td></tr>
+<tr><td><code>.stat</code></td><td><code>--stat-gap</code>; the figure's role and size; the panel variables on <code>.compact</code></td></tr>
+<tr><td><code>.ranked</code></td><td><code>--ranked-gap</code>, <code>--ranked-figure-width</code>; the track variables</td></tr>
+<tr><td><code>.choices</code></td><td><code>--choice-padding</code>, <code>--choice-radius</code>, <code>--choice-gap</code>; the selected state</td></tr>
+<tr><td><code>.switch</code></td><td><code>--switch-width</code>, <code>--switch-height</code>, <code>--switch-radius</code>; <code>--switch-track</code>, <code>--switch-track-hover</code>, <code>--switch-track-on</code>, <code>--switch-track-on-hover</code>; <code>--switch-thumb</code>, <code>--switch-thumb-on</code>, <code>--switch-thumb-size</code>, <code>--switch-thumb-margin</code>, <code>--switch-thumb-radius</code></td></tr>
+<tr><td><code>.entry</code></td><td><code>--entry-bg</code>, <code>--entry-border</code>, <code>--entry-radius</code>, <code>--entry-padding</code>, <code>--entry-height</code>, <code>--entry-fg</code>, <code>--entry-focus-border</code></td></tr>
+<tr><td><code>.chip</code></td><td><code>--chip-padding</code>, <code>--chip-radius</code>, <code>--chip-gap</code>, <code>--chip-bg</code>, <code>--chip-fg</code>; the tint and fill variables</td></tr>
+<tr><td><code>.strip</code></td><td><code>--strip-gap</code>, <code>--strip-padding</code>, <code>--strip-radius</code>, <code>--strip-hover-bg</code>, <code>--strip-focused-bg</code>, <code>--strip-selected-bg</code>, <code>--workspace-width</code> (a workspace button's minimum width, so switching doesn't move the bar)</td></tr>
+<tr><td><code>.module</code></td><td><code>--module-bg</code>, <code>--module-hover-bg</code>, <code>--module-open-bg</code>, <code>--module-selected-bg</code>, <code>--module-fg</code>, <code>--module-border</code>, <code>--module-shadow</code>, <code>--module-radius</code>, <code>--module-padding-x</code>, <code>--module-gap</code></td></tr>
+<tr><td><code>graph</code>, <code>.progress</code></td><td><code>--graph-height</code>, <code>--graph-stroke</code>; the track variables</td></tr>
+<tr><td>Controls</td><td><code>--control-bg</code>, <code>--control-hover-bg</code>, <code>--control-radius</code>, <code>--control-padding</code>; the armed state: <code>--armed-bg</code>, <code>--armed-fg</code></td></tr>
+</table>
+
+<h2 id="hot-reload">Hot reload and matugen</h2>
+<p>A changed CSS file parses into a new provider that replaces the old one only if it parsed (at
+startup it applies with errors logged). Lunebar reads <code>@import</code> lines itself to watch
+imported files, so matugen or pywal rewriting <code>colors.css</code> restyles at once.
+<code>lunebar init</code> writes a matugen template (<code>matugen/colors.css</code>) producing
+<code>colors.css</code> for <code>style.css</code> to import; it sets the public names from Material
+roles and leaves <code>--success</code> and <code>--warning</code> to the theme.</p>
+<p>Ways to change the look at runtime:</p>
+<table>
+<tr><th>What</th><th>How</th></tr>
+<tr><td>Light or dark</td><td>Followed automatically (<code>gtk-interface-color-scheme</code>)</td></tr>
+<tr><td>Generated palette</td><td>matugen or pywal rewrites <code>colors.css</code></td></tr>
+<tr><td>Whole theme</td><td><code>theme</code> from a signal</td></tr>
+<tr><td>Preset (shape, style)</td><td><code>bar.css</code> sets its variables (planned)</td></tr>
+<tr><td>Continuous value</td><td><code>bar.css</code> sets a custom property (planned)</td></tr>
+</table>
+<p>Under reduced motion (<code>gtk-enable-animations</code> off), GTK turns CSS animations off
+itself.</p>
+
+<h2 id="limits">What GTK CSS can't do</h2>
+<table>
+<tr><th>Not in GTK CSS</th><th>Instead</th></tr>
+<tr><td><code>display: flex</code>, <code>grid</code>, <code>order</code>, <code>position</code></td><td>Config layout: sections, <code>w.row</code>, <code>w.column</code>, <code>w.grid</code></td></tr>
+<tr><td><code>gap</code></td><td><code>border-spacing</code> (the default for rows and columns), or the <code>spacing</code> prop</td></tr>
+<tr><td><code>width</code>, <code>height</code>, <code>max-width</code></td><td>the <code>min_width</code>, <code>min_height</code> props; dropdown <code>max_height</code></td></tr>
+<tr><td><code>:has()</code>, <code>:is()</code>, <code>:where()</code>, <code>:not(a, b)</code></td><td>State classes; <code>:not()</code> takes one selector</td></tr>
+<tr><td>Attribute selectors</td><td>Classes</td></tr>
+<tr><td><code>overflow</code></td><td><code>w.image</code> clips itself</td></tr>
+<tr><td>Icon <code>width</code>/<code>height</code></td><td><code>-gtk-icon-size</code></td></tr>
+</table>
+<p>Not possible yet: blur behind dropdowns (GTK doesn't expose the protocol for popups; Hyprland's
+<code>blurpopups</code> layer rule works), shadows past the bar's surface.</p>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>
