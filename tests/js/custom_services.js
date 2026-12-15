@@ -1,6 +1,7 @@
 // bar.service (services.md, "Custom services"): feeds that run only while read, pending until
 // `ready()`, `use()` for methods, and the log source.
 
+import { describe_services } from 'lunebar:/lunebar/custom_service.js';
 import { log_source } from 'lunebar:/lunebar/owner.js';
 import { derive, effect, on_cleanup, service } from 'lunebar';
 import { assert_eq, run, settle, test, thrown, wait } from './harness.js';
@@ -88,6 +89,22 @@ test('a bad name or setup is refused at the call', () => {
         true,
     );
     assert_eq(msg(() => service('clash', () => ({ available: 1 }))).includes('available'), true);
+});
+
+test('the listing shows each feed running, lingering and stopped', async () => {
+    const { made, counts } = counted('listed_service', { linger: '60ms' });
+    const feeds = () =>
+        describe_services()
+            .find((s) => s.name === 'listed_service')
+            ?.feeds.map((f) => [f.name, f.state, f.readers]);
+    assert_eq(feeds(), [['socket', 'stopped', 0]]);
+    const stop = effect(() => made.count.get());
+    assert_eq(feeds(), [['socket', 'running', 1]]);
+    stop();
+    await settle();
+    assert_eq(feeds(), [['socket', 'lingering', 0]]);
+    await wait(120);
+    assert_eq([feeds(), counts.stops], [[['socket', 'stopped', 0]], 1]);
 });
 
 await run();

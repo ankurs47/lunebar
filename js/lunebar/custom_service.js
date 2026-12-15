@@ -14,8 +14,12 @@ const LINGER_S = 10;
 /** Names a service can't take: the log's other sources (diagnostics.md). */
 const RESERVED = new Set(['core', 'config']);
 
-/** The services made so far, so a name is used once. */
-const made = new Set();
+/**
+ * The services made so far, by name, with their feeds, for `lunebar msg services`.
+ *
+ * @type {Map<string, Feed[]>}
+ */
+const made = new Map();
 
 /**
  * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
@@ -63,10 +67,17 @@ class Feed {
     constructor(service, name, start, linger) {
         this.service = service;
         this.name = name;
+        made.get(service)?.push(this);
         this.source = new Source({
             linger,
             start: () => start({ ready: this.ready }),
         });
+    }
+
+    /** `running`, `lingering` with no reader left, or `stopped`. */
+    get status() {
+        if (!this.source.running) return 'stopped';
+        return this.source.readers.count === 0 ? 'lingering' : 'running';
     }
 
     /** The feed's first values are in: what it hasn't set takes its initial value. */
@@ -125,7 +136,7 @@ function feed(service, name, start, opts = {}) {
 export function service(name, setup) {
     argument('bar.service', callback, setup, 'setup');
     check_name(name);
-    made.add(name);
+    made.set(name, []);
     const available = new State(true);
     const owner = new Owner(root, name);
     const tools = {
@@ -153,4 +164,22 @@ function check_name(name) {
     if (RESERVED.has(name) || made.has(name)) {
         throw argument_error('bar.service', `a service called '${name}' exists`);
     }
+}
+
+/**
+ * Each custom service with its feeds' states, as the host's `services` command lists the
+ * built-ins'.
+ *
+ * @returns {{ name: string, subscribers: null, feeds: { name: string, state: string, readers: number }[] }[]}
+ */
+export function describe_services() {
+    return [...made].map(([name, feeds]) => ({
+        name,
+        subscribers: null,
+        feeds: feeds.map((f) => ({
+            name: f.name,
+            state: f.status,
+            readers: f.source.readers.count,
+        })),
+    }));
 }

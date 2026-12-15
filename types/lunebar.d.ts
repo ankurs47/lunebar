@@ -808,6 +808,8 @@ declare class Feed {
     constructor(service: string, name: string, start: (feed: {
         ready: () => void;
     }) => unknown, linger: number | string);
+    /** `running`, `lingering` with no reader left, or `stopped`. */
+    get status(): "lingering" | "running" | "stopped";
     /** The feed's first values are in: what it hasn't set takes its initial value. */
     ready: () => void;
     /**
