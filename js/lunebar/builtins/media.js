@@ -107,8 +107,14 @@ export function media_card({ source } = {}) {
 /** @param {Record<string, any>} p */
 function cover(p) {
     const file = () => cover_of(p.art_url.get());
-    return w.stack([
-        w.image(file, { fit: 'cover', class: 'cover', min_width: 72, min_height: 72 }),
+    return w.row([
+        w.image(file, {
+            fit: 'cover',
+            class: 'cover',
+            min_width: 72,
+            min_height: 72,
+            visible: () => file() !== null,
+        }),
         w.icon(icon.music, { class: 'cover', size: 'lg', visible: () => file() === null }),
     ]);
 }
