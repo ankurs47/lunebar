@@ -98,3 +98,139 @@ function on_scroll() {
 window.addEventListener('scroll', on_scroll, { passive: true });
 window.addEventListener('resize', on_scroll, { passive: true });
 on_scroll();
+
+/* Search: `/` or Ctrl/Cmd+K focuses the box; the results panel is a dropdown below it. */
+
+const INDEX = window.LUNEBAR_SEARCH || [];
+const input = /** @type {HTMLInputElement | null} */ (document.getElementById('search'));
+const panel = /** @type {HTMLElement | null} */ (document.getElementById('search-results'));
+
+/** @param {string} s */
+const norm = (s) => s.toLowerCase();
+
+/** @param {string} text */
+const esc = (text) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** The snippet around the first match, with the words marked. */
+function snippet(entry, words) {
+    const body = norm(entry.s);
+    const title = norm(entry.t);
+    let at = -1;
+    let hit = '';
+    for (const w of words) {
+        const i = body.indexOf(w);
+        if (i >= 0) { at = i; hit = w; break; }
+    }
+    if (at < 0) for (const w of words) {
+        const i = title.indexOf(w);
+        if (i >= 0) { at = 0; hit = w; break; }
+    }
+    const text = at >= 0 ? entry.s : '';
+    const start = Math.max(0, at - 60);
+    const cut = text.slice(start, start + 140);
+    const shown = (start > 0 ? '…' : '') + cut + (start + 140 < text.length ? '…' : '');
+    const re = new RegExp('(' + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+    return shown.replace(re, '<mark>$1</mark>');
+}
+
+function run_search() {
+    const q = input.value.trim();
+    if (!q || !panel) {
+        panel.hidden = true;
+        return;
+    }
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    const full = norm(q);
+    const scored = [];
+    for (const e of INDEX) {
+        const t = norm(e.t);
+        const b = norm(e.s);
+        const p = norm(e.p);
+        let score = 0;
+        if (t.includes(full)) score += 60 + (t.startsWith(full) ? 40 : 0);
+        else if (b.includes(full)) score += 30;
+        let ok = true;
+        for (const w of words) {
+            const tw = t.includes(w) ? 14 : 0;
+            const bw = b.includes(w) ? 5 : 0;
+            const pw = p.includes(w) ? 1 : 0;
+            if (!tw && !bw && !pw) { ok = false; break; }
+            score += tw + bw + pw;
+        }
+        if (ok) scored.push({ e, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    panel.innerHTML = '';
+    for (const { e } of scored.slice(0, 10)) {
+        const a = document.createElement('a');
+        a.className = 'search-result';
+        a.href = `${e.u}${e.a ? '#' + e.a : ''}`;
+        const head = document.createElement('div');
+        head.className = 'search-result-head';
+        head.textContent = e.a ? `${e.p} · ${e.t}` : e.p;
+        const body = document.createElement('div');
+        body.className = 'search-result-snippet';
+        body.innerHTML = e.a ? snippet(e, words) : snippet(e, words);
+        a.append(head, body);
+        panel.append(a);
+    }
+    if (!scored.length) {
+        const empty = document.createElement('div');
+        empty.className = 'search-empty';
+        empty.textContent = `No results for “${q}”`;
+        panel.append(empty);
+    }
+    panel.hidden = false;
+    panel.querySelectorAll('.search-result').forEach((el) => el.classList.remove('selected'));
+    const first = panel.querySelector('.search-result');
+    first?.classList.add('selected');
+}
+
+function place_panel() {
+    if (!panel || !input) return;
+    const rect = input.getBoundingClientRect();
+    panel.style.position = 'fixed';
+    panel.style.top = `${rect.bottom + 6}px`;
+    panel.style.left = `${Math.min(rect.left, window.innerWidth - 430)}px`;
+    panel.style.width = `${Math.min(420, window.innerWidth - 16)}px`;
+}
+
+function move_selection(delta) {
+    if (!panel || panel.hidden) return;
+    const items = [...panel.querySelectorAll('.search-result')];
+    const i = items.findIndex((el) => el.classList.contains('selected'));
+    items.forEach((el) => el.classList.remove('selected'));
+    const next = items[(i + delta + items.length) % items.length];
+    next?.classList.add('selected');
+    next?.scrollIntoView({ block: 'nearest' });
+}
+
+if (input && panel) {
+    input.addEventListener('input', () => { run_search(); place_panel(); });
+    input.addEventListener('focus', () => { run_search(); place_panel(); });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); move_selection(1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); move_selection(-1); }
+        else if (e.key === 'Enter') {
+            e.preventDefault();
+            const sel = panel.querySelector('.search-result.selected');
+            if (sel) window.location.href = /** @type {HTMLAnchorElement} */ (sel).href;
+        } else if (e.key === 'Escape') { panel.hidden = true; input.blur(); }
+    });
+    document.addEventListener('click', (e) => {
+        if (!e.target || !(/** @type {Node} */ (e.target)).contains) return;
+        if (e.target instanceof Node && !input.contains(e.target) && !panel.contains(e.target)) {
+            panel.hidden = true;
+        }
+    });
+    window.addEventListener('scroll', () => { if (!panel.hidden) place_panel(); }, { passive: true });
+    document.addEventListener('keydown', (e) => {
+        const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+        if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
+            e.preventDefault();
+            input.focus();
+            input.select();
+            place_panel();
+        }
+    });
+}
