@@ -10,68 +10,64 @@
 <body>
 <div class="page">
 <aside class="sidebar">
-<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-<nav class="site-nav">
-      <a href="index.html">Home</a>
-      <span class="nav-sep">·</span>
-      <a href="installation.html">Installation</a>
-      <a href="config.html">Configuration</a>
-      <span class="nav-sep">·</span>
-      <a href="api.html">API</a>
-      <a href="widgets.html">Widgets</a>
-      <a href="builtins.html">Built-ins</a>
-      <a href="services.html">Services</a>
-      <a href="theming.html">Theming</a>
-      <a href="dropdowns.html">Dropdowns</a>
-      <a href="icons.html">Icons</a>
-      <a href="ipc.html" class="active">CLI &amp; IPC</a>
-      <a href="diagnostics.html">Diagnostics</a>
-      <span class="nav-sep">·</span>
-      <a href="development.html">Development</a>
-    </nav>
-<nav class="toc" aria-label="On this page">
-<h2>On this page</h2>
-<ul>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#commands">Commands</a>
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#msg">lunebar msg</a>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#custom">Custom commands</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Custom commands"></button>
 </div>
-<ul class="toc-sub" hidden>
-<li><a href="#custom-register">Registering a handler</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#socket">Socket and protocol</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Socket and protocol"></button>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link active" href="ipc.html">CLI &amp; IPC</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#commands">Commands</a>
+      <a class="tree-link sub" href="#msg">lunebar msg</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#custom">Custom commands</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Custom commands"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#custom-register">Registering a handler</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#socket">Socket and protocol</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Socket and protocol"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#socket-path">The socket</a>
+          <a class="tree-link sub2" href="#socket-protocol">The protocol</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#instance">Single instance</a>
+      <a class="tree-link sub" href="#planned">Planned</a>
+    </div>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
 </div>
-<ul class="toc-sub" hidden>
-<li><a href="#socket-path">The socket</a></li>
-<li><a href="#socket-protocol">The protocol</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#instance">Single instance</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#planned">Planned</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
 </div>
-</li>
-</ul>
+</div>
 </nav>
 </aside>
 <div class="content">

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Regenerate each page's "On this page" sidebar TOC from its main-content headings.
+"""Regenerate each page's sidebar: one navigation tree.
 
-The TOC is an accordion: every `h2` is a topic, its `h3`s are its subtopics. Headings without an
-`id` get one (slugified), so the generator owns the anchors. Run after editing the pages'
-headings; the files are plain HTML, checked in.
+The tree holds the site's pages in collapsible groups (accordion, one open at a time) and, under
+the current page's link, that page's own sections (its `h2` topics, each expanding to its `h3`
+subtopics). Headings without an `id` get one (slugified), so the generator owns the anchors.
+The expand/collapse behaviour is site.js. Run after editing the pages' headings; the files are
+plain HTML, checked in.
 
-Usage: tools/docs/toc.py [page.html ...]   (no args: every docs/*.html)
+Usage: tools/docs/toc.py [page.html ...]   (no args: every docs/*.html; run from the repo root)
 """
 
 import pathlib
@@ -14,8 +16,33 @@ import sys
 
 HEADING = re.compile(r'<h([23])([^>]*)>(.*?)</h\1>', re.S)
 ID = re.compile(r'id="([^"]+)"')
-TOC = re.compile(r'<nav class="toc" aria-label="On this page">.*?</nav>\n', re.S)
+ASIDE = re.compile(r'<aside class="sidebar">.*?</aside>', re.S)
 SCRIPT = re.compile(r'<script src="site\.js"[^>]*></script>')
+
+NAV_GROUPS = [
+    ("Getting started", ["installation.html", "config.html"]),
+    ("Reference", [
+        "api.html", "widgets.html", "builtins.html", "services.html", "theming.html",
+        "dropdowns.html", "icons.html", "ipc.html", "diagnostics.html",
+    ]),
+    ("Development", ["development.html"]),
+]
+
+NAV_NAMES = {
+    "index.html": "Home",
+    "installation.html": "Installation",
+    "config.html": "Configuration",
+    "api.html": "API",
+    "widgets.html": "Widgets",
+    "builtins.html": "Built-ins",
+    "services.html": "Services",
+    "theming.html": "Theming",
+    "dropdowns.html": "Dropdowns",
+    "icons.html": "Icons",
+    "ipc.html": "CLI &amp; IPC",
+    "diagnostics.html": "Diagnostics",
+    "development.html": "Development",
+}
 
 
 def slug(text: str) -> str:
@@ -51,32 +78,71 @@ def parse_headings(main: str):
     return re.sub(r'<h([23])([^>]*)>(.*?)</h\1>', repl, main, flags=re.S), out
 
 
-def build_toc(headings):
-    lines = ['<nav class="toc" aria-label="On this page">', '<h2>On this page</h2>', '<ul>']
+def tree_link(page: str, current: str, *, indent: int = 1) -> str:
+    classes = 'tree-link' + (' active' if page == current else '')
+    pad = '  ' * indent
+    return f'{pad}<a class="{classes}" href="{page}">{NAV_NAMES[page]}</a>'
+
+
+def tree_sections(headings, indent: int = 2):
+    """The current page's topics, each expanding in place to its subtopics."""
+    pad = '  ' * indent
+    lines = [f'{pad}<div class="tree-sections">']
     i = 0
     while i < len(headings):
-        level, ident, text = headings[i]
+        _, ident, text = headings[i]
         subs = []
         j = i + 1
         while j < len(headings) and headings[j][0] == '3':
             subs.append(headings[j])
             j += 1
-        lines.append(f'<li class="toc-entry">')
-        lines.append('<div class="toc-row">')
-        lines.append(f'<a class="toc-link" href="#{ident}">{text}</a>')
         if subs:
-            lines.append(f'<button class="toc-toggle" aria-expanded="false" '
-                         f'aria-label="Show the sections of {re.sub("<[^>]+>", "", text)}"></button>')
-        lines.append('</div>')
-        if subs:
-            lines.append('<ul class="toc-sub" hidden>')
+            lines.append(f'{pad}  <div class="tree-section">')
+            lines.append(f'{pad}    <div class="tree-row">')
+            lines.append(f'{pad}      <a class="tree-link sub" href="#{ident}">{text}</a>')
+            label = re.sub(r'<[^>]+>', '', text)
+            lines.append(f'{pad}      <button class="tree-chevron" aria-expanded="false" '
+                         f'aria-label="Show the sections of {label}"></button>')
+            lines.append(f'{pad}    </div>')
+            lines.append(f'{pad}    <div class="tree-branch">')
             for _, sid, stext in subs:
-                lines.append(f'<li><a href="#{sid}">{stext}</a></li>')
-            lines.append('</ul>')
-        lines.append('</li>')
+                lines.append(f'{pad}      <a class="tree-link sub2" href="#{sid}">{stext}</a>')
+            lines.append(f'{pad}    </div>')
+            lines.append(f'{pad}  </div>')
+        else:
+            lines.append(f'{pad}  <a class="tree-link sub" href="#{ident}">{text}</a>')
         i = j
-    lines.append('</ul>')
+    lines.append(f'{pad}</div>')
+    return '\n'.join(lines)
+
+
+def build_sidebar(current: str, headings) -> str:
+    lines = [
+        '<aside class="sidebar">',
+        '<div class="brand">',
+        '<span class="brand-mark">L</span>',
+        '<a class="site-title" href="index.html">Lunebar</a>',
+        '</div>',
+        '<nav class="tree">',
+    ]
+    if current == 'index.html':
+        lines.append(tree_link('index.html', current))
+    else:
+        lines.append(tree_link('index.html', current))
+    for group, pages in NAV_GROUPS:
+        open_group = current in pages
+        lines.append(f'<div class="tree-group{" open" if open_group else ""}">')
+        lines.append(f'<button class="tree-toggle" aria-expanded="'
+                     f'{"true" if open_group else "false"}">{group}</button>')
+        lines.append(f'<div class="tree-branch{" open" if open_group else ""}">')
+        for page in pages:
+            lines.append(tree_link(page, current))
+            if page == current:
+                lines.append(tree_sections(headings))
+        lines.append('</div>')
+        lines.append('</div>')
     lines.append('</nav>')
+    lines.append('</aside>')
     return '\n'.join(lines)
 
 
@@ -88,12 +154,12 @@ def process(path: pathlib.Path) -> bool:
         return False
     new_main, headings = parse_headings(main.group(1))
     text = text.replace(main.group(0), f'<main>{new_main}</main>')
-    toc = build_toc(headings)
-    if TOC.search(text):
-        text = TOC.sub(toc + '\n', text)
+    sidebar = build_sidebar(path.name, headings)
+    if ASIDE.search(text):
+        text = ASIDE.sub(sidebar, text)
     else:
-        text = re.sub(r'(</aside>\n<div class="content">)',
-                      f'{toc}\n\\1', text, count=1)
+        print(f"{path.name}: no sidebar, skipped")
+        return False
     if not SCRIPT.search(text):
         text = text.replace('</body>', '<script src="site.js" defer></script>\n</body>')
     path.write_text(text)

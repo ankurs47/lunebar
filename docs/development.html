@@ -10,77 +10,73 @@
 <body>
 <div class="page">
 <aside class="sidebar">
-<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-<nav class="site-nav">
-      <a href="index.html">Home</a>
-      <span class="nav-sep">·</span>
-      <a href="installation.html">Installation</a>
-      <a href="config.html">Configuration</a>
-      <span class="nav-sep">·</span>
-      <a href="api.html">API</a>
-      <a href="widgets.html">Widgets</a>
-      <a href="builtins.html">Built-ins</a>
-      <a href="services.html">Services</a>
-      <a href="theming.html">Theming</a>
-      <a href="dropdowns.html">Dropdowns</a>
-      <a href="icons.html">Icons</a>
-      <a href="ipc.html">CLI &amp; IPC</a>
-      <a href="diagnostics.html">Diagnostics</a>
-      <span class="nav-sep">·</span>
-      <a href="development.html" class="active">Development</a>
-    </nav>
-<nav class="toc" aria-label="On this page">
-<h2>On this page</h2>
-<ul>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#architecture">Architecture</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Architecture"></button>
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
 </div>
-<ul class="toc-sub" hidden>
-<li><a href="#architecture-process">The process</a></li>
-<li><a href="#architecture-ships">What ships</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#threads">Threads</a>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#reload">Reload and errors</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#dependencies">Dependencies</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Reference</button>
+<div class="tree-branch">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#layout">Source layout</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#tests">Testing</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Testing"></button>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Development</button>
+<div class="tree-branch open">
+  <a class="tree-link active" href="development.html">Development</a>
+    <div class="tree-sections">
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#architecture">Architecture</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Architecture"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#architecture-process">The process</a>
+          <a class="tree-link sub2" href="#architecture-ships">What ships</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#threads">Threads</a>
+      <a class="tree-link sub" href="#reload">Reload and errors</a>
+      <a class="tree-link sub" href="#dependencies">Dependencies</a>
+      <a class="tree-link sub" href="#layout">Source layout</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#tests">Testing</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Testing"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#tests-layers">The layers</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#contributing">Contributing</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Contributing"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#contributing-workflow">Workflow</a>
+        </div>
+      </div>
+    </div>
 </div>
-<ul class="toc-sub" hidden>
-<li><a href="#tests-layers">The layers</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#contributing">Contributing</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Contributing"></button>
 </div>
-<ul class="toc-sub" hidden>
-<li><a href="#contributing-workflow">Workflow</a></li>
-</ul>
-</li>
-</ul>
 </nav>
 </aside>
 <div class="content">

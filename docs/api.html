@@ -10,155 +10,123 @@
 <body>
 <div class="page">
 <aside class="sidebar">
-<a class="site-title" href="index.html">Lunebar<span class="tick">.</span></a>
-<nav class="site-nav">
-      <a href="index.html">Home</a>
-      <span class="nav-sep">·</span>
-      <a href="installation.html">Installation</a>
-      <a href="config.html">Configuration</a>
-      <span class="nav-sep">·</span>
-      <a href="api.html" class="active">API</a>
-      <a href="widgets.html">Widgets</a>
-      <a href="builtins.html">Built-ins</a>
-      <a href="services.html">Services</a>
-      <a href="theming.html">Theming</a>
-      <a href="dropdowns.html">Dropdowns</a>
-      <a href="icons.html">Icons</a>
-      <a href="ipc.html">CLI &amp; IPC</a>
-      <a href="diagnostics.html">Diagnostics</a>
-      <span class="nav-sep">·</span>
-      <a href="development.html">Development</a>
-    </nav>
-<nav class="toc" aria-label="On this page">
-<h2>On this page</h2>
-<ul>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#quick-start">A working widget</a>
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#signals">Signals and state</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Signals and state"></button>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
 </div>
-<ul class="toc-sub" hidden>
-<li><a href="#signals-making">Making and reading signals</a></li>
-<li><a href="#signals-rules">Rules that keep the model simple</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#pending">Pending: no value yet</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#effects">Effects and owners</a>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link active" href="api.html">API</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#quick-start">A working widget</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#signals">Signals and state</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Signals and state"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#signals-making">Making and reading signals</a>
+          <a class="tree-link sub2" href="#signals-rules">Rules that keep the model simple</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#pending">Pending: no value yet</a>
+      <a class="tree-link sub" href="#effects">Effects and owners</a>
+      <a class="tree-link sub" href="#generators">Code that waits</a>
+      <a class="tree-link sub" href="#polls">Polls</a>
+      <a class="tree-link sub" href="#actions">Actions</a>
+      <a class="tree-link sub" href="#arming">Arming</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#time">Time and formatting</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Time and formatting"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#time-timers">Timers</a>
+          <a class="tree-link sub2" href="#time-format">Formatting and levels</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#http">HTTP</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of HTTP"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#http-making">Making requests</a>
+          <a class="tree-link sub2" href="#http-response">Response and errors</a>
+          <a class="tree-link sub2" href="#http-cache">Caching and backoff</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#ws">WebSockets</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of WebSockets"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#ws-connecting">Connecting</a>
+          <a class="tree-link sub2" href="#ws-members">Members</a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#processes">Processes and files</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Processes and files"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#processes-commands">Running commands</a>
+          <a class="tree-link sub2" href="#processes-streams">Streams and files</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#pick">Reducing large results</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#dbus">D-Bus</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of D-Bus"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#dbus-proxies">Proxies and properties</a>
+          <a class="tree-link sub2" href="#dbus-calls">Calls and object trees</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#secrets">Secrets</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#services">Services</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Services"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#services-builtin">Built-in services</a>
+          <a class="tree-link sub2" href="#services-custom">Custom services</a>
+        </div>
+      </div>
+      <a class="tree-link sub" href="#environment">Environment</a>
+      <a class="tree-link sub" href="#planned">Planned</a>
+    </div>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#generators">Code that waits</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#polls">Polls</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#actions">Actions</a>
 </div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#arming">Arming</a>
-</div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#time">Time and formatting</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Time and formatting"></button>
-</div>
-<ul class="toc-sub" hidden>
-<li><a href="#time-timers">Timers</a></li>
-<li><a href="#time-format">Formatting and levels</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#http">HTTP</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of HTTP"></button>
-</div>
-<ul class="toc-sub" hidden>
-<li><a href="#http-making">Making requests</a></li>
-<li><a href="#http-response">Response and errors</a></li>
-<li><a href="#http-cache">Caching and backoff</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#ws">WebSockets</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of WebSockets"></button>
-</div>
-<ul class="toc-sub" hidden>
-<li><a href="#ws-connecting">Connecting</a></li>
-<li><a href="#ws-members">Members</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#processes">Processes and files</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Processes and files"></button>
-</div>
-<ul class="toc-sub" hidden>
-<li><a href="#processes-commands">Running commands</a></li>
-<li><a href="#processes-streams">Streams and files</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#pick">Reducing large results</a>
-</div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#dbus">D-Bus</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of D-Bus"></button>
-</div>
-<ul class="toc-sub" hidden>
-<li><a href="#dbus-proxies">Proxies and properties</a></li>
-<li><a href="#dbus-calls">Calls and object trees</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#secrets">Secrets</a>
-</div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#services">Services</a>
-<button class="toc-toggle" aria-expanded="false" aria-label="Show the sections of Services"></button>
-</div>
-<ul class="toc-sub" hidden>
-<li><a href="#services-builtin">Built-in services</a></li>
-<li><a href="#services-custom">Custom services</a></li>
-</ul>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#environment">Environment</a>
-</div>
-</li>
-<li class="toc-entry">
-<div class="toc-row">
-<a class="toc-link" href="#planned">Planned</a>
-</div>
-</li>
-</ul>
 </nav>
 </aside>
 <div class="content">
