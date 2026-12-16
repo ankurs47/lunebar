@@ -1,11 +1,13 @@
 // `w.quick_settings` (builtins.md): a gear whose dropdown (`bar.dropdowns.quick_settings`) holds
-// the everyday switches and sliders, built from the other built-ins' parts: tiles for Wi-Fi (its
-// chevron opening the networks in range in a drawer under the tiles), do not disturb and stay
-// awake, then the output's volume, the displays' brightness and the power profile in sections.
-// Each part is hidden while its service can't fill it. Bluetooth joins the tiles, with a drawer
-// of its own, with its service (#93); one drawer is open at a time.
+// the everyday switches and sliders, built from the other built-ins' parts: tiles for Wi-Fi and
+// Bluetooth (each chevron opening a drawer under the tiles: the networks in range, or the devices
+// and the search for nearby ones; one drawer at a time), do not disturb and stay awake, then the
+// output's volume, the displays' brightness and the power profile in sections. Each part is hidden
+// while its service can't fill it.
 
 import { icon, state, w } from '../index.js';
+import { connected } from './bluetooth.js';
+import { bluetooth_devices, bluetooth_nearby } from './bluetooth_devices.js';
 import { brightness_list } from './brightness.js';
 import { chevron, mixer } from './mixer.js';
 import { profile_choices } from './power_profile.js';
@@ -16,6 +18,7 @@ import { wifi_networks } from './wifi_networks.js';
  * @typedef {import('../svc.js').Services} Services
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ * @typedef {import('../svc.js').BluetoothService} BluetoothService
  * @typedef {import('../signal.js').Signal} Signal
  * @typedef {import('../signal.js').State<string | null>} Drawer the open drawer's name, or null
  *
@@ -56,7 +59,7 @@ export function quick_settings_panel({ source = {} } = {}) {
     const s = services(source);
     /** @type {Drawer} */
     const drawer = state(/** @type {string | null} */ (null));
-    const network = s.network;
+    const { network, bluetooth } = s;
     const sound = mixer({ source: s.audio, streams: false, inputs: false, flat: true });
     return w.panel({
         class: 'quick_settings',
@@ -70,6 +73,16 @@ export function quick_settings_panel({ source = {} } = {}) {
                     () => is_open(drawer, 'wifi', () => radio_on(network)),
                     () => wifi_networks({ source: network }),
                 ),
+            // Each its own part of the body, spaced as sections are; built only while open, so
+            // the search's scan runs only then.
+            ...[bluetooth_devices, bluetooth_nearby].map(
+                (part) =>
+                    bluetooth &&
+                    w.show(
+                        () => is_open(drawer, 'bluetooth', () => bluetooth_on(bluetooth)),
+                        () => part({ source: bluetooth }),
+                    ),
+            ),
             w.section('Sound', [sound]),
             w.section('Display', [brightness_list({ source: s.brightness })]),
             w.section('Power', [profile_choices({ source: s.power })]),
@@ -77,7 +90,7 @@ export function quick_settings_panel({ source = {} } = {}) {
         empty: {
             icon: icon.settings,
             title: 'Nothing to set',
-            note: 'No network, sound, display or power service is available',
+            note: 'No network, Bluetooth, sound, display or power service is available',
         },
     });
 }
@@ -91,6 +104,7 @@ export function quick_settings_panel({ source = {} } = {}) {
 function services(source) {
     return {
         network: service_of(source.network, 'network'),
+        bluetooth: service_of(source.bluetooth, 'bluetooth'),
         notifications: service_of(source.notifications, 'notifications'),
         audio: service_of(source.audio, 'audio') ?? undefined,
         brightness: service_of(source.brightness, 'brightness') ?? undefined,
@@ -127,10 +141,11 @@ function is_open(drawer, name, available) {
  * @param {ReturnType<typeof services>} s
  * @param {Drawer} drawer
  */
-function tiles({ network, notifications, stay_awake }, drawer) {
+function tiles({ network, bluetooth, notifications, stay_awake }, drawer) {
     const any = () =>
         stay_awake !== null ||
         Boolean(network?.has_wifi.get()) ||
+        Boolean(bluetooth?.available.get()) ||
         Boolean(notifications?.can.get().dnd);
     return w.flow(
         [
@@ -144,6 +159,24 @@ function tiles({ network, notifications, stay_awake }, drawer) {
                         what: 'networks',
                         open: drawer,
                         available: () => radio_on(network),
+                    },
+                }),
+            bluetooth &&
+                tile(bluetooth.powered, {
+                    icons: [
+                        icon.bluetooth_off,
+                        () =>
+                            connected(bluetooth).length > 0
+                                ? icon.bluetooth_connected
+                                : icon.bluetooth,
+                    ],
+                    label: 'Bluetooth',
+                    visible: bluetooth.available,
+                    drawer: {
+                        name: 'bluetooth',
+                        what: 'devices',
+                        open: drawer,
+                        available: () => bluetooth_on(bluetooth),
                     },
                 }),
             notifications &&
@@ -217,6 +250,15 @@ function tile(active, { icons, label, visible, drawer }) {
  */
 function radio_on(network) {
     return network.has_wifi.get() && network.wifi_enabled.get();
+}
+
+/**
+ * Whether there's an adapter, and it's on.
+ *
+ * @param {BluetoothService} bluetooth
+ */
+function bluetooth_on(bluetooth) {
+    return bluetooth.available.get() && bluetooth.powered.get();
 }
 
 /**

@@ -28,6 +28,8 @@ host.fake_power({
     profile: 'balanced',
     profiles: ['power-saver', 'balanced', 'performance'],
 });
+const PODS = { id: '00:11:22:33:44:55', name: 'Pods', paired: true, connected: true };
+host.fake_bluetooth({ powered: true, devices: [PODS] });
 const { dropdowns, state, w } = await import('lunebar');
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
@@ -35,6 +37,11 @@ const { assert_frees, has, on_bar, opened, texts, with_class } = await import('.
 
 const can = { panel: true, dnd: true, history: false, dismiss: false, actions: false };
 const notifications = () => ({ dnd: state(false), can: state(can), available: state(true) });
+const no_adapter = /** @type {never} a fake with only what the tile reads */ ({
+    available: state(false),
+    powered: state(false),
+    devices: state([]),
+});
 
 test('the gear builds on a bar', async () => {
     await settle();
@@ -47,17 +54,24 @@ test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follo
     const source = { notifications: notifications() };
     const panel = opened(() => dropdowns.quick_settings({ source }));
     const tiles = with_class(panel.tree(), 'tiles')[0];
-    assert_eq(texts(tiles), ['Wi-Fi', 'Do not disturb'], 'no stay awake without the cap');
+    assert_eq(
+        texts(tiles),
+        ['Wi-Fi', 'Bluetooth', 'Do not disturb'],
+        'no stay awake without the cap',
+    );
     assert_eq(with_class(panel.tree(), 'power_profiles').length, 1, 'the profile picker');
     assert_eq(texts(panel.tree()).includes('Panel'), true, "a display's row");
     // Each tile is a `.tile` in the flow's slot, its switch in it.
     const toggle = (/** @type {number} */ i) =>
         with_class(with_class(tiles, 'tile')[i], 'toggle')[0];
-    assert_eq(with_class(tiles, 'tile').length, 2, 'every tile is a .tile');
-    assert_eq([has(toggle(0), 'selected'), has(toggle(1), 'selected')], [true, false]);
+    assert_eq(with_class(tiles, 'tile').length, 3, 'every tile is a .tile');
+    assert_eq(
+        [has(toggle(0), 'selected'), has(toggle(1), 'selected'), has(toggle(2), 'selected')],
+        [true, true, false],
+    );
     source.notifications.dnd.set(true);
     await settle();
-    const lit = with_class(with_class(panel.tree(), 'tile')[1], 'toggle')[0];
+    const lit = with_class(with_class(panel.tree(), 'tile')[2], 'toggle')[0];
     assert_eq(has(lit, 'selected'), true, 'do not disturb switches on');
     panel.dispose();
 });
@@ -126,12 +140,45 @@ test("the Wi-Fi tile's icon is the Wi-Fi link's, with Ethernet first", async () 
     assert_eq(of([link('ethernet', null)]), 'wifi_strength_0', 'on but joined to nothing');
 });
 
+test("the Bluetooth tile's chevron opens the devices; only a search scans", async () => {
+    host.service_configure('bluetooth', { linger: 0 });
+    await settle();
+    const panel = opened(() => dropdowns.quick_settings({ source: {} }));
+    const chevron = () => {
+        const split = with_class(panel.tree(), 'split')[1];
+        return /** @type {Tree} */ (split.children.find((c) => c.type === 'GtkButton'));
+    };
+    const drawers = () => with_class(panel.tree(), 'bluetooth_devices').length;
+    assert_eq([chevron().visible, drawers()], [true, 0]);
+    click(chevron());
+    await settle();
+    assert_eq(texts(with_class(panel.tree(), 'bluetooth_devices')[0]), [
+        'Devices',
+        'Pods',
+        'Connected',
+    ]);
+    assert_eq(host.bluetooth_following().discovery, false);
+    click(with_class(panel.tree(), 'search')[0]);
+    await settle();
+    assert_eq(host.bluetooth_following().discovery, true, 'searching');
+    click(chevron());
+    await settle();
+    assert_eq([drawers(), host.bluetooth_following().discovery], [0, false], 'closed: freed');
+    host.fake_bluetooth({ powered: false, devices: [PODS] });
+    await settle();
+    assert_eq(chevron().visible, false, 'no chevron while off');
+    panel.dispose();
+    host.fake_bluetooth({ powered: true, devices: [PODS] });
+});
+
 test('a tile is hidden while its service can not switch it', async () => {
     await settle();
     const no_wifi = { has_wifi: state(false), wifi_enabled: state(false) };
     const quiet = { ...notifications(), can: state({ ...can, dnd: false }) };
     const panel = opened(() =>
-        dropdowns.quick_settings({ source: { notifications: quiet, network: no_wifi } }),
+        dropdowns.quick_settings({
+            source: { notifications: quiet, network: no_wifi, bluetooth: no_adapter },
+        }),
     );
     const tiles = with_class(panel.tree(), 'tiles')[0];
     assert_eq(tiles.children.filter((t) => t.visible).length, 0, 'no Wi-Fi, no do-not-disturb');
@@ -162,13 +209,13 @@ test('the mixer sits in Sound flat; a tile that is on is lit and says so', async
     const [mixer] = with_class(panel.tree(), 'mixer');
     const inner = with_class(mixer, 'section');
     assert_eq(inner.length > 0 && inner.every((s) => has(s, 'flat')), true, 'no card in a card');
-    const [wifi, dnd] = with_class(panel.tree(), 'tile');
+    const [wifi, , dnd] = with_class(panel.tree(), 'tile');
     assert_eq([has(wifi, 'on'), has(dnd, 'on')], [true, false]);
     const tip = (/** @type {Tree} */ t) => with_class(t, 'toggle')[0].tooltip;
     assert_eq(tip(dnd), 'Do not disturb is off · Click to turn it on');
     source.notifications.dnd.set(true);
     await settle();
-    const lit = with_class(panel.tree(), 'tile')[1];
+    const lit = with_class(panel.tree(), 'tile')[2];
     assert_eq([has(lit, 'on'), tip(lit)], [true, 'Do not disturb is on · Click to turn it off']);
     panel.dispose();
 });
@@ -181,7 +228,9 @@ test('with no service at all, the empty state', async () => {
     const no_wifi = { has_wifi: state(false), wifi_enabled: state(false) };
     const quiet = { ...notifications(), can: state({ ...can, dnd: false }) };
     const panel = opened(() =>
-        dropdowns.quick_settings({ source: { notifications: quiet, network: no_wifi } }),
+        dropdowns.quick_settings({
+            source: { notifications: quiet, network: no_wifi, bluetooth: no_adapter },
+        }),
     );
     const [empty] = with_class(panel.tree(), 'empty');
     assert_eq([empty.visible, texts(empty)[0]], [true, 'Nothing to set']);

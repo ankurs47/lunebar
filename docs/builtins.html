@@ -75,6 +75,7 @@
         <div class="tree-branch">
           <a class="tree-link sub2" href="#volume-widget">Volume</a>
           <a class="tree-link sub2" href="#network">Network</a>
+          <a class="tree-link sub2" href="#bluetooth">Bluetooth</a>
         </div>
       </div>
       <a class="tree-link sub" href="#system">System</a>
@@ -296,6 +297,25 @@ Offline, it reads muted and the tooltip says why; while connecting it says "Conn
 <tr><td><code>editor</code></td><td><code>['nm-connection-editor']</code></td><td>The command for the "Network settings" button; <code>null</code> removes the button</td></tr>
 </table>
 
+<h3 id="bluetooth">Bluetooth</h3>
+<p><strong>Shows</strong> the Bluetooth icon: off, on, or connected, with how many devices are
+connected when there's more than one. Muted while off; hidden without an adapter. The tooltip names
+the connected device and its battery. Middle-click turns Bluetooth on or off. Click opens a
+dropdown: a power switch, your paired devices (click one to connect or disconnect it, its battery
+beside it, a forget button that forgets on a second click), and "Search for devices", which scans
+while its list shows: click a device found to pair with it and connect. A failure shows its
+reason under the row. Pairing a device that asks for a code needs an agent running, such as
+blueman's applet.</p>
+<table>
+<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>when_off</code></td><td><code>'show'</code></td><td><code>'hide'</code> hides the widget while Bluetooth is off</td></tr>
+<tr><td><code>count</code></td><td><code>true</code></td><td>Show the connected count past one</td></tr>
+<tr><td><code>manager</code></td><td><code>['blueman-manager']</code></td><td>The command for the "Bluetooth settings" button; <code>null</code> removes the button</td></tr>
+</table>
+<p><code>bar.dropdowns.bluetooth({ manager })</code> builds the same dropdown;
+<code>bar.dropdowns.bluetooth_devices()</code> and <code>bar.dropdowns.bluetooth_nearby()</code>
+just its two lists.</p>
+
 <h2 id="system">System</h2>
 <p><strong>Shows</strong> CPU use and memory use, each as an icon and a percent, and the CPU's
 temperature if you add it to <code>show</code>. Each colors amber, then red, past its levels: CPU
@@ -375,14 +395,16 @@ quit); with none available, the menu says so.</p>
 inhibit). Hidden on compositors that can't do it. Takes no options besides the common props.</p>
 
 <h3 id="quick-settings">Quick settings</h3>
-<p><strong>Shows</strong> a gear; click opens a panel with tiles for Wi-Fi, do not disturb and stay
-awake (each hidden where its service can't switch it; one that's on is lit, and its tooltip says
-its state), the output's volume with the mixer's details, a slider per display, and the power
+<p><strong>Shows</strong> a gear; click opens a panel with tiles for Wi-Fi, Bluetooth, do not
+disturb and stay awake (each hidden where its service can't switch it; one that's on is lit, and
+its tooltip says its state). The Wi-Fi and Bluetooth tiles have a chevron that opens a drawer under
+the tiles, one at a time: the networks in range, or your devices and the search for nearby ones.
+Then the output's volume with the mixer's details, a slider per display, and the power
 profile picker. With none of those services available, it says there's nothing to set. Also
 <code>bar.dropdowns.quick_settings()</code>, which takes <code>source</code>, an object of
-services by name (<code>network</code>, <code>notifications</code>, <code>power</code>,
+services by name (<code>network</code>, <code>bluetooth</code>, <code>notifications</code>, <code>power</code>,
 <code>audio</code>, <code>brightness</code>) in place of <code>svc</code>'s.</p>
-<div class="todo">TODO: a Bluetooth tile, and a theme switch.</div>
+<div class="todo">TODO: a theme switch.</div>
 
 <h2 id="media">Media</h2>
 <h3 id="media-widget">Media</h3>
@@ -427,7 +449,7 @@ urgency colors the card (red for critical, quiet for low). "Clear all" (on a sec
 shown one, closes the center.</p>
 
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: keyboard layout, binding mode, Bluetooth and the errors
+<div class="todo">TODO: keyboard layout, binding mode and the errors
 widget are designed but not implemented yet.</div>
 </main>
 <footer class="footer">

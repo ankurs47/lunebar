@@ -62,7 +62,6 @@ This document also designs calls that don't exist yet; importing one fails. Unti
 | --- | --- |
 | `bar.persist`, `bar.default_config` | #28 |
 | `bar.errors` | #91 |
-| `w.bluetooth` | #93 |
 | `bar.merge` | #201 |
 | `bar.defaults` | #202 |
 | `bar.css` | #203 |

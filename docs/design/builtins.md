@@ -78,6 +78,14 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   tile that's on is lit (`.tile.on`), and its tooltip says its state. `mixer({ flat })` makes its
   inner sections flat, as quick settings embeds it in its Sound section; its devices are
   `w.item`s with a radio mark, their ports in the item's body under the name.
+- **The Bluetooth dropdown scans only on request:** discovery drains power and floods the list,
+  so "Search for devices" builds the nearby list, which holds `discovery` while it shows; opening
+  the dropdown alone doesn't scan. Known devices (paired or connected) come first, a click
+  connecting or disconnecting, forgetting on a second click. A click on a nearby device pairs it,
+  then connects it; one pairing at a time, owned by the section, since a device leaves the
+  nearby list once paired, while it still connects. No pairing agent: a device that asks for a
+  code needs blueman's or the desktop's. Quick settings' Bluetooth tile opens the same two
+  lists in its drawer.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - **The system dropdown** is the host: its name over the CPU model, uptime as the header's chip.
@@ -139,4 +147,4 @@ bars: { main: {
 ```
 
 Rows above that aren't implemented yet stay listed because they're the plan: `keyboard_layout`,
-`mode`, `bluetooth` and `errors` (the site marks them TODO). `quick_settings` is built without a Bluetooth tile (#93) or a theme switch (#269).
+`mode` and `errors` (the site marks them TODO). `quick_settings` is built without a theme switch (#269).
