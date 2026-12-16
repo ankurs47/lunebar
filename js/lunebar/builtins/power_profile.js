@@ -14,11 +14,14 @@ const NAMES = { 'power-saver': 'Saver', balanced: 'Bal', performance: 'Perf' };
 /** The whole words, for tooltips and the picker. */
 const TITLES = { 'power-saver': 'Power saver', balanced: 'Balanced', performance: 'Performance' };
 
-/** Each profile's meaning: saving green, balanced cool, performance danger. */
+/**
+ * Each profile's meaning: saving green, balanced cool, performance the accent. Not danger or
+ * warning: a profile picked on purpose is no alarm, and `warning` says the daemon holds one back.
+ */
 const TONES = /** @type {Record<string, string>} */ ({
     'power-saver': 'success',
     balanced: 'info',
-    performance: 'danger',
+    performance: 'accent',
 });
 
 /**
@@ -56,19 +59,17 @@ export const power_profile = w.define('power_profile', {
             label: labelled,
             label_chars: 5,
             class: { degraded: () => power.degraded.get() !== null },
-            tooltip: () => tooltip(power.profile.get(), power.degraded.get()),
+            tooltip: {
+                title: () => `Power profile: ${profile_title(power.profile.get() ?? '')}`,
+                detail: () => {
+                    const degraded = power.degraded.get();
+                    return degraded ? held_back(degraded).toLowerCase() : null;
+                },
+                hints: { click: 'cycle', scroll: 'step' },
+            },
         });
     },
 });
-
-/**
- * @param {string | null} profile
- * @param {string | null} degraded
- */
-function tooltip(profile, degraded) {
-    const held = degraded ? `, ${held_back(degraded).toLowerCase()}` : '';
-    return `Power profile: ${profile_title(profile ?? '')}${held} · click to cycle · scroll to step`;
-}
 
 /**
  * "Held back (lap detected)".

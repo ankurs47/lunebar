@@ -173,6 +173,17 @@ test('the power profile: its name and class; hidden without the daemon', async (
     assert_eq([texts(widget()), has(widget(), 'performance')], [['Perf'], true]);
     assert_eq(has(widget(), 'degraded'), true);
     assert_eq(with_class(widget(), 'tone-warning').length, 1, 'caution while held back');
+    assert_eq(
+        widget().tooltip,
+        'Power profile: Performance · held back (high operating temperature)\nClick to cycle · scroll to step',
+    );
+    power({ profile: 'performance' });
+    await settle();
+    assert_eq(
+        [with_class(widget(), 'tone-accent').length, with_class(widget(), 'tone-danger').length],
+        [1, 0],
+        'performance on purpose is no alarm',
+    );
     const named = on_bar(w.power_profile({ name: 'p', names: { performance: 'Fast' } }));
     assert_eq(texts(named()), ['Fast']);
     power({ profile: null, profiles: [] });
