@@ -90,8 +90,9 @@ test('menu pages: a submenu in place, Back, a click runs the entry; a failed rea
     /** @param {string} text */
     const click = (text) => {
         const entry = with_class(menu.tree(), 'entry').find((e) => texts(e).includes(text));
-        if (!entry) throw new Error(`no entry ${text}`);
-        host.emit(/** @type {number} a widget JS made */ (entry?.id), 'clicked', null);
+        const [line] = entry ? with_class(entry, 'line') : [];
+        if (!line) throw new Error(`no entry ${text}`);
+        host.emit(/** @type {number} a widget JS made */ (line.id), 'clicked', null);
     };
     click('More');
     await settle();
@@ -107,10 +108,30 @@ test('menu pages: a submenu in place, Back, a click runs the entry; a failed rea
     await settle();
     const failed = opened(() => tray_menu(svc.tray.items.get()[0]));
     await settle();
-    assert_eq(texts(failed.tree()).includes("Couldn't read the menu"), true);
+    const [status] = with_class(failed.tree(), 'status');
+    assert_eq(
+        [status.text, status.classes.includes('tone-danger')],
+        ["Couldn't read the menu", true],
+        'an error, not a quiet "Empty"',
+    );
     failed.dispose();
     await assert_frees(() => tray_menu(svc.tray.items.get()[0]));
     await assert_frees(() => w.tray());
+});
+
+test('a long entry is cut, its full text in the tooltip', async () => {
+    const long = 'Open the conversation with everyone in the project channel';
+    host.fake_tray({ items: [CHAT], menus: { [CHAT.id]: [{ id: 1, label: long }] } });
+    await settle();
+    const menu = opened(() => tray_menu(svc.tray.items.get()[0]));
+    await settle();
+    const [entry] = with_class(menu.tree(), 'entry');
+    const [title] = with_class(entry, 'title');
+    const [line] = with_class(entry, 'line');
+    assert_eq([title.ellipsized, line.tooltip], [true, long]);
+    menu.dispose();
+    apps([]);
+    await settle();
 });
 
 await run();

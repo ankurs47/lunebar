@@ -257,6 +257,10 @@ test('app menu: name, count, windows with workspaces, actions and close all', as
         ],
     );
     assert_eq(has(with_class(rows[0], 'workspace')[0], 'here'), true);
+    const nested = all(tree(), 'GtkButton').flatMap((b) =>
+        b.children.flatMap((c) => all(c, 'GtkButton')),
+    );
+    assert_eq(nested.length, 0, 'no button inside another, which would take its clicks');
     send(FOCUSED.filter((x) => x.id !== 'b'));
     await settle();
     assert_eq(shown_texts(tree()).includes('Close window'), true);

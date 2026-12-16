@@ -34,30 +34,30 @@ export function tray_menu(item) {
     // A row is built for its structure, so a change to it is a new row.
     const key = (/** @type {Entry} */ e) =>
         [top.peek()?.id ?? 0, e.id, e.separator, e.toggle ?? '', e.submenu].join('/');
-    // Without a mark or an icon on any entry, the labels needn't leave room for one.
-    const leads = () => !(entries.get() ?? []).every((e) => e.toggle === null && e.icon === null);
-    const entry = (/** @type {unknown} */ _, /** @type {Signal} */ e) =>
-        entry_row(e, choose, leads);
+    const entry = (/** @type {unknown} */ _, /** @type {Signal} */ e) => entry_row(e, choose);
     const status = () => status_of(entries.get(), read.error.get());
+    const failed = () => entries.get() === null && read.error.get() !== null;
     const back = () => path.set(path.peek().slice(0, -1));
-    return w.column(
-        [
-            w.header(() => item.title.get() ?? item.id, {
-                subtitle: () => top.get()?.label ?? null,
-                icon: () => item.icon.get() ?? icon.app_generic,
+    return w.panel({
+        class: 'tray_menu',
+        title: () => item.title.get() ?? item.id,
+        subtitle: () => top.get()?.label ?? null,
+        icon: () => item.icon.get() ?? icon.app_generic,
+        width: 'sm',
+        body: [
+            w.show(() => path.get().length > 0, back_row(back)),
+            w.label(status, {
+                class: { status: true, failed },
+                xalign: 0,
+                wrap: true,
+                // A failed read is an error, not a quiet "Empty" or "Loading…".
+                tone: () => (failed() ? 'danger' : null),
+                emphasis: () => (failed() ? null : 'muted'),
+                visible: () => status() !== '',
             }),
-            w.section(null, [
-                w.show(() => path.get().length > 0, back_row(back)),
-                w.label(status, {
-                    xalign: 0,
-                    emphasis: 'muted',
-                    visible: () => status() !== '',
-                }),
-                w.column([w.each(() => entries.get() ?? [], entry, { key })], { gap: 'sm' }),
-            ]),
+            w.each(() => entries.get() ?? [], entry, { key }),
         ],
-        { class: 'tray_menu', min_width: 240 },
-    );
+    });
 }
 
 /**
@@ -108,81 +108,46 @@ function status_of(entries, error) {
 
 /** @param {() => void} back */
 function back_row(back) {
-    return w.button(
-        w.row([w.icon(icon.chevron_left, { class: 'lead', min_width: 16 }), w.label('Back')]),
-        { class: ['entry', 'back'], emphasis: 'dim', on_click: back },
-    );
+    return w.item({
+        icon: icon.chevron_left,
+        title: 'Back',
+        class: ['entry', 'back'],
+        emphasis: 'dim',
+        on_click: back,
+    });
 }
 
 /**
- * One entry: a separator, or a button with its lead (a toggle's mark, else its icon), label and,
- * for a submenu, a chevron. The checked entry's label reads strong, its marks the accent.
+ * One entry: a separator, or a `w.item` with its lead (a toggle's mark, else its icon), its label
+ * (cut, the full text in its tooltip) and, for a submenu, a chevron.
  *
  * @param {Signal} signal the entry, as `w.each` gives it
  * @param {(entry: Entry) => void} choose
- * @param {() => boolean} leads whether the page's rows have a lead column
  */
-function entry_row(signal, choose, leads) {
+function entry_row(signal, choose) {
     const entry = /** @type {Entry} */ (signal.peek());
     if (entry.separator) return w.separator({ class: 'entry_separator' });
     const now = () => /** @type {Entry} */ (signal.get());
-    return w.button(
-        w.row([
-            lead(entry, now, leads),
-            w.label(() => now().label, {
-                xalign: 0,
-                hexpand: true,
-                emphasis: () => (now().checked ? 'strong' : null),
+    const lead = entry.toggle
+        ? { mark: entry.toggle, checked: () => now().checked }
+        : { icon: () => now().icon };
+    return w.item({
+        ...lead,
+        title: () => now().label,
+        ...(entry.submenu && {
+            trailing: w.icon(icon.chevron_right, {
+                class: 'chevron',
+                size: 'sm',
+                emphasis: 'muted',
             }),
-            ...(entry.submenu
-                ? [
-                      w.icon(icon.chevron_right, {
-                          class: 'chevron',
-                          size: 'sm',
-                          emphasis: 'muted',
-                      }),
-                  ]
-                : []),
-        ]),
-        {
-            class: {
-                entry: true,
-                toggle: entry.toggle !== null,
-                checked: () => now().checked,
-                submenu: entry.submenu,
-            },
-            sensitive: () => now().enabled,
-            on_click: () => choose(/** @type {Entry} */ (signal.peek())),
+        }),
+        class: {
+            entry: true,
+            toggle: entry.toggle !== null,
+            checked: () => now().checked,
+            submenu: entry.submenu,
         },
-    );
-}
-
-/**
- * The column before an entry's label, the same width on every row so labels line up: a check
- * (empty while unchecked, its room kept), a radio's dot, or the entry's icon.
- *
- * @param {Entry} entry
- * @param {() => Entry} now
- * @param {() => boolean} visible
- */
-function lead(entry, now, visible) {
-    if (entry.toggle === 'radio') {
-        const mark = () => (now().checked ? icon.radio_on : icon.radio_off);
-        return w.icon(mark, {
-            class: ['lead', 'mark', 'radio'],
-            min_width: 16,
-            tone: () => (now().checked ? 'accent' : null),
-            emphasis: () => (now().checked ? null : 'muted'),
-            visible,
-        });
-    }
-    if (entry.toggle === 'check') {
-        return w.icon(() => (now().checked ? icon.check : null), {
-            class: ['lead', 'mark'],
-            min_width: 16,
-            tone: 'accent',
-            visible,
-        });
-    }
-    return w.icon(() => now().icon, { class: ['lead', 'entry_icon'], min_width: 16, visible });
+        sensitive: () => now().enabled,
+        on_click: () => choose(/** @type {Entry} */ (signal.peek())),
+    });
 }

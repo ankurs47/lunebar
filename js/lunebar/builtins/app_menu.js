@@ -94,41 +94,42 @@ function window_item(win, { compositor, here, can_move }, several) {
         if (target !== null) win.move_to(target);
         dropdown.close();
     };
-    return w.item({
-        title: () => title_of(win),
-        trailing: w.row(
-            [
-                w.chip(chip, {
+    // The icon buttons are the item's siblings: a button inside its button would take its clicks.
+    return w.row(
+        [
+            w.item({
+                title: () => title_of(win),
+                trailing: w.chip(chip, {
                     class: { workspace: true, here: is_here },
                     size: 'sm',
                     tone: () => (is_here() ? 'accent' : null),
                     emphasis: () => (is_here() ? null : 'muted'),
                 }),
-                w.icon_button(icon.bring_here, {
-                    class: 'bring_here',
-                    emphasis: 'muted',
-                    tooltip: 'Bring to this workspace',
-                    visible: () => can_move && here.get() !== null && !is_here(),
-                    on_click: bring,
-                }),
-                w.icon_button(icon.close, {
-                    class: 'close',
-                    emphasis: 'muted',
-                    tooltip: 'Close window',
-                    visible: several,
-                    on_click: () => win.close(),
-                }),
-            ],
-            { gap: 'xs', valign: 'center' },
-        ),
-        class: { window: true, focused: win.focused },
-        selected: win.focused,
-        emphasis: () => (win.focused.get() ? 'strong' : 'dim'),
-        on_click: () => {
-            win.focus();
-            dropdown.close();
-        },
-    });
+                selected: win.focused,
+                emphasis: () => (win.focused.get() ? 'strong' : 'dim'),
+                hexpand: true,
+                on_click: () => {
+                    win.focus();
+                    dropdown.close();
+                },
+            }),
+            w.icon_button(icon.bring_here, {
+                class: 'bring_here',
+                emphasis: 'muted',
+                tooltip: 'Bring to this workspace',
+                visible: () => can_move && here.get() !== null && !is_here(),
+                on_click: bring,
+            }),
+            w.icon_button(icon.close, {
+                class: 'close',
+                emphasis: 'muted',
+                tooltip: 'Close window',
+                visible: several,
+                on_click: () => win.close(),
+            }),
+        ],
+        { class: { window: true, focused: win.focused }, gap: 'xs' },
+    );
 }
 
 /**
