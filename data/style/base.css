@@ -739,9 +739,15 @@ entry:focus-within {
   font-weight: var(--weight-strong, 700);
 }
 
-/* One class, before the emphases, states and variants, so any of them on the counter wins. */
-.unread {
-  color: var(--tone, var(--accent));
+/* The colour is set by one class, before the emphases, states and variants, so any of them on the
+   counter wins; unread only gives it a value (unset otherwise, so it inherits). Scoped to the
+   counter: w.notifications has `.unread` too. */
+.counter {
+  color: var(--_counter-fg);
+}
+
+.counter.unread {
+  --_counter-fg: var(--tone, var(--accent));
 }
 
 /* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */

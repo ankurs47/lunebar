@@ -331,11 +331,14 @@ mod tests {
                 [counter(&["counter", "unread", "selected"]), counter(&["selected"])],
                 [counter(&["counter", "unread", "armed"]), counter(&["armed"])],
                 [counter(&["counter", "unread"]), counter(&["counter"])],
+                // w.notifications has `.unread` too, and keeps the module's colour.
+                [counter(&["notifications", "module", "unread"]), counter(&["module"])],
             ];
             drop(sheets);
             colors
         });
-        let Some([filled, selected, armed, unread]) = colors else { return };
+        let Some([filled, selected, armed, unread, notifications]) = colors else { return };
+        assert_eq!(notifications[0], notifications[1], "unread is the counter's alone");
         assert_eq!(filled[0], filled[1], "filled wins over unread");
         assert_eq!(selected[0], selected[1], "selected wins over unread");
         assert_eq!(armed[0], armed[1], "armed wins over unread");
