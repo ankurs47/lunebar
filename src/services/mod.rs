@@ -158,6 +158,11 @@ impl Services {
         self.compositor.compositor()
     }
 
+    /// Calls `f` after each compositor snapshot, once the runtimes have it.
+    pub fn follow_compositor(&self, f: impl Fn() + 'static) {
+        self.compositor.follow(f);
+    }
+
     /// `svc.audio`, connected to the audio server while its feeds run.
     pub fn audio(&self) -> &Rc<AudioService> {
         self.audio.get_or_init(|| AudioService::new(Pulse::new()))

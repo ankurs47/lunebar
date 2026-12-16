@@ -10,6 +10,7 @@ use crate::compositor::Compositor;
 use crate::compositor::command::Command;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{HostError, Value};
+use crate::source::Notifier;
 
 static TABLE: Table = Table {
     name: "compositor",
@@ -45,19 +46,27 @@ static TABLE: Table = Table {
 pub struct CompositorService {
     compositor: Rc<Compositor>,
     published: Rc<Published>,
+    // The app, which hides bars on fullscreen; told after the runtimes.
+    follower: Notifier,
 }
 
 impl CompositorService {
     pub fn new(compositor: Rc<Compositor>) -> Rc<Self> {
         let published = Published::ready(&TABLE, values(&compositor));
-        let service = Rc::new(Self { compositor, published });
+        let service = Rc::new(Self { compositor, published, follower: Notifier::default() });
         let weak = Rc::downgrade(&service);
         service.compositor.listen(move || {
             if let Some(s) = weak.upgrade() {
                 s.published.publish(values(&s.compositor));
+                s.follower.notify();
             }
         });
         service
+    }
+
+    /// Calls `f` after each snapshot, in place of the previous follower.
+    pub fn follow(&self, f: impl Fn() + 'static) {
+        self.follower.listen(Rc::new(f));
     }
 
     pub fn compositor(&self) -> &Rc<Compositor> {
@@ -172,6 +181,16 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(*list[0].get("name"), Value::Null);
         assert_eq!(*values.get("focused_window"), Value::Null);
+    }
+
+    #[test]
+    fn the_follower_hears_each_snapshot() {
+        let (service, fake) = faked(vec![]);
+        let heard = Rc::new(std::cell::Cell::new(0));
+        let counted = heard.clone();
+        service.follow(move || counted.set(counted.get() + 1));
+        service.compositor.fake(fake, Caps::of(&[Cap::Workspaces]), vec![ws("1", true)], vec![]);
+        assert_eq!(heard.get(), 1);
     }
 
     #[test]

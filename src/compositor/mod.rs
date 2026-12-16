@@ -12,6 +12,7 @@ mod niri;
 mod sway;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -172,6 +173,23 @@ impl Compositor {
         windows
     }
 
+    /// The outputs showing a fullscreen window: one on an active workspace or, where a window's
+    /// workspace isn't known, the focused one. None without `caps.fullscreen`.
+    pub fn fullscreen_outputs(&self) -> HashSet<String> {
+        let workspaces = self.workspaces();
+        let shown = |w: &Window| match w.workspace.as_ref() {
+            Some(id) if workspaces.iter().any(|ws| &ws.id == id) => {
+                workspaces.iter().any(|ws| &ws.id == id && ws.active)
+            }
+            _ => w.focused,
+        };
+        self.windows()
+            .into_iter()
+            .filter(|w| w.fullscreen && shown(w))
+            .filter_map(|w| w.output)
+            .collect()
+    }
+
     /// The keyboard layouts; none without `caps.keyboard_layout`.
     pub fn keyboard_layouts(&self) -> KeyboardLayouts {
         let allowed = self.caps().has(Cap::KeyboardLayout);
@@ -268,6 +286,41 @@ mod tests {
             Cap::WindowWorkspaces,
         ]));
         assert_eq!(compositor.windows(), [window]);
+    }
+
+    #[test]
+    fn an_output_is_fullscreen_while_it_shows_a_fullscreen_window() {
+        let compositor = Compositor::new("sway", |_| None);
+        let ws = |id: &str, output: &str, active| Workspace {
+            id: id.into(),
+            output: Some(output.into()),
+            active,
+            ..Workspace::default()
+        };
+        let full = |workspace: Option<&str>, output: &str, focused| Window {
+            workspace: workspace.map(str::to_owned),
+            output: Some(output.into()),
+            focused,
+            fullscreen: true,
+            ..Window::default()
+        };
+        compositor.items.set_workspaces(vec![ws("1", "A", true), ws("2", "B", false)]);
+        compositor.items.set_windows(vec![
+            full(Some("1"), "A", false),
+            // On a workspace that isn't shown.
+            full(Some("2"), "B", false),
+            // Its workspace unknown: only while focused.
+            full(None, "C", true),
+            full(None, "D", false),
+            Window { output: Some("E".into()), ..Window::default() },
+        ]);
+        let all = [Cap::Workspaces, Cap::Windows, Cap::WindowWorkspaces, Cap::Fullscreen];
+        compositor.caps.set(Caps::of(&all));
+        let mut outputs: Vec<_> = compositor.fullscreen_outputs().into_iter().collect();
+        outputs.sort();
+        assert_eq!(outputs, ["A", "C"]);
+        compositor.caps.set(Caps::of(&all[..3]));
+        assert!(compositor.fullscreen_outputs().is_empty());
     }
 
     #[test]

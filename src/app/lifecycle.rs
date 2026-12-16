@@ -59,6 +59,7 @@ impl App {
         *self.styles.borrow_mut() = Some(Styles::new(&display, &self.config_dir));
         crate::icons::register(&display);
         self.follow_monitors(&display);
+        self.follow_fullscreen();
         self.watch_config_files();
         self.start_compositor(display);
     }
@@ -143,6 +144,16 @@ impl App {
             .filter_map(Result::ok)
             .for_each(|m| self.follow_connector(&m));
         *self.monitors_handler.borrow_mut() = Some(Handlers::new(&monitors, vec![id]));
+    }
+
+    // A window going fullscreen or leaving it shows or hides the bars with `hide_on_fullscreen`.
+    fn follow_fullscreen(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        self.services.follow_compositor(move || {
+            if let Some(app) = weak.upgrade() {
+                app.show_bars();
+            }
+        });
     }
 
     fn follow_connector(self: &Rc<Self>, monitor: &gtk::gdk::Monitor) {
