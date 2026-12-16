@@ -34,9 +34,9 @@ export const tray = w.define('tray', {
                 is_shown(item, hidden, passive),
             ),
         );
-        // The icons together on a soft pill, so they read as one group wherever the tray sits.
+        // Its pill is the module's (`--module-*`), as every module's is: a surface of its own would
+        // draw a second pill inside the module's under `islands` and `leaves`.
         return w.strip(shown, item_button, {
-            surface: 'panel',
             visible: () => t.available.get() && shown.get().length > 0,
         });
     },
@@ -76,7 +76,7 @@ function item_button(item) {
             tone: () => (item.status.get() === 'attention' ? 'accent' : null),
             variant: () => (item.status.get() === 'attention' ? 'tinted' : null),
             emphasis: () => (item.status.get() === 'passive' ? 'faint' : null),
-            tooltip: () => tooltip_of(item),
+            tooltip: tooltip_of(item),
             on_click: (/** @type {{ dropdown?: { open: () => void } }} */ self) =>
                 activate(item, () => self.dropdown?.open()),
             on_middle_click: () => item.secondary_activate(),
@@ -101,12 +101,13 @@ export function* click(item, open_menu) {
 }
 
 /**
- * The item's tooltip: its own text, else its title, and what the clicks do.
+ * The item's tooltip: its own text, else its title, and its menu where it has one.
  *
  * @param {TrayItem} item
  */
 function tooltip_of(item) {
-    const text = item.tooltip.get() ?? item.title.get() ?? item.id;
-    const hint = item.has_menu.get() ? ' · right-click for its menu' : '';
-    return `${text}${hint}`;
+    return {
+        title: () => item.tooltip.get() ?? item.title.get() ?? item.id,
+        hints: { right_click: () => (item.has_menu.get() ? 'see its menu' : null) },
+    };
 }
