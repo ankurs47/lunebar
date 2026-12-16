@@ -385,6 +385,19 @@ test('the closed-set props become `<prop>-<value>` classes, replaced as they cha
     assert_eq(tree(widget).classes.sort(), ['emphasis-muted', 'size-sm']);
 });
 
+test('a ghost button is .variant-ghost; toned and dimmed, it keeps both classes', () => {
+    const button = mount(
+        w.button('x', { variant: 'ghost', tone: 'danger', emphasis: 'dim', on_click: () => {} }),
+    );
+    const classes = tree(button).classes;
+    const expected = ['variant-ghost', 'tone-danger', 'toned', 'emphasis-dim', 'clickable'];
+    assert_eq(
+        expected.every((c) => classes.includes(c)),
+        true,
+        classes.join(' '),
+    );
+});
+
 test('a closed-set prop other than tone may turn null, removing its class', async () => {
     const emphasis = state(/** @type {string | null} */ ('muted'));
     const widget = mount(w.text('x', { emphasis }));

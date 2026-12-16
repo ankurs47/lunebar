@@ -32,6 +32,21 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
 - **base.css resets GTK's button chrome with a plain `button` rule:** its provider is above GTK's
   theme, so priority beats the theme and Lunebar's own classes beat the reset by specificity. A
   `window.bar button` reset outranked `.chip`, `.module`, `.selected` and the variants.
+- **Each look prop owns its own variables:** `tone` sets only `--tone`/`--on-tone`; `variant`
+  (`plain | ghost | tinted | filled | outline`), a state (`selected`, `armed`) or a component sets
+  a control's private `--_bg`, `--_bg-hover` and `--_bg-active`, and one pair of `:hover`/`:active`
+  rules, last in base.css, paints them. So a filled, tinted or selected control keeps its look
+  under the pointer, and pressed always wins over hovered (`:hover:active` too). Every control
+  resets them, so an ancestor's variant doesn't reach it. Writing `color`/`background` from each
+  prop at competing specificities made hovered filled controls unreadable.
+- **`emphasis` mixes the color it's on:** toned or on a colored variant, it mixes that hue toward
+  the surface, so a muted danger is a muted red, never grey.
+- **`size` pads only controls, chips and ghosts:** it sets `--_pad-x`/`--_pad-y` (with the type
+  and icon sizes), which they read; an icon or label isn't indented.
+- **The surface ladder is ordered in both schemes:** sunken is always deeper than raised, so
+  tracks show and pressed (sunken) is deeper than hovered (raised) in light mode too.
+- **No pointer cursor from CSS:** GTK 4 has no `cursor` property; a hand cursor on controls needs
+  `gtk_widget_set_cursor` in code (a follow-up).
 - **Reduced motion is GTK's:** `gtk-enable-animations` turns CSS animations off; the
   `prefers-reduced-motion` query needs GTK 4.22, above the 4.20 lunebar targets.
 

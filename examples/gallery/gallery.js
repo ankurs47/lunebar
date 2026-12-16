@@ -14,7 +14,7 @@
 import { state, w } from 'lunebar';
 
 const TONES = ['neutral', 'accent', 'info', 'success', 'warning', 'danger'];
-const VARIANTS = ['plain', 'tinted', 'filled', 'outline'];
+const VARIANTS = ['plain', 'ghost', 'tinted', 'filled', 'outline'];
 const EMPHASES = ['strong', 'normal', 'dim', 'muted', 'faint'];
 const SIZES = ['sm', 'md', 'lg'];
 

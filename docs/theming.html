@@ -56,6 +56,7 @@
           <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of How props paint"></button>
         </div>
         <div class="tree-branch">
+          <a class="tree-link sub2" href="#primitives-variants">Variants</a>
           <a class="tree-link sub2" href="#primitives-states">States</a>
           <a class="tree-link sub2" href="#primitives-shapes">Surfaces, shapes and styles</a>
         </div>
@@ -170,16 +171,32 @@ color inside it.</p>
 rule each in base.css; a theme changes them with variables, never a selector. <code>tone</code> sets
 <code>--tone</code> and <code>--on-tone</code>, inherited so the nearest <code>.tone-*</code> wins;
 toned text and icons take the hue themselves, a toned container only passes it down.
-<code>variant</code> reads <code>--tone</code> (the accent's with none set) to paint plain, tinted,
-filled or outline. <code>emphasis</code> reads the grays. Data primitives (graphs, progress,
-sliders, switches) fill with <code>var(--tone, var(--accent))</code>.</p>
+<code>variant</code> reads <code>--tone</code> (the accent's with none set) and gives a control
+its background at rest, hovered and pressed (<a href="#primitives-variants">below</a>).
+<code>emphasis</code> reads the grays; on a toned widget or a colored variant it mixes that hue
+toward the surface instead, so a muted danger is a muted red. <code>size</code> scales type and
+icons, and pads only buttons, chips and ghosts: a sized icon or label isn't indented. Data
+primitives (graphs, progress, sliders, switches, spinners) fill with
+<code>var(--tone, var(--accent))</code>, a checked switch's knob with <code>--on-tone</code>.</p>
+<h3 id="primitives-variants">Variants</h3>
+<p>Each variant keeps its look under the pointer, one step stronger, and a pressed control always
+reads deeper than a hovered one, in dark and light.</p>
+<table>
+<tr><th>Variant</th><th>At rest</th><th>Hovered, pressed</th></tr>
+<tr><td><code>plain</code></td><td>The tone's text, no background</td><td><code>--hover-bg</code>, <code>--pressed-bg</code></td></tr>
+<tr><td><code>ghost</code></td><td>The text's own color (a tone's, toned), no background, padded like a control</td><td>A wash of the tone, else the text</td></tr>
+<tr><td><code>tinted</code></td><td>A wash of the tone (<code>--tinted-bg</code>), the tone's text</td><td>A stronger wash</td></tr>
+<tr><td><code>filled</code></td><td>The tone, <code>--on-tone</code> text</td><td>The tone at 88%, then 78%</td></tr>
+<tr><td><code>outline</code></td><td>A border in the tone (<code>--outline-border</code>), the tone's text</td><td>A wash of the tone</td></tr>
+</table>
 <h3 id="primitives-states">States</h3>
 <table>
 <tr><th>State</th><th>Variables</th></tr>
 <tr><td><code>:hover</code></td><td><code>--hover-bg</code>, <code>--hover-shadow</code></td></tr>
 <tr><td><code>:active</code> (pressed)</td><td><code>--pressed-bg</code></td></tr>
-<tr><td><code>:focus-visible</code></td><td><code>--focus-ring</code></td></tr>
-<tr><td><code>.selected</code></td><td><code>--selected-bg</code>, <code>--selected-fg</code>, <code>--selected-border</code>, <code>--selected-shadow</code> — the one current-item state: the active workspace, the open module, the connected network, the calendar's today</td></tr>
+<tr><td><code>:focus-visible</code></td><td><code>--focus-ring</code>: a 2 px ring inside the widget, switches included</td></tr>
+<tr><td><code>.selected</code></td><td><code>--selected-bg</code>, <code>--selected-fg</code>, <code>--selected-border</code>, <code>--selected-shadow</code> — the one current-item state: the active workspace, the open module, the connected network, the calendar's today. Hovered and pressed, it mixes toward <code>--selected-fg</code>; a <code>tinted</code> or <code>filled</code> variant paints over it</td></tr>
+<tr><td><code>.armed</code></td><td><code>--armed-bg</code>, <code>--armed-fg</code>, <code>--armed-shadow</code> — a second click confirms</td></tr>
 <tr><td><code>.disabled</code>, <code>:disabled</code></td><td><code>--disabled-opacity</code> (0.45)</td></tr>
 <tr><td><code>.pending</code>, <code>.stale</code>, <code>.failed</code></td><td><code>--pending-opacity</code>, <code>--pending-animation</code>, <code>--stale-opacity</code>, <code>--failed-opacity</code></td></tr>
 </table>
@@ -327,7 +344,7 @@ component only if it wants to. Every component takes <code>tone</code>, <code>em
 <tr><td><code>.section</code></td><td><code>--panel-bg</code>, <code>--panel-border</code>, <code>--panel-radius</code>, <code>--panel-shadow</code>, <code>--panel-padding</code>, <code>--panel-gap</code></td></tr>
 <tr><td><code>.empty</code></td><td><code>--empty-icon-size</code>, <code>--empty-padding</code>, <code>--empty-gap</code></td></tr>
 <tr><td><code>.separator</code></td><td><code>--separator-color</code>, <code>--separator-margin</code></td></tr>
-<tr><td><code>.item</code></td><td><code>--row-padding</code>, <code>--row-radius</code>, <code>--row-gap</code>, <code>--row-hover-bg</code>, <code>--row-selected-bg</code>, <code>--row-icon-size</code>, <code>--row-body-margin</code></td></tr>
+<tr><td><code>.item</code></td><td><code>--row-padding</code>, <code>--row-radius</code>, <code>--row-gap</code>, <code>--row-hover-bg</code>, <code>--row-pressed-bg</code>, <code>--row-selected-bg</code>, <code>--row-icon-size</code>, <code>--row-body-margin</code></td></tr>
 <tr><td><code>.level</code></td><td><code>--level-gap</code>, <code>--level-names-gap</code>, <code>--level-mute-size</code>; the mute button reads the control variables, the slider the track variables</td></tr>
 <tr><td><code>.gauge</code></td><td><code>--gauge-gap</code>, <code>--gauge-label-width</code>; the track variables</td></tr>
 <tr><td><code>.table</code>, <code>.facts</code></td><td><code>--table-row-gap</code>, <code>--table-col-gap</code></td></tr>

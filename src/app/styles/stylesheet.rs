@@ -225,6 +225,29 @@ mod tests {
         assert_eq!(armed[0], armed[1], "armed wins over a tone");
     }
 
+    // Emphasis is loudness on top of the colour: a muted danger label or tinted button is a muted
+    // red or accent, not the grey an untoned one takes.
+    #[test]
+    fn styles_emphasis_keeps_a_tone_or_variant_colour() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let label = |classes: &[&str]| fg(gtk::Label::new(None), classes);
+            let button = |classes: &[&str]| fg(gtk::Button::new(), classes);
+            let colors = [
+                label(&["emphasis-muted"]),
+                label(&["toned", "tone-danger", "emphasis-muted"]),
+                button(&["variant-tinted", "emphasis-muted"]),
+                button(&["variant-ghost", "toned", "tone-danger", "emphasis-muted"]),
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([grey, toned, tinted, ghost]) = colors else { return };
+        assert_ne!(toned, grey, "a muted danger label is not grey");
+        assert_ne!(tinted, grey, "a muted tinted button is not grey");
+        assert_eq!(ghost, toned, "a muted danger ghost is the muted danger");
+    }
+
     /// base.css and the default palette on the display while the guard lives.
     fn shipped_on_display() -> impl Drop {
         struct Loaded(gdk::Display, Vec<Stylesheet>);
