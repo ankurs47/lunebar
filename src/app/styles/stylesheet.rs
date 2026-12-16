@@ -295,6 +295,48 @@ mod tests {
         assert_eq!(selected, rest);
     }
 
+    // An untoned message keeps the panel's border on all four sides; only a toned one draws the
+    // accent at its start.
+    #[test]
+    fn styles_an_untoned_message_keeps_the_panel_border() {
+        let widths = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let width = |classes: &[&str]| {
+                let message = gtk::Box::default();
+                classes.iter().for_each(|c| message.add_css_class(c));
+                message.measure(gtk::Orientation::Horizontal, -1).0
+            };
+            let plain = width(&["message"]);
+            let theme = css_on_display(":root { --panel-border: 3px solid red; }");
+            let bordered = width(&["message"]);
+            drop((theme, sheets));
+            (plain, bordered)
+        });
+        let Some((plain, bordered)) = widths else { return };
+        assert_eq!(bordered - plain, 6, "the panel border on both sides");
+    }
+
+    #[test]
+    fn styles_base_css_reads_no_undefined_radius() {
+        let (_, text) = crate::embedded_file("data/style/base.css").expect("base.css is embedded");
+        assert!(!text.contains("--radius-md"), "no theme defines --radius-md");
+    }
+
+    /// `css` on the display, above the shipped sheets, while the guard lives.
+    fn css_on_display(css: &str) -> impl Drop {
+        struct Loaded(gdk::Display, gtk::CssProvider);
+        impl Drop for Loaded {
+            fn drop(&mut self) {
+                gtk::style_context_remove_provider_for_display(&self.0, &self.1);
+            }
+        }
+        let display = gdk::Display::default().expect("a display once GTK initialized");
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(css);
+        gtk::style_context_add_provider_for_display(&display, &provider, USER + 10);
+        Loaded(display, provider)
+    }
+
     /// base.css and the default palette on the display while the guard lives.
     fn shipped_on_display() -> impl Drop {
         struct Loaded(gdk::Display, Vec<Stylesheet>);

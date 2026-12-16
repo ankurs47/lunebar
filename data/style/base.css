@@ -757,12 +757,13 @@ entry:focus-within {
   padding: var(--message-padding, var(--_space-2));
   background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
   border: var(--panel-border, none);
-  border-left: var(--message-accent, var(--border-width, 1px) solid transparent);
-  border-radius: var(--panel-radius, var(--radius-sm, 4px));
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius-sm, 4px)));
   box-shadow: var(--panel-shadow, none);
 }
 
+/* Only a toned message draws the accent, so an untoned one keeps the panel's border. */
 .message.toned {
+  border-left: var(--message-accent, var(--border-width, 1px) solid);
   border-left-color: var(--tone);
 }
 
