@@ -2,9 +2,8 @@
 # Runs CI's jobs locally in a container like the runner (tools/ci/Containerfile: Ubuntu 26.04,
 # CI's packages, no GPU, no session services), so failures show up before a push.
 #   tools/ci/local.sh [--ref <rev>] [step...]
-# Steps: build test sanitizers smoke perf (default: all), and valgrind (the nightly leak check,
-# a few minutes; only when named). The working tree is tested, tracked and untracked files alike,
-# unless --ref names a commit. Needs podman (or docker as podman).
+# Steps: build test sanitizers smoke perf (default: all). The working tree is tested, tracked and
+# untracked files alike, unless --ref names a commit. Needs podman (or docker as podman).
 set -euo pipefail
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$root"
@@ -55,7 +54,11 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
             sanitizers)
                 step sanitizers
                 RUSTFLAGS=-Zsanitizer=address cargo +nightly test -q --lib \
-                    --target x86_64-unknown-linux-gnu 2>&1 | grep -E "^test result|FAILED|ERROR" ;;
+                    --target x86_64-unknown-linux-gnu 2>&1 | grep -E "^test result|FAILED|ERROR"
+                RUSTFLAGS=-Zsanitizer=address cargo +nightly build -q \
+                    --target x86_64-unknown-linux-gnu
+                tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug \
+                    || { sway_log; exit 1; } ;;
             smoke)
                 step smoke
                 # Compiled before Sway starts, as in CI.
@@ -71,12 +74,8 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
                 step perf
                 tools/bench/run.sh tests/perf/churn.sh target/release "$CYCLES" || { sway_log; exit 1; }
                 tools/bench/run.sh tests/perf/budget.sh target/release || { sway_log; exit 1; } ;;
-            valgrind)
-                step valgrind
-                cargo build -q
-                tools/bench/run.sh tests/perf/valgrind.sh target/debug || { sway_log; exit 1; } ;;
             *)
-                echo "unknown step: $s (build test sanitizers smoke perf valgrind)"; exit 2 ;;
+                echo "unknown step: $s (build test sanitizers smoke perf)"; exit 2 ;;
         esac
     done
     echo; echo "all passed: $STEPS"

@@ -29,7 +29,7 @@ env:
 #   PRs: everything.
 #   Pushes to main: everything but lint (already checked on the PR); catches PRs that pass alone
 #   but break together.
-#   Nightly and manual: like main, with the leak checks run five times as long, and valgrind.
+#   Nightly and manual: like main, with the churn leak check run five times as long.
 jobs:
   build:
     name: Build, clippy and tests (cargo)
@@ -47,23 +47,34 @@ jobs:
       - run: cargo test
 
   sanitizers:
-    name: Unit tests with AddressSanitizer
+    name: Unit tests and the bar with AddressSanitizer
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    env:
+      RUSTFLAGS: -Zsanitizer=address
+      ASAN_OPTIONS: detect_leaks=1
     steps:
       - uses: actions/checkout@v7
-      - name: Install build dependencies
+      - name: Install build dependencies and Sway
         uses: ./.github/actions/apt-install
         with:
-          lists: tools/ci/apt-build.txt
+          lists: tools/ci/apt-build.txt tools/ci/apt-smoke.txt
       - run: rustup toolchain install --profile minimal nightly
       - uses: Swatinem/rust-cache@v2
         with:
           key: asan
       - run: cargo +nightly test --lib --target x86_64-unknown-linux-gnu
-        env:
-          RUSTFLAGS: -Zsanitizer=address
-          ASAN_OPTIONS: detect_leaks=1
+      - run: cargo +nightly build --target x86_64-unknown-linux-gnu
+      # LeakSanitizer reads library symbol tables, so unlike Valgrind it needs no debug packages
+      # on Ubuntu (#112).
+      - name: No leaks or memory errors in the bar
+        run: tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sway-log-sanitizers
+          path: tools/bench/sway.log
+          if-no-files-found: ignore
 
   lint:
     name: Rust, JS types, JS, shell and text (pre-commit)
@@ -132,10 +143,6 @@ jobs:
           CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
         run: tools/bench/run.sh tests/perf/budget.sh target/release
-      # A few minutes, so nightly and on manual runs only.
-      - name: No leaks under valgrind
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: cargo build && tools/bench/run.sh tests/perf/valgrind.sh target/debug
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
