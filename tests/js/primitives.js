@@ -457,6 +457,16 @@ test('flow: children in order through w.each, with spacing', async () => {
     assert_eq(texts(), ['c', 'a']);
 });
 
+test('flow: a hidden child leaves no gap; its slot hides with it', async () => {
+    const shown = state(false);
+    const flow = mount(w.flow([w.label('a'), w.label('b', { visible: shown }), w.label('c')]));
+    const slots = () => tree(flow).children.map((c) => c.visible);
+    assert_eq(slots(), [true, false, true]);
+    shown.set(true);
+    await settle();
+    assert_eq(slots(), [true, true, true]);
+});
+
 test('options are checked when the blueprint is made', () => {
     const message = (/** @type {() => unknown} */ fn) => thrown(fn).message;
     assert_eq(message(() => w.progress(1, { marks: { warn: '70' } })).includes("'marks'"), true);

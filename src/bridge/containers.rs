@@ -56,6 +56,11 @@ fn place_in_flow(flow: &gtk::FlowBox, child: &gtk::Widget, after: Option<&gtk::W
     }
     let position = after.and_then(wrapper).map_or(0, |w| w.index() + 1);
     flow.insert(child, position);
+    // The flow box lays out its wrappers, which stay visible when the child hides: a hidden
+    // child would leave a gap. The binding goes with the wrapper.
+    if let Some(own) = wrapper(child) {
+        child.bind_property("visible", &own, "visible").sync_create().build();
+    }
 }
 
 /// Takes `child` out of whatever holds it.
