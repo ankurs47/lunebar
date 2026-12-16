@@ -1,44 +1,122 @@
-/* Lunebar's built-in default theme (docs/design/theming.md): the seeds and tones, Catppuccin Mocha,
-   and Latte under a light colour scheme (both MIT). It loads under every theme, so a theme of your
-   own sets only what it changes: everything else derives from the seeds in base.css (the greys, the
-   raised and sunken surfaces, the tints and the states). A three-colour theme
-   (`--surface`, `--text`, `--accent`) is complete. */
+/* Lunebar's built-in default theme, Drift (docs/design/theming.md): a quiet see-through bar with
+   one signature, the leaf shape (two round corners, two tight ones) on every surface, and one
+   violet accent. It loads under every theme, so a theme of your own sets only what it changes:
+   every colour here derives from the seeds, so a three-colour theme (`--surface`, `--text`,
+   `--accent`) recolours all of it, and the greys, the raised and sunken surfaces and the states
+   derive from them in base.css. */
 
 :root {
   /* Seeds: every other colour derives from these. */
-  --surface: #1e1e2e;
-  --text: #cdd6f4;
-  --accent: #cba6f7;
+  --surface: #14151d;
+  --text: #eceef6;
+  --accent: #8b7cf6;
+
+  /* Muted text a step brighter than base.css's, to hold on the see-through bar; still derived,
+     so a theme's own seeds move it. */
+  --text-muted: mix(var(--text), var(--surface), 0.4);
 
   /* Tones: the semantic hues; no derivation gives them their meaning. */
-  --info: #89b4fa;
-  --success: #a6e3a1;
-  --warning: #f9e2af;
-  --danger: #f38ba8;
+  --info: #38bdf8;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
 
   /* Text drawn on each tone. */
-  --on-accent: #1e1e2e;
-  --on-info: #1e1e2e;
-  --on-success: #1e1e2e;
-  --on-warning: #1e1e2e;
-  --on-danger: #1e1e2e;
+  --on-accent: #0c0d13;
+  --on-info: #0c0d13;
+  --on-success: #0c0d13;
+  --on-warning: #0c0d13;
+  --on-danger: #0c0d13;
+
+  --bar-font-size: 13px;
+  --bar-font-weight: 500;
+  --font-size: 12px;
+
+  /* The leaf, in three sizes. Set on each component's radius, not on --radius-*, which themes
+     compose into their own corners (`var(--radius-lg) 0 var(--radius-lg) 0`) and so must stay
+     one length. The surfaces that follow a theme's --shape-radius still do; the leaf is only
+     their fallback. */
+  --leaf-sm: 7px 3px 7px 3px;
+  --leaf: 10px 4px 10px 4px;
+  --leaf-lg: 14px 5px 14px 5px;
+
+  --module-radius: var(--shape-radius, var(--leaf));
+  --group-radius: var(--shape-radius, var(--leaf));
+  --raised-radius: var(--shape-radius, var(--leaf));
+  --sunken-radius: var(--shape-radius, var(--leaf));
+  --overlay-radius: var(--shape-radius, var(--leaf-lg));
+  --panel-radius: var(--shape-radius, var(--leaf-lg));
+  --strip-radius: var(--leaf);
+  --control-radius: var(--leaf);
+  --row-radius: var(--leaf-sm);
+  --choice-radius: var(--leaf-sm);
+  --chip-radius: var(--leaf-sm);
+  --entry-radius: var(--leaf-sm);
+  --status-radius: var(--leaf-sm);
+  --header-icon-radius: var(--leaf-sm);
+  --switch-radius: 11px 5px 11px 5px;
+  --switch-thumb-radius: 8px 3px 8px 3px;
+  --dropdown-radius: var(--shape-radius, 18px 6px 18px 6px);
+
+  /* Dropdowns hover with the accent, not a grey. */
+  --hover-bg: alpha(var(--accent), 0.12);
+  --pressed-bg: alpha(var(--accent), 0.2);
+
+  --bar-bg: alpha(var(--surface), 0.55);
+  --bar-edge-border: 1px solid alpha(var(--text), 0.08);
+  --bar-padding-x: 10px;
+  --bar-padding-y: 3px;
+  --section-gap: 6px;
+
+  --module-padding-x: 10px;
+  --group-bg: alpha(var(--text), 0.05);
+  --group-padding: 0 2px;
+  --group-gap: 0;
+
+  --bar-hover-bg: alpha(var(--accent), 0.16);
+  --bar-pressed-bg: alpha(var(--accent), 0.26);
+  --module-open-bg: alpha(var(--accent), 0.22);
+
+  --dropdown-bg: alpha(mix(var(--surface), var(--text), 0.02), 0.96);
+  --dropdown-border: 1px solid alpha(var(--accent), 0.18);
+  --dropdown-shadow: 0 18px 40px var(--drop-shadow), inset 0 1px 0 alpha(white, 0.05);
+  --panel-bg: alpha(var(--text), 0.04);
+  --dropdown-padding: 14px;
+  --dropdown-animation: drift_in;
+  --dropdown-duration: 260ms;
 }
 
+/* Light: a frosted white bar, ink text, a deeper violet that holds its contrast on white, and the
+   tones darkened to match. Everything above re-derives from these. */
 @media (prefers-color-scheme: light) {
   :root {
-    --surface: #eff1f5;
-    --text: #4c4f69;
-    --accent: #8839ef;
+    --surface: #f5f5f9;
+    --text: #23242e;
+    --accent: #6a58e8;
 
-    --info: #1e66f5;
-    --success: #40a02b;
-    --warning: #df8e1d;
-    --danger: #d20f39;
+    --info: #0277b8;
+    --success: #058a5c;
+    --warning: #b45309;
+    --danger: #d61f45;
 
-    --on-accent: #eff1f5;
-    --on-info: #eff1f5;
-    --on-success: #eff1f5;
-    --on-warning: #eff1f5;
-    --on-danger: #eff1f5;
+    --on-accent: #ffffff;
+    --on-info: #ffffff;
+    --on-success: #ffffff;
+    --on-warning: #ffffff;
+    --on-danger: #ffffff;
+
+    --bar-bg: alpha(var(--surface), 0.7);
+  }
+}
+
+/* The dropdowns' entrance: a short drop into place. */
+@keyframes drift_in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

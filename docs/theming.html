@@ -112,14 +112,19 @@
 <tr><td>GTK's built-in theme, pinned</td><td>The bar looks the same on every system</td></tr>
 <tr><td><code>~/.config/gtk-4.0/gtk.css</code></td><td>Your desktop-wide GTK CSS</td></tr>
 <tr><td>Base stylesheet</td><td>Lunebar's own: recolors every GTK widget the themes don't reach (sliders, switches, level bars, …). <code>base_style: false</code> drops it</td></tr>
-<tr><td>Default palette</td><td>The built-in <code>default</code> theme, loaded under every theme</td></tr>
+<tr><td>Default theme</td><td>The built-in <code>default</code> theme, Drift, loaded under every theme</td></tr>
 <tr><td>The theme</td><td><code>themes/&lt;name&gt;/theme.css</code></td></tr>
 <tr><td><code>style.css</code></td><td>Yours; always beats the base and the theme</td></tr>
 </table>
 
 <h2 id="themes">Themes</h2>
-<p>A theme is a folder of CSS. The built-in <code>default</code> palette loads under every theme, so
-a theme sets only what it changes — <code>:root { --accent: #88c0d0; }</code> is a whole theme.
+<p>A theme is a folder of CSS. The built-in <code>default</code> theme, Drift, loads under every
+theme: a see-through bar, one violet accent and the leaf shape (two round corners, two tight ones)
+on every surface, with a light palette under a light color scheme. Its colors all derive from the
+seeds, so a theme sets only what it changes — <code>:root { --accent: #88c0d0; }</code> is a whole
+theme, Drift's form in your color. To change the shape, set a component's radius
+(<code>--module-radius</code>, <code>--row-radius</code>, …) or <code>--shape-radius</code>; the
+leaf's sizes are <code>--leaf-sm</code>, <code>--leaf</code> and <code>--leaf-lg</code>.
 An unknown name is logged and the current theme stays. <code>theme</code> may be a signal, so
 switching themes is one line: <code>theme: saved_theme</code> where <code>saved_theme</code> is a
 signal. (Saving the choice across restarts comes with planned <code>bar.persist</code>.)</p>
