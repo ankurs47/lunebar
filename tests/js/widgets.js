@@ -5,7 +5,17 @@ import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { file_of } from 'lunebar:/lunebar/widgets/image.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { on_cleanup, state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test, thrown, until, wait } from './harness.js';
+import {
+    assert_eq,
+    live,
+    needs_display,
+    run,
+    settle,
+    test,
+    thrown,
+    until,
+    wait,
+} from './harness.js';
 
 needs_display();
 
@@ -220,10 +230,89 @@ test('a button: several children in a row, on_click from clicked, the clickable 
 });
 
 test('a button with one child', () => {
-    const button = mount(w.button(w.icon('go-next-symbolic')));
+    const on_click = () => {};
+    const button = mount(w.button(w.icon('go-next-symbolic'), { on_click }));
     assert_eq(tree(button).children[0].type, 'GtkImage');
-    const text = mount(w.button('Go'));
+    const text = mount(w.button('Go', { on_click }));
     assert_eq(tree(text).children[0].text, 'Go');
+});
+
+test('clickable: a primary click or on_scroll, not a middle or right click alone', () => {
+    const clickable = (/** @type {any} */ bp) => tree(mount(bp)).classes.includes('clickable');
+    const fn = () => {};
+    assert_eq(
+        [
+            clickable(w.row(['x'], { on_middle_click: fn })),
+            clickable(w.row(['x'], { on_right_click: fn })),
+            clickable(w.row(['x'], { dropdown: w.dropdown(() => 'y', { button: 'middle' }) })),
+            clickable(w.row(['x'], { on_scroll: fn })),
+            clickable(w.row(['x'], { on_click: fn })),
+            clickable(w.button('x', { dropdown: () => 'y' })),
+        ],
+        [false, false, false, true, true, true],
+    );
+});
+
+test('an icon button: a centred square button around its icon', () => {
+    let clicks = 0;
+    const button = mount(w.icon_button('window-close-symbolic', { on_click: () => clicks++ }));
+    const t = tree(button);
+    assert_eq(t.type, 'GtkButton');
+    assert_eq(
+        ['button', 'icon_button', 'clickable'].every((c) => t.classes.includes(c)),
+        true,
+    );
+    assert_eq([button.get('valign'), button.get('halign')], ['center', 'center']);
+    assert_eq(t.children[0].type, 'GtkImage');
+    button.emit('clicked');
+    assert_eq(clicks, 1);
+    const start = mount(
+        w.icon_button('window-close-symbolic', { on_click: () => {}, valign: 'start' }),
+    );
+    assert_eq(start.get('valign'), 'start', 'a given valign wins');
+});
+
+test('confirm: the first click arms, a second runs on_click, the timeout disarms', async () => {
+    let clicks = 0;
+    const button = mount(
+        w.button('Forget', {
+            confirm: { prompt: 'Sure?', timeout: '80ms' },
+            tooltip: 'Forget it',
+            on_click: () => clicks++,
+        }),
+    );
+    const armed = () => tree(button).classes.includes('armed');
+    button.emit('clicked');
+    await settle();
+    assert_eq([armed(), clicks, button.get('tooltip_text')], [true, 0, 'Sure?']);
+    button.emit('clicked');
+    await settle();
+    assert_eq([armed(), clicks, button.get('tooltip_text')], [false, 1, 'Forget it']);
+    button.emit('clicked');
+    await settle();
+    await wait(120);
+    await settle();
+    assert_eq([armed(), clicks], [false, 1], 'the timeout disarmed it');
+    button.emit('clicked');
+    await settle();
+    assert_eq([armed(), clicks], [true, 1], 'a click arms it again');
+});
+
+test('confirm: the countdown line shows while armed; the owner frees its timers', async () => {
+    const timers = live('timers');
+    const owner = new Owner(current_owner());
+    const button = build(
+        w.icon_button('window-close-symbolic', { confirm: true, on_click: () => {} }),
+        new Mount({ owner }),
+    );
+    const line = () => tree(button).children[0].children[1].children[0];
+    assert_eq(line().visible, false);
+    button.emit('clicked');
+    await settle();
+    assert_eq([line().visible, button.get('tooltip_text')], [true, 'Click again to confirm']);
+    assert_eq(live('timers') > timers, true, 'arming ticks');
+    owner.dispose();
+    assert_eq(live('timers'), timers);
 });
 
 test('components are called once per mount with its context and owner', () => {

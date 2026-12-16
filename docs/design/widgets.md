@@ -23,6 +23,20 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   keeps its role's default (`--module-gap`, `--dropdown-gap`, ...). GTK's `spacing` property is
   never set (GTK adds it to `border-spacing`); `w.flow`, whose GtkFlowBox ignores
   `border-spacing`, alone keeps a pixel `spacing`.
+- **The button contract:** `w.button` and `w.icon_button` need a primary click action, `on_click`
+  or a `dropdown` the left button opens, checked when the blueprint is made (so `lunebar check`
+  reports it at its line). A middle or right click alone goes on `w.row`/`w.box`. `.clickable`
+  (hover and pressed looks) comes only with a primary click action or `on_scroll`. A `w.button`
+  without a variant is ghost: `.button` pads it like a control, early in base.css so a
+  component's padding and the variants win.
+- **`w.icon_button(icon, options)`** is the one icon-only control: a square hit target (24/28/32
+  px by `size`, `md` by default), centered (`valign`/`halign: 'center'` unless given), so
+  dropdowns don't hand-roll padded icon buttons.
+- **`confirm` on a control** (`true | prompt | { prompt, timeout }`, needs `on_click`): the first
+  click arms through `bar.arming()` (3 s by default), adding `.armed`, the prompt as the tooltip
+  and the arming line along the bottom (an overlay, so the size doesn't jump); a second click
+  within the timeout runs `on_click`. The arming belongs to the mount's owner, which frees its
+  timers.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
 - **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
   a user's dropdown matches the built-ins.

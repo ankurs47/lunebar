@@ -210,6 +210,30 @@ function buttons_page() {
         by_tone('By emphasis', (tone) =>
             EMPHASES.map((emphasis) => w.button(emphasis, { tone, emphasis, on_click: nothing })),
         ),
+        ...SIZES.map((size) =>
+            by_tone(`Icon buttons, size ${size}`, (tone) =>
+                VARIANTS.map((variant) =>
+                    w.icon_button('starred-symbolic', {
+                        tone,
+                        variant,
+                        size,
+                        tooltip: variant,
+                        on_click: nothing,
+                    }),
+                ),
+            ),
+        ),
+        w.section('Confirm', [
+            line('click twice', [
+                w.button('Close all', { confirm: true, on_click: nothing }),
+                w.icon_button('user-trash-symbolic', {
+                    tone: 'danger',
+                    tooltip: 'Forget',
+                    confirm: 'Click again to forget',
+                    on_click: nothing,
+                }),
+            ]),
+        ]),
     ];
 }
 

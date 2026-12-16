@@ -17,6 +17,7 @@ import { graph } from './graph.js';
 import { grid } from './grid.js';
 import { group } from './group.js';
 import { icon } from './icon.js';
+import { icon_button } from './icon_button.js';
 import { image } from './image.js';
 import { label } from './label.js';
 import { meter } from './meter.js';
@@ -73,6 +74,7 @@ const primitives = {
     spinner,
     graph,
     button,
+    icon_button,
     slider,
     switch: toggle_switch,
     entry,

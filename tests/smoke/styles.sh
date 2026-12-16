@@ -122,7 +122,8 @@ CSS
 scenario="a size on a bar button pads it past the bar's button reset"
 cat >"$dir/init.js" <<'EOF2'
 import { w } from 'lunebar';
-export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg' })] } } };
+const on_click = () => {};
+export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg', on_click })] } } };
 EOF2
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 60 60
@@ -131,7 +132,8 @@ ok
 scenario="an outline variant with no tone set borders a bar button with the accent"
 cat >"$dir/init.js" <<'EOF2'
 import { w } from 'lunebar';
-export default { bars: { main: { left: [w.button(w.label(''), { variant: 'outline' })] } } };
+const on_click = () => {};
+export default { bars: { main: { left: [w.button(w.label(''), { variant: 'outline', on_click })] } } };
 EOF2
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 50 50
@@ -141,7 +143,8 @@ ok
 scenario="--bar-density scales the space steps on the bar"
 cat >"$dir/init.js" <<'EOF2'
 import { w } from 'lunebar';
-export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg' })] } } };
+const on_click = () => {};
+export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg', on_click })] } } };
 EOF2
 cat >"$dir/style.css" <<'CSS'
 window.bar label { min-height: 40px; }
@@ -158,7 +161,11 @@ scenario="a surface on the bar keeps --bar-density"
 cat >"$dir/init.js" <<'EOF2'
 import { w } from 'lunebar';
 export default {
-    bars: { main: { left: [w.button(w.label(''), { size: 'lg', surface: 'sunken' })] } },
+    bars: {
+        main: {
+            left: [w.button(w.label(''), { size: 'lg', surface: 'sunken', on_click: () => {} })],
+        },
+    },
 };
 EOF2
 XDG_CONFIG_HOME=$config start "$lunebar"

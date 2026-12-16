@@ -277,6 +277,12 @@ button {
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
+/* `w.button` with no variant is ghost (widgets.md): padded like a control, by its size or a
+   step. Early, so a component's own padding (a module's, a chip's, a row's) and the variants win. */
+.button {
+  padding: var(--_pad-y, var(--_space-1)) var(--_pad-x, var(--_space-2));
+}
+
 /* A sized surface is a card: its size pads it. Early, so a component's own padding (a module's,
    a section's, a chip's) still wins when it has no size. */
 .surface-panel,
@@ -1285,6 +1291,24 @@ image.toned,
   --_pad-x: var(--_space-4);
   font-size: var(--font-lg, 1.2em);
   -gtk-icon-size: var(--icon-lg, 24px);
+}
+
+/* `w.icon_button`: a square hit target around its centred icon, by size (md without one); after
+   the variants and sizes, whose padding would stretch it. */
+.icon_button {
+  padding: 0;
+  min-width: var(--icon-button-md, 28px);
+  min-height: var(--icon-button-md, 28px);
+}
+
+.icon_button.size-sm {
+  min-width: var(--icon-button-sm, 24px);
+  min-height: var(--icon-button-sm, 24px);
+}
+
+.icon_button.size-lg {
+  min-width: var(--icon-button-lg, 32px);
+  min-height: var(--icon-button-lg, 32px);
 }
 
 /* `w.icon`: its colour comes from the tone and emphasis on its ancestors, its shadow from a

@@ -158,7 +158,7 @@ function month_grid(shown, cells, week_numbers) {
     const cell = (c) => {
         // A cell's kind never changes: its slot decides it. Its state stays a class for overrides.
         const kind = c.kind.get();
-        return w.button(c.text, {
+        return w.label(c.text, {
             class: [kind, { selected: c.today, today: c.today }],
             tone: () => (c.today.get() ? 'accent' : null),
             variant: () => (c.today.get() ? 'filled' : null),
