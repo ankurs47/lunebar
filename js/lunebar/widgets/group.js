@@ -51,7 +51,7 @@ export const group = define({
         mark_own_spacing(widget, bp);
         groups.add(widget);
         bind_props(widget, bp, mount, { spacing: 'spacing' });
-        const shown = new Visibility(widget);
+        const shown = new Visibility(widget, mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, ...rest } = bp.props;
         apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
@@ -67,9 +67,14 @@ export class Visibility {
     /** @type {Map<Widget, () => void>} each child's `notify::visible` listener, by child */
     listeners = new Map();
 
-    /** @param {Widget} box */
-    constructor(box) {
+    /**
+     * @param {Widget} box
+     * @param {import('../owner.js').Owner} owner the box's mount owner: listeners live as long as it, not as long as
+     *   whatever effect placed the child (a `w.each` update clears its own).
+     */
+    constructor(box, owner) {
         this.box = box;
+        this.owner = owner;
     }
 
     /** @param {boolean} wanted */
@@ -83,7 +88,7 @@ export class Visibility {
         if (!this.listeners.has(child)) {
             this.listeners.set(
                 child,
-                child.on('notify::visible', () => this.update()),
+                this.owner.run(() => child.on('notify::visible', () => this.update())),
             );
         }
         this.update();

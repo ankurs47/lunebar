@@ -20,7 +20,7 @@ export const collapsing = define({
     props: { ...COMMON_PROPS, caption: fixed(any) },
     build(bp, mount) {
         const widget = new Widget('box', { orientation: 'vertical', visible: false });
-        const shown = new Visibility(widget);
+        const shown = new Visibility(widget, mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, caption, ...rest } = bp.props;
         apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
