@@ -280,7 +280,8 @@ button {
 /* `w.button` with no variant (`.default_variant`) is ghost (widgets.md, `.variant-ghost` below):
    padded like a control, by its size or a step, and toned, its text and hover take the tone.
    Early, so a component's own padding (a module's, a chip's, a row's) wins, and the toned states
-   (`.toned.selected`, `.toned.armed`) say their colour again. Untoned, it keeps the control hover. */
+   (`.toned.armed`, `.toned.default_variant.selected`, `.toned.selected`) say their backgrounds
+   and colour again. Untoned, it keeps the control hover. */
 .button {
   padding: var(--_pad-y, var(--_space-1)) var(--_pad-x, var(--_space-2));
 }
@@ -1221,8 +1222,11 @@ image.toned,
 
 /* The one current-item state: the active workspace, the open module, the current choice, today.
    Before the variants that paint a background, so a variant a widget sets deliberately (today's
-   `variant: filled`) paints over the state's own. A selected module takes --module-selected-bg. */
-.selected {
+   `variant: filled`) paints over the state's own. A selected module takes --module-selected-bg.
+   A toned button with no variant says it again over its tone's hover (`.toned.default_variant`);
+   not every toned widget, which would beat the variants. */
+.selected,
+.toned.default_variant.selected {
   --_bg: var(--_module-selected-bg, var(--_selected-bg));
   --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
   --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
@@ -1367,8 +1371,9 @@ image {
    before the variants, so a variant paints over it.) */
 
 /* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
-   component's own rules give it its surface. */
-.armed {
+   component's own rules give it its surface. Toned too, over a toned button's own hover. */
+.armed,
+.toned.armed {
   --_bg: var(--armed-bg, transparent);
   --_bg-hover: alpha(var(--danger), 0.16);
   --_bg-active: alpha(var(--danger), 0.26);
