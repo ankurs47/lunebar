@@ -428,14 +428,14 @@ entry:focus-within {
 
 .header > box > .title,
 .item .title {
-  font-weight: 700;
+  font-weight: var(--weight-strong, 700);
 }
 
 .header .subtitle,
 .item .subtitle,
 .stat .detail {
   color: var(--_text-muted);
-  font-size: smaller;
+  font-size: var(--font-sm, 0.85em);
 }
 
 /* Stacks that read as one block. */
@@ -467,12 +467,13 @@ entry:focus-within {
   box-shadow: var(--panel-shadow, none);
 }
 
+/* A section's caption reads the caption tokens, with small capitals as its own default. */
 .section > .caption {
   color: alpha(var(--tone, var(--accent)), 0.85);
-  font-size: 0.7em;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
+  font-size: var(--font-caption, 0.7em);
+  font-weight: var(--weight-display, 800);
+  letter-spacing: var(--caption-tracking, 1.5px);
+  text-transform: var(--caption-case, uppercase);
   margin: 0 2px;
 }
 
@@ -527,8 +528,8 @@ entry:focus-within {
 
 .item > button,
 .tray_menu button.entry {
-  --_bg-hover: var(--row-hover-bg, alpha(var(--text), 0.08));
-  --_bg-active: var(--row-pressed-bg, alpha(var(--text), 0.14));
+  --_bg-hover: var(--row-hover-bg, var(--_hover-bg));
+  --_bg-active: var(--row-pressed-bg, var(--_pressed-bg));
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
@@ -590,7 +591,7 @@ entry:focus-within {
 
 .item > .error {
   color: var(--danger);
-  font-size: smaller;
+  font-size: var(--font-sm, 0.85em);
   margin: 0 8px 4px;
 }
 
@@ -780,7 +781,7 @@ entry:focus-within {
 }
 
 .message .title {
-  font-weight: 700;
+  font-weight: var(--weight-strong, 700);
 }
 
 .message .time,
