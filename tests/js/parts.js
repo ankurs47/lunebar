@@ -156,8 +156,8 @@ test('a root that builds nothing takes no room; a source stands in for a service
     assert_eq([tree().visible, texts(tree())], [true, ['40%']]);
 });
 
-test('header: icon, title over subtitle, a pill chip with its value as a class, trailing', async () => {
-    const pill = state('Connected');
+test('header: icon, title over subtitle, a pill chip, trailing', async () => {
+    const pill = state(/** @type {string | number} */ ('Connected'));
     const tree = mount(
         w.header('Wi-Fi', {
             subtitle: 'home',
@@ -174,8 +174,12 @@ test('header: icon, title over subtitle, a pill chip with its value as a class, 
             p && has(p, 'Connected'),
             has(/** @type {Tree} */ (find(tree(), 'icon')), 'icon'),
         ],
-        [true, true, true],
+        [true, false, true],
+        "the pill's text is no class",
     );
+    pill.set(3);
+    await settle();
+    assert_eq(find(tree(), 'chip')?.classes.includes('3'), false);
     pill.set('');
     await settle();
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
@@ -247,6 +251,8 @@ test('stat: caption and figure, a detail and note, a level bar and a chart only 
         [true, true],
     );
     assert_eq(JSON.stringify(plain()).includes('GtkLevelBar'), false);
+    assert_eq(has(plain(), 'compact'), false);
+    assert_eq(has(mount(w.stat('CPU', '5%', { compact: true }))(), 'compact'), true);
 });
 
 test('item: spinner and insensitive while busy, its error reason under it', async () => {
@@ -440,6 +446,26 @@ test('empty: icon over title and note, a spinner while loading', async () => {
     loading.set(false);
     await settle();
     assert_eq(tree().visible, true);
+});
+
+test('empty: an action goes under the note', () => {
+    const tree = mount(
+        w.empty('bell-symbolic', 'Offline', { action: w.button('Retry', { on_click: () => {} }) }),
+    );
+    assert_eq(texts(tree()), ['Offline', 'Retry']);
+    assert_eq(find(tree(), 'action') !== undefined, true);
+});
+
+test('facts: values take the width left and wrap when asked', () => {
+    const tree = mount(w.facts([['IP', '10.0.0.1']], { wrap: true }));
+    const value = /** @type {Tree} */ (find(tree(), 'value'));
+    assert_eq(
+        [
+            host.get(/** @type {number} */ (value.id), 'hexpand'),
+            host.get(/** @type {number} */ (value.id), 'wrap'),
+        ],
+        [true, true],
+    );
 });
 
 test('banner: a toned message on the status line; hides while the text does', async () => {

@@ -53,10 +53,10 @@ export function tray_menu(item) {
                     emphasis: 'muted',
                     visible: () => status() !== '',
                 }),
-                w.column([w.each(() => entries.get() ?? [], entry, { key })], { spacing: 4 }),
+                w.column([w.each(() => entries.get() ?? [], entry, { key })], { gap: 'sm' }),
             ]),
         ],
-        { class: 'tray_menu', spacing: 8, min_width: 240 },
+        { class: 'tray_menu', min_width: 240 },
     );
 }
 
@@ -109,9 +109,7 @@ function status_of(entries, error) {
 /** @param {() => void} back */
 function back_row(back) {
     return w.button(
-        w.row([w.icon(icon.chevron_left, { class: 'lead', min_width: 16 }), w.label('Back')], {
-            spacing: 10,
-        }),
+        w.row([w.icon(icon.chevron_left, { class: 'lead', min_width: 16 }), w.label('Back')]),
         { class: ['entry', 'back'], emphasis: 'dim', on_click: back },
     );
 }
@@ -129,26 +127,23 @@ function entry_row(signal, choose, leads) {
     if (entry.separator) return w.separator({ class: 'entry_separator' });
     const now = () => /** @type {Entry} */ (signal.get());
     return w.button(
-        w.row(
-            [
-                lead(entry, now, leads),
-                w.label(() => now().label, {
-                    xalign: 0,
-                    hexpand: true,
-                    emphasis: () => (now().checked ? 'strong' : null),
-                }),
-                ...(entry.submenu
-                    ? [
-                          w.icon(icon.chevron_right, {
-                              class: 'chevron',
-                              size: 'sm',
-                              emphasis: 'muted',
-                          }),
-                      ]
-                    : []),
-            ],
-            { spacing: 10 },
-        ),
+        w.row([
+            lead(entry, now, leads),
+            w.label(() => now().label, {
+                xalign: 0,
+                hexpand: true,
+                emphasis: () => (now().checked ? 'strong' : null),
+            }),
+            ...(entry.submenu
+                ? [
+                      w.icon(icon.chevron_right, {
+                          class: 'chevron',
+                          size: 'sm',
+                          emphasis: 'muted',
+                      }),
+                  ]
+                : []),
+        ]),
         {
             class: {
                 entry: true,

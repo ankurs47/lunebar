@@ -131,7 +131,7 @@ window.bar.position-bottom {
 }
 
 /* --dropdown-gap: between a dropdown's components. After .row and .column, so it wins on a root
-   row or column; plain and early, so a widget's own rule and `spacing` still win. */
+   row or column; plain and early, so a widget's own rule and `gap` still win. */
 .dropdown_root {
   border-spacing: var(--dropdown-gap, var(--_space-3));
 }
@@ -221,11 +221,31 @@ box.group {
   padding: var(--group-padding, 0);
 }
 
-/* A row, column, group or grid given `spacing` takes only that: GTK adds the property to
-   border-spacing. */
-box.own_spacing,
-grid.own_spacing {
+/* `gap`: a row, column, group or grid given a step of the space scale (widgets.md, "Gap"). Two
+   classes, so it beats a role's default (a module's --module-gap, a part's own gap). */
+box.gap-none.gap-none,
+grid.gap-none.gap-none {
   border-spacing: 0;
+}
+
+box.gap-xs.gap-xs,
+grid.gap-xs.gap-xs {
+  border-spacing: var(--_space-1);
+}
+
+box.gap-sm.gap-sm,
+grid.gap-sm.gap-sm {
+  border-spacing: var(--_space-2);
+}
+
+box.gap-md.gap-md,
+grid.gap-md.gap-md {
+  border-spacing: var(--_space-3);
+}
+
+box.gap-lg.gap-lg,
+grid.gap-lg.gap-lg {
+  border-spacing: var(--_space-4);
 }
 
 /* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
@@ -477,6 +497,14 @@ entry:focus-within {
   margin: 0 2px;
 }
 
+/* Figures that change in place keep their width: tabular digits even where a theme's font or a
+   user's rule set other numeric variants. */
+.meter .value,
+.counter .count,
+.stat .figure {
+  font-feature-settings: "tnum";
+}
+
 .stat {
   border-spacing: var(--stat-gap, var(--_space-2));
 }
@@ -703,6 +731,16 @@ entry:focus-within {
 
 .column.empty > image {
   -gtk-icon-size: var(--empty-icon-size, 40px);
+}
+
+/* The title says what's missing; the note under it is quieter and smaller. */
+.column.empty > .title {
+  color: var(--_text-dim);
+  font-weight: var(--weight-strong, 700);
+}
+
+.column.empty > .note {
+  font-size: var(--font-sm, 0.85em);
 }
 
 /* `w.chip`: a pill of text and an icon, tinted by its tone and variant. */

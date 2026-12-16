@@ -51,7 +51,7 @@ export function app_menu(app, entry, menu) {
     return w.column(
         [
             header(app, entry),
-            w.section('Windows', [w.column([w.each(windows, window_row)], { spacing: 4 })]),
+            w.section('Windows', [w.column([w.each(windows, window_row)], { gap: 'sm' })]),
             w.section(null, [
                 w.show(entry, (/** @type {unknown} */ _, /** @type {Signal} */ s) =>
                     launchers(s.peek()),
@@ -59,7 +59,7 @@ export function app_menu(app, entry, menu) {
                 close_all(windows),
             ]),
         ],
-        { class: 'app_menu', spacing: 8, min_width: 280 },
+        { class: 'app_menu', min_width: 280 },
     );
 }
 

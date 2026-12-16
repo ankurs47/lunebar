@@ -3,7 +3,7 @@
 // (`levelbar block.filled.warning`); below the lowest mark the block is `.normal`.
 
 import { name, number, orientation, record_of } from '../checks.js';
-import { bind_prop, bind_props } from './bind.js';
+import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { Bounds } from './bounds.js';
 import { apply_common } from './common.js';
@@ -55,10 +55,29 @@ export const progress = define({
             marks = v;
             place_marks();
         });
-        bind_props(widget, bp, mount, { orientation: 'orientation' });
+        bind_orientation(widget, bp, mount);
         return apply_common(widget, bp, mount);
     },
 });
+
+/**
+ * The orientation, horizontal by default; a horizontal bar is centered vertically unless given
+ * `valign`, so it keeps its height in a row taller than it rather than stretching.
+ *
+ * @param {Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+function bind_orientation(widget, bp, mount) {
+    const own_valign = 'valign' in bp.props;
+    /** @param {string} o */
+    const apply = (o) => {
+        widget.set('orientation', o);
+        if (!own_valign) widget.set('valign', o === 'horizontal' ? 'center' : 'fill');
+    };
+    if ('orientation' in bp.props) bind_prop(bp, 'orientation', mount, apply);
+    else apply('horizontal');
+}
 
 /**
  * Replaces the bar's offsets with `bands`.

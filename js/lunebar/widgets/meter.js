@@ -89,7 +89,7 @@ export const meter = define_widget(
                     label_widget(shown, {
                         class: 'value',
                         xalign: 0,
-                        min_chars: options.value_chars,
+                        min_chars: options.value_chars ?? VALUE_CHARS[String(format)],
                     }),
             ];
             const classes = options.levels
@@ -177,3 +177,11 @@ const NAMED = {
     duration: (/** @type {number | null} */ s) => formats.duration(s),
     celsius: formats.celsius,
 };
+
+/**
+ * The widest text of a named format with a bounded width, the value's `value_chars` when not
+ * given, so the value doesn't shift as it changes: `'100%'`.
+ *
+ * @type {Record<string, number>}
+ */
+const VALUE_CHARS = { percent: 4 };

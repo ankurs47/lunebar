@@ -3,11 +3,12 @@
 // text primitives style (`.title`, `.caption`, ...); the shorthands fix it.
 
 import { boolean, number, text } from '../checks.js';
+import { State } from '../signal.js';
 import { bind_prop, bind_props } from './bind.js';
-import { define } from './blueprint.js';
+import { Blueprint, define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { fixed, value } from './props.js';
+import { fixed, is_dynamic, value } from './props.js';
 import { gtk_limit, Widget } from './widget.js';
 
 /** The text props `w.label` and `w.text` share, besides the common props. */
@@ -31,7 +32,12 @@ export const TEXT_PROPS = {
 export function build_label(bp, mount, classes = []) {
     const widget = new Widget('label', { use_markup: bp.props.markup === true });
     widget.add_class(...classes);
-    bind_prop(bp, 'text', mount, (v) => widget.set('label', v == null ? '' : String(v)));
+    // Only reactive text needs a signal for the visibility; static text decides it once.
+    const has_text = 'visible' in bp.props || !is_dynamic(bp.props.text) ? null : new State(false);
+    bind_prop(bp, 'text', mount, (v) => {
+        widget.set('label', v == null ? '' : String(v));
+        has_text?.set(v != null);
+    });
     bind_prop(bp, 'max_chars', mount, (v) => limit_width(widget, v));
     bind_prop(bp, 'min_chars', mount, (v) => widget.set('width_chars', gtk_limit(v)));
     bind_prop(bp, 'wrap', mount, (v) => {
@@ -39,7 +45,22 @@ export function build_label(bp, mount, classes = []) {
         widget.set('wrap_mode', 'word_char');
     });
     bind_props(widget, bp, mount, { xalign: 'xalign' });
-    return apply_common(widget, bp, mount);
+    return apply_common(widget, visible_with_text(bp, has_text), mount);
+}
+
+/**
+ * No text (`null` or `undefined`, from a value or a signal, or none given) hides the label, so it
+ * leaves no gap, unless `visible` is given; `''` stays shown, a deliberate spacer. It is the
+ * `visible` prop, so an anchor stays shown while its dropdown is open.
+ *
+ * @param {Blueprint} bp
+ * @param {State | null} has_text set by the text binding of reactive text; null otherwise
+ */
+function visible_with_text(bp, has_text) {
+    if ('visible' in bp.props) return bp;
+    if (!has_text && bp.props.text != null) return bp;
+    const visible = has_text ?? false;
+    return new Blueprint(bp.primitive, { ...bp.props, visible }, bp.children, bp.site);
 }
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */

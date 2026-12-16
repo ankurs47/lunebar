@@ -33,7 +33,8 @@ export const brightness = w.define('brightness', {
         const shown = fields(picked);
         const kind = () => picked()?.kind.get() ?? null;
         return w.meter(() => icon.brightness(shown.level.get()), shown.level, {
-            format: percent && ((/** @type {number | null} */ v) => format.percent(v)),
+            // Of the default `max`, 100: the level as is, and `value_chars` so it doesn't shift.
+            format: percent ? 'percent' : false,
             step: scroll_step,
             class: { backlight: () => kind() === 'backlight', ddc: () => kind() === 'ddc' },
             visible: () => picked() !== null,
@@ -73,7 +74,6 @@ export function brightness_list({ source } = {}) {
     if (typeof b.hold === 'function') b.hold('live');
     return w.column([w.each(b.displays, display_row)], {
         class: 'brightness_list',
-        spacing: 4,
         min_width: 280,
         // Hidden without a display, so a section around it collapses.
         visible: () => b.displays.get().length > 0,

@@ -31,7 +31,7 @@ export function network_connection({ source } = {}) {
                     ['DNS', text((l) => l.dns.get())],
                     ['MAC', text((l) => l.hw_address.get())],
                 ],
-                { key: (/** @type {unknown[]} */ [caption]) => caption, spacing: 6 },
+                { key: (/** @type {unknown[]} */ [caption]) => caption, gap: 'md' },
             ),
             rates(n, link),
         ],
@@ -73,6 +73,6 @@ function rates(n, link) {
             w.label(shown('↓', n.rx_rate), { xalign: 0, tone: 'info' }),
             w.label(shown('↑', n.tx_rate), { xalign: 0, tone: 'success' }),
         ],
-        { spacing: 16 },
+        { gap: 'lg' },
     );
 }

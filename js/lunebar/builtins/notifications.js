@@ -41,7 +41,6 @@ export const notifications = w.define('notifications', {
                 // `.swaync`, ...; a custom source may have no `daemon`. `.new` stays a hook, for
                 // a CSS bounce in a user's own stylesheet.
                 class: [{ unread, dnd: n.dnd, new: rising(n) }, ...(n.daemon ? [n.daemon] : [])],
-                spacing: 2,
                 visible: n.available,
                 tooltip: () => tooltip(n),
                 on_click: (/** @type {Self} */ self) => open_panel(n, self),

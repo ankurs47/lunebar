@@ -77,7 +77,7 @@ export function calendar(options = {}) {
             w.section('Now', [time_row(at, seconds)]),
             w.section(null, [month_bar(shown, current), month_grid(shown, cells, week_numbers)]),
         ],
-        { class: 'calendar', spacing: 8, min_width: 300 },
+        { class: 'calendar', min_width: 300 },
     );
 }
 
@@ -94,7 +94,7 @@ function time_row(at, seconds) {
             seconds && w.display(at(':%S'), { size: 'sm', emphasis: 'muted', valign: 'end' }),
             w.detail(at('Day %-j'), { hexpand: true, xalign: 1, valign: 'end' }),
         ],
-        { spacing: 2 },
+        { gap: 'xs' },
     );
 }
 
@@ -131,7 +131,7 @@ function month_bar(shown, current) {
                 on_click: step(1),
             }),
         ],
-        { class: 'month_bar', spacing: 4 },
+        { class: 'month_bar', gap: 'sm' },
     );
 }
 
@@ -173,7 +173,7 @@ function month_grid(shown, cells, week_numbers) {
     };
     return w.grid([w.each(cells, cell, { key: 'slot' })], {
         columns: week_numbers ? 8 : 7,
-        spacing: 2,
+        gap: 'xs',
         on_scroll,
     });
 }

@@ -15,6 +15,14 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - Inputs are controlled: sliders and switches show their signal, not their own state, and set it
   when it's writable.
 - A signal child whose value is `null`, `false` or `''` hides, as a static `null` is skipped.
+- **`w.label(null)` hides:** a label whose text is `null` or `undefined` (a value or a signal's)
+  hides, so it leaves no gap, unless given `visible`; `''` stays shown, a deliberate spacer.
+- **Spacing is a step, never pixels:** `w.row`, `w.column`, `w.group` and `w.grid` take
+  `gap: 'none' | 'xs' | 'sm' | 'md' | 'lg'` (or `null`), the class `.gap-<step>` whose
+  `border-spacing` reads the theme's space scale, so `--density` applies. Without it a container
+  keeps its role's default (`--module-gap`, `--dropdown-gap`, ...). GTK's `spacing` property is
+  never set (GTK adds it to `border-spacing`); `w.flow`, whose GtkFlowBox ignores
+  `border-spacing`, alone keeps a pixel `spacing`.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
 - **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
   a user's dropdown matches the built-ins.

@@ -54,6 +54,7 @@
         </div>
         <div class="tree-branch">
           <a class="tree-link sub2" href="#layout">Layout</a>
+          <a class="tree-link sub2" href="#gap">Gap</a>
           <a class="tree-link sub2" href="#text-icons-and-media">Text, icons and media</a>
           <a class="tree-link sub2" href="#controls-and-data">Controls and data</a>
         </div>
@@ -105,7 +106,7 @@ never in widget options.</p>
     w.icon(bar.icon.cpu),
     cpu.map(c => `${Math.round(c)}%`),          // a signal child becomes a label
     w.graph(bar.history(cpu, 30), { kind: 'area' }),
-], { spacing: 4, class: 'cpu' })</code></pre>
+], { gap: 'sm', class: 'cpu' })</code></pre>
 <ul>
   <li>Any prop may be a value, a signal, or a function re-run when what it reads changes (except
   <code>name</code>, <code>id</code>, <code>dropdown</code>, <code>on_*</code>).</li>
@@ -168,10 +169,10 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <h3 id="layout">Layout</h3>
 <table>
 <tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
-<tr><td><code>w.row</code>, <code>w.column</code></td><td><code>(children, { spacing, homogeneous })</code></td><td>Horizontal / vertical box; spacing from the theme unless given</td></tr>
-<tr><td><code>w.group</code></td><td><code>(children, { spacing })</code></td><td>A row that hides while no child is visible</td></tr>
-<tr><td><code>w.grid</code></td><td><code>(children, { columns, spacing })</code></td><td>A grid, default 2 columns; <code>span</code> on children</td></tr>
-<tr><td><code>w.flow</code></td><td><code>(children, { max_per_line, spacing, homogeneous })</code></td><td>Wrapping chips; a hidden child leaves no gap; <code>homogeneous</code> gives every child the same width</td></tr>
+<tr><td><code>w.row</code>, <code>w.column</code></td><td><code>(children, { gap, homogeneous })</code></td><td>Horizontal / vertical box; <a href="#gap">gap</a> from the theme unless given</td></tr>
+<tr><td><code>w.group</code></td><td><code>(children, { gap })</code></td><td>A row that hides while no child is visible</td></tr>
+<tr><td><code>w.grid</code></td><td><code>(children, { columns, gap })</code></td><td>A grid, default 2 columns; <code>span</code> on children</td></tr>
+<tr><td><code>w.flow</code></td><td><code>(children, { max_per_line, spacing, homogeneous })</code></td><td>Wrapping chips; a hidden child leaves no gap; <code>homogeneous</code> gives every child the same width; <code>spacing</code> in pixels, as GTK's flow box ignores the theme's</td></tr>
 <tr><td><code>w.scroll</code></td><td><code>(child, { max_height, max_width, horizontal })</code></td><td>A scrollable area</td></tr>
 <tr><td><code>w.overlay</code></td><td><code>([base, ...overlays])</code></td><td>Overlays; badges placed with <code>halign</code>/<code>valign</code></td></tr>
 <tr><td><code>w.stack</code></td><td><code>(page, { name: widget }, { transition })</code></td><td>Switches between pages by a signal</td></tr>
@@ -181,10 +182,26 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <tr><td><code>w.show</code></td><td><code>(when, child, fallback)</code></td><td>Builds a branch only while <code>when</code> is truthy; disposes it after</td></tr>
 <tr><td><code>w.match</code></td><td><code>(value, { [v]: child }, fallback)</code></td><td>Like <code>w.show</code>, picking the child by value</td></tr>
 </table>
+<h3 id="gap">Gap</h3>
+<p>The space between a row's, column's, group's or grid's children is a step of the theme's
+space scale, never pixels, so <code>--density</code> and the theme's gaps apply everywhere:</p>
+<pre><code>w.column([title, w.row(buttons, { gap: 'xs' })], { gap: 'lg' })</code></pre>
+<table>
+<tr><th><code>gap</code></th><th>Space</th></tr>
+<tr><td><code>'none'</code></td><td>none</td></tr>
+<tr><td><code>'xs'</code></td><td><code>--space-1</code> (2 px at density 1)</td></tr>
+<tr><td><code>'sm'</code></td><td><code>--space-2</code> (4 px)</td></tr>
+<tr><td><code>'md'</code></td><td><code>--space-3</code> (6 px)</td></tr>
+<tr><td><code>'lg'</code></td><td><code>--space-4</code> (10 px)</td></tr>
+</table>
+<p>Without <code>gap</code>, or while a reactive one is <code>null</code>, a container keeps its
+role's default: <code>--module-gap</code> in a bar module, <code>--dropdown-gap</code> on a
+dropdown's content, a part's own gap. The step becomes the class <code>.gap-&lt;step&gt;</code>.
+<code>w.flow</code> alone takes <code>spacing</code> in pixels.</p>
 <h3 id="text-icons-and-media">Text, icons and media</h3>
 <table>
 <tr><th>Widget</th><th>Call</th><th>What it is</th></tr>
-<tr><td><code>w.label</code></td><td><code>(text, { markup, max_chars, min_chars, wrap, xalign })</code></td><td>Text; <code>min_chars</code> reserves room for n characters, as a value's "100%"</td></tr>
+<tr><td><code>w.label</code></td><td><code>(text, { markup, max_chars, min_chars, wrap, xalign })</code></td><td>Text; <code>min_chars</code> reserves room for n characters, as a value's "100%". No text (<code>null</code> or <code>undefined</code>, from a value or a signal) hides it, so it leaves no gap, unless <code>visible</code> is given; <code>''</code> stays shown</td></tr>
 <tr><td><code>w.text</code></td><td><code>(text, { role, markup, max_chars, wrap, xalign })</code></td><td>Text with a role (<code>display</code>, <code>title</code>, <code>body</code>, <code>detail</code>, <code>caption</code>, <code>note</code>), added as the class <code>role-&lt;role&gt;</code>. Shorthands <code>w.title</code>, <code>w.caption</code>, <code>w.detail</code>, <code>w.note</code>, <code>w.display</code> fix the role</td></tr>
 <tr><td><code>w.icon</code></td><td><code>(icon)</code></td><td>An icon: a <code>bar.icon</code> reference or theme name (<a href="icons.html">Icons</a>)</td></tr>
 <tr><td><code>w.image</code></td><td><code>(src, { fit })</code></td><td>An image: path, <code>file://</code> or <code>https://</code> (cached); clips to <code>border-radius</code></td></tr>
@@ -208,7 +225,7 @@ profile a cycle).</p>
 <table>
 <tr><th>Widget</th><th>Call</th><th>Behavior</th></tr>
 <tr><td><code>w.counter</code></td><td><code>(icon, count, { hide_zero })</code></td><td>Icon and count; the count hides at 0, <code>.unread</code> while above; <code>hide_zero</code> hides the whole widget</td></tr>
-<tr><td><code>w.meter</code></td><td><code>(icon, value, { label, levels, below, max, step, format, graph, progress, value_chars })</code></td><td>Icon and value; <code>format</code> is <code>'percent'</code> of <code>max</code> by default, or <code>'bytes'</code>, <code>'duration'</code>, <code>'celsius'</code>, a function, or <code>false</code> for no text. <code>levels</code> (<code>{ warning: 70, critical: 90 }</code>) become exclusive classes, <code>below: true</code> when low is bad; <code>graph: n</code> adds a history graph, <code>progress: true</code> a level bar; <code>step</code> scrolls a writable <code>value</code>, snapping to multiples of the step; <code>max</code> may change (a volume's highest level); <code>value_chars</code> reserves the value's room; its <code>tone</code> reaches the icon; default tooltip</td></tr>
+<tr><td><code>w.meter</code></td><td><code>(icon, value, { label, levels, below, max, step, format, graph, progress, value_chars })</code></td><td>Icon and value; <code>format</code> is <code>'percent'</code> of <code>max</code> by default, or <code>'bytes'</code>, <code>'duration'</code>, <code>'celsius'</code>, a function, or <code>false</code> for no text. <code>levels</code> (<code>{ warning: 70, critical: 90 }</code>) become exclusive classes, <code>below: true</code> when low is bad; <code>graph: n</code> adds a history graph, <code>progress: true</code> a level bar; <code>step</code> scrolls a writable <code>value</code>, snapping to multiples of the step; <code>max</code> may change (a volume's highest level); <code>value_chars</code> reserves the value's room (4 for <code>'percent'</code> unless given), so the value doesn't shift; its <code>tone</code> reaches the icon; default tooltip</td></tr>
 <tr><td><code>w.toggle</code></td><td><code>(active, { icons, label, on_toggle })</code></td><td>A bar button with <code>icons: [off, on]</code> (each an icon or a function giving one), the one <code>selected</code> state while on. A click calls <code>on_toggle(!active)</code>, default setting a writable <code>active</code>; once its Promise settles, a poll's <code>refresh()</code> runs</td></tr>
 <tr><td><code>w.cycle</code></td><td><code>(value, choices, { names, icons, tones, label, label_chars, on_change })</code></td><td>Icon and name of <code>value</code>, which is also a class; a click picks the next choice (round), scrolling steps and stops at the ends; hidden while <code>null</code>. <code>w.power_profile</code> is one</td></tr>
 <tr><td><code>w.actions</code></td><td><code>(items)</code></td><td>A column of <code>{ label, icon, detail, tooltip, run }</code> buttons; <code>items</code> may be a signal. A click runs <code>run</code> (a command or function) and closes the dropdown</td></tr>
@@ -238,8 +255,8 @@ a signal or a function) except children, handlers and the writable signals an in
 <tr><td><code>w.section(title, children)</code></td><td>A caption over its children; hides while every child is hidden; <code>.section</code></td></tr>
 <tr><td><code>w.banner(text, { tone })</code></td><td>A raised notice on the status line, tinted by tone; hidden while the text is; <code>.banner</code></td></tr>
 <tr><td><code>w.chip(text, { icon, on_click })</code></td><td>A pill, optionally clickable; <code>.chip</code></td></tr>
-<tr><td><code>w.empty(icon, title, { note, loading })</code></td><td>What a list shows while there's nothing in it; icon becomes a spinner while <code>loading</code>; <code>.empty</code></td></tr>
-<tr><td><code>w.list(items, row, { key, empty, empty_icon, status, spacing })</code></td><td>Status line, then <code>w.empty</code> once there are no items, then <code>w.each</code>; <code>.list</code></td></tr>
+<tr><td><code>w.empty(icon, title, { note, loading, action })</code></td><td>What a list shows while there's nothing in it; icon becomes a spinner while <code>loading</code>; <code>action</code>, a widget such as a retry button, goes under the note; <code>.empty</code></td></tr>
+<tr><td><code>w.list(items, row, { key, empty, empty_icon, status, gap })</code></td><td>Status line, then <code>w.empty</code> once there are no items, then <code>w.each</code>; <code>.list</code></td></tr>
 <tr><td><code>w.strip(items, row, { key })</code></td><td>The bar's row of selectable buttons (workspaces, the taskbar, the tray): the one <code>selected</code> state and <code>urgent</code>; <code>.strip</code></td></tr>
 <tr><td><code>w.module(children)</code></td><td>The bar's unit: an icon and text, optionally a small graph or bar. Every bar child is one already; <code>w.module</code> is the explicit form for a user's own bar widget; <code>.module</code></td></tr>
 </table>
@@ -247,9 +264,9 @@ a signal or a function) except children, handlers and the writable signals an in
 <table>
 <tr><th>Part</th><th>What it is</th></tr>
 <tr><td><code>w.item({ icon, mark, checked, title, subtitle, trailing, selected, busy, error, expanded, body, on_click, sensitive })</code></td><td>A clickable row: icon, title over subtitle, spinner while busy, trailing widget, error line; <code>.item</code>, <code>.busy</code>. <code>error</code> takes an error (its <code>reason</code>) or text: <code>busy: join.running, error: join.error</code></td></tr>
-<tr><td><code>w.facts(entries, { key, spacing })</code></td><td><code>[key, value]</code> pairs in a two-column grid; <code>.facts</code>, <code>.key</code>, <code>.value</code></td></tr>
-<tr><td><code>w.table(rows, { columns, keys, key, spacing })</code></td><td>A grid; each row a list of cells; first-column text is <code>.key</code> when <code>keys</code>; <code>.table</code></td></tr>
-<tr><td><code>w.stat(caption, value, { detail, note, progress, max, marks, chart, chart_kind, compact })</code></td><td>A figure over or beside its caption, with optional detail, note, progress bar and chart; <code>compact</code> stacks it as a tile; <code>.stat</code>, <code>.figure</code></td></tr>
+<tr><td><code>w.facts(entries, { key, gap, wrap, max_chars })</code></td><td><code>[key, value]</code> pairs in a two-column grid; a value takes the width left, and wraps with <code>wrap</code> or is cut past <code>max_chars</code>; <code>.facts</code>, <code>.key</code>, <code>.value</code></td></tr>
+<tr><td><code>w.table(rows, { columns, keys, key, gap })</code></td><td>A grid; each row a list of cells; first-column text is <code>.key</code> when <code>keys</code>; <code>.table</code></td></tr>
+<tr><td><code>w.stat(caption, value, { detail, note, progress, max, marks, chart, chart_kind, compact })</code></td><td>A figure over or beside its caption, with optional detail, note, progress bar and chart; <code>compact</code> stacks it as a tile (<code>.compact</code>); <code>.stat</code>, <code>.figure</code></td></tr>
 <tr><td><code>w.gauge(value, { caption, low, high, min, max, marks, format })</code></td><td>A caption over the bar and its value, or a range's bounds on each side; <code>.gauge</code></td></tr>
 <tr><td><code>w.ranked(name, figure, { max, format })</code></td><td>Name, figure, bar of its share; <code>.ranked</code></td></tr>
 </table>

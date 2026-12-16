@@ -1,5 +1,5 @@
 // `w.stay_awake` (builtins.md): an open eye while the session is kept from idling, a closed one
-// while not; `.active` while on; a click toggles `svc.power.stay_awake`. Builds nothing without
+// while not; `.selected` while on; a click toggles `svc.power.stay_awake`. Builds nothing without
 // `bar.caps.stay_awake`.
 
 import { icon, w } from '../index.js';

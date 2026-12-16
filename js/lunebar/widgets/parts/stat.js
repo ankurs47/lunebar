@@ -23,6 +23,7 @@ export const stat = define_widget('stat', {
         chart_kind: one_of('line', 'area', 'bars'),
         compact: boolean,
     },
+    fixed: ['compact'],
     render(
         [caption, value],
         { detail, note, progress, max, marks, chart, chart_kind, compact = false },
@@ -32,12 +33,15 @@ export const stat = define_widget('stat', {
         const line = compact
             ? column([figure, caption_label], { class: 'line' })
             : row([caption_label, figure], { class: 'line' });
-        return column([
-            line,
-            text_label(detail, 'detail'),
-            text_label(note, 'note'),
-            progress !== undefined && progress_bar(progress, { max, marks }),
-            chart !== undefined && graph(chart, { kind: chart_kind }),
-        ]);
+        return column(
+            [
+                line,
+                text_label(detail, 'detail'),
+                text_label(note, 'note'),
+                progress !== undefined && progress_bar(progress, { max, marks }),
+                chart !== undefined && graph(chart, { kind: chart_kind }),
+            ],
+            { class: { compact } },
+        );
     },
 });

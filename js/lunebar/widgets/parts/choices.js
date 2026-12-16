@@ -23,15 +23,18 @@ export const choices = define_widget('choices', {
         /** @param {string} option */
         const choice = (option) => {
             const icon = icons === undefined ? undefined : of(icons, option);
-            const content = row([
-                icon != null &&
-                    icon_widget(
-                        /** @type {import('../../icons/icon.js').IconRef | string} w.icon checks it */ (
-                            icon
+            const content = row(
+                [
+                    icon != null &&
+                        icon_widget(
+                            /** @type {import('../../icons/icon.js').IconRef | string} w.icon checks it */ (
+                                icon
+                            ),
                         ),
-                    ),
-                label(String(of(names, option) ?? option)),
-            ]);
+                    label(String(of(names, option) ?? option)),
+                ],
+                { halign: 'center' },
+            );
             return button(content, {
                 class: ['choice', option, { selected: () => value.get() === option }],
                 on_click: () => value.set(option),

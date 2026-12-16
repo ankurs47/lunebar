@@ -15,7 +15,8 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
 - **`style.css` needs no key:** it loads above the theme when it exists.
 - **CSS custom properties, not `@define-color`:** they cascade into dropdowns, scope to one bar,
   and work in `alpha()` and `color-mix()`.
-- **Lunebar's classes are `snake_case`;** values from outside keep their spelling (`.power-saver`).
+- **Lunebar's classes are `snake_case`,** except a closed-set prop's `<prop>-<value>` (`.tone-danger`,
+  `.gap-sm`, `.position-top`); values from outside keep their spelling (`.power-saver`).
 - **Layout lives in the config, looks in CSS:** GTK CSS has no flex, grid or positioning.
 - **Styles and shapes are variables, not classes:** Quickshell's shape and style axes map onto
   `--shape-radius` and the surface variables, edge-aware through the bar's `position-*` class, so

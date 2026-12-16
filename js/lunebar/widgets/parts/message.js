@@ -102,12 +102,12 @@ function message_texts(title, body, time, source) {
             row(
                 [
                     text_label(title, 'title', { wrap: true, hexpand: true }),
-                    text_label(time, 'time', { valign: 'start' }),
+                    text_label(time, 'time', { valign: 'start', max_chars: 16 }),
                 ],
                 { class: 'line' },
             ),
             text_label(body, 'body', { wrap: true }),
-            text_label(source, 'source'),
+            text_label(source, 'source', { max_chars: 40 }),
         ],
         { hexpand: true, valign: 'start' },
     );

@@ -58,7 +58,6 @@ export const network = w.define('network', {
         if (labelled || text_of) parts.push(w.label(name, { class: 'name', max_chars }));
         return w.row(parts, {
             class: classes,
-            spacing: 6,
             // Offline, or the radio off, reads quiet.
             emphasis: () => (link() === null ? 'muted' : null),
             visible: n.available,

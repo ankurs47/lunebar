@@ -2642,7 +2642,7 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
-        spacing: Prop$1<number, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     column: WidgetFunction<readonly ["children"], {
@@ -2672,7 +2672,7 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
-        spacing: Prop$1<number, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     group: WidgetFunction<readonly ["children"], {
@@ -2702,7 +2702,7 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
-        spacing: Prop$1<number, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     grid: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -2732,7 +2732,7 @@ declare const primitives: {
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
         columns: Prop$1<number, true>;
-        spacing: Prop$1<number, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -3489,7 +3489,8 @@ declare const primitives: {
     empty: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<string | number | null>], {
         note: Check$4<string | number | null>;
         loading: Check$4<boolean>;
-    }, []>;
+        action: Check$4<unknown>;
+    }, readonly ["action"]>;
     gauge: DefinedWidget<readonly [Check$4<number | null | undefined>], {
         caption: Check$4<string | number | null>;
         low: Check$4<string | number | null>;
@@ -3505,14 +3506,16 @@ declare const primitives: {
     }, []>;
     facts: DefinedWidget<readonly [Check$3<unknown>], {
         key: Check$3<unknown>;
-        spacing: Check$4<number>;
-    }, readonly ["key", "spacing"]>;
+        gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
+        wrap: Check$4<boolean>;
+        max_chars: Check$4<number>;
+    }, readonly ["key", "gap", "wrap", "max_chars"]>;
     table: DefinedWidget<readonly [Check$3<unknown>], {
         columns: Check$4<number>;
         keys: Check$4<boolean>;
         key: Check$3<unknown>;
-        spacing: Check$4<number>;
-    }, readonly ["key", "spacing"]>;
+        gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
+    }, readonly ["key", "gap"]>;
     message: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;
         title: Check$4<string | number | null>;
@@ -3542,7 +3545,7 @@ declare const primitives: {
         chart: Check$4<(number | null | undefined)[]>;
         chart_kind: Check$4<"area" | "bars" | "line">;
         compact: Check$4<boolean>;
-    }, []>;
+    }, readonly ["compact"]>;
     item: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;
         mark: Check$4<unknown>;
@@ -3576,8 +3579,8 @@ declare const primitives: {
         empty: Check$4<string | number | null>;
         empty_icon: Check$3<string | IconRef | null>;
         status: Check$4<Status>;
-        spacing: Check$4<number>;
-    }, readonly [1, "key", "status", "spacing"]>;
+        gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
+    }, readonly [1, "key", "status", "gap"]>;
     strip: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {
         key: Check$3<unknown>;
     }, readonly [1, "key"]>;

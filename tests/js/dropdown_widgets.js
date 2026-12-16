@@ -205,6 +205,17 @@ test('an anchor hidden while its dropdown is open stays until it closes', async 
     assert_eq([a.tree().visible, dropdown.current.get()], [false, null], 'hidden once closed');
 });
 
+test('a label anchor whose text goes null stays while its dropdown is open', async () => {
+    const text = state(/** @type {string | null} */ ('x'));
+    const a = await mount(w.label(text, { name: 'textless', dropdown: () => 'in' }));
+    dropdown.open('textless');
+    text.set(null);
+    await settle();
+    assert_eq([a.tree().visible, popover(a.tree())?.visible], [true, true], 'still open');
+    dropdown.close();
+    assert_eq([a.tree().visible, dropdown.current.get()], [false, null], 'hidden once closed');
+});
+
 test('the dropdown closes and unregisters when its anchor goes', async () => {
     const shown = state(true);
     const a = await mount(w.button('x', { name: 'gone', visible: shown, dropdown: () => 'in' }));

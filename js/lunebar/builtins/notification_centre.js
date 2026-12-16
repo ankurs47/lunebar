@@ -38,10 +38,10 @@ export function notification_centre({ source } = {}) {
             w.list(rows, (/** @type {Record<string, Signal>} */ f) => row(n, f, now), {
                 key: 'key',
                 empty: 'No notifications',
-                spacing: 6,
+                gap: 'md',
             }),
         ],
-        { class: 'notification_centre', spacing: 8, min_width: 360 },
+        { class: 'notification_centre', min_width: 360 },
     );
 }
 

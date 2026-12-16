@@ -5,31 +5,25 @@
 import { number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
-import { mark_own_spacing } from './box.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
+import { bind_gap, gap_prop } from './gap.js';
 import { fill } from './mount.js';
 import { value } from './props.js';
 import { Range } from './range.js';
 import { span_of, unwatch_span, watch_span } from './span.js';
 import { Widget } from './widget.js';
 
-/** `w.grid(children, { columns, spacing })`; 2 columns by default. */
+/** `w.grid(children, { columns, gap })`; 2 columns by default. */
 export const grid = define({
     type: 'grid',
     content: ['children'],
-    props: { ...COMMON_PROPS, columns: value(number), spacing: value(number) },
+    props: { ...COMMON_PROPS, columns: value(number), gap: gap_prop },
     build(bp, mount) {
         const widget = new Widget('grid');
         const cells = new Cells(widget);
         bind_prop(bp, 'columns', mount, (v) => cells.set_columns(v));
-        // GTK adds the CSS `border-spacing` to these, as a box's: `own_spacing` keeps the prop
-        // alone (box.js).
-        bind_prop(bp, 'spacing', mount, (v) => {
-            widget.set('column_spacing', v);
-            widget.set('row_spacing', v);
-        });
-        mark_own_spacing(widget, bp);
+        bind_gap(widget, bp, mount);
         const placed = apply_common(widget, bp, mount);
         fill(new Range(cells), bp.children, mount);
         return placed;

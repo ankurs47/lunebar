@@ -301,7 +301,8 @@ only dropdowns, start from <code>.dropdown_root</code>.</p>
 <tr><td><code>dropdown_root</code></td><td>A dropdown's content</td><td>Always</td></tr>
 <tr><td><code>module</code></td><td>Each section child, and each child of a group in a section (or in such a group)</td><td>Always</td></tr>
 <tr><td><code>group</code></td><td><code>w.group</code></td><td>Always</td></tr>
-<tr><td><code>row</code>, <code>column</code>, <code>own_spacing</code></td><td><code>w.row</code>, <code>w.column</code>, <code>w.group</code> with a <code>spacing</code></td><td>Always</td></tr>
+<tr><td><code>row</code>, <code>column</code></td><td><code>w.row</code>, <code>w.column</code></td><td>Always</td></tr>
+<tr><td><code>gap-none</code> … <code>gap-lg</code></td><td><code>w.row</code>, <code>w.column</code>, <code>w.group</code>, <code>w.grid</code> given a <code>gap</code></td><td>While it is given</td></tr>
 <tr><td>type and <code>name</code></td><td>Built-ins; <code>name</code> on any widget</td><td>Always</td></tr>
 <tr><td><code>clickable</code></td><td>Widgets with click, scroll or dropdown</td><td>Always</td></tr>
 <tr><td><code>open</code></td><td>Anchor, tray item, taskbar icon</td><td>While its dropdown is open</td></tr>
@@ -312,9 +313,11 @@ only dropdowns, start from <code>.dropdown_root</code>.</p>
 <h3 id="classes-spacing">Spacing</h3>
 <p><strong>Spacing</strong> between a box's children is the theme's: base.css gives <code>.row</code>
 and <code>.column</code> a <code>border-spacing</code> (6 px) that a component's rule overrides, and
-so does a theme or <code>style.css</code>. The <code>spacing</code> prop replaces it for one box or
-grid (the class <code>.own_spacing</code>). The bar uses the system font with
-<code>tabular-nums</code>.</p>
+so does a theme or <code>style.css</code>. The <code>gap</code> prop replaces it for one row,
+column, group or grid with a step of the space scale (the class <code>.gap-sm</code>, …), so
+<code>--density</code> still applies (<a href="widgets.html#gap">Widgets: Gap</a>). The bar uses
+the system font with <code>tabular-nums</code>, and a meter's value, a counter's count and a
+stat's figure always take tabular digits.</p>
 
 <h2 id="stable">The stable classes</h2>
 <p>The classes you may target in overrides, documented and kept across releases
@@ -326,7 +329,7 @@ may change. A part class is scoped by its component: <code>.item .title</code> a
 <tr><td>Components</td><td><code>.header</code>, <code>.status_line</code>, <code>.section</code>, <code>.empty</code>, <code>.separator</code>, <code>.item</code>, <code>.level</code>, <code>.gauge</code>, <code>.table</code>, <code>.message</code>, <code>.stat</code>, <code>graph</code>, <code>.progress</code>, <code>.ranked</code>, <code>.button</code>, <code>.choices</code>, <code>.switch</code>, <code>.entry</code>, <code>.chip</code>; on the bar <code>.module</code>, <code>.strip</code>, <code>.toggle</code>, <code>.group</code>, and <code>left</code>/<code>center</code>/<code>right</code> sections</td></tr>
 <tr><td>Parts</td><td><code>.icon</code>, <code>.title</code>, <code>.subtitle</code>, <code>.caption</code>, <code>.body</code>, <code>.detail</code>, <code>.note</code>, <code>.display</code>, <code>.figure</code>, <code>.value</code>, <code>.key</code>, <code>.trailing</code>, <code>.lead</code>, <code>.actions</code>, <code>.choice</code>, <code>.track</code>, <code>.fill</code></td></tr>
 <tr><td>Roles</td><td><code>.role-&lt;role&gt;</code> alongside the part class</td></tr>
-<tr><td>Options</td><td><code>.tone-&lt;tone&gt;</code>, <code>.emphasis-&lt;level&gt;</code>, <code>.variant-&lt;variant&gt;</code>, <code>.size-&lt;size&gt;</code>, <code>.surface-&lt;level&gt;</code></td></tr>
+<tr><td>Options</td><td><code>.tone-&lt;tone&gt;</code>, <code>.emphasis-&lt;level&gt;</code>, <code>.variant-&lt;variant&gt;</code>, <code>.size-&lt;size&gt;</code>, <code>.surface-&lt;level&gt;</code>, <code>.gap-&lt;step&gt;</code></td></tr>
 <tr><td>States</td><td><code>.selected</code>, <code>.disabled</code>, <code>.busy</code>, <code>.armed</code>, <code>.open</code>, <code>.expanded</code>, <code>.pending</code>, <code>.stale</code>, <code>.failed</code>, <code>.urgent</code>; GTK's <code>:hover</code>, <code>:active</code>, <code>:focus-visible</code>, <code>:checked</code></td></tr>
 <tr><td>Instances</td><td>the widget's name (<code>.battery</code>), <code>name:</code>, <code>class:</code> and <code>id:</code>; <code>popover.dropdown.&lt;name&gt;</code>; <code>window.bar.&lt;bar name&gt;</code>, <code>.position-top</code>/<code>.position-bottom</code>, <code>.bar_root</code>, <code>.dropdown_root</code></td></tr>
 </table>
@@ -388,7 +391,7 @@ itself.</p>
 <table>
 <tr><th>Not in GTK CSS</th><th>Instead</th></tr>
 <tr><td><code>display: flex</code>, <code>grid</code>, <code>order</code>, <code>position</code></td><td>Config layout: sections, <code>w.row</code>, <code>w.column</code>, <code>w.grid</code></td></tr>
-<tr><td><code>gap</code></td><td><code>border-spacing</code> (the default for rows and columns), or the <code>spacing</code> prop</td></tr>
+<tr><td><code>gap</code></td><td><code>border-spacing</code> (the default for rows and columns), or the <code>gap</code> prop</td></tr>
 <tr><td><code>width</code>, <code>height</code>, <code>max-width</code></td><td>the <code>min_width</code>, <code>min_height</code> props; dropdown <code>max_height</code></td></tr>
 <tr><td><code>:has()</code>, <code>:is()</code>, <code>:where()</code>, <code>:not(a, b)</code></td><td>State classes; <code>:not()</code> takes one selector</td></tr>
 <tr><td>Attribute selectors</td><td>Classes</td></tr>
