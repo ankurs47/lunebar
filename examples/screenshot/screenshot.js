@@ -82,20 +82,19 @@ export const screenshot = w.define('screenshot', {
             tooltip: () => (shoot.running.get() ? 'Taking a screenshot' : 'Screenshot'),
             class: { busy: shoot.running },
             tone: () => (shoot.running.get() ? 'warning' : null),
-            dropdown: w.column(
-                [
-                    w.header('Screenshot', {
-                        subtitle: () =>
-                            shoot.running.get() ? 'Click a tile to cancel' : 'Saved and copied',
-                        icon: 'camera-photo-symbolic',
-                    }),
+            dropdown: w.panel({
+                class: 'screenshot_actions',
+                title: 'Screenshot',
+                subtitle: () =>
+                    shoot.running.get() ? 'Click a tile to cancel' : 'Saved and copied',
+                icon: 'camera-photo-symbolic',
+                body: [
                     w.section('Capture', [
                         w.row(tiles, { class: 'tiles', homogeneous: true, gap: 'sm' }),
                     ]),
                     w.section('Delay · screen and window', [delays]),
                 ],
-                { class: 'screenshot_actions', min_width: 320 },
-            ),
+            }),
         });
     },
 });
