@@ -69,8 +69,8 @@ export class Visibility {
 
     /**
      * @param {Widget} box
-     * @param {import('../owner.js').Owner} owner the box's mount owner: listeners live as long as it, not as long as
-     *   whatever effect placed the child (a `w.each` update clears its own).
+     * @param {import('../owner.js').Owner} owner the box's mount owner: listeners live as long
+     *   as it, not as long as whatever effect placed the child (a `w.each` update clears its own).
      */
     constructor(box, owner) {
         this.box = box;

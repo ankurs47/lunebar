@@ -565,11 +565,14 @@ async function follows_kept_rows(container) {
     const names = state(['a', 'b']);
     const row = (/** @type {'a' | 'b' | 'c'} */ n) => w.label(n, { visible: shown[n] });
     const tree = mount(container(w.each(names, row)), owner);
+    const two_rows = live('handlers');
     names.set(['a', 'b', 'c']);
     await settle();
+    names.set(['b', 'a']);
+    await settle();
+    assert_eq(live('handlers') <= two_rows, true, "a dropped row's handlers are freed at once");
     shown.a.set(false);
     shown.b.set(false);
-    shown.c.set(false);
     await settle();
     assert_eq(tree().visible, false, 'hides once every kept row is hidden');
     shown.a.set(true);
@@ -584,7 +587,8 @@ async function follows_kept_rows(container) {
 }
 
 test('w.group follows rows a w.each update keeps', () =>
-    follows_kept_rows((rows) => w.group([rows])));
+    // In a column, so the tree's first child is the group, not its first row.
+    follows_kept_rows((rows) => w.column([w.group([rows])])));
 
 test('w.section follows rows a w.each update keeps', () =>
     follows_kept_rows((rows) => w.section('Rows', [rows])));
