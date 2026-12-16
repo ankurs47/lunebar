@@ -20,6 +20,7 @@ const XML: &str = r#"<node>
       <arg type="u" direction="out"/>
     </method>
     <method name="CloseNotification"><arg type="u" direction="in"/></method>
+    <method name="GetCapabilities"><arg type="as" direction="out"/></method>
   </interface>
 </node>"#;
 
@@ -30,7 +31,8 @@ pub enum Call {
     Close(u32),
 }
 
-/// A notification daemon: `Notify` answers `replaces_id`, or the next new id from 1.
+/// A notification daemon: `Notify` answers `replaces_id`, or the next new id from 1, and
+/// `GetCapabilities` the ones it was started with. It records the `Notify`s and closes.
 pub struct FakeDaemon {
     connection: gio::DBusConnection,
     registration: Option<gio::RegistrationId>,
@@ -41,15 +43,19 @@ pub struct FakeDaemon {
 
 impl FakeDaemon {
     /// Registers the daemon on `connection` and asks for its name; see `owns_name`.
-    pub fn start(connection: &gio::DBusConnection) -> Self {
+    pub fn start(connection: &gio::DBusConnection, capabilities: &[&str]) -> Self {
         let node = gio::DBusNodeInfo::for_xml(XML).expect("the XML");
         let info = node.lookup_interface(NAME).expect("the interface");
         let calls = Rc::new(RefCell::new(Vec::new()));
         let sink = calls.clone();
         let next = Cell::new(0_u32);
+        let capabilities: Vec<String> = capabilities.iter().map(|&c| c.to_owned()).collect();
         let registration = connection
             .register_object("/org/freedesktop/Notifications", &info)
             .method_call(move |_, _, _, _, method, params, invocation| {
+                if method == "GetCapabilities" {
+                    return invocation.return_value(Some(&(capabilities.clone(),).to_variant()));
+                }
                 let (call, reply) = answer(method, &params, &next);
                 sink.borrow_mut().push(call);
                 invocation.return_value(reply.as_ref());

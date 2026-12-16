@@ -44,7 +44,6 @@ impl Stylesheet {
         }
         let (next, errors) = self.parse();
         self.log_errors(&errors, root);
-        self.errors = self.located(&errors, root);
         if errors.is_empty() || self.provider.is_none() {
             self.unload(display);
             gtk::style_context_add_provider_for_display(display, &next, self.priority);
@@ -54,6 +53,8 @@ impl Stylesheet {
                 format!("{}: keeping the previous styles until it parses", self.name(root));
             crate::log::console(log::Level::Warn, "config", None, None, 0, &message);
         }
+        // After `unload`, which clears them: a first load applies even with errors.
+        self.errors = self.located(&errors, root);
     }
 
     pub(super) fn unload(&mut self, display: &gdk::Display) {

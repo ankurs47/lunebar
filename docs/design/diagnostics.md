@@ -59,10 +59,13 @@ nothing happened; one desktop notification says why.
 
 - **Rust, not `svc.notifications`.** It must work when `init.js` doesn't load and without any JS
   service: `app/edit_errors.rs` keeps the state, `dbus/notifier.rs` talks to
-  `org.freedesktop.Notifications` on the session bus. `App` is given it as the `Notifier` trait;
-  tests use `testing::notifications::FakeNotifier`.
-- **D-Bus:** async `Notify` and `CloseNotification` with the usual timeout and `NO_AUTO_START` (a
-  bar starts no daemon). No daemon is a logged warning, nothing more.
+  `org.freedesktop.Notifications` on the session bus. `EditErrors` takes the `Notifier` trait
+  (`App::new` gives it `DesktopNotifier::session()`); tests use
+  `testing::notifications::FakeNotifier`.
+- **D-Bus:** async `GetCapabilities`, `Notify` and `CloseNotification` with the usual timeout
+  (connecting to the bus too) and `NO_AUTO_START` (a bar starts no daemon). No daemon is a logged
+  warning, nothing more. The body is plain text, escaped for a daemon announcing `body-markup`
+  (mako, dunst, swaync), so `<anonymous>` or `&&` in an error shows as written.
 - **Which parts fail** are tracked apart: the config (a reload rejected, or at startup the user's
   `init.js` failing so the default runs) and the styles (any stylesheet's last parse had
   errors). The notification names every failing part's error, cut to six lines each; the log has
@@ -71,8 +74,11 @@ nothing happened; one desktop notification says why.
   it's withdrawn only once no part fails. A clean `init.js` reload doesn't withdraw it while
   `style.css` is still broken. A change while `Notify` hasn't answered waits for its id, so it
   replaces rather than doubles.
-- **Which `notify_errors` applies:** the running config's, set when it loads; on until a config
-  has loaded, and for the default config. Turning it off withdraws what shows.
+- **Which `notify_errors` applies:** the running config's, set when it loads, together with the
+  config's own outcome and before its styles apply, so a config turning it off (or fixing itself
+  while turning it on) never flashes one. Failures before any config has run (the styles load
+  first at startup) wait for the first config's value; if no config runs at all, it's on. The
+  default config leaves it on. Turning it off withdraws what shows.
 
 ## The error widget and the rest
 

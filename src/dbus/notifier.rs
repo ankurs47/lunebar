@@ -1,6 +1,7 @@
 // Desktop notifications from the bar itself (diagnostics.md, "Failed-edit notification"): async
 // calls to the session's notification daemon, which is never started for them.
 use std::collections::HashMap;
+use std::time::Duration;
 
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
@@ -34,45 +35,74 @@ impl DesktopNotifier {
         Self { connection: Some(connection.clone()) }
     }
 
-    fn call(
-        &self,
-        method: &'static str,
-        params: glib::Variant,
-    ) -> impl Future<Output = Result<glib::Variant, glib::Error>> + 'static {
+    fn connection(&self) -> impl Future<Output = Result<gio::DBusConnection, String>> + 'static {
         let connection = self.connection.clone();
         async move {
-            let connection = match connection {
-                Some(connection) => connection,
-                None => gio::bus_get_future(gio::BusType::Session).await?,
-            };
-            let flags = gio::DBusCallFlags::NO_AUTO_START;
-            let call = connection.call_future(
-                Some(NAME),
-                PATH,
-                NAME,
-                method,
-                Some(&params),
-                None,
-                flags,
-                super::TIMEOUT_MS,
-            );
-            call.await
+            if let Some(connection) = connection {
+                return Ok(connection);
+            }
+            let timeout = Duration::from_millis(super::TIMEOUT_MS.unsigned_abs().into());
+            let bus = gio::bus_get_future(gio::BusType::Session);
+            match glib::future_with_timeout(timeout, bus).await {
+                Ok(connected) => connected.map_err(|e| super::readable(&e)),
+                Err(_) => Err("the session bus didn't answer".into()),
+            }
         }
     }
 }
 
+async fn call(
+    connection: &gio::DBusConnection,
+    method: &str,
+    params: Option<glib::Variant>,
+) -> Result<glib::Variant, String> {
+    let flags = gio::DBusCallFlags::NO_AUTO_START;
+    let call = connection.call_future(
+        Some(NAME),
+        PATH,
+        NAME,
+        method,
+        params.as_ref(),
+        None,
+        flags,
+        super::TIMEOUT_MS,
+    );
+    call.await.map_err(|e| super::readable(&e))
+}
+
+// `Notify`'s answer, the new id. A daemon announcing `body-markup` parses the body as Pango
+// markup, so the error's `<`, `>` and `&` are escaped for it.
+async fn notify(
+    connection: gio::DBusConnection,
+    replaces: u32,
+    summary: String,
+    body: String,
+) -> Result<u32, String> {
+    let capabilities = call(&connection, "GetCapabilities", None).await?;
+    let markup = capabilities
+        .get::<(Vec<String>,)>()
+        .is_some_and(|(c,)| c.iter().any(|c| c == "body-markup"));
+    let body = if markup { glib::markup_escape_text(&body).to_string() } else { body };
+    let hints = HashMap::<String, glib::Variant>::new();
+    let actions = Vec::<String>::new();
+    let params = ("lunebar", replaces, "dialog-error", summary, body, actions, hints, -1_i32);
+    let reply = call(&connection, "Notify", Some(params.to_variant())).await?;
+    Ok(reply.get::<(u32,)>().map_or(0, |(id,)| id))
+}
+
 impl Notifier for DesktopNotifier {
     fn show(&self, replaces: u32, summary: &str, body: &str, shown: Shown) {
-        let hints = HashMap::<String, glib::Variant>::new();
-        let actions = Vec::<String>::new();
-        let params = ("lunebar", replaces, "dialog-error", summary, body, actions, hints, -1_i32)
-            .to_variant();
-        let call = self.call("Notify", params);
+        let connection = self.connection();
+        let (summary, body) = (summary.to_owned(), body.to_owned());
         glib::spawn_future_local(async move {
-            match call.await {
-                Ok(reply) => shown(reply.get::<(u32,)>().map_or(0, |(id,)| id)),
+            let shown_id = match connection.await {
+                Ok(connection) => notify(connection, replaces, summary, body).await,
+                Err(e) => Err(e),
+            };
+            match shown_id {
+                Ok(id) => shown(id),
                 Err(e) => {
-                    log::warn!(target: "config", "can't show a notification: {}", super::readable(&e));
+                    log::warn!(target: "config", "can't show a notification: {e}");
                     shown(0);
                 }
             }
@@ -80,10 +110,16 @@ impl Notifier for DesktopNotifier {
     }
 
     fn close(&self, id: u32) {
-        let call = self.call("CloseNotification", (id,).to_variant());
+        let connection = self.connection();
         glib::spawn_future_local(async move {
-            if let Err(e) = call.await {
-                log::debug!(target: "config", "can't close notification {id}: {}", super::readable(&e));
+            let closed = match connection.await {
+                Ok(connection) => {
+                    call(&connection, "CloseNotification", Some((id,).to_variant())).await
+                }
+                Err(e) => Err(e),
+            };
+            if let Err(e) = closed {
+                log::debug!(target: "config", "can't close notification {id}: {e}");
             }
         });
     }
@@ -105,20 +141,42 @@ mod tests {
                 println!("skipped: no dbus-daemon");
                 return;
             };
-            let daemon = FakeDaemon::start(&connect(&bus));
+            let daemon = FakeDaemon::start(&connect(&bus), &[]);
             assert!(run_until(|| daemon.owns_name()));
             let notifier = DesktopNotifier::on(&connect(&bus));
-            let id = Rc::new(RefCell::new(None));
-            let sink = id.clone();
-            notifier.show(7, "summary", "body", Box::new(move |n| *sink.borrow_mut() = Some(n)));
-            assert!(run_until(|| id.borrow().is_some()));
-            assert_eq!(*id.borrow(), Some(7));
+            assert_eq!(shown(&notifier, 7, "a < b"), 7);
             notifier.close(7);
             assert!(run_until(|| daemon.calls().len() == 2));
-            let notify =
-                Call::Notify { replaces: 7, summary: "summary".into(), body: "body".into() };
-            assert_eq!(daemon.calls(), [notify, Call::Close(7)]);
+            assert_eq!(daemon.calls(), [notify(7, "a < b"), Call::Close(7)]);
         });
+    }
+
+    #[test]
+    fn escapes_the_body_for_a_daemon_reading_markup() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let daemon = FakeDaemon::start(&connect(&bus), &["body", "body-markup"]);
+            assert!(run_until(|| daemon.owns_name()));
+            let notifier = DesktopNotifier::on(&connect(&bus));
+            assert_eq!(shown(&notifier, 0, "<anonymous> && x"), 1);
+            assert_eq!(daemon.calls(), [notify(0, "&lt;anonymous&gt; &amp;&amp; x")]);
+        });
+    }
+
+    // The id `show` gets, once it has.
+    fn shown(notifier: &DesktopNotifier, replaces: u32, body: &str) -> u32 {
+        let id = Rc::new(RefCell::new(None));
+        let sink = id.clone();
+        notifier.show(replaces, "summary", body, Box::new(move |n| *sink.borrow_mut() = Some(n)));
+        assert!(run_until(|| id.borrow().is_some()));
+        id.take().unwrap_or_default()
+    }
+
+    fn notify(replaces: u32, body: &str) -> Call {
+        Call::Notify { replaces, summary: "summary".into(), body: body.into() }
     }
 
     #[test]
@@ -129,11 +187,7 @@ mod tests {
                 return;
             };
             let notifier = DesktopNotifier::on(&connect(&bus));
-            let id = Rc::new(RefCell::new(None));
-            let sink = id.clone();
-            notifier.show(0, "summary", "body", Box::new(move |n| *sink.borrow_mut() = Some(n)));
-            assert!(run_until(|| id.borrow().is_some()));
-            assert_eq!(*id.borrow(), Some(0));
+            assert_eq!(shown(&notifier, 0, "body"), 0);
         });
     }
 }

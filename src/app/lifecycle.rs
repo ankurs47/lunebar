@@ -7,7 +7,6 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use libc::{SIGHUP, SIGINT, SIGTERM};
 
-use super::edit_errors::Part;
 use super::runtime::Role;
 use super::styles::Styles;
 use super::{App, Settings};
@@ -58,9 +57,8 @@ impl App {
         self.listen();
         let display = gtk::gdk::Display::default().expect("GTK has started");
         let edit_errors = self.edit_errors.clone();
-        let styles = Styles::new(&display, &self.config_dir, move |errors| match errors {
-            [] => edit_errors.clear(Part::Styles),
-            _ => edit_errors.fail(Part::Styles, &errors.join("\n")),
+        let styles = Styles::new(&display, &self.config_dir, move |errors| {
+            edit_errors.styles_parsed(errors)
         });
         *self.styles.borrow_mut() = Some(styles);
         crate::icons::register(&display);

@@ -6,7 +6,6 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 
-use super::edit_errors::Part;
 use super::{App, host};
 use crate::bridge::{Bridge, Options};
 use crate::host::keyring::SecretService;
@@ -46,8 +45,9 @@ impl App {
         }
         if let Err(e) = bridge.import("lunebar:/lunebar/boot.js") {
             log::error!("boot.js failed: {e}");
-            if role == Role::Pending {
-                self.reject(format!("boot.js failed: {e}"));
+            match role {
+                Role::Pending => self.reject(format!("boot.js failed: {e}")),
+                Role::Active => self.config_failed(&format!("boot.js failed: {e}")),
             }
         }
     }
@@ -112,10 +112,11 @@ impl App {
         for window in self.windows.borrow_mut().values_mut() {
             window.has_content = false;
         }
+        // Before its styles, whose errors it may not want shown.
+        self.config_ran(notify_errors, None);
         self.apply_styles(&new);
         self.watch_config(&new);
         self.send_outputs();
-        self.config_ran(notify_errors, None);
         self.reloaded(&Ok(()));
     }
 
@@ -131,15 +132,11 @@ impl App {
     /// A config runs, with its `notify_errors`; `error` is the user's config's when the default
     /// runs in its place (at startup).
     pub(super) fn config_ran(&self, notify_errors: bool, error: Option<&str>) {
-        self.edit_errors.set_enabled(notify_errors);
-        match error {
-            Some(error) => self.edit_errors.fail(Part::Config, error),
-            None => self.edit_errors.clear(Part::Config),
-        }
+        self.edit_errors.config_ran(notify_errors, error);
     }
 
     pub(super) fn config_failed(&self, error: &str) {
-        self.edit_errors.fail(Part::Config, error);
+        self.edit_errors.config_failed(error);
     }
 
     pub(super) fn apply_styles(&self, runtime: &Runtime) {
