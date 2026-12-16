@@ -47,7 +47,7 @@ export const dropdowns = Object.freeze({
         timezone: time_zone,
     }),
     media: checked('media', media_card, {}),
-    mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean }),
+    mixer: checked('mixer', mixer, { streams: boolean, inputs: boolean, flat: boolean }),
     network: checked('network', network_details, {
         editor: (v) => (v === null ? null : command(v)),
     }),

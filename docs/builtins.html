@@ -262,7 +262,10 @@ it). The forecast only follows your location when you move more than 3 km.</p>
 <p><strong>Shows</strong> the output volume as a speaker icon and a percent, with the microphone
 beside it per <code>mic</code>. Click opens the mixer: output and input devices with sliders and
 ports, and one row per app playing or recording. Middle-click mutes what you clicked; scroll
-changes it. A muted microphone reads muted even while an app records.</p>
+changes it. A muted microphone reads muted even while an app records. Also
+<code>bar.dropdowns.mixer()</code>, which takes <code>streams</code>, <code>inputs</code> and
+<code>flat</code> (its sections without a card of their own, for a mixer inside another section,
+as quick settings shows it).</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>scroll_step</code></td><td><code>5</code></td><td>Percent per scroll notch</td></tr>
@@ -277,8 +280,11 @@ changes it. A muted microphone reads muted even while an app records.</p>
 <h3 id="network">Network</h3>
 <p><strong>Shows</strong> an icon for Wi-Fi strength, Ethernet, offline, or Wi-Fi turned off; a lock
 badge while a VPN is up. Click opens a dropdown: a Wi-Fi on/off switch, this connection's addresses
-and live speeds, VPN switches, and the list of Wi-Fi networks — click one to join (saved ones have
-a forget button; a new one unfolds a password field where your compositor allows text entry).
+and live speeds, VPN switches, and the list of Wi-Fi networks — click one to join. A saved one has
+a forget button, which forgets on a second click. A new one unfolds a password field with a
+Connect button where your compositor allows text entry (Enter connects too); one field is open at
+a time. An enterprise (802.1X) network, and elsewhere any new secured one, says to use the
+editor. The list says "Scanning…" while it scans, then "No networks in range" if it finds none.
 Offline, it reads muted and the tooltip says why; while connecting it says "Connecting…" (<code>.connecting</code>).</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
@@ -334,8 +340,9 @@ inhibit). Hidden on compositors that can't do it. Takes no options besides the c
 
 <h3 id="quick-settings">Quick settings</h3>
 <p><strong>Shows</strong> a gear; click opens a panel with tiles for Wi-Fi, do not disturb and stay
-awake (each hidden where its service can't switch it), the output's volume with the mixer's
-details, a slider per display, and the power profile picker. Also
+awake (each hidden where its service can't switch it; one that's on is lit, and its tooltip says
+its state), the output's volume with the mixer's details, a slider per display, and the power
+profile picker. With none of those services available, it says there's nothing to set. Also
 <code>bar.dropdowns.quick_settings()</code>, which takes <code>source</code>, an object of
 services by name (<code>network</code>, <code>notifications</code>, <code>power</code>,
 <code>audio</code>, <code>brightness</code>) in place of <code>svc</code>'s.</p>
