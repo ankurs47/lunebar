@@ -9,11 +9,19 @@ needs_display();
 const WIFI = { id: '/AC/1', kind: 'wifi', name: 'Home', strength: 64, state: 'activated' };
 const NETWORK = { primary: '/AC/1', links: [WIFI], networks: [], wifi_enabled: true };
 const DISPLAYS = [{ id: 'backlight:intel', name: 'Panel', kind: 'backlight', level: 40 }];
+const AUDIO = {
+    available: true,
+    default_sink: 'speakers',
+    sinks: [{ id: 'speakers', name: 'Speakers', volume: 40 }],
+};
 
 /** @param {Record<string, unknown>} [changes] */
 const network = (changes = {}) => host.fake_network({ ...NETWORK, ...changes });
+/** @param {Record<string, unknown>} [changes] */
+const audio = (changes = {}) => host.fake_audio({ ...AUDIO, ...changes });
 
 network();
+audio();
 host.fake_brightness({ displays: DISPLAYS });
 host.fake_power({
     logind: true,
@@ -97,7 +105,11 @@ test('the networks are freed while the radio is off', async () => {
     network();
     await settle();
     assert_eq(lists(), 1, 'the radio back on, from elsewhere');
+    network({ has_wifi: false });
+    await settle();
+    assert_eq(lists(), 0, 'freed with the Wi-Fi hardware gone');
     panel.dispose();
+    network();
 });
 
 test("the Wi-Fi tile's icon is the Wi-Fi link's, with Ethernet first", async () => {
@@ -128,7 +140,7 @@ test('a tile is hidden while its service can not switch it', async () => {
 });
 
 test('the Sound and Display sections hide while their services have nothing', async () => {
-    host.fake_audio({ available: false });
+    audio({ available: false });
     host.fake_brightness({ displays: [] });
     await settle();
     const panel = opened(() => dropdowns.quick_settings({ source: {} }));
@@ -139,6 +151,7 @@ test('the Sound and Display sections hide while their services have nothing', as
     assert_eq(captions().includes('Sound'), false, 'no audio server');
     assert_eq(captions().includes('Display'), false, 'no display');
     panel.dispose();
+    audio();
     host.fake_brightness({ displays: DISPLAYS });
 });
 

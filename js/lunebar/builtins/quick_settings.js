@@ -65,7 +65,7 @@ export function quick_settings_panel({ source = {} } = {}) {
             // Built only while open and the radio on, so the networks feed scans only then.
             network &&
                 w.show(
-                    () => is_open(drawer, 'wifi', () => network.wifi_enabled.get()),
+                    () => is_open(drawer, 'wifi', () => radio_on(network)),
                     () => wifi_networks({ source: network }),
                 ),
             w.section('Sound', [mixer({ source: s.audio, streams: false, inputs: false })]),
@@ -139,7 +139,7 @@ function tiles({ network, notifications, stay_awake }, drawer) {
                         name: 'wifi',
                         what: 'networks',
                         open: drawer,
-                        available: () => network.wifi_enabled.get(),
+                        available: () => radio_on(network),
                     },
                 }),
             notifications &&
@@ -173,7 +173,8 @@ function tile(active, { icons, label, tooltip, visible, drawer }) {
     const on_toggle = drawer
         ? (/** @type {boolean} */ next) => {
               if (!next) close(drawer.open, drawer.name);
-              /** @type {import('../signal.js').State<boolean>} writable, as the tile's is */ (
+              // Returned, so the toggle waits on a service's write and its failure is reported.
+              return /** @type {import('../signal.js').State<boolean>} writable, as the tile's is */ (
                   active
               ).set(next);
           }
@@ -191,6 +192,15 @@ function tile(active, { icons, label, tooltip, visible, drawer }) {
         hexpand: true,
         visible,
     });
+}
+
+/**
+ * Whether there's a Wi-Fi radio, and it's on.
+ *
+ * @param {NetworkService} network
+ */
+function radio_on(network) {
+    return network.has_wifi.get() && network.wifi_enabled.get();
 }
 
 /**
