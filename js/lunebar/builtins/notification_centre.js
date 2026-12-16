@@ -1,11 +1,12 @@
 // `bar.dropdowns.notifications` (builtins.md, "w.notifications"): Lunebar's notification centre,
-// for daemons without a panel of their own (mako, dunst). A header with the count, a DND switch
-// and "Clear all" over the daemon's notifications, newest first, under their app's name where an
-// app has several. A row dismisses with its close button and has a button per action but the
-// default; a shown one runs its default action on a click, and once it's closed its buttons stay,
-// greyed out. Reads `history` only while open.
+// for daemons without a panel of their own (mako, dunst). A `w.panel`: a header with the count, a
+// DND switch and "Clear all" (on a second click) over the daemon's notifications, newest first,
+// under their app's name where an app has several. A row dismisses with its close button and has
+// a button per action but the default; a shown one runs its default action on a click, which
+// closes the centre, and once it's closed its buttons stay, greyed out. Reads `history` only while
+// open.
 
-import { derive, format, icon, poll, w } from '../index.js';
+import { derive, dropdown, format, icon, poll, w } from '../index.js';
 import { service_of } from './source.js';
 
 /**
@@ -32,45 +33,44 @@ export function notification_centre({ source } = {}) {
     const n = /** @type {NotificationsService} */ (service_of(source, 'notifications'));
     const rows = derive(() => grouped(/** @type {Entry[]} */ (n.history.get())));
     const now = poll(30, () => Date.now());
-    return w.column(
-        [
-            header(n),
-            w.list(rows, (/** @type {Record<string, Signal>} */ f) => row(n, f, now), {
-                key: 'key',
-                empty: 'No notifications',
-                gap: 'md',
-            }),
-        ],
-        { class: 'notification_centre', min_width: 360 },
-    );
+    const count = () => /** @type {Entry[]} */ (n.history.get()).length;
+    return w.panel({
+        class: 'notification_centre',
+        title: 'Notifications',
+        subtitle: () => (count() > 0 ? `${count()} notification${count() === 1 ? '' : 's'}` : ''),
+        icon: () => (n.dnd.get() ? icon.bell_off : icon.bell),
+        actions: controls(n, count),
+        width: 'lg',
+        body: w.each(rows, (/** @type {Record<string, Signal>} */ f) => row(n, f, now), {
+            key: 'key',
+        }),
+        empty: { icon: icon.bell, title: 'No notifications' },
+    });
 }
 
 /**
- * The count, the DND switch and "Clear all".
+ * The DND switch and "Clear all", which asks for a second click.
  *
  * @param {NotificationsService} n
+ * @param {() => number} count
  */
-function header(n) {
-    const count = () => /** @type {Entry[]} */ (n.history.get()).length;
-    return w.header('Notifications', {
-        icon: () => (n.dnd.get() ? icon.bell_off : icon.bell),
-        pill: () => (count() > 0 ? String(count()) : ''),
-        trailing: w.row([
-            w.switch(n.dnd, {
-                valign: 'center',
-                visible: () => n.can.get().dnd,
-                tooltip: () => `Turn do not disturb ${n.dnd.get() ? 'off' : 'on'}`,
-            }),
-            w.button('Clear all', {
-                class: 'clear',
-                variant: 'tinted',
-                size: 'sm',
-                valign: 'center',
-                visible: () => n.can.get().dismiss && count() > 0,
-                on_click: () => n.clear(),
-            }),
-        ]),
-    });
+function controls(n, count) {
+    return [
+        w.switch(n.dnd, {
+            valign: 'center',
+            visible: () => n.can.get().dnd,
+            tooltip: () => `Turn do not disturb ${n.dnd.get() ? 'off' : 'on'}`,
+        }),
+        w.button('Clear all', {
+            class: 'clear',
+            variant: 'tinted',
+            size: 'sm',
+            valign: 'center',
+            visible: () => n.can.get().dismiss && count() > 0,
+            confirm: 'Click again to clear',
+            on_click: () => n.clear(),
+        }),
+    ];
 }
 
 /**
@@ -125,12 +125,17 @@ function note(n, f, now) {
     const actions = () => (n.can.get().actions ? f.actions.get() : []);
     // Shown either way, so a card keeps its layout; usable only while the daemon shows it.
     const usable = () => f.live.get() === true;
+    // Running one hands over to the app, so the centre closes.
+    const invoke = (/** @type {string} */ key) => {
+        n.invoke(id, key);
+        dropdown.close();
+    };
     const others = () =>
         actions()
             .filter((a) => a.key !== 'default')
             .map((a) => ({
                 ...a,
-                run: () => n.invoke(id, a.key),
+                run: () => invoke(a.key),
                 tooltip: () => (usable() ? null : EXPIRED),
             }));
     const has_default = () => usable() && actions().some((a) => a.key === 'default');
@@ -146,7 +151,7 @@ function note(n, f, now) {
         sensitive: usable,
         dismiss: () => n.dismiss(id),
         dismissable: () => n.can.get().dismiss,
-        on_click: () => has_default() && n.invoke(id, 'default'),
+        on_click: () => has_default() && invoke('default'),
         class: [f.urgency, { grouped: f.grouped, live: f.live, has_default }],
     });
 }

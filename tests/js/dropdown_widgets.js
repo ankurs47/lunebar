@@ -6,7 +6,7 @@ import { dropdowns } from 'lunebar:/lunebar/dropdowns.js';
 import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
-import { dropdown, on_cleanup, state, w } from 'lunebar';
+import { dropdowns as builtin_dropdowns, dropdown, on_cleanup, state, w } from 'lunebar';
 import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
 needs_display();
@@ -359,6 +359,41 @@ test('w.actions in a dropdown closes it through mount.dropdown', async () => {
     host.emit(/** @type {number} */ (line.id), 'clicked', null);
     await settle();
     assert_eq([ran, popover(tree()), dropdown.current.get()], [1, undefined, null]);
+});
+
+test("running a notification's action, its default or another, closes the centre", async () => {
+    const asked = /** @type {string[]} */ ([]);
+    const actions = [
+        { key: 'default', label: 'Open' },
+        { key: 'reply', label: 'Reply' },
+    ];
+    const note = { id: 2, app: 'Mail', app_icon: null, summary: 'Hi', body: '', time: null };
+    const source = {
+        available: state(true),
+        dnd: state(false),
+        can: state({ panel: true, dnd: true, history: true, dismiss: true, actions: true }),
+        history: state([{ ...note, urgency: 'normal', actions, live: true }]),
+        dismiss: () => {},
+        clear: () => {},
+        invoke: (/** @type {number} */ id, /** @type {string} */ key) =>
+            void asked.push(`${id} ${key}`),
+    };
+    const { tree } = await mount(
+        w.label('bell', {
+            name: 'centre',
+            dropdown: () => builtin_dropdowns.notifications({ source }),
+        }),
+    );
+    for (const pick of ['open', 'actions']) {
+        dropdown.open('centre');
+        await settle();
+        const found = /** @type {Tree} */ (find(find(popover(tree()), 'message'), pick));
+        const target = pick === 'open' ? found : found.children[0];
+        host.emit(/** @type {number} */ (target.id), 'clicked', null);
+        await settle();
+        assert_eq([popover(tree()), dropdown.current.get()], [undefined, null], pick);
+    }
+    assert_eq(asked, ['2 default', '2 reply']);
 });
 
 await run();

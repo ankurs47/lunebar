@@ -27,9 +27,7 @@ const power = (changes = {}) =>
 battery();
 power();
 const { caps, dropdowns, state, w } = await import('lunebar');
-const { all_texts, assert_frees, has, on_bar, opened, texts, with_class } = await import(
-    './tree.js'
-);
+const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 test('the battery: its percent, and its meaning as a tone', async () => {
     battery();
@@ -253,13 +251,14 @@ test('the power menu with no action allowed shows its empty state', async () => 
     power({ logind: false });
     await settle();
     const menu = opened(() => dropdowns.power_menu({ commands: {} }));
-    // Log out is the compositor's: with it, a row stays and the empty state hides.
-    const [empty] = with_class(menu.tree(), 'empty').filter((t) => t.type === 'GtkBox');
-    assert_eq(all_texts(empty).includes('No power actions'), true);
-    assert_eq(empty.visible, !caps.quit, 'shown only while no row is');
-    menu.dispose();
+    // Log out is the compositor's, which a test has none of: so no row is left.
+    assert_eq(caps.quit, false, 'a test runs without the compositor, so log out is hidden too');
+    const empty = () => with_class(menu.tree(), 'empty').filter((t) => t.type === 'GtkBox')[0];
+    assert_eq([empty().visible, texts(empty()).includes('No power actions')], [true, true]);
     power();
     await settle();
+    assert_eq(empty().visible, false, 'hidden once logind allows a row');
+    menu.dispose();
 });
 
 test('the power menu: options are checked; the button and its menu free', async () => {
