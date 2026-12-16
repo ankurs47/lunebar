@@ -25,9 +25,31 @@ impl App {
             }
             "info" => ready(Ok(self.info())).boxed_local(),
             "outputs" => ready(Ok(self.outputs())).boxed_local(),
-            "services" => ready(Ok(to_json(&self.services.describe()))).boxed_local(),
+            "services" => self.services_list(),
             other => ready(Err(format!("unknown command '{other}'"))).boxed_local(),
         }
+    }
+
+    // `services`: the built-ins, then the config's own (`bar.service`), which its runtime lists.
+    fn services_list(&self) -> LocalBoxFuture<'static, Reply> {
+        let Json::Array(mut all) = to_json(&self.services.describe()) else {
+            return ready(Ok(Json::Null)).boxed_local();
+        };
+        let custom = self
+            .active
+            .borrow()
+            .as_ref()
+            .map(|r| r.bridge.ipc_call(IpcKind::Command, "custom_services", Vec::new()));
+        async move {
+            if let Some(custom) = custom {
+                // A runtime that can't answer still has the built-ins to show.
+                if let Ok(Json::Array(more)) = custom.await.map(|v| to_json(&v)) {
+                    all.extend(more);
+                }
+            }
+            Ok(Json::Array(all))
+        }
+        .boxed_local()
     }
 
     // `call`: the handlers' names, or a handler's answer.

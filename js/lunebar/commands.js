@@ -1,8 +1,15 @@
 // Lunebar's own `lunebar msg` commands that JS answers (ipc.md): `open|close|toggle <name>
 // [--output <o>]` through `bar.dropdown`. The host delivers each as `(name | null, { output? })`.
+import { describe_services } from './custom_service.js';
 import { dropdowns } from './dropdowns.js';
 import { subscribe } from './host.js';
 import { answer } from './ipc_answer.js';
+
+/** @type {Record<string, (...args: any[]) => unknown>} */
+const OTHER = {
+    // The custom services, which the host's `services` command adds to the built-ins'.
+    custom_services: describe_services,
+};
 
 /** @type {Record<string, (name: string | null, target: import('./dropdowns.js').Target) => void>} */
 const COMMANDS = {
@@ -17,7 +24,7 @@ const COMMANDS = {
  * @param {import('./owner.js').Owner} owner
  */
 export function serve_commands(owner) {
-    for (const [command, fn] of Object.entries(COMMANDS)) {
+    for (const [command, fn] of Object.entries({ ...COMMANDS, ...OTHER })) {
         subscribe(owner, 'ipc_command', [command], (_kind, { request, args }) =>
             answer(owner, fn, request, args),
         );

@@ -772,6 +772,45 @@ declare function all<L extends readonly Item[] | []>(list: L): Promise<{ -readon
  */
 declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[number]>>;
 
+/** What `feed(name, start)` returns: the work, and the signals it fills. */
+declare class Feed {
+    #private;
+    /**
+     * A signal the feed fills: `start` sets it, readers keep the feed running.
+     *
+     * @template T
+     * @param {T} init its value once `ready()` is called without it being set
+     * @returns {State<T>}
+     */
+    state<T>(init: T): State$1<T>;
+    /**
+     * Runs the feed for one linger period, resolving at its `ready()`: for a method that needs
+     * the connection.
+     *
+     * @returns {Promise<void>}
+     */
+    use(): Promise<void>;
+}
+/**
+ * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
+ *
+ * @template {Record<string, unknown>} T
+ * @param {string} name unique, `snake_case`
+ * @param {(tools: { available: State<boolean>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @returns {Readonly<T & { available: State<boolean> }>}
+ */
+declare function service<T extends Record<string, unknown>>(name: string, setup: (tools: {
+    available: State$1<boolean>;
+    feed: (name: string, start: (feed: {
+        ready: () => void;
+    }) => unknown, opts?: {
+        linger?: number | string;
+    }) => Feed;
+    family: typeof family;
+}) => T): Readonly<T & {
+    available: State$1<boolean>;
+}>;
+
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
 declare class Prop extends Derive {
     /**
@@ -3688,5 +3727,5 @@ declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
 }): AsyncDerive<T>;
 declare function derive<T>(fn: () => T): Derive<T>;
 
-export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
+export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, service, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
 export type { BarConfig, Check, Config, ConfigOverride };

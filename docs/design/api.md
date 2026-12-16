@@ -67,4 +67,3 @@ This document also designs calls that don't exist yet; importing one fails. Unti
 | `bar.defaults` | #202 |
 | `bar.css` | #203 |
 | `bar.all_settled` | #204 |
-| `bar.service` | #205 |

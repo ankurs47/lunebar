@@ -2,6 +2,7 @@
 // to the bar's log with the calling frame's `file:line`, under the source `config`, filtered by the
 // log level like everything else. `%s`, `%d`, `%i`, `%f`, `%o`, `%O` and `%j` format as usual.
 import { host } from './host.js';
+import { log_source } from './owner.js';
 import { display_name } from './paths.js';
 import { error_text, user_frame } from './report.js';
 
@@ -17,7 +18,7 @@ const timers = new Map();
 function write(level, args) {
     const site = user_frame(new Error().stack);
     const file = site ? display_name(site.file) : null;
-    host.log(level, 'config', null, file, site?.line ?? 0, format(args));
+    host.log(level, log_source(), null, file, site?.line ?? 0, format(args));
 }
 
 /**

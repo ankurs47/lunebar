@@ -334,8 +334,7 @@ temperature) are designed but not implemented yet; so are media's <code>seeked</
 
 <h2 id="custom">Custom services</h2>
 <p>You can write your own service in JavaScript, with the same lifecycle as the built-ins. The
-<a href="api.html#services">API page</a> has the full example (a Home Assistant service over its
-WebSocket API); the shape is:</p>
+<a href="api.html#services">API page</a> has an example with a polled and a socket feed; the shape is:</p>
 <pre><code>export default bar.service('home_assistant', ({ available, feed, family }) => {
     const states = feed('socket', ({ ready }) => {
         available.set(false);
@@ -349,16 +348,21 @@ WebSocket API); the shape is:</p>
     };
 });</code></pre>
 <ul>
-  <li><code>setup</code> runs once, on first access, under an owner that lives for the process. It
+  <li><code>setup</code> runs once, at the call, under an owner that lives for the process. It
   only declares; work starts when read. <code>name</code> is unique <code>snake_case</code>.</li>
   <li><code>available</code> is a writable signal, <code>true</code> by default.</li>
   <li><code>feed(name, start, { linger })</code>: work producing several signals.
   <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
-  subscriber; <code>await f.use()</code> runs it for one linger period, for methods.
-  <code>f.event(name)</code> returns an emitter.</li>
+  subscriber; <code>await f.use()</code> runs it for one linger period, for methods. A signal is
+  pending until <code>ready()</code>, which gives the ones <code>start</code> hasn't set their
+  <code>init</code>. <code>linger</code> is 10 seconds by default. Reading a signal with
+  <code>.peek()</code>, or <code>.get()</code> outside a computation, runs its feed for one linger
+  period.</li>
   <li><code>family(make, { linger })</code>: one signal per key, dropped when unread.</li>
   <li>Subscribe to what the service shows, never the whole stream.</li>
 </ul>
+<div class="todo">TODO: <code>f.event(name)</code>, an emitter for what happened without leaving state, and
+<code>available</code> making the service's methods throw.</div>
 </main>
 <footer class="footer">
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·

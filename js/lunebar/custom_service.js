@@ -1,0 +1,249 @@
+// `bar.service(name, setup)` (services.md, "Custom services"): a service written in JS with the
+// built-ins' lifecycle. `setup` runs once, under an owner that lives for the runtime, and only
+// declares: a feed's work starts while one of its signals is read, and stops `linger` after the
+// last reader goes. What the service logs is filed under its name.
+import { argument, argument_error, check_options } from './arguments.js';
+import { callback, duration, string } from './checks.js';
+import { is_plain_object } from './config.js';
+import { current_owner, Owner, root } from './owner.js';
+import { PENDING, State } from './signal.js';
+import { family, Source } from './source.js';
+
+/** How long a feed runs after its last reader goes, as a built-in's does (services.md). */
+const LINGER_S = 10;
+
+/** Names a service can't take: the log's other sources (diagnostics.md). */
+const RESERVED = new Set(['core', 'config']);
+
+/**
+ * The services made so far, by name, with their feeds, for `lunebar msg services`.
+ *
+ * @type {Map<string, Feed[]>}
+ */
+const made = new Map();
+
+/**
+ * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
+ * gives it `init` if the feed hasn't set it by then. Reading it counts as reading the feed.
+ *
+ * @template [T=any]
+ * @extends {State<T>}
+ */
+class FeedState extends State {
+    /** @internal */
+    init;
+    /** @internal */
+    feed;
+
+    /**
+     * @internal
+     * @param {T} init
+     * @param {Feed} feed
+     */
+    constructor(init, feed) {
+        super(/** @type {T} */ (/** @type {unknown} */ (PENDING)));
+        this.init = init;
+        this.feed = feed;
+        feed.states.push(this);
+    }
+
+    get() {
+        if (!this.feed.source.readers.read()) this.feed.touch();
+        return super.get();
+    }
+
+    peek() {
+        this.feed.touch();
+        return super.peek();
+    }
+
+    // Not through `peek`: a feed updating its own signal (a message arriving) must not count as a
+    // read, or it would hold itself running.
+    /** @param {(value: any) => any} fn */
+    update(fn) {
+        this.set(fn(super.peek()));
+    }
+
+    toggle() {
+        this.set(/** @type {T} */ (!super.peek()));
+    }
+
+    /** @internal Ends the pending, if nothing has been set. */
+    settle() {
+        if (this.value === PENDING) this.write(this.init);
+    }
+}
+
+/** What `feed(name, start)` returns: the work, and the signals it fills. */
+class Feed {
+    /** @internal @type {FeedState[]} */
+    states = [];
+    /** @internal @type {Source<boolean>} running while any of the feed's signals is read */
+    source;
+    /** @internal @type {string} */
+    name;
+
+    /**
+     * @internal
+     * @param {string} name
+     * @param {(feed: { ready: () => void }) => unknown} start
+     * @param {number | string} linger
+     */
+    constructor(name, start, linger) {
+        this.name = name;
+        this.source = new Source({ linger, start: () => start({ ready: this.#ready_for_run() }) });
+    }
+
+    /**
+     * @internal Runs the feed for one linger period, as a built-in's `.peek()` does; asked in a
+     * microtask, since the feed may set signals as it starts, which the reader can't take.
+     */
+    touch() {
+        if (this.#touching) return;
+        this.#touching = true;
+        queueMicrotask(() => {
+            this.use().then(
+                () => (this.#touching = false),
+                // Never ready within the wait: the feed's own problem, logged by it.
+                () => (this.#touching = false),
+            );
+        });
+    }
+
+    #touching = false;
+
+    /** @internal `running`, `lingering` with no reader left, or `stopped`. */
+    get status() {
+        if (!this.source.running) return 'stopped';
+        return this.source.readers.count === 0 ? 'lingering' : 'running';
+    }
+
+    /**
+     * The `ready` of the run starting now: once the run is over, a late call does nothing, so it
+     * can't make the next run look fresh.
+     *
+     * @returns {() => void}
+     */
+    #ready_for_run() {
+        const run = current_owner();
+        return () => {
+            if (run.disposed) return;
+            for (const state of this.states) state.settle();
+            this.source.set(true);
+        };
+    }
+
+    /**
+     * A signal the feed fills: `start` sets it, readers keep the feed running.
+     *
+     * @template T
+     * @param {T} init its value once `ready()` is called without it being set
+     * @returns {State<T>}
+     */
+    state(init) {
+        return new FeedState(init, this);
+    }
+
+    /**
+     * Runs the feed for one linger period, resolving at its `ready()`: for a method that needs
+     * the connection.
+     *
+     * @returns {Promise<void>}
+     */
+    async use() {
+        // Held until it is ready, so a feed near the end of its linger isn't stopped under the
+        // method; releasing it starts a full linger.
+        const release = this.source.readers.add();
+        try {
+            await this.source.ready();
+        } finally {
+            release();
+        }
+    }
+}
+
+/**
+ * `feed(name, start, { linger })` of a service.
+ *
+ * @param {Feed[]} feeds the service's, which this one joins
+ * @param {string} name
+ * @param {(feed: { ready: () => void }) => unknown} start
+ * @param {{ linger?: number | string }} [opts]
+ * @returns {Feed}
+ */
+function feed(feeds, name, start, opts = {}) {
+    const api = 'feed';
+    argument(api, string, name, 'name');
+    argument(api, callback, start, 'start');
+    const { linger = LINGER_S } = check_options(api, { linger: duration }, opts);
+    const made_feed = new Feed(name, start, linger);
+    feeds.push(made_feed);
+    return made_feed;
+}
+
+/**
+ * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
+ *
+ * @template {Record<string, unknown>} T
+ * @param {string} name unique, `snake_case`
+ * @param {(tools: { available: State<boolean>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @returns {Readonly<T & { available: State<boolean> }>}
+ */
+export function service(name, setup) {
+    check_name(name);
+    argument('bar.service', callback, setup, 'setup');
+    const available = new State(true);
+    const owner = new Owner(root, name);
+    /** @type {Feed[]} */
+    const feeds = [];
+    const tools = {
+        available,
+        feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
+            feed(feeds, n, start, opts),
+        family,
+    };
+    try {
+        const declared = owner.run(() => setup(tools));
+        if (!is_plain_object(declared) || 'available' in declared) {
+            throw argument_error(
+                'bar.service',
+                "setup returns an object of the service's fields, without an 'available'",
+            );
+        }
+        // Named only now: a setup that failed leaves the name free for the fix on reload.
+        made.set(name, feeds);
+        return Object.freeze({ ...declared, available });
+    } catch (e) {
+        owner.dispose();
+        throw e;
+    }
+}
+
+/** @param {string} name */
+function check_name(name) {
+    argument('bar.service', string, name, 'name');
+    if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(name)) {
+        throw argument_error('bar.service', `'${name}' isn't snake_case`);
+    }
+    if (RESERVED.has(name) || made.has(name)) {
+        throw argument_error('bar.service', `a service called '${name}' exists`);
+    }
+}
+
+/**
+ * Each custom service with its feeds' states, as the host's `services` command lists the
+ * built-ins'.
+ *
+ * @returns {{ name: string, subscribers: null, feeds: { name: string, state: string, readers: number }[] }[]}
+ */
+export function describe_services() {
+    return [...made].map(([name, feeds]) => ({
+        name,
+        subscribers: null,
+        feeds: feeds.map((f) => ({
+            name: f.name,
+            state: f.status,
+            readers: f.source.readers.count,
+        })),
+    }));
+}

@@ -448,7 +448,32 @@ it, and a running bar then reloads to read it again; items stored with
 keyed by <code>id</code>, and methods that return Promises when the outcome matters. See
 <a href="services.html">Services</a>.</p>
 <h3 id="services-custom">Custom services</h3>
-<p><code>bar.service(name, setup)</code> is planned but not implemented yet.</p>
+<p><code>bar.service(name, setup)</code> makes a service with the built-ins' lifecycle and
+returns it, with an <code>available</code> signal (<code>true</code> by default) added to what
+<code>setup</code> returns. <code>setup</code> runs once, at the call, and only declares; work starts
+while something reads a signal of a feed. What the service logs (<code>console</code>, errors) is
+filed under its name, except in the methods it returns, which log under whoever calls them. See <a href="services.html#custom">Services</a> for the pieces.</p>
+<p>A station read over HTTP, with alerts pushed over a WebSocket (each feed runs only while one of
+its signals is read, and the service is unavailable while the socket is down):</p>
+<pre><code>export default bar.service('station', ({ available, feed }) =&gt; {
+    const readings = feed('readings', function* ({ ready }) {
+        while (true) {
+            temp.set((yield bar.http.json(`${API}/readings`)).temp);
+            ready();
+            yield bar.sleep('10m');
+        }
+    });
+    const live = feed('live', ({ ready }) =&gt; {
+        bar.ws(SOCKET, {
+            on_open: () =&gt; { available.set(true); ready(); },
+            on_message: alert =&gt; alerts.update(all =&gt; [...all, alert].slice(-5)),
+            on_close: () =&gt; available.set(false),
+        });
+    });
+    const temp = readings.state(null);
+    const alerts = live.state([]);
+    return { temp, alerts };
+});</code></pre>
 
 <h2 id="environment">Environment</h2>
 <table>
@@ -471,7 +496,6 @@ keyed by <code>id</code>, and methods that return Promises when the outcome matt
 <tr><td><code>bar.css(() =&gt; css)</code></td><td>CSS built by config code, for continuously varying values</td></tr>
 <tr><td><code>bar.all_settled(...)</code></td><td>Concurrent waits with cancellation</td></tr>
 <tr><td><code>bar.errors</code></td><td>The error widget's entries as a signal</td></tr>
-<tr><td><code>bar.service(name, setup)</code></td><td>Custom services</td></tr>
 <tr><td><code>w.bluetooth</code></td><td>Bluetooth built-in widget</td></tr>
 </table>
 </main>

@@ -140,9 +140,13 @@ The fields, items and methods of each service are the docs site's reference:
 
 ## Custom services
 
-`bar.service(name, setup)` (planned) follows the same lifecycle as built-ins. The shape is on the
+`bar.service(name, setup)` follows the same lifecycle as built-ins. The shape is on the
 site ([docs/api.html](../api.html#services)); the decisions:
 
+- **`setup` runs at the call,** not on first access: it only declares, and an error in it
+  surfaces at the line that made the service. Its code logs under the service's name (the owner
+  carries it). `f.event` and `available` gating methods are not built yet. `lunebar msg services` lists them after
+  the built-ins: the host asks the runtime's `custom_services` command for each feed's state.
 - **Filter at the source:** subscribe to what the service shows, never the whole stream.
 - **Sources are code;** only reductions are declarative (`pick`). A whole source as a spec Rust
   runs was rejected.

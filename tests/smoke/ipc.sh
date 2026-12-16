@@ -75,6 +75,17 @@ expect_status 0 services
 grep -q "^compositor" "$out" || fail "$(cat "$out") ($scenario)"
 ok
 
+scenario="services lists a custom service with its feeds"
+cat >"$dir/init.js" <<'EOF'
+import { service } from 'lunebar';
+service('ticker', ({ feed }) => ({ ticks: feed('tick', ({ ready }) => ready()).state(0) }));
+export default { bars: { main: { height: 30 } } };
+EOF
+# The file watch reloads it; a `msg reload` on top would race that reload and the next scenario's.
+for _ in $(seq 50); do msg services && grep -Eq "^ticker +tick +stopped" "$out" && break; sleep 0.2; done
+grep -Eq "^ticker +tick +stopped" "$out" || fail "$(cat "$out") ($scenario)"
+ok
+
 scenario="open, close and toggle a dropdown by name; it stays open without input"
 cat >"$dir/init.js" <<'EOF'
 import { dropdown, ipc, w } from 'lunebar';
