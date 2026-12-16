@@ -288,6 +288,93 @@ test('item: the title and subtitle are cut with "…" rather than widening the r
     assert_eq(cut, [true, true]);
 });
 
+test('item: a box without on_click, a button with it; freed with its owner', () => {
+    const widgets = live('widgets');
+    const owner = new Owner(current_owner());
+    const plain = mount(w.item({ title: 'a' }), owner);
+    const clickable = mount(w.item({ title: 'a', on_click: () => {} }), owner);
+    const line = (/** @type {() => Tree} */ t) => /** @type {Tree} */ (find(t(), 'line'));
+    assert_eq([line(plain).type, line(clickable).type], ['GtkBox', 'GtkButton']);
+    owner.dispose();
+    assert_eq(live('widgets') <= widgets, true, 'its widgets are freed');
+});
+
+test('item: an unchecked check mark is laid out, hidden by class, so rows align', async () => {
+    const checked = state(false);
+    const tree = mount(w.item({ title: 'a', mark: 'check', checked }));
+    const mark = () => /** @type {Tree} */ (find(tree(), 'mark'));
+    assert_eq([mark().visible, has(mark(), 'unchecked')], [true, true]);
+    checked.set(true);
+    await settle();
+    assert_eq([mark().visible, has(mark(), 'unchecked')], [true, false]);
+});
+
+test('item: its tone is on its root', () => {
+    const tree = mount(w.item({ title: 'a', tone: 'danger' }));
+    assert_eq([has(tree(), 'tone-danger'), has(tree(), 'toned')], [true, true]);
+});
+
+test('item: past max_chars the row is cut and its tooltip is the full text', async () => {
+    const title = state('a long network name');
+    const tree = mount(w.item({ title, subtitle: 'saved', max_chars: 10 }));
+    const line = () => /** @type {Tree} */ (find(tree(), 'line'));
+    assert_eq(find(tree(), 'title')?.ellipsized, true);
+    assert_eq(line().tooltip, 'a long network name\nsaved');
+    title.set('short');
+    await settle();
+    assert_eq(line().tooltip, null, 'no tooltip while it fits');
+});
+
+test('item: error null hides the error line, text shows it', async () => {
+    assert_eq(find(mount(w.item({ title: 'a', error: null }))(), 'error'), undefined);
+    const error = state(/** @type {string | null} */ (null));
+    const tree = mount(w.item({ title: 'a', error }));
+    assert_eq(find(tree(), 'error')?.visible, false);
+    error.set('failed');
+    await settle();
+    assert_eq(find(tree(), 'error')?.visible, true);
+});
+
+test('item: confirm arms before on_click runs', async () => {
+    let clicks = 0;
+    const tree = mount(w.item({ title: 'Forget', confirm: true, on_click: () => clicks++ }));
+    const line = () => /** @type {Tree} */ (find(tree(), 'line'));
+    click(line());
+    await settle();
+    assert_eq([has(line(), 'armed'), clicks], [true, 0]);
+    click(line());
+    await settle();
+    assert_eq([has(line(), 'armed'), clicks], [false, 1]);
+});
+
+test('item: trailing widgets sit in their slot; a widget may lead', () => {
+    const tree = mount(
+        w.item({ title: 'a', lead: w.label('L'), trailing: [w.label('1'), w.label('2')] }),
+    );
+    const trailing = find(tree(), 'trailing');
+    const lead = find(tree(), 'lead');
+    assert_eq([trailing && texts(trailing), lead && texts(lead)], [['1', '2'], ['L']]);
+});
+
+test('item: confirm needs on_click; one lead at most', () => {
+    const fails = (/** @type {() => unknown} */ f) => {
+        try {
+            f();
+            return false;
+        } catch {
+            return true;
+        }
+    };
+    assert_eq(
+        fails(() => w.item({ title: 'a', confirm: true })),
+        true,
+    );
+    assert_eq(
+        fails(() => w.item({ icon: 'bell', lead: w.label('L') })),
+        true,
+    );
+});
+
 test('level: the slider writes the value, the button toggles muted', async () => {
     const volume = state(/** @type {number | null} */ (40));
     const muted = state(false);

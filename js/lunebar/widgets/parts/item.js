@@ -11,6 +11,7 @@ import { tone_check } from '../common_props.js';
 import { check_confirm } from '../confirm.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
+import { is_dynamic } from '../props.js';
 import { revealer } from '../revealer.js';
 import { spinner } from '../spinner.js';
 import { reason_of } from '../status.js';
@@ -111,7 +112,7 @@ function entry(options, busy) {
         trailing !== undefined && row([trailing], { class: 'trailing', valign: 'center' }),
     ];
     const props = {
-        class: 'entry',
+        class: 'line',
         sensitive: options.sensitive ?? (() => !busy()),
         tooltip: () => cut_text([current(title), current(subtitle)], max()),
     };
@@ -195,9 +196,14 @@ function titles(title, subtitle, max, tone) {
     );
 }
 
-/** @param {unknown} error */
+/**
+ * The error under the row, hidden while there is none; none at all for a plain `null`.
+ *
+ * @param {unknown} error
+ */
 function error_line(error) {
-    return text_label(() => error_text(current(error)), 'error', { wrap: true, xalign: 0 });
+    const shown = is_dynamic(error) ? () => error_text(current(error)) : error_text(error);
+    return text_label(shown, 'error', { wrap: true, xalign: 0 });
 }
 
 /**

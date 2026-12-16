@@ -68,10 +68,10 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "inspect", |b, args| Ok(inspect(b, &b.widget(args.u32(0)?)?)));
 }
 
-/// `{ id, type, classes, visible, sensitive, text, cell, hexpand, checked, children }` for `widget`
-/// and everything under it; `id` is its handle when JS made it, else null, `text` a label's text,
-/// `cell` a grid child's `{ column, row, width }`, else null; `hexpand` whether it takes spare
-/// width, its own or from a child, as GTK computes it.
+/// `{ id, type, classes, visible, sensitive, text, tooltip, cell, hexpand, checked, children }` for
+/// `widget` and everything under it; `id` is its handle when JS made it, else null, `text` a
+/// label's text, `tooltip` its tooltip text or null, `cell` a grid child's `{ column, row, width }`,
+/// else null; `hexpand` whether it takes spare width, its own or from a child, as GTK computes it.
 fn inspect(b: &Bridge, widget: &gtk::Widget) -> Value {
     let mut children = Vec::new();
     let mut child = widget.first_child();
@@ -91,6 +91,7 @@ fn inspect(b: &Bridge, widget: &gtk::Widget) -> Value {
         ("visible", widget.is_visible().into()),
         ("text", text.into()),
         ("ellipsized", ellipsized.into()),
+        ("tooltip", widget.tooltip_text().map(|t| t.to_string()).into()),
         ("cell", grid_cell(widget)),
         ("hexpand", widget.compute_expand(gtk::Orientation::Horizontal).into()),
         // A switch's or toggle's :checked state, which CSS draws.

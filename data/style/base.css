@@ -560,22 +560,36 @@ entry:focus-within {
   color: var(--_text-muted);
 }
 
-/* `w.item`: a list's row, and a tray menu's entries (tray_menu.js), which are buttons that take the
-   same look. The row variables let a theme size and tint every row at once; the
-   button's chrome is the control primitive's (reset once, above), so only the row's own shape and
-   states are here. */
-.item > button > box,
+/* `w.item`: a list's row (`.line`: a button with `on_click`, else a plain box), and a tray menu's
+   entries (tray_menu.js), which are buttons that take the same look. The row variables let a
+   theme size and tint every row at once; the button's chrome is the control primitive's (reset
+   once, above), so only the row's own shape and states are here. A plain row has a rest
+   background, for `selected`, and no hover. */
+.item > box.line,
+.item > button.line > box,
+.item > button.line > overlay > box,
+.item .trailing,
 .tray_menu button.entry > box {
   border-spacing: var(--row-gap, var(--_space-4));
 }
 
-.item > button,
+.item > box.line {
+  --_bg: transparent;
+  background: var(--_bg);
+}
+
+.item > .line,
 .tray_menu button.entry {
   --_bg-hover: var(--row-hover-bg, var(--_hover-bg));
   --_bg-active: var(--row-pressed-bg, var(--_pressed-bg));
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
+}
+
+/* A check mark is laid out unchecked too, so checked and unchecked rows align. */
+.item .mark.unchecked {
+  opacity: 0;
 }
 
 .item .lead,
@@ -594,13 +608,14 @@ entry:focus-within {
   border-color: transparent;
 }
 
-.item.selected > button {
+.item.selected > .line {
   --_bg: var(--row-selected-bg, var(--_selected-bg));
   --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
   --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
 }
 
-/* The armed state, the same way: the row takes the danger wash, not the whole column. */
+/* The armed state, the same way: the row takes the danger wash, not the whole column; armed by
+   its `confirm` (on the row) or by its owner (on the item). */
 .item.armed,
 .item.toned.armed {
   background: none;
@@ -609,14 +624,16 @@ entry:focus-within {
   border-color: transparent;
 }
 
-.item.armed > button {
+.item.armed > .line,
+.item > .line.armed {
   --_bg: var(--armed-bg, alpha(var(--danger), 0.12));
   --_bg-hover: alpha(var(--danger), 0.2);
   --_bg-active: alpha(var(--danger), 0.28);
   color: var(--armed-fg, var(--danger));
 }
 
-.item.armed .subtitle {
+.item.armed .subtitle,
+.item > .line.armed .subtitle {
   color: var(--armed-fg, var(--danger));
 }
 
@@ -635,7 +652,7 @@ entry:focus-within {
 .item > .error {
   color: var(--danger);
   font-size: var(--font-sm, 0.85em);
-  margin: 0 8px 4px;
+  margin: var(--row-error-margin, 0 8px 4px);
 }
 
 /* `w.level`: a mute button (a control, tinted by the row's tone) over the name and slider, and
