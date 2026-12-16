@@ -1,7 +1,7 @@
 // The real svc.system backend. While a feed runs it reads every `interval` on the thread pool, one
 // read at a time; a start reads twice 250 ms apart, so CPU usage (a change between readings) shows
-// at once. Starting `totals` clears the history, so a gap isn't drawn as continuous. Disks are read
-// every 30 s while `details` runs; stopping keeps the last values and drops replies still out.
+// at once. Starting after a stop clears the history, so a gap isn't drawn as continuous. Disks are
+// read every 30 s while `details` runs; stopping keeps the last values and drops replies still out.
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
@@ -22,11 +22,15 @@ pub struct Monitor {
     follow: Cell<Follow>,
     interval: Cell<Duration>,
     timer: Timer,
+    /// The timer ticks every interval, past a start's quick second read.
+    repeating: Cell<bool>,
     /// Bumped on each start and stop: replies for an older one are dropped.
     generation: Cell<u64>,
     reading: Cell<bool>,
     last: RefCell<Option<Reading>>,
     disks_read: Cell<Option<Instant>>,
+    /// A reading asked for the model: it doesn't change, and ARM has none to find again.
+    model_read: Cell<bool>,
     units: Units,
     snapshot: RefCell<Snapshot>,
     notifier: Notifier,
@@ -39,10 +43,12 @@ impl Monitor {
             follow: Cell::default(),
             interval: Cell::new(DEFAULT_INTERVAL),
             timer: Timer::default(),
+            repeating: Cell::default(),
             generation: Cell::default(),
             reading: Cell::default(),
             last: RefCell::default(),
             disks_read: Cell::default(),
+            model_read: Cell::default(),
             units: Units {
                 ticks_per_second: procfs::ticks_per_second(),
                 page: procfs::page_size(),
@@ -55,6 +61,7 @@ impl Monitor {
 
     // Reads now and again shortly, then every interval.
     fn start(&self) {
+        self.repeating.set(false);
         self.generation.set(self.generation.get() + 1);
         self.reading.set(false);
         self.tick();
@@ -68,6 +75,7 @@ impl Monitor {
     }
 
     fn repeat(&self) {
+        self.repeating.set(true);
         let weak = self.weak.clone();
         self.timer.every(self.interval.get(), move || {
             if let Some(m) = weak.upgrade() {
@@ -76,10 +84,13 @@ impl Monitor {
         });
     }
 
+    // The last reading goes too: a start mustn't compare against one from before the stop.
     fn stop(&self) {
         self.timer.stop();
+        self.repeating.set(false);
         self.generation.set(self.generation.get() + 1);
         self.reading.set(false);
+        self.last.replace(None);
     }
 
     fn tick(&self) {
@@ -114,7 +125,7 @@ impl Monitor {
             cores: follow.details,
             disks: follow.details && disks_due,
             processes: follow.processes,
-            model: self.snapshot.borrow().cpu_model.is_none(),
+            model: !self.model_read.get(),
         }
     }
 
@@ -126,6 +137,7 @@ impl Monitor {
         if now.disks.is_some() {
             self.disks_read.set(Some(now.at));
         }
+        self.model_read.set(true);
         let before = self.last.replace(None);
         reading::update(&mut self.snapshot.borrow_mut(), before.as_ref(), &now, self.units);
         self.last.replace(Some(now));
@@ -150,9 +162,10 @@ impl Source for Monitor {
         if !any(follow) {
             return self.stop();
         }
-        if follow.totals && !old.totals {
+        // Reading after a stop: the history would join across the gap. While any feed runs every
+        // tick reads the CPU, so a feed added to a running one keeps it.
+        if !any(old) {
             self.snapshot.borrow_mut().cpu_history.clear();
-            self.last.replace(None);
         }
         // A feed added reads at once, a dropdown opening wants its values now; one dropped waits.
         let added = (follow.details && !old.details) || (follow.processes && !old.processes);
@@ -169,8 +182,48 @@ impl Source for Monitor {
 impl Backend for Monitor {
     fn set_interval(&self, every: Duration) {
         self.interval.set(every);
-        if self.timer.is_pending() {
+        // During a start's quick second read the new interval applies once it's done.
+        if self.repeating.get() {
             self.repeat();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::on_main_context;
+
+    const TOTALS: Follow = Follow { totals: true, details: false, processes: false };
+    const BOTH: Follow = Follow { totals: true, details: true, processes: false };
+
+    fn with_history(m: &Monitor) {
+        m.snapshot.borrow_mut().cpu_history = vec![1.0, 2.0];
+    }
+
+    #[test]
+    fn the_history_is_cleared_after_a_stop_only() {
+        on_main_context(|| {
+            let m = Monitor::new();
+            with_history(&m);
+            m.follow(TOTALS);
+            assert!(m.snapshot().cpu_history.is_empty(), "started from stopped");
+            with_history(&m);
+            m.follow(BOTH);
+            assert_eq!(m.snapshot().cpu_history.len(), 2, "a feed added to a running one");
+            m.follow(Follow::default());
+            assert!(m.last.borrow().is_none() && !m.timer.is_pending());
+        });
+    }
+
+    #[test]
+    fn an_interval_set_while_starting_keeps_the_quick_second_read() {
+        on_main_context(|| {
+            let m = Monitor::new();
+            m.follow(TOTALS);
+            m.set_interval(Duration::from_secs(5));
+            assert!(!m.repeating.get(), "the 250 ms read still comes first");
+            m.follow(Follow::default());
+        });
     }
 }

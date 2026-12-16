@@ -28,7 +28,7 @@ pub struct Core {
 }
 
 /// What the last readings found. Kept while stopped, so a feed that stops keeps its values
-/// (services.md, "Stopped is not empty"); `cpu_history` alone is cleared when `totals` starts.
+/// (services.md, "Stopped is not empty"); `cpu_history` alone is cleared when reading starts again.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     /// /proc/stat could be read.

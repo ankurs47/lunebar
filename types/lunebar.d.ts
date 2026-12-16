@@ -1780,7 +1780,7 @@ type SystemService = {
     cpu: Signal<number | null>;
     /**
      * the last 60 `cpu` readings, oldest first; cleared when
-     * the `totals` feed starts
+     * reading starts after every feed stopped
      */
     cpu_history: Signal<number[]>;
     /**

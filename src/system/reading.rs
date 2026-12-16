@@ -100,9 +100,12 @@ fn frequency(core: u32) -> Option<f64> {
     text.trim().parse::<f64>().ok().map(|khz| khz * 1000.0)
 }
 
-// x86's `model name`; ARM kernels name no CPU, so `None` there.
+// x86's `model name`, its padding (older Intel names have runs of spaces) made single; ARM kernels
+// name no CPU, so `None` there.
 fn read_model() -> Option<String> {
-    procfs::CpuInfo::current().ok()?.model_name(0).map(String::from)
+    let info = procfs::CpuInfo::current().ok()?;
+    let name = info.model_name(0)?.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(name).filter(|n| !n.is_empty())
 }
 
 fn read_disks() -> Vec<Disk> {
@@ -121,8 +124,10 @@ pub struct Units {
 /// `now` didn't read keeps its last value.
 pub fn update(s: &mut Snapshot, before: Option<&Reading>, now: &Reading, units: Units) {
     s.available = now.total.is_some();
-    s.cpu = before.and_then(|b| proc::usage(b.total?, now.total?));
-    if let Some(cpu) = s.cpu {
+    // A tick with no rate yet (a start, a tick with no time passed) keeps the last one.
+    let cpu = before.and_then(|b| proc::usage(b.total?, now.total?));
+    keep(&mut s.cpu, cpu);
+    if let Some(cpu) = cpu {
         s.cpu_history.push(cpu);
         let over = s.cpu_history.len().saturating_sub(HISTORY);
         s.cpu_history.drain(..over);
@@ -203,6 +208,14 @@ mod tests {
         update(&mut s, Some(&reading(start, 0)), &reading(start, 100), UNITS);
         assert_eq!(s.cpu, Some(100.0));
         assert_eq!(s.cpu_history, [100.0]);
+    }
+
+    #[test]
+    fn a_tick_without_a_rate_keeps_the_last_cpu() {
+        let start = Instant::now();
+        let mut s = Snapshot { cpu: Some(40.0), ..Snapshot::default() };
+        update(&mut s, None, &reading(start, 0), UNITS);
+        assert_eq!((s.cpu, s.cpu_history.len()), (Some(40.0), 0), "kept, not added again");
     }
 
     #[test]

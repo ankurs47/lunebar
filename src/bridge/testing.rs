@@ -219,7 +219,7 @@ fn register_media_fake(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
-// brightness_requests(): `[id, level]` pairs, `['ddc', 0 or 1]` for the option.
+// system_following(): which of its feeds run.
 fn register_system_fake(host: &Host, weak: &Weak<Bridge>) {
     let system = Rc::new(SystemFake::default());
     add_fake(
@@ -240,6 +240,7 @@ fn register_system_fake(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
+// brightness_requests(): `[id, level]` pairs, `['ddc', 0 or 1]` for the option.
 fn register_brightness_fake(host: &Host, weak: &Weak<Bridge>) {
     let brightness = Rc::new(BrightnessFake::default());
     add_fake(

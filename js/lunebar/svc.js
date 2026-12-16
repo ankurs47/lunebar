@@ -173,7 +173,7 @@ import { wrap } from './service.js';
  * @property {Signal<boolean>} available /proc/stat could be read
  * @property {Signal<number | null>} cpu percent of all cores; `null` until two readings
  * @property {Signal<number[]>} cpu_history the last 60 `cpu` readings, oldest first; cleared when
- *   the `totals` feed starts
+ *   reading starts after every feed stopped
  * @property {Signal<string | null>} cpu_model `AMD Ryzen 7 3700X 8-Core Processor`; `null` on ARM,
  *   whose kernels name no CPU
  * @property {Signal<number | null>} threads online cores

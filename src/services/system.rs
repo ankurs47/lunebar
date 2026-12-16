@@ -70,8 +70,9 @@ impl Service for SystemService {
     }
 
     fn set_option(&self, _: &str, value: &Value) -> Result<(), String> {
-        let seconds = value.as_f64().filter(|s| s.is_finite() && *s >= 1.0);
-        let every = Duration::from_secs_f64(seconds.ok_or("seconds, at least 1")?);
+        let seconds = value.as_f64().filter(|s| *s >= 1.0);
+        let every = seconds.and_then(|s| Duration::try_from_secs_f64(s).ok());
+        let every = every.ok_or("seconds, at least 1")?;
         self.interval.set(Some(every));
         self.backed.backend().set_interval(every);
         Ok(())
@@ -163,7 +164,7 @@ fn disk(d: &Disk) -> Value {
         ("total", bytes(d.total)),
         ("used", bytes(d.used)),
         ("available", bytes(d.available)),
-        ("percent", percent(d.used, d.used + d.available)),
+        ("percent", percent(d.used, d.used.saturating_add(d.available))),
     ])
 }
 
@@ -271,6 +272,8 @@ mod tests {
         let (service, fake) = faked();
         assert!(service.set_option("interval", &0.5.into()).is_err());
         assert!(service.set_option("interval", &"2".into()).is_err());
+        assert!(service.set_option("interval", &1e300.into()).is_err(), "no panic");
+        assert!(service.set_option("interval", &f64::NAN.into()).is_err());
         service.set_option("interval", &5i64.into()).expect("an interval");
         assert_eq!(fake.take_requests(), [5.0]);
         let swapped = Rc::new(Fake::default());

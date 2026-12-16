@@ -139,15 +139,18 @@ The fields, items and methods of each service are the docs site's reference:
   the recommendation (popups, DND and history at the smallest footprint); dunst is a good second;
   swaync is for rich popups and its own panel.
 - **`system` is what every Linux machine has:** `/proc` and `statvfs`, never `/sys/class/hwmon`,
-  so its fields don't depend on drivers. Readers are hand-written (a few lines each), tolerant of
-  older kernels' shorter `/proc/stat` lines; without swap `swap.percent` is `null`. CPU usage is
-  the change between two readings, so a feed's start takes a second reading 250 ms after the
-  first. Disks are the mounts on a `/dev` block device, loop devices left out, each device once
-  (btrfs subvolumes share one).
+  so its fields don't depend on drivers. `procfs` parses `/proc` (it takes older kernels' shorter
+  `/proc/stat` lines, and parses fixtures in tests); without swap `swap.percent` is `null`. The
+  mount table is parsed here, since `procfs` leaves a space in a path escaped (`\040`); sizes come
+  from `rustix`'s statvfs, clocks from cpufreq's sysfs files (no maintained crate). CPU usage is
+  the change between two readings, so a start takes a second reading 250 ms after the first, and
+  `cpu` keeps its last value until a new one. Disks are the mounts on a `/dev` block device, loop
+  devices left out, each device once (btrfs subvolumes share one). `sysinfo` was the
+  alternative: it reads only the live machine, and has no page cache.
 - **`cpu_history` is the service's,** the last 60 readings: a JS `bar.history` would start empty
   in each dropdown built on open, and drops a reading equal to the last (#341). It keeps only
-  readings the feed takes anyway, never polling for itself, and is cleared when the feed starts,
-  so a gap isn't drawn as continuous. Widgets take a `history` option for another source
+  readings the service takes anyway, never polling for itself, and is cleared when reading
+  starts after a stop, so a gap isn't drawn as continuous. Widgets take a `history` option for another source
   (Prometheus' range API, from config).
 - **`processes`** (the busiest by CPU, with their memory share) scans `/proc` only while read:
   about a thousand files a tick, so only an open dropdown asks for it.
