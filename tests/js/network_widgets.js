@@ -91,6 +91,13 @@ test('offline, Wi-Fi off, and hidden without NetworkManager', async () => {
         [false, 1],
         'connecting has its own look, not offline’s',
     );
+    send({ links: [], primary: null, state: 'connecting', wifi_enabled: false });
+    await settle();
+    assert_eq(
+        [texts(widget()), has(widget(), 'connecting'), has(widget(), 'off')],
+        [['Connecting…'], true, false],
+        'a cable connecting with Wi-Fi off',
+    );
     send({ links: [], primary: null, wifi_enabled: false });
     await settle();
     assert_eq([texts(widget()), has(widget(), 'off')], [['Wi-Fi off'], true]);

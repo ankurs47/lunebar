@@ -31,9 +31,10 @@ export const network = w.define('network', {
     render(_, { label: labelled = false, max_chars = 20, format: text_of, editor, source }) {
         const n = /** @type {NetworkService} */ (service_of(source, 'network'));
         const link = () => carrier(n);
-        const off = () => n.has_wifi.get() && !n.wifi_enabled.get() && link() === null;
-        // Connecting with no link yet: not offline, and said apart from it.
+        // Connecting with no link yet: not offline or off, and said apart from them.
         const connecting = () => link() === null && n.state.get() === 'connecting';
+        const off = () =>
+            n.has_wifi.get() && !n.wifi_enabled.get() && link() === null && !connecting();
         const name = () => {
             const l = link();
             if (l) return text_of ? String(text_of(l)) : l.name.get();
