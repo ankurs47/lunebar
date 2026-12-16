@@ -106,6 +106,8 @@ test('a warning adds a danger icon and leads the tooltip', async () => {
     warning.set('CPU_Opt fan stopped');
     await settle();
     assert_eq(has(widget(), 'warned'), true);
+    const [alert] = with_class(widget(), 'alert');
+    assert_eq([has(alert, 'tone-danger'), has(alert, 'warning')], [true, false]);
     assert_eq(String(widget().tooltip).split('\n')[0], 'CPU_Opt fan stopped');
     const hot = on_bar(w.system({ show: ['temperature'] }));
     await settle();

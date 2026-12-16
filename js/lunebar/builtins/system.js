@@ -97,7 +97,8 @@ export const system = w.define('system', {
         if (graph) parts.splice(show.indexOf('cpu') + 1, 0, cpu_graph(values));
         parts.push(
             w.icon(icon.alert, {
-                class: 'warning',
+                // Not `.warning`: that's the state vocabulary's caution colour.
+                class: 'alert',
                 tone: 'danger',
                 visible: () => warning_text(warning) !== null,
             }),
@@ -105,7 +106,7 @@ export const system = w.define('system', {
         return w.row(parts, {
             visible: s.available,
             class: { warned: () => warning_text(warning) !== null },
-            tooltip: () => summary(s, t, warning_text(warning)),
+            tooltip: { title: () => summary(s, t, warning_text(warning)) },
         });
     },
 });
@@ -130,7 +131,6 @@ function meter(stat, s, t, { levels = {}, format: formats = {} }) {
     return w.meter(icon[stat], value, {
         class: stat,
         format: text,
-        value_chars: 4,
         tone: () => level(value(), thresholds()),
         visible: () => value() !== null,
     });
