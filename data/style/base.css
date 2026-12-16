@@ -257,10 +257,23 @@ button {
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
+/* A sized surface is a card: its size pads it. Early, so a component's own padding (a module's,
+   a section's, a chip's) still wins when it has no size. */
+.surface-panel,
+.surface-raised,
+.surface-sunken,
+.surface-overlay {
+  padding: var(--_pad-y, 0) var(--_pad-x, 0);
+}
+
+/* A module's background is its own, or its open state's; `selected` (below) reads the module's
+   selected background. All before the variants, so a variant on a module wins over them. */
 .module {
   --_module-bg: var(--module-bg, transparent);
   --_module-border: var(--module-border, none);
   --_module-shadow: var(--module-shadow, none);
+  --_bg: var(--_module-open-bg, var(--_module-bg));
+  --_bg-hover: var(--module-hover-bg, var(--_hover-bg));
   background: var(--_bg);
   color: var(--module-fg, var(--text));
   border: var(--_module-border);
@@ -282,20 +295,18 @@ button {
 }
 
 /* Hover and selected keep the module's own shadow (a leaf's) unless a theme sets theirs. The
-   states' backgrounds are private variables the module's control variables read (after
-   `selected`, below), so a variant that paints a background still wins over them. */
+   states' backgrounds are private variables the control variables read, never --_bg at this
+   specificity, so a variant that paints a background still wins over them. */
 .module.clickable:hover {
   box-shadow: var(--hover-shadow, var(--_module-shadow));
 }
 
 .module.open {
-  --_module-state-bg: var(--module-open-bg, var(--_surface-raised));
+  --_module-open-bg: var(--module-open-bg, var(--_surface-raised));
 }
 
 .module.selected {
-  --_module-state-bg: var(--module-selected-bg, var(--_selected-bg));
-  --_module-state-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
-  --_module-state-active: mix(var(--_bg), var(--_selected-fg), 0.2);
+  --_module-selected-bg: var(--module-selected-bg);
   box-shadow: var(--selected-shadow, var(--_module-shadow));
 }
 
@@ -1126,9 +1137,9 @@ image.toned,
 
 /* The one current-item state: the active workspace, the open module, the current choice, today.
    Before the variants that paint a background, so a variant a widget sets deliberately (today's
-   `variant: filled`) paints over the state's own. */
+   `variant: filled`) paints over the state's own. A selected module takes --module-selected-bg. */
 .selected {
-  --_bg: var(--_selected-bg);
+  --_bg: var(--_module-selected-bg, var(--_selected-bg));
   --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
   --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
   background: var(--_bg);
@@ -1141,15 +1152,6 @@ image.toned,
    variants and `armed` below each say again that their colour wins. */
 .toned.selected {
   color: var(--_selected-fg);
-}
-
-/* A module's background: its own, else its state's (.module.open and .module.selected, above).
-   After `selected`, so a selected module takes --module-selected-bg, and before the variants
-   that paint a background, so they win over both. */
-.module {
-  --_bg: var(--_module-state-bg, var(--_module-bg));
-  --_bg-hover: var(--_module-state-hover, var(--module-hover-bg, var(--_hover-bg)));
-  --_bg-active: var(--_module-state-active, var(--_pressed-bg));
 }
 
 /* The variants that paint a background, after the state: a hovered or pressed one keeps its
@@ -1183,10 +1185,13 @@ image.toned,
    space steps, so --density reaches it. The padding is a pair of variables that only controls,
    chips, ghosts and surfaces read: a sized icon or label isn't indented. Every widget unsets
    them (a reference to a variable nothing sets is unset), so a size reaches only its own widget,
-   not the buttons and chips inside it. */
+   not the buttons and chips inside it. A module's state backgrounds (.module.open and
+   .module.selected, above) are unset the same way, so they don't reach a selected child. */
 * {
   --_pad-x: var(--_unset);
   --_pad-y: var(--_unset);
+  --_module-open-bg: var(--_unset);
+  --_module-selected-bg: var(--_unset);
 }
 
 .size-sm {
@@ -1251,14 +1256,6 @@ image {
   border: var(--overlay-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
   border-radius: var(--overlay-radius, var(--_shape-radius, var(--radius-lg)));
   box-shadow: var(--overlay-shadow, var(--_shadow-3));
-}
-
-/* A sized surface is a card: its size pads it. */
-.surface-panel,
-.surface-raised,
-.surface-sunken,
-.surface-overlay {
-  padding: var(--_pad-y, 0) var(--_pad-x, 0);
 }
 
 /* States: one rule each, reading the state variables. GTK marks an insensitive widget's children

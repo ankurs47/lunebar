@@ -260,13 +260,22 @@ mod tests {
             row.add_css_class("size-md");
             let inner = gtk::Button::new();
             row.append(&inner);
-            let widths = [width(tile.upcast_ref()), width(inner.upcast_ref())];
+            // The tray: an unsized strip on a panel surface, a module on the bar.
+            let tray = gtk::Box::default();
+            ["module", "surface-panel"].iter().for_each(|c| tray.add_css_class(c));
+            let module = gtk::Box::default();
+            module.add_css_class("module");
+            let widgets: [gtk::Widget; 4] =
+                [tile.upcast(), inner.upcast(), tray.upcast(), module.upcast()];
+            let widths = widgets.map(|w| width(&w));
             drop(sheets);
             widths
         });
-        let Some([tile, inner]) = widths else { return };
+        let Some([tile, inner, tray, module]) = widths else { return };
         assert!(tile > 0, "a sized surface is padded");
         assert_eq!(inner, 0, "an unsized button in a sized row is not");
+        assert!(module > 0, "a module has its own padding");
+        assert_eq!(tray, module, "an unsized surface keeps a module's padding");
     }
 
     // Selected, a toned tinted label keeps its tone's text, as a filled one keeps --on-tone.
