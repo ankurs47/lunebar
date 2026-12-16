@@ -3586,8 +3586,10 @@ declare const primitives: {
         icon: Check$3<string | IconRef | null>;
         mark: Check$4<unknown>;
         checked: Check$4<boolean>;
+        lead: Check$4<unknown>;
         title: Check$4<string | number | null>;
         subtitle: Check$4<string | number | null>;
+        max_chars: Check$4<number>;
         trailing: Check$4<unknown>;
         selected: Check$4<boolean>;
         busy: Check$4<boolean>;
@@ -3595,9 +3597,10 @@ declare const primitives: {
         expanded: Check$4<boolean>;
         body: Check$4<unknown>;
         on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        confirm: Check$3<Confirm>;
         sensitive: Check$4<boolean>;
         tone: Check$4<string | null>;
-    }, readonly ["trailing", "body", "on_click"]>;
+    }, readonly ["lead", "trailing", "body", "on_click", "confirm"]>;
     level: DefinedWidget<readonly [Check$4<unknown>], {
         icon: Check$3<string | IconRef | null>;
         name: Check$4<string | number | null>;
