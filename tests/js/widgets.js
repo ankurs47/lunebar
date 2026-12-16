@@ -154,7 +154,7 @@ test("boxes take the theme's spacing by class, or a gap step's class", () => {
 });
 
 test('a reactive gap swaps its class; null leaves the default; GTK spacing stays 0', async () => {
-    const g = state(/** @type {string | null} */ ('xs'));
+    const g = state(/** @type {'xs' | 'md' | null} */ ('xs'));
     const widget = mount(w.column([], { gap: g }));
     const gaps = () => tree(widget).classes.filter((c) => c.startsWith('gap-'));
     assert_eq(gaps(), ['gap-xs']);
@@ -166,8 +166,20 @@ test('a reactive gap swaps its class; null leaves the default; GTK spacing stays
     assert_eq([gaps(), widget.get('spacing')], [[], 0]);
 });
 
+test('an undefined gap leaves the default, as the closed-set props do', async () => {
+    // A signal giving undefined, as a pending one reads.
+    const g = state(/** @type {any} */ ('sm'));
+    const widget = mount(w.row([], { gap: g }));
+    const gaps = () => tree(widget).classes.filter((c) => c.startsWith('gap-'));
+    assert_eq(gaps(), ['gap-sm']);
+    g.set(undefined);
+    await settle();
+    assert_eq(gaps(), []);
+});
+
 test('a reactive value of the wrong type is not applied; the last one stays', async () => {
-    const s = state('sm');
+    // Any string, so a wrong one can be set.
+    const s = state(/** @type {any} */ ('sm'));
     const row = mount(w.row([], { gap: s }));
     s.set('8px');
     await settle();

@@ -3,8 +3,9 @@
 // text primitives style (`.title`, `.caption`, ...); the shorthands fix it.
 
 import { boolean, number, text } from '../checks.js';
+import { State } from '../signal.js';
 import { bind_prop, bind_props } from './bind.js';
-import { define } from './blueprint.js';
+import { Blueprint, define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
@@ -31,7 +32,11 @@ export const TEXT_PROPS = {
 export function build_label(bp, mount, classes = []) {
     const widget = new Widget('label', { use_markup: bp.props.markup === true });
     widget.add_class(...classes);
-    bind_prop(bp, 'text', mount, (v) => widget.set('label', v == null ? '' : String(v)));
+    const has_text = 'visible' in bp.props ? null : new State(false);
+    bind_prop(bp, 'text', mount, (v) => {
+        widget.set('label', v == null ? '' : String(v));
+        has_text?.set(v != null);
+    });
     bind_prop(bp, 'max_chars', mount, (v) => limit_width(widget, v));
     bind_prop(bp, 'min_chars', mount, (v) => widget.set('width_chars', gtk_limit(v)));
     bind_prop(bp, 'wrap', mount, (v) => {
@@ -39,24 +44,20 @@ export function build_label(bp, mount, classes = []) {
         widget.set('wrap_mode', 'word_char');
     });
     bind_props(widget, bp, mount, { xalign: 'xalign' });
-    const placed = apply_common(widget, bp, mount);
-    hide_without_text(placed, bp, mount);
-    return placed;
+    return apply_common(widget, visible_with_text(bp, has_text), mount);
 }
 
 /**
- * No text (`null` or `undefined`, from a value or a signal) hides the label, so it leaves no gap,
- * unless `visible` is given; `''` stays shown, a deliberate spacer (widgets.md, "Label").
+ * No text (`null` or `undefined`, from a value or a signal, or none given) hides the label, so it
+ * leaves no gap, unless `visible` is given; `''` stays shown, a deliberate spacer. It is the
+ * `visible` prop, so an anchor stays shown while its dropdown is open.
  *
- * @param {Widget} placed
- * @param {import('./blueprint.js').Blueprint} bp
- * @param {import('./mount.js').Mount} mount
+ * @param {Blueprint} bp
+ * @param {State | null} has_text set by the text binding; null when `visible` is given
  */
-function hide_without_text(placed, bp, mount) {
-    if ('visible' in bp.props) return;
-    // `w.label(undefined)` leaves `text` out of the props.
-    if (!('text' in bp.props)) placed.set('visible', false);
-    bind_prop(bp, 'text', mount, (v) => placed.set('visible', v != null));
+function visible_with_text(bp, has_text) {
+    if (!has_text) return bp;
+    return new Blueprint(bp.primitive, { ...bp.props, visible: has_text }, bp.children, bp.site);
 }
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */

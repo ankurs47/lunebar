@@ -2642,7 +2642,7 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
-        gap: Prop$1<any, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     column: WidgetFunction<readonly ["children"], {
@@ -2672,7 +2672,7 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
-        gap: Prop$1<any, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     group: WidgetFunction<readonly ["children"], {
@@ -2702,7 +2702,7 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
-        gap: Prop$1<any, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     grid: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -2732,7 +2732,7 @@ declare const primitives: {
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
         columns: Prop$1<number, true>;
-        gap: Prop$1<any, true>;
+        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;

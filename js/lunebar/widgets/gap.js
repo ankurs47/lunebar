@@ -11,10 +11,16 @@ export const GAPS = /** @type {const} */ (['none', 'xs', 'sm', 'md', 'lg']);
 
 const step = one_of(...GAPS);
 
-/** The `gap` prop's descriptor: a step, or `null` for the role's default. */
-export const gap_prop = value(
-    /** @type {import('../checks.js').Check<string | null>} */ (v) => (v === null ? null : step(v)),
-);
+/**
+ * A step, or `null` (or `undefined`, as a pending signal gives) for the role's default, as the
+ * common closed sets take it.
+ *
+ * @type {import('../checks.js').Check<(typeof GAPS)[number] | null>}
+ */
+const gap_check = (v) => (v == null ? null : step(v));
+
+/** The `gap` prop's descriptor. */
+export const gap_prop = value(gap_check);
 
 /**
  * Binds `gap` to the class `gap-<step>` on `widget`, replaced as the value changes; without
@@ -27,9 +33,9 @@ export const gap_prop = value(
 export function bind_gap(widget, bp, mount) {
     /** @type {string | null} */
     let added = null;
-    bind_prop(bp, 'gap', mount, (/** @type {string | null} */ v) => {
+    bind_prop(bp, 'gap', mount, (/** @type {string | null | undefined} */ v) => {
         if (added) widget.remove_class(added);
-        added = v === null ? null : `gap-${v}`;
+        added = v == null ? null : `gap-${v}`;
         if (added) widget.add_class(added);
     });
 }

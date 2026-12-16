@@ -52,6 +52,11 @@ w.battery({ warning: 20, status: notifs });
 w.label('x', { max_char: 3 });
 // @ts-expect-error: spacing is no option; gap is a step
 w.row([], { spacing: 4 });
+// @ts-expect-error: a gap is a step, not pixels
+w.row([], { gap: 4 });
+// @ts-expect-error: not a step
+w.grid([], { gap: 'huge' });
+w.column([], { gap: () => (muted.get() ? null : 'lg') });
 // @ts-expect-error: a built-in's own option, of the wrong type
 w.battery({ warning: 'low' });
 // @ts-expect-error: a status is a poll, a source or an action

@@ -17,7 +17,7 @@ const TONES = ['neutral', 'accent', 'info', 'success', 'warning', 'danger'];
 const VARIANTS = ['plain', 'ghost', 'tinted', 'filled', 'outline'];
 const EMPHASES = ['strong', 'normal', 'dim', 'muted', 'faint'];
 const SIZES = ['sm', 'md', 'lg'];
-const GAPS = ['none', 'xs', 'sm', 'md', 'lg'];
+const GAPS = /** @type {const} */ (['none', 'xs', 'sm', 'md', 'lg']);
 
 const nothing = () => {};
 

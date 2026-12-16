@@ -57,6 +57,7 @@ test('a misspelt option throws at the caller, with a suggestion', () => {
 
 test('gap is a step of the space scale; numeric spacing is no option', () => {
     assert_eq(w.grid([], { gap: 'none' }).props.gap, 'none');
+    // @ts-expect-error: not a step, on purpose
     const e = thrown(() => w.column([], { gap: 'huge' }));
     assert_eq(
         e.message,
