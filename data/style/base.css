@@ -366,7 +366,7 @@ button {
 /* Its hover is the control default its buttons read (`button`, above), so a variant on one, like
    the tray's tinted attention items, still wins. */
 .strip {
-  --_hover-bg: var(--strip-hover-bg, var(--_surface-raised));
+  --_hover-bg: var(--strip-hover-bg, var(--_bar-hover-bg, var(--hover-bg, var(--_surface-raised))));
   border-spacing: var(--strip-gap, var(--_space-1));
 }
 
@@ -686,6 +686,10 @@ entry:focus-within {
   --_bg-active: var(--_pressed-bg);
   color: inherit;
   border-color: transparent;
+}
+
+/* At rest only, so a hovered tile still takes --hover-shadow. */
+.quick_settings .tile > .toggle.selected:not(:hover) {
   box-shadow: none;
 }
 
@@ -735,7 +739,8 @@ entry:focus-within {
   font-weight: var(--weight-strong, 700);
 }
 
-.counter.unread {
+/* One class, before the emphases, states and variants, so any of them on the counter wins. */
+.unread {
   color: var(--tone, var(--accent));
 }
 

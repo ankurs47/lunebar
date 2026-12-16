@@ -306,14 +306,40 @@ mod tests {
                 classes.iter().for_each(|c| message.add_css_class(c));
                 message.measure(gtk::Orientation::Horizontal, -1).0
             };
-            let plain = width(&["message"]);
+            let toned = ["message", "toned", "tone-danger"];
+            let plain = [width(&["message"]), width(&toned)];
             let theme = css_on_display(":root { --panel-border: 3px solid red; }");
-            let bordered = width(&["message"]);
+            let bordered = [width(&["message"]), width(&toned)];
             drop((theme, sheets));
             (plain, bordered)
         });
-        let Some((plain, bordered)) = widths else { return };
+        let Some(([plain, toned], [bordered, toned_bordered])) = widths else { return };
         assert_eq!(bordered - plain, 6, "the panel border on both sides");
+        assert_eq!(toned - plain, 1, "a toned message draws the accent at its start");
+        assert_eq!(toned_bordered - plain, 4, "the accent replaces the panel border's start");
+    }
+
+    // An unread counter takes the accent, but an untoned variant or state on it still sets the
+    // colour: a filled one keeps its --on-tone text, not accent on accent.
+    #[test]
+    fn styles_an_unread_counter_yields_to_variants_and_states() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let counter = |classes: &[&str]| fg(gtk::Box::default(), classes);
+            let colors = [
+                [counter(&["counter", "unread", "variant-filled"]), counter(&["variant-filled"])],
+                [counter(&["counter", "unread", "selected"]), counter(&["selected"])],
+                [counter(&["counter", "unread", "armed"]), counter(&["armed"])],
+                [counter(&["counter", "unread"]), counter(&["counter"])],
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([filled, selected, armed, unread]) = colors else { return };
+        assert_eq!(filled[0], filled[1], "filled wins over unread");
+        assert_eq!(selected[0], selected[1], "selected wins over unread");
+        assert_eq!(armed[0], armed[1], "armed wins over unread");
+        assert_ne!(unread[0], unread[1], "unread takes the accent");
     }
 
     #[test]
