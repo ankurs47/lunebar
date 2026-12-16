@@ -45,6 +45,17 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   while an open dropdown reads it.
 - **Subscriptions follow being built, not shown.**
 - **Tooltips** say what's shown in full and what other buttons do; `tooltip: null` removes them.
+  Every bar built-in uses the structured tooltip (widgets.md), so the hints read alike: a hint
+  shows only where its input does something (`w.notifications`' click under a daemon that has
+  a panel or a history, which opens Lunebar's center).
+- **Bar built-in states:** shuffle and repeat are `.selected`, never `.on`; a muted mic stays
+  muted-looking while recording (muted wins over the danger tone); an urgent taskbar app is
+  `tone: 'danger', variant: 'tinted'` (a color alone is lost on a full-color icon) and grouped
+  apps are `.multiple`; an empty workspace reads `faint`; `w.urgent` is a clickable row toned
+  danger, not a button styled by class name; `w.tray` takes the module's pill, no surface of its
+  own; `w.network` says `Offline`, and `Connecting…` (`.connecting`, an info-toned icon) apart
+  from it; performance is the accent, not danger (warning is the daemon holding a profile back);
+  the notifications badge dims in do-not-disturb, whose tooltip keeps the unread count.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - Not v1: key navigation, cava, GPU and process stats.

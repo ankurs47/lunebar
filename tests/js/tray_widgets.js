@@ -41,6 +41,12 @@ test('an icon per shown item, its status a class; hidden while none shows', asyn
         'buttons straight in the tray',
     );
     assert_eq(with_class(tray(), 'passive').length, 1);
+    // The module's pill, not one of its own inside it.
+    assert_eq(tray().classes.includes('surface-panel'), false);
+    assert_eq(
+        tray().children.map((c) => c.tooltip),
+        ['Chat\nRight-click to see its menu', 'Sync'],
+    );
     apps([{ ...CHAT, status: 'attention' }, SYNC]);
     await settle();
     assert_eq(with_class(tray(), 'attention').length, 1);

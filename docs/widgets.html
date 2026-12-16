@@ -45,6 +45,7 @@
           <a class="tree-link sub2" href="#identity">Identity</a>
           <a class="tree-link sub2" href="#look">Look</a>
           <a class="tree-link sub2" href="#interaction">Interaction</a>
+          <a class="tree-link sub2" href="#tooltips">Tooltips</a>
         </div>
       </div>
       <div class="tree-section">
@@ -150,7 +151,7 @@ groups — classes stay as hooks for your own CSS.</p>
 <tr><td><code>on_scroll(dir, self)</code></td><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>; touchpad accumulated into steps. Adds <code>.clickable</code></td></tr>
 <tr><td><code>on_hover(inside, self)</code></td><td>Pointer enters or leaves</td></tr>
 <tr><td><code>dropdown</code></td><td>A content function, <code>w.dropdown(fn, options)</code>, or <code>false</code> (<a href="dropdowns.html">Dropdowns</a>)</td></tr>
-<tr><td><code>tooltip</code></td><td>Plain text, shown as it is: a window title or SSID needs no escaping</td></tr>
+<tr><td><code>tooltip</code></td><td>Plain text, shown as it is: a window title or SSID needs no escaping; or <code>{ title, detail, hints }</code> (<a href="#tooltips">below</a>)</td></tr>
 <tr><td><code>tooltip_markup</code></td><td>Pango markup instead of <code>tooltip</code>; giving both throws</td></tr>
 <tr><td><code>status</code></td><td>A poll, async derive, source, <code>bar.follow</code> or <code>bar.action</code> whose state the widget shows (<a href="#status">below</a>)</td></tr>
 </table>
@@ -163,6 +164,23 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
     tone: 'danger', variant: 'filled', size: 'sm',
     on_click: ['wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '1'],
 })</code></pre>
+
+<h3 id="tooltips">Tooltips</h3>
+<p>A structured <code>tooltip</code> words every widget's tooltip the same way: <code>title</code>
+and <code>detail</code> joined by <code>·</code>, then the <code>hints</code> on their own line, in
+the order click, middle-click, right-click, scroll, the first capitalized. Each part, and the whole
+tooltip, may be text, a signal or a function; a part that is <code>null</code> or <code>''</code> is
+left out, so a hint can show only while its input does something.</p>
+<pre><code>w.row([...], {
+    tooltip: {
+        title: 'Volume',
+        detail: () =&gt; (muted.get() ? 'muted' : `${level.get()}%`),
+        hints: { click: 'open the mixer', middle_click: 'mute', scroll: 'change it' },
+    },
+})
+// Volume · 40%
+// Click to open the mixer · middle-click to mute · scroll to change it</code></pre>
+<p>Every bar built-in uses it. <code>tooltip_markup</code> takes text only.</p>
 
 <h2 id="primitives">Primitives</h2>
 <p>The building blocks. Each is one GTK widget, so CSS selectors follow GTK's node names

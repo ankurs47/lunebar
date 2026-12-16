@@ -71,6 +71,18 @@ test('the output level, its states as classes; the mic only while an app records
     await settle();
     assert_eq(texts(widget()), ['40%', '70%']);
     assert_eq(has(widget(), 'recording'), true);
+    const mic = () => with_class(widget(), 'mic')[0];
+    assert_eq(
+        [has(mic(), 'emphasis-muted'), has(mic(), 'tone-danger')],
+        [true, false],
+        'muted wins',
+    );
+    send({
+        recordings: [{ id: 9, app: 'OBS', volume: 100 }],
+        sources: [dev('mic', 70, { muted: false })],
+    });
+    await settle();
+    assert_eq([has(mic(), 'emphasis-muted'), has(mic(), 'tone-danger')], [false, true]);
 });
 
 test('mic: true shows it always; percent: false drops the numbers', async () => {

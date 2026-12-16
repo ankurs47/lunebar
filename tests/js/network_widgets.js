@@ -78,7 +78,26 @@ test('offline, Wi-Fi off, and hidden without NetworkManager', async () => {
     send({ links: [], primary: null });
     await settle();
     const widget = on_bar(w.network({ name: 'b', label: true }));
-    assert_eq([texts(widget()), has(widget(), 'disconnected')], [['offline'], true]);
+    assert_eq([texts(widget()), has(widget(), 'disconnected')], [['Offline'], true]);
+    assert_eq(widget().tooltip, 'Offline\nClick to see the connection and networks around');
+    send({ links: [], primary: null, state: 'connecting' });
+    await settle();
+    assert_eq(
+        [texts(widget()), has(widget(), 'connecting'), has(widget(), 'disconnected')],
+        [['Connecting…'], true, false],
+    );
+    assert_eq(
+        [has(widget(), 'emphasis-muted'), with_class(widget(), 'tone-info').length],
+        [false, 1],
+        'connecting has its own look, not offline’s',
+    );
+    send({ links: [], primary: null, state: 'connecting', wifi_enabled: false });
+    await settle();
+    assert_eq(
+        [texts(widget()), has(widget(), 'connecting'), has(widget(), 'off')],
+        [['Connecting…'], true, false],
+        'a cable connecting with Wi-Fi off',
+    );
     send({ links: [], primary: null, wifi_enabled: false });
     await settle();
     assert_eq([texts(widget()), has(widget(), 'off')], [['Wi-Fi off'], true]);

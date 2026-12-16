@@ -4,6 +4,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { file_of } from 'lunebar:/lunebar/widgets/image.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { format_tooltip } from 'lunebar:/lunebar/widgets/tooltip.js';
 import { on_cleanup, state, w } from 'lunebar';
 import {
     assert_eq,
@@ -148,6 +149,44 @@ test('tooltip is plain text, tooltip_markup markup; not both', () => {
         thrown(() => w.label('x', { tooltip: 'a', tooltip_markup: 'b' })).message,
         "w.label: 'tooltip' is plain text, 'tooltip_markup' markup: give one",
     );
+});
+
+test('a structured tooltip: title only, title and detail, hints in a fixed order', () => {
+    assert_eq(format_tooltip({ title: 'Volume' }), 'Volume');
+    assert_eq(format_tooltip({ title: 'Volume', detail: () => '40%' }), 'Volume · 40%');
+    assert_eq(format_tooltip({ title: null, detail: '' }), null);
+    const hints = { scroll: 'adjust volume', middle_click: 'mute', click: 'open mixer' };
+    assert_eq(
+        format_tooltip({ title: 'Volume', hints }),
+        'Volume\nClick to open mixer · middle-click to mute · scroll to adjust volume',
+    );
+    assert_eq(
+        format_tooltip({ hints: { right_click: 'see its menu' } }),
+        'Right-click to see its menu',
+    );
+    assert_eq(format_tooltip({ hints: { click: null } }), null);
+});
+
+test('a structured tooltip follows its signals; a wrong shape is an error at the call', async () => {
+    const level = state('40%');
+    const label = mount(w.label('x', { tooltip: { title: 'Volume', detail: level } }));
+    assert_eq(label.get('tooltip_text'), 'Volume · 40%');
+    level.set('50%');
+    await settle();
+    assert_eq(label.get('tooltip_text'), 'Volume · 50%');
+    const muted = state(false);
+    const hint = () => ({ title: 'Volume', detail: muted.get() ? 'muted' : null });
+    const given = mount(w.label('x', { tooltip: hint }));
+    assert_eq(given.get('tooltip_text'), 'Volume');
+    muted.set(true);
+    await settle();
+    assert_eq(given.get('tooltip_text'), 'Volume · muted');
+    const message = thrown(() => w.label('x', { tooltip: { subtitle: 'x' } })).message;
+    assert_eq(message.includes("not 'subtitle'"), true, message);
+    const hover = thrown(() => w.label('x', { tooltip: { hints: { hover: 'x' } } })).message;
+    assert_eq(hover.includes("not 'hover'"), true, hover);
+    const proto = thrown(() => w.label('x', { tooltip: { hints: { toString: 'x' } } })).message;
+    assert_eq(proto.includes("not 'toString'"), true, proto);
 });
 
 test("boxes take the theme's spacing by class, or a gap step's class", () => {

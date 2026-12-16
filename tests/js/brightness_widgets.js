@@ -40,6 +40,10 @@ test("the bar's own display, its kind as a class; primary takes the first", asyn
     // The test bars are on DP-1, the monitor's output.
     const own = on_bar(w.brightness({ name: 'a' }));
     assert_eq([texts(own()), has(own(), 'ddc'), has(own(), 'backlight')], [['70%'], true, false]);
+    assert_eq(
+        own().tooltip?.endsWith('· 70%\nClick to see every display · scroll to change it'),
+        true,
+    );
     const primary = on_bar(w.brightness({ display: 'primary', name: 'b' }));
     assert_eq([texts(primary()), has(primary(), 'backlight')], [['40%'], true]);
     assert_eq(texts(on_bar(w.brightness({ percent: false, name: 'c' }))()), []);

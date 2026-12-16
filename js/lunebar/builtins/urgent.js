@@ -21,10 +21,19 @@ export const urgent = w.define('urgent', {
         const icons = w.each(windows, (/** @type {Window} */ win) =>
             app_icon(() => win.app_id.get()),
         );
-        const titles = () => windows.get().map((w) => title_of(w));
-        return w.button(w.row([w.icon(icon.alert), icons]), {
+        // A clickable row with its tone said, not a button styled by its class name.
+        return w.row([w.icon(icon.alert), icons], {
+            tone: 'danger',
             visible: () => windows.get().length > 0,
-            tooltip: () => `${titles().join(', ')} · click to go there`,
+            tooltip: {
+                title: () =>
+                    windows
+                        .get()
+                        .map((w) => title_of(w))
+                        .join(', '),
+                detail: 'asking for attention',
+                hints: { click: 'go there' },
+            },
             on_click: () => windows.peek()[0]?.focus(),
         });
     },

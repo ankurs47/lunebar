@@ -36,6 +36,14 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   without a `variant` option is ghost through its own class, `.default_variant` (toned, its text
   and hover take the tone), not `.variant-ghost`, whose surface and padding would beat a bar
   module's; `.button` pads it like a control, early in base.css so a component's padding wins.
+- **A structured `tooltip`** (`{ title, detail, hints }`, each part text, a signal or a function,
+  as is the whole) formats one way everywhere: `Title · detail`, then the hints on a line,
+  `Click to … · middle-click to … · right-click to … · scroll to …`, always in that order and
+  hyphenation, the first capitalized. A part that is `null` or `''` is left out. A plain string
+  still works; `tooltip_markup` stays text only. The check is typed `object`: the full shape in
+  the common props' union makes `w`'s type too complex for tsc.
+- **A meter inside a module owns no hover:** `.module .meter.clickable` paints no background, so
+  `w.volume`'s parts don't draw a box inside the module's pill.
 - **`w.icon_button(icon, options)`** is the one icon-only control: a square hit target (24/28/32
   px by `size`, `md` by default), centered (`valign`/`halign: 'center'` unless given), so
   dropdowns don't hand-roll padded icon buttons.

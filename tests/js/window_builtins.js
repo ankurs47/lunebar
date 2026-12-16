@@ -87,6 +87,11 @@ test('focused window: its icon and title, its states as classes, hidden with non
     assert_eq(all(widget(), 'GtkImage').length, 1);
     assert_eq([has(widget(), 'focused_window'), has(widget(), 'floating')], [true, true]);
     assert_eq([widget().visible, has(widget(), 'fullscreen')], [true, false]);
+    // Middle-click only: no hover chrome.
+    assert_eq(
+        [widget().tooltip, has(widget(), 'clickable')],
+        ['firefox a\nMiddle-click to close it', false],
+    );
     send(FOCUSED.map((x) => ({ ...x, focused: false })));
     await settle();
     assert_eq(widget().visible, false);
@@ -139,7 +144,25 @@ test('taskbar: an icon per app in order of first appearance, focus and urgency a
     assert_eq(taskbar().children, icons, 'buttons straight in the taskbar');
     assert_eq([has(icons[0], 'focused'), has(icons[0], 'urgent')], [true, false]);
     assert_eq([has(icons[1], 'focused'), has(icons[1], 'urgent')], [false, true]);
+    assert_eq([has(icons[1], 'tone-danger'), has(icons[1], 'variant-tinted')], [true, true]);
+    assert_eq([has(icons[0], 'multiple'), has(icons[1], 'multiple')], [true, true]);
+    await settle();
+    assert_eq(
+        all(taskbar(), 'GtkButton')[0].tooltip,
+        'Firefox · 2 windows\nClick to cycle its windows · right-click to see its menu',
+        'named by its desktop entry once found',
+    );
     assert_eq(all(on_bar(w.taskbar({ group: false }))(), 'GtkButton').length, 4);
+});
+
+test('taskbar: a window without an app id is named by its title, alone', async () => {
+    send([win('a', '', '1', 'DP-1', { title: 'Untitled' })]);
+    await settle();
+    const [icon] = all(on_bar(w.taskbar())(), 'GtkButton');
+    assert_eq(
+        [icon.tooltip, has(icon, 'multiple')],
+        ['Untitled\nClick to focus it · right-click to see its menu', false],
+    );
 });
 
 test('taskbar: filters by this output, or by its active workspace', async () => {
@@ -238,8 +261,12 @@ test('urgent: unfocused urgent windows anywhere, hidden with none', async () => 
     await settle();
     const widget = on_bar(w.urgent());
     assert_eq([widget().visible, has(widget(), 'urgent')], [true, true]);
-    // A button, still a module: base.css resets buttons below .module.
-    assert_eq([widget().type, has(widget(), 'module')], ['GtkButton', true]);
+    // A clickable row, not a button, toned danger by its prop rather than its class name.
+    assert_eq(
+        [widget().type, has(widget(), 'module'), has(widget(), 'tone-danger')],
+        ['GtkBox', true, true],
+    );
+    assert_eq(widget().tooltip, 'foot c · asking for attention\nClick to go there');
     // The alert and foot's icon; mpv has focus.
     assert_eq(all(widget(), 'GtkImage').length, 2);
     send(FOCUSED.map((x) => ({ ...x, urgent: false })));

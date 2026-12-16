@@ -33,6 +33,9 @@ runs:
         PACKAGES: ${{ steps.packages.outputs.names }}
       run: |
         mkdir -p ~/apt-archives/partial
+        # The runner image's packages.microsoft.com source isn't one we install from, and its
+        # outages (403s) fail `apt-get update` and with it the job. Ubuntu's archive is all we need.
+        sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
         sudo apt-get update -qq
         # shellcheck disable=SC2086 # a list of names, split on purpose
         sudo apt-get install -yqq --no-install-recommends \

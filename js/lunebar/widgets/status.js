@@ -9,6 +9,7 @@ import { Source } from '../source.js';
 import { every } from '../time.js';
 import { bind } from './bind.js';
 import { report_at } from './site.js';
+import { as_tooltip } from './tooltip.js';
 
 /** @typedef {'pending' | 'failed' | 'stale'} Phase */
 
@@ -110,7 +111,7 @@ export function error_of(status) {
  * @returns {string | null}
  */
 function own_tooltip(bp, key) {
-    const given = bp.props[key];
+    const given = as_tooltip(bp.props[key]);
     let v;
     try {
         v = given instanceof Signal ? given.get() : typeof given === 'function' ? given() : given;

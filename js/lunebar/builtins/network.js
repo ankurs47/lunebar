@@ -31,18 +31,21 @@ export const network = w.define('network', {
     render(_, { label: labelled = false, max_chars = 20, format: text_of, editor, source }) {
         const n = /** @type {NetworkService} */ (service_of(source, 'network'));
         const link = () => carrier(n);
-        const off = () => n.has_wifi.get() && !n.wifi_enabled.get() && link() === null;
+        // Connecting with no link yet: not offline or off, and said apart from them.
+        const connecting = () => link() === null && n.state.get() === 'connecting';
+        const off = () =>
+            n.has_wifi.get() && !n.wifi_enabled.get() && link() === null && !connecting();
         const name = () => {
             const l = link();
             if (l) return text_of ? String(text_of(l)) : l.name.get();
-            return off() ? 'Wi-Fi off' : 'offline';
+            return unlinked(n);
         };
         const classes = {
             wifi: () => link()?.kind.get() === 'wifi',
             ethernet: () => link()?.kind.get() === 'ethernet',
             vpn: () => has_vpn(n),
-            disconnected: () => link() === null,
-            connecting: () => n.state.get() === 'connecting',
+            disconnected: () => link() === null && !connecting(),
+            connecting,
             limited: () => link() !== null && limited(n.connectivity.get()),
             off,
         };
@@ -50,8 +53,11 @@ export const network = w.define('network', {
         // it, keep their width as a VPN comes and goes.
         const parts = [
             w.icon(() => link_icon(link(), off(), has_vpn(n)), {
-                // Short of the internet, the signal turns caution.
-                tone: () => (link() !== null && limited(n.connectivity.get()) ? 'warning' : null),
+                // Short of the internet, the signal turns caution; connecting reads info.
+                tone: () => {
+                    if (connecting()) return 'info';
+                    return link() !== null && limited(n.connectivity.get()) ? 'warning' : null;
+                },
             }),
         ];
         // A `format` asks for text, as `w.battery`'s does.
@@ -59,9 +65,12 @@ export const network = w.define('network', {
         return w.row(parts, {
             class: classes,
             // Offline, or the radio off, reads quiet.
-            emphasis: () => (link() === null ? 'muted' : null),
+            emphasis: () => (link() === null && !connecting() ? 'muted' : null),
             visible: n.available,
-            tooltip: () => summary(n),
+            tooltip: {
+                title: () => summary(n),
+                hints: { click: 'see the connection and networks around' },
+            },
             dropdown: w.dropdown(() => network_details({ source, editor })),
         });
     },
@@ -76,6 +85,16 @@ export const network = w.define('network', {
 export function carrier(n) {
     const links = /** @type {NetworkLink[]} */ (n.links.get());
     return links.find((l) => l.kind.get() !== 'vpn') ?? null;
+}
+
+/**
+ * What there is with no link: "Connecting…", "Wi-Fi off" or "Offline".
+ *
+ * @param {NetworkService} n
+ */
+function unlinked(n) {
+    if (n.state.get() === 'connecting') return 'Connecting…';
+    return n.has_wifi.get() && !n.wifi_enabled.get() ? 'Wi-Fi off' : 'Offline';
 }
 
 /** @param {NetworkService} n */
@@ -114,7 +133,7 @@ export function link_icon(link, off, vpn = false) {
  */
 export function summary(n) {
     const link = carrier(n);
-    if (!link) return n.has_wifi.get() && !n.wifi_enabled.get() ? 'Wi-Fi off' : 'Offline';
+    if (!link) return unlinked(n);
     const name = link.name.get();
     const parts =
         link.kind.get() === 'wifi'

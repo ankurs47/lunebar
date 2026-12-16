@@ -40,7 +40,7 @@ export const focused_window = w.define('focused_window', {
                 fullscreen: read((win) => win.fullscreen.get()),
             },
             visible: () => focused.get() !== null,
-            tooltip: read((win) => `${title_of(win)} · middle-click to close it`),
+            tooltip: { title: read(title_of), hints: { middle_click: 'close it' } },
             on_middle_click: () => focused.peek()?.close(),
         });
     },

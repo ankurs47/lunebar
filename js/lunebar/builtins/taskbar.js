@@ -108,14 +108,40 @@ function app_button(app, menu) {
     const any = (/** @type {string} */ field) => () =>
         windows.get().some((/** @type {Record<string, any>} */ win) => win[field].get());
     const entry = app_entry(() => app.app_id.get());
-    const name = () => entry.get()?.name ?? app.app_id.get();
+    const count = () => windows.get().length;
+    const urgent = any('urgent');
     return w.button(
         app_icon(() => app.app_id.get()),
         {
-            class: { focused: any('focused'), urgent: any('urgent') },
-            tooltip: () => `${name()} · right-click for its menu`,
+            class: { focused: any('focused'), urgent, multiple: () => count() > 1 },
+            // A tone, not a color: a full-color app icon would hide a colored glyph.
+            tone: () => (urgent() ? 'danger' : null),
+            variant: () => (urgent() ? 'tinted' : null),
+            tooltip: {
+                title: () => name_of(entry.get()?.name, app.app_id.get(), windows.get()),
+                detail: () => (count() > 1 ? `${count()} windows` : null),
+                hints: {
+                    click: () => (count() > 1 ? 'cycle its windows' : 'focus it'),
+                    right_click: 'see its menu',
+                },
+            },
             on_click: () => focus_next(windows.peek()),
-            dropdown: w.dropdown(() => app_menu(app, entry, menu), { button: 'right' }),
+            dropdown: w.dropdown(() => app_menu(app, entry, menu), {
+                button: 'right',
+                class: 'taskbar',
+            }),
         },
     );
+}
+
+/**
+ * An app's name: its desktop entry's, else its app id, else (a window without one) its first
+ * window's title.
+ *
+ * @param {string | undefined} entry_name
+ * @param {string} app_id
+ * @param {Window[]} windows
+ */
+export function name_of(entry_name, app_id, windows) {
+    return entry_name || app_id || windows[0]?.title.get() || 'Window';
 }

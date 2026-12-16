@@ -15,6 +15,7 @@ import { class_list } from './props.js';
 import { report_at } from './site.js';
 import { set_span } from './span.js';
 import { apply_status } from './status.js';
+import { as_tooltip, tooltip_check } from './tooltip.js';
 import { gtk_limit, Widget } from './widget.js';
 
 /**
@@ -38,9 +39,6 @@ const SAME_NAMED = Object.freeze({
     halign: 'halign',
     valign: 'valign',
 });
-
-/** The tooltip props and the GTK property each sets: `tooltip` is plain text. */
-const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'tooltip_markup' });
 
 /** The common props whose value is a closed-set name, added as the class `<prop>-<name>`. */
 const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 'size', 'surface']);
@@ -99,10 +97,32 @@ function apply_tooltips(widget, bp, mount, prompt) {
     }
     if ('status' in bp.props) apply_status(widget, bp, mount, set);
     else {
-        for (const [key, property] of Object.entries(TOOLTIPS)) {
-            bind_prop(bp, key, mount, (v) => set(property, v ? String(v) : null));
-        }
+        bind_prop(bp, 'tooltip_markup', mount, (v) => set('tooltip_markup', v ? String(v) : null));
+        if ('tooltip' in bp.props) bind_tooltip(bp, mount, (v) => set('tooltip_text', v));
     }
+}
+
+/**
+ * Binds the `tooltip` prop, text or structured (`as_tooltip`), as `bind_prop` binds a prop:
+ * a value of the wrong shape is reported, a pending one clears it.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ * @param {(v: string | null) => void} apply
+ */
+function bind_tooltip(bp, mount, apply) {
+    const what = `w.${bp.primitive.type} 'tooltip'`;
+    const show = (/** @type {unknown} */ v) => {
+        const expected = tooltip_check(v);
+        if (expected)
+            report_at(
+                bp.site,
+                `w.${bp.primitive.type}: ${mismatch("'tooltip'", expected, v)}`,
+                'a prop',
+            );
+        else apply(v == null || v === '' ? null : String(v));
+    };
+    bind(mount.owner, as_tooltip(bp.props.tooltip), show, what, () => apply(null));
 }
 
 /**

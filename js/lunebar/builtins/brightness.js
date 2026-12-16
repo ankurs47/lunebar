@@ -38,8 +38,11 @@ export const brightness = w.define('brightness', {
             step: scroll_step,
             class: { backlight: () => kind() === 'backlight', ddc: () => kind() === 'ddc' },
             visible: () => picked() !== null,
-            tooltip: () =>
-                `${shown.name.get() ?? 'Brightness'} ${format.percent(shown.level.get())} · scroll to change`,
+            tooltip: {
+                title: () => shown.name.get() ?? 'Brightness',
+                detail: () => format.percent(shown.level.get()),
+                hints: { click: 'see every display', scroll: 'change it' },
+            },
             dropdown: w.dropdown(() => brightness_list({ source })),
         });
     },
