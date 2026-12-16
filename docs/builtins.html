@@ -88,6 +88,7 @@
           <a class="tree-link sub2" href="#power-profile">Power profile</a>
           <a class="tree-link sub2" href="#power-menu">Power menu</a>
           <a class="tree-link sub2" href="#stay-awake">Stay awake</a>
+          <a class="tree-link sub2" href="#quick-settings">Quick settings</a>
         </div>
       </div>
       <div class="tree-section">
@@ -326,6 +327,15 @@ quit).</p>
 <p><strong>Shows</strong> an open or closed eye; click toggles keeping the machine awake (idle
 inhibit). Hidden on compositors that can't do it. Takes no options besides the common props.</p>
 
+<h3 id="quick-settings">Quick settings</h3>
+<p><strong>Shows</strong> a gear; click opens a panel with tiles for Wi-Fi, do not disturb and stay
+awake (each hidden where its service can't switch it), the output's volume with the mixer's
+details, a slider per display, and the power profile picker. Also
+<code>bar.dropdowns.quick_settings()</code>, which takes <code>source</code>, an object of
+services by name (<code>network</code>, <code>notifications</code>, <code>power</code>,
+<code>audio</code>, <code>brightness</code>) in place of <code>svc</code>'s.</p>
+<div class="todo">TODO: a Bluetooth tile, and a theme switch.</div>
+
 <h2 id="media">Media</h2>
 <h3 id="media-widget">Media</h3>
 <p><strong>Shows</strong> an icon and "Artist - Title" for the current player, a play icon while it
@@ -368,8 +378,8 @@ urgency colors the card (red for critical, quiet for low). "Clear all" and a DND
 header.</p>
 
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: keyboard layout, binding mode, Bluetooth, system stats, quick
-settings and the errors widget are designed but not implemented yet.</div>
+<div class="todo">TODO: keyboard layout, binding mode, Bluetooth, system stats
+and the errors widget are designed but not implemented yet.</div>
 </main>
 <footer class="footer">
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·

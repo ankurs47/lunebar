@@ -2447,6 +2447,20 @@ declare const power_profile: DefinedWidget<[], {
     } & Record<string, unknown>>;
 }, readonly ["label", "names", "source"]>;
 
+/**
+ * @typedef {import('../svc.js').Services} Services
+ * @typedef {import('../svc.js').NetworkService} NetworkService
+ *
+ * @typedef {object} PanelOptions
+ * @property {Partial<Services>} [source] services in place of `svc`'s, by name
+ */
+/** @param {unknown} v */
+declare const source_option: (v: unknown) => "an object of services" | null;
+/** `w.quick_settings({ source })`. */
+declare const quick_settings: DefinedWidget<[], {
+    source: typeof source_option;
+}, readonly ["source"]>;
+
 /** `w.stay_awake({ source })`. */
 declare const stay_awake: DefinedWidget<[], {
     source: Check$4<{
@@ -2558,6 +2572,7 @@ declare const ___builtins_all_js_notifications: typeof notifications;
 declare const ___builtins_all_js_peripherals: typeof peripherals;
 declare const ___builtins_all_js_power_menu: typeof power_menu;
 declare const ___builtins_all_js_power_profile: typeof power_profile;
+declare const ___builtins_all_js_quick_settings: typeof quick_settings;
 declare const ___builtins_all_js_stay_awake: typeof stay_awake;
 declare const ___builtins_all_js_taskbar: typeof taskbar;
 declare const ___builtins_all_js_tray: typeof tray;
@@ -2577,6 +2592,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_peripherals as peripherals,
     ___builtins_all_js_power_menu as power_menu,
     ___builtins_all_js_power_profile as power_profile,
+    ___builtins_all_js_quick_settings as quick_settings,
     ___builtins_all_js_stay_awake as stay_awake,
     ___builtins_all_js_taskbar as taskbar,
     ___builtins_all_js_tray as tray,
@@ -3674,6 +3690,7 @@ declare const dropdowns: Readonly<{
     peripherals: (options?: Record<string, unknown> | undefined) => Blueprint;
     power_menu: (options?: Record<string, unknown> | undefined) => Blueprint;
     power_profiles: (options?: Record<string, unknown> | undefined) => Blueprint;
+    quick_settings: (options?: Record<string, unknown> | undefined) => Blueprint;
     weather: (options?: Record<string, unknown> | undefined) => Blueprint;
 }>;
 

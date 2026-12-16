@@ -635,6 +635,53 @@ window.bar .choices button.choice.selected,
   color: var(--_selected-fg);
 }
 
+/* Quick settings' tiles: a block per switch, its icon (which shows on or off) and name, on the
+   surface its sections have (the panel variables), so a theme's panel style reaches them too.
+   The Wi-Fi tile is a row holding its switch and the chevron that unfolds its networks. They sit
+   in a flow, each in GTK's `flowboxchild`. */
+.quick_settings .tiles > flowboxchild {
+  padding: 0;
+}
+
+.quick_settings .tiles > flowboxchild > .toggle,
+.quick_settings .tiles > flowboxchild > .wifi {
+  min-height: var(--tile-height, 44px);
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+}
+
+.quick_settings .tiles > flowboxchild > .toggle,
+.quick_settings .tiles .wifi > .toggle {
+  padding: var(--tile-padding, 0 var(--_space-4));
+  border-spacing: var(--_space-3);
+}
+
+.quick_settings .tiles .wifi > .toggle {
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+}
+
+.quick_settings .tiles .wifi {
+  padding-right: var(--_space-2);
+}
+
+.quick_settings .tiles image {
+  -gtk-icon-size: var(--tile-icon-size, 20px);
+}
+
+/* The icon says on or off; a tile isn't lit as well (`.selected` stays a hook). */
+.quick_settings .tiles > flowboxchild > .toggle.selected {
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+}
+
+.quick_settings .tiles .wifi > .toggle.selected {
+  background: none;
+}
+
+.quick_settings .tiles .toggle.selected {
+  color: inherit;
+}
+
 /* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
    the colour; scoped to a column so a button's `.empty` state class is untouched. */
 .column.empty {

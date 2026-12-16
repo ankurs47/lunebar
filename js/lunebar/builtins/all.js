@@ -10,6 +10,7 @@ export { notifications } from './notifications.js';
 export { peripherals } from './peripherals.js';
 export { power_menu } from './power_menu.js';
 export { power_profile } from './power_profile.js';
+export { quick_settings } from './quick_settings.js';
 export { stay_awake } from './stay_awake.js';
 export { taskbar } from './taskbar.js';
 export { tray } from './tray.js';

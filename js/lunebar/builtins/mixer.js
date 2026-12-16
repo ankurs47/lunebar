@@ -64,8 +64,9 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
  *
  * @param {import('../signal.js').State<boolean>} unfolded
  * @param {() => boolean} details
+ * @param {string} [what] what it unfolds, for its tooltip
  */
-function chevron(unfolded, details) {
+export function chevron(unfolded, details, what = 'details') {
     return w.button(
         w.icon(() => (unfolded.get() ? icon.chevron_down : icon.chevron_right)),
         {
@@ -74,7 +75,7 @@ function chevron(unfolded, details) {
             min_width: 28,
             min_height: 28,
             visible: details,
-            tooltip: () => (unfolded.get() ? 'Hide details' : 'Show details'),
+            tooltip: () => `${unfolded.get() ? 'Hide' : 'Show'} ${what}`,
             on_click: () => unfolded.set(!unfolded.peek()),
         },
     );
