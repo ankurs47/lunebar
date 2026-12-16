@@ -640,6 +640,12 @@ entry:focus-within {
   color: var(--tone, var(--accent));
 }
 
+/* A caption at the row's end, such as `w.actions`' detail or a shortcut. */
+.item .trailing .detail {
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
 .item > .body {
   margin: var(--row-body-margin, 0);
 }

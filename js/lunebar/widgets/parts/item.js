@@ -15,6 +15,7 @@ import { is_dynamic } from '../props.js';
 import { revealer } from '../revealer.js';
 import { spinner } from '../spinner.js';
 import { reason_of } from '../status.js';
+import { collapsing } from './collapsing.js';
 import { child, current, text_label } from './text.js';
 
 /** @type {import('../../checks.js').Check} */
@@ -112,7 +113,9 @@ function entry(options, busy) {
         lead(options),
         titles(title, subtitle, max, options.tone),
         spinner(true, { visible: busy }),
-        trailing !== undefined && row([trailing], { class: 'trailing', valign: 'center' }),
+        // Hidden while all it holds is, so an empty detail leaves no gap.
+        trailing !== undefined &&
+            collapsing([trailing], { class: 'trailing', horizontal: true, valign: 'center' }),
     ];
     const props = {
         class: 'line',
@@ -168,12 +171,13 @@ function lead({ icon: lead_icon, mark, checked, lead: widget, tone }) {
     }
     if (widget !== undefined) return row([widget], { class: 'lead', valign: 'center' });
     return (
-        lead_icon !== undefined &&
+        lead_icon != null &&
         icon_widget(
             /** @type {import('../../icons/icon.js').IconRef | string | null} w.icon checks it */ (
                 lead_icon
             ),
-            { class: 'lead', tone },
+            // A reactive icon's `null` hides the lead, leaving no gap.
+            { class: 'lead', tone, visible: () => current(lead_icon) != null },
         )
     );
 }

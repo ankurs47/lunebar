@@ -160,6 +160,28 @@ test('actions list their labels and details; a signal of items updates them', as
     assert_eq(texts(tree()), ['Lock', 'top', '12%']);
 });
 
+test('an action is a w.item; one without an icon or detail leaves no empty slot', () => {
+    const tree = mount(
+        w.actions([
+            { label: 'Lock', run: ['true'] },
+            { label: 'top', icon: 'bell', detail: '12%', run: ['true'] },
+        ]),
+    );
+    /** @param {Tree} t @returns {Tree[]} */
+    const items = (t) => [...(has(t, 'item') ? [t] : []), ...t.children.flatMap(items)];
+    /** The slots that show in an item's row, in order. @param {Tree} t */
+    const slots = (t) => {
+        const line = t.children[0];
+        const content = line.type === 'GtkButton' ? line.children[0] : line;
+        return content.children
+            .filter((c) => c.visible)
+            .map((c) => ['lead', 'titles', 'trailing'].find((k) => has(c, k)));
+    };
+    const [lock, top] = items(tree());
+    assert_eq([lock.children[0].type, slots(lock)], ['GtkButton', ['titles']]);
+    assert_eq(slots(top), ['lead', 'titles', 'trailing']);
+});
+
 test('a menu is its icon, with its actions as the dropdown', () => {
     const tree = mount(w.menu('system-shutdown-symbolic', [{ label: 'Off', run: ['true'] }]));
     // A box holds the icon: an image can't resize the dropdown it anchors.
