@@ -24,9 +24,9 @@ echo "export const bars = { main: { position: 'top' } };" >"$config/lunebar/bars
 echo "export const extra = new Array(1000).fill('x').join('');" >"$config/lunebar/extra.js"
 
 scenario="no leaks or memory errors under LeakSanitizer"
-XDG_CONFIG_HOME=$config \
-    ASAN_OPTIONS=detect_leaks=1:exitcode=99 \
-    LSAN_OPTIONS=suppressions=$here/lsan.supp:print_suppressions=0 \
+# gc-friendly makes GLib clear freed memory so stale pointers don't hide leaks.
+XDG_CONFIG_HOME=$config G_DEBUG=gc-friendly ASAN_OPTIONS=detect_leaks=1 \
+    LSAN_OPTIONS="suppressions=$here/lsan.supp:print_suppressions=0" \
     start "$build/lunebar"
 
 logged 'running /'
@@ -35,8 +35,9 @@ logged 'running /'
 first=$(outputs | head -1)
 reserved() {
     local y
+    alive
     read -r y _ <<<"$(area "$first")"
-    [ "$y" -gt 0 ]
+    [ "${y:-0}" -gt 0 ]
 }
 eventually reserved || fail "no bar on $first within 10 s ($scenario)"
 quiet

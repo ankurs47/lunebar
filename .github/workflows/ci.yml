@@ -69,6 +69,12 @@ jobs:
       # on Ubuntu (#112).
       - name: No leaks or memory errors in the bar
         run: tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sway-log-sanitizers
+          path: tools/bench/sway.log
+          if-no-files-found: ignore
 
   lint:
     name: Rust, JS types, JS, shell and text (pre-commit)
