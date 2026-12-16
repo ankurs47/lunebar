@@ -183,11 +183,12 @@ to the next one on this screen.</p>
 <pre><code>w.workspaces({ format: ws =&gt; ws.name.get() ?? '•' })</code></pre>
 <p>Each button gets the CSS class <code>.selected</code> (this screen's active workspace),
 <code>.focused</code>, <code>.urgent</code> (a workspace asking for attention) or <code>.empty</code>
-(no windows).</p>
+(no windows), which reads fainter than the other inactive ones. The tooltip names the workspace and
+says how many windows it has.</p>
 
 <h3 id="focused-window">Focused window</h3>
 <p><strong>Shows</strong> the focused window's app icon and title; hidden while nothing is focused.
-Middle-click closes the window. The tooltip is the full title.</p>
+Middle-click closes the window. The tooltip is the full title and the middle-click hint.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>max_chars</code></td><td><code>50</code></td><td>Title cut to this many characters</td></tr>
@@ -200,7 +201,8 @@ Middle-click closes the window. The tooltip is the full title.</p>
 <p><strong>Shows</strong> one icon per open app (windows of one app are grouped together), in the
 order the apps first appeared; hidden while nothing is open. Click an icon to focus the app, click
 again to cycle its windows; right-click opens a menu of its windows, with "bring here", "new
-window" and "close all".</p>
+window" and "close all". An app asking for attention is tinted red; one with several windows gets
+<code>.multiple</code>, and its tooltip the count. A window without an app id goes by its title.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>group</code></td><td><code>true</code></td><td><code>false</code>: one icon per window instead of per app</td></tr>
@@ -209,12 +211,12 @@ window" and "close all".</p>
 
 <h3 id="urgent">Urgent windows</h3>
 <p><strong>Shows</strong> an alert icon when any unfocused window is asking for attention, plus a
-small icon for each such app; hidden otherwise. Click focuses the first one; the tooltip lists
+small icon for each such app; hidden otherwise. It reads red; click focuses the first one. The tooltip lists
 their titles. Takes no options besides the common props.</p>
 
 <h2 id="tray">Tray</h2>
 <h3 id="tray-widget">The tray widget</h3>
-<p><strong>Shows</strong> the system tray: one icon per app that registered one, on a soft pill;
+<p><strong>Shows</strong> the system tray: one icon per app that registered one, on the module's pill;
 hidden while empty. Click an item to activate it (or open its menu), right-click for its menu,
 middle-click for its secondary action, scroll to scroll it. The menu is drawn in the bar's style.</p>
 <table>
@@ -257,7 +259,7 @@ it). The forecast only follows your location when you move more than 3 km.</p>
 <p><strong>Shows</strong> the output volume as a speaker icon and a percent, with the microphone
 beside it per <code>mic</code>. Click opens the mixer: output and input devices with sliders and
 ports, and one row per app playing or recording. Middle-click mutes what you clicked; scroll
-changes it.</p>
+changes it. A muted microphone reads muted even while an app records.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>scroll_step</code></td><td><code>5</code></td><td>Percent per scroll notch</td></tr>
@@ -274,7 +276,7 @@ changes it.</p>
 badge while a VPN is up. Click opens a dropdown: a Wi-Fi on/off switch, this connection's addresses
 and live speeds, VPN switches, and the list of Wi-Fi networks — click one to join (saved ones have
 a forget button; a new one unfolds a password field where your compositor allows text entry).
-Offline, it reads muted and the tooltip says why.</p>
+Offline, it reads muted and the tooltip says why; while connecting it says "Connecting…" (<code>.connecting</code>).</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>label</code></td><td><code>false</code></td><td>Show the network's name next to the icon</td></tr>
@@ -305,7 +307,7 @@ level. Takes <code>warning</code> and <code>critical</code> like <a href="#batte
 <h3 id="power-profile">Power profile</h3>
 <p><strong>Shows</strong> the power profile as an icon and short name (Saver, Bal, Perf). Click
 cycles through the profiles; scroll moves in a direction. The icon reads green for power-saver,
-cool for balanced, red for performance.</p>
+cool for balanced, the accent for performance, amber while the system holds a profile back.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>label</code></td><td><code>true</code></td><td>Show the short name</td></tr>
@@ -339,7 +341,7 @@ services by name (<code>network</code>, <code>notifications</code>, <code>power<
 <h2 id="media">Media</h2>
 <h3 id="media-widget">Media</h3>
 <p><strong>Shows</strong> an icon and "Artist - Title" for the current player, a play icon while it
-plays; hidden while no player runs. Middle click plays or pauses. Click opens a dropdown with the
+plays; hidden while no player runs. Middle-click plays or pauses. Click opens a dropdown with the
 cover, title, artist and album, a seek bar with the times (the position is read only while it's
 open), previous, play or pause and next, shuffle and repeat toggles (shown where the player has
 them), and, with several players, a list whose rows play or pause each: the one that starts
@@ -367,7 +369,7 @@ one slider row per display (laptop backlight, then DDC/CI monitors); scroll chan
 <p><strong>Shows</strong> a bell with a count badge (99+), or a crossed bell while do-not-disturb is
 on; hidden while no supported daemon runs (mako, dunst or swaync). Click opens Lunebar's own
 notification center where the daemon lists its history — with mako or dunst, which keep a history;
-with swaync, Lunebar defers to swaync's own panel instead. Right-click toggles do-not-disturb.</p>
+with swaync, Lunebar defers to swaync's own panel instead. Right-click toggles do-not-disturb. In do-not-disturb the badge dims and the tooltip keeps the unread count.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>badge</code></td><td><code>true</code></td><td>Show the count badge</td></tr>

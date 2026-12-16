@@ -114,7 +114,7 @@ function app_button(app, menu) {
         app_icon(() => app.app_id.get()),
         {
             class: { focused: any('focused'), urgent, multiple: () => count() > 1 },
-            // A tone, not a colour: a full-colour app icon would hide a coloured glyph.
+            // A tone, not a color: a full-color app icon would hide a colored glyph.
             tone: () => (urgent() ? 'danger' : null),
             variant: () => (urgent() ? 'tinted' : null),
             tooltip: {

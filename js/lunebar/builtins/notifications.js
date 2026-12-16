@@ -106,7 +106,7 @@ function rising(n) {
 /**
  * The structured tooltip: the count, or do not disturb with the unread count; what a click and a
  * right click do, where the daemon lets Lunebar. A history-only daemon (mako, dunst) opens
- * Lunebar's centre, so a click does something there too.
+ * Lunebar's center, so a click does something there too.
  *
  * @param {NotificationsService} n
  */
