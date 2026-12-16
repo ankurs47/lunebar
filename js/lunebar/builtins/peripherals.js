@@ -138,6 +138,6 @@ function device_row(d, warning, critical) {
             }),
             w.label(() => format.percent(d.percent.get()), { xalign: 1, emphasis: 'dim' }),
         ],
-        { class: 'device', spacing: 10 },
+        { class: 'device', gap: 'lg' },
     );
 }

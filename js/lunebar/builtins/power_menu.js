@@ -122,7 +122,7 @@ export function power_actions({ commands = {}, source } = {}, who = session()) {
             w.section('Session', [row('lock'), row('suspend')]),
             w.section('System', [row('logout'), row('reboot'), row('power_off')]),
         ],
-        { class: 'power_actions', spacing: 6, min_width: 300 },
+        { class: 'power_actions', min_width: 300 },
     );
 }
 
@@ -158,7 +158,7 @@ function action_row(key, armed, commands, power) {
         ],
         {
             class: ['power_action', key, { armed: is_armed }],
-            spacing: 0,
+            gap: 'none',
             visible: () => allowed(key, commands, power),
         },
     );

@@ -1,18 +1,19 @@
 // `w.list` (widgets.md, "Parts"): `w.each`'s rows under the status lines of the work that fills
 // them, with a placeholder once there is a value and no rows.
 
-import { callback, number, text } from '../../checks.js';
+import { callback, one_of, text } from '../../checks.js';
 import { as_signal } from '../../signal.js';
 import { column } from '../box.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
+import { GAPS } from '../gap.js';
 import { icon_check } from '../icon.js';
 import { check_status, phase_of } from '../status.js';
 import { status_line } from '../status_line.js';
 import { empty as empty_widget } from './empty.js';
 import { current, text_of } from './text.js';
 
-/** `w.list(items, row, { key, empty, empty_icon, status, spacing })`. */
+/** `w.list(items, row, { key, empty, empty_icon, status, gap })`. */
 export const list = define_widget('list', {
     content: [list_check, callback],
     options: {
@@ -20,10 +21,10 @@ export const list = define_widget('list', {
         empty: text,
         empty_icon: icon_check,
         status: check_status,
-        spacing: number,
+        gap: one_of(...GAPS),
     },
-    fixed: [1, 'key', 'status', 'spacing'],
-    render([items, row], { key, empty, empty_icon, status, spacing }) {
+    fixed: [1, 'key', 'status', 'gap'],
+    render([items, row], { key, empty, empty_icon, status, gap }) {
         const rows = as_signal(items);
         const phase = status === undefined ? null : phase_of(status);
         // A value: not pending, nor failed without one.
@@ -42,7 +43,7 @@ export const list = define_widget('list', {
                     }),
                 each(items, row, { key }),
             ],
-            { spacing },
+            { gap },
         );
     },
 });

@@ -90,6 +90,12 @@ test('separator and spinner', () => {
     assert_eq(mount(w.spinner()).get('spinning'), true, 'spinning by default');
 });
 
+test('progress: a horizontal bar is centered vertically unless given valign', () => {
+    assert_eq(mount(w.progress(1)).get('valign'), 'center');
+    assert_eq(mount(w.progress(1, { valign: 'end' })).get('valign'), 'end');
+    assert_eq(mount(w.progress(1, { orientation: 'vertical' })).get('valign'), 'fill');
+});
+
 test('progress: the value is shown again when the range grows', async () => {
     const max = state(50);
     const bar = mount(w.progress(80, { max }));

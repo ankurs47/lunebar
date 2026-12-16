@@ -51,16 +51,16 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
                     details,
                 ),
             ),
-            w.revealer(() => unfolded.get() && details(), w.column(parts, { spacing: 8 }), {
+            w.revealer(() => unfolded.get() && details(), w.column(parts, { gap: 'md' }), {
                 transition: 'slide_down',
             }),
         ],
-        // GTK adds a box's spacing around the always-built revealer even while its content is
-        // folded, so the gap comes and goes with the details, not the rows.
+        // GTK spaces the always-built revealer even while its content is folded, so the gap
+        // comes and goes with the details, not the rows.
         {
             class: 'mixer',
             min_width: 280,
-            spacing: () => (unfolded.get() ? 12 : 0),
+            gap: () => (unfolded.get() ? null : 'none'),
             // Hidden while the audio server doesn't answer, so a section around it collapses.
             visible: audio.available,
         },
@@ -223,7 +223,7 @@ function device_row(device) {
     const check = w.icon(() => (device.default.get() ? icon.check : null), { min_width: 16 });
     const kind = w.icon(() => kind_icon(device), { min_width: 16 });
     return w.column([
-        w.button(w.row([check, kind, name], { spacing: 10 }), {
+        w.button(w.row([check, kind, name], { gap: 'lg' }), {
             class: ['device', { selected: device.default }],
             on_click: () => device.make_default(),
         }),
@@ -234,7 +234,7 @@ function device_row(device) {
                     w.label('', { min_width: 34 }),
                     w.each(device.ports, (/** @type {Port} */ p) => port_button(device, p)),
                 ],
-                { spacing: 4 },
+                { gap: 'sm' },
             ),
         ),
     ]);

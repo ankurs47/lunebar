@@ -50,7 +50,6 @@ export const volume = w.define('volume', {
             parts.map((p) => level_part(p, max, scroll_step, percent, recording)),
             {
                 class: states,
-                spacing: 8,
                 visible: audio.available,
                 dropdown: w.dropdown(() => mixer({ streams, inputs, source })),
             },

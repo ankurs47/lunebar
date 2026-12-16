@@ -140,21 +140,56 @@ test('tooltip is plain text, tooltip_markup markup; not both', () => {
     );
 });
 
-test("boxes take the theme's spacing by class, unless given spacing", () => {
+test("boxes take the theme's spacing by class, or a gap step's class", () => {
     const classes = (/** @type {any} */ child) => tree(mount(child)).classes;
     assert_eq(classes(w.row([])).includes('row'), true);
     assert_eq(classes(w.column([])).includes('column'), true);
-    assert_eq(classes(w.row([])).includes('own_spacing'), false);
-    assert_eq(classes(w.column([], { spacing: state(2) })).includes('own_spacing'), true);
-    assert_eq(classes(w.group([w.label('x')], { spacing: 0 })).includes('own_spacing'), true);
+    assert_eq(
+        classes(w.row([])).filter((c) => c.startsWith('gap-')),
+        [],
+    );
+    assert_eq(classes(w.row([], { gap: 'sm' })).includes('gap-sm'), true);
+    assert_eq(classes(w.group([w.label('x')], { gap: 'none' })).includes('gap-none'), true);
+    assert_eq(classes(w.grid([], { gap: 'lg' })).includes('gap-lg'), true);
+});
+
+test('a reactive gap swaps its class; null leaves the default; GTK spacing stays 0', async () => {
+    const g = state(/** @type {string | null} */ ('xs'));
+    const widget = mount(w.column([], { gap: g }));
+    const gaps = () => tree(widget).classes.filter((c) => c.startsWith('gap-'));
+    assert_eq(gaps(), ['gap-xs']);
+    g.set('md');
+    await settle();
+    assert_eq(gaps(), ['gap-md']);
+    g.set(null);
+    await settle();
+    assert_eq([gaps(), widget.get('spacing')], [[], 0]);
 });
 
 test('a reactive value of the wrong type is not applied; the last one stays', async () => {
-    const s = state(4);
-    const row = mount(w.row([], { spacing: s }));
-    s.set(/** @type {any} */ ('8px'));
+    const s = state('sm');
+    const row = mount(w.row([], { gap: s }));
+    s.set('8px');
     await settle();
-    assert_eq(row.get('spacing'), 4);
+    assert_eq(tree(row).classes.includes('gap-sm'), true);
+});
+
+test("a label without text hides, unless given visible; '' shows", async () => {
+    const shown = (/** @type {any} */ child) => tree(mount(child)).visible;
+    assert_eq(shown(w.label(null)), false);
+    assert_eq(shown(w.label(undefined)), false);
+    assert_eq(shown(w.label('')), true);
+    assert_eq(shown(w.label(null, { visible: true })), true);
+    const s = state(/** @type {string | null} */ (null));
+    const label = mount(w.label(s));
+    /** @type {boolean[]} */
+    const seen = [tree(label).visible];
+    for (const v of ['x', null]) {
+        s.set(v);
+        await settle();
+        seen.push(tree(label).visible);
+    }
+    assert_eq(seen, [false, true, false]);
 });
 
 test('a button: several children in a row, on_click from clicked, the clickable class', () => {

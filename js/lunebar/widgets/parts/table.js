@@ -1,20 +1,21 @@
 // `w.table` (widgets.md, "Parts"): rows of cells in aligned columns, as a grid; text cells in
 // the first column may be keys. `w.facts` (facts.js) is its two-column key/value case.
-import { boolean, number } from '../../checks.js';
+import { boolean, number, one_of } from '../../checks.js';
 import { IconRef } from '../../icons/icon.js';
 import { value_of } from '../../signal.js';
 import { Blueprint } from '../blueprint.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
+import { GAPS } from '../gap.js';
 import { grid } from '../grid.js';
 import { label } from '../label.js';
 
-/** `w.table(rows, { columns, keys, key, spacing })`; 2 columns by default. */
+/** `w.table(rows, { columns, keys, key, gap })`; 2 columns by default. */
 export const table = define_widget('table', {
     content: [list_check],
-    options: { columns: number, keys: boolean, key: key_check, spacing: number },
-    fixed: ['key', 'spacing'],
-    render([rows], { columns = 2, keys = false, key, spacing }) {
+    options: { columns: number, keys: boolean, key: key_check, gap: one_of(...GAPS) },
+    fixed: ['key', 'gap'],
+    render([rows], { columns = 2, keys = false, key, gap }) {
         const cells = (
             /** @type {unknown[]} the cell fields, as `w.each` gives them */ fields,
             /** @type {import('../../signal.js').Signal} the row's item */ item,
@@ -22,7 +23,7 @@ export const table = define_widget('table', {
             const raw = Array.isArray(item.get()) ? /** @type {unknown[]} */ (item.get()) : [];
             return fields.map((f, i) => cell(f, raw[i], keys && i === 0));
         };
-        return grid(each(rows, cells, { key }), { columns, spacing });
+        return grid(each(rows, cells, { key }), { columns, gap });
     },
 });
 

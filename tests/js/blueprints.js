@@ -10,8 +10,8 @@ import { icon, state, w } from 'lunebar';
 import { assert_eq, run, test, thrown } from './harness.js';
 
 test('content first, then options', () => {
-    const a = w.row(['x', w.label('y')], { spacing: 4 });
-    assert_eq([a.props.spacing, a.children.length], [4, 2]);
+    const a = w.row(['x', w.label('y')], { gap: 'sm' });
+    assert_eq([a.props.gap, a.children.length], ['sm', 2]);
     assert_eq(w.row('x').children, ['x'], 'a single child');
     assert_eq(w.row().children, []);
     const s = state('t');
@@ -55,6 +55,18 @@ test('a misspelt option throws at the caller, with a suggestion', () => {
     assert_eq(file?.endsWith('/tests/js/blueprints.js'), true, `file ${file}`);
 });
 
+test('gap is a step of the space scale; numeric spacing is no option', () => {
+    assert_eq(w.grid([], { gap: 'none' }).props.gap, 'none');
+    const e = thrown(() => w.column([], { gap: 'huge' }));
+    assert_eq(
+        e.message,
+        `w.column: 'gap': expected one of 'none', 'xs', 'sm', 'md', 'lg', got the string "huge"`,
+    );
+    // @ts-expect-error: removed on purpose
+    const spacing = thrown(() => w.group([], { spacing: 4 }));
+    assert_eq(spacing.message.startsWith("w.group: 'spacing' is not an option"), true);
+});
+
 test('an inherited name is not an option', () => {
     const e = thrown(() => w.label('x', /** @type {any} */ ({ toString: 'x' })));
     assert_eq(e.message, "w.label: 'toString' is not an option");
@@ -62,10 +74,10 @@ test('an inherited name is not an option', () => {
 
 test('a static value of the wrong type throws; a signal is checked when built', () => {
     // @ts-expect-error: the wrong type on purpose, here and below
-    const e = thrown(() => w.row([], { spacing: '4px' }));
-    assert_eq(e.message, `w.row: 'spacing': expected a number, got the string "4px"`);
+    const e = thrown(() => w.row([], { homogeneous: 'yes' }));
+    assert_eq(e.message, `w.row: 'homogeneous': expected true or false, got the string "yes"`);
     // @ts-expect-error
-    w.row([], { spacing: state('4px') });
+    w.row([], { homogeneous: state('yes') });
     // @ts-expect-error
     const align = thrown(() => w.label('x', { halign: 'left' }));
     assert_eq(

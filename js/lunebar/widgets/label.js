@@ -39,7 +39,24 @@ export function build_label(bp, mount, classes = []) {
         widget.set('wrap_mode', 'word_char');
     });
     bind_props(widget, bp, mount, { xalign: 'xalign' });
-    return apply_common(widget, bp, mount);
+    const placed = apply_common(widget, bp, mount);
+    hide_without_text(placed, bp, mount);
+    return placed;
+}
+
+/**
+ * No text (`null` or `undefined`, from a value or a signal) hides the label, so it leaves no gap,
+ * unless `visible` is given; `''` stays shown, a deliberate spacer (widgets.md, "Label").
+ *
+ * @param {Widget} placed
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+function hide_without_text(placed, bp, mount) {
+    if ('visible' in bp.props) return;
+    // `w.label(undefined)` leaves `text` out of the props.
+    if (!('text' in bp.props)) placed.set('visible', false);
+    bind_prop(bp, 'text', mount, (v) => placed.set('visible', v != null));
 }
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */

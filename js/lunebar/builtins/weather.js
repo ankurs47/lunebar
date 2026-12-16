@@ -830,7 +830,7 @@ export function forecast_view(wx) {
                 ],
             ),
         ],
-        { class: 'forecast', status: data, spacing: 6, min_width: 380 },
+        { class: 'forecast', status: data, min_width: 380 },
     );
 }
 
@@ -900,10 +900,10 @@ function now_tile(wx, f) {
                             visible: () => outlook.get() !== null,
                         }),
                     ],
-                    { spacing: 1, valign: 'center' },
+                    { gap: 'xs', valign: 'center' },
                 ),
             ],
-            { spacing: 12 },
+            { gap: 'lg' },
         ),
     ]);
 }
@@ -937,7 +937,7 @@ function details(wx, f) {
                 'warning',
             ),
         ],
-        { spacing: 6, homogeneous: true },
+        { gap: 'md', homogeneous: true },
     );
 }
 
@@ -957,7 +957,7 @@ function detail(image, caption, value, tone) {
             w.title(value, { xalign: 0 }),
             w.caption(caption, { xalign: 0 }),
         ],
-        { surface: 'panel', size: 'sm', spacing: 1 },
+        { surface: 'panel', size: 'sm', gap: 'xs' },
     );
 }
 
@@ -972,7 +972,7 @@ function hours_tile(wx, f) {
     const timezone = () => f().timezone;
     return w.section('Next hours', [
         w.row([w.each(hours, (/** @type {any} */ h) => hour_tile(h, timezone), { key: 'at' })], {
-            spacing: 6,
+            gap: 'md',
             homogeneous: true,
         }),
     ]);
@@ -1000,7 +1000,7 @@ function hour_tile(h, timezone) {
             w.title(() => `${h.temp.get()}°`),
             chance(() => h.rain.get(), 10, { halign: 'center' }),
         ],
-        { surface: 'sunken', size: 'sm', spacing: 1 },
+        { surface: 'sunken', size: 'sm', gap: 'xs' },
     );
 }
 
@@ -1017,7 +1017,7 @@ function days_tile(f) {
     return w.section('Forecast', [
         w.grid([w.each(rows, (/** @type {any} */ d) => day_row(d), { key: 'date' })], {
             columns: 6,
-            spacing: 6,
+            gap: 'md',
         }),
     ]);
 }
@@ -1078,6 +1078,6 @@ function chance(percent, likely, { halign }) {
                 emphasis: () => (on() ? null : 'muted'),
             }),
         ],
-        { class: { likely: on }, spacing: 2, halign },
+        { class: { likely: on }, gap: 'xs', halign },
     );
 }

@@ -72,7 +72,7 @@ export function quick_settings_panel({ source = {} } = {}) {
             w.section('Display', [brightness_list({ source: s.brightness })]),
             w.section('Power', [profile_choices({ source: s.power })]),
         ].filter((part) => part !== null),
-        { class: 'quick_settings', spacing: 8, min_width: 320 },
+        { class: 'quick_settings', min_width: 320 },
     );
 }
 
@@ -188,7 +188,7 @@ function tile(active, { icons, label, tooltip, visible, drawer }) {
     }
     return w.row(parts, {
         class: drawer ? ['tile', 'split'] : 'tile',
-        spacing: 4,
+        gap: 'sm',
         hexpand: true,
         visible,
     });

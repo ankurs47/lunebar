@@ -56,9 +56,24 @@ export const progress = define({
             place_marks();
         });
         bind_props(widget, bp, mount, { orientation: 'orientation' });
+        center_across(widget, bp);
         return apply_common(widget, bp, mount);
     },
 });
+
+/**
+ * A horizontal bar is centered vertically unless given `valign`, so it keeps its height in a row
+ * taller than it rather than stretching.
+ *
+ * @param {Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ */
+function center_across(widget, bp) {
+    const { orientation, valign } = bp.props;
+    if (valign === undefined && (orientation === undefined || orientation === 'horizontal')) {
+        widget.set('valign', 'center');
+    }
+}
 
 /**
  * Replaces the bar's offsets with `bands`.

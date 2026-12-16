@@ -64,7 +64,7 @@ export const screenshot = w.define('screenshot', {
         // A tile is a control: an icon in its mode's tone over the mode's name, the one hover.
         const tiles = TILES.map(([mode, name, glyph, tone]) =>
             w.button(
-                w.column([w.icon(glyph, { tone, size: 'md' }), w.caption(name)], { spacing: 6 }),
+                w.column([w.icon(glyph, { tone, size: 'md' }), w.caption(name)], { gap: 'md' }),
                 {
                     class: ['tile', mode],
                     sensitive: () =>
@@ -90,7 +90,7 @@ export const screenshot = w.define('screenshot', {
                         icon: 'camera-photo-symbolic',
                     }),
                     w.section('Capture', [
-                        w.row(tiles, { class: 'tiles', homogeneous: true, spacing: 4 }),
+                        w.row(tiles, { class: 'tiles', homogeneous: true, gap: 'sm' }),
                     ]),
                     w.section('Delay · screen and window', [delays]),
                 ],

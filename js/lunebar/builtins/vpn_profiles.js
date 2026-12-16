@@ -79,7 +79,7 @@ function profile_row(n, p, exclusive, going, mark) {
                     on_toggle: toggle,
                 }),
             ],
-            { spacing: 10 },
+            { gap: 'lg' },
         ),
         w.label(() => toggle.error.get()?.reason ?? null, {
             class: 'error',

@@ -55,6 +55,16 @@ test('a meter shows a percent of max, with exclusive level classes', async () =>
     );
 });
 
+test("a percent meter's value keeps the width of '100%' unless given value_chars", () => {
+    const chars = (/** @type {object} */ options) => {
+        const value = /** @type {Tree} */ (
+            mount(w.meter('cpu-symbolic', 5, options))().children.find((c) => has(c, 'value'))
+        );
+        return host.get(/** @type {number} */ (value.id), 'width_chars');
+    };
+    assert_eq([chars({}), chars({ value_chars: 6 }), chars({ format: 'bytes' })], [4, 6, -1]);
+});
+
 test('a meter with step scrolls its writable value within 0..max', () => {
     const level = state(/** @type {number | null} */ (47));
     let max = 60;

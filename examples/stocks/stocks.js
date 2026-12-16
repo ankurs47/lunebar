@@ -115,10 +115,10 @@ function watchlist(quotes, clock) {
             }),
             w.column([w.each(quotes, (s) => stock(s), { key: 'symbol' })], {
                 class: 'quotes',
-                spacing: 2,
+                gap: 'xs',
             }),
         ],
-        { class: 'watchlist', status: quotes, spacing: 8, min_width: 340 },
+        { class: 'watchlist', status: quotes, min_width: 340 },
     );
 }
 
@@ -151,7 +151,7 @@ function stock(s) {
                     w.note(s.name, { xalign: 0, max_chars: 18 }),
                     w.note(range, { xalign: 0 }),
                 ],
-                { hexpand: true, spacing: 1 },
+                { hexpand: true, gap: 'xs' },
             ),
             w.graph(s.closes, {
                 reference: s.previous_close,
@@ -172,14 +172,14 @@ function stock(s) {
                     }),
                     w.note(after, { halign: 'end' }),
                 ],
-                { spacing: 2 },
+                { gap: 'xs' },
             ),
         ],
         {
             class: ['stock', s.change.map(trend)],
             surface: 'sunken',
             size: 'md',
-            spacing: 14,
+            gap: 'lg',
             tooltip: 'Click to open on Yahoo Finance',
             on_click: open_page,
         },

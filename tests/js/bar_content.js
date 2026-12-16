@@ -93,7 +93,7 @@ test('a selected module is .module.selected, a clickable one .module.clickable',
 
 test('a group’s children are modules, and the group isn’t', () => {
     const content = build({
-        left: [w.group(['a', w.label('b')], { spacing: 6, class: 'pill' }), 'c'],
+        left: [w.group(['a', w.label('b')], { gap: 'md', class: 'pill' }), 'c'],
     });
     const [group, c] = content().children[0].children;
     assert_eq([has(group, 'group'), has(group, 'pill'), has(group, 'module')], [true, true, false]);

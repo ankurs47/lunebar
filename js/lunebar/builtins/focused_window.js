@@ -39,7 +39,6 @@ export const focused_window = w.define('focused_window', {
                 floating: read((win) => win.floating.get()),
                 fullscreen: read((win) => win.fullscreen.get()),
             },
-            spacing: 4,
             visible: () => focused.get() !== null,
             tooltip: read((win) => `${title_of(win)} · middle-click to close it`),
             on_middle_click: () => focused.peek()?.close(),

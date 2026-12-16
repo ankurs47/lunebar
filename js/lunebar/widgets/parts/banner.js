@@ -9,6 +9,6 @@ export const banner = define_widget('banner', {
     content: [text],
     options: {},
     render([text]) {
-        return text_label(text, 'status_line', { xalign: 0 });
+        return text_label(text, 'status_line', { wrap: true, xalign: 0 });
     },
 });

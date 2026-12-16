@@ -3,14 +3,12 @@
 // itself; anywhere else (in a module, in a dropdown) it is a plain row. It hides while none of its
 // children is visible.
 
-import { number } from '../checks.js';
-import { bind_prop, bind_props } from './bind.js';
+import { bind_prop } from './bind.js';
 import { Blueprint, define } from './blueprint.js';
-import { mark_own_spacing } from './box.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
+import { bind_gap, gap_prop } from './gap.js';
 import { box_host, fill } from './mount.js';
-import { value } from './props.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
 
@@ -87,18 +85,17 @@ function group_host(box, modules, shown) {
     };
 }
 
-/** `w.group(children, { spacing })`. */
+/** `w.group(children, { gap })`. */
 export const group = define({
     type: 'group',
     content: ['children'],
-    props: { ...COMMON_PROPS, spacing: value(number) },
+    props: { ...COMMON_PROPS, gap: gap_prop },
     build(bp, mount) {
         const widget = new Widget('box', { visible: false });
         widget.add_class('group');
-        mark_own_spacing(widget, bp);
+        bind_gap(widget, bp, mount);
         const modules = new Modules();
         groups.set(widget, modules);
-        bind_props(widget, bp, mount, { spacing: 'spacing' });
         const shown = new Visibility(widget, mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, ...rest } = bp.props;

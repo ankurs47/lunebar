@@ -33,7 +33,6 @@ export const media = w.define('media', {
             ],
             {
                 class: { playing: () => p.status.get() === 'playing' },
-                spacing: 6,
                 visible: () => m.player.get() !== null,
                 tooltip: () => tooltip(m.player.get()),
                 on_middle_click: () => toggle(m),
@@ -106,12 +105,12 @@ export function media_card({ source } = {}) {
     const p = fields(m.player);
     return w.column(
         [
-            w.row([cover(p), titles(p)], { spacing: 12 }),
+            w.row([cover(p), titles(p)], { gap: 'lg' }),
             seek_bar(m, p),
             controls(m, p),
             players_list(m),
         ],
-        { class: 'media', min_width: 300, spacing: 12, visible: () => m.player.get() !== null },
+        { class: 'media', min_width: 300, visible: () => m.player.get() !== null },
     );
 }
 
@@ -153,7 +152,7 @@ function titles(p) {
             }),
             w.caption(() => p.album.get() ?? '', { max_chars: 32, visible: () => !!p.album.get() }),
         ],
-        { hexpand: true, valign: 'center', spacing: 2 },
+        { hexpand: true, valign: 'center', gap: 'xs' },
     );
 }
 
@@ -180,7 +179,7 @@ function seek_bar(m, p) {
                 size: 'sm',
             }),
         ],
-        { spacing: 8 },
+        { gap: 'md' },
     );
 }
 
@@ -228,7 +227,7 @@ function controls(m, p) {
                 },
             ),
         ],
-        { halign: 'center', spacing: 8, class: 'controls' },
+        { halign: 'center', gap: 'md', class: 'controls' },
     );
 }
 
@@ -269,7 +268,7 @@ function player_row(player) {
                 }),
                 w.label(() => player.name.get(), { emphasis: 'dim', size: 'sm' }),
             ],
-            { spacing: 8 },
+            { gap: 'md' },
         ),
         {
             tooltip: () => (player.status.get() === 'playing' ? 'Pause' : 'Play'),

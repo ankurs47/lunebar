@@ -17,6 +17,7 @@ const TONES = ['neutral', 'accent', 'info', 'success', 'warning', 'danger'];
 const VARIANTS = ['plain', 'ghost', 'tinted', 'filled', 'outline'];
 const EMPHASES = ['strong', 'normal', 'dim', 'muted', 'faint'];
 const SIZES = ['sm', 'md', 'lg'];
+const GAPS = ['none', 'xs', 'sm', 'md', 'lg'];
 
 const nothing = () => {};
 
@@ -42,7 +43,6 @@ export function gallery() {
 export function page({ title, sections }) {
     return w.column([w.header(title, { subtitle: 'Gallery' }), ...sections()], {
         class: 'gallery',
-        spacing: 8,
         min_width: 400,
     });
 }
@@ -57,7 +57,7 @@ export const config = { bars: { main: { position: 'top', height: 34, center: gal
 /** A labeled row of cells: the caption first, dimmed, then the cells. */
 function line(caption, cells) {
     return w.row([w.label(caption, { emphasis: 'dim', xalign: 0, min_width: 70 }), ...cells], {
-        spacing: 6,
+        gap: 'md',
     });
 }
 
@@ -143,6 +143,23 @@ function data_page() {
                 ['Address', '192.168.1.20'],
                 ['Gateway', '192.168.1.1'],
             ]),
+        ]),
+        w.section(
+            'Gaps',
+            GAPS.map((gap) =>
+                line(gap, [
+                    w.row(
+                        ['a', 'b', 'c'].map((t) => w.chip(t)),
+                        { gap },
+                    ),
+                ]),
+            ),
+        ),
+        w.section('Empty', [
+            w.empty('network-offline-symbolic', 'Offline', {
+                note: 'No network is connected',
+                action: w.button('Retry', { on_click: nothing }),
+            }),
         ]),
     ];
 }

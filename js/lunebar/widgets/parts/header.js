@@ -5,7 +5,6 @@ import { Blueprint } from '../blueprint.js';
 import { column, row } from '../box.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
-import { is_dynamic } from '../props.js';
 import { chip } from './chip.js';
 import { child, text_label } from './text.js';
 
@@ -20,13 +19,11 @@ export const header = define_widget('header', {
             hexpand: true,
             valign: 'center',
         });
-        // A pill of a signal is a chip, its value as a class: `.chip.Connected`. A widget is its
-        // own pill, as given (a chip with its tone).
-        const pill_class = is_dynamic(pill) ? [pill] : undefined;
+        // Text is a tinted chip; a widget is its own pill, as given (a chip with its tone).
         const pill_widget =
             pill instanceof Blueprint
                 ? pill
-                : pill != null && chip(pill, { class: pill_class, variant: 'tinted' });
+                : pill != null && chip(pill, { variant: 'tinted', valign: 'center' });
         return row([
             icon !== undefined && icon_widget(icon, { class: 'icon', valign: 'center' }),
             titles,

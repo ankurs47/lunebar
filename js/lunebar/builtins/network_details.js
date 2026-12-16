@@ -33,7 +33,7 @@ export function network_details({ source, editor = EDITOR } = {}) {
         wifi_networks({ source }),
     ];
     if (editor) parts.push(settings_button(editor));
-    return w.column(parts, { class: 'network_details', spacing: 8, min_width: 300, tone: 'info' });
+    return w.column(parts, { class: 'network_details', min_width: 300, tone: 'info' });
 }
 
 /**

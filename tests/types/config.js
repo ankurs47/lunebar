@@ -46,12 +46,12 @@ github.primitive;
 icon.github.kind;
 // Widget arguments are typed from the checks that check them at the call.
 w.label('cpu', { max_chars: 10, wrap: muted, xalign: () => 0.5 });
-w.row([w.label('a'), null, false && w.label('b'), ['nested']], { spacing: 4, dropdown: false });
+w.row([w.label('a'), null, false && w.label('b'), ['nested']], { gap: 'sm', dropdown: false });
 w.battery({ warning: 20, status: notifs });
 // @ts-expect-error: a misspelt option
 w.label('x', { max_char: 3 });
-// @ts-expect-error: spacing is a number
-w.row([], { spacing: '4px' });
+// @ts-expect-error: spacing is no option; gap is a step
+w.row([], { spacing: 4 });
 // @ts-expect-error: a built-in's own option, of the wrong type
 w.battery({ warning: 'low' });
 // @ts-expect-error: a status is a poll, a source or an action
