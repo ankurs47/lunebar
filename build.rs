@@ -4,6 +4,7 @@
 // instead, where GTK's icon theme looks them up (icons.md).
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::{env, fs};
 
 const ROOTS: &[(&str, &[&str])] = &[("js", &["js", "mjs"]), ("data", &["css"])];
@@ -51,12 +52,23 @@ fn compile_icons(manifest: &Path) {
     let out = PathBuf::from(env::var("OUT_DIR").expect("set by cargo"));
     let manifest_xml = out.join("icons.gresource.xml");
     fs::write(&manifest_xml, xml).expect("OUT_DIR is writable");
-    glib_build_tools::compile_resources(
-        &[&dir],
-        manifest_xml.to_str().expect("paths are UTF-8"),
-        "icons.gresource",
-    );
+    // `data/`, watched by embed_files, holds the icons.
+    glib_compile_resources(&dir, &manifest_xml, &out.join("icons.gresource"));
     println!("cargo:rustc-env=LUNEBAR_ICON_PREFIX={ICON_PREFIX}");
+}
+
+// Not glib-build-tools: it watches the manifest, which this script writes, so Cargo saw the
+// script's own output as a change and rebuilt the crate on every invocation (#335).
+fn glib_compile_resources(sources: &Path, manifest_xml: &Path, target: &Path) {
+    let status = Command::new("glib-compile-resources")
+        .arg("--sourcedir")
+        .arg(sources)
+        .arg("--target")
+        .arg(target)
+        .arg(manifest_xml)
+        .status()
+        .expect("glib-compile-resources runs (libglib2.0-dev-bin)");
+    assert!(status.success(), "glib-compile-resources failed: {status}");
 }
 
 // `js/lunebar/index.js` as `("lunebar/index.js", ...)`; `data/style/base.css` as `("data/style/base.css", ...)`.

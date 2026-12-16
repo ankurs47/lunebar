@@ -10,12 +10,6 @@ if [ -z "${LUNEBAR_SMOKE_BUS:-}" ]; then
         -- "$0" "$@"
 fi
 
-# CI runners have no accessibility bus, and GTK warns about it; tests fail on any warning.
-export GTK_A11Y=none
-# One renderer everywhere: CI runners have no GPU, and GTK's walk from Vulkan through GL to
-# software there took seconds and logged Mesa errors.
-export GSK_RENDERER=cairo
-
 log=$(mktemp)
 pid=
 scenario=
@@ -63,13 +57,23 @@ area() {
         '[.[] | select(.output == $o and .visible)][0] | "\(.rect.y) \($h - .rect.height)"'
 }
 
+# Runs a command every 50 ms until it succeeds, for up to 10 s. Fine-grained, as most waits are
+# for a bar that answers in a few milliseconds.
+eventually() {
+    for _ in $(seq 200); do
+        "$@" && return 0
+        sleep 0.05
+    done
+    return 1
+}
+
 # Waits up to 10 s for an output's area to be "y reserved".
 expect() {
     local out=$1 want="$2 $3" got
-    for _ in $(seq 50); do
+    for _ in $(seq 200); do
         got=$(area "$out")
         [ "$got" = "$want" ] && return 0
-        sleep 0.2
+        sleep 0.05
     done
     alive
     fail "$out: workspace y and reserved height are '$got', expected '$want' ($scenario)"
@@ -77,13 +81,12 @@ expect() {
 
 # Waits up to 10 s for the bar to log a line matching the pattern.
 logged() {
-    for _ in $(seq 50); do
-        grep -q "$1" "$log" && return 0
-        sleep 0.2
-    done
+    eventually grep -q "$1" "$log" && return 0
     alive
     fail "never logged '$1' ($scenario)"
 }
+
+gone() { ! kill -0 "$pid" 2>/dev/null; }
 
 alive() {
     kill -0 "$pid" 2>/dev/null && return 0

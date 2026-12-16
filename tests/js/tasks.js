@@ -6,7 +6,7 @@ import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
 import { invoke, run_task } from 'lunebar:/lunebar/task.js';
 import { within } from 'lunebar:/lunebar/time.js';
 import { effect, on_cleanup, state } from 'lunebar';
-import { assert_eq, deferred, run, settle, test, wait } from './harness.js';
+import { assert_eq, deferred, run, settle, test, test_owner, wait } from './harness.js';
 
 test('a generator keeps its owner across yields', async () => {
     /** @type {unknown[]} */
@@ -166,6 +166,15 @@ test('invoke: a value, a generator as a task, a throw as a rejection', async () 
     }).catch((/** @type {Error} */ e) => e.message);
     assert_eq(error, 'boom');
     owner.dispose();
+});
+
+// What a test builds after its first await hangs off test_owner(), so it goes with the test;
+// current_owner() there is the root, which keeps it open until the process exits (#319).
+test('test_owner: still the test’s after an await, where current_owner is lost', async () => {
+    const owner = test_owner();
+    assert_eq(current_owner() === owner, true);
+    await wait(0);
+    assert_eq([test_owner() === owner, current_owner() === owner], [true, false]);
 });
 
 await run();

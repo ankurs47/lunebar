@@ -3,10 +3,20 @@
 // shows in its open dropdown. Needs a display, so it skips (exit 77) without one; run it in
 // headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
-import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
-import { dropdown, on_cleanup, state, w } from 'lunebar';
-import { assert_eq, needs_display, run, settle, test, thrown, until, wait } from './harness.js';
+import { dropdown, state, w } from 'lunebar';
+import {
+    assert_eq,
+    needs_display,
+    run,
+    settle,
+    test,
+    test_owner,
+    thrown,
+    until,
+    wait,
+} from './harness.js';
 
 needs_display();
 
@@ -20,10 +30,10 @@ const output = { connector: 'DP-1', make: '', model: '', description: '' };
  * @param {any} child
  */
 async function mount(child) {
-    const owner = new Owner(current_owner());
+    const owner = new Owner(test_owner());
     const widget = build(child, new Mount({ output, bar: 'main', position: 'top', owner }));
     const window = host.test_window(widget.id);
-    on_cleanup(() => host.free(window));
+    test_owner().on_cleanup(() => host.free(window));
     for (let i = 0; i < 100 && !widget.geometry(); i++) await wait(20);
     if (!widget.geometry()) throw new Error('the test window never showed');
     return { widget, mode: () => host.keyboard_mode(widget.id) };

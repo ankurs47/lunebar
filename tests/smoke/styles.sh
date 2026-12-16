@@ -50,11 +50,7 @@ ok
 
 scenario="a broken edit keeps the previous styles and logs where"
 printf 'window.bar > box {\n  min-height: 60px;\n  colr: red;\n}\n' >"$dir/themes/tall/size.css"
-for _ in $(seq 25); do
-    grep -q "themes/tall/size.css:3" "$log" && break
-    sleep 0.2
-done
-grep -q "themes/tall/size.css:3" "$log" || fail "no error at size.css:3 ($scenario)"
+logged "themes/tall/size.css:3"
 expect "$out" 44 44
 alive
 echo "ok: $scenario"

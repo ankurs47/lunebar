@@ -544,12 +544,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glib-build-tools"
-version = "0.22.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9871f38b67853c358b8190f77b9f878eb27d933a950f1045b244c4559a9f5f0"
-
-[[package]]
 name = "glib-macros"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1044,7 +1038,6 @@ dependencies = [
  "gdk4-wayland",
  "gio-unix",
  "glib",
- "glib-build-tools",
  "glib-unix",
  "gtk4",
  "gtk4-layer-shell",
@@ -1064,6 +1057,7 @@ dependencies = [
  "serde_json",
  "soup3",
  "tempfile",
+ "wait-timeout",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
@@ -1580,6 +1574,15 @@ name = "version-compare"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03c2856837ef78f57382f06b2b8563a2f512f7185d732608fd9176cb3b8edf0e"
+
+[[package]]
+name = "wait-timeout"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09ac3b126d3914f9849036f826e054cbabdc8519970b8998ddaf3b5bd3c65f11"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "wasm-bindgen"

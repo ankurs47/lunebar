@@ -3,7 +3,7 @@
 // provider of its own above gtk.css, all following the system's colour scheme. A file changing, or
 // one it imports, reloads it in place; a new theme swaps the theme's provider.
 mod imports;
-mod stylesheet;
+pub mod stylesheet;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};

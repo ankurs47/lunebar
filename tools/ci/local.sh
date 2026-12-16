@@ -51,9 +51,12 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
                     --target x86_64-unknown-linux-gnu 2>&1 | grep -E "^test result|FAILED|ERROR" ;;
             smoke)
                 step smoke
+                # Compiled before Sway starts, as in CI.
+                cargo build -q --release
+                cargo test -q --release --no-run --test js --test styles
                 tools/bench/run.sh cargo test -q --release --test js || { sway_log; exit 1; }
                 tools/bench/run.sh tests/smoke/bars.sh target/release || { sway_log; exit 1; }
-                tools/bench/run.sh cargo test -q --release --lib styles || { sway_log; exit 1; }
+                tools/bench/run.sh cargo test -q --release --test styles || { sway_log; exit 1; }
                 tools/bench/run.sh tests/smoke/styles.sh target/release || { sway_log; exit 1; }
                 tools/bench/run.sh tests/smoke/screenshots.sh target/release || { sway_log; exit 1; }
                 tools/bench/run.sh tests/smoke/ipc.sh target/release || { sway_log; exit 1; } ;;
