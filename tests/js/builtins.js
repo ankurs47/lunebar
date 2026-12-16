@@ -252,4 +252,31 @@ test('source: any object with a workspaces signal of live items', () => {
     assert_eq(has(buttons(widget)[0], 'selected'), true);
 });
 
+test('an empty workspace reads faint, not dim; tooltips say the windows and the click', () => {
+    const item = (/** @type {string} */ id, /** @type {boolean} */ active) =>
+        Object.assign(new Live(), {
+            id,
+            index: state(Number(id)),
+            name: state(null),
+            output: state('DP-1'),
+            active: state(active),
+            focused: state(false),
+            urgent: state(false),
+            focus: () => {},
+        });
+    const win = { workspace: state('8'), app_id: state('foot') };
+    const source = {
+        workspaces: state([item('7', true), item('8', false), item('9', false)]),
+        windows: state([win]),
+    };
+    const [seven, eight, nine] = buttons(build(w.workspaces({ source }))());
+    assert_eq(
+        [has(nine, 'empty'), has(nine, 'emphasis-faint'), has(nine, 'emphasis-dim')],
+        [true, true, false],
+    );
+    assert_eq([has(eight, 'emphasis-dim'), has(seven, 'emphasis-faint')], [true, false]);
+    assert_eq(seven.tooltip, 'Workspace 7 · no windows');
+    assert_eq(eight.tooltip, 'Workspace 8 · 1 window\nClick to go there');
+});
+
 await run();
