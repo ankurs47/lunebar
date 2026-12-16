@@ -40,10 +40,15 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
         }
         Ok(Value::Null)
     });
-    on(host, bridge, app, "config_loaded", |app, (role, runtime), _| {
+    on(host, bridge, app, "config_loaded", |app, (role, runtime), args| {
+        let options = args.get(1);
+        let notify_errors = options.get("notify_errors").as_bool().unwrap_or(true);
         match role {
-            Role::Pending => app.accept(),
-            Role::Active => app.watch_config(&runtime),
+            Role::Pending => app.accept(notify_errors),
+            Role::Active => {
+                app.watch_config(&runtime);
+                app.config_ran(notify_errors, options.get("error").as_str());
+            }
         }
         Ok(Value::Null)
     });
@@ -51,7 +56,10 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
         match role {
             Role::Pending => app.reject(args.string(0)?),
             // Even the default didn't load: watch init.js, so fixing it brings the bars.
-            Role::Active => app.watch_config(&runtime),
+            Role::Active => {
+                app.watch_config(&runtime);
+                app.config_failed(&args.string(0)?);
+            }
         }
         Ok(Value::Null)
     });

@@ -59,6 +59,11 @@ expect "$out" 44 44
 alive
 echo "ok: $scenario"
 
+scenario="a broken edit sends a desktop notification"
+# The private bus has no notification daemon, so sending it is logged.
+logged "can't show a notification"
+echo "ok: $scenario"
+
 scenario="fixing it applies it"
 height_css 36 >"$dir/themes/tall/size.css"
 expect "$out" 36 36
@@ -194,3 +199,20 @@ echo 'window.bar > box { min-height: var(--_shape-radius, 20px); }' >"$dir/style
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 0 20
 ok
+
+scenario="a style.css broken at startup sends a desktop notification"
+echo "export default { bars: { main: {} } };" >"$dir/init.js"
+printf 'window.bar > box { colr: red; }\n' >"$dir/style.css"
+XDG_CONFIG_HOME=$config start "$lunebar"
+logged "can't show a notification"
+alive
+echo "ok: $scenario"
+
+scenario="notify_errors: false in init.js holds it back from the start"
+echo "export default { notify_errors: false, bars: { main: {} } };" >"$dir/init.js"
+XDG_CONFIG_HOME=$config start "$lunebar"
+logged "running .*init.js"
+sleep 1
+if grep -q "can't show a notification" "$log"; then fail "notified ($scenario)"; fi
+alive
+echo "ok: $scenario"

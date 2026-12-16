@@ -33,7 +33,12 @@ struct Inner {
     sheets: RefCell<Sheets>,
     watch: RefCell<Option<FileWatch>>,
     scheme_handler: RefCell<Option<Handlers<gtk::Settings>>>,
+    /// Told the sheets' parse errors whenever they change; empty once all parse.
+    on_errors: OnErrors,
+    reported: RefCell<Vec<String>>,
 }
+
+type OnErrors = Box<dyn Fn(&[String])>;
 
 struct Sheets {
     base: Option<Stylesheet>,
@@ -54,7 +59,12 @@ impl Sheets {
 
 impl Styles {
     /// The base, the palette and `style.css`, before any bar appears, so bars first show styled.
-    pub fn new(display: &gdk::Display, config_dir: &Path) -> Self {
+    /// `on_errors` is told the parse errors whenever they change.
+    pub fn new(
+        display: &gdk::Display,
+        config_dir: &Path,
+        on_errors: impl Fn(&[String]) + 'static,
+    ) -> Self {
         let sheets = Sheets {
             base: Some(Stylesheet::new(Source::BuiltIn(BASE.0), BASE.1, false)),
             palette: Stylesheet::new(Source::BuiltIn(PALETTE.0), PALETTE.1, false),
@@ -67,6 +77,8 @@ impl Styles {
             sheets: RefCell::new(sheets),
             watch: RefCell::new(None),
             scheme_handler: RefCell::new(None),
+            on_errors: Box::new(on_errors),
+            reported: RefCell::default(),
         });
         let weak = Rc::downgrade(&inner);
         *inner.watch.borrow_mut() = Some(FileWatch::new(move |paths| reload(&weak, &paths)));
@@ -75,6 +87,7 @@ impl Styles {
             sheet.load(display, config_dir);
         }
         inner.watch_files();
+        inner.report_errors();
         Self { inner }
     }
 
@@ -87,6 +100,7 @@ impl Styles {
             set_theme(&mut sheets, theme, inner);
         }
         inner.watch_files();
+        inner.report_errors();
     }
 }
 
@@ -164,6 +178,15 @@ impl Inner {
             watch.watch(files);
         }
     }
+
+    fn report_errors(&self) {
+        let errors: Vec<String> =
+            self.sheets.borrow_mut().all().flat_map(|s| s.errors.clone()).collect();
+        if *self.reported.borrow() != errors {
+            (self.on_errors)(&errors);
+            *self.reported.borrow_mut() = errors;
+        }
+    }
 }
 
 // Reloads each stylesheet that depends on one of `paths`, then watches what they import now.
@@ -175,6 +198,7 @@ fn reload(weak: &Weak<Inner>, paths: &[PathBuf]) {
         }
     }
     inner.watch_files();
+    inner.report_errors();
 }
 
 impl Drop for Styles {

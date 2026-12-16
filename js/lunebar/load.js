@@ -2,7 +2,7 @@
 // service options it gives. boot.js runs what this loads; `lunebar check` (check_main.js) only
 // loads it.
 import { bar_specs } from './bars.js';
-import { ConfigError, is_plain_object, style_options, validate } from './config.js';
+import { ConfigError, is_plain_object, notify_errors, style_options, validate } from './config.js';
 import { host } from './host.js';
 import { configure_icons } from './icons/settings.js';
 import { display_name, info } from './paths.js';
@@ -20,6 +20,7 @@ const LOAD_TIMEOUT_S = 10;
  * @property {import('./bars.js').BarSpec[]} specs
  * @property {unknown} theme a name, or a signal or function of one
  * @property {boolean} base_style
+ * @property {boolean} notify_errors
  */
 
 /**
@@ -34,7 +35,11 @@ export async function configure(name) {
     const bars = config.bars ?? (await import(DEFAULT_CONFIG)).default.bars;
     try {
         configure_icons(config.icons);
-        const configured = { ...style_options(config), specs: bar_specs(bars) };
+        const configured = {
+            ...style_options(config),
+            notify_errors: notify_errors(config),
+            specs: bar_specs(bars),
+        };
         // Last: the services are the process's, so a config failing above leaves them alone.
         configure_services(config.services);
         return configured;

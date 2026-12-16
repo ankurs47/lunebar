@@ -56,7 +56,11 @@ impl App {
         self.follow_signals();
         self.listen();
         let display = gtk::gdk::Display::default().expect("GTK has started");
-        *self.styles.borrow_mut() = Some(Styles::new(&display, &self.config_dir));
+        let edit_errors = self.edit_errors.clone();
+        let styles = Styles::new(&display, &self.config_dir, move |errors| {
+            edit_errors.styles_parsed(errors)
+        });
+        *self.styles.borrow_mut() = Some(styles);
         crate::icons::register(&display);
         self.follow_monitors(&display);
         self.follow_fullscreen();

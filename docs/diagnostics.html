@@ -106,8 +106,15 @@ usual; strings print as they are, errors with their stack.</p>
 
 <h2 id="notify">Failed-edit notifications</h2>
 <p>When an edit fails to load, Lunebar sends one desktop notification so a silent break isn't a
-mystery. The running bar keeps its previous config; the notification is withdrawn when a later edit
-loads. Turn it off with <code>notify_errors: false</code>.</p>
+mystery. The running bar keeps its previous config, or its previous styles for a CSS file that
+doesn't parse. The notification names what fails: <code>init.js</code> (or a file it imports), a
+stylesheet, or both. A later failure replaces it rather than adding another, and it's withdrawn once
+nothing fails, so fixing <code>init.js</code> leaves it up while <code>style.css</code> is still
+broken. A broken <code>init.js</code> at startup, which runs the default config instead, sends it
+too.</p>
+<p>Turn it off with <code>notify_errors: false</code>; the running config's value applies. It needs
+a notification daemon on the session bus (mako, dunst, swaync and the like); without one, Lunebar
+logs a warning and carries on.</p>
 
 <h2 id="planned">Planned</h2>
 <div class="todo">TODO: the <code>w.errors</code> widget (an alert icon on the bar listing caught

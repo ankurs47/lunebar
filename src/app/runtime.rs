@@ -45,8 +45,9 @@ impl App {
         }
         if let Err(e) = bridge.import("lunebar:/lunebar/boot.js") {
             log::error!("boot.js failed: {e}");
-            if role == Role::Pending {
-                self.reject(format!("boot.js failed: {e}"));
+            match role {
+                Role::Pending => self.reject(format!("boot.js failed: {e}")),
+                Role::Active => self.config_failed(&format!("boot.js failed: {e}")),
             }
         }
     }
@@ -101,7 +102,7 @@ impl App {
     }
 
     /// The pending runtime loaded: it fills the bars, and the old one is shut down.
-    pub(super) fn accept(&self) {
+    pub(super) fn accept(&self, notify_errors: bool) {
         let Some(new) = self.pending.borrow_mut().take() else { return };
         let old = self.active.borrow_mut().replace(new.clone());
         if let Some(old) = old {
@@ -111,6 +112,8 @@ impl App {
         for window in self.windows.borrow_mut().values_mut() {
             window.has_content = false;
         }
+        // Before its styles, whose errors it may not want shown.
+        self.config_ran(notify_errors, None);
         self.apply_styles(&new);
         self.watch_config(&new);
         self.send_outputs();
@@ -122,7 +125,18 @@ impl App {
         if let Some(failed) = self.pending.borrow_mut().take() {
             glib::idle_add_local_once(move || failed.bridge.shutdown());
         }
+        self.config_failed(&error);
         self.reloaded(&Err(error));
+    }
+
+    /// A config runs, with its `notify_errors`; `error` is the user's config's when the default
+    /// runs in its place (at startup).
+    pub(super) fn config_ran(&self, notify_errors: bool, error: Option<&str>) {
+        self.edit_errors.config_ran(notify_errors, error);
+    }
+
+    pub(super) fn config_failed(&self, error: &str) {
+        self.edit_errors.config_failed(error);
     }
 
     pub(super) fn apply_styles(&self, runtime: &Runtime) {

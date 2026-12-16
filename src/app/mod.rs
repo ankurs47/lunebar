@@ -5,6 +5,7 @@
 // stops it all.
 mod bars;
 mod commands;
+mod edit_errors;
 mod hides;
 mod host;
 mod lifecycle;
@@ -23,6 +24,7 @@ use futures_channel::oneshot;
 use gtk::{gio, glib};
 
 use crate::compositor::{self, Compositor};
+use crate::dbus::notifier::DesktopNotifier;
 use crate::guard::Handlers;
 use crate::host::files::FileWatch;
 use crate::host::http::Http;
@@ -30,6 +32,7 @@ use crate::ipc::Paths;
 use crate::ipc::lock::InstanceLock;
 use crate::ipc::server::Server;
 use crate::services::Services;
+use edit_errors::EditErrors;
 use hides::Hides;
 pub use lifecycle::run;
 use runtime::{Role, Runtime};
@@ -75,6 +78,7 @@ pub struct App {
     quitting: Cell<bool>,
     started: Instant,
     log_level: String,
+    edit_errors: Rc<EditErrors>,
 }
 
 impl App {
@@ -106,6 +110,7 @@ impl App {
             quitting: Cell::new(false),
             started: Instant::now(),
             log_level: settings.log_level,
+            edit_errors: EditErrors::new(Rc::new(DesktopNotifier::session())),
         })
     }
 }

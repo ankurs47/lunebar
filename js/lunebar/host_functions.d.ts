@@ -188,7 +188,7 @@ export interface Functions {
     set_bars(placements: unknown[]): void;
     set_content(key: string, widget: HandleId): void;
     set_styles(options: { theme: string; base_style: boolean }): void;
-    config_loaded(name: string): void;
+    config_loaded(name: string, options: { notify_errors: boolean; error: string | null }): void;
     config_failed(message: string): void;
     is_reload(): boolean;
     // Tests' only (testing.rs).
