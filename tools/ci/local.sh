@@ -31,6 +31,11 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
     mkdir -p -m 700 "$XDG_RUNTIME_DIR"
     mkdir src && tar -x -C src && cd src
     export CI=1 CARGO_TERM_COLOR=never
+    # CI runners have a system bus without NetworkManager, UPower or power-profiles-daemon on it:
+    # an empty private bus matches, so the bar warns of no missing bus.
+    DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --config-file=tests/smoke/session-bus.conf --fork \
+        --print-address=1)
+    export DBUS_SYSTEM_BUS_ADDRESS
 
     sway_log() { echo "--- sway.log"; tail -20 tools/bench/sway.log 2>/dev/null || true; }
     step() { echo; echo "=== $1"; }
