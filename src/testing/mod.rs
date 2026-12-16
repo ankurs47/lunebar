@@ -8,6 +8,7 @@ use gtk::glib;
 
 pub use tempfile::TempDir;
 
+pub mod bluez;
 pub mod geoclue;
 pub mod notifications;
 pub mod profile_calls;

@@ -1935,6 +1935,72 @@ type BrightnessService = {
      */
     hold: (intent: 'live') => void;
 };
+type BluetoothDevice = {
+    /**
+     * its address, `'AA:BB:CC:DD:EE:FF'`
+     */
+    id: string;
+    /**
+     * its alias: the name given it, else its own
+     */
+    name: Signal<string>;
+    /**
+     * BlueZ's icon name, such as `'audio-headset'`
+     */
+    icon: Signal<string | null>;
+    paired: Signal<boolean>;
+    /**
+     * may connect on its own
+     */
+    trusted: Writable<boolean>;
+    connected: Signal<boolean>;
+    /**
+     * a connect, disconnect or pair from the bar is under way
+     */
+    busy: Signal<boolean>;
+    /**
+     * percent, where the device reports it
+     */
+    battery: Signal<number | null>;
+    /**
+     * resolves once connected
+     */
+    connect_device: () => Promise<void>;
+    disconnect_device: () => Promise<void>;
+    /**
+     * pairs and trusts it; a code to confirm needs an agent
+     * (such as blueman's) running
+     */
+    pair: () => Promise<void>;
+    /**
+     * removes it and its pairing
+     */
+    forget: () => Promise<void>;
+};
+type BluetoothService = {
+    /**
+     * there is an adapter
+     */
+    available: Signal<boolean>;
+    /**
+     * the adapter is on
+     */
+    powered: Writable<boolean>;
+    /**
+     * the adapter is scanning, for whoever asked
+     */
+    discovering: Signal<boolean>;
+    /**
+     * paired, connected, and named ones a scan found:
+     * connected first, then paired, then by name
+     */
+    devices: Signal<BluetoothDevice[]>;
+    /**
+     * scans while the adapter is on, until the
+     * current owner goes
+     */
+    hold: (intent: 'discovery') => void;
+};
 type PowerService = {
     /**
      * logind runs
@@ -2306,6 +2372,7 @@ type Services = {
     compositor: CompositorService;
     audio: AudioService;
     battery: BatteryService;
+    bluetooth: BluetoothService;
     brightness: BrightnessService;
     location: LocationService;
     media: MediaService;

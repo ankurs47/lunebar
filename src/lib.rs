@@ -2,6 +2,7 @@
 pub mod app;
 pub mod audio;
 pub mod battery;
+pub mod bluetooth;
 pub mod bridge;
 pub mod brightness;
 pub mod cli;

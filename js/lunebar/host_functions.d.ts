@@ -235,6 +235,9 @@ export interface Functions {
     fake_network(snapshot: unknown): void;
     network_requests(): string[];
     network_following(): { state: boolean; networks: boolean; rates: boolean };
+    fake_bluetooth(snapshot: unknown): void;
+    bluetooth_requests(): string[];
+    bluetooth_following(): { devices: boolean; discovery: boolean };
     fake_tray(snapshot: unknown): void;
     tray_requests(): string[];
     http_server(): string;

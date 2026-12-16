@@ -231,6 +231,30 @@ import { wrap } from './service.js';
  * @property {(intent: 'live') => void} hold reads DDC/CI monitors every 2 s rather than 30 s
  *   until the current owner goes
  *
+ * @typedef {object} BluetoothDevice a live item of `svc.bluetooth.devices`
+ * @property {string} id its address, `'AA:BB:CC:DD:EE:FF'`
+ * @property {Signal<string>} name its alias: the name given it, else its own
+ * @property {Signal<string | null>} icon BlueZ's icon name, such as `'audio-headset'`
+ * @property {Signal<boolean>} paired
+ * @property {Writable<boolean>} trusted may connect on its own
+ * @property {Signal<boolean>} connected
+ * @property {Signal<boolean>} busy a connect, disconnect or pair from the bar is under way
+ * @property {Signal<number | null>} battery percent, where the device reports it
+ * @property {() => Promise<void>} connect_device resolves once connected
+ * @property {() => Promise<void>} disconnect_device
+ * @property {() => Promise<void>} pair pairs and trusts it; a code to confirm needs an agent
+ *   (such as blueman's) running
+ * @property {() => Promise<void>} forget removes it and its pairing
+ *
+ * @typedef {object} BluetoothService
+ * @property {Signal<boolean>} available there is an adapter
+ * @property {Writable<boolean>} powered the adapter is on
+ * @property {Signal<boolean>} discovering the adapter is scanning, for whoever asked
+ * @property {Signal<BluetoothDevice[]>} devices paired, connected, and named ones a scan found:
+ *   connected first, then paired, then by name
+ * @property {(intent: 'discovery') => void} hold scans while the adapter is on, until the
+ *   current owner goes
+ *
  * @typedef {object} PowerService
  * @property {Signal<boolean>} available logind runs
  * @property {Writable<string | null>} profile `'power-saver'`, `'balanced'`, `'performance'`;
@@ -393,6 +417,7 @@ import { wrap } from './service.js';
  * @property {() => void} raise
  *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
+ *   bluetooth: BluetoothService,
  *   brightness: BrightnessService, location: LocationService, media: MediaService,
  *   power: PowerService, network: NetworkService, sensors: SensorsService,
  *   system: SystemService, tray: TrayService,
@@ -406,6 +431,7 @@ const NAMES = [
     'compositor',
     'audio',
     'battery',
+    'bluetooth',
     'brightness',
     'location',
     'media',

@@ -80,7 +80,8 @@ An async call holds its feed while it runs. A method whose capability is missing
   built-in one is media's `seeked`. Handlers count as subscribers. Not built yet: `position`
   covers displays, so `seeked` is only for code that reacts to jumps.
 - `available` comes from watching the bus name, outside any feed (except audio: `devices`,
-  battery: `battery`, system: `totals` and sensors: `sensors`, which have no bus name).
+  battery: `battery`, system: `totals` and sensors: `sensors`, which have no bus name, and
+  bluetooth: `devices`, which needs an adapter: bluetoothd runs without one).
 - `lunebar msg services [--verbose]` shows feeds, subscribers and holds.
 
 | Service | Feed | Fields | Work while running |
