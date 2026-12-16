@@ -56,14 +56,15 @@ host.fake_apps([
     },
     { id: 'foot', name: 'Foot', actions: [{ id: 'new', name: 'New window' }] },
 ]);
-const { state, svc, w } = await import('lunebar');
+const { icon, state, svc, w } = await import('lunebar');
 const { focus_next, group_windows } = await import('lunebar:/lunebar/builtins/taskbar.js');
-const { app_entry, app_menu } = await import('lunebar:/lunebar/builtins/app_menu.js');
+const { action_icon, app_entry, app_menu } = await import('lunebar:/lunebar/builtins/app_menu.js');
 const { windows_by_workspace } = await import('lunebar:/lunebar/builtins/workspaces.js');
 const { fields } = await import('lunebar:/lunebar/widgets/fields.js');
 const { Derive } = await import('lunebar:/lunebar/signal.js');
 const {
     all_texts: texts,
+    texts: shown_texts,
     assert_frees,
     has,
     on_bar,
@@ -231,7 +232,7 @@ test('app menu: name, count, windows with workspaces, actions and close all', as
     await settle();
     const tree = menu();
     await settle();
-    assert_eq(texts(tree()), [
+    assert_eq(shown_texts(tree()), [
         'Firefox',
         '2 windows',
         'Windows',
@@ -245,15 +246,46 @@ test('app menu: name, count, windows with workspaces, actions and close all', as
     ]);
     const rows = with_class(tree(), 'window');
     assert_eq([has(rows[0], 'focused'), has(rows[1], 'focused')], [true, false]);
-    // "Bring here" only for the window on another workspace.
+    const shown = (/** @type {Tree} */ t, /** @type {string} */ c) =>
+        with_class(t, c).filter((x) => x.visible && x.type === 'GtkButton');
+    // "Bring here" only for the window on another workspace; × on each of several.
     assert_eq(
-        rows.map((r) => with_class(r, 'bring_here').length),
-        [0, 1],
+        rows.map((r) => [shown(r, 'bring_here').length, shown(r, 'close').length]),
+        [
+            [0, 1],
+            [1, 1],
+        ],
     );
     assert_eq(has(with_class(rows[0], 'workspace')[0], 'here'), true);
     send(FOCUSED.filter((x) => x.id !== 'b'));
     await settle();
-    assert_eq(texts(tree()).includes('Close window'), true);
+    assert_eq(shown_texts(tree()).includes('Close window'), true);
+    assert_eq(shown_texts(tree()).includes('Close all 1 windows'), false);
+    assert_eq(shown(with_class(tree(), 'window')[0], 'close').length, 0, 'one close, not two');
+});
+
+test('app menu: a desktop action other than a new window gets a neutral icon', () => {
+    assert_eq(['New window', 'New Private Window', 'Compose'].map(action_icon), [
+        icon.new_window,
+        icon.app_generic,
+        icon.app_generic,
+    ]);
+});
+
+test('app menu: closing all of several windows needs a second click', async () => {
+    send(FOCUSED);
+    await settle();
+    const tree = menu();
+    await settle();
+    host.compositor_commands();
+    const close_all = () => with_class(with_class(tree(), 'close_all')[0], 'line')[0];
+    host.emit(Number(close_all().id), 'clicked', null);
+    await settle();
+    assert_eq(host.compositor_commands(), [], 'armed, not run');
+    assert_eq(with_class(tree(), 'armed').length > 0, true);
+    host.emit(Number(close_all().id), 'clicked', null);
+    await settle();
+    assert_eq(host.compositor_commands().length, 2, 'both windows closed');
 });
 
 test('urgent: unfocused urgent windows anywhere, hidden with none', async () => {
