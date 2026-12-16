@@ -1,6 +1,12 @@
 # LeakSanitizer suppressions for tests/perf/lsan.sh. Each entry is memory a library keeps for the
-# life of the process by design; a frame matches by function name, which LeakSanitizer reads from
-# the libraries' own symbol tables, so no debug packages are needed.
+# life of the process. An entry matches a frame's function name, which needs llvm-symbolizer and
+# names only exported functions in libraries without debug symbols (Ubuntu's), or its library's
+# file name, which always matches.
 
 # GIO's default VFS (GVfs's module where installed) and the files it makes, created once and kept.
 leak:g_vfs_get_default
+
+# Fontconfig's configuration, parsed once in Pango's font-map thread and freed only by FcFini(),
+# which GTK never calls. Ubuntu's build leaks a block of it outright; Lunebar never calls
+# fontconfig itself, so the whole library is suppressed.
+leak:libfontconfig.so

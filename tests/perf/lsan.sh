@@ -46,5 +46,6 @@ kill -TERM "$pid"
 status=0
 wait "$pid" || status=$?
 pid=
-[ "$status" -eq 0 ] || fail "the bar exited with status $status ($scenario)"
+# AddressSanitizer turns a clean exit with leaks into status 1; its report is in the bar log.
+[ "$status" -eq 0 ] || fail "leaks, or the bar quit with status $status ($scenario)"
 echo "ok: $scenario"
