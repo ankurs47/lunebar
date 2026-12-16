@@ -8,7 +8,7 @@ import { bind_prop, bind_props } from './bind.js';
 import { Blueprint, define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { fixed, value } from './props.js';
+import { fixed, is_dynamic, value } from './props.js';
 import { gtk_limit, Widget } from './widget.js';
 
 /** The text props `w.label` and `w.text` share, besides the common props. */
@@ -32,7 +32,8 @@ export const TEXT_PROPS = {
 export function build_label(bp, mount, classes = []) {
     const widget = new Widget('label', { use_markup: bp.props.markup === true });
     widget.add_class(...classes);
-    const has_text = 'visible' in bp.props ? null : new State(false);
+    // Only reactive text needs a signal for the visibility; static text decides it once.
+    const has_text = 'visible' in bp.props || !is_dynamic(bp.props.text) ? null : new State(false);
     bind_prop(bp, 'text', mount, (v) => {
         widget.set('label', v == null ? '' : String(v));
         has_text?.set(v != null);
@@ -53,11 +54,13 @@ export function build_label(bp, mount, classes = []) {
  * `visible` prop, so an anchor stays shown while its dropdown is open.
  *
  * @param {Blueprint} bp
- * @param {State | null} has_text set by the text binding; null when `visible` is given
+ * @param {State | null} has_text set by the text binding of reactive text; null otherwise
  */
 function visible_with_text(bp, has_text) {
-    if (!has_text) return bp;
-    return new Blueprint(bp.primitive, { ...bp.props, visible: has_text }, bp.children, bp.site);
+    if ('visible' in bp.props) return bp;
+    if (!has_text && bp.props.text != null) return bp;
+    const visible = has_text ?? false;
+    return new Blueprint(bp.primitive, { ...bp.props, visible }, bp.children, bp.site);
 }
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */
