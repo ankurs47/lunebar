@@ -20,6 +20,7 @@ pub mod network;
 pub mod power;
 pub mod services;
 pub mod source;
+pub mod system;
 #[cfg(test)]
 pub mod testing;
 pub mod tray;

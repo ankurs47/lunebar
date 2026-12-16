@@ -55,6 +55,10 @@ quick-xml = "0.41"
 libsecret = "0.9"
 # The system time zone's IANA name, svc.location's fallback (services.md).
 iana-time-zone = "0.1.65"
+# svc.system: /proc parsed (CPU, memory, load, mounts, processes); no chrono or gzip'd config.
+procfs = { version = "0.18", default-features = false }
+# svc.system: disk sizes (statvfs); already in the tree through tempfile.
+rustix = { version = "1", features = ["fs"] }
 
 [[test]]
 name = "styles"
