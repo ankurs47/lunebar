@@ -2241,7 +2241,7 @@ declare const COMMON_PROPS: {
     size: Prop$1<string | null, true>;
     surface: Prop$1<string | null, true>;
     visible: Prop$1<boolean, true>;
-    tooltip: Prop$1<string | number | null, true>;
+    tooltip: Prop$1<string | number | object | null, true>;
     tooltip_markup: Prop$1<string | number | null, true>;
     sensitive: Prop$1<boolean, true>;
     hexpand: Prop$1<boolean, true>;
@@ -2638,7 +2638,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2668,7 +2668,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2698,7 +2698,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2727,7 +2727,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2757,7 +2757,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2788,7 +2788,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2819,7 +2819,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2847,7 +2847,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2878,7 +2878,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2909,7 +2909,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2938,7 +2938,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -2972,7 +2972,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3007,7 +3007,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3041,7 +3041,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3075,7 +3075,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3109,7 +3109,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3143,7 +3143,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3177,7 +3177,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3206,7 +3206,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3236,7 +3236,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3269,7 +3269,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3298,7 +3298,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3332,7 +3332,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3361,7 +3361,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3391,7 +3391,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3426,7 +3426,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;
@@ -3456,7 +3456,7 @@ declare const primitives: {
         size: Prop$1<string | null, true>;
         surface: Prop$1<string | null, true>;
         visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | null, true>;
+        tooltip: Prop$1<string | number | object | null, true>;
         tooltip_markup: Prop$1<string | number | null, true>;
         sensitive: Prop$1<boolean, true>;
         hexpand: Prop$1<boolean, true>;

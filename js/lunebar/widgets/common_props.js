@@ -16,6 +16,7 @@ import {
 import { check_dropdown } from './dropdown.js';
 import { fixed, is_dynamic, value } from './props.js';
 import { check_status } from './status.js';
+import { tooltip_check } from './tooltip.js';
 
 const ALIGN = /** @type {const} */ (['start', 'center', 'end', 'fill']);
 
@@ -50,7 +51,7 @@ export const COMMON_PROPS = {
     size: value(closed_set(['sm', 'md', 'lg'])),
     surface: value(closed_set(['none', 'panel', 'raised', 'sunken', 'overlay'])),
     visible: value(boolean),
-    tooltip: value(text),
+    tooltip: value(tooltip_check),
     tooltip_markup: value(text),
     sensitive: value(boolean),
     hexpand: value(boolean),
