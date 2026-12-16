@@ -1,7 +1,7 @@
 // `w.flow`: children that wrap onto new lines, like chips, as a GtkFlowBox without selection
 // (widgets.md).
 
-import { number } from '../checks.js';
+import { boolean, number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
@@ -10,13 +10,19 @@ import { fill_box } from './mount.js';
 import { value } from './props.js';
 import { Widget } from './widget.js';
 
-/** `w.flow(children, { max_per_line, spacing })`. */
+/** `w.flow(children, { max_per_line, spacing, homogeneous })`; `homogeneous`: equal widths. */
 export const flow = define({
     type: 'flow',
     content: ['children'],
-    props: { ...COMMON_PROPS, max_per_line: value(number), spacing: value(number) },
+    props: {
+        ...COMMON_PROPS,
+        max_per_line: value(number),
+        spacing: value(number),
+        homogeneous: value(boolean),
+    },
     build(bp, mount) {
         const widget = new Widget('flow', { selection_mode: 'none' });
+        bind_prop(bp, 'homogeneous', mount, (v) => widget.set('homogeneous', v));
         bind_prop(bp, 'max_per_line', mount, (v) =>
             widget.set('max_children_per_line', Math.max(1, Math.round(v))),
         );

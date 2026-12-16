@@ -2752,6 +2752,7 @@ declare const primitives: {
         status: Prop$1<Action | Source<any>, false>;
         max_per_line: Prop$1<number, true>;
         spacing: Prop$1<number, true>;
+        homogeneous: Prop$1<boolean, true>;
     }>;
     scroll: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;

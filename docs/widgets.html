@@ -171,7 +171,7 @@ removing the class. Handlers may wait (generators or <code>async</code>).</p>
 <tr><td><code>w.row</code>, <code>w.column</code></td><td><code>(children, { spacing, homogeneous })</code></td><td>Horizontal / vertical box; spacing from the theme unless given</td></tr>
 <tr><td><code>w.group</code></td><td><code>(children, { spacing })</code></td><td>A row that hides while no child is visible</td></tr>
 <tr><td><code>w.grid</code></td><td><code>(children, { columns, spacing })</code></td><td>A grid, default 2 columns; <code>span</code> on children</td></tr>
-<tr><td><code>w.flow</code></td><td><code>(children, { max_per_line, spacing })</code></td><td>Wrapping chips</td></tr>
+<tr><td><code>w.flow</code></td><td><code>(children, { max_per_line, spacing, homogeneous })</code></td><td>Wrapping chips; a hidden child leaves no gap; <code>homogeneous</code> gives every child the same width</td></tr>
 <tr><td><code>w.scroll</code></td><td><code>(child, { max_height, max_width, horizontal })</code></td><td>A scrollable area</td></tr>
 <tr><td><code>w.overlay</code></td><td><code>([base, ...overlays])</code></td><td>Overlays; badges placed with <code>halign</code>/<code>valign</code></td></tr>
 <tr><td><code>w.stack</code></td><td><code>(page, { name: widget }, { transition })</code></td><td>Switches between pages by a signal</td></tr>
