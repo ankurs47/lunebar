@@ -179,10 +179,12 @@ mod tests {
     // A filled control reads its text from --on-<tone>, so every tone the palette sets needs one.
     #[test]
     fn styles_matugen_sets_a_foreground_for_each_tone_it_sets() {
-        let text = crate::embedded::FILES.iter().find(|(name, _)| *name == MATUGEN).map(|f| f.1);
-        let declares = |name: &str| text.is_some_and(|t| t.contains(&format!("--{name}:")));
-        let tones = ["accent", "info", "success", "warning", "danger"].into_iter();
-        let missing = tones.filter(|t| declares(t) && !declares(&format!("on-{t}")));
+        let (_, text) = crate::embedded_file(MATUGEN).expect("matugen template is embedded");
+        let declares = |name: &str| text.contains(&format!("--{name}:"));
+        let tones = ["accent", "info", "success", "warning", "danger"];
+        let set: Vec<_> = tones.into_iter().filter(|t| declares(t)).collect();
+        assert!(!set.is_empty(), "the template sets no tone");
+        let missing = set.into_iter().filter(|t| !declares(&format!("on-{t}")));
         assert_eq!(missing.collect::<Vec<_>>(), Vec::<&str>::new());
     }
 

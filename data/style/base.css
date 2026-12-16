@@ -250,8 +250,10 @@ grid.own_spacing {
   --_module-shadow: var(--group-module-shadow, var(--module-shadow, none));
 }
 
+/* Hover and selected keep the module's own shadow (a leaf's) unless a theme sets theirs. */
 .module.clickable:hover {
   background: var(--module-hover-bg, var(--_hover-bg));
+  box-shadow: var(--hover-shadow, var(--_module-shadow));
 }
 
 .module.open {
@@ -260,6 +262,7 @@ grid.own_spacing {
 
 .module.selected {
   background: var(--module-selected-bg, var(--_selected-bg));
+  box-shadow: var(--selected-shadow, var(--_module-shadow));
 }
 
 /* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
