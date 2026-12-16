@@ -3571,7 +3571,20 @@ declare const primitives: {
         pill: Check$4<unknown>;
         trailing: Check$4<unknown>;
     }, readonly ["trailing"]>;
-    section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {}, readonly [1]>;
+    panel: DefinedWidget<[], {
+        title: Check$4<string | number | null>;
+        subtitle: Check$4<string | number | null>;
+        icon: Check$3<string | IconRef | null>;
+        actions: Check$4<unknown[]>;
+        status: Check$4<Status>;
+        width: Check$4<"lg" | "md" | "sm">;
+        body: Check$4<unknown>;
+        empty: Check$4<unknown>;
+        footer: Check$4<unknown>;
+    }, readonly ["actions", "status", "width", "body", "empty", "footer"]>;
+    section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {
+        flat: Check$4<boolean>;
+    }, readonly [1, "flat"]>;
     stat: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<string | number | null>], {
         detail: Check$4<string | number | null>;
         note: Check$4<string | number | null>;

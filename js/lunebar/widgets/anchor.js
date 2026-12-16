@@ -4,10 +4,10 @@
 import { dropdowns } from '../dropdowns.js';
 import { Owner } from '../owner.js';
 import { call } from '../task.js';
+import { Blueprint } from './blueprint.js';
 import { auto_align, BUTTONS, height_cap } from './dropdown.js';
 import { as_children, box_of, build } from './mount.js';
 import { class_list } from './props.js';
-import { with_status_line } from './status_line.js';
 import { SCROLLS_PAST_LIMIT, Widget } from './widget.js';
 
 export class Anchor {
@@ -72,10 +72,11 @@ export class Anchor {
         const owner = new Owner(this.mount.owner);
         this.#open = owner;
         this.widget.add_class('open');
-        const content = owner.run(() => this.#content(owner));
+        const max_height = height_cap(geometry, this.spec.options.max_height);
+        const content = owner.run(() => this.#content(owner, max_height));
         // The content function may have closed it (`dd.close()`) or built nothing.
         if (this.#open !== owner) return;
-        if (content) owner.run(() => this.#show(content, geometry, owner));
+        if (content) owner.run(() => this.#show(content, geometry, max_height, owner));
         else this.close();
     }
 
@@ -91,40 +92,38 @@ export class Anchor {
 
     /**
      * The content function's widgets, as one widget with the class `dropdown_root` (base.css spaces
-     * its components by `--dropdown-gap`); null when it built nothing.
+     * its components by `--dropdown-gap`), and whether it scrolls itself (a `w.panel`); null when
+     * it built nothing.
      *
      * @param {Owner} owner
-     * @returns {Widget | null}
+     * @param {number | null} max_height
+     * @returns {{ root: Widget, scrolls: boolean } | null}
      */
-    #content(owner) {
+    #content(owner, max_height) {
         const close = () => this.close();
-        const mount = this.mount.with_owner(owner, { close, anchor_owner: this.mount.owner });
+        const dropdown = { close, anchor_owner: this.mount.owner, max_height };
+        const mount = this.mount.with_owner(owner, dropdown);
         const dd = { ...mount.context, close };
         const what = this.name ? `the '${this.name}' dropdown` : 'a dropdown';
         const children = as_children(call(owner, what, this.spec.content, dd), what);
         if (children.length === 0) return null;
         const root =
-            children.length === 1
-                ? build(with_status_line(children[0]), mount)
-                : box_of(children, mount, 'vertical');
+            children.length === 1 ? build(children[0], mount) : box_of(children, mount, 'vertical');
         root.add_class('dropdown_root');
-        return root;
+        return { root, scrolls: children.length === 1 && is_panel(children[0]) };
     }
 
     /**
-     * Puts `content` in a scrolled window in a popover on the anchor, and shows it.
+     * Puts `content` in a popover on the anchor, in a scrolled window unless it scrolls itself,
+     * and shows it.
      *
-     * @param {Widget} content
+     * @param {{ root: Widget, scrolls: boolean }} content
      * @param {import('./widget.js').Geometry} geometry
+     * @param {number | null} max_height
      * @param {Owner} owner the open dropdown's
      */
-    #show(content, geometry, owner) {
+    #show(content, geometry, max_height, owner) {
         const { options } = this.spec;
-        const scroll = new Widget('scroll', SCROLLS_PAST_LIMIT);
-        scroll.add_class('dropdown_scroll');
-        const cap = height_cap(geometry, options.max_height);
-        if (cap !== null) scroll.set('max_content_height', Math.round(cap));
-        scroll.set('child', content);
         const popover = new Widget('popover', {
             has_arrow: options.arrow,
             position: this.mount.position === 'bottom' ? 'top' : 'bottom',
@@ -133,7 +132,7 @@ export class Anchor {
             // expand, the popover's included, and the anchor would stretch along the bar.
             hexpand: false,
             vexpand: false,
-            child: scroll,
+            child: content.scrolls ? content.root : scrolled(content.root, max_height),
         });
         popover.add_class('dropdown', ...(this.name ? [this.name] : []));
         popover.add_class(...class_list(options.class));
@@ -159,4 +158,28 @@ export class Anchor {
         if (align !== 'auto') return align;
         return auto_align(geometry.x + geometry.width / 2, geometry.window_width);
     }
+}
+
+/**
+ * `content` in a scrolled window, `.dropdown_scroll`, that scrolls past `max_height`.
+ *
+ * @param {Widget} content
+ * @param {number | null} max_height
+ */
+function scrolled(content, max_height) {
+    const scroll = new Widget('scroll', SCROLLS_PAST_LIMIT);
+    scroll.add_class('dropdown_scroll');
+    if (max_height !== null) scroll.set('max_content_height', Math.round(max_height));
+    scroll.set('child', content);
+    return scroll;
+}
+
+/**
+ * Whether a content child is a `w.panel`, which keeps its header and footer in place and scrolls
+ * its body itself.
+ *
+ * @param {import('./blueprint.js').Child} child
+ */
+function is_panel(child) {
+    return child instanceof Blueprint && child.primitive.type === 'panel';
 }

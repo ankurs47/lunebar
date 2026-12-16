@@ -165,7 +165,7 @@ test('confirm: true, a prompt or { prompt, timeout }, and only with on_click', (
 test('a command handler spawns it, then closes the dropdown it is in', () => {
     let closed = 0;
     const owner = new Owner(current_owner());
-    const dropdown = { close: () => closed++, anchor_owner: owner };
+    const dropdown = { close: () => closed++, anchor_owner: owner, max_height: null };
     const mount = new Mount({ owner, dropdown });
     run_command(['true'], mount);
     run_command(['true'], mount.with_owner(new Owner(owner)));

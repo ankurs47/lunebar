@@ -17,10 +17,11 @@ import { Widget } from './widget.js';
  *
  * @typedef {{ output: import('../outputs.js').Output, bar: string }} Context
  *
- * The dropdown a mount is built in: what closes it, and the owner of the widget it hangs from,
- * for work started in it that should outlive it (a menu item that waits).
+ * The dropdown a mount is built in: what closes it, the owner of the widget it hangs from, for
+ * work started in it that should outlive it (a menu item that waits), and the height its content
+ * scrolls past (null for none known), which `w.panel` caps its body at.
  *
- * @typedef {{ close: () => void, anchor_owner: Owner }} InDropdown
+ * @typedef {{ close: () => void, anchor_owner: Owner, max_height: number | null }} InDropdown
  */
 
 export class Mount {

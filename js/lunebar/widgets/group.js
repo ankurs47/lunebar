@@ -3,8 +3,8 @@
 // itself; anywhere else (in a module, in a dropdown) it is a plain row. It hides while none of its
 // children is visible.
 
-import { bind_prop } from './bind.js';
 import { Blueprint, define } from './blueprint.js';
+import { ChildVisibility } from './child_visibility.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { bind_gap, gap_prop } from './gap.js';
@@ -62,23 +62,20 @@ export function module_host(box) {
 }
 
 /**
- * Where a group's children go: tracked for its visibility, and modules once it is on the bar.
+ * Where a group's children go: modules once it is on the bar.
  *
  * @param {Widget} box
  * @param {Modules} modules
- * @param {Visibility} shown
  * @returns {import('./range.js').Host}
  */
-function group_host(box, modules, shown) {
+function group_host(box, modules) {
     const host = box_host(box);
     return {
         place: (widget, after) => {
             modules.add(widget);
             host.place(widget, after);
-            shown.track(widget);
         },
         remove: (widget) => {
-            shown.untrack(widget);
             modules.children.delete(widget);
             host.remove(widget);
         },
@@ -96,58 +93,12 @@ export const group = define({
         bind_gap(widget, bp, mount);
         const modules = new Modules();
         groups.set(widget, modules);
-        const shown = new Visibility(widget, mount.owner);
+        const shown = new ChildVisibility(mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, ...rest } = bp.props;
         apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
-        bind_prop(bp, 'visible', mount, (v) => shown.set_wanted(v));
-        fill(new Range(group_host(widget, modules, shown)), bp.children, mount);
+        fill(new Range(shown.host(group_host(widget, modules))), bp.children, mount);
+        shown.show_while(widget, bp, mount);
         return widget;
     },
 });
-
-/** Shows a group while it's wanted and at least one of its children is visible. */
-export class Visibility {
-    wanted = true;
-    /** @type {Map<Widget, () => void>} each child's `notify::visible` listener, by child */
-    listeners = new Map();
-
-    /**
-     * @param {Widget} box
-     * @param {import('../owner.js').Owner} owner the box's mount owner: listeners live as long
-     *   as it, not as long as whatever effect placed the child (a `w.each` update clears its own).
-     */
-    constructor(box, owner) {
-        this.box = box;
-        this.owner = owner;
-    }
-
-    /** @param {boolean} wanted */
-    set_wanted(wanted) {
-        this.wanted = wanted;
-        this.update();
-    }
-
-    /** @param {Widget} child */
-    track = (child) => {
-        if (!this.listeners.has(child)) {
-            this.listeners.set(
-                child,
-                this.owner.run(() => child.on('notify::visible', () => this.update())),
-            );
-        }
-        this.update();
-    };
-
-    /** @param {Widget} child */
-    untrack = (child) => {
-        this.listeners.get(child)?.();
-        this.listeners.delete(child);
-        this.update();
-    };
-
-    update() {
-        const any = [...this.listeners.keys()].some((c) => c.get('visible'));
-        this.box.set('visible', this.wanted && any);
-    }
-}
