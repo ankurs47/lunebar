@@ -1,6 +1,6 @@
 // "VPN", a part of the network dropdown (network_details.js): a switch per VPN profile, one at a
 // time unless asked otherwise.
-import { action, check, state, w } from '../index.js';
+import { action, check, icon, state, w } from '../index.js';
 import { service_of } from './source.js';
 
 /**
@@ -41,8 +41,8 @@ export function vpn_profiles({ source, exclusive = true } = {}) {
 }
 
 /**
- * A VPN's name over its status, a spinner while it changes, its switch, and its failure's reason
- * below.
+ * A VPN's item: its name over its status, a spinner while it changes, its switch trailing, and its
+ * failure's reason under it while there is one.
  *
  * @param {NetworkService} n
  * @param {NetworkProfile} p
@@ -52,42 +52,25 @@ export function vpn_profiles({ source, exclusive = true } = {}) {
  */
 function profile_row(n, p, exclusive, going, mark) {
     const to = () => going.get()[String(id_of(p))];
-    const status = () => (to() === undefined ? '' : to() ? 'Connecting…' : 'Disconnecting…');
+    const status = () => (to() === undefined ? null : to() ? 'Connecting…' : 'Disconnecting…');
     const toggle = action(function* (/** @type {boolean} */ on) {
         yield* switch_vpn(n, p, on, exclusive, mark);
     });
-    const changing = () => status() !== '';
-    return w.column([
-        w.row(
-            [
-                w.column(
-                    [
-                        w.label(() => p.name.get(), { xalign: 0, max_chars: 30 }),
-                        w.label(status, {
-                            xalign: 0,
-                            visible: changing,
-                            tone: 'info',
-                        }),
-                    ],
-                    { hexpand: true, valign: 'center' },
-                ),
-                w.spinner(changing, { visible: changing }),
-                w.switch(() => to() ?? p.active.get(), {
-                    valign: 'center',
-                    // Not again until this one's change settles.
-                    sensitive: () => !changing(),
-                    on_toggle: toggle,
-                }),
-            ],
-            { gap: 'lg' },
-        ),
-        w.label(() => toggle.error.get()?.reason ?? null, {
-            class: 'error',
-            tone: 'danger',
-            xalign: 0,
-            wrap: true,
+    const changing = () => status() !== null;
+    const on = () => to() ?? p.active.get();
+    return w.item({
+        icon: icon.vpn,
+        title: () => p.name.get(),
+        subtitle: status,
+        busy: changing,
+        error: toggle.error,
+        class: { vpn: true, active: p.active },
+        trailing: w.switch(on, {
+            valign: 'center',
+            tooltip: () => `${on() ? 'Disconnect' : 'Connect'} ${p.name.get()}`,
+            on_toggle: toggle,
         }),
-    ]);
+    });
 }
 
 /**

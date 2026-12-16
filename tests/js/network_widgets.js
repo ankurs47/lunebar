@@ -132,12 +132,18 @@ test('the dropdown: header, connection, VPN, networks (saved first), settings', 
         'Gateway',
         '192.168.1.1',
         'DNS',
-        '1.1.1.1, 9.9.9.9',
+        '1.1.1.1\n9.9.9.9',
         'MAC',
         'AA:BB',
         '↓ 1.5 KB/s',
         '↑ 200 B/s',
     ]);
+    const dns = with_class(with_class(tree(), 'connection')[0], 'value')[2];
+    assert_eq(
+        [dns.text, dns.ellipsized],
+        ['1.1.1.1\n9.9.9.9', false],
+        'a value per line, never cut',
+    );
     assert_eq(section('vpns'), ['VPN', 'Work']);
     // One list: connected first, then saved (Office, though weaker than Cafe), then the rest.
     assert_eq(section('wifi_networks'), [
@@ -207,6 +213,46 @@ test('a click joins a network; a failure shows its reason under the row', async 
     click('Cafe');
     await settle();
     assert_eq(host.network_requests(), ['Join { ssid: "Cafe", password: None }']);
+    open.dispose();
+});
+
+test('the strength sits at the row end; the rates keep their width', async () => {
+    send();
+    await settle();
+    const open = opened(() => dropdowns.network());
+    const [strength] = with_class(open.tree(), 'strength').filter((s) => s.visible);
+    assert_eq(strength.xalign, 1);
+    const rates = with_class(open.tree(), 'rates')[0].children;
+    assert_eq(
+        rates.map((r) => host.get(/** @type {number} a widget JS made */ (r.id), 'width_chars')),
+        [12, 12],
+    );
+    open.dispose();
+});
+
+test('an empty scan says so, not "Scanning…"', async () => {
+    send({ networks: [] });
+    await settle();
+    const open = opened(() => dropdowns.wifi_networks());
+    await settle();
+    assert_eq(texts(open.tree()), ['Networks', 'No networks in range']);
+    open.dispose();
+});
+
+test('a VPN row is an item with its switch; no error line without an error', async () => {
+    send();
+    await settle();
+    const open = opened(() => dropdowns.vpn_profiles());
+    const [vpn] = with_class(open.tree(), 'vpn');
+    assert_eq(has(vpn, 'item'), true);
+    const errors = with_class(vpn, 'error');
+    assert_eq(
+        errors.every((e) => !e.visible),
+        true,
+        'the error line hides while there is none',
+    );
+    const [toggle] = with_class(vpn, 'trailing')[0].children;
+    assert_eq([toggle.type, toggle.tooltip], ['GtkSwitch', 'Connect Work']);
     open.dispose();
 });
 

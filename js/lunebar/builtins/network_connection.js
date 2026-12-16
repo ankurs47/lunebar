@@ -31,7 +31,13 @@ export function network_connection({ source } = {}) {
                     ['DNS', text((l) => l.dns.get())],
                     ['MAC', text((l) => l.hw_address.get())],
                 ],
-                { key: (/** @type {unknown[]} */ [caption]) => caption, gap: 'md' },
+                {
+                    key: (/** @type {unknown[]} */ [caption]) => caption,
+                    gap: 'md',
+                    // A list a value per line (GTK cuts a multi-line label to its first line
+                    // when it ellipsizes), and one long value wraps.
+                    wrap: true,
+                },
             ),
             rates(n, link),
         ],
@@ -39,15 +45,18 @@ export function network_connection({ source } = {}) {
     );
 }
 
+/** A rate's width in characters, the widest (`↓ 999.9 KB/s`), so it doesn't jitter. */
+const RATE_CHARS = 12;
+
 /**
- * A fact's text from the link: a list joined, a missing value (or link) empty.
+ * A fact's text from the link: a list a value per line, a missing value (or link) empty.
  *
  * @param {NetworkLink | null} l
  * @param {(l: NetworkLink) => unknown} read
  */
 function link_text(l, read) {
     const v = l ? read(l) : null;
-    if (Array.isArray(v)) return v.join(', ');
+    if (Array.isArray(v)) return v.join('\n');
     return typeof v === 'string' ? v : '';
 }
 
@@ -70,9 +79,9 @@ function rates(n, link) {
     };
     return w.row(
         [
-            w.label(shown('↓', n.rx_rate), { xalign: 0, tone: 'info' }),
-            w.label(shown('↑', n.tx_rate), { xalign: 0, tone: 'success' }),
+            w.label(shown('↓', n.rx_rate), { xalign: 0, tone: 'info', min_chars: RATE_CHARS }),
+            w.label(shown('↑', n.tx_rate), { xalign: 0, tone: 'success', min_chars: RATE_CHARS }),
         ],
-        { gap: 'lg' },
+        { class: 'rates', gap: 'lg' },
     );
 }
