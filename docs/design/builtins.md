@@ -138,7 +138,7 @@ bars: { main: {
     right:  [w.tray(),
              w.media(),
              w.group([w.volume(), w.brightness()]),
-             w.network(),
+             w.network(), w.bluetooth(),
              w.system(),
              w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
              w.notifications(), w.power_menu()],

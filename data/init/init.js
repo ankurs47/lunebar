@@ -17,6 +17,7 @@ export default {
                 w.tray(),
                 w.group([w.volume(), w.brightness()]),
                 w.network(),
+                w.bluetooth(),
                 w.system(),
                 w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
                 w.notifications(),
