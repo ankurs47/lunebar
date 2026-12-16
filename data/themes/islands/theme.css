@@ -4,10 +4,11 @@
 
 :root {
   --bar-bg: transparent;
+  --shadow-room: 8px; /* room for the sections' shadow */
 
   --section-bg: var(--surface);
-  --section-radius: 12px;
-  --section-shadow: 0 4px 14px alpha(black, 0.4);
+  --section-radius: var(--radius-lg);
+  --section-shadow: 0 2px 8px var(--drop-shadow);
   --section-padding: 3px 10px;
   --section-gap: 8px;
 }

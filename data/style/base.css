@@ -227,18 +227,33 @@ grid.own_spacing {
 }
 
 .module {
-  background: var(--module-bg, transparent);
+  --_module-bg: var(--module-bg, transparent);
+  --_module-border: var(--module-border, none);
+  --_module-shadow: var(--module-shadow, none);
+  background: var(--_module-bg);
   color: var(--module-fg, var(--text));
-  border: var(--module-border, none);
-  box-shadow: var(--module-shadow, none);
+  border: var(--_module-border);
+  box-shadow: var(--_module-shadow);
   padding: 0 var(--module-padding-x, 8px);
   border-radius: var(--module-radius, var(--_shape-radius, var(--radius)));
   border-spacing: var(--module-gap, var(--_space-3));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
+/* A module in a bar group sits on the group's surface: --group-module-* (the module's own by
+   default), so a theme that paints groups and lone modules alike (leaves) doesn't paint twice.
+   Private variables, so the state rules below still win. */
+.bar_root > box > box.group > .module,
+.bar_root > box > box.group > box.group > .module {
+  --_module-bg: var(--group-module-bg, var(--module-bg, transparent));
+  --_module-border: var(--group-module-border, var(--module-border, none));
+  --_module-shadow: var(--group-module-shadow, var(--module-shadow, none));
+}
+
+/* Hover and selected keep the module's own shadow (a leaf's) unless a theme sets theirs. */
 .module.clickable:hover {
   background: var(--module-hover-bg, var(--_hover-bg));
+  box-shadow: var(--hover-shadow, var(--_module-shadow));
 }
 
 .module.open {
@@ -247,6 +262,7 @@ grid.own_spacing {
 
 .module.selected {
   background: var(--module-selected-bg, var(--_selected-bg));
+  box-shadow: var(--selected-shadow, var(--_module-shadow));
 }
 
 /* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").

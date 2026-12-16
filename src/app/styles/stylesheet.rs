@@ -176,6 +176,18 @@ mod tests {
         assert_eq!(errors, Vec::<String>::new());
     }
 
+    // A filled control reads its text from --on-<tone>, so every tone the palette sets needs one.
+    #[test]
+    fn styles_matugen_sets_a_foreground_for_each_tone_it_sets() {
+        let (_, text) = crate::embedded_file(MATUGEN).expect("matugen template is embedded");
+        let declares = |name: &str| text.contains(&format!("--{name}:"));
+        let tones = ["accent", "info", "success", "warning", "danger"];
+        let set: Vec<_> = tones.into_iter().filter(|t| declares(t)).collect();
+        assert!(!set.is_empty(), "the template sets no tone");
+        let missing = set.into_iter().filter(|t| !declares(&format!("on-{t}")));
+        assert_eq!(missing.collect::<Vec<_>>(), Vec::<&str>::new());
+    }
+
     // A label's or chip's own tone colours its text, but a filled variant, `selected` and
     // `armed` still set it: the toned rules are more specific than the plain vocabulary.
     #[test]

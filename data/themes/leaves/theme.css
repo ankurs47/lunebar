@@ -1,13 +1,23 @@
-/* Leaves: a transparent bar with each w.group drawn as its own leaf — the leaf shape rounds the
-   top-left and bottom-right corners and leaves the other two sharp (Quickshell's leaf). The
-   default theme's palette loads underneath, so only the form and shape are set here. */
+/* Leaves: a transparent bar with each w.group, and each module outside one, drawn as its own
+   leaf — the leaf shape rounds the top-left and bottom-right corners and leaves the other two
+   sharp (Quickshell's leaf). The default theme's palette loads underneath, so only the form and
+   shape are set here. */
 
 :root {
   --bar-bg: transparent;
+  --shadow-room: 8px; /* room for the leaves' shadow */
+  --section-gap: 8px;
 
   --group-bg: var(--surface);
   --group-radius: var(--radius-lg) 0 var(--radius-lg) 0; /* leaf: TL + BR */
-  --group-shadow: 0 4px 14px alpha(black, 0.4);
+  --group-shadow: 0 2px 8px var(--drop-shadow);
   --group-padding: 3px 12px;
   --group-gap: 8px;
+
+  /* A module outside a group is a leaf of its own; one inside sits on its group's leaf. */
+  --module-bg: var(--surface);
+  --module-radius: var(--radius-lg) 0 var(--radius-lg) 0;
+  --module-shadow: 0 2px 8px var(--drop-shadow);
+  --group-module-bg: transparent;
+  --group-module-shadow: none;
 }
