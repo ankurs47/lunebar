@@ -184,4 +184,4 @@ const NAMED = {
  *
  * @type {Record<string, number>}
  */
-const VALUE_CHARS = { percent: 4 };
+const VALUE_CHARS = { percent: 4, celsius: 4 };

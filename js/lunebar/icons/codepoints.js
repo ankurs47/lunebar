@@ -58,7 +58,7 @@ export const CODEPOINTS = Object.freeze({
     lightbulb: 0xf0335,
     lock: 0xf033e,
     logout: 0xf0343,
-    memory: 0xf035b,
+    memory: 0xf08ae,
     mic: 0xf036c,
     mic_muted: 0xf036d,
     mouse: 0xf037d,

@@ -27,6 +27,8 @@ use crate::location::fake::{Fake as LocationFake, snapshot_of as location_snapsh
 use crate::media::fake::{Fake as MediaFake, snapshot_of as media_snapshot};
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
+use crate::sensors::fake::{Fake as SensorsFake, snapshot_of as sensors_snapshot};
+use crate::system::fake::{Fake as SystemFake, snapshot_of as system_snapshot};
 use crate::tray::fake::Fake as TrayFake;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
@@ -193,6 +195,17 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
     });
     register_network_fake(host, weak);
     register_brightness_fake(host, weak);
+    register_system_fake(host, weak);
+    let sensors = Rc::new(SensorsFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_sensors",
+        &sensors,
+        |f, v| f.set(sensors_snapshot(v)),
+        |b, f| b.options.services.sensors().use_backend(f),
+    );
+    host.add("sensors_following", move |_| Ok(sensors.following().into()));
     let tray = Rc::new(TrayFake::default());
     add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
     host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
@@ -214,6 +227,27 @@ fn register_media_fake(host: &Host, weak: &Weak<Bridge>) {
     host.add("media_following", move |_| {
         let f = media.following();
         Ok(Value::object([("players", f.players.into()), ("position", f.position.into())]))
+    });
+}
+
+// system_following(): which of its feeds run.
+fn register_system_fake(host: &Host, weak: &Weak<Bridge>) {
+    let system = Rc::new(SystemFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_system",
+        &system,
+        |f, v| f.set(system_snapshot(v)),
+        |b, f| b.options.services.system().use_backend(f),
+    );
+    host.add("system_following", move |_| {
+        let f = system.following();
+        Ok(Value::object([
+            ("totals", f.totals.into()),
+            ("details", f.details.into()),
+            ("processes", f.processes.into()),
+        ]))
     });
 }
 

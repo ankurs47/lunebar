@@ -64,6 +64,8 @@
           <a class="tree-link sub2" href="#location">Location</a>
           <a class="tree-link sub2" href="#tray">Tray</a>
           <a class="tree-link sub2" href="#notifications">Notifications</a>
+          <a class="tree-link sub2" href="#system">System</a>
+          <a class="tree-link sub2" href="#sensors">Sensors</a>
         </div>
       </div>
       <a class="tree-link sub" href="#planned">Planned</a>
@@ -327,10 +329,56 @@ smallest footprint; dunst works well too; swaync is for rich popups and its own 
 <p>Methods: <code>toggle_panel()</code>, <code>dismiss(id)</code>, <code>clear()</code>,
 <code>invoke(id, key)</code> — each throws without its ability.</p>
 
+<h3 id="system">System</h3>
+<p>The machine's load, from <code>/proc</code> and the mounted file systems: what every Linux
+machine has, whatever its drivers. Read every 2 seconds while a widget shows it; a dropdown's extra
+fields (cores, clock, disks) and the process list are read only while something shows them.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td><code>/proc</code> can be read</td></tr>
+<tr><td><code>cpu</code></td><td>CPU use, 0–100, over the last interval; <code>null</code> until the second reading</td></tr>
+<tr><td><code>cpu_history</code></td><td>The last 60 <code>cpu</code> readings, oldest first; cleared when reading starts again after a stop</td></tr>
+<tr><td><code>cpu_model</code></td><td><code>AMD Ryzen 7 3700X 8-Core Processor</code>; <code>null</code> where the kernel names none (ARM boards)</td></tr>
+<tr><td><code>threads</code></td><td>CPU threads online</td></tr>
+<tr><td><code>memory</code></td><td>A record: <code>total</code>, <code>used</code>, <code>available</code>, <code>cached</code> in bytes and <code>percent</code> — each its own signal</td></tr>
+<tr><td><code>swap</code></td><td>A record: <code>total</code>, <code>used</code>, <code>percent</code> (<code>null</code> without swap)</td></tr>
+<tr><td><code>load</code></td><td>The 1, 5 and 15 minute load averages</td></tr>
+<tr><td><code>uptime</code></td><td>Seconds since boot</td></tr>
+<tr><td><code>interval</code></td><td>Seconds between readings</td></tr>
+<tr><td><code>cores</code></td><td>A thread each: <code>{ id, usage, frequency }</code>, frequency in Hz</td></tr>
+<tr><td><code>cpu_frequency</code></td><td>The threads' average clock in Hz</td></tr>
+<tr><td><code>disks</code></td><td>Each mounted device once, at its shortest path: <code>{ id, mount, device, fs, total, used, available, percent }</code>, <code>id</code> the mount, read every 30 seconds</td></tr>
+<tr><td><code>processes</code></td><td>The five busiest: <code>{ id, name, cpu, memory, memory_percent }</code>, <code>id</code> the pid, <code>cpu</code> a share of one thread as <code>top</code> counts it, <code>memory</code> in bytes</td></tr>
+</table>
+<p><strong>Options:</strong> <code>interval</code> (<code>2</code>, at least 1 second).</p>
+
+<h3 id="sensors">Sensors</h3>
+<p>The hardware's own sensors, from the kernel's hwmon drivers: temperatures, fans, voltages,
+currents and power, for every chip that has them — CPU, GPU, drives, the motherboard. Read every 2
+seconds while shown. No lm-sensors needed; chips that need its per-board config (some
+motherboard voltages) show their raw values.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>Any reading at all</td></tr>
+<tr><td><code>readings</code></td><td>Each input: <code>{ id, chip, label, kind, value, high, critical }</code>, chips by name</td></tr>
+<tr><td><code>cpu</code></td><td>The CPU's temperature reading, or <code>null</code></td></tr>
+<tr><td><code>temperature</code></td><td>Its value in °C</td></tr>
+</table>
+<p>A reading's <code>id</code> is <code>&lt;chip&gt;/&lt;input&gt;</code>, such as
+<code>k10temp/temp1</code>, stable across boots; two chips of one name add their device:
+<code>nvme@nvme1/temp1</code>. <code>kind</code> is <code>temperature</code> (°C), <code>fan</code>
+(rpm), <code>voltage</code> (V), <code>current</code> (A) or <code>power</code> (W).
+<code>high</code> and <code>critical</code> are the driver's limits, <code>null</code> where it sets
+none. The CPU's temperature is the first of AMD's <code>Tctl</code>, zenpower's
+<code>Tdie</code>, Intel's <code>Package id 0</code>, <code>cpu_thermal</code> and
+<code>acpitz</code>.</p>
+<p><strong>Options:</strong> <code>interval</code> (<code>2</code>), <code>temperature</code>
+(<code>{ chip, label }</code>, the CPU's reading by name: <code>{ chip: 'k10temp', label: 'Tccd1'
+}</code>).</p>
+
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: <code>svc.bluetooth</code> (BlueZ) and <code>svc.system</code> (CPU, memory,
-temperature) are designed but not implemented yet; so are media's <code>seeked</code> event and its
-<code>ignore</code> option.</div>
+<div class="todo">TODO: <code>svc.bluetooth</code> (BlueZ) is designed but not implemented yet; so
+are media's <code>seeked</code> event and its <code>ignore</code> option.</div>
 
 <h2 id="custom">Custom services</h2>
 <p>You can write your own service in JavaScript, with the same lifecycle as the built-ins. The

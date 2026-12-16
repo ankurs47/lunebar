@@ -17,12 +17,13 @@ export default {
                 w.tray(),
                 w.group([w.volume(), w.brightness()]),
                 w.network(),
+                w.system(),
                 w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
                 w.notifications(),
                 w.power_menu(),
             ],
             // Dropped in this order when the sides crowd the clock.
-            collapse: ['focused_window', 'taskbar'],
+            collapse: ['focused_window', 'taskbar', 'system'],
         },
     },
     // A folder in themes/ here, or a built-in theme.

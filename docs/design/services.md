@@ -35,7 +35,10 @@ through the bridge; config code sees them as `svc.<name>`, each field a signal
   charging).
 - **Lists of live items** with a stable unique `id`; an item's changes notify on its own fields.
   Each service documents its order.
-- **Small records** (`memory`, `can`) are frozen objects replaced whole.
+- **Small records** (`can`) are frozen objects replaced whole. A record read a field at a time
+  (`system.memory`, `system.swap`) is a **live record**: one object, no `id`, each field a signal
+  of its own, so `svc.system.memory.percent` needs no `fields()` and a change to `used` doesn't
+  wake readers of `total`.
 - **Current item** properties (`sink`, `player`, `focused_window`) plus scalar shortcuts
   (`svc.audio.volume`).
 - Items tied to a monitor carry `output` (connector name).
@@ -76,8 +79,8 @@ An async call holds its feed while it runs. A method whose capability is missing
 - **Events** (`svc.<name>.on(event, fn)`) are for what happened without leaving state; the only
   built-in one is media's `seeked`. Handlers count as subscribers. Not built yet: `position`
   covers displays, so `seeked` is only for code that reacts to jumps.
-- `available` comes from watching the bus name, outside any feed (except audio: `devices`, and
-  battery: `battery`).
+- `available` comes from watching the bus name, outside any feed (except audio: `devices`,
+  battery: `battery`, system: `totals` and sensors: `sensors`, which have no bus name).
 - `lunebar msg services [--verbose]` shows feeds, subscribers and holds.
 
 | Service | Feed | Fields | Work while running |
@@ -92,8 +95,10 @@ An async call holds its feed while it runs. A method whose capability is missing
 | `power` | `power` | `profile`, `profiles`, `degraded`, `can` | power-profiles-daemon; logind `Can*` |
 | `media` | `players` (held for good) | `available`, `players`, `player` | MPRIS names and properties |
 | | `position` | `position` | The backend reads it on start, `Seeked` and status, track or rate changes; the service counts on from it, ticking on each whole second of the track while playing |
-| `system` | `totals` | `cpu`, `memory`, `swap`, `load`, `temperature`, `uptime` | `/proc` every `interval` |
-| | `details` | `cores`, `sensors`, `fans`, `disks` | With totals; disks every 30 s |
+| `system` | `totals` | all but below | `/proc` every `interval` |
+| | `details` | `cores`, `cpu_frequency`, `disks` | With totals; cpufreq; disks every 30 s |
+| | `processes` | `processes` | A scan of `/proc/<pid>/stat` with totals |
+| `sensors` | `sensors` | all | hwmon every `interval` |
 | `brightness` | `levels` | all | Backlight sysfs each second; DDC/CI every 30 s |
 | | `live` (a hold) | none | DDC/CI every 2 s |
 | `location` | `location` | all | A GeoClue client; `/etc/localtime` watched |
@@ -113,7 +118,8 @@ services: {
     audio:      { max_volume: 150 },          // default 100
     media:      { ignore: [/^playerctld/] },   // planned: `playerctld` is always skipped for now
     brightness: { ddc: true, min: 1 },
-    system:     { interval: 2, temperature: { chip: 'k10temp', label: 'Tctl' } },
+    system:     { interval: 2 },
+    sensors:    { interval: 2, temperature: { chip: 'k10temp', label: 'Tctl' } },
 },
 ```
 
@@ -132,6 +138,35 @@ The fields, items and methods of each service are the docs site's reference:
   daemon shows popups; Lunebar shows the bell and, where the daemon has none, the center. mako is
   the recommendation (popups, DND and history at the smallest footprint); dunst is a good second;
   swaync is for rich popups and its own panel.
+- **`system` is what every Linux machine has:** `/proc` and `statvfs`, never `/sys/class/hwmon`,
+  so its fields don't depend on drivers. `procfs` parses `/proc` (it takes older kernels' shorter
+  `/proc/stat` lines, and parses fixtures in tests); without swap `swap.percent` is `null`. The
+  mount table is parsed here, since `procfs` leaves a space in a path escaped (`\040`); sizes come
+  from `rustix`'s statvfs, clocks from cpufreq's sysfs files (no maintained crate). CPU usage is
+  the change between two readings, so a start takes a second reading 250 ms after the first, and
+  `cpu` keeps its last value until a new one. Disks are the mounts on a `/dev` block device, loop
+  devices left out, each device once (btrfs subvolumes share one).
+- **`cpu_history` is the service's,** the last 60 readings: a JS `bar.history` would start empty
+  in each dropdown built on open, and drops a reading equal to the last (#341). It keeps only
+  readings the service takes anyway, never polling for itself, and is cleared when reading
+  starts after a stop, so a gap isn't drawn as continuous. `interval` is published, so a graph of
+  it names its span. Widgets take a `history` option for another source
+  (Prometheus' range API, from config).
+- **`processes`** (the busiest by CPU, with their memory share) scans `/proc` only while read:
+  about a thousand files a tick, so only an open dropdown asks for it.
+- **`sensors` reads hwmon directly,** not lm-sensors: chips found by their `name` file (`hwmonN`
+  changes between boots), values from millidegrees, millivolts, milliamps and microwatts. Running
+  `sensors -j` would start a process a tick and need a package; linking libsensors would make it
+  a hard dependency and need `unsafe`. Lost: `sensors.conf`'s per-board scaling, which matters for
+  Super I/O voltages (`nct6775`); chips that label their inputs (`k10temp`, `amdgpu`, `nvme`,
+  `asus_ec_sensors`) need none. The reader is ours: a chip or input it can't read is skipped
+  alone, never failing the rest. No readings is `available: false`; an unreadable input (ENODATA)
+  is left out, and an unset limit (`-273.15`, NVMe's 65535 K, a 0 fan or power limit) is `null`.
+  Ids are `<chip>/<input>` (labels repeat across kinds), the chip with `@<device>` when two share
+  a name, or `@hwmonN` without a device. ARM boards' CPU is hwmon's `cpu_thermal`. GPU load, VRAM
+  and clocks aren't hwmon's: `svc.gpu` (#342).
+- **The CPU temperature** is `services.sensors.temperature` if set, else the first of
+  `k10temp`/`Tctl`, `zenpower`/`Tdie`, `coretemp`/`Package id 0`, `cpu_thermal`, `acpitz`.
 - **Location's fallback is the system time zone** (GeoClue may be off or refused): the zone's
   principal city from tzdata's `zone1970.tab`. No third-party IP lookup: it sends the IP elsewhere,
   is wrong behind a VPN, and GeoClue already uses the IP as its last resort. On Hyprland, Niri and

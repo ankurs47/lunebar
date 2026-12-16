@@ -80,7 +80,18 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   `w.item`s with a radio mark, their ports in the item's body under the name.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
-- Not v1: key navigation, cava, GPU and process stats.
+- **The system dropdown** is the host: its name over the CPU model, uptime as the header's chip.
+  Then a card each, as the other panels: CPU (usage as the figure, threads and clock, temperature
+  and load beside, a bar per thread, the history graph captioned with its span: a config's own
+  `history` without `seconds` has none), memory as one block (used of total, cache, swap),
+  sensors, disks, and the busiest processes; an empty one hides. Sensors are a row per chip
+  (`bar.dropdowns.sensors`), folded, with its hottest temperature; unfolded, each temperature with
+  a `critical` is a bar against it, the rest facts. The number of sensors has no bound and a chip
+  row does: a machine has a handful of chips. A config's own warning (a pump fan stopped) is the
+  widget's `warning` option, a danger part on the bar and a banner in the dropdown. The widget's
+  tooltip is the summary on every part: the CPU model, CPU with threads and load, memory with
+  cache, swap, the shown temperature, uptime; `totals` fields only, so hovering starts no reads.
+- Not v1: key navigation, cava. GPU stats are #342.
 
 ## The set
 
@@ -103,7 +114,7 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
 | `w.power_profile` | Power profile | `svc.power.profile` | (`bar.dropdowns.power_profiles`) |
 | `w.power_menu` | A power icon | | `power_menu` |
 | `w.media` | What's playing | `svc.media.player` | `media` |
-| `w.system` | CPU, memory, temperature | `svc.system` | `system` |
+| `w.system` | CPU, memory, temperature | `svc.system`, `svc.sensors` | `system` |
 | `w.brightness` | Display brightness | `svc.brightness` | `brightness` |
 | `w.stay_awake` | Idle inhibit | `svc.power` | |
 | `w.quick_settings` | A gear | | `quick_settings` |
@@ -120,11 +131,12 @@ bars: { main: {
              w.media(),
              w.group([w.volume(), w.brightness()]),
              w.network(),
+             w.system(),
              w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
              w.notifications(), w.power_menu()],
-    collapse: ['focused_window', 'taskbar', 'media'],
+    collapse: ['focused_window', 'taskbar', 'media', 'system'],
 } }
 ```
 
 Rows above that aren't implemented yet stay listed because they're the plan: `keyboard_layout`,
-`mode`, `bluetooth`, `system` and `errors` (the site marks them TODO). `quick_settings` is built without a Bluetooth tile (#93) or a theme switch (#269).
+`mode`, `bluetooth` and `errors` (the site marks them TODO). `quick_settings` is built without a Bluetooth tile (#93) or a theme switch (#269).

@@ -12,7 +12,8 @@ import { current_owner, root } from './owner.js';
 import { Cell, Derive, PENDING, value_of } from './signal.js';
 
 /**
- * @typedef {{ name: string, kind: 'constant' | 'value' | 'list' | 'item', list: string | null,
+ * @typedef {{ name: string, kind: 'constant' | 'value' | 'list' | 'item' | 'record',
+ *   list: string | null,
  *   feed: string | null, writable: boolean }} FieldSpec
  * @typedef {{ list: string, name: string, method: string }} ItemMethodSpec
  * @typedef {{ list: string, name: string }} ItemWriteSpec
@@ -57,7 +58,7 @@ export function plain(item) {
  * pushed changes write.
  */
 class Wrapper {
-    /** @type {Map<string, Cell>} plain fields, and item fields' ids */
+    /** @type {Map<string, { write: (value: any) => void }>} plain fields, item fields' ids, records */
     cells = new Map();
     /** @type {Map<string, List>} */
     lists = new Map();
@@ -266,6 +267,8 @@ function build(wrapper, values) {
             cells.set(name, service[name]);
         } else if (kind === 'item') {
             service[name] = item_field(wrapper, name, list, feed, values[name]);
+        } else if (kind === 'record') {
+            service[name] = record_field(wrapper, name, feed, values[name]);
         }
     }
     add_methods(service, by_name(table.methods), (method, args) => wrapper.call(method, args));
@@ -311,6 +314,27 @@ function item_field(wrapper, name, list, feed, init) {
         of.signal.get();
         return of.items.get(id.get()) ?? null;
     });
+}
+
+/**
+ * A live record (services.md, "Small records"): a frozen object of signals, one per key, all of the
+ * field's feed. The service sends the whole object; each key's signal wakes only on its change.
+ *
+ * @param {Wrapper} wrapper
+ * @param {string} name
+ * @param {string | null} feed
+ * @param {Record<string, unknown>} init
+ */
+function record_field(wrapper, name, feed, init) {
+    const keys = Object.entries(init).map(
+        ([k, v]) => /** @type {const} */ ([k, wrapper.signal(v, feed, null)]),
+    );
+    wrapper.cells.set(name, {
+        write: (/** @type {Record<string, unknown>} */ value) => {
+            for (const [k, cell] of keys) cell.write(value[k]);
+        },
+    });
+    return Object.freeze(Object.fromEntries(keys));
 }
 
 /**

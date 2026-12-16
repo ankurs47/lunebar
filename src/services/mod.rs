@@ -15,7 +15,9 @@ mod media;
 mod network;
 mod power;
 mod published;
+mod sensors;
 mod setter;
+mod system;
 pub(crate) mod table;
 mod tray;
 
@@ -32,6 +34,8 @@ pub use media::MediaService;
 pub use network::NetworkService;
 pub use power::PowerService;
 pub use published::{Published, Subscription};
+pub use sensors::SensorsService;
+pub use system::SystemService;
 pub use tray::TrayService;
 
 use crate::audio::Pulse;
@@ -44,6 +48,8 @@ use crate::location::{Locator, Settings as LocationSettings};
 use crate::media::Mpris;
 use crate::network::NetworkManager;
 use crate::power::Daemons;
+use crate::sensors::Chips;
+use crate::system::Monitor;
 use crate::tray::Sni;
 use feeds::Feeds;
 
@@ -114,6 +120,8 @@ pub struct Services {
     location: OnceCell<Rc<LocationService>>,
     media: OnceCell<Rc<MediaService>>,
     power: OnceCell<Rc<PowerService>>,
+    sensors: OnceCell<Rc<SensorsService>>,
+    system: OnceCell<Rc<SystemService>>,
     network: OnceCell<Rc<NetworkService>>,
     tray: OnceCell<Rc<TrayService>>,
     apps: Rc<Apps>,
@@ -129,6 +137,8 @@ impl Services {
             location: OnceCell::new(),
             media: OnceCell::new(),
             power: OnceCell::new(),
+            sensors: OnceCell::new(),
+            system: OnceCell::new(),
             network: OnceCell::new(),
             tray: OnceCell::new(),
             apps: Apps::new(),
@@ -148,6 +158,8 @@ impl Services {
             "location" => Some(self.location().clone()),
             "media" => Some(self.media().clone()),
             "power" => Some(self.power().clone()),
+            "sensors" => Some(self.sensors().clone()),
+            "system" => Some(self.system().clone()),
             "network" => Some(self.network().clone()),
             "tray" => Some(self.tray().clone()),
             _ => None,
@@ -193,6 +205,16 @@ impl Services {
         self.power.get_or_init(|| PowerService::new(Daemons::new()))
     }
 
+    /// `svc.sensors`: hwmon read while its feed runs.
+    pub fn sensors(&self) -> &Rc<SensorsService> {
+        self.sensors.get_or_init(|| SensorsService::new(Chips::new()))
+    }
+
+    /// `svc.system`: /proc read while its feeds run.
+    pub fn system(&self) -> &Rc<SystemService> {
+        self.system.get_or_init(|| SystemService::new(Monitor::new()))
+    }
+
     /// `svc.network`: NetworkManager's name watched from the first access, the rest while its
     /// feeds run.
     pub fn network(&self) -> &Rc<NetworkService> {
@@ -220,13 +242,15 @@ impl Services {
     /// The services made so far; the compositor always.
     fn started(&self) -> Vec<Rc<dyn Service>> {
         let compositor: Rc<dyn Service> = self.compositor.clone();
-        let others: [Option<Rc<dyn Service>>; 8] = [
+        let others: [Option<Rc<dyn Service>>; 10] = [
             self.audio.get().map(|s| s.clone() as Rc<dyn Service>),
             self.battery.get().map(|s| s.clone() as Rc<dyn Service>),
             self.brightness.get().map(|s| s.clone() as Rc<dyn Service>),
             self.location.get().map(|s| s.clone() as Rc<dyn Service>),
             self.media.get().map(|s| s.clone() as Rc<dyn Service>),
             self.power.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.sensors.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.system.get().map(|s| s.clone() as Rc<dyn Service>),
             self.network.get().map(|s| s.clone() as Rc<dyn Service>),
             self.tray.get().map(|s| s.clone() as Rc<dyn Service>),
         ];
@@ -272,10 +296,9 @@ impl Services {
 }
 
 fn linger(value: &Value) -> Result<Duration, String> {
-    value
-        .as_f64()
-        .filter(|s| s.is_finite() && *s >= 0.0)
-        .map(Duration::from_secs_f64)
+    let seconds = value.as_f64();
+    seconds
+        .and_then(|s| Duration::try_from_secs_f64(s).ok())
         .ok_or_else(|| "seconds, such as 10".into())
 }
 
@@ -304,6 +327,8 @@ mod tests {
         let err = audio(Value::object([("max", 1i64.into())])).expect_err("unknown");
         assert_eq!(err, "services.audio.max: unknown option; options: linger, max_volume");
         assert!(audio(Value::object([("linger", (-1i64).into())])).is_err());
+        assert!(audio(Value::object([("linger", 1e300.into())])).is_err(), "too long, no panic");
+        assert!(audio(Value::object([("linger", f64::NAN.into())])).is_err());
         let compositor =
             services.configure("compositor", &Value::object([("linger", 1i64.into())]));
         assert!(compositor.expect_err("always on").contains("takes none"));

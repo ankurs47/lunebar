@@ -60,7 +60,7 @@ keyboard mdi:keyboard
 lightbulb mdi:lightbulb
 lock mdi:lock
 logout mdi:logout
-memory mdi:memory
+memory mdi:expansion-card
 mic mdi:microphone
 mic_muted mdi:microphone-off
 mouse mdi:mouse

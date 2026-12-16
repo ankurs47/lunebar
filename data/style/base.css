@@ -929,6 +929,26 @@ entry:focus-within {
   border-spacing: var(--ranked-gap, var(--_space-2));
 }
 
+/* The system dropdown's CPU: a level bar per thread and the history, tall enough to read. */
+.system_details .cores {
+  min-height: var(--cores-height, 32px);
+}
+
+/* Columns, not pills: a round end on a short, wide fill reads as a capsule. */
+.system_details .cores levelbar trough,
+.system_details .cores levelbar block.filled {
+  border-radius: var(--cores-radius, 2px);
+}
+
+.system_details graph.history {
+  min-height: var(--history-height, 56px);
+}
+
+/* The bar keeps a width of its own: the name, which expands, would take the row. */
+.ranked levelbar {
+  min-width: var(--ranked-bar-width, 6em);
+}
+
 .ranked .figure {
   min-width: var(--ranked-figure-width, 3.2em);
   color: var(--_text-dim);
@@ -1067,6 +1087,12 @@ levelbar trough {
   background: var(--_track);
   min-height: var(--track-height, 4px);
   border-radius: var(--track-radius, 999px);
+}
+
+/* Upright, the track's thickness is its width. */
+levelbar.vertical trough {
+  min-height: 0;
+  min-width: var(--track-height, 4px);
 }
 
 scale trough highlight,

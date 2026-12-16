@@ -93,7 +93,12 @@ test('separator and spinner', () => {
 test('progress: a horizontal bar is centered vertically unless given valign', () => {
     assert_eq(mount(w.progress(1)).get('valign'), 'center');
     assert_eq(mount(w.progress(1, { valign: 'end' })).get('valign'), 'end');
-    assert_eq(mount(w.progress(1, { orientation: 'vertical' })).get('valign'), 'fill');
+    const upright = mount(w.progress(1, { orientation: 'vertical' }));
+    assert_eq(
+        [upright.get('valign'), upright.get('inverted')],
+        ['fill', true],
+        'fills from the bottom',
+    );
 });
 
 test('progress: a reactive orientation moves the centering with it', async () => {

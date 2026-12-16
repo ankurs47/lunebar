@@ -117,13 +117,14 @@ fn http_request(fields: &Value) -> Result<http::Request, HostError> {
         .get("headers")
         .string_pairs()
         .ok_or_else(|| HostError::invalid("headers is an object"))?;
-    let timeout = fields.get("timeout").as_f64().filter(|s| s.is_finite() && *s > 0.0);
+    let timeout = fields.get("timeout").as_f64().filter(|s| *s > 0.0);
+    let timeout = timeout.and_then(|s| Duration::try_from_secs_f64(s).ok());
     Ok(http::Request {
         method: text("method").ok_or_else(|| HostError::invalid("no method"))?,
         url: text("url").ok_or_else(|| HostError::invalid("no url"))?,
         headers,
         body: text("body"),
-        timeout: Duration::from_secs_f64(timeout.ok_or_else(|| HostError::invalid("no timeout"))?),
+        timeout: timeout.ok_or_else(|| HostError::invalid("no timeout"))?,
         pick: text("pick"),
     })
 }
@@ -182,4 +183,26 @@ fn stream_events(events: Events) -> (impl FnMut(String) + 'static, impl FnOnce(E
         ]));
     };
     (on_lines, on_end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(timeout: f64) -> Result<http::Request, HostError> {
+        http_request(&Value::object([
+            ("method", "GET".into()),
+            ("url", "http://localhost/".into()),
+            ("headers", Value::object::<&str>([])),
+            ("timeout", timeout.into()),
+        ]))
+    }
+
+    #[test]
+    fn a_timeout_out_of_range_is_an_error_not_a_panic() {
+        assert_eq!(request(2.5).map(|r| r.timeout).ok(), Some(Duration::from_millis(2500)));
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, 1e300] {
+            assert!(request(bad).is_err(), "{bad}");
+        }
+    }
 }

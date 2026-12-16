@@ -24,6 +24,8 @@ export const gauge = define_widget(
             marks: marks_check,
             format: format_check,
         },
+        // A function `format` formats the value; reactive, it would be read as a getter.
+        fixed: ['format'],
         render([value], { caption, low, high, min = 0, max = 100, marks, format }) {
             const v = as_signal(value);
             // The bounds may be reactive, as `w.meter`'s `max` is.

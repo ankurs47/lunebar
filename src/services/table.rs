@@ -12,6 +12,9 @@ pub enum Kind {
     List,
     /// An item of the list named here, by `id`, or null: a signal of that live item.
     Item(&'static str),
+    /// A live record: an object with the same keys always, each a signal of its own in JS
+    /// (`svc.system.memory.percent`), so a change to one key wakes only its readers.
+    Record,
 }
 
 pub struct Field {
@@ -133,6 +136,7 @@ fn field_value(f: &Field) -> Value {
         Kind::Value => ("value", Value::Null),
         Kind::List => ("list", Value::Null),
         Kind::Item(list) => ("item", list.into()),
+        Kind::Record => ("record", Value::Null),
     };
     Value::object([
         ("name", f.name.into()),

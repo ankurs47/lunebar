@@ -189,7 +189,7 @@ declare const CODEPOINTS: Readonly<{
     lightbulb: 983861;
     lock: 983870;
     logout: 983875;
-    memory: 983899;
+    memory: 985262;
     mic: 983916;
     mic_muted: 983917;
     mouse: 983933;
@@ -1672,6 +1672,207 @@ type BatteryService = {
      */
     devices: Signal<Battery[]>;
 };
+type SensorKind = 'temperature' | 'fan' | 'voltage' | 'current' | 'power';
+type SensorReading = {
+    /**
+     * `<chip>/<input>`: `k10temp/temp1`; `nvme@nvme1/temp1` when two chips share
+     * a name
+     */
+    id: string;
+    /**
+     * the driver's name: `k10temp`, `amdgpu`, `nvme`
+     */
+    chip: Signal<string>;
+    /**
+     * the driver's label (`Tctl`), else the input (`temp1`)
+     */
+    label: Signal<string>;
+    kind: Signal<SensorKind>;
+    /**
+     * °C, rpm, V, A or W
+     */
+    value: Signal<number>;
+    /**
+     * the driver's maximum (a power's cap); `null` when unset
+     */
+    high: Signal<number | null>;
+    /**
+     * where the hardware shuts down or throttles; `null`
+     * when unset
+     */
+    critical: Signal<number | null>;
+};
+type SensorsService = {
+    /**
+     * any reading at all
+     */
+    available: Signal<boolean>;
+    /**
+     * chips by name, each chip's by kind then number
+     */
+    readings: Signal<SensorReading[]>;
+    /**
+     * the CPU's temperature reading: `services.sensors
+     * .temperature`'s, else the first known CPU driver's
+     */
+    cpu: Signal<SensorReading | null>;
+    /**
+     * `cpu`'s value, °C
+     */
+    temperature: Signal<number | null>;
+};
+type SystemMemory = {
+    total: Signal<number | null>;
+    /**
+     * what isn't available
+     */
+    used: Signal<number | null>;
+    /**
+     * what programs can still have, cache included
+     */
+    available: Signal<number | null>;
+    /**
+     * the page cache and buffers
+     */
+    cached: Signal<number | null>;
+    /**
+     * `used` of `total`, 0–100
+     */
+    percent: Signal<number | null>;
+};
+type SystemSwap = {
+    /**
+     * 0 without swap
+     */
+    total: Signal<number | null>;
+    used: Signal<number | null>;
+    /**
+     * `null` without swap
+     */
+    percent: Signal<number | null>;
+};
+type SystemCore = {
+    /**
+     * `cpu0`, `cpu1`, ...: the core's number, offline ones skipped
+     */
+    id: string;
+    /**
+     * percent over the last reading
+     */
+    usage: Signal<number | null>;
+    /**
+     * Hz; `null` without cpufreq (most VMs)
+     */
+    frequency: Signal<number | null>;
+};
+type SystemDisk = {
+    /**
+     * its mount path
+     */
+    id: string;
+    mount: Signal<string>;
+    /**
+     * `/dev/nvme0n1p3`
+     */
+    device: Signal<string>;
+    /**
+     * `ext4`, `btrfs`, ...
+     */
+    fs: Signal<string>;
+    /**
+     * bytes
+     */
+    total: Signal<number>;
+    /**
+     * bytes
+     */
+    used: Signal<number>;
+    /**
+     * bytes an unprivileged program can still write
+     */
+    available: Signal<number>;
+    /**
+     * `used` of what's usable (the root reserve left out)
+     */
+    percent: Signal<number | null>;
+};
+type SystemProcess = {
+    /**
+     * its pid
+     */
+    id: number;
+    /**
+     * the kernel's name for it (15 characters at most)
+     */
+    name: Signal<string>;
+    /**
+     * percent of one core over the last reading: 200 is two cores
+     */
+    cpu: Signal<number>;
+    /**
+     * resident bytes
+     */
+    memory: Signal<number>;
+    /**
+     * of the machine's memory
+     */
+    memory_percent: Signal<number | null>;
+};
+type SystemService = {
+    /**
+     * /proc/stat could be read
+     */
+    available: Signal<boolean>;
+    /**
+     * percent of all cores; `null` until two readings
+     */
+    cpu: Signal<number | null>;
+    /**
+     * the last 60 `cpu` readings, oldest first; cleared when
+     * reading starts after every feed stopped
+     */
+    cpu_history: Signal<number[]>;
+    /**
+     * `AMD Ryzen 7 3700X 8-Core Processor`; `null` on ARM,
+     * whose kernels name no CPU
+     */
+    cpu_model: Signal<string | null>;
+    /**
+     * online cores
+     */
+    threads: Signal<number | null>;
+    memory: SystemMemory;
+    swap: SystemSwap;
+    /**
+     * the 1, 5 and 15 minute load averages
+     */
+    load: Signal<number[] | null>;
+    /**
+     * seconds since boot
+     */
+    uptime: Signal<number | null>;
+    /**
+     * seconds between readings: `services.system.interval`, else 2
+     */
+    interval: Signal<number>;
+    /**
+     * by number
+     */
+    cores: Signal<SystemCore[]>;
+    /**
+     * the cores' average clock, Hz
+     */
+    cpu_frequency: Signal<number | null>;
+    /**
+     * by mount path; read every 30 s
+     */
+    disks: Signal<SystemDisk[]>;
+    /**
+     * the five busiest on the CPU, most first; scanned
+     * only while read
+     */
+    processes: Signal<SystemProcess[]>;
+};
 type LocationService = {
     /**
      * `false`: no source knows where the machine is
@@ -2110,6 +2311,8 @@ type Services = {
     media: MediaService;
     power: PowerService;
     network: NetworkService;
+    sensors: SensorsService;
+    system: SystemService;
     tray: TrayService;
     notifications: NotificationsService;
 };
@@ -2479,6 +2682,24 @@ declare const stay_awake: DefinedWidget<[], {
 }, readonly ["source"]>;
 
 /**
+ * `w.system({ show, levels, format, graph, history, warning, source, sensors })`.
+ */
+declare const system: DefinedWidget<[], {
+    show: Check$2<("cpu" | "memory" | "temperature")[]>;
+    levels: Check$4<unknown>;
+    format: Check$4<unknown>;
+    graph: Check$4<boolean>;
+    history: Check$4<unknown>;
+    warning: Check$2<string | null | undefined>;
+    source: Check$4<{
+        cpu: Signal$2<any>;
+    } & Record<string, unknown>>;
+    sensors: Check$4<{
+        temperature: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["show", "levels", "format", "graph", "history", "source", "sensors"]>;
+
+/**
  * @typedef {import('../svc.js').Window} Window
  * @typedef {import('../svc.js').Workspace} Workspace
  * @typedef {{ id: string, app_id: string, windows: Window[] }} App an icon's windows
@@ -2584,6 +2805,7 @@ declare const ___builtins_all_js_power_menu: typeof power_menu;
 declare const ___builtins_all_js_power_profile: typeof power_profile;
 declare const ___builtins_all_js_quick_settings: typeof quick_settings;
 declare const ___builtins_all_js_stay_awake: typeof stay_awake;
+declare const ___builtins_all_js_system: typeof system;
 declare const ___builtins_all_js_taskbar: typeof taskbar;
 declare const ___builtins_all_js_tray: typeof tray;
 declare const ___builtins_all_js_urgent: typeof urgent;
@@ -2604,6 +2826,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_power_profile as power_profile,
     ___builtins_all_js_quick_settings as quick_settings,
     ___builtins_all_js_stay_awake as stay_awake,
+    ___builtins_all_js_system as system,
     ___builtins_all_js_taskbar as taskbar,
     ___builtins_all_js_tray as tray,
     ___builtins_all_js_urgent as urgent,
@@ -3542,11 +3765,11 @@ declare const primitives: {
         max: Check$4<number>;
         marks: Check$3<unknown>;
         format: Check$3<unknown>;
-    }, []>;
+    }, readonly ["format"]>;
     ranked: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<number | null | undefined>], {
         max: Check$4<number>;
         format: Check$3<unknown>;
-    }, []>;
+    }, readonly ["format"]>;
     facts: DefinedWidget<readonly [Check$3<unknown>], {
         key: Check$3<unknown>;
         gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
@@ -3765,6 +3988,8 @@ declare const dropdowns: Readonly<{
     power_menu: (options?: Record<string, unknown> | undefined) => Blueprint;
     power_profiles: (options?: Record<string, unknown> | undefined) => Blueprint;
     quick_settings: (options?: Record<string, unknown> | undefined) => Blueprint;
+    sensors: (options?: Record<string, unknown> | undefined) => Blueprint;
+    system: (options?: Record<string, unknown> | undefined) => Blueprint;
     weather: (options?: Record<string, unknown> | undefined) => Blueprint;
 }>;
 
