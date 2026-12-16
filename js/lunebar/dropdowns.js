@@ -27,6 +27,8 @@ export class Dropdowns {
     #entries = [];
     /** @type {Entry | null} */
     #open = null;
+    /** @type {Set<string>} the hidden bars' keys, `main@DP-1` */
+    #hidden = new Set();
     #current = new State(/** @type {string | null} */ (null));
     /** The open dropdown's name, or null: read-only. */
     current = new Derive(() => this.#current.get());
@@ -82,11 +84,22 @@ export class Dropdowns {
     }
 
     /**
+     * The bars hidden now, by key (`main@DP-1`): the open dropdown closes if it's on one, and
+     * none on them opens.
+     *
+     * @param {string[]} keys
+     */
+    hide_bars(keys) {
+        this.#hidden = new Set(keys);
+        if (this.#open && this.#on_hidden_bar(this.#open)) this.#open.close();
+    }
+
+    /**
      * @param {string} name
      * @param {Target} [target]
      */
     open(name, target) {
-        this.#find(name, target).open();
+        this.#open_entry(this.#find(name, target));
     }
 
     /**
@@ -111,12 +124,27 @@ export class Dropdowns {
     toggle(name, target) {
         const entry = this.#find(name, target);
         if (this.#open === entry) entry.close();
-        else entry.open();
+        else this.#open_entry(entry);
+    }
+
+    /** @param {Entry} entry */
+    #open_entry(entry) {
+        if (this.#on_hidden_bar(entry)) {
+            throw new Error(
+                `dropdown '${entry.name}' is on bar '${entry.bar}', hidden on ${entry.output}`,
+            );
+        }
+        entry.open();
+    }
+
+    /** @param {Entry} entry */
+    #on_hidden_bar(entry) {
+        return this.#hidden.has(`${entry.bar}@${entry.output}`);
     }
 
     /**
      * The anchor named `name` on `target.output`; with no output given, the focused output's,
-     * else the first bar's that has one.
+     * else the first bar's that has one, shown bars first.
      *
      * @param {string} name
      * @param {Target} [target]
@@ -125,16 +153,15 @@ export class Dropdowns {
     #find(name, { output } = {}) {
         const named = this.#entries.filter((e) => e.name === name);
         if (named.length === 0) throw new Error(this.#unknown(name));
-        if (output === undefined) {
-            const focused = this.focused_output();
-            return named.find((e) => e.output === focused) ?? named[0];
-        }
-        const found = named.find((e) => e.output === output);
-        if (!found) {
+        const pool = output === undefined ? named : named.filter((e) => e.output === output);
+        if (pool.length === 0) {
             const on = [...new Set(named.map((e) => e.output))].join(', ');
             throw new Error(`no dropdown named '${name}' on output '${output}'; it's on ${on}`);
         }
-        return found;
+        const shown = pool.filter((e) => !this.#on_hidden_bar(e));
+        const candidates = shown.length > 0 ? shown : pool;
+        const focused = output === undefined ? this.focused_output() : output;
+        return candidates.find((e) => e.output === focused) ?? candidates[0];
     }
 
     /** @param {string} name */

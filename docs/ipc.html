@@ -42,7 +42,15 @@
   <a class="tree-link active" href="ipc.html">CLI &amp; IPC</a>
     <div class="tree-sections">
       <a class="tree-link sub" href="#commands">Commands</a>
-      <a class="tree-link sub" href="#msg">lunebar msg</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#msg">lunebar msg</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of lunebar msg"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#visibility">Showing and hiding bars</a>
+        </div>
+      </div>
       <div class="tree-section">
         <div class="tree-row">
           <a class="tree-link sub" href="#custom">Custom commands</a>
@@ -97,6 +105,7 @@
 <table>
 <tr><th><code>lunebar msg</code></th><th>Does</th></tr>
 <tr><td><code>open|close|toggle &lt;name&gt; [--output &lt;o&gt;]</code></td><td>A dropdown by its widget's <code>name</code></td></tr>
+<tr><td><code>bar show|hide|toggle [&lt;bar&gt;] [--output &lt;o&gt;]</code></td><td>Bar visibility (<a href="#visibility">below</a>); every bar on every output by default</td></tr>
 <tr><td><code>call &lt;name&gt; [&lt;arg&gt;...]</code></td><td>Runs a <code>bar.ipc.on</code> handler and prints its reply; no name lists handlers</td></tr>
 <tr><td><code>reload</code></td><td>Reloads the config; prints load errors</td></tr>
 <tr><td><code>outputs</code></td><td>Each output's match fields and its bars</td></tr>
@@ -109,6 +118,22 @@ an error, 2 usage error, 3 no bar running. An unknown name lists the known ones 
 For a keybinding:</p>
 <pre><code># Niri
 Mod+N { spawn "lunebar" "msg" "toggle" "notifications"; }</code></pre>
+
+<h3 id="visibility">Showing and hiding bars</h3>
+<ul>
+  <li>A hidden bar is unmapped, so its reserved space goes too.</li>
+  <li><code>toggle</code> hides the chosen bars if any of them shows, else shows them.</li>
+  <li>A bar hidden with <code>msg bar hide</code> stays hidden through reloads and while its output
+  is unplugged, until <code>show</code>; a new <code>lunebar</code> process starts with every bar
+  shown.</li>
+  <li><code>hide_on_fullscreen</code> (<a href="config.html#bars">Bars</a>) hides a bar on its own:
+  a bar shows only when neither hides it.</li>
+  <li>Hiding a bar closes its open dropdown, and <code>open</code> on a hidden bar is an
+  error.</li>
+  <li><code>msg outputs</code> marks hidden bars <code>(hidden)</code>.</li>
+</ul>
+<pre><code># Sway
+bindsym $mod+b exec lunebar msg bar toggle</code></pre>
 
 <h2 id="custom">Custom commands</h2>
 <h3 id="custom-register">Registering a handler</h3>
@@ -152,8 +177,7 @@ bar.ipc.on('vpn', async () =&gt; {
 </ul>
 
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: <code>msg bar show|hide|toggle</code> (bar visibility), and the inspection
-commands (<code>errors</code>, <code>stats</code>, <code>log</code>, <code>heap</code>,
+<div class="todo">TODO: The inspection commands (<code>errors</code>, <code>stats</code>, <code>log</code>, <code>heap</code>,
 <code>persist</code>) are designed but not implemented yet.</div>
 </main>
 <footer class="footer">

@@ -26,7 +26,7 @@ Config code sees them as `bar.caps`.
 | `window_workspaces` | `workspace` on windows | IPC | IPC | IPC | no |
 | `move_windows` | `window.move_to()` | IPC | IPC | IPC | no |
 | `urgent` | `urgent` on windows | IPC | IPC | IPC | no |
-| `fullscreen` | `fullscreen` on windows; `hide_on_fullscreen` | IPC | no (#52) | IPC | foreign-toplevel |
+| `fullscreen` | `fullscreen` on windows; `hide_on_fullscreen` | IPC (not maximized) | no | IPC | foreign-toplevel |
 | `columns` | `column` in scrolling layouts | no | IPC | no | no |
 | `keyboard_layout` | Layouts and switching | IPC | IPC | IPC | no |
 | `modes` | Binding mode or submap | IPC | no | IPC | no |

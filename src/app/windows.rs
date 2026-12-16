@@ -19,6 +19,7 @@ pub struct WindowOptions {
     pub classes: Vec<String>,
     /// Top, right, bottom, left.
     pub margin: [i32; 4],
+    pub hide_on_fullscreen: bool,
 }
 
 /// One bar on one output: `main@DP-1`.
@@ -61,6 +62,7 @@ impl Placement {
                     int(m.get("bottom")),
                     int(m.get("left")),
                 ],
+                hide_on_fullscreen: w.get("hide_on_fullscreen").as_bool().unwrap_or(false),
             },
         })
     }
@@ -89,7 +91,7 @@ pub fn plan(current: &[(String, String, WindowOptions)], wanted: &[Placement]) -
     plan
 }
 
-/// A layer-shell window anchored to its edge and across the output.
+/// A layer-shell window anchored to its edge and across the output, unmapped until shown.
 pub struct BarWindow {
     pub window: gtk::ApplicationWindow,
     pub output: String,
@@ -132,13 +134,24 @@ impl BarWindow {
         for class in &options.classes {
             window.add_css_class(class);
         }
-        window.present();
         Self {
             window,
             output: placement.output.clone(),
             options: options.clone(),
             has_content: false,
         }
+    }
+
+    pub fn is_shown(&self) -> bool {
+        self.window.is_visible()
+    }
+
+    /// Maps or unmaps the window; unmapped, its layer surface and exclusive zone go.
+    pub fn show(&self, shown: bool) {
+        if shown == self.is_shown() {
+            return;
+        }
+        if shown { self.window.present() } else { self.window.set_visible(false) }
     }
 
     pub fn set_content(&self, widget: Option<&gtk::Widget>) {
@@ -172,6 +185,7 @@ mod tests {
                 namespace: "lunebar".into(),
                 classes: vec!["bar".into()],
                 margin: [0; 4],
+                hide_on_fullscreen: false,
             },
         }
     }
@@ -207,11 +221,12 @@ mod tests {
                     ("namespace", "x".into()),
                     ("classes", vec!["bar", "main"].into()),
                     ("margin", Value::object([("top", 4.into()), ("left", 8.into())])),
+                    ("hide_on_fullscreen", true.into()),
                 ]),
             ),
         ]);
         let p = Placement::from_value(&v).unwrap();
-        assert!(p.window.bottom && !p.window.exclusive);
+        assert!(p.window.bottom && !p.window.exclusive && p.window.hide_on_fullscreen);
         assert_eq!(
             (p.window.layer, p.window.height, p.window.margin),
             (Layer::Overlay, 30, [4, 0, 0, 8])

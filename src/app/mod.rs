@@ -5,6 +5,7 @@
 // stops it all.
 mod bars;
 mod commands;
+mod hides;
 mod host;
 mod lifecycle;
 mod outputs;
@@ -29,6 +30,7 @@ use crate::ipc::Paths;
 use crate::ipc::lock::InstanceLock;
 use crate::ipc::server::Server;
 use crate::services::Services;
+use hides::Hides;
 pub use lifecycle::run;
 use runtime::{Role, Runtime};
 use styles::Styles;
@@ -62,6 +64,8 @@ pub struct App {
     sources: RefCell<Vec<glib::SourceId>>,
     monitors_handler: RefCell<Option<Handlers<gio::ListModel>>>,
     warned_no_match: Cell<bool>,
+    hides: RefCell<Hides>,
+    warned_no_fullscreen: Cell<bool>,
     // The socket `lunebar msg` reaches, and the lock that makes this the display's one bar.
     socket: PathBuf,
     server: RefCell<Option<Server>>,
@@ -93,6 +97,8 @@ impl App {
             sources: RefCell::default(),
             monitors_handler: RefCell::default(),
             warned_no_match: Cell::new(false),
+            hides: RefCell::default(),
+            warned_no_fullscreen: Cell::new(false),
             socket: settings.paths.socket,
             server: RefCell::default(),
             _lock: lock,

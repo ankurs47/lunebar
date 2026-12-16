@@ -216,6 +216,48 @@ expect "$third" 28 28
 alive
 echo "ok: $scenario"
 
+scenario="msg bar hide unmaps a bar until shown, across a reload (#52)"
+bars "{ main: { height: 30 } }"
+expect "$third" 30 30
+"$lunebar" msg bar hide main --output "$third" || fail "msg bar hide failed ($scenario)"
+expect "$third" 0 0
+"$lunebar" msg outputs | grep -q "main (hidden)" || fail "outputs doesn't say hidden ($scenario)"
+"$lunebar" msg reload || fail "msg reload failed ($scenario)"
+sleep 0.5
+expect "$third" 0 0
+"$lunebar" msg bar toggle || fail "msg bar toggle failed ($scenario)"
+expect "$third" 30 30
+"$lunebar" msg bar hide nope 2>/dev/null && fail "an unknown bar hid ($scenario)"
+ok
+
+scenario="msg bar during a reload names a bar the reload adds (#52)"
+cat >"$dir/init.js" <<'EOF'
+await new Promise((resolve) => setTimeout(resolve, 1000));
+export default { bars: { main: { height: 30 }, side: { height: 20 } } };
+EOF
+"$lunebar" msg reload &
+reloading=$!
+sleep 0.3
+"$lunebar" msg bar hide side || fail "msg bar hide side failed ($scenario)"
+wait "$reloading" || fail "msg reload failed ($scenario)"
+expect "$third" 30 30
+ok
+
+scenario="hide_on_fullscreen hides the bar while its output shows a fullscreen window (#52)"
+bars "{ main: { height: 30, hide_on_fullscreen: true } }"
+expect "$third" 30 30
+swaymsg -q exec "foot -a lunebar-smoke"
+for _ in $(seq 50); do
+    swaymsg -t get_tree | grep -q '"app_id": "lunebar-smoke"' && break
+    sleep 0.2
+done
+swaymsg -q '[app_id="lunebar-smoke"] fullscreen enable'
+expect "$third" 0 0
+swaymsg -q '[app_id="lunebar-smoke"] fullscreen disable'
+expect "$third" 30 30
+swaymsg -q '[app_id="lunebar-smoke"] kill'
+ok
+
 scenario="SIGTERM quits lunebar cleanly"
 bars "{ main: { height: 30 } }"
 expect "$third" 30 30

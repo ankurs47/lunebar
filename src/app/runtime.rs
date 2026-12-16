@@ -17,6 +17,8 @@ pub(super) struct Runtime {
     pub(super) bars: Cell<u32>,
     /// The theme and base style it asked for, applied once it runs.
     pub(super) styles: RefCell<Option<(String, bool)>>,
+    /// The hidden bars' keys it was last told, sorted.
+    pub(super) hidden: RefCell<Vec<String>>,
 }
 
 /// Whether a runtime is the one filling the bars, or a reload being tried.
@@ -35,6 +37,7 @@ impl App {
             bridge: bridge.clone(),
             bars: Cell::new(0),
             styles: RefCell::new(None),
+            hidden: RefCell::default(),
         });
         match role {
             Role::Active => *self.active.borrow_mut() = Some(runtime),

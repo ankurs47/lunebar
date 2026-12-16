@@ -3,6 +3,7 @@
 // `BarProvider` answers it: which bars go on the outputs connected now, and their content.
 import { boolean, expect, one_of } from './checks.js';
 import { a, ConfigError, is_plain_object } from './config.js';
+import { dropdowns } from './dropdowns.js';
 import { host, subscribe } from './host.js';
 import { output_match } from './outputs.js';
 import { Owner, root } from './owner.js';
@@ -30,6 +31,7 @@ const SECTIONS = /** @type {const} */ (['left', 'center', 'right']);
  * @property {string} namespace
  * @property {string[]} classes the window's: `bar`, the bar's name, then its own
  * @property {{ top: number, right: number, bottom: number, left: number }} margin
+ * @property {boolean} hide_on_fullscreen unmapped while its output shows a fullscreen window
  */
 
 /**
@@ -94,6 +96,7 @@ function bar_spec(name, options) {
             ]),
         ],
         margin: errors.check(() => margins(options.margin ?? 0, `${path}.margin`)) ?? zero,
+        hide_on_fullscreen: option(boolean, 'hide_on_fullscreen', false),
     };
     errors.throw_any();
     return /** @type {BarSpec} */ (spec);
@@ -168,7 +171,8 @@ function section(side, children, mount) {
 /**
  * Answers the host for one runtime's bars: on `outputs` it says which bars go where
  * (`host.set_bars`), on `build` it builds a placement's content and hands it over
- * (`host.set_content`), on `unbuild` it disposes that content's owner.
+ * (`host.set_content`), on `unbuild` it disposes that content's owner, and on `hidden` it tells the
+ * dropdowns which bars are hidden.
  */
 export class BarProvider {
     /** @type {Map<string, Owner>} content owners by placement key */
@@ -189,7 +193,8 @@ export class BarProvider {
         try {
             if (kind === 'outputs') host.set_bars(this.placements(payload));
             else if (kind === 'build') this.#build(payload.key, payload.bar, payload.output);
-            else this.#unbuild(payload.key);
+            else if (kind === 'unbuild') this.#unbuild(payload.key);
+            else if (kind === 'hidden') dropdowns.hide_bars(payload);
         } catch (e) {
             report(e, `the bars (${kind})`);
         }
@@ -204,22 +209,21 @@ export class BarProvider {
         return outputs.flatMap((output) =>
             this.specs
                 .filter((spec) => spec.output(output))
-                .map(
-                    ({ name, position, layer, height, exclusive, namespace, classes, margin }) => ({
-                        key: `${name}@${output.connector}`,
-                        output: output.connector,
-                        window: {
-                            name,
-                            position,
-                            layer,
-                            height,
-                            exclusive,
-                            namespace,
-                            classes,
-                            margin,
-                        },
-                    }),
-                ),
+                .map((spec) => ({
+                    key: `${spec.name}@${output.connector}`,
+                    output: output.connector,
+                    window: {
+                        name: spec.name,
+                        position: spec.position,
+                        layer: spec.layer,
+                        height: spec.height,
+                        exclusive: spec.exclusive,
+                        namespace: spec.namespace,
+                        classes: spec.classes,
+                        margin: spec.margin,
+                        hide_on_fullscreen: spec.hide_on_fullscreen,
+                    },
+                })),
         );
     }
 

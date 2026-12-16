@@ -38,6 +38,7 @@
         </div>
         <div class="tree-branch">
           <a class="tree-link sub2" href="#outputs">Matching outputs</a>
+          <a class="tree-link sub2" href="#fullscreen">Fullscreen windows</a>
         </div>
       </div>
       <a class="tree-link sub" href="#sections-groups-collapse">Sections, groups, collapse</a>
@@ -155,7 +156,7 @@ widget-defaults table: a shared setting is a variable or module.</p>
 <tr><td><code>margin</code></td><td><code>0</code></td><td>Number or <code>{ top, right, bottom, left }</code></td></tr>
 <tr><td><code>namespace</code></td><td><code>'lunebar'</code></td><td>Layer-shell namespace for compositor rules</td></tr>
 <tr><td><code>class</code></td><td>none</td><td>Extra window classes: string, list, or a signal of either</td></tr>
-<tr><td><code>hide_on_fullscreen</code></td><td><code>false</code></td><td>Needs <code>caps.fullscreen</code></td></tr>
+<tr><td><code>hide_on_fullscreen</code></td><td><code>false</code></td><td>Hide while its output shows a fullscreen window (<a href="#fullscreen">below</a>); needs <code>caps.fullscreen</code></td></tr>
 <tr><td><code>blur</code></td><td><code>false</code></td><td>Blur behind the bar and <code>.blur</code> on it; needs <code>caps.blur</code></td></tr>
 <tr><td><code>errors</code></td><td><code>true</code></td><td>Add <code>w.errors</code> at the end of <code>right</code> unless placed</td></tr>
 <tr><td><code>left</code>, <code>center</code>, <code>right</code></td><td><code>[]</code></td><td>Section children</td></tr>
@@ -175,6 +176,15 @@ looks is CSS.</p>
 </table>
 <p><code>lunebar msg outputs</code> lists the fields. A config whose bars match no output logs a
 warning.</p>
+
+<h3 id="fullscreen">Fullscreen windows</h3>
+<p>Sway and Niri already draw a fullscreen window over a bar on the <code>top</code> layer; an
+<code>overlay</code> bar stays on top. <code>hide_on_fullscreen</code> unmaps the
+bar instead, on any layer, while a fullscreen window shows on its output: one on a visible
+workspace, or, where the backend doesn't say a window's workspace, the focused one. A maximized
+window doesn't count. Without <code>caps.fullscreen</code> (Niri) the bar stays shown, and a warning
+is logged once. To hide bars from a keybinding, see
+<a href="ipc.html#visibility"><code>lunebar msg bar</code></a>.</p>
 
 <h2 id="sections-groups-collapse">Sections, groups, collapse</h2>
 <p>Sections are laid out by a <code>GtkCenterBox</code>, so the center stays centered. A child is

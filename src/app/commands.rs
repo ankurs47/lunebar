@@ -6,6 +6,7 @@ use futures_channel::oneshot;
 use futures_util::future::{FutureExt, LocalBoxFuture, ready};
 use serde_json::{Value as Json, json};
 
+use super::hides::{Action, Bar};
 use super::{App, outputs};
 use crate::bridge::IpcKind;
 use crate::compositor::caps::Cap;
@@ -17,6 +18,7 @@ impl App {
     pub(super) fn answer(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
         match request.command.as_str() {
             "open" | "close" | "toggle" => self.dropdown(request),
+            "bar" => self.after_reload(move |app| app.bar(&request)),
             "call" => self.call(&request),
             "reload" => self.reload_and_wait(),
             "quit" => {
@@ -89,6 +91,45 @@ impl App {
         .boxed_local()
     }
 
+    // Runs `f` now or, during a reload, once the new runtime has placed its bars (or the old one
+    // stays): a bar the reload adds can be named.
+    fn after_reload(
+        self: &Rc<Self>,
+        f: impl FnOnce(&Self) -> Reply + 'static,
+    ) -> LocalBoxFuture<'static, Reply> {
+        let reloading = self.pending.borrow().is_some().then(|| self.reload_done());
+        let weak = Rc::downgrade(self);
+        async move {
+            if let Some(done) = reloading {
+                let _ = done.await;
+            }
+            f(&*weak.upgrade().ok_or("the bar is quitting")?)
+        }
+        .boxed_local()
+    }
+
+    // `bar show|hide|toggle [<bar>] [--output <o>]`.
+    fn bar(&self, request: &Request) -> Reply {
+        let word = |i: usize| request.args.get(i).map(|w| w.as_str().ok_or("bar: not a word"));
+        let action = Action::parse(word(0).transpose()?)?;
+        let name = word(1).transpose()?;
+        let output = request
+            .options
+            .get("output")
+            .map(|o| o.as_str().ok_or("bar: --output is a connector name"))
+            .transpose()?;
+        {
+            let windows = self.windows.borrow();
+            let bars: Vec<Bar> = windows
+                .iter()
+                .map(|(key, w)| Bar { key, name: &w.options.name, output: &w.output })
+                .collect();
+            self.hides.borrow_mut().apply(action, &bars, name, output)?;
+        }
+        self.show_bars();
+        Ok(Json::Null)
+    }
+
     // `reload`: answered once the new runtime loaded or failed.
     fn reload_and_wait(self: &Rc<Self>) -> LocalBoxFuture<'static, Reply> {
         let done = self.reload_done();
@@ -138,14 +179,14 @@ impl App {
         let connected = outputs::describe_all();
         let described = connected.iter().map(|output| {
             let connector = output.get("connector").as_str().unwrap_or_default();
-            let mut bars: Vec<&str> = windows
+            let mut bars: Vec<(&str, bool)> = windows
                 .values()
                 .filter(|w| w.output == connector)
-                .map(|w| w.options.name.as_str())
+                .map(|w| (w.options.name.as_str(), w.is_shown()))
                 .collect();
             bars.sort_unstable();
             let bars: Vec<Json> =
-                bars.iter().map(|b| json!({ "name": b, "visible": true })).collect();
+                bars.iter().map(|(b, shown)| json!({ "name": b, "visible": shown })).collect();
             let mut fields = to_json(output);
             if let Json::Object(map) = &mut fields {
                 map.insert("bars".into(), Json::Array(bars));

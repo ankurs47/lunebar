@@ -310,7 +310,9 @@ export interface Output {
 export type BarsEvent =
     | ['outputs', Output[]]
     | ['build', { key: string; bar: string; output: Output }]
-    | ['unbuild', { key: string }];
+    | ['unbuild', { key: string }]
+    // The keys of the bars hidden now (`main@DP-1`).
+    | ['hidden', string[]];
 
 /**
  * The host functions that open something: `name(...args, token, callback)`, through `open`. Each

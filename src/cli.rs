@@ -115,6 +115,8 @@ enum Msg {
     Close(MaybeDropdown),
     /// Opens a dropdown, or closes it when it's open
     Toggle(Dropdown),
+    /// Shows, hides or toggles bars; every bar on every output by default
+    Bar(BarVisibility),
     /// Runs a bar.ipc.on handler; no name lists them. Words after `--` are arguments
     Call { name: Option<String>, args: Vec<String> },
     /// Reloads the config; prints its errors if it fails
@@ -147,12 +149,44 @@ struct MaybeDropdown {
     output: Option<String>,
 }
 
+#[derive(Args)]
+struct BarVisibility {
+    action: BarAction,
+    /// The bar's name [default: every bar]
+    bar: Option<String>,
+    /// The output's connector [default: every output]
+    #[arg(long, value_name = "OUTPUT")]
+    output: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, clap::ValueEnum)]
+enum BarAction {
+    Show,
+    Hide,
+    /// Hides them if any shows, else shows them
+    Toggle,
+}
+
+impl BarAction {
+    fn name(self) -> &'static str {
+        match self {
+            BarAction::Show => "show",
+            BarAction::Hide => "hide",
+            BarAction::Toggle => "toggle",
+        }
+    }
+}
+
 impl Msg {
     fn request(self) -> Request {
         let (command, args, output) = match self {
             Msg::Open(d) => ("open", vec![d.name], d.output),
             Msg::Close(d) => ("close", d.name.into_iter().collect(), d.output),
             Msg::Toggle(d) => ("toggle", vec![d.name], d.output),
+            Msg::Bar(b) => {
+                let args = std::iter::once(b.action.name().to_owned()).chain(b.bar).collect();
+                ("bar", args, b.output)
+            }
             Msg::Call { name, args } => ("call", name.into_iter().chain(args).collect(), None),
             Msg::Reload => ("reload", vec![], None),
             Msg::Outputs => ("outputs", vec![], None),
@@ -261,6 +295,22 @@ mod tests {
         assert!(msg("msg close").0.args.is_empty());
         assert_eq!(error("msg open"), ErrorKind::MissingRequiredArgument);
         assert_eq!(error("msg toggle clock --output"), ErrorKind::InvalidValue);
+    }
+
+    #[test]
+    fn bar_visibility_takes_an_action_a_bar_and_an_output() {
+        let (request, _) = msg("msg bar hide main --output DP-1");
+        assert_eq!(request.command, "bar");
+        assert_eq!(request.args, ["hide", "main"]);
+        assert_eq!(request.options["output"], "DP-1");
+        let (request, _) = msg("msg bar toggle");
+        assert_eq!(request.args, ["toggle"]);
+        assert!(request.options.is_empty());
+        let (request, _) = msg("msg bar show --output DP-1");
+        assert_eq!(request.args, ["show"]);
+        assert_eq!(request.options["output"], "DP-1");
+        assert_eq!(error("msg bar"), ErrorKind::MissingRequiredArgument);
+        assert_eq!(error("msg bar flip"), ErrorKind::InvalidValue);
     }
 
     #[test]

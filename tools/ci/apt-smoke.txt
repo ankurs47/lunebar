@@ -8,3 +8,5 @@ valgrind
 # tests/smoke/screenshots.sh: the font its references are drawn in, and the image comparison.
 fonts-dejavu-core
 imagemagick
+# tests/smoke/bars.sh: a window to make fullscreen.
+foot
