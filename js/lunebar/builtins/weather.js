@@ -927,7 +927,8 @@ function details(wx, f) {
             detail(icon.humidity, 'Humidity', () => `${f().now.humidity}%`, 'info'),
             detail(
                 icon.wind,
-                () => `Wind · gusts ${f().now.gusts} ${f().speed_unit}`,
+                // Short: the four tiles share the widest one's width. The icon says "wind".
+                () => `Gusts ${f().now.gusts} ${f().speed_unit}`,
                 () => f().now.wind,
                 null,
             ),

@@ -68,7 +68,7 @@ test('the dropdown: gusts in their unit, 24-hour times', async () => {
     await until(() => !w.forecast.pending.peek());
     const shown = texts(open.tree());
     assert_eq(
-        shown.some((t) => /^Wind · gusts \d+ km\/h$/.test(t)),
+        shown.some((t) => /^Gusts \d+ km\/h$/.test(t)),
         true,
         shown.join(' | '),
     );
