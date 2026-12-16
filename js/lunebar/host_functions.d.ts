@@ -63,6 +63,8 @@ export interface Inspected {
     ellipsized: boolean;
     /** Its tooltip text. */
     tooltip: string | null;
+    /** A label's horizontal alignment, 0 (start) to 1 (end). */
+    xalign: number | null;
     /** A grid child's cell. */
     cell: { column: number; row: number; width: number } | null;
     hexpand: boolean;

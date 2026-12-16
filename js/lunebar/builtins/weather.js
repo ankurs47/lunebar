@@ -942,8 +942,8 @@ function details(wx, f) {
 }
 
 /**
- * A tile of a detail: its icon (tinted by its meaning), the value, and the caption. The panel
- * surface, small type for the padding.
+ * A tile of a detail: its icon (tinted by its meaning), the value, and the caption, centered
+ * alike. The panel surface, small type for the padding.
  *
  * @param {IconRef | (() => IconRef)} image
  * @param {string | (() => string)} caption
@@ -951,14 +951,11 @@ function details(wx, f) {
  * @param {'info' | 'warning' | null} tone
  */
 function detail(image, caption, value, tone) {
-    return w.column(
-        [
-            w.icon(image, { size: 'md', tone }),
-            w.title(value, { xalign: 0 }),
-            w.caption(caption, { xalign: 0 }),
-        ],
-        { surface: 'panel', size: 'sm', gap: 'xs' },
-    );
+    return w.column([w.icon(image, { size: 'md', tone }), w.title(value), w.caption(caption)], {
+        surface: 'panel',
+        size: 'sm',
+        gap: 'xs',
+    });
 }
 
 /**
