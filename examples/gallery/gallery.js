@@ -176,7 +176,7 @@ function messages_page() {
         ]),
         w.section(
             'Banners',
-            TONES.map((tone) => w.banner(`A ${tone} banner`, { tone })),
+            TONES.map((tone) => w.banner(`Banner, ${tone}`, { tone })),
         ),
     ];
 }
@@ -203,16 +203,13 @@ function inputs_page() {
             ...TONES.map((tone) => line(tone, [w.switch(state(true), { tone })])),
         ]),
         by_tone('Sliders', (tone) => [w.slider(state(60), { tone, hexpand: true })]),
-        by_tone('Progress', (tone) => [w.progress(60, { tone, hexpand: true, valign: 'center' })]),
+        // No `valign`: the gallery shows the parts' own layout, a stretched bar included.
+        by_tone('Progress', (tone) => [w.progress(60, { tone, hexpand: true })]),
         w.section(
             'Progress marks',
             [40, 80, 95].map((v) =>
                 line(String(v), [
-                    w.progress(v, {
-                        marks: { warning: 70, critical: 90 },
-                        hexpand: true,
-                        valign: 'center',
-                    }),
+                    w.progress(v, { marks: { warning: 70, critical: 90 }, hexpand: true }),
                 ]),
             ),
         ),
@@ -238,13 +235,15 @@ function chips_page() {
 }
 
 function states_page() {
+    // A button with no variant first: a variant's rules come after the states' in base.css, so
+    // only it shows a state's own look.
     const buttons = (caption, options) =>
-        line(
-            caption,
-            VARIANTS.map((variant) =>
+        line(caption, [
+            w.button('default', { on_click: nothing, ...options }),
+            ...VARIANTS.map((variant) =>
                 w.button(variant, { variant, on_click: nothing, ...options }),
             ),
-        );
+        ]);
     return [
         w.section('Buttons', [
             buttons('normal', {}),
