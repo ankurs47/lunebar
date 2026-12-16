@@ -423,7 +423,7 @@ entry:focus-within {
 
 .header {
   border-spacing: var(--header-gap, var(--_space-4));
-  margin: 0 4px;
+  margin: var(--header-margin, 0 4px);
 }
 
 .header > box > .title,
@@ -602,7 +602,7 @@ entry:focus-within {
 }
 
 .level .percent {
-  min-width: 3em;
+  min-width: var(--level-percent-width, 3em);
   color: var(--_text-dim);
 }
 
@@ -934,8 +934,8 @@ scale slider {
 
 /* `w.graph` measures nothing of its own: this is its size until a theme sets one. */
 graph {
-  min-width: 40px;
-  min-height: 16px;
+  min-width: var(--graph-width, 40px);
+  min-height: var(--graph-height, 16px);
   color: var(--tone, var(--accent));
 }
 
