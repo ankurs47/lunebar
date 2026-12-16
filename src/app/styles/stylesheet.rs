@@ -336,12 +336,16 @@ mod tests {
                 // Read, a counter keeps the colours of what it is: a module, a state.
                 [counter(&["counter", "module"]), counter(&["module"])],
                 [counter(&["counter", "muted"]), counter(&["muted"])],
-                [counter(&["counter", "unread", "emphasis-muted"]), counter(&["counter", "unread"])],
+                [
+                    counter(&["counter", "unread", "emphasis-muted"]),
+                    counter(&["counter", "unread"]),
+                ],
             ];
             drop(sheets);
             colors
         });
-        let Some([filled, selected, armed, unread, notifications, module, muted, emphasis]) = colors
+        let Some([filled, selected, armed, unread, notifications, module, muted, emphasis]) =
+            colors
         else {
             return;
         };
