@@ -63,6 +63,12 @@ test('the bar shows one quote, tinted by its change', () => {
     assert_eq(has(root, aapl ? 'down' : 'up'), true, root.classes.join(' '));
     // The row's tone says the change's meaning; the graph and change text follow it.
     assert_eq(has(root, aapl ? 'tone-danger' : 'tone-success'), true, root.classes.join(' '));
+    // A structured tooltip: the stock's name, what the bar does, and its hints.
+    assert_eq(
+        root.tooltip,
+        `${aapl ? 'Apple' : 'NVIDIA'} · the next stock each minute\n` +
+            'Click to see the watchlist · scroll to move through them',
+    );
 });
 
 test('the dropdown: a row per stock, its range and after-hours, toned by its change', async () => {
@@ -70,7 +76,9 @@ test('the dropdown: a row per stock, its range and after-hours, toned by its cha
     await settle();
     const pill = with_class(tree(), 'chip')[0];
     assert_eq([texts(pill), has(pill, 'tone-neutral')], [['Closed'], true]);
+    assert_eq(has(with_class(tree(), 'watchlist')[0], 'width-md'), true, 'a panel width tier');
     const rows = () => with_class(tree(), 'stock');
+    assert_eq(rows()[0].tooltip, 'Click to open it on Yahoo Finance');
     assert_eq(
         rows().map((r) => texts(r)),
         [
