@@ -148,7 +148,7 @@ groups — classes stay as hooks for your own CSS.</p>
 <table>
 <tr><th>Prop</th><th>Meaning</th></tr>
 <tr><td><code>on_click(self)</code>, <code>on_right_click(self)</code>, <code>on_middle_click(self)</code></td><td>On any widget; a command array is spawned, its signals and functions read then (and closes the dropdown it's in). <code>on_click</code>, or a dropdown the left button opens, adds <code>.clickable</code> (hover and pressed looks); a middle or right click alone doesn't</td></tr>
-<tr><td><code>on_scroll(dir, self)</code></td><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>; touchpad accumulated into steps. Adds <code>.clickable</code></td></tr>
+<tr><td><code>on_scroll(dir, self)</code></td><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>; touchpad accumulated into steps. Doesn't add <code>.clickable</code>: a widget that only scrolls has no hover look</td></tr>
 <tr><td><code>on_hover(inside, self)</code></td><td>Pointer enters or leaves</td></tr>
 <tr><td><code>dropdown</code></td><td>A content function, <code>w.dropdown(fn, options)</code>, or <code>false</code> (<a href="dropdowns.html">Dropdowns</a>)</td></tr>
 <tr><td><code>tooltip</code></td><td>Plain text, shown as it is: a window title or SSID needs no escaping; or <code>{ title, detail, hints }</code> (<a href="#tooltips">below</a>)</td></tr>

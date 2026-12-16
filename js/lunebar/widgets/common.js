@@ -229,8 +229,10 @@ function replace_classes(widget, bp, mount, given) {
 
 /**
  * The `on_*` handlers and the dropdown, which replaces the handler for the button that opens it; a
- * widget with a primary click action (`on_click`, or a dropdown the left button opens) or
- * `on_scroll` gets the `clickable` class (theming.md), a middle or right click alone doesn't.
+ * widget with a primary click action (`on_click`, or a dropdown the left button opens) gets the
+ * `clickable` class (theming.md); `on_scroll`, a middle or right click alone doesn't. Hover says a
+ * click does something, so a widget that only scrolls (the calendar's month, the workspaces)
+ * doesn't light up as a whole.
  *
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
@@ -252,7 +254,7 @@ function connect_handlers(widget, bp, mount, anchor, guard) {
     }
     if ('on_hover' in props) widget.on('hover', handler('on_hover'));
     const primary = clicks.some(([b]) => b === 1);
-    if (primary || 'on_scroll' in props) widget.add_class('clickable');
+    if (primary) widget.add_class('clickable');
 }
 
 /**

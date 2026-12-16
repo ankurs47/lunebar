@@ -32,7 +32,9 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - **The button contract:** `w.button` and `w.icon_button` need a primary click action, `on_click`
   or a `dropdown` the left button opens, checked when the blueprint is made (so `lunebar check`
   reports it at its line). A middle or right click alone goes on `w.row`/`w.column`. `.clickable`
-  (hover and pressed looks) comes only with a primary click action or `on_scroll`. A `w.button`
+  (hover and pressed looks) comes only with a primary click action, not `on_scroll`: a hover
+  promises a click, so a widget that only scrolls (the calendar's month, the workspaces) doesn't
+  light up as a whole. A `w.button`
   without a `variant` option is ghost through its own class, `.default_variant` (toned, its text
   and hover take the tone), not `.variant-ghost`, whose surface and padding would beat a bar
   module's; `.button` pads it like a control, early in base.css so a component's padding wins.
