@@ -1,5 +1,6 @@
 // The bar windows: the active runtime hears the outputs and answers with placements; the windows
 // follow them, and each new one asks the runtime to build its content.
+use std::collections::HashSet;
 use std::rc::{Rc, Weak};
 
 use gtk::glib;
@@ -49,7 +50,9 @@ impl App {
     /// Maps the bars nothing hides and unmaps the rest: those `msg bar` hid, and those with
     /// `hide_on_fullscreen` on an output showing a fullscreen window. The runtime hears which.
     pub(super) fn show_bars(&self) {
-        let fullscreen = self.compositor.fullscreen_outputs();
+        // Every compositor snapshot comes here: no list is copied unless a bar needs it.
+        let wanted = self.windows.borrow().values().any(|w| w.options.hide_on_fullscreen);
+        let fullscreen = if wanted { self.compositor.fullscreen_outputs() } else { HashSet::new() };
         let mut hidden = Vec::new();
         for (key, window) in self.windows.borrow().iter() {
             let covered = window.options.hide_on_fullscreen && fullscreen.contains(&window.output);

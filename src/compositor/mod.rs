@@ -176,6 +176,9 @@ impl Compositor {
     /// The outputs showing a fullscreen window: one on an active workspace or, where a window's
     /// workspace isn't known, the focused one. None without `caps.fullscreen`.
     pub fn fullscreen_outputs(&self) -> HashSet<String> {
+        if !self.caps().has(Cap::Fullscreen) {
+            return HashSet::new();
+        }
         let workspaces = self.workspaces();
         let shown = |w: &Window| {
             w.workspace

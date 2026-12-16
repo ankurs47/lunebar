@@ -194,7 +194,7 @@ export class BarProvider {
             if (kind === 'outputs') host.set_bars(this.placements(payload));
             else if (kind === 'build') this.#build(payload.key, payload.bar, payload.output);
             else if (kind === 'unbuild') this.#unbuild(payload.key);
-            else dropdowns.hide_bars(payload);
+            else if (kind === 'hidden') dropdowns.hide_bars(payload);
         } catch (e) {
             report(e, `the bars (${kind})`);
         }

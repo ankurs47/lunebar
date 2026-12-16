@@ -113,10 +113,11 @@ impl App {
         let word = |i: usize| request.args.get(i).map(|w| w.as_str().ok_or("bar: not a word"));
         let action = Action::parse(word(0).transpose()?)?;
         let name = word(1).transpose()?;
-        let output = match request.options.get("output") {
-            Some(o) => Some(o.as_str().ok_or("bar: --output is a connector name")?),
-            None => None,
-        };
+        let output = request
+            .options
+            .get("output")
+            .map(|o| o.as_str().ok_or("bar: --output is a connector name"))
+            .transpose()?;
         {
             let windows = self.windows.borrow();
             let bars: Vec<Bar> = windows
