@@ -18,7 +18,7 @@ impl App {
     pub(super) fn answer(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
         match request.command.as_str() {
             "open" | "close" | "toggle" => self.dropdown(request),
-            "bar" => ready(self.bar(&request)).boxed_local(),
+            "bar" => self.after_reload(move |app| app.bar(&request)),
             "call" => self.call(&request),
             "reload" => self.reload_and_wait(),
             "quit" => {
@@ -87,6 +87,23 @@ impl App {
             let args = vec![name, options];
             runtime.bridge.ipc_call(IpcKind::Command, &request.command, args).await?;
             Ok(Json::Null)
+        }
+        .boxed_local()
+    }
+
+    // Runs `f` now or, during a reload, once the new runtime has placed its bars (or the old one
+    // stays): a bar the reload adds can be named.
+    fn after_reload(
+        self: &Rc<Self>,
+        f: impl FnOnce(&Self) -> Reply + 'static,
+    ) -> LocalBoxFuture<'static, Reply> {
+        let reloading = self.pending.borrow().is_some().then(|| self.reload_done());
+        let weak = Rc::downgrade(self);
+        async move {
+            if let Some(done) = reloading {
+                let _ = done.await;
+            }
+            f(&*weak.upgrade().ok_or("the bar is quitting")?)
         }
         .boxed_local()
     }

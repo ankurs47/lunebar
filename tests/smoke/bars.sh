@@ -230,6 +230,19 @@ expect "$third" 30 30
 "$lunebar" msg bar hide nope 2>/dev/null && fail "an unknown bar hid ($scenario)"
 ok
 
+scenario="msg bar during a reload names a bar the reload adds (#52)"
+cat >"$dir/init.js" <<'EOF'
+await new Promise((resolve) => setTimeout(resolve, 1000));
+export default { bars: { main: { height: 30 }, side: { height: 20 } } };
+EOF
+"$lunebar" msg reload &
+reloading=$!
+sleep 0.3
+"$lunebar" msg bar hide side || fail "msg bar hide side failed ($scenario)"
+wait "$reloading" || fail "msg reload failed ($scenario)"
+expect "$third" 30 30
+ok
+
 scenario="hide_on_fullscreen hides the bar while its output shows a fullscreen window (#52)"
 bars "{ main: { height: 30, hide_on_fullscreen: true } }"
 expect "$third" 30 30
