@@ -54,5 +54,24 @@ Commands, `msg` and custom handlers are the docs site's reference:
 
 - A request during a reload goes to the runtime that results; the socket, lock and Wayland
   connection survive a reload, only the JS runtime is rebuilt.
-- `msg bar show|hide|toggle` and the inspection commands (`errors`, `stats`, `log`, `heap`,
-  `persist`) are planned.
+- The inspection commands (`errors`, `stats`, `log`, `heap`, `persist`) are planned.
+
+## Visibility
+
+- **Hide unmaps the layer surface,** so the exclusive zone goes too; a window is made unmapped and
+  mapped once nothing hides it, so a hidden bar never flashes at a reload or hotplug.
+- **Manual hide and `hide_on_fullscreen` are independent;** a bar shows only when neither hides
+  it. The app holds both, not the runtime: manual hides by placement key (`main@DP-1`), kept
+  through reloads and unplugging, not across processes.
+- **`toggle` hides the chosen bars if any shows,** else shows them, so one key flips them together.
+- **Fullscreen is per output,** from the compositor's lists: a fullscreen window on an active
+  workspace, or the focused one where windows don't name their workspace (generic). Hyprland's
+  maximized flag doesn't count. The app follows the compositor service's snapshots after the
+  runtimes do.
+- **The runtime hears which bars are hidden** (a `hidden` bars event, sent when the set changes):
+  the open dropdown on one closes, and opening one there is an error; with no output given, a
+  shown bar's copy is chosen first.
+- No config-side visibility API in v1.
+- **Compositor defaults,** checked on Sway 1.12 and Niri 26.04 (nested) in headless Sway: a
+  fullscreen window covers a `top` bar, its zone still reserved; an `overlay` bar stays on top.
+  Hyprland not checked: it doesn't run nested in headless Sway.
