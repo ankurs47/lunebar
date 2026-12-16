@@ -1,10 +1,18 @@
 // The JS test modules in tests/js/, each run by the real binary's hidden `--test` entry, so they
 // exercise the embedded JS layer as shipped. Widget tests skip (exit 77) without a display; run them
 // in headless Sway: `tools/bench/run.sh cargo test --test js`.
+use std::fs::File;
+use std::io::{Read, Seek};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, ExitStatus};
+use std::time::Duration;
+
+use wait_timeout::ChildExt;
 
 const SKIPPED: i32 = 77;
+/// Far above the slowest test, so only a hang reaches it: it then fails with its log, not blocks
+/// CI (#319).
+const DEADLINE: Duration = Duration::from_secs(60);
 
 fn run(name: &str) {
     run_with(name, &[]);
@@ -12,24 +20,40 @@ fn run(name: &str) {
 
 fn run_with(name: &str, env: &[(&str, &str)]) {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js").join(format!("{name}.js"));
-    let output = Command::new(env!("CARGO_BIN_EXE_lunebar"))
-        .arg("--test")
-        .arg(&file)
-        .envs(env.iter().copied())
-        .output()
-        .expect("the binary runs");
-    let code = output.status.code().unwrap_or(-1);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lunebar"));
+    command.arg("--test").arg(&file).envs(env.iter().copied());
+    let (status, log) = run_until_deadline(command);
+    let Some(status) = status else {
+        panic!("{name} still running after {DEADLINE:?}, killed:\n{log}");
+    };
+    let code = status.code().unwrap_or(-1);
     if code == SKIPPED {
         eprintln!("{name}: skipped (no display)");
         return;
     }
-    assert_eq!(
-        code,
-        0,
-        "{name} failed:\n{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(code, 0, "{name} failed:\n{log}");
+}
+
+/// Runs `command` with its stdout and stderr in one file, killing it at the deadline: its status
+/// (`None` if killed) and what it printed. A file, not a pipe, so nothing needs reading meanwhile.
+fn run_until_deadline(mut command: Command) -> (Option<ExitStatus>, String) {
+    let mut log = tempfile::tempfile().expect("a temporary file");
+    let out = log.try_clone().expect("the file clones");
+    command.stdout(out.try_clone().expect("the file clones")).stderr(out);
+    let mut child = command.spawn().expect("the binary runs");
+    let status = child.wait_timeout(DEADLINE).expect("waiting for the test works");
+    if status.is_none() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    (status, read_all(&mut log))
+}
+
+fn read_all(file: &mut File) -> String {
+    let mut bytes = Vec::new();
+    file.rewind().expect("the file rewinds");
+    file.read_to_end(&mut bytes).expect("the log reads");
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 macro_rules! js_tests {

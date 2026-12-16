@@ -34,6 +34,7 @@ jobs:
   build:
     name: Build, clippy and tests (cargo)
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies
@@ -48,6 +49,7 @@ jobs:
   sanitizers:
     name: Unit tests with AddressSanitizer
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies
@@ -67,6 +69,7 @@ jobs:
     name: Rust, JS types, JS, shell and text (pre-commit)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -87,6 +90,7 @@ jobs:
   secrets:
     name: Secrets in the history (gitleaks)
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -96,6 +100,8 @@ jobs:
   smoke:
     name: Smoke tests (headless Sway)
     runs-on: ubuntu-26.04
+    # About 4 minutes, 6 nightly; a hang fails instead of running for GitHub's default 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies and Sway
@@ -103,7 +109,9 @@ jobs:
         with:
           lists: tools/ci/apt-build.txt tools/ci/apt-smoke.txt
       - uses: Swatinem/rust-cache@v2
+      # Everything compiles here, before Sway starts: the steps under it only run binaries.
       - run: cargo build --release
+      - run: cargo test --release --no-run --test js --test styles
       - name: Screencopy works
         run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
       - name: JS tests, widget tests included
@@ -111,7 +119,7 @@ jobs:
       - name: Bars per output, hotplug and reload
         run: tools/bench/run.sh tests/smoke/bars.sh target/release
       - name: Shipped CSS parses
-        run: tools/bench/run.sh cargo test --release --lib styles
+        run: tools/bench/run.sh cargo test --release --test styles
       - name: CSS loading and hot reload
         run: tools/bench/run.sh tests/smoke/styles.sh target/release
       - name: CSS screenshots
@@ -147,5 +155,6 @@ jobs:
     if: always()
     needs: [build, sanitizers, lint, secrets, smoke]
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     steps:
       - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" = false ]'

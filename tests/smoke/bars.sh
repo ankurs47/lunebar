@@ -113,9 +113,8 @@ ok
 
 scenario="no bar matches: one warning naming the outputs"
 bars "{ main: { height: 30, output: 'DP-*' } }"
-sleep 1
+logged "no bar matches any connected output: .*$first"
 alive
-grep -q "no bar matches any connected output: .*$first" "$log" || fail "no warning ($scenario)"
 [ "$(grep -c 'no bar matches' "$log")" -eq 1 ] || fail "warned more than once ($scenario)"
 echo "ok: $scenario"
 
@@ -165,11 +164,8 @@ XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$third" 30 30
 expect "$fourth" 30 50
 unplug "$fourth"
-for _ in $(seq 25); do
-    grep -q "cleanup $fourth" "$log" && break
-    sleep 0.2
-done
-grep -q "cleanup $fourth" "$log" || fail "the unplugged output's bar kept its owner ($scenario)"
+eventually grep -q "cleanup $fourth" "$log" ||
+    fail "the unplugged output's bar kept its owner ($scenario)"
 grep -q "cleanup $third" "$log" && fail "the other output's bar lost its owner ($scenario)"
 ok
 
@@ -183,12 +179,8 @@ ok
 
 scenario="a broken edit keeps the running config"
 echo "export default { bars: { main: { height: 'tall' } } };" >"$dir/init.js"
-for _ in $(seq 25); do
-    grep -q "bars.main.height: expected a whole number" "$log" && break
-    sleep 0.2
-done
-grep -q "bars.main.height: expected a whole number" "$log" || fail "no error for the bad edit ($scenario)"
-sleep 0.5
+# The error ends the reload: the config it kept is the one running from here on.
+logged "bars.main.height: expected a whole number"
 expect "$third" 40 40
 alive
 echo "ok: $scenario"
@@ -210,8 +202,11 @@ alive
 echo "ok: $scenario"
 
 scenario="SIGHUP reloads"
+runs() { grep -c "running $dir/init.js" "$log"; }
+before=$(runs)
+ran_again() { [ "$(runs)" -gt "$before" ]; }
 kill -HUP "$pid"
-sleep 1
+eventually ran_again || fail "no reload ($scenario)"
 expect "$third" 28 28
 alive
 echo "ok: $scenario"
@@ -223,7 +218,6 @@ expect "$third" 30 30
 expect "$third" 0 0
 "$lunebar" msg outputs | grep -q "main (hidden)" || fail "outputs doesn't say hidden ($scenario)"
 "$lunebar" msg reload || fail "msg reload failed ($scenario)"
-sleep 0.5
 expect "$third" 0 0
 "$lunebar" msg bar toggle || fail "msg bar toggle failed ($scenario)"
 expect "$third" 30 30
@@ -232,12 +226,14 @@ ok
 
 scenario="msg bar during a reload names a bar the reload adds (#52)"
 cat >"$dir/init.js" <<'EOF'
-await new Promise((resolve) => setTimeout(resolve, 1000));
+import 'lunebar';
+console.log('reload started');
+await new Promise((resolve) => setTimeout(resolve, 500));
 export default { bars: { main: { height: 30 }, side: { height: 20 } } };
 EOF
 "$lunebar" msg reload &
 reloading=$!
-sleep 0.3
+logged "reload started"
 "$lunebar" msg bar hide side || fail "msg bar hide side failed ($scenario)"
 wait "$reloading" || fail "msg reload failed ($scenario)"
 expect "$third" 30 30
@@ -247,10 +243,8 @@ scenario="hide_on_fullscreen hides the bar while its output shows a fullscreen w
 bars "{ main: { height: 30, hide_on_fullscreen: true } }"
 expect "$third" 30 30
 swaymsg -q exec "foot -a lunebar-smoke"
-for _ in $(seq 50); do
-    swaymsg -t get_tree | grep -q '"app_id": "lunebar-smoke"' && break
-    sleep 0.2
-done
+foot_open() { swaymsg -t get_tree | grep -q '"app_id": "lunebar-smoke"'; }
+eventually foot_open || fail "foot never opened ($scenario)"
 swaymsg -q '[app_id="lunebar-smoke"] fullscreen enable'
 expect "$third" 0 0
 swaymsg -q '[app_id="lunebar-smoke"] fullscreen disable'
@@ -262,11 +256,7 @@ scenario="SIGTERM quits lunebar cleanly"
 bars "{ main: { height: 30 } }"
 expect "$third" 30 30
 kill -TERM "$pid"
-for _ in $(seq 25); do
-    kill -0 "$pid" 2>/dev/null || break
-    sleep 0.2
-done
-kill -0 "$pid" 2>/dev/null && fail "still running 5 s after SIGTERM ($scenario)"
+eventually gone || fail "still running 10 s after SIGTERM ($scenario)"
 status=0
 wait "$pid" || status=$?
 pid=

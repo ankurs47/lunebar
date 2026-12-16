@@ -40,10 +40,7 @@ expect_status() {
 
 # Waits up to 10 s for the bar to answer.
 answering() {
-    for _ in $(seq 50); do
-        msg info && return 0
-        sleep 0.2
-    done
+    eventually msg info && return 0
     alive
     fail "the bar never answered: $(cat "$out") ($scenario)"
 }
@@ -82,8 +79,8 @@ service('ticker', ({ feed }) => ({ ticks: feed('tick', ({ ready }) => ready()).s
 export default { bars: { main: { height: 30 } } };
 EOF
 # The file watch reloads it; a `msg reload` on top would race that reload and the next scenario's.
-for _ in $(seq 50); do msg services && grep -Eq "^ticker +tick +stopped" "$out" && break; sleep 0.2; done
-grep -Eq "^ticker +tick +stopped" "$out" || fail "$(cat "$out") ($scenario)"
+ticker_listed() { msg services && grep -Eq "^ticker +tick +stopped" "$out"; }
+eventually ticker_listed || fail "$(cat "$out") ($scenario)"
 ok
 
 scenario="open, close and toggle a dropdown by name; it stays open without input"
@@ -95,7 +92,8 @@ export default {
 };
 EOF
 # The file watch reloads it; a `msg reload` on top would race that reload, which closes dropdowns.
-for _ in $(seq 50); do msg call current && break; sleep 0.2; done
+# Its failure is reported by the check below, with the reply.
+eventually msg call current || true
 expect_status 0 call current
 first=$(outputs | head -1)
 expect_status 0 toggle clock --output "$first"
@@ -152,8 +150,7 @@ ok
 
 scenario="quit replies, then the bar exits and its socket goes"
 expect_status 0 quit
-for _ in $(seq 25); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-kill -0 "$pid" 2>/dev/null && fail "still running ($scenario)"
+eventually gone || fail "still running ($scenario)"
 status=0
 wait "$pid" || status=$?
 pid=

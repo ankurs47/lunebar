@@ -37,12 +37,12 @@ allowed=100
 output=$(outputs | head -1)
 swaymsg -q output "$output" resolution 800x400
 
+# shellcheck disable=SC2329 # called through `eventually`
+reserves() { [ "$(area "$output" | cut -d' ' -f2)" != 0 ]; }
+
 # Waits up to 10 s for the bar to reserve its zone.
 reserved() {
-    for _ in $(seq 50); do
-        [ "$(area "$output" | cut -d' ' -f2)" != 0 ] && return 0
-        sleep 0.2
-    done
+    eventually reserves && return 0
     alive
     fail "the bar reserved no space ($scenario)"
 }
@@ -60,14 +60,13 @@ settled() {
     fail "the output never settled ($scenario)"
 }
 
+# Whether the output, captured into $2, differs from the capture in $1.
+# shellcheck disable=SC2329 # called through `eventually`
+differs() { grim -o "$output" "$2" && ! cmp -s "$1" "$2"; }
+
 # Waits up to 10 s for the output to differ from the capture in $1.
 redrawn() {
-    local now=$home/now.png
-    for _ in $(seq 50); do
-        grim -o "$output" "$now"
-        cmp -s "$1" "$now" || return 0
-        sleep 0.2
-    done
+    eventually differs "$1" "$home/now.png" && return 0
     fail "the output never changed ($scenario)"
 }
 
