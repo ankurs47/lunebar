@@ -2450,9 +2450,20 @@ declare const power_profile: DefinedWidget<[], {
 /**
  * @typedef {import('../svc.js').Services} Services
  * @typedef {import('../svc.js').NetworkService} NetworkService
+ * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ * @typedef {import('../signal.js').Signal} Signal
+ * @typedef {import('../signal.js').State<string | null>} Drawer the open drawer's name, or null
  *
  * @typedef {object} PanelOptions
  * @property {Partial<Services>} [source] services in place of `svc`'s, by name
+ *
+ * @typedef {object} TileOptions
+ * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
+ * @property {string} label
+ * @property {string | (() => string)} tooltip
+ * @property {Signal | (() => boolean)} [visible]
+ * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
+ *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
  */
 /** @param {unknown} v */
 declare const source_option: (v: unknown) => "an object of services" | null;

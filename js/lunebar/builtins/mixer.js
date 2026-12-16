@@ -43,7 +43,14 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
         (streams && audio.streams.get().length > 0);
     return w.column(
         [
-            output_row(audio, chevron(unfolded, details)),
+            output_row(
+                audio,
+                chevron(
+                    () => unfolded.get(),
+                    () => unfolded.set(!unfolded.peek()),
+                    details,
+                ),
+            ),
             w.revealer(() => unfolded.get() && details(), w.column(parts, { spacing: 8 }), {
                 transition: 'slide_down',
             }),
@@ -54,6 +61,8 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
             class: 'mixer',
             min_width: 280,
             spacing: () => (unfolded.get() ? 12 : 0),
+            // Hidden while the audio server doesn't answer, so a section around it collapses.
+            visible: audio.available,
         },
     );
 }
@@ -62,21 +71,22 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
  * The button that unfolds the details, shown while there are any: its chevron turns down while
  * they show.
  *
- * @param {import('../signal.js').State<boolean>} unfolded
+ * @param {() => boolean} unfolded whether they show
+ * @param {() => void} flip shows or hides them
  * @param {() => boolean} details
  * @param {string} [what] what it unfolds, for its tooltip
  */
-export function chevron(unfolded, details, what = 'details') {
+export function chevron(unfolded, flip, details, what = 'details') {
     return w.button(
-        w.icon(() => (unfolded.get() ? icon.chevron_down : icon.chevron_right)),
+        w.icon(() => (unfolded() ? icon.chevron_down : icon.chevron_right)),
         {
             class: { unfolded },
             valign: 'center',
             min_width: 28,
             min_height: 28,
             visible: details,
-            tooltip: () => `${unfolded.get() ? 'Hide' : 'Show'} ${what}`,
-            on_click: () => unfolded.set(!unfolded.peek()),
+            tooltip: () => `${unfolded() ? 'Hide' : 'Show'} ${what}`,
+            on_click: flip,
         },
     );
 }
