@@ -18,6 +18,7 @@ pub mod log;
 pub mod media;
 pub mod network;
 pub mod power;
+pub mod sensors;
 pub mod services;
 pub mod source;
 pub mod system;

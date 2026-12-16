@@ -145,8 +145,7 @@ The fields, items and methods of each service are the docs site's reference:
   from `rustix`'s statvfs, clocks from cpufreq's sysfs files (no maintained crate). CPU usage is
   the change between two readings, so a start takes a second reading 250 ms after the first, and
   `cpu` keeps its last value until a new one. Disks are the mounts on a `/dev` block device, loop
-  devices left out, each device once (btrfs subvolumes share one). `sysinfo` was the
-  alternative: it reads only the live machine, and has no page cache.
+  devices left out, each device once (btrfs subvolumes share one).
 - **`cpu_history` is the service's,** the last 60 readings: a JS `bar.history` would start empty
   in each dropdown built on open, and drops a reading equal to the last (#341). It keeps only
   readings the service takes anyway, never polling for itself, and is cleared when reading
@@ -159,9 +158,12 @@ The fields, items and methods of each service are the docs site's reference:
   `sensors -j` would start a process a tick and need a package; linking libsensors would make it
   a hard dependency and need `unsafe`. Lost: `sensors.conf`'s per-board scaling, which matters for
   Super I/O voltages (`nct6775`); chips that label their inputs (`k10temp`, `amdgpu`, `nvme`,
-  `asus_ec_sensors`) need none. No readings is `available: false`; `-273.15` (an unset limit) and
-  an unreadable input are no value. `/sys/class/thermal` zones stand in where hwmon has no CPU
-  chip (ARM boards). GPU load, VRAM and clocks aren't hwmon's: `svc.gpu` (#342).
+  `asus_ec_sensors`) need none. The reader is ours: a chip or input it can't read is skipped
+  alone, never failing the rest. No readings is `available: false`; an unreadable input (ENODATA)
+  is left out, and an unset limit (`-273.15`, NVMe's 65535 K, a 0 fan or power limit) is `null`.
+  Ids are `<chip>/<input>` (labels repeat across kinds), the chip with `@<device>` when two share
+  a name, or `@hwmonN` without a device. ARM boards' CPU is hwmon's `cpu_thermal`. GPU load, VRAM
+  and clocks aren't hwmon's: `svc.gpu` (#342).
 - **The CPU temperature** is `services.sensors.temperature` if set, else the first of
   `k10temp`/`Tctl`, `zenpower`/`Tdie`, `coretemp`/`Package id 0`, `cpu_thermal`, `acpitz`.
 - **Location's fallback is the system time zone** (GeoClue may be off or refused): the zone's

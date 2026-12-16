@@ -135,6 +135,26 @@ import { wrap } from './service.js';
  * @property {Signal<Battery[]>} devices laptop batteries first, then by kind; listed while
  *   UPower runs, laptop battery or not
  *
+ * @typedef {'temperature' | 'fan' | 'voltage' | 'current' | 'power'} SensorKind
+ *
+ * @typedef {object} SensorReading a live item of `svc.sensors.readings`
+ * @property {string} id `<chip>/<input>`: `k10temp/temp1`; `nvme@nvme1/temp1` when two chips share
+ *   a name
+ * @property {Signal<string>} chip the driver's name: `k10temp`, `amdgpu`, `nvme`
+ * @property {Signal<string>} label the driver's label (`Tctl`), else the input (`temp1`)
+ * @property {Signal<SensorKind>} kind
+ * @property {Signal<number>} value °C, rpm, V, A or W
+ * @property {Signal<number | null>} high the driver's maximum (a power's cap); `null` when unset
+ * @property {Signal<number | null>} critical where the hardware shuts down or throttles; `null`
+ *   when unset
+ *
+ * @typedef {object} SensorsService the hardware's own sensors, from hwmon
+ * @property {Signal<boolean>} available any reading at all
+ * @property {Signal<SensorReading[]>} readings chips by name, each chip's by kind then number
+ * @property {Signal<SensorReading | null>} cpu the CPU's temperature reading: `services.sensors
+ *   .temperature`'s, else the first known CPU driver's
+ * @property {Signal<number | null>} temperature `cpu`'s value, °C
+ *
  * @typedef {object} SystemMemory a live record: each key a signal; bytes, `null` until read
  * @property {Signal<number | null>} total
  * @property {Signal<number | null>} used what isn't available
@@ -373,7 +393,8 @@ import { wrap } from './service.js';
  *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
  *   brightness: BrightnessService, location: LocationService, media: MediaService,
- *   power: PowerService, network: NetworkService, system: SystemService, tray: TrayService,
+ *   power: PowerService, network: NetworkService, sensors: SensorsService,
+ *   system: SystemService, tray: TrayService,
  *   notifications: NotificationsService }} Services
  */
 
@@ -389,6 +410,7 @@ const NAMES = [
     'media',
     'power',
     'network',
+    'sensors',
     'system',
     'tray',
     ...Object.keys(IN_JS),

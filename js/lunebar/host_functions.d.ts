@@ -223,6 +223,8 @@ export interface Functions {
     fake_brightness_on_follow(snapshot: unknown): void;
     brightness_requests(): [string, number][];
     brightness_following(): { levels: boolean; live: boolean };
+    fake_sensors(snapshot: unknown): void;
+    sensors_following(): boolean;
     fake_system(snapshot: unknown): void;
     system_following(): { totals: boolean; details: boolean; processes: boolean };
     fake_media(snapshot: unknown): void;

@@ -27,6 +27,7 @@ use crate::location::fake::{Fake as LocationFake, snapshot_of as location_snapsh
 use crate::media::fake::{Fake as MediaFake, snapshot_of as media_snapshot};
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
+use crate::sensors::fake::{Fake as SensorsFake, snapshot_of as sensors_snapshot};
 use crate::system::fake::{Fake as SystemFake, snapshot_of as system_snapshot};
 use crate::tray::fake::Fake as TrayFake;
 
@@ -195,6 +196,16 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
     register_network_fake(host, weak);
     register_brightness_fake(host, weak);
     register_system_fake(host, weak);
+    let sensors = Rc::new(SensorsFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_sensors",
+        &sensors,
+        |f, v| f.set(sensors_snapshot(v)),
+        |b, f| b.options.services.sensors().use_backend(f),
+    );
+    host.add("sensors_following", move |_| Ok(sensors.following().into()));
     let tray = Rc::new(TrayFake::default());
     add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
     host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));

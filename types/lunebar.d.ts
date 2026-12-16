@@ -1672,6 +1672,55 @@ type BatteryService = {
      */
     devices: Signal<Battery[]>;
 };
+type SensorKind = 'temperature' | 'fan' | 'voltage' | 'current' | 'power';
+type SensorReading = {
+    /**
+     * `<chip>/<input>`: `k10temp/temp1`; `nvme@nvme1/temp1` when two chips share
+     * a name
+     */
+    id: string;
+    /**
+     * the driver's name: `k10temp`, `amdgpu`, `nvme`
+     */
+    chip: Signal<string>;
+    /**
+     * the driver's label (`Tctl`), else the input (`temp1`)
+     */
+    label: Signal<string>;
+    kind: Signal<SensorKind>;
+    /**
+     * °C, rpm, V, A or W
+     */
+    value: Signal<number>;
+    /**
+     * the driver's maximum (a power's cap); `null` when unset
+     */
+    high: Signal<number | null>;
+    /**
+     * where the hardware shuts down or throttles; `null`
+     * when unset
+     */
+    critical: Signal<number | null>;
+};
+type SensorsService = {
+    /**
+     * any reading at all
+     */
+    available: Signal<boolean>;
+    /**
+     * chips by name, each chip's by kind then number
+     */
+    readings: Signal<SensorReading[]>;
+    /**
+     * the CPU's temperature reading: `services.sensors
+     * .temperature`'s, else the first known CPU driver's
+     */
+    cpu: Signal<SensorReading | null>;
+    /**
+     * `cpu`'s value, °C
+     */
+    temperature: Signal<number | null>;
+};
 type SystemMemory = {
     total: Signal<number | null>;
     /**
@@ -2258,6 +2307,7 @@ type Services = {
     media: MediaService;
     power: PowerService;
     network: NetworkService;
+    sensors: SensorsService;
     system: SystemService;
     tray: TrayService;
     notifications: NotificationsService;
