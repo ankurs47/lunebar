@@ -54,17 +54,6 @@ pub fn load(l: &LoadAverage) -> [f64; 3] {
     [l.one, l.five, l.fifteen].map(f64::from)
 }
 
-/// The CPU's name from /proc/cpuinfo's text: x86's per-core `model name`, else an ARM board's
-/// `Model` or `Hardware`, with runs of spaces made one. Not procfs' `CpuInfo`: it drops the block
-/// after the cores, where ARM boards write theirs, and asserts on an empty file.
-pub fn cpu_model(cpuinfo: &str) -> Option<String> {
-    ["model name", "Model", "Hardware"].iter().find_map(|key| {
-        let line = cpuinfo.lines().find(|l| l.split(':').next().map(str::trim) == Some(key))?;
-        let value = line.split_once(':')?.1.split_whitespace().collect::<Vec<_>>().join(" ");
-        Some(value).filter(|v| !v.is_empty())
-    })
-}
-
 /// The online cores' numbers from /sys/devices/system/cpu/online: `0-3,6` is 0, 1, 2, 3, 6.
 pub fn online(list: &str) -> Vec<u32> {
     let range = |part: &str| -> Option<std::ops::RangeInclusive<u32>> {
@@ -142,16 +131,6 @@ mod tests {
     fn load_averages() {
         let l = LoadAverage::from_read(Cursor::new("1.5 1.25 1.0 2/1234 5678\n")).expect("parsed");
         assert_eq!(load(&l), [1.5, 1.25, 1.0]);
-    }
-
-    #[test]
-    fn the_model_is_x86s_name_or_arms() {
-        let x86 = "processor\t: 0\nmodel name\t: AMD Ryzen 7 3700X   8-Core Processor\n\n";
-        assert_eq!(cpu_model(x86).as_deref(), Some("AMD Ryzen 7 3700X 8-Core Processor"));
-        let pi = "processor\t: 0\nBogoMIPS\t: 108.00\n\nModel\t\t: Raspberry Pi 4 Model B\n";
-        assert_eq!(cpu_model(pi).as_deref(), Some("Raspberry Pi 4 Model B"));
-        assert_eq!(cpu_model("processor\t: 0\n\n"), None);
-        assert_eq!(cpu_model(""), None);
     }
 
     #[test]

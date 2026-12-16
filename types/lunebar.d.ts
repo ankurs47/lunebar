@@ -1672,6 +1672,154 @@ type BatteryService = {
      */
     devices: Signal<Battery[]>;
 };
+type SystemMemory = {
+    total: Signal<number | null>;
+    /**
+     * what isn't available
+     */
+    used: Signal<number | null>;
+    /**
+     * what programs can still have, cache included
+     */
+    available: Signal<number | null>;
+    /**
+     * the page cache and buffers
+     */
+    cached: Signal<number | null>;
+    /**
+     * `used` of `total`, 0–100
+     */
+    percent: Signal<number | null>;
+};
+type SystemSwap = {
+    /**
+     * 0 without swap
+     */
+    total: Signal<number | null>;
+    used: Signal<number | null>;
+    /**
+     * `null` without swap
+     */
+    percent: Signal<number | null>;
+};
+type SystemCore = {
+    /**
+     * `cpu0`, `cpu1`, ...: the core's number, offline ones skipped
+     */
+    id: string;
+    /**
+     * percent over the last reading
+     */
+    usage: Signal<number | null>;
+    /**
+     * Hz; `null` without cpufreq (most VMs)
+     */
+    frequency: Signal<number | null>;
+};
+type SystemDisk = {
+    /**
+     * its mount path
+     */
+    id: string;
+    mount: Signal<string>;
+    /**
+     * `/dev/nvme0n1p3`
+     */
+    device: Signal<string>;
+    /**
+     * `ext4`, `btrfs`, ...
+     */
+    fs: Signal<string>;
+    /**
+     * bytes
+     */
+    total: Signal<number>;
+    /**
+     * bytes
+     */
+    used: Signal<number>;
+    /**
+     * bytes an unprivileged program can still write
+     */
+    available: Signal<number>;
+    /**
+     * `used` of what's usable (the root reserve left out)
+     */
+    percent: Signal<number | null>;
+};
+type SystemProcess = {
+    /**
+     * its pid
+     */
+    id: number;
+    /**
+     * the kernel's name for it (15 characters at most)
+     */
+    name: Signal<string>;
+    /**
+     * percent of one core over the last reading: 200 is two cores
+     */
+    cpu: Signal<number>;
+    /**
+     * resident bytes
+     */
+    memory: Signal<number>;
+    /**
+     * of the machine's memory
+     */
+    memory_percent: Signal<number | null>;
+};
+type SystemService = {
+    /**
+     * /proc/stat could be read
+     */
+    available: Signal<boolean>;
+    /**
+     * percent of all cores; `null` until two readings
+     */
+    cpu: Signal<number | null>;
+    /**
+     * the last 60 `cpu` readings, oldest first; cleared when
+     * the `totals` feed starts
+     */
+    cpu_history: Signal<number[]>;
+    /**
+     * `AMD Ryzen 7 3700X 8-Core Processor`; `null` on ARM,
+     * whose kernels name no CPU
+     */
+    cpu_model: Signal<string | null>;
+    /**
+     * online cores
+     */
+    threads: Signal<number | null>;
+    memory: SystemMemory;
+    swap: SystemSwap;
+    /**
+     * the 1, 5 and 15 minute load averages
+     */
+    load: Signal<number[] | null>;
+    /**
+     * seconds since boot
+     */
+    uptime: Signal<number | null>;
+    /**
+     * by number
+     */
+    cores: Signal<SystemCore[]>;
+    /**
+     * the cores' average clock, Hz
+     */
+    cpu_frequency: Signal<number | null>;
+    /**
+     * by mount path; read every 30 s
+     */
+    disks: Signal<SystemDisk[]>;
+    /**
+     * the five busiest on the CPU, most first; scanned
+     * only while read
+     */
+    processes: Signal<SystemProcess[]>;
+};
 type LocationService = {
     /**
      * `false`: no source knows where the machine is
@@ -2110,6 +2258,7 @@ type Services = {
     media: MediaService;
     power: PowerService;
     network: NetworkService;
+    system: SystemService;
     tray: TrayService;
     notifications: NotificationsService;
 };

@@ -135,6 +135,58 @@ import { wrap } from './service.js';
  * @property {Signal<Battery[]>} devices laptop batteries first, then by kind; listed while
  *   UPower runs, laptop battery or not
  *
+ * @typedef {object} SystemMemory a live record: each key a signal; bytes, `null` until read
+ * @property {Signal<number | null>} total
+ * @property {Signal<number | null>} used what isn't available
+ * @property {Signal<number | null>} available what programs can still have, cache included
+ * @property {Signal<number | null>} cached the page cache and buffers
+ * @property {Signal<number | null>} percent `used` of `total`, 0–100
+ *
+ * @typedef {object} SystemSwap a live record: each key a signal; bytes, `null` until read
+ * @property {Signal<number | null>} total 0 without swap
+ * @property {Signal<number | null>} used
+ * @property {Signal<number | null>} percent `null` without swap
+ *
+ * @typedef {object} SystemCore a live item of `svc.system.cores`
+ * @property {string} id `cpu0`, `cpu1`, ...: the core's number, offline ones skipped
+ * @property {Signal<number | null>} usage percent over the last reading
+ * @property {Signal<number | null>} frequency Hz; `null` without cpufreq (most VMs)
+ *
+ * @typedef {object} SystemDisk a live item of `svc.system.disks`: a mounted block device
+ * @property {string} id its mount path
+ * @property {Signal<string>} mount
+ * @property {Signal<string>} device `/dev/nvme0n1p3`
+ * @property {Signal<string>} fs `ext4`, `btrfs`, ...
+ * @property {Signal<number>} total bytes
+ * @property {Signal<number>} used bytes
+ * @property {Signal<number>} available bytes an unprivileged program can still write
+ * @property {Signal<number | null>} percent `used` of what's usable (the root reserve left out)
+ *
+ * @typedef {object} SystemProcess a live item of `svc.system.processes`
+ * @property {number} id its pid
+ * @property {Signal<string>} name the kernel's name for it (15 characters at most)
+ * @property {Signal<number>} cpu percent of one core over the last reading: 200 is two cores
+ * @property {Signal<number>} memory resident bytes
+ * @property {Signal<number | null>} memory_percent of the machine's memory
+ *
+ * @typedef {object} SystemService the machine's load, from /proc
+ * @property {Signal<boolean>} available /proc/stat could be read
+ * @property {Signal<number | null>} cpu percent of all cores; `null` until two readings
+ * @property {Signal<number[]>} cpu_history the last 60 `cpu` readings, oldest first; cleared when
+ *   the `totals` feed starts
+ * @property {Signal<string | null>} cpu_model `AMD Ryzen 7 3700X 8-Core Processor`; `null` on ARM,
+ *   whose kernels name no CPU
+ * @property {Signal<number | null>} threads online cores
+ * @property {SystemMemory} memory
+ * @property {SystemSwap} swap
+ * @property {Signal<number[] | null>} load the 1, 5 and 15 minute load averages
+ * @property {Signal<number | null>} uptime seconds since boot
+ * @property {Signal<SystemCore[]>} cores by number
+ * @property {Signal<number | null>} cpu_frequency the cores' average clock, Hz
+ * @property {Signal<SystemDisk[]>} disks by mount path; read every 30 s
+ * @property {Signal<SystemProcess[]>} processes the five busiest on the CPU, most first; scanned
+ *   only while read
+ *
  * @typedef {object} LocationService pending until the first answer
  * @property {Signal<boolean>} available `false`: no source knows where the machine is
  * @property {Signal<number | null>} latitude degrees; `null` without a location
@@ -321,7 +373,7 @@ import { wrap } from './service.js';
  *
  * @typedef {{ compositor: CompositorService, audio: AudioService, battery: BatteryService,
  *   brightness: BrightnessService, location: LocationService, media: MediaService,
- *   power: PowerService, network: NetworkService, tray: TrayService,
+ *   power: PowerService, network: NetworkService, system: SystemService, tray: TrayService,
  *   notifications: NotificationsService }} Services
  */
 
@@ -337,6 +389,7 @@ const NAMES = [
     'media',
     'power',
     'network',
+    'system',
     'tray',
     ...Object.keys(IN_JS),
 ];

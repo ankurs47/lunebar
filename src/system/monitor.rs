@@ -88,11 +88,23 @@ impl Monitor {
         }
         let (weak, generation, wanted) = (self.weak.clone(), self.generation.get(), self.wanted());
         glib::spawn_future_local(async move {
-            let Ok(now) = pool::run(move || reading::read(wanted)).await else { return };
-            if let Some(m) = weak.upgrade() {
-                m.read(generation, now);
+            let result = pool::run(move || reading::read(wanted)).await;
+            let Some(m) = weak.upgrade() else { return };
+            match result {
+                Ok(now) => m.read(generation, now),
+                // A read that panicked (a parser on odd input) frees the next tick.
+                Err(e) => {
+                    log::warn!(target: "system", "a reading failed: {e}");
+                    m.failed(generation);
+                }
             }
         });
+    }
+
+    fn failed(&self, generation: u64) {
+        if generation == self.generation.get() {
+            self.reading.set(false);
+        }
     }
 
     fn wanted(&self) -> Wanted {

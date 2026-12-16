@@ -16,6 +16,7 @@ mod network;
 mod power;
 mod published;
 mod setter;
+mod system;
 pub(crate) mod table;
 mod tray;
 
@@ -32,6 +33,7 @@ pub use media::MediaService;
 pub use network::NetworkService;
 pub use power::PowerService;
 pub use published::{Published, Subscription};
+pub use system::SystemService;
 pub use tray::TrayService;
 
 use crate::audio::Pulse;
@@ -44,6 +46,7 @@ use crate::location::{Locator, Settings as LocationSettings};
 use crate::media::Mpris;
 use crate::network::NetworkManager;
 use crate::power::Daemons;
+use crate::system::Monitor;
 use crate::tray::Sni;
 use feeds::Feeds;
 
@@ -114,6 +117,7 @@ pub struct Services {
     location: OnceCell<Rc<LocationService>>,
     media: OnceCell<Rc<MediaService>>,
     power: OnceCell<Rc<PowerService>>,
+    system: OnceCell<Rc<SystemService>>,
     network: OnceCell<Rc<NetworkService>>,
     tray: OnceCell<Rc<TrayService>>,
     apps: Rc<Apps>,
@@ -129,6 +133,7 @@ impl Services {
             location: OnceCell::new(),
             media: OnceCell::new(),
             power: OnceCell::new(),
+            system: OnceCell::new(),
             network: OnceCell::new(),
             tray: OnceCell::new(),
             apps: Apps::new(),
@@ -148,6 +153,7 @@ impl Services {
             "location" => Some(self.location().clone()),
             "media" => Some(self.media().clone()),
             "power" => Some(self.power().clone()),
+            "system" => Some(self.system().clone()),
             "network" => Some(self.network().clone()),
             "tray" => Some(self.tray().clone()),
             _ => None,
@@ -193,6 +199,11 @@ impl Services {
         self.power.get_or_init(|| PowerService::new(Daemons::new()))
     }
 
+    /// `svc.system`: /proc read while its feeds run.
+    pub fn system(&self) -> &Rc<SystemService> {
+        self.system.get_or_init(|| SystemService::new(Monitor::new()))
+    }
+
     /// `svc.network`: NetworkManager's name watched from the first access, the rest while its
     /// feeds run.
     pub fn network(&self) -> &Rc<NetworkService> {
@@ -220,13 +231,14 @@ impl Services {
     /// The services made so far; the compositor always.
     fn started(&self) -> Vec<Rc<dyn Service>> {
         let compositor: Rc<dyn Service> = self.compositor.clone();
-        let others: [Option<Rc<dyn Service>>; 8] = [
+        let others: [Option<Rc<dyn Service>>; 9] = [
             self.audio.get().map(|s| s.clone() as Rc<dyn Service>),
             self.battery.get().map(|s| s.clone() as Rc<dyn Service>),
             self.brightness.get().map(|s| s.clone() as Rc<dyn Service>),
             self.location.get().map(|s| s.clone() as Rc<dyn Service>),
             self.media.get().map(|s| s.clone() as Rc<dyn Service>),
             self.power.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.system.get().map(|s| s.clone() as Rc<dyn Service>),
             self.network.get().map(|s| s.clone() as Rc<dyn Service>),
             self.tray.get().map(|s| s.clone() as Rc<dyn Service>),
         ];

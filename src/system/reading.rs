@@ -100,8 +100,9 @@ fn frequency(core: u32) -> Option<f64> {
     text.trim().parse::<f64>().ok().map(|khz| khz * 1000.0)
 }
 
+// x86's `model name`; ARM kernels name no CPU, so `None` there.
 fn read_model() -> Option<String> {
-    proc::cpu_model(&std::fs::read_to_string("/proc/cpuinfo").ok()?)
+    procfs::CpuInfo::current().ok()?.model_name(0).map(String::from)
 }
 
 fn read_disks() -> Vec<Disk> {

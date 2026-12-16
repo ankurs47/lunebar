@@ -1,6 +1,7 @@
 // The service typedefs of js/lunebar/svc.js, held to what each service publishes (#95): a
-// service's properties are its table's fields and methods, and an item's are the fields its list
-// publishes and its item methods. The names can't drift; the value types are kept by hand.
+// service's properties are its table's fields and methods, an item's are the fields its list
+// publishes and its item methods, and a record's its keys. The names can't drift; the value types
+// are kept by hand.
 use std::collections::{BTreeSet, HashMap};
 
 use crate::engine::Value;
@@ -24,6 +25,12 @@ pub fn assert_typedefs_match(published: &Published) {
         let item = item_typedef(&service[field.name]);
         let published = item_names(table, field.name, first_item(&values, field.name));
         assert_eq!(names(typedef(&typedefs, &item)), published, "{item}'s typedef");
+    }
+    for field in table.fields.iter().filter(|f| f.kind == Kind::Record) {
+        let record = &service[field.name];
+        let Value::Object(keys) = values.get(field.name) else { panic!("a record is an object") };
+        let published = keys.iter().map(|(k, _)| k.clone()).collect();
+        assert_eq!(names(typedef(&typedefs, record)), published, "{record}'s typedef");
     }
 }
 
