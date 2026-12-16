@@ -286,6 +286,15 @@ button {
   padding: var(--_pad-y, var(--_space-1)) var(--_pad-x, var(--_space-2));
 }
 
+/* Several children side by side (`w.button([w.icon(name), 'Go'])`) sit in a plain box: spaced
+   here, so an icon doesn't touch its label. A `confirm` button's content is under an overlay.
+   Horizontal only: a column (a module's) would space its rows too. A component's own gap and a
+   `gap` step are more specific, so they win. */
+.button > box.horizontal,
+.button > overlay > box.horizontal {
+  border-spacing: var(--button-gap, var(--_space-2));
+}
+
 .toned.default_variant {
   --_bg-hover: alpha(var(--tone), 0.1);
   --_bg-active: alpha(var(--tone), 0.18);
