@@ -33,7 +33,8 @@ export const notifications = w.define('notifications', {
                     w.label(() => badge_text(n.count.get()), {
                         class: 'count',
                         size: 'sm',
-                        emphasis: 'strong',
+                        // The badge dims in do-not-disturb, as the bell does.
+                        emphasis: () => (n.dnd.get() ? 'muted' : 'strong'),
                     }),
                 ),
             ],
@@ -42,7 +43,7 @@ export const notifications = w.define('notifications', {
                 // a CSS bounce in a user's own stylesheet.
                 class: [{ unread, dnd: n.dnd, new: rising(n) }, ...(n.daemon ? [n.daemon] : [])],
                 visible: n.available,
-                tooltip: () => tooltip(n),
+                tooltip: tooltip(n),
                 on_click: (/** @type {Self} */ self) => open_panel(n, self),
                 on_right_click: () => toggle_dnd(n),
                 // Opened by the click, for a daemon without a panel of its own.
@@ -103,24 +104,25 @@ function rising(n) {
 }
 
 /**
- * "3 notifications · click to open the panel · right click for do not disturb".
+ * The structured tooltip: the count, or do not disturb with the unread count; what a click and a
+ * right click do, where the daemon lets Lunebar. A history-only daemon (mako, dunst) opens
+ * Lunebar's centre, so a click does something there too.
  *
  * @param {NotificationsService} n
  */
 export function tooltip(n) {
-    const count = n.count.get();
-    const dnd = n.dnd.get();
-    const { panel, dnd: can_dnd } = n.can.get();
-    const shown = dnd
-        ? 'Do not disturb'
-        : count === 1
-          ? '1 notification'
-          : `${count} notifications`;
-    return [
-        shown,
-        panel && 'click to open the notifications',
-        can_dnd && `right click to turn do not disturb ${dnd ? 'off' : 'on'}`,
-    ]
-        .filter(Boolean)
-        .join(' · ');
+    const count = () => n.count.get();
+    return {
+        title: () => (n.dnd.get() ? 'Do not disturb' : plural(count())),
+        detail: () => (n.dnd.get() && count() > 0 ? `${count()} unread` : null),
+        hints: {
+            click: () =>
+                n.can.get().panel || n.can.get().history ? 'open the notifications' : null,
+            right_click: () =>
+                n.can.get().dnd ? `turn do not disturb ${n.dnd.get() ? 'off' : 'on'}` : null,
+        },
+    };
 }
+
+/** @param {number} count */
+const plural = (count) => (count === 1 ? '1 notification' : `${count} notifications`);

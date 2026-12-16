@@ -34,7 +34,11 @@ export const media = w.define('media', {
             {
                 class: { playing: () => p.status.get() === 'playing' },
                 visible: () => m.player.get() !== null,
-                tooltip: () => tooltip(m.player.get()),
+                tooltip: {
+                    title: () => title_of(m.player.get()),
+                    detail: () => m.player.get()?.name.get(),
+                    hints: { click: 'see the player', middle_click: 'play or pause' },
+                },
                 on_middle_click: () => toggle(m),
                 dropdown: w.dropdown(() => media_card({ source }), { class: 'media' }),
             },
@@ -54,15 +58,15 @@ export function summary(title, artist, name) {
     return artist ? `${artist} - ${title}` : title;
 }
 
-/** @param {MediaPlayer | null} player */
-function tooltip(player) {
-    if (!player) return '';
-    const lines = [
-        player.title.get() ?? player.name.get(),
-        player.artist.get(),
-        player.album.get(),
-    ];
-    return `${lines.filter(Boolean).join('\n')}\n${player.name.get()} · middle click to play or pause`;
+/**
+ * The tooltip's title: the track, its artist and album, one to a line.
+ *
+ * @param {MediaPlayer | null} player
+ */
+function title_of(player) {
+    if (!player) return null;
+    const lines = [player.title.get(), player.artist.get(), player.album.get()];
+    return lines.filter(Boolean).join('\n') || null;
 }
 
 /**
@@ -192,7 +196,7 @@ function controls(m, p) {
     return w.row(
         [
             w.button(w.icon(icon.shuffle), {
-                class: { on: () => p.shuffle.get() === true },
+                class: { selected: () => p.shuffle.get() === true },
                 visible: () => p.shuffle.get() != null,
                 tooltip: 'Shuffle',
                 on_click: () => p.shuffle.set(p.shuffle.get() !== true),
@@ -220,7 +224,7 @@ function controls(m, p) {
             w.button(
                 w.icon(() => (p.repeat.get() === 'track' ? icon.repeat_once : icon.repeat)),
                 {
-                    class: { on: () => (p.repeat.get() ?? 'none') !== 'none' },
+                    class: { selected: () => (p.repeat.get() ?? 'none') !== 'none' },
                     visible: () => p.repeat.get() != null,
                     tooltip: () => `Repeat: ${p.repeat.get() ?? 'none'}`,
                     on_click: () => p.repeat.set(next_repeat(p.repeat.get())),

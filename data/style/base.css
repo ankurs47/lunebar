@@ -1470,13 +1470,6 @@ switch:disabled {
   padding: var(--_space-2);
 }
 
-.media .controls button.on {
-  --_bg: var(--_selected-bg);
-  --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
-  --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
-  color: var(--_selected-fg);
-}
-
 .media scale {
   min-width: 140px;
 }
@@ -1494,4 +1487,13 @@ button:active,
 button:hover:active,
 .clickable:hover:active {
   background: var(--_bg-active);
+}
+
+/* A meter inside a module (w.volume's parts): the module owns hover, so the part paints no box of
+   its own inside the module's pill. */
+.module .meter.clickable:hover,
+.module .meter.clickable:active,
+.module .meter.clickable:hover:active {
+  background: none;
+  box-shadow: none;
 }

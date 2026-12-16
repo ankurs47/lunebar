@@ -9,6 +9,7 @@ needs_display();
 
 const { dropdowns, icon, state, w } = await import('lunebar');
 const bell = await import('lunebar:/lunebar/builtins/notifications.js');
+const { format_tooltip } = await import('lunebar:/lunebar/widgets/tooltip.js');
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 const SWAYNC = { panel: true, dnd: true, history: false, dismiss: false, actions: false };
@@ -105,8 +106,20 @@ test("clicks act only where the daemon can; tooltips say what's there", () => {
     assert_eq([source.asked, source.dnd.peek()], [['panel'], true]);
     source.dnd.set(false);
     assert_eq(
-        bell.tooltip(source),
-        '3 notifications · click to open the notifications · right click to turn do not disturb on',
+        format_tooltip(bell.tooltip(source)),
+        '3 notifications\nClick to open the notifications · right-click to turn do not disturb on',
+    );
+    source.dnd.set(true);
+    assert_eq(
+        format_tooltip(bell.tooltip(source)),
+        'Do not disturb · 3 unread\nClick to open the notifications · right-click to turn do not disturb off',
+    );
+    source.dnd.set(false);
+    const history_only = fake({ ...MAKO, panel: false, dnd: false });
+    assert_eq(
+        format_tooltip(bell.tooltip(history_only)),
+        '0 notifications\nClick to open the notifications',
+        'mako without a panel opens the centre',
     );
     const own = fake(MAKO);
     const opens = /** @type {string[]} */ ([]);
@@ -117,7 +130,7 @@ test("clicks act only where the daemon can; tooltips say what's there", () => {
     bell.toggle_dnd(limited);
     assert_eq([limited.asked, limited.dnd.peek()], [[], false], 'no abilities, no actions');
     limited.dnd.set(true);
-    assert_eq(bell.tooltip(limited), 'Do not disturb');
+    assert_eq(format_tooltip(bell.tooltip(limited)), 'Do not disturb');
 });
 
 test('the centre: grouped by app, newest first; empty state', async () => {

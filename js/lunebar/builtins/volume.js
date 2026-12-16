@@ -85,7 +85,8 @@ function microphone(audio, when) {
 
 /**
  * One part: its icon and percent, a tooltip saying what it does, middle click to mute, scrolling
- * to change the level. Muted, the part dims; the mic reads danger while an app records.
+ * to change the level. Muted, the part dims; the mic reads danger while an app records, unless
+ * muted: muted wins.
  *
  * @param {Part} part
  * @param {import('../signal.js').Signal | number} max the highest level a scroll reaches
@@ -94,11 +95,17 @@ function microphone(audio, when) {
  * @param {() => boolean} recording whether an app is recording
  */
 function level_part({ kind, shown, level, muted, visible }, max, step, percent, recording) {
-    const what = kind === 'output' ? 'Volume' : 'Microphone';
-    const tooltip = () =>
-        `${what} ${muted.get() ? 'muted' : format.percent(level.get())} · scroll to change · ` +
-        `middle-click to ${muted.get() ? 'unmute' : 'mute'}`;
     const mic = kind === 'mic';
+    const tooltip = {
+        title: mic ? 'Microphone' : 'Volume',
+        detail: () => (muted.get() ? 'muted' : format.percent(level.get())),
+        hints: {
+            click: 'open the mixer',
+            middle_click: () => (muted.get() ? 'unmute' : 'mute'),
+            scroll: 'change it',
+        },
+    };
+    const alert = () => mic && recording() && !muted.get();
     // The level is a percent of 100 even where scrolling goes past it, so not the meter's
     // `'percent'`, which is of `max`. `value_chars` keeps room for "100%", so the part holds
     // its width as the level changes.
@@ -109,8 +116,8 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent, 
         step,
         class: kind,
         emphasis: () => (muted.get() ? 'muted' : null),
-        tone: () => (mic && recording() ? 'danger' : null),
-        variant: () => (mic && recording() ? 'plain' : null),
+        tone: () => (alert() ? 'danger' : null),
+        variant: () => (alert() ? 'plain' : null),
         tooltip,
         ...(visible ? { visible } : {}),
         on_middle_click: () => muted.set(!muted.peek()),
