@@ -73,6 +73,8 @@ function bind_orientation(widget, bp, mount) {
     /** @param {string} o */
     const apply = (o) => {
         widget.set('orientation', o);
+        // A level rises: GTK fills a vertical bar from the top unless inverted.
+        widget.set('inverted', o === 'vertical');
         if (!own_valign) widget.set('valign', o === 'horizontal' ? 'center' : 'fill');
     };
     if ('orientation' in bp.props) bind_prop(bp, 'orientation', mount, apply);

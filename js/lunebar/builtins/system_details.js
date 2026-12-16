@@ -89,12 +89,19 @@ function cpu_section(s, t, history) {
             ],
             { gap: 'lg' },
         ),
-        w.graph(() => s.cores.get().map((c) => c.usage.get() ?? 0), {
-            kind: 'bars',
-            min: 0,
-            max: 100,
-            class: 'cores',
-        }),
+        // A level bar per thread, its track drawn: an idle thread still shows its column.
+        w.row(
+            [
+                w.each(s.cores, (/** @type {import('../svc.js').SystemCore} */ c) =>
+                    w.progress(() => c.usage.get() ?? 0, {
+                        orientation: 'vertical',
+                        hexpand: true,
+                        tooltip: () => `${c.id}: ${format.percent(c.usage.get())}`,
+                    }),
+                ),
+            ],
+            { class: 'cores', gap: 'xs', homogeneous: true },
+        ),
         w.graph(values, { kind: 'area', min: 0, max: 100, class: 'history' }),
         w.label(() => `Last ${format.duration(span())}`, {
             class: 'span',
