@@ -12,10 +12,12 @@ trap 'stop; rm -rf "$log" "$config"' EXIT
 dir=$config/lunebar
 mkdir -p "$dir/themes/tall"
 
-height_css() { echo "window.bar > box { min-height: $1px; }"; }
+# The default theme pads the bar and draws its edge, so each sizing rule clears both and the bar's
+# height is the min-height alone.
+height_css() { echo "window.bar > box { min-height: $1px; padding: 0; border: none; }"; }
 
 # Sizes the bar from the base's --radius-lg (12px): 60 with the base, 20 without it.
-radius_css='window.bar > box { min-height: calc(var(--radius-lg, 4px) * 5); }'
+radius_css='window.bar > box { min-height: calc(var(--radius-lg, 4px) * 5); padding: 0; border: none; }'
 
 scenario="style.css loads without being named, and sees the base's custom properties"
 echo "export default { bars: { main: {} } };" >"$dir/init.js"
@@ -111,6 +113,7 @@ ok
 # border: none`) would otherwise beat. A 40px label (past its line height): 60 with the size's
 # padding, 50 with the outline's border, 40 if the reset wins or the variant reads an unset --tone.
 cat >"$dir/style.css" <<'CSS'
+window.bar > box { padding: 0; border: none; }
 window.bar label { min-height: 40px; }
 :root { --space-3: 10px; --outline-border: 5px solid red; }
 CSS
@@ -143,6 +146,7 @@ const on_click = () => {};
 export default { bars: { main: { left: [w.button(w.label(''), { size: 'lg', on_click })] } } };
 EOF2
 cat >"$dir/style.css" <<'CSS'
+window.bar > box { padding: 0; border: none; }
 window.bar label { min-height: 40px; }
 :root { --space: 8px; --bar-density: 0.5; }
 CSS
@@ -171,7 +175,7 @@ ok
 scenario="--bar-height and --shadow-room size the bar"
 echo "export default { bars: { main: {} } };" >"$dir/init.js"
 cat >"$dir/style.css" <<'CSS'
-:root { --bar-height: 30px; --shadow-room: 5px; }
+:root { --bar-height: 30px; --shadow-room: 5px; --bar-padding-y: 0; --bar-edge-border: none; }
 CSS
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 40 40
@@ -181,7 +185,7 @@ ok
 # a bottom bar takes --shape-radius-bottom-bar, a top bar --shape-radius.
 cat >"$dir/style.css" <<'CSS'
 :root { --shape-radius: 30px; --shape-radius-bottom-bar: 50px; }
-window.bar > box { min-height: var(--_shape-radius, 20px); }
+window.bar > box { min-height: var(--_shape-radius, 20px); padding: 0; border: none; }
 CSS
 
 scenario="a top bar reads --shape-radius"
@@ -198,7 +202,7 @@ expect "$out" 0 50
 ok
 
 scenario="with no shape set, a surface falls back to its own radius"
-echo 'window.bar > box { min-height: var(--_shape-radius, 20px); }' >"$dir/style.css"
+echo 'window.bar > box { min-height: var(--_shape-radius, 20px); padding: 0; border: none; }' >"$dir/style.css"
 XDG_CONFIG_HOME=$config start "$lunebar"
 expect "$out" 0 20
 ok
