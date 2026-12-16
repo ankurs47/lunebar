@@ -78,6 +78,19 @@ test('dynamic children become modules when they appear', async () => {
     assert_eq(has(late, 'module'), true);
 });
 
+test('a selected module is .module.selected, a clickable one .module.clickable', async () => {
+    const on = state(true);
+    const content = build({ left: [w.toggle(on, { label: 'x' })] });
+    const toggle = () => content().children[0].children[0];
+    assert_eq(
+        ['module', 'selected', 'clickable'].map((c) => has(toggle(), c)),
+        [true, true, true],
+    );
+    on.set(false);
+    await settle();
+    assert_eq(has(toggle(), 'selected'), false);
+});
+
 test('a group’s children are modules, and the group isn’t', () => {
     const content = build({
         left: [w.group(['a', w.label('b')], { spacing: 6, class: 'pill' }), 'c'],

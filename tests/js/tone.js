@@ -51,6 +51,18 @@ test('the closed-set props throw at the call for an unknown name', () => {
         true,
     );
     assert_eq(thrown(() => w.text('x', { size: 'xl' })).message.startsWith("w.text: 'size'"), true);
+    assert_eq(
+        thrown(() => w.button('x', { variant: 'ghosted', on_click: () => {} })).message.startsWith(
+            "w.button: 'variant'",
+        ),
+        true,
+    );
+});
+
+test('every variant is accepted, ghost included', () => {
+    for (const variant of ['plain', 'ghost', 'tinted', 'filled', 'outline']) {
+        assert_eq(w.button('x', { variant, on_click: () => {} }).props.variant, variant);
+    }
 });
 
 test('a null closed-set value is allowed: bar.tone is null between levels', () => {

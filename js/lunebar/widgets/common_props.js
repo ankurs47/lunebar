@@ -46,7 +46,7 @@ export const COMMON_PROPS = {
     // (`.tone-danger`), so `tone` sets `--tone` through base.css, not through JS.
     tone: value(tone_check),
     emphasis: value(closed_set(['strong', 'normal', 'dim', 'muted', 'faint'])),
-    variant: value(closed_set(['plain', 'tinted', 'filled', 'outline'])),
+    variant: value(closed_set(['plain', 'ghost', 'tinted', 'filled', 'outline'])),
     size: value(closed_set(['sm', 'md', 'lg'])),
     surface: value(closed_set(['none', 'panel', 'raised', 'sunken', 'overlay'])),
     visible: value(boolean),

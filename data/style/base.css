@@ -82,7 +82,9 @@ window.bar.position-bottom {
   --_shape-radius: var(--shape-radius-bottom-bar, var(--shape-radius));
 }
 
-/* A light scheme raises and sinks the other way, and the greys move toward the light surface. */
+/* A light scheme: the greys move toward the light surface, and both levels darken, sunken the
+   deeper, so a track shows and a pressed control (sunken) reads deeper than a hovered one
+   (raised), as in the dark scheme. */
 @media (prefers-color-scheme: light) {
   :root,
   window.bar,
@@ -95,8 +97,8 @@ window.bar.position-bottom {
     --_text-dim: var(--text-dim, mix(var(--text), var(--surface), 0.2));
     --_text-muted: var(--text-muted, mix(var(--text), var(--surface), 0.5));
     --_text-faint: var(--text-faint, mix(var(--text), var(--surface), 0.72));
-    --_surface-sunken: var(--surface-sunken, mix(var(--surface), black, 0.03));
-    --_surface-raised: var(--surface-raised, mix(var(--surface), black, 0.13));
+    --_surface-sunken: var(--surface-sunken, mix(var(--surface), black, 0.13));
+    --_surface-raised: var(--surface-raised, mix(var(--surface), black, 0.055));
   }
 }
 
@@ -226,15 +228,57 @@ grid.own_spacing {
   border-spacing: 0;
 }
 
+/* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
+   GTK's button chrome is reset here, plainly: base.css is above GTK's theme, so priority wins it,
+   and a plain reset loses to every class below by specificity.
+
+   A control's background is three private variables: --_bg at rest, --_bg-hover and --_bg-active.
+   A variant, a state or a component sets them (and its rest background); one pair of rules at the
+   end of the file paints hover and pressed from them, so a filled, tinted or selected control
+   keeps its look under the pointer and pressed always wins over hovered. Every control resets
+   them, so an ancestor's variant doesn't reach it. */
+button,
+.clickable {
+  --_bg: transparent;
+  --_bg-hover: var(--_hover-bg);
+  --_bg-active: var(--_pressed-bg);
+  background: var(--_bg);
+}
+
+/* --_pad-x and --_pad-y come from `size`; a control without one has none. */
+button {
+  border: none;
+  box-shadow: none;
+  color: inherit;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--_pad-y, 0) var(--_pad-x, 0);
+  border-radius: var(--control-radius, var(--radius-sm, 4px));
+  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
+}
+
+/* A sized surface is a card: its size pads it. Early, so a component's own padding (a module's,
+   a section's, a chip's) still wins when it has no size. */
+.surface-panel,
+.surface-raised,
+.surface-sunken,
+.surface-overlay {
+  padding: var(--_pad-y, 0) var(--_pad-x, 0);
+}
+
+/* A module's background is its own, or its open state's; `selected` (below) reads the module's
+   selected background. All before the variants, so a variant on a module wins over them. */
 .module {
   --_module-bg: var(--module-bg, transparent);
   --_module-border: var(--module-border, none);
   --_module-shadow: var(--module-shadow, none);
-  background: var(--_module-bg);
+  --_bg: var(--_module-open-bg, var(--_module-bg));
+  --_bg-hover: var(--module-hover-bg, var(--_hover-bg));
+  background: var(--_bg);
   color: var(--module-fg, var(--text));
   border: var(--_module-border);
   box-shadow: var(--_module-shadow);
-  padding: 0 var(--module-padding-x, 8px);
+  padding: var(--_pad-y, 0) var(--_pad-x, var(--module-padding-x, 8px));
   border-radius: var(--module-radius, var(--_shape-radius, var(--radius)));
   border-spacing: var(--module-gap, var(--_space-3));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
@@ -250,46 +294,20 @@ grid.own_spacing {
   --_module-shadow: var(--group-module-shadow, var(--module-shadow, none));
 }
 
-/* Hover and selected keep the module's own shadow (a leaf's) unless a theme sets theirs. */
+/* Hover and selected keep the module's own shadow (a leaf's) unless a theme sets theirs. The
+   states' backgrounds are private variables the control variables read, never --_bg at this
+   specificity, so a variant that paints a background still wins over them. */
 .module.clickable:hover {
-  background: var(--module-hover-bg, var(--_hover-bg));
   box-shadow: var(--hover-shadow, var(--_module-shadow));
 }
 
 .module.open {
-  background: var(--module-open-bg, var(--_surface-raised));
+  --_module-open-bg: var(--module-open-bg, var(--_surface-raised));
 }
 
 .module.selected {
-  background: var(--module-selected-bg, var(--_selected-bg));
+  --_module-selected-bg: var(--module-selected-bg);
   box-shadow: var(--selected-shadow, var(--_module-shadow));
-}
-
-/* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
-   GTK's button chrome is reset here, plainly: base.css is above GTK's theme, so priority wins it,
-   and a plain reset loses to every class below by specificity. One set of hover and pressed rules
-   reads the control variables. */
-button {
-  background: none;
-  border: none;
-  box-shadow: none;
-  color: inherit;
-  min-height: 0;
-  min-width: 0;
-  padding: 0;
-  border-radius: var(--control-radius, var(--radius-sm, 4px));
-  transition: background-color var(--duration, 150ms) var(--easing, ease-out);
-}
-
-button:hover,
-.clickable:hover {
-  background: var(--_hover-bg);
-  box-shadow: var(--hover-shadow, none);
-}
-
-button:active,
-.clickable:active {
-  background: var(--_pressed-bg);
 }
 
 /* The state vocabulary. */
@@ -345,7 +363,10 @@ button:active,
 
 /* `w.strip`: the bar's row of selectable buttons (workspaces, the taskbar, the tray): the one
    `selected` state filled, `urgent` from the state vocabulary, a non-active focused one tinted. */
+/* Its hover is the control default its buttons read (`button`, above), so a variant on one, like
+   the tray's tinted attention items, still wins. */
 .strip {
+  --_hover-bg: var(--strip-hover-bg, var(--_surface-raised));
   border-spacing: var(--strip-gap, var(--_space-1));
 }
 
@@ -359,17 +380,20 @@ button:active,
   min-width: var(--workspace-width, 24px);
 }
 
-.strip button:hover,
 .strip button.open {
-  background: var(--strip-hover-bg, var(--_surface-raised));
+  --_bg: var(--_hover-bg);
 }
 
 .strip button.focused {
-  background: var(--strip-focused-bg, alpha(var(--accent), 0.2));
+  --_bg: var(--strip-focused-bg, alpha(var(--accent), 0.2));
+  --_bg-hover: alpha(var(--accent), 0.28);
+  --_bg-active: alpha(var(--accent), 0.36);
 }
 
 .strip button.selected {
-  background: var(--strip-selected-bg, var(--accent));
+  --_bg: var(--strip-selected-bg, var(--accent));
+  --_bg-hover: alpha(var(--_bg), 0.88);
+  --_bg-active: alpha(var(--_bg), 0.78);
   color: var(--on-accent);
 }
 
@@ -503,14 +527,11 @@ entry:focus-within {
 
 .item > button,
 .tray_menu button.entry {
+  --_bg-hover: var(--row-hover-bg, alpha(var(--text), 0.08));
+  --_bg-active: var(--row-pressed-bg, alpha(var(--text), 0.14));
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
-}
-
-.item > button:hover,
-.tray_menu button.entry:hover {
-  background: var(--row-hover-bg, alpha(var(--text), 0.08));
 }
 
 .item .lead,
@@ -530,7 +551,9 @@ entry:focus-within {
 }
 
 .item.selected > button {
-  background: var(--row-selected-bg, var(--_selected-bg));
+  --_bg: var(--row-selected-bg, var(--_selected-bg));
+  --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
+  --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
 }
 
 /* The armed state, the same way: the row takes the danger wash, not the whole column. */
@@ -543,7 +566,9 @@ entry:focus-within {
 }
 
 .item.armed > button {
-  background: var(--armed-bg, alpha(var(--danger), 0.12));
+  --_bg: var(--armed-bg, alpha(var(--danger), 0.12));
+  --_bg-hover: alpha(var(--danger), 0.2);
+  --_bg-active: alpha(var(--danger), 0.28);
   color: var(--armed-fg, var(--danger));
 }
 
@@ -586,22 +611,22 @@ entry:focus-within {
 }
 
 .level button.mute {
+  --_bg: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
+  --_bg-hover: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
+  --_bg-active: alpha(var(--tone, var(--accent)), 0.4);
   min-width: var(--level-mute-size, 34px);
   min-height: var(--level-mute-size, 34px);
   padding: var(--control-padding, 0);
   border: none;
   box-shadow: none;
   border-radius: var(--control-radius, var(--radius));
-  background: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
   color: var(--tone, var(--accent));
 }
 
-.level button.mute:hover {
-  background: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
-}
-
 .level.muted button.mute {
-  background: alpha(var(--_text-muted), 0.16);
+  --_bg: alpha(var(--_text-muted), 0.16);
+  --_bg-hover: alpha(var(--_text-muted), 0.28);
+  --_bg-active: alpha(var(--_text-muted), 0.38);
   color: var(--_text-muted);
 }
 
@@ -621,7 +646,6 @@ entry:focus-within {
 
 /* The one current-item state: the selected choice paints as `.selected` does. */
 .choices button.choice.selected {
-  background: var(--_selected-bg);
   color: var(--_selected-fg);
 }
 
@@ -656,7 +680,9 @@ entry:focus-within {
 
 /* The icon says on or off; the tile isn't lit as well (`.selected` stays a hook). */
 .quick_settings .tile > .toggle.selected {
-  background: none;
+  --_bg: transparent;
+  --_bg-hover: var(--_hover-bg);
+  --_bg-active: var(--_pressed-bg);
   color: inherit;
 }
 
@@ -674,10 +700,13 @@ entry:focus-within {
 
 /* `w.chip`: a pill of text and an icon, tinted by its tone and variant. */
 .chip {
-  padding: var(--chip-padding, var(--_space-1) var(--_space-3));
+  --_bg: var(--chip-bg, var(--_surface-raised));
+  --_bg-hover: mix(var(--_bg), var(--text), 0.08);
+  --_bg-active: mix(var(--_bg), var(--text), 0.16);
+  padding: var(--chip-padding, var(--_pad-y, var(--_space-1)) var(--_pad-x, var(--_space-3)));
   border-radius: var(--chip-radius, 999px);
   border-spacing: var(--chip-gap, var(--_space-1));
-  background: var(--chip-bg, var(--_surface-raised));
+  background: var(--_bg);
   color: var(--chip-fg, var(--text));
   font-size: var(--font-sm, 0.85em);
 }
@@ -772,22 +801,23 @@ entry:focus-within {
   border-spacing: var(--message-actions-gap, var(--_space-2));
 }
 
+/* An action hovers and presses in the message's tone, else the accent's. */
 .message .actions button.action {
-  background: var(--action-bg, alpha(var(--text), 0.1));
+  --_bg: var(--action-bg, alpha(var(--text), 0.1));
+  --_bg-hover: alpha(var(--tone, var(--accent)), 0.25);
+  --_bg-active: alpha(var(--tone, var(--accent)), 0.35);
   border: var(--action-border, 1px solid alpha(var(--text), 0.12));
   border-radius: var(--radius-sm, 4px);
   padding: var(--_space-1) var(--_space-3);
 }
 
 .message .actions button.action:hover {
-  background: alpha(var(--accent), 0.25);
-  border-color: alpha(var(--accent), 0.5);
+  border-color: alpha(var(--tone, var(--accent)), 0.5);
 }
 
 .message .actions button.action:disabled {
-  background: none;
+  --_bg: transparent;
   color: var(--_text-muted);
-  opacity: 0.6;
 }
 
 /* Dropdowns */
@@ -853,6 +883,16 @@ levelbar block.filled {
   border-radius: var(--track-radius, 999px);
 }
 
+/* GTK's theme draws a level bar's blocks with an accent border and the empty one in its own
+   colour, over the track. */
+levelbar block {
+  border: none;
+}
+
+levelbar block.empty {
+  background: none;
+}
+
 /* `w.progress` marks named after the state vocabulary. */
 levelbar block.filled.warning {
   background: var(--warning);
@@ -892,7 +932,6 @@ switch {
   border: none;
   border-radius: var(--switch-radius, 999px);
   box-shadow: none;
-  outline: none;
   background: var(--switch-track, alpha(var(--_text-muted), 0.35));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
@@ -929,11 +968,11 @@ switch slider {
 }
 
 switch:checked slider {
-  background: var(--switch-thumb-on, var(--on-accent));
+  background: var(--switch-thumb-on, var(--on-tone, var(--on-accent)));
 }
 
 spinner {
-  color: var(--accent);
+  color: var(--tone, var(--accent));
 }
 
 separator {
@@ -941,8 +980,10 @@ separator {
   margin: var(--separator-margin, 0);
 }
 
+/* Keyboard focus: a ring inside the control, so a clipping parent doesn't hide it. */
 *:focus-visible {
-  outline-color: var(--_focus-ring);
+  outline: 2px solid var(--_focus-ring);
+  outline-offset: -2px;
 }
 
 /* ===== Primitives (widgets.md) =====
@@ -1015,9 +1056,10 @@ separator {
 /* Toned text and icons take the hue themselves; a toned container passes --tone down to its
    captions, variants, data and toned children, not to its body text. `toned` is added with any
    `.tone-*`. A dropdown's text or icon anchor is held in a box, `.anchor`, which takes its
-   classes. */
+   classes. A ghost control, which has no colour of its own, takes it too. */
 label.toned,
 image.toned,
+.toned.variant-ghost,
 .anchor.toned > label,
 .anchor.toned > image,
 .toned .role-caption {
@@ -1046,23 +1088,61 @@ image.toned,
   color: var(--_text-faint);
 }
 
-.toned.emphasis-dim {
-  color: mix(var(--tone), var(--surface), 0.22);
+/* A coloured variant with no tone of its own takes the accent's: muted, it's a muted accent, not
+   a grey. (Filled keeps its --on-tone text.) */
+.toned.emphasis-dim,
+.variant-plain.emphasis-dim,
+.variant-tinted.emphasis-dim,
+.variant-outline.emphasis-dim {
+  color: mix(var(--tone, var(--accent)), var(--surface), 0.22);
 }
 
-.toned.emphasis-muted {
-  color: mix(var(--tone), var(--surface), 0.55);
+.toned.emphasis-muted,
+.variant-plain.emphasis-muted,
+.variant-tinted.emphasis-muted,
+.variant-outline.emphasis-muted {
+  color: mix(var(--tone, var(--accent)), var(--surface), 0.55);
 }
 
-.toned.emphasis-faint {
-  color: mix(var(--tone), var(--surface), 0.75);
+.toned.emphasis-faint,
+.variant-plain.emphasis-faint,
+.variant-tinted.emphasis-faint,
+.variant-outline.emphasis-faint {
+  color: mix(var(--tone, var(--accent)), var(--surface), 0.75);
+}
+
+/* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. Each sets
+   the control variables (see Control, above), which the hover and pressed rules at the end paint.
+   The ones with no background of their own come before `selected`, so the state shows through
+   them. */
+.variant-plain {
+  color: var(--tone, var(--accent));
+}
+
+/* Ghost: the text's own colour and no background until hovered, padded like a control. */
+.variant-ghost {
+  --_bg: transparent;
+  --_bg-hover: alpha(var(--tone, var(--text)), 0.1);
+  --_bg-active: alpha(var(--tone, var(--text)), 0.18);
+  background: var(--_bg);
+  padding: var(--_pad-y, var(--_space-1)) var(--_pad-x, var(--_space-2));
+}
+
+.variant-outline {
+  --_bg-hover: alpha(var(--tone, var(--accent)), 0.1);
+  --_bg-active: alpha(var(--tone, var(--accent)), 0.18);
+  border: var(--outline-border, var(--border-width, 1px) solid var(--tone, var(--accent)));
+  color: var(--tone, var(--accent));
 }
 
 /* The one current-item state: the active workspace, the open module, the current choice, today.
-   Before the variants, so a variant a widget sets deliberately (today's `variant: filled`) paints
-   over the state's own. */
+   Before the variants that paint a background, so a variant a widget sets deliberately (today's
+   `variant: filled`) paints over the state's own. A selected module takes --module-selected-bg. */
 .selected {
-  background: var(--_selected-bg);
+  --_bg: var(--_module-selected-bg, var(--_selected-bg));
+  --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
+  --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
+  background: var(--_bg);
   color: var(--_selected-fg);
   border-color: var(--selected-border, currentColor);
   box-shadow: var(--selected-shadow, none);
@@ -1074,45 +1154,65 @@ image.toned,
   color: var(--_selected-fg);
 }
 
-/* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. */
-.variant-plain {
+/* The variants that paint a background, after the state: a hovered or pressed one keeps its
+   colours, one step stronger; a widget that isn't a control takes the rest background. */
+.variant-tinted {
+  --_bg: var(--tinted-bg, alpha(var(--tone, var(--accent)), 0.16));
+  --_bg-hover: alpha(var(--tone, var(--accent)), 0.26);
+  --_bg-active: alpha(var(--tone, var(--accent)), 0.36);
+  background: var(--_bg);
   color: var(--tone, var(--accent));
 }
 
-.variant-tinted {
-  background: var(--tinted-bg, alpha(var(--tone, var(--accent)), 0.16));
+/* Selected, a tinted widget keeps its tone's text, as a filled one keeps --on-tone. */
+.variant-tinted.selected {
   color: var(--tone, var(--accent));
+}
+
+.variant-filled {
+  --_bg: var(--tone, var(--accent));
+  --_bg-hover: alpha(var(--tone, var(--accent)), 0.88);
+  --_bg-active: alpha(var(--tone, var(--accent)), 0.78);
+  background: var(--_bg);
 }
 
 .variant-filled,
 .toned.variant-filled {
-  background: var(--tone, var(--accent));
   color: var(--on-tone, var(--on-accent));
 }
 
-.variant-outline {
-  border: var(--outline-border, var(--border-width, 1px) solid var(--tone, var(--accent)));
-  color: var(--tone, var(--accent));
+/* `size`: type, icons and padding scale together; type from the font scale, padding from the
+   space steps, so --density reaches it. The padding is a pair of variables that only controls,
+   chips, ghosts and surfaces read: a sized icon or label isn't indented. Every widget unsets
+   them (a reference to a variable nothing sets is unset), so a size reaches only its own widget,
+   not the buttons and chips inside it. A module's state backgrounds (.module.open and
+   .module.selected, above) are unset the same way, so they don't reach a selected child. */
+* {
+  --_pad-x: var(--_unset);
+  --_pad-y: var(--_unset);
+  --_module-open-bg: var(--_unset);
+  --_module-selected-bg: var(--_unset);
 }
 
-/* `size`: type, icons and padding scale together; type from the font scale, padding from the
-   space steps, so --density reaches it. */
 .size-sm {
+  --_pad-y: var(--_space-1);
+  --_pad-x: var(--_space-2);
   font-size: var(--font-sm, 0.85em);
   -gtk-icon-size: var(--icon-sm, 14px);
-  padding: var(--_space-1) var(--_space-2);
 }
 
 .size-md {
+  --_pad-y: var(--_space-2);
+  --_pad-x: var(--_space-3);
   font-size: 1em;
   -gtk-icon-size: var(--icon-md, 18px);
-  padding: var(--_space-2) var(--_space-3);
 }
 
 .size-lg {
+  --_pad-y: var(--_space-3);
+  --_pad-x: var(--_space-4);
   font-size: var(--font-lg, 1.2em);
   -gtk-icon-size: var(--icon-lg, 24px);
-  padding: var(--_space-3) var(--_space-4);
 }
 
 /* `w.icon`: its colour comes from the tone and emphasis on its ancestors, its shadow from a
@@ -1164,9 +1264,15 @@ image {
 
 /* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
    component's own rules give it its surface. */
+.armed {
+  --_bg: var(--armed-bg, transparent);
+  --_bg-hover: alpha(var(--danger), 0.16);
+  --_bg-active: alpha(var(--danger), 0.26);
+  background: var(--_bg);
+}
+
 .armed,
 .toned.armed {
-  background: var(--armed-bg, none);
   color: var(--armed-fg, var(--danger));
   box-shadow: var(--armed-shadow, none);
 }
@@ -1192,10 +1298,27 @@ switch:disabled {
 }
 
 .media .controls button.on {
-  background: var(--_selected-bg);
+  --_bg: var(--_selected-bg);
+  --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
+  --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
   color: var(--_selected-fg);
 }
 
 .media scale {
   min-width: 140px;
+}
+
+/* Hover and pressed, last: every control paints the background its variant, state or component
+   set, and pressed (`:hover:active` too, so it outranks any hover rule) wins over hovered. */
+button:hover,
+.clickable:hover {
+  background: var(--_bg-hover);
+  box-shadow: var(--hover-shadow, none);
+}
+
+button:active,
+.clickable:active,
+button:hover:active,
+.clickable:hover:active {
+  background: var(--_bg-active);
 }

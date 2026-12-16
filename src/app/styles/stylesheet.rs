@@ -225,6 +225,76 @@ mod tests {
         assert_eq!(armed[0], armed[1], "armed wins over a tone");
     }
 
+    // Emphasis is loudness on top of the colour: a muted danger label or tinted button is a muted
+    // red or accent, not the gray an untoned one takes.
+    #[test]
+    fn styles_emphasis_keeps_a_tone_or_variant_colour() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let label = |classes: &[&str]| fg(gtk::Label::new(None), classes);
+            let button = |classes: &[&str]| fg(gtk::Button::new(), classes);
+            let colors = [
+                label(&["emphasis-muted"]),
+                label(&["toned", "tone-danger", "emphasis-muted"]),
+                button(&["variant-tinted", "emphasis-muted"]),
+                button(&["variant-ghost", "toned", "tone-danger", "emphasis-muted"]),
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([grey, toned, tinted, ghost]) = colors else { return };
+        assert_ne!(toned, grey, "a muted danger label is not grey");
+        assert_ne!(tinted, grey, "a muted tinted button is not grey");
+        assert_eq!(ghost, toned, "a muted danger ghost is the muted danger");
+    }
+
+    // `size` pads a surface (a weather tile) but not a button or chip inside a sized widget.
+    #[test]
+    fn styles_a_size_pads_its_own_surface_not_the_controls_inside() {
+        let widths = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let width = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+            let tile = gtk::Box::default();
+            ["surface-panel", "size-sm"].iter().for_each(|c| tile.add_css_class(c));
+            let row = gtk::Box::default();
+            row.add_css_class("size-md");
+            let inner = gtk::Button::new();
+            row.append(&inner);
+            // The tray: an unsized strip on a panel surface, a module on the bar.
+            let tray = gtk::Box::default();
+            ["module", "surface-panel"].iter().for_each(|c| tray.add_css_class(c));
+            let module = gtk::Box::default();
+            module.add_css_class("module");
+            let widgets: [gtk::Widget; 4] =
+                [tile.upcast(), inner.upcast(), tray.upcast(), module.upcast()];
+            let widths = widgets.map(|w| width(&w));
+            drop(sheets);
+            widths
+        });
+        let Some([tile, inner, tray, module]) = widths else { return };
+        assert!(tile > 0, "a sized surface is padded");
+        assert_eq!(inner, 0, "an unsized button in a sized row is not");
+        assert!(module > 0, "a module has its own padding");
+        assert_eq!(tray, module, "an unsized surface keeps a module's padding");
+    }
+
+    // Selected, a toned tinted label keeps its tone's text, as a filled one keeps --on-tone.
+    #[test]
+    fn styles_a_tinted_variant_keeps_its_tone_when_selected() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let label = |classes: &[&str]| fg(gtk::Label::new(None), classes);
+            let colors = [
+                label(&["toned", "tone-danger", "variant-tinted", "selected"]),
+                label(&["toned", "tone-danger", "variant-tinted"]),
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([selected, rest]) = colors else { return };
+        assert_eq!(selected, rest);
+    }
+
     /// base.css and the default palette on the display while the guard lives.
     fn shipped_on_display() -> impl Drop {
         struct Loaded(gdk::Display, Vec<Stylesheet>);
