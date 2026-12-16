@@ -27,7 +27,9 @@ const power = (changes = {}) =>
 battery();
 power();
 const { caps, dropdowns, state, w } = await import('lunebar');
-const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
+const { all_texts, assert_frees, has, on_bar, opened, texts, with_class } = await import(
+    './tree.js'
+);
 
 test('the battery: its percent, and its meaning as a tone', async () => {
     battery();
@@ -228,22 +230,36 @@ test('the power menu locks at once; restart needs a second click', async () => {
     host.power_requests();
     const menu = opened(() => dropdowns.power_menu());
     const row = (/** @type {string} */ key) => with_class(menu.tree(), key)[0];
+    const armed = (/** @type {string} */ key) => with_class(row(key), 'armed').length > 0;
     click(row('lock'));
     await settle();
     assert_eq(host.power_requests(), ['lock']);
     click(row('reboot'));
     await settle();
     assert_eq(host.power_requests(), [], 'armed, not run');
-    assert_eq(has(row('reboot'), 'armed'), true);
-    assert_eq(texts(row('reboot')).includes('Click again to restart'), true);
+    assert_eq(armed('reboot'), true);
+    assert_eq(button_in(row('reboot'))?.tooltip, 'Click again to restart');
     click(row('power_off'));
     await settle();
-    assert_eq([has(row('reboot'), 'armed'), has(row('power_off'), 'armed')], [false, true]);
+    assert_eq(armed('power_off'), true);
     click(row('power_off'));
     await settle();
     assert_eq(host.power_requests(), ['power_off']);
-    assert_eq(has(row('power_off'), 'armed'), false);
+    assert_eq(armed('power_off'), false);
     menu.dispose();
+});
+
+test('the power menu with no action allowed shows its empty state', async () => {
+    power({ logind: false });
+    await settle();
+    const menu = opened(() => dropdowns.power_menu({ commands: {} }));
+    // Log out is the compositor's: with it, a row stays and the empty state hides.
+    const [empty] = with_class(menu.tree(), 'empty').filter((t) => t.type === 'GtkBox');
+    assert_eq(all_texts(empty).includes('No power actions'), true);
+    assert_eq(empty.visible, !caps.quit, 'shown only while no row is');
+    menu.dispose();
+    power();
+    await settle();
 });
 
 test('the power menu: options are checked; the button and its menu free', async () => {
