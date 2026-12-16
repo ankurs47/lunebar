@@ -1,0 +1,167 @@
+// w.quick_settings and its dropdown (builtins.md) over fake services: the tiles, the sliders and
+// the profile picker it gathers, each hidden while its service can't fill it. Needs a display, so
+// it skips (exit 77) without one; run it in headless Sway.
+import { host } from 'lunebar:/lunebar/host.js';
+import { assert_eq, needs_display, run, settle, test } from './harness.js';
+
+needs_display();
+
+const WIFI = { id: '/AC/1', kind: 'wifi', name: 'Home', strength: 64, state: 'activated' };
+const NETWORK = { primary: '/AC/1', links: [WIFI], networks: [], wifi_enabled: true };
+const DISPLAYS = [{ id: 'backlight:intel', name: 'Panel', kind: 'backlight', level: 40 }];
+const AUDIO = {
+    available: true,
+    default_sink: 'speakers',
+    sinks: [{ id: 'speakers', name: 'Speakers', volume: 40 }],
+};
+
+/** @param {Record<string, unknown>} [changes] */
+const network = (changes = {}) => host.fake_network({ ...NETWORK, ...changes });
+/** @param {Record<string, unknown>} [changes] */
+const audio = (changes = {}) => host.fake_audio({ ...AUDIO, ...changes });
+
+network();
+audio();
+host.fake_brightness({ displays: DISPLAYS });
+host.fake_power({
+    logind: true,
+    profile: 'balanced',
+    profiles: ['power-saver', 'balanced', 'performance'],
+});
+const { dropdowns, state, w } = await import('lunebar');
+const { assert_frees, has, on_bar, opened, texts, with_class } = await import('./tree.js');
+
+/** @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree */
+
+const can = { panel: true, dnd: true, history: false, dismiss: false, actions: false };
+const notifications = () => ({ dnd: state(false), can: state(can), available: state(true) });
+
+test('the gear builds on a bar', async () => {
+    await settle();
+    const widget = on_bar(w.quick_settings({ name: 'q' }));
+    assert_eq(widget().visible, true);
+});
+
+test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follow', async () => {
+    await settle();
+    const source = { notifications: notifications() };
+    const panel = opened(() => dropdowns.quick_settings({ source }));
+    const tiles = with_class(panel.tree(), 'tiles')[0];
+    assert_eq(texts(tiles), ['Wi-Fi', 'Do not disturb'], 'no stay awake without the cap');
+    assert_eq(with_class(panel.tree(), 'power_profiles').length, 1, 'the profile picker');
+    assert_eq(texts(panel.tree()).includes('Panel'), true, "a display's row");
+    // Each tile is a `.tile` in the flow's slot, its switch in it.
+    const toggle = (/** @type {number} */ i) =>
+        with_class(with_class(tiles, 'tile')[i], 'toggle')[0];
+    assert_eq(with_class(tiles, 'tile').length, 2, 'every tile is a .tile');
+    assert_eq([has(toggle(0), 'selected'), has(toggle(1), 'selected')], [true, false]);
+    source.notifications.dnd.set(true);
+    await settle();
+    const lit = with_class(with_class(panel.tree(), 'tile')[1], 'toggle')[0];
+    assert_eq(has(lit, 'selected'), true, 'do not disturb switches on');
+    panel.dispose();
+});
+
+/** @param {{ tree(): Tree }} panel */
+const wifi_chevron = (panel) => {
+    const split = with_class(panel.tree(), 'split')[0];
+    return /** @type {Tree} */ (split.children.find((c) => c.type === 'GtkButton'));
+};
+
+/** @param {Tree} button */
+const click = (button) =>
+    host.emit(/** @type {number} a widget JS made */ (button.id), 'clicked', null);
+
+test("the Wi-Fi tile's chevron opens the networks, built only while open", async () => {
+    network({ networks: [{ ssid: 'Home', strength: 64, security: 'wpa2', active: true }] });
+    await settle();
+    const panel = opened(() => dropdowns.quick_settings({ source: {} }));
+    const lists = () => with_class(panel.tree(), 'wifi_networks').length;
+    assert_eq([wifi_chevron(panel).visible, lists()], [true, 0]);
+    click(wifi_chevron(panel));
+    await settle();
+    assert_eq(texts(panel.tree()).includes('Home'), true, 'the network in range');
+    click(wifi_chevron(panel));
+    await settle();
+    assert_eq(lists(), 0, 'closed: freed');
+    network({ wifi_enabled: false });
+    await settle();
+    assert_eq(wifi_chevron(panel).visible, false, 'no chevron with the radio off');
+    panel.dispose();
+    network();
+});
+
+test('the networks are freed while the radio is off', async () => {
+    network({ networks: [{ ssid: 'Home', strength: 64, security: 'wpa2', active: true }] });
+    await settle();
+    const panel = opened(() => dropdowns.quick_settings({ source: {} }));
+    const lists = () => with_class(panel.tree(), 'wifi_networks').length;
+    click(wifi_chevron(panel));
+    await settle();
+    assert_eq(lists(), 1, 'open');
+    network({ wifi_enabled: false });
+    await settle();
+    assert_eq(lists(), 0, 'freed with the radio off');
+    network();
+    await settle();
+    assert_eq(lists(), 1, 'the radio back on, from elsewhere');
+    network({ has_wifi: false });
+    await settle();
+    assert_eq(lists(), 0, 'freed with the Wi-Fi hardware gone');
+    panel.dispose();
+    network();
+});
+
+test("the Wi-Fi tile's icon is the Wi-Fi link's, with Ethernet first", async () => {
+    const { wifi_icon } = await import('lunebar:/lunebar/builtins/quick_settings.js');
+    const link = (/** @type {string} */ kind, /** @type {number | null} */ strength) => ({
+        kind: state(kind),
+        strength: state(strength),
+    });
+    const of = (/** @type {unknown[]} */ links) =>
+        /** @type {{ value: unknown }} */ (
+            wifi_icon(/** @type {never} a fake with only links */ ({ links: state(links) }))
+        ).value;
+    assert_eq(of([link('ethernet', null), link('wifi', 100)]), 'wifi_strength_4');
+    assert_eq(of([link('ethernet', null)]), 'wifi_strength_0', 'on but joined to nothing');
+});
+
+test('a tile is hidden while its service can not switch it', async () => {
+    await settle();
+    const no_wifi = { has_wifi: state(false), wifi_enabled: state(false) };
+    const quiet = { ...notifications(), can: state({ ...can, dnd: false }) };
+    const panel = opened(() =>
+        dropdowns.quick_settings({ source: { notifications: quiet, network: no_wifi } }),
+    );
+    const tiles = with_class(panel.tree(), 'tiles')[0];
+    assert_eq(tiles.children.filter((t) => t.visible).length, 0, 'no Wi-Fi, no do-not-disturb');
+    assert_eq(tiles.visible, false, 'no tiles, no empty flow');
+    panel.dispose();
+});
+
+test('the Sound and Display sections hide while their services have nothing', async () => {
+    audio({ available: false });
+    host.fake_brightness({ displays: [] });
+    await settle();
+    const panel = opened(() => dropdowns.quick_settings({ source: {} }));
+    const captions = () =>
+        with_class(panel.tree(), 'section')
+            .filter((s) => s.visible)
+            .flatMap((s) => texts(s).slice(0, 1));
+    assert_eq(captions().includes('Sound'), false, 'no audio server');
+    assert_eq(captions().includes('Display'), false, 'no display');
+    panel.dispose();
+    audio();
+    host.fake_brightness({ displays: DISPLAYS });
+});
+
+test('freeing frees the widget and the panel', async () => {
+    // The first build starts the services' feeds, which stay up after it.
+    opened(() => dropdowns.quick_settings()).dispose();
+    await assert_frees(() => w.quick_settings());
+    await assert_frees(() =>
+        dropdowns.quick_settings({ source: { notifications: notifications() } }),
+    );
+});
+
+await run();

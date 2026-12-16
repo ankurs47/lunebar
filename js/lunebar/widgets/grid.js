@@ -30,9 +30,9 @@ export const grid = define({
             widget.set('row_spacing', v);
         });
         mark_own_spacing(widget, bp);
-        apply_common(widget, bp, mount);
+        const placed = apply_common(widget, bp, mount);
         fill(new Range(cells), bp.children, mount);
-        return widget;
+        return placed;
     },
 });
 

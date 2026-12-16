@@ -17,7 +17,6 @@ export const overlay = define({
         const [base, ...overlays] = bp.children;
         if (base !== undefined) widget.set('child', build(base, mount));
         fill_box(widget, overlays, mount);
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

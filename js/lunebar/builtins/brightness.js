@@ -75,6 +75,8 @@ export function brightness_list({ source } = {}) {
         class: 'brightness_list',
         spacing: 4,
         min_width: 280,
+        // Hidden without a display, so a section around it collapses.
+        visible: () => b.displays.get().length > 0,
     });
 }
 

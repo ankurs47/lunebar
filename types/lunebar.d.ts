@@ -2447,6 +2447,31 @@ declare const power_profile: DefinedWidget<[], {
     } & Record<string, unknown>>;
 }, readonly ["label", "names", "source"]>;
 
+/**
+ * @typedef {import('../svc.js').Services} Services
+ * @typedef {import('../svc.js').NetworkService} NetworkService
+ * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ * @typedef {import('../signal.js').Signal} Signal
+ * @typedef {import('../signal.js').State<string | null>} Drawer the open drawer's name, or null
+ *
+ * @typedef {object} PanelOptions
+ * @property {Partial<Services>} [source] services in place of `svc`'s, by name
+ *
+ * @typedef {object} TileOptions
+ * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
+ * @property {string} label
+ * @property {string | (() => string)} tooltip
+ * @property {Signal | (() => boolean)} [visible]
+ * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
+ *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
+ */
+/** @param {unknown} v */
+declare const source_option: (v: unknown) => "an object of services" | null;
+/** `w.quick_settings({ source })`. */
+declare const quick_settings: DefinedWidget<[], {
+    source: typeof source_option;
+}, readonly ["source"]>;
+
 /** `w.stay_awake({ source })`. */
 declare const stay_awake: DefinedWidget<[], {
     source: Check$4<{
@@ -2558,6 +2583,7 @@ declare const ___builtins_all_js_notifications: typeof notifications;
 declare const ___builtins_all_js_peripherals: typeof peripherals;
 declare const ___builtins_all_js_power_menu: typeof power_menu;
 declare const ___builtins_all_js_power_profile: typeof power_profile;
+declare const ___builtins_all_js_quick_settings: typeof quick_settings;
 declare const ___builtins_all_js_stay_awake: typeof stay_awake;
 declare const ___builtins_all_js_taskbar: typeof taskbar;
 declare const ___builtins_all_js_tray: typeof tray;
@@ -2577,6 +2603,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_peripherals as peripherals,
     ___builtins_all_js_power_menu as power_menu,
     ___builtins_all_js_power_profile as power_profile,
+    ___builtins_all_js_quick_settings as quick_settings,
     ___builtins_all_js_stay_awake as stay_awake,
     ___builtins_all_js_taskbar as taskbar,
     ___builtins_all_js_tray as tray,
@@ -2736,6 +2763,7 @@ declare const primitives: {
         status: Prop$1<Action | Source<any>, false>;
         max_per_line: Prop$1<number, true>;
         spacing: Prop$1<number, true>;
+        homogeneous: Prop$1<boolean, true>;
     }>;
     scroll: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -3674,6 +3702,7 @@ declare const dropdowns: Readonly<{
     peripherals: (options?: Record<string, unknown> | undefined) => Blueprint;
     power_menu: (options?: Record<string, unknown> | undefined) => Blueprint;
     power_profiles: (options?: Record<string, unknown> | undefined) => Blueprint;
+    quick_settings: (options?: Record<string, unknown> | undefined) => Blueprint;
     weather: (options?: Record<string, unknown> | undefined) => Blueprint;
 }>;
 

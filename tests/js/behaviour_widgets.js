@@ -152,9 +152,10 @@ test('actions list their labels and details; a signal of items updates them', as
 
 test('a menu is its icon, with its actions as the dropdown', () => {
     const tree = mount(w.menu('system-shutdown-symbolic', [{ label: 'Off', run: ['true'] }]));
+    // A box holds the icon: an image can't resize the dropdown it anchors.
     assert_eq(
-        [tree().type, has(tree(), 'menu'), has(tree(), 'clickable')],
-        ['GtkImage', true, true],
+        [tree().type, tree().children[0].type, has(tree(), 'menu'), has(tree(), 'clickable')],
+        ['GtkBox', 'GtkImage', true, true],
     );
 });
 

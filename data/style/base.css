@@ -643,6 +643,41 @@ window.bar .choices button.choice.selected,
   color: var(--_selected-fg);
 }
 
+/* Quick settings' tiles: a block per switch, its icon (which shows on or off) and name, on the
+   surface its sections have (the panel variables), so a theme's panel style reaches them too.
+   A tile, `.tile`, is a row holding its switch and, on a `.split` tile, the chevron that opens
+   its drawer. They sit in a flow, each in GTK's `flowboxchild`. */
+.quick_settings .tiles > flowboxchild {
+  padding: 0;
+}
+
+.quick_settings .tile {
+  min-height: var(--tile-height, 44px);
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+  background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
+  border: var(--panel-border, none);
+}
+
+.quick_settings .tile.split {
+  padding-right: var(--_space-2);
+}
+
+.quick_settings .tile > .toggle {
+  padding: var(--tile-padding, 0 var(--_space-4));
+  border-spacing: var(--_space-3);
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
+}
+
+.quick_settings .tile image {
+  -gtk-icon-size: var(--tile-icon-size, 20px);
+}
+
+/* The icon says on or off; the tile isn't lit as well (`.selected` stays a hook). */
+.quick_settings .tile > .toggle.selected {
+  background: none;
+  color: inherit;
+}
+
 /* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
    the colour; scoped to a column so a button's `.empty` state class is untouched. */
 .column.empty {
@@ -1006,9 +1041,12 @@ separator {
 
 /* Toned text and icons take the hue themselves; a toned container passes --tone down to its
    captions, variants, data and toned children, not to its body text. `toned` is added with any
-   `.tone-*`. */
+   `.tone-*`. A dropdown's text or icon anchor is held in a box, `.anchor`, which takes its
+   classes. */
 label.toned,
 image.toned,
+.anchor.toned > label,
+.anchor.toned > image,
 .toned .role-caption {
   color: var(--tone);
 }

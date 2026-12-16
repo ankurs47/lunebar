@@ -37,7 +37,6 @@ export const graph = define({
         for (const prop of ['min', 'max', 'reference']) {
             bind_prop(bp, prop, mount, (v) => widget.set(prop, v ?? Number.POSITIVE_INFINITY));
         }
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

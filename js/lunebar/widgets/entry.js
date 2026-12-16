@@ -46,8 +46,7 @@ export const entry = define({
             if (t !== shown) typed(t);
         });
         if ('on_submit' in bp.props) widget.on('submit', handler_of(bp, 'on_submit', mount));
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });
 

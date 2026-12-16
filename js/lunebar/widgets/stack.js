@@ -76,7 +76,6 @@ export const stack = define({
             if (Object.hasOwn(pages, v)) widget.set('visible_child_name', v);
             else report_at(bp.site, `w.stack: no page '${v}'`, 'a prop');
         });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

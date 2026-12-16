@@ -56,8 +56,7 @@ export const progress = define({
             place_marks();
         });
         bind_props(widget, bp, mount, { orientation: 'orientation' });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });
 

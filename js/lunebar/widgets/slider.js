@@ -68,8 +68,7 @@ export const slider = define({
             if (held) settle.moved();
             changes.move(snap(v, widget), held);
         });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });
 

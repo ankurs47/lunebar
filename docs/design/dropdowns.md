@@ -18,6 +18,10 @@ A dropdown is a popover anchored to a bar widget.
   where `bar.caps.entry_keys` holds; elsewhere the bar never switches.
 - **Built-in contents are functions in `bar.dropdowns`**, not string names.
 - **No navigation API:** sub-views are a signal plus `w.stack` or `w.revealer`.
+- **A text or icon anchor is held in a box** (`.anchor`), which takes the widget's common props:
+  GTK presents a popover again at its content's new size only as an anchor with a layout manager
+  is allocated, so on a bare image or label a dropdown keeps its opening size and clips what
+  unfolds in it. Boxes, buttons, grids and overlays anchor as they are.
 
 ## The rest
 

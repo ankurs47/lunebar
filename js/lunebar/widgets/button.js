@@ -18,7 +18,6 @@ export const button = define({
         widget.add_class('button');
         if (bp.children.length === 1) widget.set('child', build(bp.children[0], mount));
         else if (bp.children.length > 1) widget.set('child', box_of(bp.children, mount));
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });
