@@ -397,9 +397,9 @@ button {
   color: var(--on-accent);
 }
 
-/* A strip button's icon and label. */
+/* A strip button's icon and label; --strip-gap is between the buttons. */
 .strip button > box {
-  border-spacing: var(--strip-gap, var(--_space-2));
+  border-spacing: var(--strip-item-gap, var(--_space-2));
 }
 
 /* `w.entry`: a text input, quiet until focused. */
