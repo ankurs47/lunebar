@@ -771,12 +771,19 @@ export const weather = w.define('weather', {
                 class: condition_classes(shown),
                 visible: wx.located,
                 status: data,
-                tooltip: () =>
-                    shown()
-                        ? tooltip_of(f(), wx.clock.get())
-                        : failed()
-                          ? 'Weather'
-                          : 'Weather: loading',
+                // Failed, the status line after it says why; the hint says how to retry.
+                tooltip: {
+                    title: () =>
+                        shown()
+                            ? tooltip_of(f(), wx.clock.get())
+                            : failed()
+                              ? "The weather couldn't be loaded"
+                              : 'Weather: loading',
+                    hints: {
+                        click: () =>
+                            failed() ? 'open the forecast and try again' : 'see the forecast',
+                    },
+                },
                 dropdown: w.dropdown(() => forecast_view(wx), { class: 'weather' }),
             },
         );

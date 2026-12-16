@@ -73,4 +73,19 @@ test('w.weather on a bar: the temperature, a condition class, and hidden without
     await until(() => automatic().visible === false);
 });
 
+test('w.weather that never loaded: its tooltip says so, why, and how to retry', async () => {
+    host.http_route('/forecast', { status: 500, body: 'down' });
+    const api = { forecast: `${base}/forecast` };
+    const location = { latitude: 48.14, longitude: 11.58 };
+    const failed = on_bar(bar.w.weather({ name: 'failed', location, units: 'metric', api }));
+    await until(() => texts(failed()).includes('—'));
+    const lines = (failed().tooltip ?? '').split('\n');
+    assert_eq(lines.slice(0, 2), [
+        "The weather couldn't be loaded",
+        'Click to open the forecast and try again',
+    ]);
+    assert_eq(lines[2]?.startsWith('Update failed'), true, lines.join(' / '));
+    host.http_route('/forecast', { body: forecast_reply });
+});
+
 await run();
