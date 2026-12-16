@@ -2,7 +2,7 @@
 // Building their content needs a display: tests/js/bar_content.js.
 import { BarProvider, bar_specs } from 'lunebar:/lunebar/bars.js';
 import { ConfigError } from 'lunebar:/lunebar/config.js';
-import { assert_eq, run, test } from './harness.js';
+import { assert_eq, run, test, thrown } from './harness.js';
 import 'lunebar';
 
 const laptop = {
@@ -45,7 +45,19 @@ test('defaults: a top bar on every output, sized by its content', () => {
     assert_eq(spec.namespace, 'lunebar');
     assert_eq(spec.margin, { top: 0, right: 0, bottom: 0, left: 0 });
     assert_eq(spec.classes, ['bar', 'main', 'position-top']);
+    assert_eq(spec.hide_on_fullscreen, false);
     assert_eq(matched(undefined), ['eDP-1', 'DP-2']);
+});
+
+test('hide_on_fullscreen reaches the window and is checked', () => {
+    const provider = new BarProvider(bar_specs({ main: { hide_on_fullscreen: true } }));
+    assert_eq(provider.placements([laptop])[0].window.hide_on_fullscreen, true);
+    assert_eq(
+        // A wrong type on purpose: what a config without type checks may pass.
+        thrown(() => bar_specs({ main: { hide_on_fullscreen: /** @type {any} */ ('yes') } }))
+            .message,
+        'bars.main.hide_on_fullscreen: expected true or false, got the string "yes"',
+    );
 });
 
 test('options become window options, one spec per bar in order', () => {

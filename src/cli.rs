@@ -306,6 +306,9 @@ mod tests {
         let (request, _) = msg("msg bar toggle");
         assert_eq!(request.args, ["toggle"]);
         assert!(request.options.is_empty());
+        let (request, _) = msg("msg bar show --output DP-1");
+        assert_eq!(request.args, ["show"]);
+        assert_eq!(request.options["output"], "DP-1");
         assert_eq!(error("msg bar"), ErrorKind::MissingRequiredArgument);
         assert_eq!(error("msg bar flip"), ErrorKind::InvalidValue);
     }

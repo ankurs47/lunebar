@@ -88,6 +88,27 @@ test('with no output given, the focused output’s copy opens', () => {
     assert_eq(first.is_open, true, 'no copy on the focused output: the first bar’s');
 });
 
+test('hiding a bar closes its dropdown; one on a hidden bar won’t open', () => {
+    const set = new Dropdowns();
+    const main = anchor(set, 'clock', 'DP-1');
+    const other = anchor(set, 'clock', 'HDMI-A-1');
+    const side = anchor(set, 'volume', 'DP-1', 'side');
+    set.open('volume');
+    set.hide_bars(['main@DP-1']);
+    assert_eq(side.is_open, true, 'another bar on the output');
+    set.open('clock', { output: 'HDMI-A-1' });
+    set.hide_bars(['main@DP-1', 'main@HDMI-A-1']);
+    assert_eq(other.is_open, false);
+    assert_eq(
+        thrown(() => set.toggle('clock', { output: 'DP-1' })).message,
+        "dropdown 'clock' is on bar 'main', hidden on DP-1",
+    );
+    set.close('clock', { output: 'DP-1' });
+    set.hide_bars(['main@DP-1']);
+    set.open('clock');
+    assert_eq([main.is_open, other.is_open], [false, true], 'no output given: a shown copy');
+});
+
 test('an unknown name lists the known ones', () => {
     const set = new Dropdowns();
     anchor(set, 'clock');
