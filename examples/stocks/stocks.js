@@ -96,7 +96,11 @@ export const stocks = w.define('stocks', {
                 class: quote.map((q) => trend(q.change)),
                 tone: day_tone,
                 status: quotes,
-                tooltip: 'The next stock each minute; scroll to move through them',
+                tooltip: {
+                    title: () => quote.get().name,
+                    detail: 'the next stock each minute',
+                    hints: { click: 'see the watchlist', scroll: 'move through them' },
+                },
                 on_scroll: (dir) => shift.set(shift.peek() + (dir === 'up' ? -1 : 1)),
                 dropdown: w.dropdown(() => watchlist(quotes, clock)),
             },
@@ -118,6 +122,7 @@ function watchlist(quotes, clock) {
             }),
         ],
         status: quotes,
+        width: 'md',
         body: w.column([w.each(quotes, (s) => stock(s), { key: 'symbol' })], {
             class: 'quotes',
             gap: 'xs',
@@ -183,7 +188,7 @@ function stock(s) {
             surface: 'sunken',
             size: 'md',
             gap: 'lg',
-            tooltip: 'Click to open on Yahoo Finance',
+            tooltip: { hints: { click: 'open it on Yahoo Finance' } },
             on_click: open_page,
         },
     );
