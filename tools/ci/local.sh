@@ -32,7 +32,7 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
     mkdir src && tar -x -C src && cd src
     export CI=1 CARGO_TERM_COLOR=never
     # CI runners have a system bus without NetworkManager, UPower or power-profiles-daemon on it:
-    # an empty private bus matches, so the bar warns of no missing bus.
+    # an empty private bus matches, so the bar does not warn of a missing bus.
     DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --config-file=tests/smoke/session-bus.conf --fork \
         --print-address=1)
     export DBUS_SYSTEM_BUS_ADDRESS
