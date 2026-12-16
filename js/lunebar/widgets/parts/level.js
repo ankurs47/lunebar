@@ -1,10 +1,11 @@
 // `w.level` (widgets.md, "Parts"): a mute button, a name over a slider, and the percent: a mixer
-// row. The slider sets the writable value; the button toggles a writable `muted`.
+// row. The slider sets the writable value; the button toggles a writable `muted`, and without one
+// the icon is a plain badge.
 import { boolean, number, text } from '../../checks.js';
 import { percent } from '../../format.js';
 import { is_writable } from '../../signal.js';
 import { column, row } from '../box.js';
-import { any_button } from '../button.js';
+import { button } from '../button.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
 import { label } from '../label.js';
@@ -36,11 +37,7 @@ export const level = define_widget('level', {
         };
         return row(
             [
-                any_button(icon_widget(icon ?? null), {
-                    class: 'mute',
-                    on_click,
-                    valign: 'center',
-                }),
+                badge(icon, on_click, is_muted),
                 column([names(name, subtitle), slider(value, { max, step })], {
                     hexpand: true,
                     valign: 'center',
@@ -51,6 +48,28 @@ export const level = define_widget('level', {
         );
     },
 });
+
+/**
+ * The icon in its badge: a button that mutes and unmutes when `muted` is writable, else a plain
+ * icon, so a level that can't be muted (a brightness) doesn't look clickable.
+ *
+ * @param {unknown} glyph
+ * @param {(() => void) | undefined} on_click
+ * @param {() => boolean} is_muted
+ */
+function badge(glyph, on_click, is_muted) {
+    const image =
+        /** @type {import('../../icons/icon.js').IconRef | string | null} w.icon checks it */ (
+            glyph ?? null
+        );
+    if (on_click === undefined) return icon_widget(image, { class: 'mute', valign: 'center' });
+    return button(icon_widget(image), {
+        class: 'mute',
+        valign: 'center',
+        tooltip: () => (is_muted() ? 'Unmute' : 'Mute'),
+        on_click,
+    });
+}
 
 /**
  * The name, and the subtitle after it, dimmed: an app's name and what it plays. They fill the

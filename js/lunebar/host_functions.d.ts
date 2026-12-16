@@ -61,6 +61,8 @@ export interface Inspected {
     text: string | null;
     /** A label cuts its text with "…" past its width. */
     ellipsized: boolean;
+    /** Its tooltip text. */
+    tooltip: string | null;
     /** A grid child's cell. */
     cell: { column: number; row: number; width: number } | null;
     hexpand: boolean;

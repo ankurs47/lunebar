@@ -1,16 +1,21 @@
-// `w.item` (widgets.md, "Parts"): a list's row: a lead (an icon, or a check or radio mark), the
-// title over the subtitle, and anything trailing (a figure, chip, switch, chevron, buttons, a
-// graph); selected, busy and error states; expandable with a revealed body.
-import { boolean, handler, one_of, text } from '../../checks.js';
+// `w.item` (widgets.md, "Parts"): a list's row: a lead (an icon, a check or radio mark, or a
+// widget), the title over the subtitle, and anything trailing (a figure, chip, switch, icon
+// buttons, a graph); selected, busy and error states; expandable with a revealed body. A button
+// with `on_click`, else a plain box, so a row that does nothing doesn't look clickable.
+import { boolean, handler, number, one_of, text } from '../../checks.js';
 import { icon } from '../../icons/icon.js';
+import { Blueprint } from '../blueprint.js';
 import { column, row } from '../box.js';
-import { any_button } from '../button.js';
+import { button } from '../button.js';
 import { tone_check } from '../common_props.js';
+import { check_confirm } from '../confirm.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
+import { is_dynamic } from '../props.js';
 import { revealer } from '../revealer.js';
 import { spinner } from '../spinner.js';
 import { reason_of } from '../status.js';
+import { collapsing } from './collapsing.js';
 import { child, current, text_label } from './text.js';
 
 /** @type {import('../../checks.js').Check} */
@@ -25,12 +30,16 @@ const error_check = (v) =>
 /** @type {import('../../checks.js').Check} */
 const mark_check = one_of('check', 'radio');
 
-/** How many characters of a title or subtitle show before it's cut with "…". */
+/** @type {import('../../checks.js').Check} */
+const lead_check = (v) => (v instanceof Blueprint ? null : 'a widget');
+
+/** How many characters of a title or subtitle show, by default, before it's cut with "…". */
 const MAX_CHARS = 40;
 
 /**
- * `w.item({ icon, mark, checked, title, subtitle, trailing, selected, busy, error, expanded,
- * body, on_click, sensitive })`; its `tone` reaches its lead and title.
+ * `w.item({ icon, mark, checked, lead, title, subtitle, max_chars, trailing, selected, busy,
+ * error, expanded, body, on_click, confirm, sensitive, tone })`; its `tone` is its root's, and
+ * reaches its lead and title.
  */
 export const item = define_widget(
     'item',
@@ -39,8 +48,10 @@ export const item = define_widget(
             icon: icon_check,
             mark: mark_check,
             checked: boolean,
+            lead: lead_check,
             title: text,
             subtitle: text,
+            max_chars: number,
             trailing: child,
             selected: boolean,
             busy: boolean,
@@ -48,44 +59,87 @@ export const item = define_widget(
             expanded: boolean,
             body: child,
             on_click: handler,
+            confirm: check_confirm,
             sensitive: boolean,
             tone: tone_check,
         },
-        fixed: ['trailing', 'body', 'on_click'],
+        // The kind of lead is chosen once, so `mark` is fixed; `checked` stays reactive.
+        fixed: ['mark', 'lead', 'trailing', 'body', 'on_click', 'confirm'],
         render(_, options) {
-            const { icon: lead_icon, mark, checked, title, subtitle, trailing } = options;
             const busy = state_of(options, 'busy');
             const selected = state_of(options, 'selected');
             const expanded = state_of(options, 'expanded');
             return column(
                 [
-                    any_button(
-                        row([
-                            lead(lead_icon, mark, checked, options.tone),
-                            titles(title, subtitle, options.tone),
-                            spinner(true, { visible: busy }),
-                            trailing,
-                        ]),
-                        {
-                            on_click: options.on_click,
-                            sensitive: options.sensitive ?? (() => !busy()),
-                        },
-                    ),
+                    entry(options, busy),
                     options.body !== undefined &&
                         revealer(expanded, options.body, { class: 'body' }),
                     options.error !== undefined && error_line(options.error),
                 ],
-                { class: { busy, selected, expanded } },
+                { class: { busy, selected, expanded }, tone: options.tone },
             );
         },
     },
-    {
-        check: (_content, { icon: lead_icon, mark }) =>
-            lead_icon !== undefined && mark !== undefined
-                ? 'give an icon or a mark, not both'
-                : null,
-    },
+    { check: check_item },
 );
+
+/**
+ * What an item's options must be together: one lead, and `confirm` only with `on_click`.
+ *
+ * @param {unknown[]} _content
+ * @param {Record<string, unknown>} options
+ */
+function check_item(_content, options) {
+    const leads = ['icon', 'mark', 'lead'].filter((k) => options[k] !== undefined);
+    if (leads.length > 1) return 'give one of icon, mark and lead';
+    if (options.confirm !== undefined && options.on_click === undefined) {
+        return "'confirm' needs on_click";
+    }
+    return null;
+}
+
+/**
+ * The row itself: the lead, the titles, the busy spinner and the trailing slot, in a button that
+ * runs `on_click` (through `confirm` when given), else in a box. Its tooltip is the full text
+ * while the titles are cut.
+ *
+ * @param {Record<string, any>} options
+ * @param {() => boolean} busy
+ */
+function entry(options, busy) {
+    const { title, subtitle, trailing, on_click, confirm } = options;
+    const max = () => current(options.max_chars) ?? MAX_CHARS;
+    const parts = [
+        lead(options),
+        titles(title, subtitle, max, options.tone),
+        spinner(true, { visible: busy }),
+        // Hidden while all it holds is, so an empty detail leaves no gap.
+        trailing !== undefined &&
+            collapsing([trailing], { class: 'trailing', horizontal: true, valign: 'center' }),
+    ];
+    const props = {
+        class: 'line',
+        sensitive: options.sensitive ?? (() => !busy()),
+        tooltip: () => cut_text([current(title), current(subtitle)], max()),
+    };
+    if (on_click === undefined) return row(parts, props);
+    return button(row(parts), {
+        ...props,
+        on_click,
+        ...(confirm === undefined ? {} : { confirm }),
+    });
+}
+
+/**
+ * The texts, a line each, when any is longer than `max`; else null.
+ *
+ * @param {unknown[]} texts
+ * @param {number} max
+ */
+function cut_text(texts, max) {
+    const shown = texts.filter((t) => t != null && t !== false && t !== '').map(String);
+    return max > 0 && shown.some((t) => t.length > max) ? shown.join('\n') : null;
+}
 
 /**
  * An option read now, tracked.
@@ -98,43 +152,47 @@ function state_of(options, key) {
 }
 
 /**
- * The lead: a check that shows while checked, a radio that shows either way, else the icon.
+ * The lead: a check, laid out either way so checked and unchecked rows align; a radio; the icon;
+ * or the given widget.
  *
- * @param {unknown} lead_icon
- * @param {unknown} mark
- * @param {unknown} checked
- * @param {Tone} tone
+ * @param {Record<string, any>} options
  */
-function lead(lead_icon, mark, checked, tone) {
+function lead({ icon: lead_icon, mark, checked, lead: widget, tone }) {
+    const on = () => current(checked) === true;
     if (mark === 'check') {
-        const on = () => current(checked) === true;
-        return icon_widget(icon.check, { class: 'lead mark check', tone, visible: on });
+        return icon_widget(icon.check, {
+            class: ['lead', 'mark', 'check', { unchecked: () => !on() }],
+            tone,
+        });
     }
     if (mark === 'radio') {
-        const on = () => (current(checked) === true ? icon.radio_on : icon.radio_off);
-        return icon_widget(on, { class: 'lead mark radio', tone });
+        const glyph = () => (on() ? icon.radio_on : icon.radio_off);
+        return icon_widget(glyph, { class: 'lead mark radio', tone });
     }
+    if (widget !== undefined) return row([widget], { class: 'lead', valign: 'center' });
     return (
-        lead_icon !== undefined &&
+        lead_icon != null &&
         icon_widget(
             /** @type {import('../../icons/icon.js').IconRef | string | null} w.icon checks it */ (
                 lead_icon
             ),
-            { class: 'lead', tone },
+            // A reactive icon's `null` hides the lead, leaving no gap.
+            { class: 'lead', tone, visible: () => current(lead_icon) != null },
         )
     );
 }
 
 /**
- * The title over the subtitle, cut with "…" rather than widening the row; the title takes the
- * row's tone.
+ * The title over the subtitle, cut with "…" past `max` characters rather than widening the row;
+ * the title takes the row's tone.
  *
  * @param {unknown} title
  * @param {unknown} subtitle
+ * @param {() => number} max
  * @param {Tone} tone
  */
-function titles(title, subtitle, tone) {
-    const cut = { max_chars: MAX_CHARS };
+function titles(title, subtitle, max, tone) {
+    const cut = { max_chars: max };
     return column(
         [text_label(title, 'title', { ...cut, tone }), text_label(subtitle, 'subtitle', cut)],
         {
@@ -145,9 +203,14 @@ function titles(title, subtitle, tone) {
     );
 }
 
-/** @param {unknown} error */
+/**
+ * The error under the row, hidden while there is none; none at all for a plain `null`.
+ *
+ * @param {unknown} error
+ */
 function error_line(error) {
-    return text_label(() => error_text(current(error)), 'error', { wrap: true });
+    const shown = is_dynamic(error) ? () => error_text(current(error)) : error_text(error);
+    return text_label(shown, 'error', { wrap: true, xalign: 0 });
 }
 
 /**

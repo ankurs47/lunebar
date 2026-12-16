@@ -5,7 +5,7 @@ import { boolean, handler, text } from '../../checks.js';
 import { icon } from '../../icons/icon.js';
 import { as_signal } from '../../signal.js';
 import { column, row } from '../box.js';
-import { any_button, button } from '../button.js';
+import { button } from '../button.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
@@ -52,8 +52,8 @@ export const message = define_widget('message', {
 });
 
 /**
- * The card's main row: the icon and the texts in a flat button for the default action, the
- * dismiss button at its end.
+ * The card's main row: the icon and the texts, in a flat button for the default action when there
+ * is one, else a plain row; the dismiss button at its end.
  *
  * @param {unknown} lead_icon a reactive icon reference or name, as `w.icon` takes
  * @param {import('../blueprint.js').Child} texts the texts column
@@ -63,20 +63,17 @@ export const message = define_widget('message', {
  *   dismissable
  */
 function open_row(lead_icon, texts, on_click, dismiss, dismissable) {
+    const content = [
+        lead_icon !== undefined &&
+            icon_widget(
+                /** @type {import('../../icons/icon.js').IconRef | string | null} */ (lead_icon),
+                { class: 'icon', valign: 'start' },
+            ),
+        texts,
+    ];
+    const open = { class: 'open', hexpand: true };
     return row([
-        any_button(
-            row([
-                lead_icon !== undefined &&
-                    icon_widget(
-                        /** @type {import('../../icons/icon.js').IconRef | string | null} */ (
-                            lead_icon
-                        ),
-                        { class: 'icon', valign: 'start' },
-                    ),
-                texts,
-            ]),
-            { class: 'open', hexpand: true, on_click },
-        ),
+        on_click === undefined ? row(content, open) : button(row(content), { ...open, on_click }),
         dismiss !== undefined &&
             button(icon_widget(icon.close), {
                 class: 'dismiss',

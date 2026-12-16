@@ -40,6 +40,18 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   whose size CSS can't tell it); a second click within the timeout runs `on_click`. While armed,
   the tooltip props and `status` keep their latest value and show it again on disarming. The
   arming belongs to the mount's owner, which frees its timers and widgets.
+- **Polymorphic parts render a button only with `on_click`:** `w.item`'s row (`.line`), `w.level`'s
+  icon badge (`.mute`, a button only with a writable `muted`, its tooltip `'Mute'`/`'Unmute'`) and
+  `w.message`'s main area (`.open`) are plain boxes otherwise, so nothing without an action shows
+  hover or press.
+- **`w.item` is the one row:** Wi-Fi networks, VPN profiles, menus and `w.actions` are built from
+  it, so padding, alignment, truncation and errors match. Its lead is `icon` (a `null` value hides
+  it), `mark: 'check' | 'radio'` (fixed; a check stays laid out while unchecked, `.unchecked`,
+  so rows align), or a widget (`lead`); one at most. The title and subtitle cut at `max_chars`
+  (40), the full text then the row's tooltip. `trailing` takes widgets in a `.trailing` slot that
+  hides while all it holds is; `error` is a wrapping line under the row, none while `null`;
+  `confirm` is `w.button`'s and needs `on_click`; `tone` is on the root, so `.item.tone-*` and
+  `--tone` reach its children.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
 - **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
   a user's dropdown matches the built-ins.

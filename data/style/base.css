@@ -477,8 +477,7 @@ entry:focus-within {
 .titles,
 .item,
 .list,
-.level > .column,
-.level .names {
+.level > .column {
   border-spacing: 0;
 }
 
@@ -560,22 +559,36 @@ entry:focus-within {
   color: var(--_text-muted);
 }
 
-/* `w.item`: a list's row, and a tray menu's entries (tray_menu.js), which are buttons that take the
-   same look. The row variables let a theme size and tint every row at once; the
-   button's chrome is the control primitive's (reset once, above), so only the row's own shape and
-   states are here. */
-.item > button > box,
+/* `w.item`: a list's row (`.line`: a button with `on_click`, else a plain box), and a tray menu's
+   entries (tray_menu.js), which are buttons that take the same look. The row variables let a
+   theme size and tint every row at once; the button's chrome is the control primitive's (reset
+   once, above), so only the row's own shape and states are here. A plain row has a rest
+   background, for `selected`, and no hover. */
+.item > box.line,
+.item > button.line > box,
+.item > button.line > overlay > box,
+.item .trailing,
 .tray_menu button.entry > box {
   border-spacing: var(--row-gap, var(--_space-4));
 }
 
-.item > button,
+.item > box.line {
+  --_bg: transparent;
+  background: var(--_bg);
+}
+
+.item > .line,
 .tray_menu button.entry {
   --_bg-hover: var(--row-hover-bg, var(--_hover-bg));
   --_bg-active: var(--row-pressed-bg, var(--_pressed-bg));
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
+}
+
+/* A check mark is laid out unchecked too, so checked and unchecked rows align. */
+.item .mark.unchecked {
+  opacity: 0;
 }
 
 .item .lead,
@@ -594,13 +607,14 @@ entry:focus-within {
   border-color: transparent;
 }
 
-.item.selected > button {
+.item.selected > .line {
   --_bg: var(--row-selected-bg, var(--_selected-bg));
   --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
   --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
 }
 
-/* The armed state, the same way: the row takes the danger wash, not the whole column. */
+/* The armed state, the same way: the row takes the danger wash, not the whole column; armed by
+   its `confirm` (on the row) or by its owner (on the item). */
 .item.armed,
 .item.toned.armed {
   background: none;
@@ -609,19 +623,27 @@ entry:focus-within {
   border-color: transparent;
 }
 
-.item.armed > button {
+.item.armed > .line,
+.item > .line.armed {
   --_bg: var(--armed-bg, alpha(var(--danger), 0.12));
   --_bg-hover: alpha(var(--danger), 0.2);
   --_bg-active: alpha(var(--danger), 0.28);
   color: var(--armed-fg, var(--danger));
 }
 
-.item.armed .subtitle {
+.item.armed .subtitle,
+.item > .line.armed .subtitle {
   color: var(--armed-fg, var(--danger));
 }
 
 .item .mark {
   color: var(--tone, var(--accent));
+}
+
+/* A caption at the row's end, such as `w.actions`' detail or a shortcut. */
+.item .trailing .detail {
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
 }
 
 .item > .body {
@@ -635,7 +657,7 @@ entry:focus-within {
 .item > .error {
   color: var(--danger);
   font-size: var(--font-sm, 0.85em);
-  margin: 0 8px 4px;
+  margin: var(--row-error-margin, 0 8px 4px);
 }
 
 /* `w.level`: a mute button (a control, tinted by the row's tone) over the name and slider, and
@@ -649,12 +671,22 @@ entry:focus-within {
   color: var(--_text-dim);
 }
 
+.level .names {
+  border-spacing: var(--level-names-gap, var(--_space-2));
+}
+
+.level .subtitle {
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
 .level.muted .name,
 .level.muted .percent {
   color: var(--_text-muted);
 }
 
-.level button.mute {
+/* The icon's badge: a button when the level mutes, else a plain icon with the same rest look. */
+.level .mute {
   --_bg: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
   --_bg-hover: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
   --_bg-active: alpha(var(--tone, var(--accent)), 0.4);
@@ -667,7 +699,13 @@ entry:focus-within {
   color: var(--tone, var(--accent));
 }
 
-.level.muted button.mute {
+/* The plain badge paints its rest background itself; a button's comes from the control rules, so
+   their hover and pressed still win over it. */
+.level image.mute {
+  background: var(--_bg);
+}
+
+.level.muted .mute {
   --_bg: alpha(var(--_text-muted), 0.16);
   --_bg-hover: alpha(var(--_text-muted), 0.28);
   --_bg-active: alpha(var(--_text-muted), 0.38);
@@ -848,10 +886,12 @@ entry:focus-within {
   -gtk-icon-size: var(--message-icon-size, 24px);
 }
 
-.message button.open {
+/* The main area: a button for the default action, else a plain row, padded alike. */
+.message .open {
   padding: 2px;
 }
 
+.message box.open,
 .message button.open > box {
   border-spacing: var(--message-gap, var(--_space-2));
 }

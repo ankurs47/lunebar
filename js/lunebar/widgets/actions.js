@@ -6,13 +6,13 @@ import { handler, is_live_command, list_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { peek_of } from '../signal.js';
 import { call } from '../task.js';
-import { column, row } from './box.js';
-import { button } from './button.js';
+import { column } from './box.js';
 import { run_command } from './common.js';
 import { define_widget } from './define.js';
 import { each } from './each.js';
 import { icon_check, icon as icon_widget } from './icon.js';
-import { label } from './label.js';
+import { item } from './parts/item.js';
+import { text_label } from './parts/text.js';
 
 /**
  * @typedef {object} Action
@@ -37,7 +37,7 @@ export const actions = define_widget('actions', {
     render([items], _options, _context, _shared, mount) {
         const activate = activator(mount);
         return column([
-            each(items, (/** @type {Record<string, any>} */ f) => action_button(f, activate), {
+            each(items, (/** @type {Record<string, any>} */ f) => action_row(f, activate), {
                 key: (/** @type {Action} */ i) => i.id ?? i.label,
             }),
         ]);
@@ -61,29 +61,26 @@ export function activator(mount) {
 }
 
 /**
- * One item's button; its fields are signals, as `w.each` gives them.
+ * One item's row, a `w.item`; its fields are signals, as `w.each` gives them. A missing icon or
+ * detail leaves no slot.
  *
  * @param {Record<string, any>} f
  * @param {(item: Action) => void} activate
  */
-function action_button(f, activate) {
-    return button(
-        row([
-            icon_widget(f.icon),
-            label(f.label, { xalign: 0, hexpand: true }),
-            label(f.detail, { class: 'detail', xalign: 1 }),
-        ]),
-        {
-            tooltip: f.tooltip,
-            // A function field arrives as a function calling the current item's; a command as a
-            // signal.
-            on_click: () =>
-                activate({
-                    label: f.label.peek(),
-                    run: peek_of(f.run),
-                }),
-        },
-    );
+function action_row(f, activate) {
+    return item({
+        icon: () => f.icon.get() ?? null,
+        title: f.label,
+        trailing: text_label(f.detail, 'detail', { xalign: 1 }),
+        tooltip: f.tooltip,
+        // A function field arrives as a function calling the current item's; a command as a
+        // signal.
+        on_click: () =>
+            activate({
+                label: f.label.peek(),
+                run: peek_of(f.run),
+            }),
+    });
 }
 
 /** `w.menu(icon, items, options)`. */

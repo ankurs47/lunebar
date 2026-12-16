@@ -75,7 +75,34 @@ function items_page() {
             w.item({ icon: 'network-wireless-symbolic', title: 'Plain', subtitle: 'No action' }),
             w.item({ icon: 'network-wireless-symbolic', title: 'Clickable', on_click: nothing }),
             w.item({ mark: 'check', checked: true, title: 'Checked', on_click: nothing }),
-            w.item({ mark: 'radio', checked: false, title: 'Radio', on_click: nothing }),
+            w.item({ mark: 'check', checked: false, title: 'Unchecked', on_click: nothing }),
+            w.item({ mark: 'radio', checked: true, title: 'Radio on', on_click: nothing }),
+            w.item({ mark: 'radio', checked: false, title: 'Radio off', on_click: nothing }),
+            w.item({
+                icon: 'network-vpn-symbolic',
+                title: 'Error',
+                error: 'The connection failed to start',
+                trailing: w.switch(state(false)),
+            }),
+            w.item({
+                icon: 'user-trash-symbolic',
+                title: 'Confirm',
+                subtitle: 'Click twice',
+                confirm: 'Click again to forget',
+                on_click: nothing,
+            }),
+            w.item({
+                icon: 'system-lock-screen-symbolic',
+                title: 'Trailing caption and button',
+                trailing: [
+                    w.label('Super+L', { class: 'detail' }),
+                    w.icon_button('view-more-symbolic', { tooltip: 'More', on_click: nothing }),
+                ],
+            }),
+            w.item({
+                title: 'A long title cut past its max_chars, the full text in its tooltip',
+                max_chars: 24,
+            }),
             w.item({
                 title: 'Expanded',
                 expanded: true,
