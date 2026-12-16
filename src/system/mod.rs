@@ -57,6 +57,9 @@ pub struct Snapshot {
 /// How many readings `cpu_history` keeps.
 pub const HISTORY: usize = 60;
 
+/// How often to read, until `services.system.interval` says.
+pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(2);
+
 /// Which feeds run (services.md, "Lifecycle").
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Follow {

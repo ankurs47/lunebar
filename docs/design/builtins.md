@@ -81,13 +81,16 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - **The system dropdown** is the host: its name over the CPU model, uptime as the header's chip.
-  Then flat sections: CPU (usage as the figure, threads and clock, temperature and load beside,
-  a bar per thread, the history graph captioned with its span), memory as one block (used of
-  total, cache, swap), disks, and the busiest processes. Sensors are a row per chip, collapsed,
-  with its hottest temperature; unfolded, each temperature with a `critical` is a bar against it.
-  The number of sensors has no bound and a chip row does: a machine has a handful of chips. A
-  config's own warning (a pump fan stopped) is the widget's `warning` option, a danger part on the
-  bar and a banner in the dropdown.
+  Then a card each, as the other panels: CPU (usage as the figure, threads and clock, temperature
+  and load beside, a bar per thread, the history graph captioned with its span: a config's own
+  `history` without `seconds` has none), memory as one block (used of total, cache, swap),
+  sensors, disks, and the busiest processes; an empty one hides. Sensors are a row per chip
+  (`bar.dropdowns.sensors`), folded, with its hottest temperature; unfolded, each temperature with
+  a `critical` is a bar against it, the rest facts. The number of sensors has no bound and a chip
+  row does: a machine has a handful of chips. A config's own warning (a pump fan stopped) is the
+  widget's `warning` option, a danger part on the bar and a banner in the dropdown. The widget's
+  tooltip is the summary on every part: the CPU model, CPU with threads and load, memory with
+  cache, swap, the shown temperature, uptime; `totals` fields only, so hovering starts no reads.
 - Not v1: key navigation, cava. GPU stats are #342.
 
 ## The set

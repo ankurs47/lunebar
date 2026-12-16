@@ -9,12 +9,11 @@ use std::time::{Duration, Instant};
 use gtk::glib;
 
 use super::reading::{self, Reading, Units, Wanted};
-use super::{Backend, Follow, Snapshot};
+use super::{Backend, DEFAULT_INTERVAL, Follow, Snapshot};
 use crate::guard::Timer;
 use crate::host::pool;
 use crate::source::{Notifier, Source};
 
-const DEFAULT_INTERVAL: Duration = Duration::from_secs(2);
 const SECOND_READ: Duration = Duration::from_millis(250);
 const DISK_PERIOD: Duration = Duration::from_secs(30);
 

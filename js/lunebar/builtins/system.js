@@ -1,10 +1,13 @@
 // `w.system` (builtins.md): CPU, memory and the CPU's temperature on the bar as `w.meter`s, each
 // toned by its `levels`; `graph` adds the CPU history, from `svc.system.cpu_history` or the
 // `history` option (another source, such as Prometheus). `warning`, a config's own (a pump fan
-// stopped), adds a danger icon with its message in the tooltip. Hidden while /proc can't be read.
+// stopped), adds a danger icon with its message in the tooltip and a banner in the dropdown
+// (system_details.js), which a click opens. Hidden while /proc can't be read.
 
 import { check, format, icon, w } from '../index.js';
+import { uptime_text } from './power_menu.js';
 import { service_of, service_with } from './source.js';
+import { system_details } from './system_details.js';
 
 /**
  * @typedef {import('../svc.js').SystemService} SystemService
@@ -92,21 +95,27 @@ export const system = w.define('system', {
             ? /** @type {SensorsService} */ (service_of(options.sensors, 'sensors'))
             : null;
         const values = history_values(options.history, s);
+        // On every part: a meter's own tooltip, its bare value, would cover the row's.
+        const tooltip = {
+            title: () => summary(s, t, warning_text(warning)),
+            hints: { click: 'see CPU, memory, sensors, disks and processes' },
+        };
         // `show` passed its check: each is a Stat.
-        const parts = show.map((/** @type {Stat} */ stat) => meter(stat, s, t, options));
-        if (graph) parts.splice(show.indexOf('cpu') + 1, 0, cpu_graph(values));
-        parts.push(
-            w.icon(icon.alert, {
-                // Not `.warning`: that's the state vocabulary's caution colour.
-                class: 'alert',
-                tone: 'danger',
-                visible: () => warning_text(warning) !== null,
-            }),
-        );
+        const parts = show.map((/** @type {Stat} */ stat) => meter(stat, s, t, options, tooltip));
+        if (graph) parts.splice(show.indexOf('cpu') + 1, 0, cpu_graph(values, tooltip));
+        parts.push(alert_icon(warning, tooltip));
         return w.row(parts, {
             visible: s.available,
             class: { warned: () => warning_text(warning) !== null },
-            tooltip: { title: () => summary(s, t, warning_text(warning)) },
+            tooltip,
+            dropdown: w.dropdown(() =>
+                system_details({
+                    source: options.source,
+                    sensors: options.sensors,
+                    history: options.history,
+                    warning,
+                }),
+            ),
         });
     },
 });
@@ -119,8 +128,9 @@ export const system = w.define('system', {
  * @param {SensorsService | null} t null unless the temperature is shown
  * @param {{ levels?: Partial<Record<Stat, Thresholds>>,
  *   format?: Partial<Record<Stat, (v: number) => string>> }} options
+ * @param {object} tooltip the widget's
  */
-function meter(stat, s, t, { levels = {}, format: formats = {} }) {
+function meter(stat, s, t, { levels = {}, format: formats = {} }, tooltip) {
     const value = {
         cpu: () => s.cpu.get(),
         memory: () => s.memory.percent.get(),
@@ -133,6 +143,7 @@ function meter(stat, s, t, { levels = {}, format: formats = {} }) {
         format: text,
         tone: () => level(value(), thresholds()),
         visible: () => value() !== null,
+        tooltip,
     });
 }
 
@@ -179,9 +190,28 @@ export function history_values(history, s) {
     return typeof values === 'function' ? values : () => values.get();
 }
 
-/** @param {() => number[]} values */
-function cpu_graph(values) {
-    return w.graph(values, { kind: 'area', min: 0, max: 100, class: 'cpu-graph' });
+/**
+ * @param {() => number[]} values
+ * @param {object} tooltip the widget's
+ */
+function cpu_graph(values, tooltip) {
+    return w.graph(values, { kind: 'area', min: 0, max: 100, class: 'cpu-graph', tooltip });
+}
+
+/**
+ * The danger icon shown while the config's warning holds.
+ *
+ * @param {unknown} warning
+ * @param {object} tooltip the widget's
+ */
+function alert_icon(warning, tooltip) {
+    return w.icon(icon.alert, {
+        // Not `.warning`: that's the state vocabulary's caution colour.
+        class: 'alert',
+        tone: 'danger',
+        visible: () => warning_text(warning) !== null,
+        tooltip,
+    });
 }
 
 /**
@@ -190,7 +220,7 @@ function cpu_graph(values) {
  * @param {unknown} warning a string, null, or a signal or function of one
  * @returns {string | null}
  */
-function warning_text(warning) {
+export function warning_text(warning) {
     let v = warning;
     if (typeof v === 'function') v = v();
     else if (check.signal(v) === null) v = /** @type {{ get(): unknown }} */ (v).get();
@@ -198,26 +228,58 @@ function warning_text(warning) {
 }
 
 /**
- * "CPU 23% · load 1.50", "Memory 3.6 GiB of 15.6 GiB", swap when there is some, the CPU
- * temperature when known (and `t` given), and the warning first.
+ * The warning first, the CPU's model, then a line each: CPU with its threads and load, memory
+ * with its cache, swap when there is some, the CPU's temperature when known (and `t` given), and
+ * the uptime. Only `totals` fields: hovering starts no costlier reads.
  *
  * @param {SystemService} s
  * @param {SensorsService | null} t
  * @param {string | null} warning
  */
 export function summary(s, t, warning) {
-    const load = s.load.get();
-    const m = s.memory;
-    const swap = s.swap;
     const degrees = t?.temperature.get() ?? null;
     const lines = [
         warning,
-        `CPU ${format.percent(s.cpu.get())}${load?.length ? ` · load ${load[0].toFixed(2)}` : ''}`,
-        `Memory ${format.bytes(m.used.get())} of ${format.bytes(m.total.get())}`,
-        swap.total.get()
-            ? `Swap ${format.bytes(swap.used.get())} of ${format.bytes(swap.total.get())}`
+        s.cpu_model.get(),
+        cpu_line(s),
+        memory_line(s),
+        s.swap.total.get()
+            ? `Swap ${format.percent(s.swap.percent.get())} · ${format.bytes(s.swap.used.get())} of ${format.bytes(s.swap.total.get())}`
             : null,
-        degrees !== null ? `CPU temperature ${format.celsius(degrees)}` : null,
+        degrees !== null ? `Temperature ${format.celsius(degrees)}` : null,
+        // `up 3d 4h` as a line of its own: `Up 3d 4h`.
+        uptime_text(String(s.uptime.get()))?.replace(/^u/, 'U') ?? null,
     ];
     return lines.filter((l) => l !== null).join('\n');
+}
+
+/**
+ * "CPU 23% · 16 threads · load 1.50 1.25 1.00".
+ *
+ * @param {SystemService} s
+ */
+function cpu_line(s) {
+    const threads = s.threads.get();
+    const load = s.load.get();
+    const parts = [
+        `CPU ${format.percent(s.cpu.get())}`,
+        threads !== null ? `${threads} threads` : null,
+        load?.length ? `load ${load.map((l) => l.toFixed(2)).join(' ')}` : null,
+    ];
+    return parts.filter((p) => p !== null).join(' · ');
+}
+
+/**
+ * "Memory 36% · 11.2 GiB of 31.2 GiB · cache 6.1 GiB".
+ *
+ * @param {SystemService} s
+ */
+function memory_line(s) {
+    const m = s.memory;
+    const parts = [
+        `Memory ${format.percent(m.percent.get())}`,
+        `${format.bytes(m.used.get())} of ${format.bytes(m.total.get())}`,
+        m.cached.get() !== null ? `cache ${format.bytes(m.cached.get())}` : null,
+    ];
+    return parts.filter((p) => p !== null).join(' · ');
 }

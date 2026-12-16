@@ -929,6 +929,11 @@ entry:focus-within {
   border-spacing: var(--ranked-gap, var(--_space-2));
 }
 
+/* The bar keeps a width of its own: the name, which expands, would take the row. */
+.ranked levelbar {
+  min-width: var(--ranked-bar-width, 6em);
+}
+
 .ranked .figure {
   min-width: var(--ranked-figure-width, 3.2em);
   color: var(--_text-dim);

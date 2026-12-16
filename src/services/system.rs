@@ -11,7 +11,7 @@ use super::feeds::Feeds;
 use super::published::Published;
 use super::table::{Field, Kind, Table};
 use crate::engine::Value;
-use crate::system::{Backend, Core, Disk, Follow, Memory, Process, Snapshot};
+use crate::system::{Backend, Core, DEFAULT_INTERVAL, Disk, Follow, Memory, Process, Snapshot};
 
 static TABLE: Table = Table {
     name: "system",
@@ -25,6 +25,7 @@ static TABLE: Table = Table {
         Field::new("swap", Kind::Record).feed("totals"),
         Field::new("load", Kind::Value).feed("totals"),
         Field::new("uptime", Kind::Value).feed("totals"),
+        Field::new("interval", Kind::Value).feed("totals"),
         Field::new("cores", Kind::List).feed("details"),
         Field::new("cpu_frequency", Kind::Value).feed("details"),
         Field::new("disks", Kind::List).feed("details"),
@@ -36,20 +37,26 @@ static TABLE: Table = Table {
 pub struct SystemService {
     backed: Rc<Backed<dyn Backend>>,
     /// `services.system.interval`, told to each backend; none until set.
-    interval: Cell<Option<Duration>>,
+    set: Cell<Option<Duration>>,
+    /// What's read by: `set`, else the default. Published, so a history can name its span.
+    interval: Rc<Cell<Duration>>,
 }
 
 impl SystemService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
+        let interval = Rc::new(Cell::new(DEFAULT_INTERVAL));
+        let every = interval.clone();
+        let values = move |s: &Snapshot| values(s, every.get());
         Rc::new(Self {
             backed: Backed::new(&TABLE, backend, follow_of, values),
-            interval: Cell::default(),
+            set: Cell::default(),
+            interval,
         })
     }
 
     /// Swaps the backend: tests fake the readings with it.
     pub fn use_backend(&self, backend: Rc<dyn Backend>) {
-        if let Some(every) = self.interval.get() {
+        if let Some(every) = self.set.get() {
             backend.set_interval(every);
         }
         self.backed.use_backend(backend);
@@ -73,8 +80,10 @@ impl Service for SystemService {
         let seconds = value.as_f64().filter(|s| *s >= 1.0);
         let every = seconds.and_then(|s| Duration::try_from_secs_f64(s).ok());
         let every = every.ok_or("seconds, at least 1")?;
-        self.interval.set(Some(every));
+        self.set.set(Some(every));
+        self.interval.set(every);
         self.backed.backend().set_interval(every);
+        self.backed.republish();
         Ok(())
     }
 }
@@ -88,7 +97,7 @@ fn follow_of(feeds: &Feeds) -> Follow {
 }
 
 // The fields' values in the table's order.
-fn values(s: &Snapshot) -> Vec<Value> {
+fn values(s: &Snapshot, interval: Duration) -> Vec<Value> {
     let total = s.memory.map(|m| m.total);
     vec![
         s.available.into(),
@@ -100,6 +109,7 @@ fn values(s: &Snapshot) -> Vec<Value> {
         swap(s.memory),
         s.load.map(|l| Value::from(l.to_vec())).into(),
         s.uptime.into(),
+        interval.as_secs_f64().into(),
         Value::Array(s.cores.iter().map(core).collect()),
         s.cpu_frequency.into(),
         Value::Array(s.disks.iter().map(disk).collect()),
@@ -274,8 +284,11 @@ mod tests {
         assert!(service.set_option("interval", &"2".into()).is_err());
         assert!(service.set_option("interval", &1e300.into()).is_err(), "no panic");
         assert!(service.set_option("interval", &f64::NAN.into()).is_err());
+        let published = || service.backed.published().values().get("interval").clone();
+        assert_eq!(published(), Value::from(2.0), "the default, before any is set");
         service.set_option("interval", &5i64.into()).expect("an interval");
         assert_eq!(fake.take_requests(), [5.0]);
+        assert_eq!(published(), Value::from(5.0));
         let swapped = Rc::new(Fake::default());
         service.use_backend(swapped.clone());
         assert_eq!(swapped.take_requests(), [5.0], "a new backend is told");

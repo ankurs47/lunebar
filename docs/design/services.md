@@ -149,7 +149,8 @@ The fields, items and methods of each service are the docs site's reference:
 - **`cpu_history` is the service's,** the last 60 readings: a JS `bar.history` would start empty
   in each dropdown built on open, and drops a reading equal to the last (#341). It keeps only
   readings the service takes anyway, never polling for itself, and is cleared when reading
-  starts after a stop, so a gap isn't drawn as continuous. Widgets take a `history` option for another source
+  starts after a stop, so a gap isn't drawn as continuous. `interval` is published, so a graph of
+  it names its span. Widgets take a `history` option for another source
   (Prometheus' range API, from config).
 - **`processes`** (the busiest by CPU, with their memory share) scans `/proc` only while read:
   about a thousand files a tick, so only an open dropdown asks for it.

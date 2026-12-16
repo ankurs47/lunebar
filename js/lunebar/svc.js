@@ -201,6 +201,7 @@ import { wrap } from './service.js';
  * @property {SystemSwap} swap
  * @property {Signal<number[] | null>} load the 1, 5 and 15 minute load averages
  * @property {Signal<number | null>} uptime seconds since boot
+ * @property {Signal<number>} interval seconds between readings: `services.system.interval`, else 2
  * @property {Signal<SystemCore[]>} cores by number
  * @property {Signal<number | null>} cpu_frequency the cores' average clock, Hz
  * @property {Signal<SystemDisk[]>} disks by mount path; read every 30 s

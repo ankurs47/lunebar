@@ -312,8 +312,23 @@ when <code>/proc</code> can't be read.</p>
 <tr><td><code>warning</code></td><td>none</td><td>Your own warning, a message or a signal of one (a fan stopped): a red alert icon, and the message first in the tooltip</td></tr>
 <tr><td><code>sensors</code></td><td><code>svc.sensors</code></td><td>Your own object in place of <code>svc.sensors</code>, as <code>source</code> is for <code>svc.system</code></td></tr>
 </table>
-<div class="todo">TODO: the system dropdown (CPU, memory, sensors, disks, the busiest
-processes).</div>
+<p>Clicking opens the system dropdown: your machine's name over its CPU model, with the uptime
+beside it, and your <code>warning</code> as a banner. Then CPU (use, threads and clock, the
+temperature and load, a bar per thread, the history with the span it covers), memory as one block
+(used of total, cache, swap), the sensors, disks, and the five busiest processes. Sensors are a row
+per chip — CPU, GPU, drive, motherboard — folded to its hottest temperature; click one to see its
+readings, each temperature with a shutdown limit as a bar against it. Disks, extra clock and
+process readings happen only while it's open.</p>
+<p><code>bar.dropdowns.system(options)</code> builds the same dropdown for your own widget, and
+<code>bar.dropdowns.sensors(options)</code> just its sensors section:</p>
+<table>
+<tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>history</code></td><td>the last 60 readings</td><td>As <code>w.system</code>'s; without <code>seconds</code> the graph names no span</td></tr>
+<tr><td><code>warning</code></td><td>none</td><td>A message, or a signal of one: the banner</td></tr>
+<tr><td><code>readings</code></td><td>a row per chip</td><td>Reading ids to show instead, in order: <code>['k10temp/temp1', 'amdgpu/temp2']</code></td></tr>
+<tr><td><code>extra</code></td><td>none</td><td>Sections of your own, after the rest</td></tr>
+<tr><td><code>sensors</code></td><td><code>svc.sensors</code></td><td>Your own object in place of <code>svc.sensors</code></td></tr>
+</table>
 
 <h2 id="battery">Power</h2>
 <h3 id="battery-widget">Battery</h3>

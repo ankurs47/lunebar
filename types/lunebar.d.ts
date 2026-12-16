@@ -1852,6 +1852,10 @@ type SystemService = {
      */
     uptime: Signal<number | null>;
     /**
+     * seconds between readings: `services.system.interval`, else 2
+     */
+    interval: Signal<number>;
+    /**
      * by number
      */
     cores: Signal<SystemCore[]>;
@@ -3984,6 +3988,8 @@ declare const dropdowns: Readonly<{
     power_menu: (options?: Record<string, unknown> | undefined) => Blueprint;
     power_profiles: (options?: Record<string, unknown> | undefined) => Blueprint;
     quick_settings: (options?: Record<string, unknown> | undefined) => Blueprint;
+    sensors: (options?: Record<string, unknown> | undefined) => Blueprint;
+    system: (options?: Record<string, unknown> | undefined) => Blueprint;
     weather: (options?: Record<string, unknown> | undefined) => Blueprint;
 }>;
 
