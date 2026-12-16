@@ -80,7 +80,15 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   `w.item`s with a radio mark, their ports in the item's body under the name.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
-- Not v1: key navigation, cava, GPU and process stats.
+- **The system dropdown** is the host: its name over the CPU model, uptime as the header's chip.
+  Then flat sections: CPU (usage as the figure, threads and clock, temperature and load beside,
+  a bar per thread, the history graph captioned with its span), memory as one block (used of
+  total, cache, swap), disks, and the busiest processes. Sensors are a row per chip, collapsed,
+  with its hottest temperature; unfolded, each temperature with a `critical` is a bar against it.
+  The number of sensors has no bound and a chip row does: a machine has a handful of chips. A
+  config's own warning (a pump fan stopped) is the widget's `warning` option, a danger part on the
+  bar and a banner in the dropdown.
+- Not v1: key navigation, cava. GPU stats are #342.
 
 ## The set
 
@@ -103,7 +111,7 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
 | `w.power_profile` | Power profile | `svc.power.profile` | (`bar.dropdowns.power_profiles`) |
 | `w.power_menu` | A power icon | | `power_menu` |
 | `w.media` | What's playing | `svc.media.player` | `media` |
-| `w.system` | CPU, memory, temperature | `svc.system` | `system` |
+| `w.system` | CPU, memory, temperature | `svc.system`, `svc.sensors` | `system` |
 | `w.brightness` | Display brightness | `svc.brightness` | `brightness` |
 | `w.stay_awake` | Idle inhibit | `svc.power` | |
 | `w.quick_settings` | A gear | | `quick_settings` |
