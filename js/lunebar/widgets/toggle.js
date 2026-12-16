@@ -1,5 +1,5 @@
 // `w.toggle` (widgets.md, "Behaviour widgets"): something on or off, such as a VPN. It shows its
-// signal, `icons: [off, on]` and the one `selected` state; a click asks for the other state through
+// signal, `icons: [off, on]` (each an icon or a function giving one) and the one `selected` state; a click asks for the other state through
 // `on_toggle(next)`, or sets a writable signal itself. When `on_toggle`'s Promise settles, a
 // poll's `refresh()` is called, so the widget shows the outcome without waiting for the next tick.
 import { any, callback, list_of, text } from '../checks.js';
@@ -10,8 +10,12 @@ import { define_widget } from './define.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
 
+/** An icon, or a function giving one, for an icon that follows a signal (Wi-Fi's strength). */
 /** @type {import('./props.js').Check} */
-const icon_list = list_of(icon_check, 'two icons, [off, on]');
+const icon_or_function = (v) => (typeof v === 'function' ? null : icon_check(v));
+
+/** @type {import('./props.js').Check} */
+const icon_list = list_of(icon_or_function, 'two icons, [off, on]');
 
 /** @type {import('./props.js').Check} */
 const icons_check = (v) =>
@@ -26,7 +30,11 @@ export const toggle = define_widget('toggle', {
         const on = as_signal(active);
         setter(on, on_toggle, 'w.toggle', 'on_toggle');
         const parts = [
-            icons && icon_widget(on.choose(icons[1], icons[0])),
+            icons &&
+                icon_widget(() => {
+                    const shown = icons[on.get() ? 1 : 0];
+                    return typeof shown === 'function' ? shown() : shown;
+                }),
             label != null && label_widget(label, { xalign: 0 }),
         ];
         return row(parts, {
