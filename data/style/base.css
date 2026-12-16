@@ -122,7 +122,7 @@ window.bar.position-bottom {
 }
 
 /* Spacing between a w.row's or w.column's children. First and plain, so a widget's own rule below
-   wins: a dropdown is inside window.bar, so a bar-only default would outrank them. */
+   wins. */
 .row,
 .column {
   border-spacing: var(--_space-3);
@@ -161,10 +161,6 @@ window.bar.position-bottom > box {
   border-top: var(--bar-edge-border, var(--bar-border, none));
 }
 
-window.bar.blur {
-  --bar-opacity: 0.7;
-}
-
 /* Dropdowns take the global type, not the bar's, and tabular figures without relying on their CSS
    parent being the bar. */
 popover.dropdown {
@@ -185,10 +181,15 @@ window.bar > box {
   padding: var(--bar-padding-y, 0) var(--bar-padding-x, 6px);
 }
 
+/* The bar's content, `.bar_root`, and a dropdown's, `.dropdown_root`, are the two zones
+   (theming.md). A dropdown's popover is a CSS child of its anchor, so it sits inside `.bar_root`
+   too: rules for the bar's own layout go by child combinators from `.bar_root`, which a dropdown's
+   widgets never match. */
+
 /* The section layer, transparent by default: --section-bg draws the islands form. */
-window.bar box.left,
-window.bar box.center,
-window.bar box.right {
+.bar_root > box.left,
+.bar_root > box.center,
+.bar_root > box.right {
   background: var(--section-bg, transparent);
   border: var(--section-border, none);
   border-radius: var(--section-radius, var(--_shape-radius, 0));
@@ -198,7 +199,7 @@ window.bar box.right {
 }
 
 /* --bar-gap: the space on each side of the centre section, which keeps it centred. */
-window.bar box.center {
+.bar_root > box.center {
   margin: 0 var(--bar-gap, 0);
 }
 
@@ -207,9 +208,9 @@ box.group {
   border-spacing: var(--group-gap, var(--_space-2));
 }
 
-/* The bar's group surface, transparent by default: --group-bg draws the leaves form. Bar-scoped
-   so it does not pill a w.group inside a dropdown. */
-window.bar box.group {
+/* The bar's group surface, transparent by default: --group-bg draws the leaves form. A section's
+   child only, so it does not pill a w.group inside a dropdown. */
+.bar_root > box > box.group {
   background: var(--group-bg, transparent);
   border: var(--group-border, none);
   border-radius: var(--group-radius, var(--_shape-radius, 0));
@@ -247,8 +248,11 @@ grid.own_spacing {
   background: var(--module-selected-bg, var(--_selected-bg));
 }
 
-/* The bar's buttons draw as part of their module, not as GTK buttons. */
-window.bar button {
+/* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
+   GTK's button chrome is reset here, plainly: base.css is above GTK's theme, so priority wins it,
+   and a plain reset loses to every class below by specificity. One set of hover and pressed rules
+   reads the control variables. */
+button {
   background: none;
   border: none;
   box-shadow: none;
@@ -256,61 +260,37 @@ window.bar button {
   min-height: 0;
   min-width: 0;
   padding: 0;
-}
-
-/* Control: buttons, clickable rows, chip buttons and hoverable cells (widgets.md, "Primitives").
-   One set of hover and pressed rules, reading the control variables. The base stays transparent —
-   GTK's button chrome is reset once in `window.bar button` above. Each also under window.bar to
-   outrank that reset (dropdowns are its CSS children too); GTK CSS has no :where() to lower the
-   reset instead. */
-button {
   border-radius: var(--control-radius, var(--radius-sm, 4px));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 button:hover,
-.clickable:hover,
-window.bar button:hover {
+.clickable:hover {
   background: var(--_hover-bg);
   box-shadow: var(--hover-shadow, none);
 }
 
 button:active,
-.clickable:active,
-window.bar button:active {
+.clickable:active {
   background: var(--_pressed-bg);
 }
 
-/* The state vocabulary. Each also under window.bar, to outrank the bar's button reset above
-   (`color: inherit`) on a button with the state, such as an urgent workspace. GTK CSS has no
-   :where() to lower the reset instead. */
+/* The state vocabulary. */
 
-.warning,
-window.bar .warning {
+.warning {
   color: var(--warning);
 }
 
 .critical,
 .urgent,
-.error,
-window.bar .critical,
-window.bar .urgent,
-window.bar .error {
+.error {
   color: var(--danger);
 }
 
 .muted,
 .off,
-.empty,
-window.bar .muted,
-window.bar .off,
-window.bar .empty {
+.empty {
   color: var(--_text-muted);
-}
-
-.charging,
-window.bar .charging {
-  color: var(--success);
 }
 
 /* `status:` (widgets.md): a widget with no value yet or a failed update dims; the line above a
@@ -348,36 +328,36 @@ window.bar .charging {
 
 /* `w.strip`: the bar's row of selectable buttons (workspaces, the taskbar, the tray): the one
    `selected` state filled, `urgent` from the state vocabulary, a non-active focused one tinted. */
-window.bar .strip {
+.strip {
   border-spacing: var(--strip-gap, var(--_space-1));
 }
 
-window.bar .strip button {
+.strip button {
   padding: var(--strip-padding, 0 var(--_space-2));
   border-radius: var(--strip-radius, var(--radius-sm, 4px));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
-window.bar .strip button.workspace {
+.strip button.workspace {
   min-width: var(--workspace-width, 24px);
 }
 
-window.bar .strip button:hover,
-window.bar .strip button.open {
+.strip button:hover,
+.strip button.open {
   background: var(--strip-hover-bg, var(--_surface-raised));
 }
 
-window.bar .strip button.focused {
+.strip button.focused {
   background: var(--strip-focused-bg, alpha(var(--accent), 0.2));
 }
 
-window.bar .strip button.selected {
+.strip button.selected {
   background: var(--strip-selected-bg, var(--accent));
   color: var(--on-accent);
 }
 
 /* A strip button's icon and label. */
-window.bar .strip button > box {
+.strip button > box {
   border-spacing: var(--strip-gap, var(--_space-2));
 }
 
@@ -398,7 +378,7 @@ entry:focus-within {
 
 /* The parts (widgets.md, "Parts"): the built-ins' dropdown language for a config's own panels. A
    section is a tile with a caption in small capitals; rows inside it are facts, stats, items and
-   levels. Buttons are under window.bar to outrank the bar's button reset. */
+   levels. */
 
 .header {
   border-spacing: var(--header-gap, var(--_space-4));
@@ -495,10 +475,6 @@ entry:focus-within {
   color: var(--_text-muted);
 }
 
-.stat {
-  border-spacing: 4px;
-}
-
 /* `w.item`: a list's row, and a tray menu's entries (tray_menu.js), which are buttons that take the
    same look. The row variables let a theme size and tint every row at once; the
    button's chrome is the control primitive's (reset once, above), so only the row's own shape and
@@ -508,18 +484,14 @@ entry:focus-within {
   border-spacing: var(--row-gap, var(--_space-4));
 }
 
-window.bar .item > button,
 .item > button,
-window.bar .tray_menu button.entry,
 .tray_menu button.entry {
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
-window.bar .item > button:hover,
 .item > button:hover,
-window.bar .tray_menu button.entry:hover,
 .tray_menu button.entry:hover {
   background: var(--row-hover-bg, alpha(var(--text), 0.08));
 }
@@ -532,30 +504,26 @@ window.bar .tray_menu button.entry:hover,
 }
 
 /* The one current-item state, on the row rather than the item's whole column. */
-.item.selected,
-window.bar .item.selected {
+.item.selected {
   background: none;
   color: inherit;
   box-shadow: none;
   border-color: transparent;
 }
 
-.item.selected > button,
-window.bar .item.selected > button {
+.item.selected > button {
   background: var(--row-selected-bg, var(--_selected-bg));
 }
 
 /* The armed state, the same way: the row takes the danger wash, not the whole column. */
-.item.armed,
-window.bar .item.armed {
+.item.armed {
   background: none;
   color: inherit;
   box-shadow: none;
   border-color: transparent;
 }
 
-.item.armed > button,
-window.bar .item.armed > button {
+.item.armed > button {
   background: var(--armed-bg, alpha(var(--danger), 0.12));
   color: var(--armed-fg, var(--danger));
 }
@@ -598,7 +566,6 @@ window.bar .item.armed > button {
   color: var(--_text-muted);
 }
 
-window.bar .level button.mute,
 .level button.mute {
   min-width: var(--level-mute-size, 34px);
   min-height: var(--level-mute-size, 34px);
@@ -610,12 +577,10 @@ window.bar .level button.mute,
   color: var(--tone, var(--accent));
 }
 
-window.bar .level button.mute:hover,
 .level button.mute:hover {
   background: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
 }
 
-window.bar .level.muted button.mute,
 .level.muted button.mute {
   background: alpha(var(--_text-muted), 0.16);
   color: var(--_text-muted);
@@ -625,7 +590,6 @@ window.bar .level.muted button.mute,
   border-spacing: var(--choice-gap, var(--_space-2));
 }
 
-window.bar .choices button.choice,
 .choices button.choice {
   border-radius: var(--choice-radius, var(--radius-sm, 4px));
   padding: var(--choice-padding, var(--_space-2) var(--_space-3));
@@ -637,7 +601,6 @@ window.bar .choices button.choice,
 }
 
 /* The one current-item state: the selected choice paints as `.selected` does. */
-window.bar .choices button.choice.selected,
 .choices button.choice.selected {
   background: var(--_selected-bg);
   color: var(--_selected-fg);
@@ -698,6 +661,11 @@ window.bar .choices button.choice.selected,
   background: var(--chip-bg, var(--_surface-raised));
   color: var(--chip-fg, var(--text));
   font-size: var(--font-sm, 0.85em);
+}
+
+/* A clickable chip is a button around its row, which takes the gap. */
+.chip > box {
+  border-spacing: var(--chip-gap, var(--_space-1));
 }
 
 /* Toned, its text and icon take the hue; the background comes from its variant, or a wash. */
@@ -860,16 +828,14 @@ tooltip {
 /* Primitives that GTK's theme draws in its own accent */
 
 scale trough,
-levelbar trough,
-progressbar trough {
+levelbar trough {
   background: var(--_track);
   min-height: var(--track-height, 4px);
   border-radius: var(--track-radius, 999px);
 }
 
 scale trough highlight,
-levelbar block.filled,
-progressbar progress {
+levelbar block.filled {
   background: var(--tone, var(--accent));
   border-radius: var(--track-radius, 999px);
 }
@@ -951,12 +917,6 @@ switch slider {
 
 switch:checked slider {
   background: var(--switch-thumb-on, var(--on-accent));
-}
-
-checkbutton check:checked,
-checkbutton radio:checked {
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 spinner {
@@ -1052,9 +1012,7 @@ image.toned,
 }
 
 /* `emphasis`: loudness, apart from hue. Untoned, the greys; toned, the tone mixed toward the
-   surface by the same amounts. The greys are also under window.bar, to outrank the bar's button
-   reset (`color: inherit`), which would otherwise beat them on a button (a calendar cell, a tray
-   item). */
+   surface by the same amounts. */
 .emphasis-strong {
   font-weight: var(--weight-strong, 700);
 }
@@ -1063,18 +1021,15 @@ image.toned,
   font-weight: normal;
 }
 
-.emphasis-dim,
-window.bar .emphasis-dim {
+.emphasis-dim {
   color: var(--_text-dim);
 }
 
-.emphasis-muted,
-window.bar .emphasis-muted {
+.emphasis-muted {
   color: var(--_text-muted);
 }
 
-.emphasis-faint,
-window.bar .emphasis-faint {
+.emphasis-faint {
   color: var(--_text-faint);
 }
 
@@ -1091,59 +1046,50 @@ window.bar .emphasis-faint {
 }
 
 /* The one current-item state: the active workspace, the open module, the current choice, today.
-   Under window.bar to outrank the bar's button reset, and before the variants, so a variant a
-   widget sets deliberately (today's `variant: filled`) paints over the state's own. */
-.selected,
-window.bar .selected {
+   Before the variants, so a variant a widget sets deliberately (today's `variant: filled`) paints
+   over the state's own. */
+.selected {
   background: var(--_selected-bg);
   color: var(--_selected-fg);
   border-color: var(--selected-border, currentColor);
   box-shadow: var(--selected-shadow, none);
 }
 
-/* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. Each also
-   under window.bar to outrank the bar's button reset on a w.button. */
-.variant-plain,
-window.bar .variant-plain {
+/* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. */
+.variant-plain {
   color: var(--tone, var(--accent));
 }
 
-.variant-tinted,
-window.bar .variant-tinted {
+.variant-tinted {
   background: var(--tinted-bg, alpha(var(--tone, var(--accent)), 0.16));
   color: var(--tone, var(--accent));
 }
 
-.variant-filled,
-window.bar .variant-filled {
+.variant-filled {
   background: var(--tone, var(--accent));
   color: var(--on-tone, var(--on-accent));
 }
 
-.variant-outline,
-window.bar .variant-outline {
+.variant-outline {
   border: var(--outline-border, var(--border-width, 1px) solid var(--tone, var(--accent)));
   color: var(--tone, var(--accent));
 }
 
 /* `size`: type, icons and padding scale together; type from the font scale, padding from the
    space steps, so --density reaches it. */
-.size-sm,
-window.bar .size-sm {
+.size-sm {
   font-size: var(--font-sm, 0.85em);
   -gtk-icon-size: var(--icon-sm, 14px);
   padding: var(--_space-1) var(--_space-2);
 }
 
-.size-md,
-window.bar .size-md {
+.size-md {
   font-size: 1em;
   -gtk-icon-size: var(--icon-md, 18px);
   padding: var(--_space-2) var(--_space-3);
 }
 
-.size-lg,
-window.bar .size-lg {
+.size-lg {
   font-size: var(--font-lg, 1.2em);
   -gtk-icon-size: var(--icon-lg, 24px);
   padding: var(--_space-3) var(--_space-4);
@@ -1192,15 +1138,13 @@ image {
   box-shadow: var(--overlay-shadow, var(--_shadow-3));
 }
 
-/* States: one rule each, reading the state variables, and under window.bar to outrank the bar's
-   button reset. GTK marks an insensitive widget's children :disabled too, so only the controls
+/* States: one rule each, reading the state variables. GTK marks an insensitive widget's children :disabled too, so only the controls
    themselves fade, not each level again. (`selected` is before the variants, so a variant paints
    over it.) */
 
 /* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
    component's own rules give it its surface. */
-.armed,
-window.bar .armed {
+.armed {
   background: var(--armed-bg, none);
   color: var(--armed-fg, var(--danger));
   box-shadow: var(--armed-shadow, none);
@@ -1215,8 +1159,7 @@ switch:disabled {
 }
 
 /* `w.media`'s dropdown (builtins.md): the cover is a rounded square, the controls are a centered
-   row of round buttons, and the toggles (shuffle, repeat) read selected while on. The bar text
-   dims while the player is paused. */
+   row of round buttons, and the toggles (shuffle, repeat) read selected while on. */
 .media .cover {
   border-radius: var(--radius-md, 8px);
   background: var(--_surface-sunken);
@@ -1234,8 +1177,4 @@ switch:disabled {
 
 .media scale {
   min-width: 140px;
-}
-
-window.bar .media:not(.playing) label {
-  color: var(--_text-muted);
 }

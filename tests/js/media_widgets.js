@@ -11,7 +11,7 @@ const SONG = { id: 'a', name: 'Spotify', status: 'playing', title: 'Song', artis
 host.fake_media({ players: [SONG] });
 const { dropdowns, w } = await import('lunebar');
 const { cover_of } = await import('lunebar:/lunebar/builtins/media.js');
-const { assert_frees, on_bar, opened, texts } = await import('./tree.js');
+const { assert_frees, on_bar, opened, texts, with_class } = await import('./tree.js');
 
 test('the bar shows artist and title, and hides without a player', async () => {
     host.fake_media({ players: [SONG] });
@@ -21,6 +21,20 @@ test('the bar shows artist and title, and hides without a player', async () => {
     host.fake_media({ players: [] });
     await settle();
     assert_eq(widget().visible, false);
+});
+
+test('the bar text is muted while not playing; the dropdown is not', async () => {
+    host.fake_media({ players: [{ ...SONG, status: 'paused' }] });
+    await settle();
+    const widget = on_bar(w.media({ name: 'b' }));
+    const muted = () => with_class(widget(), 'emphasis-muted').length;
+    assert_eq(muted(), 1);
+    const card = opened(() => dropdowns.media());
+    assert_eq(with_class(card.tree(), 'emphasis-muted').length, 0);
+    host.fake_media({ players: [SONG] });
+    await settle();
+    assert_eq(muted(), 0);
+    card.dispose();
 });
 
 test('the dropdown builds, and its controls are inert, with no player', async () => {

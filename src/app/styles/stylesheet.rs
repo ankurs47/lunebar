@@ -141,3 +141,60 @@ pub(super) fn apply_color_scheme(provider: &gtk::CssProvider) {
 fn shown_path(path: &Path, root: &Path) -> String {
     path.strip_prefix(root).unwrap_or(path).to_string_lossy().into_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{TempDir, on_main_context, temp_dir};
+
+    const SHIPPED: &[&str] = &[
+        "data/style/base.css",
+        "data/themes/default/theme.css",
+        "data/themes/islands/theme.css",
+        "data/themes/islands-leaf/theme.css",
+        "data/themes/leaves/theme.css",
+    ];
+
+    // GTK parses CSS only once initialized, which needs a display: without one (the plain
+    // `cargo test` job) this passes without parsing; CI's smoke job runs it in headless Sway.
+    #[test]
+    fn styles_shipped_stylesheets_parse_without_errors() {
+        let errors = on_main_context(|| {
+            if gtk::init().is_err() {
+                return Vec::new();
+            }
+            let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+            let dir = temp_dir();
+            let colors = rendered_matugen(&manifest.join("data/init/matugen/colors.css"), &dir);
+            let init = [Source::File(manifest.join("data/init/style.css")), Source::File(colors)];
+            let sources = SHIPPED.iter().map(|name| Source::BuiltIn(name)).chain(init);
+            sources.flat_map(|source| errors_in(source, manifest)).collect::<Vec<_>>()
+        });
+        assert_eq!(errors, Vec::<String>::new());
+    }
+
+    fn errors_in(source: Source, root: &Path) -> Vec<String> {
+        let sheet = Stylesheet::new(source, 0, false);
+        let (_, errors) = sheet.parse();
+        sheet.located(&errors, root)
+    }
+
+    /// The matugen template as matugen renders it, a colour in each placeholder, in `dir`.
+    fn rendered_matugen(template: &Path, dir: &TempDir) -> PathBuf {
+        let text = std::fs::read_to_string(template).unwrap();
+        let out = dir.path().join("colors.css");
+        std::fs::write(&out, placeholders_filled(&text)).unwrap();
+        out
+    }
+
+    fn placeholders_filled(text: &str) -> String {
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some((before, after)) = rest.split_once("{{") {
+            out.push_str(before);
+            out.push_str("#808080");
+            rest = after.split_once("}}").map_or("", |(_, tail)| tail);
+        }
+        out + rest
+    }
+}

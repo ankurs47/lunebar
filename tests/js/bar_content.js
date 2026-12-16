@@ -40,6 +40,11 @@ test('sections are the centre box’s boxes, their children modules', () => {
     assert_eq(right.children.length, 0);
 });
 
+test('the centre box is .bar_root, the zone base.css scopes bar layout to', () => {
+    const content = build({ left: ['a'] });
+    assert_eq([content().type, has(content(), 'bar_root')], ['GtkCenterBox', true]);
+});
+
 test('components get the output and the bar’s name', () => {
     const content = build({ center: [({ output, bar }) => `${bar} on ${output.connector}`] });
     assert_eq(content().children[1].children[0].text, 'main on DP-1');

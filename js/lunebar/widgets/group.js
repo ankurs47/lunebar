@@ -17,19 +17,20 @@ import { Widget } from './widget.js';
 const groups = new WeakSet();
 
 /**
- * Where a section's or a group's children go: each gets `.module`, except groups, whose own
- * children are the modules.
+ * Where a section's or a group's children go: on the bar each gets `.module`, except groups, whose
+ * own children are the modules; in a dropdown, which has no modules, none does.
  *
  * @param {Widget} box
  * @param {(widget: Widget) => void} [on_place] also called for each widget placed
  * @param {(widget: Widget) => void} [on_remove]
+ * @param {boolean} [on_bar]
  * @returns {import('./range.js').Host}
  */
-export function module_host(box, on_place = () => {}, on_remove = () => {}) {
+export function module_host(box, on_place = () => {}, on_remove = () => {}, on_bar = true) {
     const host = box_host(box);
     return {
         place: (widget, after) => {
-            if (!groups.has(widget)) widget.add_class('module');
+            if (on_bar && !groups.has(widget)) widget.add_class('module');
             host.place(widget, after);
             on_place(widget);
         },
@@ -56,7 +57,12 @@ export const group = define({
         const { visible: _, ...rest } = bp.props;
         apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
         bind_prop(bp, 'visible', mount, (v) => shown.set_wanted(v));
-        fill(new Range(module_host(widget, shown.track, shown.untrack)), bp.children, mount);
+        const on_bar = mount.dropdown === null;
+        fill(
+            new Range(module_host(widget, shown.track, shown.untrack, on_bar)),
+            bp.children,
+            mount,
+        );
         return widget;
     },
 });

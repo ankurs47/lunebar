@@ -20,6 +20,13 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
 - **Styles and shapes are variables, not classes:** Quickshell's shape and style axes map onto
   `--shape-radius` and the surface variables, edge-aware through the bar's `position-*` class, so
   a theme is still only variables.
+- **Two zones, `.bar_root` and `.dropdown_root`:** a dropdown's popover is a CSS child of its
+  anchor, so `window.bar <descendant>` rules leak into dropdowns. Rules for the bar's own layout
+  (sections, the group surface) go by child combinators from `.bar_root`; everything else in
+  base.css is unscoped. Only the bar marks modules, so `.module` never appears in a dropdown.
+- **base.css resets GTK's button chrome with a plain `button` rule:** its provider is above GTK's
+  theme, so priority beats the theme and Lunebar's own classes beat the reset by specificity. A
+  `window.bar button` reset outranked `.chip`, `.module`, `.selected` and the variants.
 - **Reduced motion is GTK's:** `gtk-enable-animations` turns CSS animations off; the
   `prefers-reduced-motion` query needs GTK 4.22, above the 4.20 lunebar targets.
 
@@ -38,7 +45,7 @@ Lowest first; a higher priority wins whatever the specificity.
 | `bar.css` calls ([api.md](api.md#generated-css)) | `USER + 5` |
 
 The base stylesheet recolors every primitive GTK's theme hardcodes (sliders, switches, level bars,
-check buttons, spinner). It sets no font and no bar `min-height` (which would override a
+spinner). It sets no font and no bar `min-height` (which would override a
 bar's `height`).
 
 ## Themes
@@ -68,5 +75,8 @@ matter for the code:
   `style.css` to import; it sets the public names from Material roles and leaves `--success` and
   `--warning` to the theme. Lunebar reads `@import` lines itself to watch imported files, so a
   matugen rewrite restyles at once.
+- A unit test (`cargo test --lib styles`, run in headless Sway by CI) parses base.css, every
+  built-in theme, `data/init/style.css` and the rendered matugen template, and fails on any
+  parse error.
 - Light and dark: Lunebar sets each provider's `prefers-color-scheme` from
   `gtk-interface-color-scheme` and updates it on change.
