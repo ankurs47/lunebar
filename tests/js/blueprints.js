@@ -103,6 +103,65 @@ test('a click handler is a function or a command', () => {
     );
 });
 
+test('a button needs a primary click action: on_click or a dropdown the left button opens', () => {
+    const wrong =
+        'w.button: give on_click, or a dropdown the left button opens; a middle or right click alone goes on a w.row or w.column';
+    assert_eq(thrown(() => w.button('x')).message, wrong);
+    assert_eq(thrown(() => w.button('x', { on_middle_click: () => {} })).message, wrong);
+    assert_eq(
+        thrown(() => w.button('x', { dropdown: w.dropdown(() => 'y', { button: 'right' }) }))
+            .message,
+        wrong,
+    );
+    w.button('x', { on_click: () => {} });
+    w.button('x', { dropdown: () => 'y' });
+    w.row(['x'], { on_middle_click: () => {} });
+});
+
+test('an icon button needs an icon and a primary click action', () => {
+    assert_eq(
+        thrown(() => w.icon_button(icon.close)).message.startsWith('w.icon_button: give on_click'),
+        true,
+    );
+    assert_eq(
+        thrown(() => w.icon_button(/** @type {any} */ (undefined), { on_click: () => {} })).message,
+        "w.icon_button(icon, options): 'icon' is missing",
+    );
+    w.icon_button(icon.close, { tooltip: 'Close', on_click: () => {} });
+});
+
+test('confirm: true, a prompt or { prompt, timeout }, and only with on_click', () => {
+    const on_click = () => {};
+    /** @type {import('lunebar:/lunebar/widgets/confirm.js').Confirm[]} */
+    const given = [true, 'Sure?', { prompt: 'Sure?', timeout: '2s' }, { timeout: 1 }];
+    for (const confirm of given) {
+        w.button('x', { confirm, on_click });
+    }
+    for (const confirm of [{ wait: 1 }, { prompt: 42 }, { prompt: null }, false]) {
+        assert_eq(
+            thrown(() =>
+                w.button('x', { confirm: /** @type {any} */ (confirm), on_click }),
+            ).message.startsWith(
+                "w.button: 'confirm': expected true, a prompt, or { prompt, timeout }",
+            ),
+            true,
+            JSON.stringify(confirm),
+        );
+    }
+    const wrong = "'confirm' needs on_click, and no dropdown on the left button";
+    assert_eq(
+        thrown(() => w.icon_button(icon.close, { confirm: true, dropdown: () => 'y' })).message,
+        `w.icon_button: ${wrong}`,
+    );
+    assert_eq(
+        thrown(() => w.button('x', { confirm: true, on_click, dropdown: () => 'y' })).message,
+        `w.button: ${wrong}`,
+        'the dropdown would replace on_click',
+    );
+    const right = w.dropdown(() => 'y', { button: 'right' });
+    w.button('x', { confirm: true, on_click, dropdown: right });
+});
+
 test('a command handler spawns it, then closes the dropdown it is in', () => {
     let closed = 0;
     const owner = new Owner(current_owner());

@@ -2614,6 +2614,11 @@ declare namespace ___builtins_all_js {
   };
 }
 
+type Confirm = true | string | {
+    prompt?: string;
+    timeout?: number | string;
+};
+
 declare const primitives: {
     row: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -3336,6 +3341,37 @@ declare const primitives: {
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
         status: Prop$1<Action | Source<any>, false>;
+        confirm: Prop$1<Confirm, false>;
+    }>;
+    icon_button: WidgetFunction<readonly ["icon"], {
+        name: Prop$1<string, false>;
+        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop$1<string, false>;
+        tone: Prop$1<string | null, true>;
+        emphasis: Prop$1<string | null, true>;
+        variant: Prop$1<string | null, true>;
+        size: Prop$1<string | null, true>;
+        surface: Prop$1<string | null, true>;
+        visible: Prop$1<boolean, true>;
+        tooltip: Prop$1<string | number | null, true>;
+        tooltip_markup: Prop$1<string | number | null, true>;
+        sensitive: Prop$1<boolean, true>;
+        hexpand: Prop$1<boolean, true>;
+        vexpand: Prop$1<boolean, true>;
+        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
+        span: Prop$1<number, true>;
+        min_width: Prop$1<number, true>;
+        min_height: Prop$1<number, true>;
+        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
+        on_hover: Prop$1<(...args: any[]) => unknown, false>;
+        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop$1<Action | Source<any>, false>;
+        confirm: Prop$1<Confirm, false>;
+        icon: Prop$1<string | IconRef | null, true>;
     }>;
     slider: WidgetFunction<readonly ["value"], {
         name: Prop$1<string, false>;

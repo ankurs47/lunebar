@@ -4,7 +4,7 @@
 import { boolean, handler, one_of, text } from '../../checks.js';
 import { icon } from '../../icons/icon.js';
 import { column, row } from '../box.js';
-import { button } from '../button.js';
+import { any_button } from '../button.js';
 import { tone_check } from '../common_props.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
@@ -59,7 +59,7 @@ export const item = define_widget(
             const expanded = state_of(options, 'expanded');
             return column(
                 [
-                    button(
+                    any_button(
                         row([
                             lead(lead_icon, mark, checked, options.tone),
                             titles(title, subtitle, options.tone),

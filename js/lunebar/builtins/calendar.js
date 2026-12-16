@@ -146,8 +146,8 @@ function cell_size(kind) {
 
 /**
  * The weekday names and six weeks of days; scrolling changes month. The one-off grid: its cells
- * are plain controls filling their cell, sized by `cell_size`; today is the one `selected` state
- * with the accent filled, and the loudness of the rest comes from `emphasis`.
+ * are labels (a click does nothing) filling their cell, sized by `cell_size`; today is the one
+ * `selected` state with the accent filled, and the loudness of the rest comes from `emphasis`.
  *
  * @param {import('../signal.js').State<number>} shown
  * @param {() => Cell[]} cells
@@ -158,7 +158,7 @@ function month_grid(shown, cells, week_numbers) {
     const cell = (c) => {
         // A cell's kind never changes: its slot decides it. Its state stays a class for overrides.
         const kind = c.kind.get();
-        return w.button(c.text, {
+        return w.label(c.text, {
             class: [kind, { selected: c.today, today: c.today }],
             tone: () => (c.today.get() ? 'accent' : null),
             variant: () => (c.today.get() ? 'filled' : null),

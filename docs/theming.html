@@ -304,7 +304,9 @@ only dropdowns, start from <code>.dropdown_root</code>.</p>
 <tr><td><code>row</code>, <code>column</code></td><td><code>w.row</code>, <code>w.column</code></td><td>Always</td></tr>
 <tr><td><code>gap-none</code> … <code>gap-lg</code></td><td><code>w.row</code>, <code>w.column</code>, <code>w.group</code>, <code>w.grid</code> given a <code>gap</code></td><td>While it is given</td></tr>
 <tr><td>type and <code>name</code></td><td>Built-ins; <code>name</code> on any widget</td><td>Always</td></tr>
-<tr><td><code>clickable</code></td><td>Widgets with click, scroll or dropdown</td><td>Always</td></tr>
+<tr><td><code>clickable</code></td><td>Widgets with <code>on_click</code>, a dropdown the left button opens, or <code>on_scroll</code> (not a middle or right click alone)</td><td>Always</td></tr>
+<tr><td><code>default_variant</code></td><td><code>w.button</code>, <code>w.icon_button</code> given no <code>variant</code>: the ghost look</td><td>Always</td></tr>
+<tr><td><code>armed</code></td><td>A control with <code>confirm</code></td><td>After the first click, until the second or the timeout</td></tr>
 <tr><td><code>open</code></td><td>Anchor, tray item, taskbar icon</td><td>While its dropdown is open</td></tr>
 <tr><td><code>error</code></td><td>A widget whose callback threw</td><td>Until it next succeeds</td></tr>
 <tr><td><code>pending</code>, <code>failed</code>, <code>stale</code></td><td>A widget with <code>status:</code></td><td>As its source stands</td></tr>
@@ -326,7 +328,7 @@ may change. A part class is scoped by its component: <code>.item .title</code> a
 <code>.header .title</code> are separate hooks.</p>
 <table>
 <tr><th>Kind</th><th>Classes</th></tr>
-<tr><td>Components</td><td><code>.header</code>, <code>.status_line</code>, <code>.section</code>, <code>.empty</code>, <code>.separator</code>, <code>.item</code>, <code>.level</code>, <code>.gauge</code>, <code>.table</code>, <code>.message</code>, <code>.stat</code>, <code>graph</code>, <code>.progress</code>, <code>.ranked</code>, <code>.button</code>, <code>.choices</code>, <code>.switch</code>, <code>.entry</code>, <code>.chip</code>; on the bar <code>.module</code>, <code>.strip</code>, <code>.toggle</code>, <code>.group</code>, and <code>left</code>/<code>center</code>/<code>right</code> sections</td></tr>
+<tr><td>Components</td><td><code>.header</code>, <code>.status_line</code>, <code>.section</code>, <code>.empty</code>, <code>.separator</code>, <code>.item</code>, <code>.level</code>, <code>.gauge</code>, <code>.table</code>, <code>.message</code>, <code>.stat</code>, <code>graph</code>, <code>.progress</code>, <code>.ranked</code>, <code>.button</code>, <code>.icon_button</code>, <code>.choices</code>, <code>.switch</code>, <code>.entry</code>, <code>.chip</code>; on the bar <code>.module</code>, <code>.strip</code>, <code>.toggle</code>, <code>.group</code>, and <code>left</code>/<code>center</code>/<code>right</code> sections</td></tr>
 <tr><td>Parts</td><td><code>.icon</code>, <code>.title</code>, <code>.subtitle</code>, <code>.caption</code>, <code>.body</code>, <code>.detail</code>, <code>.note</code>, <code>.display</code>, <code>.figure</code>, <code>.value</code>, <code>.key</code>, <code>.trailing</code>, <code>.lead</code>, <code>.actions</code>, <code>.choice</code>, <code>.track</code>, <code>.fill</code></td></tr>
 <tr><td>Roles</td><td><code>.role-&lt;role&gt;</code> alongside the part class</td></tr>
 <tr><td>Options</td><td><code>.tone-&lt;tone&gt;</code>, <code>.emphasis-&lt;level&gt;</code>, <code>.variant-&lt;variant&gt;</code>, <code>.size-&lt;size&gt;</code>, <code>.surface-&lt;level&gt;</code>, <code>.gap-&lt;step&gt;</code></td></tr>

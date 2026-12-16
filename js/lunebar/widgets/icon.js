@@ -24,17 +24,27 @@ export const icon = define({
     content: ['icon'],
     props: { ...COMMON_PROPS, icon: value(icon_check) },
     build(bp, mount) {
-        const widget = new Widget('image');
-        bind_prop(bp, 'icon', mount, (v) => {
-            try {
-                show_icon(widget, v);
-            } catch (e) {
-                report_at(bp.site, message_of(e), 'a prop');
-            }
-        });
-        return apply_common(widget, bp, mount);
+        return apply_common(icon_image(bp, mount), bp, mount);
     },
 });
+
+/**
+ * A GtkImage showing `bp`'s `icon` prop, a bad one reported at the blueprint's call.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+export function icon_image(bp, mount) {
+    const widget = new Widget('image');
+    bind_prop(bp, 'icon', mount, (v) => {
+        try {
+            show_icon(widget, v);
+        } catch (e) {
+            report_at(bp.site, message_of(e), 'a prop');
+        }
+    });
+    return widget;
+}
 
 /**
  * Shows `v` in `image`; throws for an unknown `bar.icon` name.

@@ -17,7 +17,10 @@ export default {
     bars: {
         main: {
             left: [w.workspaces(), w.label('Lunebar')],
-            center: [w.button([icon.wifi(70), 'Button']), w.toggle(state(true), { label: 'On' })],
+            center: [
+                w.button([icon.wifi(70), 'Button'], { on_click: () => {} }),
+                w.toggle(state(true), { label: 'On' }),
+            ],
             right: [
                 w.group([
                     w.meter(icon.volume(60), state(60)),

@@ -53,9 +53,10 @@ const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 
  * @param {Widget} leaf
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {import('./confirm.js').Confirmation | null} [confirm] the control's `confirm`
  * @returns {Widget}
  */
-export function apply_common(leaf, bp, mount) {
+export function apply_common(leaf, bp, mount, confirm = null) {
     const widget = anchor_for(leaf, bp);
     apply_names(widget, bp, mount);
     apply_class_props(widget, bp, mount);
@@ -67,15 +68,41 @@ export function apply_common(leaf, bp, mount) {
     bind_prop(bp, 'min_height', mount, (v) => widget.set('height_request', gtk_limit(v)));
     // An anchor stays shown while its own dropdown is open (dropdowns.md, "Behaviour").
     bind_prop(bp, 'visible', mount, (v) => (anchor ? anchor.show(v) : widget.set(visible, v)));
-    if ('status' in bp.props) apply_status(widget, bp, mount);
+    apply_tooltips(widget, bp, mount, confirm?.prompt ?? null);
+    bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
+    connect_handlers(widget, bp, mount, anchor, confirm?.guard ?? ((run) => run));
+    return widget;
+}
+
+/** @typedef {(run: () => unknown) => () => unknown} Guard */
+
+/**
+ * The tooltip props, or the `status` prop's tooltip; while `prompt` holds text (`confirm` armed),
+ * it shows instead, and the tooltip last set comes back when it goes.
+ *
+ * @param {Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ * @param {import('../signal.js').Signal<string | null> | null} prompt
+ */
+function apply_tooltips(widget, bp, mount, prompt) {
+    /** @type {[string, string | null]} */
+    let last = ['tooltip_text', null];
+    const set = (/** @type {string} */ property, /** @type {string | null} */ v) => {
+        last = [property, v];
+        if (prompt?.peek() == null) widget.set(property, v);
+    };
+    if (prompt) {
+        const show = (/** @type {string | null} */ p) =>
+            p === null ? widget.set(...last) : widget.set('tooltip_text', p);
+        bind(mount.owner, prompt, show, "the 'confirm' prompt");
+    }
+    if ('status' in bp.props) apply_status(widget, bp, mount, set);
     else {
         for (const [key, property] of Object.entries(TOOLTIPS)) {
-            bind_prop(bp, key, mount, (v) => widget.set(property, v ? String(v) : null));
+            bind_prop(bp, key, mount, (v) => set(property, v ? String(v) : null));
         }
     }
-    bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
-    connect_handlers(widget, bp, mount, anchor);
-    return widget;
 }
 
 /**
@@ -182,25 +209,20 @@ function replace_classes(widget, bp, mount, given) {
 
 /**
  * The `on_*` handlers and the dropdown, which replaces the handler for the button that opens it; a
- * widget with any of them but `on_hover` gets the `clickable` class (theming.md).
+ * widget with a primary click action (`on_click`, or a dropdown the left button opens) or
+ * `on_scroll` gets the `clickable` class (theming.md), a middle or right click alone doesn't.
  *
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
  * @param {Anchor | null} anchor the widget's dropdown
+ * @param {Guard} guard
  */
-function connect_handlers(widget, bp, mount, anchor) {
+function connect_handlers(widget, bp, mount, anchor, guard) {
     const { props } = bp;
     const self = self_of(anchor);
     const handler = (/** @type {string} */ key) => handler_of(bp, key, mount, self);
-    /** @type {[number, () => void][]} */
-    let clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [b, handler(key)]);
-    if (anchor && anchor.button !== null) {
-        clicks = [
-            ...clicks.filter(([b]) => b !== anchor.button),
-            [anchor.button, () => anchor.toggle()],
-        ];
-    }
+    const clicks = clicks_of(props, handler, anchor, guard);
     if (clicks.length > 0) connect_clicks(widget, clicks);
     if ('on_scroll' in props) {
         const fn = handler('on_scroll');
@@ -209,7 +231,29 @@ function connect_handlers(widget, bp, mount, anchor) {
         });
     }
     if ('on_hover' in props) widget.on('hover', handler('on_hover'));
-    if (clicks.length > 0 || 'on_scroll' in props) widget.add_class('clickable');
+    const primary = clicks.some(([b]) => b === 1);
+    if (primary || 'on_scroll' in props) widget.add_class('clickable');
+}
+
+/**
+ * The click handlers by mouse button: the `on_*` click props, `on_click` through `guard`, and the
+ * dropdown's toggle in place of its button's.
+ *
+ * @param {Record<string, unknown>} props
+ * @param {(key: string) => (...args: any[]) => unknown} handler
+ * @param {Anchor | null} anchor
+ * @param {Guard} guard
+ * @returns {[number, () => unknown][]}
+ */
+function clicks_of(props, handler, anchor, guard) {
+    /** @type {[number, () => unknown][]} */
+    const clicks = CLICKS.filter(([key]) => key in props).map(([key, b]) => [
+        b,
+        key === 'on_click' ? guard(handler(key)) : handler(key),
+    ]);
+    if (!anchor || anchor.button === null) return clicks;
+    const opens = anchor.button;
+    return [...clicks.filter(([b]) => b !== opens), [opens, () => anchor.toggle()]];
 }
 
 /**

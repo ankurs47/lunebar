@@ -5,7 +5,7 @@ import { boolean, handler, text } from '../../checks.js';
 import { icon } from '../../icons/icon.js';
 import { as_signal } from '../../signal.js';
 import { column, row } from '../box.js';
-import { button } from '../button.js';
+import { any_button, button } from '../button.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
@@ -64,7 +64,7 @@ export const message = define_widget('message', {
  */
 function open_row(lead_icon, texts, on_click, dismiss, dismissable) {
     return row([
-        button(
+        any_button(
             row([
                 lead_icon !== undefined &&
                     icon_widget(

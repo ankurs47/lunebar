@@ -4,7 +4,7 @@ import { boolean, number, text } from '../../checks.js';
 import { percent } from '../../format.js';
 import { is_writable } from '../../signal.js';
 import { column, row } from '../box.js';
-import { button } from '../button.js';
+import { any_button } from '../button.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
 import { label } from '../label.js';
@@ -36,7 +36,11 @@ export const level = define_widget('level', {
         };
         return row(
             [
-                button(icon_widget(icon ?? null), { class: 'mute', on_click, valign: 'center' }),
+                any_button(icon_widget(icon ?? null), {
+                    class: 'mute',
+                    on_click,
+                    valign: 'center',
+                }),
                 column([names(name, subtitle), slider(value, { max, step })], {
                     hexpand: true,
                     valign: 'center',
