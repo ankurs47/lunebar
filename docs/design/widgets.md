@@ -9,8 +9,14 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - **Behavior widgets** (`w.counter`, `w.meter`, `w.toggle`, `w.cycle`, `w.menu`, `w.actions`)
   package the shapes most widgets share.
 - Every prop except `name`, `id`, `dropdown`, `status` and `on_*` may be a signal or function.
-- **`status:` shows async state the same way everywhere:** a class, a tooltip line and, on a
-  dropdown's content, a line above it.
+- **`status:` shows async state the same way everywhere:** a class and a tooltip line;
+  `w.panel`'s own `status` option is a wrapping line under its header instead, so the header and
+  its actions are never dimmed.
+- **Visibility tracking is one class, `ChildVisibility`:** `w.group`, `collapsing` (so
+  `w.section`) and `w.panel`'s body wrap their range host with it; it listens to `notify::visible`
+  on the direct children under `mount.owner` and exposes `has_visible` as a signal.
+- **`w.section(title, children, { flat })`:** a card (`.card`) by default; `flat` drops the card
+  for a section inside another surface. Explicit, never inferred from nesting.
 - State is expressed as classes; looks are CSS.
 - Inputs are controlled: sliders and switches show their signal, not their own state, and set it
   when it's writable.
@@ -53,8 +59,8 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   `confirm` is `w.button`'s and needs `on_click`; `tone` is on the root, so `.item.tone-*` and
   `--tone` reach its children.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
-- **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
-  a user's dropdown matches the built-ins.
+- **Common layouts are parts** (`w.panel`, `w.header`, `w.section`, `w.facts`, ...), styled by
+  `base.css`, so a user's dropdown matches the built-ins.
 - **`w.define` makes a widget with options**, checked as a primitive's and taking the common props;
   the parts are written with it, and users share widgets with it. Its `setup` makes what
   every mount of one call shares, such as a poll, so two bars don't fetch twice.
