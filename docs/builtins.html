@@ -201,7 +201,8 @@ Middle-click closes the window. The tooltip is the full title and the middle-cli
 <p><strong>Shows</strong> one icon per open app (windows of one app are grouped together), in the
 order the apps first appeared; hidden while nothing is open. Click an icon to focus the app, click
 again to cycle its windows; right-click opens a menu of its windows, with "bring here", "new
-window" and "close all". An app asking for attention is tinted red; one with several windows gets
+window" and "close all" (on a second click within 3 seconds when there are several). An app
+asking for attention is tinted red; one with several windows gets
 <code>.multiple</code>, and its tooltip the count. A window without an app id goes by its title.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
@@ -218,7 +219,8 @@ their titles. Takes no options besides the common props.</p>
 <h3 id="tray-widget">The tray widget</h3>
 <p><strong>Shows</strong> the system tray: one icon per app that registered one, on the module's pill;
 hidden while empty. Click an item to activate it (or open its menu), right-click for its menu,
-middle-click for its secondary action, scroll to scroll it. The menu is drawn in the bar's style.</p>
+middle-click for its secondary action, scroll to scroll it. The menu is drawn in the bar's style;
+a long entry is cut, its full text in its tooltip, and a menu that can't be read says so in red.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>hidden</code></td><td><code>[]</code></td><td>Items to hide: ids, titles or regular expressions</td></tr>
@@ -229,7 +231,8 @@ middle-click for its secondary action, scroll to scroll it. The menu is drawn in
 <h3 id="clock-widget">Clock</h3>
 <p><strong>Shows</strong> the date and time, ticking on the minute (or the second when the format
 shows seconds). Click opens a calendar dropdown: the current day and week, "Now" with the time and
-the day of the year, and a month grid you scroll through.</p>
+the day of the year, and a month grid you scroll through. Times are 24-hour, here and in the
+weather's dropdown.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>format</code></td><td><code>'%a %d %b  %H:%M'</code></td><td>The text, as strftime (GLib's)</td></tr>
@@ -319,7 +322,7 @@ cool for balanced, the accent for performance, amber while the system holds a pr
 up. Click opens the menu: Session (Lock, Suspend) and System (Log out, Restart, Shut down). Log
 out, Restart and Shut down ask for a second click within 3 seconds, so one stray click can't kill
 your session. A row is hidden when its action isn't available (no logind, or the compositor can't
-quit).</p>
+quit); with none available, the menu says so.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>commands</code></td><td>none</td><td>Run a command instead of an action's own: <code>commands: { logout: ['hyprshutdown'] }</code>; keys <code>lock</code>, <code>suspend</code>, <code>logout</code>, <code>reboot</code>, <code>power_off</code></td></tr>
@@ -376,8 +379,9 @@ with swaync, Lunebar defers to swaync's own panel instead. Right-click toggles d
 </table>
 <p>The center shows one card per notification, newest first: app icon, summary, relative time, body
 cut to about two lines, a dismiss button, and a button per action the notification offers. The
-urgency colors the card (red for critical, quiet for low). "Clear all" and a DND switch sit in the
-header.</p>
+urgency colors the card (red for critical, quiet for low). "Clear all" (on a second click within
+3 seconds) and a DND switch sit in the header. Running a notification's action, or clicking a
+shown one, closes the center.</p>
 
 <h2 id="planned">Planned</h2>
 <div class="todo">TODO: keyboard layout, binding mode, Bluetooth, system stats

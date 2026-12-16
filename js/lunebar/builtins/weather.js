@@ -593,7 +593,7 @@ export function uv_max(f, now) {
 
 /**
  * When precipitation starts or stops within the next six hours, from 15-minute amounts:
- * `Rain from 5:15 PM`, `Snow until 7:45 PM`, `Dry for the next 6 h`; `null` without them.
+ * `Rain from 17:15`, `Snow until 19:45`, `Dry for the next 6 h`; `null` without them.
  *
  * @param {Forecast} f
  * @param {number} now
