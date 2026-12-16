@@ -106,6 +106,7 @@ js_tests!(
     notification_widgets,
     notification_daemons,
     stocks_example,
+    gallery_example,
     custom_services,
     service_example
 );
