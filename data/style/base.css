@@ -836,6 +836,7 @@ popover.dropdown > contents {
 
 popover.dropdown > arrow {
   background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
+  border: var(--dropdown-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
 }
 
 /* Animations a variable can pick by name: `--pending-animation: pulse 1.2s ease-in-out infinite`. */
