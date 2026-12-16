@@ -261,13 +261,11 @@ button {
   --_module-bg: var(--module-bg, transparent);
   --_module-border: var(--module-border, none);
   --_module-shadow: var(--module-shadow, none);
-  --_bg: var(--_module-bg);
-  --_bg-hover: var(--module-hover-bg, var(--_hover-bg));
   background: var(--_bg);
   color: var(--module-fg, var(--text));
   border: var(--_module-border);
   box-shadow: var(--_module-shadow);
-  padding: 0 var(--module-padding-x, 8px);
+  padding: var(--_pad-y, 0) var(--_pad-x, var(--module-padding-x, 8px));
   border-radius: var(--module-radius, var(--_shape-radius, var(--radius)));
   border-spacing: var(--module-gap, var(--_space-3));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
@@ -284,19 +282,20 @@ button {
 }
 
 /* Hover and selected keep the module's own shadow (a leaf's) unless a theme sets theirs. The
-   backgrounds go through the control variables, painted by the hover and pressed rules at the end. */
+   states' backgrounds are private variables the module's control variables read (after
+   `selected`, below), so a variant that paints a background still wins over them. */
 .module.clickable:hover {
   box-shadow: var(--hover-shadow, var(--_module-shadow));
 }
 
 .module.open {
-  --_bg: var(--module-open-bg, var(--_surface-raised));
+  --_module-state-bg: var(--module-open-bg, var(--_surface-raised));
 }
 
 .module.selected {
-  --_bg: var(--module-selected-bg, var(--_selected-bg));
-  --_bg-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
-  --_bg-active: mix(var(--_bg), var(--_selected-fg), 0.2);
+  --_module-state-bg: var(--module-selected-bg, var(--_selected-bg));
+  --_module-state-hover: mix(var(--_bg), var(--_selected-fg), 0.1);
+  --_module-state-active: mix(var(--_bg), var(--_selected-fg), 0.2);
   box-shadow: var(--selected-shadow, var(--_module-shadow));
 }
 
@@ -353,12 +352,14 @@ button {
 
 /* `w.strip`: the bar's row of selectable buttons (workspaces, the taskbar, the tray): the one
    `selected` state filled, `urgent` from the state vocabulary, a non-active focused one tinted. */
+/* Its hover is the control default its buttons read (`button`, above), so a variant on one, like
+   the tray's tinted attention items, still wins. */
 .strip {
+  --_hover-bg: var(--strip-hover-bg, var(--_surface-raised));
   border-spacing: var(--strip-gap, var(--_space-1));
 }
 
 .strip button {
-  --_bg-hover: var(--strip-hover-bg, var(--_surface-raised));
   padding: var(--strip-padding, 0 var(--_space-2));
   border-radius: var(--strip-radius, var(--radius-sm, 4px));
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
@@ -369,7 +370,7 @@ button {
 }
 
 .strip button.open {
-  --_bg: var(--_bg-hover);
+  --_bg: var(--_hover-bg);
 }
 
 .strip button.focused {
@@ -1142,6 +1143,15 @@ image.toned,
   color: var(--_selected-fg);
 }
 
+/* A module's background: its own, else its state's (.module.open and .module.selected, above).
+   After `selected`, so a selected module takes --module-selected-bg, and before the variants
+   that paint a background, so they win over both. */
+.module {
+  --_bg: var(--_module-state-bg, var(--_module-bg));
+  --_bg-hover: var(--_module-state-hover, var(--module-hover-bg, var(--_hover-bg)));
+  --_bg-active: var(--_module-state-active, var(--_pressed-bg));
+}
+
 /* The variants that paint a background, after the state: a hovered or pressed one keeps its
    colours, one step stronger; a widget that isn't a control takes the rest background. */
 .variant-tinted {
@@ -1149,6 +1159,11 @@ image.toned,
   --_bg-hover: alpha(var(--tone, var(--accent)), 0.26);
   --_bg-active: alpha(var(--tone, var(--accent)), 0.36);
   background: var(--_bg);
+  color: var(--tone, var(--accent));
+}
+
+/* Selected, a tinted widget keeps its tone's text, as a filled one keeps --on-tone. */
+.variant-tinted.selected {
   color: var(--tone, var(--accent));
 }
 
@@ -1164,10 +1179,16 @@ image.toned,
   color: var(--on-tone, var(--on-accent));
 }
 
-
 /* `size`: type, icons and padding scale together; type from the font scale, padding from the
    space steps, so --density reaches it. The padding is a pair of variables that only controls,
-   chips and ghosts read: a sized icon or label isn't indented. */
+   chips, ghosts and surfaces read: a sized icon or label isn't indented. Every widget unsets
+   them (a reference to a variable nothing sets is unset), so a size reaches only its own widget,
+   not the buttons and chips inside it. */
+* {
+  --_pad-x: var(--_unset);
+  --_pad-y: var(--_unset);
+}
+
 .size-sm {
   --_pad-y: var(--_space-1);
   --_pad-x: var(--_space-2);
@@ -1230,6 +1251,14 @@ image {
   border: var(--overlay-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
   border-radius: var(--overlay-radius, var(--_shape-radius, var(--radius-lg)));
   box-shadow: var(--overlay-shadow, var(--_shadow-3));
+}
+
+/* A sized surface is a card: its size pads it. */
+.surface-panel,
+.surface-raised,
+.surface-sunken,
+.surface-overlay {
+  padding: var(--_pad-y, 0) var(--_pad-x, 0);
 }
 
 /* States: one rule each, reading the state variables. GTK marks an insensitive widget's children

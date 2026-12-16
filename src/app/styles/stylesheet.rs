@@ -226,7 +226,7 @@ mod tests {
     }
 
     // Emphasis is loudness on top of the colour: a muted danger label or tinted button is a muted
-    // red or accent, not the grey an untoned one takes.
+    // red or accent, not the gray an untoned one takes.
     #[test]
     fn styles_emphasis_keeps_a_tone_or_variant_colour() {
         let colors = with_gtk(|| {
@@ -246,6 +246,44 @@ mod tests {
         assert_ne!(toned, grey, "a muted danger label is not grey");
         assert_ne!(tinted, grey, "a muted tinted button is not grey");
         assert_eq!(ghost, toned, "a muted danger ghost is the muted danger");
+    }
+
+    // `size` pads a surface (a weather tile) but not a button or chip inside a sized widget.
+    #[test]
+    fn styles_a_size_pads_its_own_surface_not_the_controls_inside() {
+        let widths = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let width = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+            let tile = gtk::Box::default();
+            ["surface-panel", "size-sm"].iter().for_each(|c| tile.add_css_class(c));
+            let row = gtk::Box::default();
+            row.add_css_class("size-md");
+            let inner = gtk::Button::new();
+            row.append(&inner);
+            let widths = [width(tile.upcast_ref()), width(inner.upcast_ref())];
+            drop(sheets);
+            widths
+        });
+        let Some([tile, inner]) = widths else { return };
+        assert!(tile > 0, "a sized surface is padded");
+        assert_eq!(inner, 0, "an unsized button in a sized row is not");
+    }
+
+    // Selected, a toned tinted label keeps its tone's text, as a filled one keeps --on-tone.
+    #[test]
+    fn styles_a_tinted_variant_keeps_its_tone_when_selected() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let label = |classes: &[&str]| fg(gtk::Label::new(None), classes);
+            let colors = [
+                label(&["toned", "tone-danger", "variant-tinted", "selected"]),
+                label(&["toned", "tone-danger", "variant-tinted"]),
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([selected, rest]) = colors else { return };
+        assert_eq!(selected, rest);
     }
 
     /// base.css and the default palette on the display while the guard lives.

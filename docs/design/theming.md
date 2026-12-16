@@ -37,12 +37,16 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
   a control's private `--_bg`, `--_bg-hover` and `--_bg-active`, and one pair of `:hover`/`:active`
   rules, last in base.css, paints them. So a filled, tinted or selected control keeps its look
   under the pointer, and pressed always wins over hovered (`:hover:active` too). Every control
-  resets them, so an ancestor's variant doesn't reach it. Writing `color`/`background` from each
-  prop at competing specificities made hovered filled controls unreadable.
+  resets them, so an ancestor's variant doesn't reach it. A component's own default (a strip's
+  hover, a module's open and selected backgrounds) goes through a variable the control variables
+  fall back to, never a more specific rule, so a variant on it still wins. Writing
+  `color`/`background` from each prop at competing specificities made hovered filled controls
+  unreadable.
 - **`emphasis` mixes the color it's on:** toned or on a colored variant, it mixes that hue toward
-  the surface, so a muted danger is a muted red, never grey.
-- **`size` pads only controls, chips and ghosts:** it sets `--_pad-x`/`--_pad-y` (with the type
-  and icon sizes), which they read; an icon or label isn't indented.
+  the surface, so a muted danger is a muted red, never gray.
+- **`size` pads only controls, chips, ghosts and surfaces:** it sets `--_pad-x`/`--_pad-y` (with
+  the type and icon sizes), which they read; an icon or label isn't indented. Every widget unsets
+  them, so a size pads its own widget, not the buttons and chips inside it.
 - **The surface ladder is ordered in both schemes:** sunken is always deeper than raised, so
   tracks show and pressed (sunken) is deeper than hovered (raised) in light mode too.
 - **No pointer cursor from CSS:** GTK 4 has no `cursor` property; a hand cursor on controls needs
