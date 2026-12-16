@@ -347,8 +347,8 @@ fields (cores, clock, disks) and the process list are read only while something 
 <tr><td><code>interval</code></td><td>Seconds between readings</td></tr>
 <tr><td><code>cores</code></td><td>A thread each: <code>{ id, usage, frequency }</code>, frequency in Hz</td></tr>
 <tr><td><code>cpu_frequency</code></td><td>The threads' average clock in Hz</td></tr>
-<tr><td><code>disks</code></td><td>Each mounted device once, at its shortest path: <code>{ mount, device, fs, total, used, available, percent }</code>, read every 30 seconds</td></tr>
-<tr><td><code>processes</code></td><td>The five busiest: <code>{ pid, name, cpu, memory, memory_percent }</code>, <code>cpu</code> a share of one thread as <code>top</code> counts it, <code>memory</code> in bytes</td></tr>
+<tr><td><code>disks</code></td><td>Each mounted device once, at its shortest path: <code>{ id, mount, device, fs, total, used, available, percent }</code>, <code>id</code> the mount, read every 30 seconds</td></tr>
+<tr><td><code>processes</code></td><td>The five busiest: <code>{ id, name, cpu, memory, memory_percent }</code>, <code>id</code> the pid, <code>cpu</code> a share of one thread as <code>top</code> counts it, <code>memory</code> in bytes</td></tr>
 </table>
 <p><strong>Options:</strong> <code>interval</code> (<code>2</code>, at least 1 second).</p>
 
