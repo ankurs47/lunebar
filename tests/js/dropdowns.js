@@ -107,6 +107,9 @@ test('hiding a bar closes its dropdown; one on a hidden bar won’t open', () =>
     set.hide_bars(['main@DP-1']);
     set.open('clock');
     assert_eq([main.is_open, other.is_open], [false, true], 'no output given: a shown copy');
+    const top = anchor(set, 'clock', 'DP-1', 'top');
+    set.open('clock', { output: 'DP-1' });
+    assert_eq([main.is_open, top.is_open], [false, true], 'on the output: a shown bar’s copy');
 });
 
 test('an unknown name lists the known ones', () => {

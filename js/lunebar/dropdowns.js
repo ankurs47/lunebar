@@ -154,17 +154,26 @@ export class Dropdowns {
         const named = this.#entries.filter((e) => e.name === name);
         if (named.length === 0) throw new Error(this.#unknown(name));
         if (output === undefined) {
-            const shown = named.filter((e) => !this.#on_hidden_bar(e));
-            const candidates = shown.length > 0 ? shown : named;
+            const candidates = this.#shown_first(named);
             const focused = this.focused_output();
             return candidates.find((e) => e.output === focused) ?? candidates[0];
         }
-        const found = named.find((e) => e.output === output);
+        const [found] = this.#shown_first(named.filter((e) => e.output === output));
         if (!found) {
             const on = [...new Set(named.map((e) => e.output))].join(', ');
             throw new Error(`no dropdown named '${name}' on output '${output}'; it's on ${on}`);
         }
         return found;
+    }
+
+    /**
+     * `entries` on shown bars, or all of them when every one is hidden.
+     *
+     * @param {Entry[]} entries
+     */
+    #shown_first(entries) {
+        const shown = entries.filter((e) => !this.#on_hidden_bar(e));
+        return shown.length > 0 ? shown : entries;
     }
 
     /** @param {string} name */
