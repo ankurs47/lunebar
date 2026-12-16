@@ -861,10 +861,13 @@ popover.dropdown > arrow {
   }
 }
 
-/* Tooltips are surfaces of their own, outside window.bar. */
+/* Tooltips are surfaces of their own, outside window.bar, so they take the global type here. */
 tooltip {
   background: var(--surface);
   color: var(--text);
+  font-family: var(--font-family, inherit);
+  font-size: var(--font-size, inherit);
+  border: var(--tooltip-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
   border-radius: var(--radius-sm);
 }
 
