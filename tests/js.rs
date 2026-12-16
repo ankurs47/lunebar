@@ -101,6 +101,7 @@ js_tests!(
     calendar,
     dropdowns,
     dropdown_widgets,
+    entry_widgets,
     primitives,
     icons,
     icon_widgets,

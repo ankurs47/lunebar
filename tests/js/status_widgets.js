@@ -2,9 +2,9 @@
 // failure line in the tooltip, and on a dropdown's content a "Loading…" or "Update failed" line.
 // Needs a display, so it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
-import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
+import { Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
-import { action, derive, dropdown, follow, on_cleanup, source, state, w } from 'lunebar';
+import { action, derive, dropdown, follow, source, state, w } from 'lunebar';
 import {
     assert_eq,
     live,
@@ -12,6 +12,7 @@ import {
     run,
     settle,
     test,
+    test_owner,
     thrown,
     until,
     wait,
@@ -31,11 +32,11 @@ const output = { connector: 'DP-1', make: '', model: '', description: '' };
  * @param {{ shown?: boolean }} [opts]
  */
 async function mount(child, { shown = false } = {}) {
-    const owner = new Owner(current_owner());
+    const owner = new Owner(test_owner());
     const widget = build(child, new Mount({ output, bar: 'main', position: 'top', owner }));
     if (shown) {
         const window = host.test_window(widget.id);
-        on_cleanup(() => host.free(window));
+        test_owner().on_cleanup(() => host.free(window));
         for (let i = 0; i < 100 && !widget.geometry(); i++) await wait(20);
     }
     return { widget, owner, tree: () => host.inspect(widget.id) };

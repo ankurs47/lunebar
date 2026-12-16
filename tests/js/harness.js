@@ -19,10 +19,22 @@ export function test(name, fn) {
     tests.push({ name, fn });
 }
 
+/** The running test's owner. */
+let current_test = root;
+
+/**
+ * The running test's owner, disposed when it ends. Unlike `current_owner()`, it holds after the
+ * test's first `await`, which loses the current owner.
+ */
+export function test_owner() {
+    return current_test;
+}
+
 export async function run() {
     const failed = [];
     for (const { name, fn } of tests) {
         const owner = new Owner(root);
+        current_test = owner;
         try {
             await owner.run(fn);
             host.print(`ok - ${name}`, false);
@@ -31,6 +43,7 @@ export async function run() {
             host.print(`not ok - ${name}: ${error_text(e)}`, true);
         } finally {
             owner.dispose();
+            current_test = root;
         }
     }
     if (failed.length > 0) throw new Error(`${failed.length} of ${tests.length} failed`);
@@ -46,9 +59,23 @@ export function needs_display() {
     throw new Error('skipped: no display');
 }
 
-/** Resolves once the main loop is idle: pending flushes and timers already due have run. */
-export function settle() {
-    return new Promise((resolve) => subscribe(null, 'idle', ['low'], () => resolve(undefined)));
+/**
+ * Resolves once the main loop is idle: pending flushes and timers already due have run. Rejects
+ * after `ms` if busier sources keep it from ever idling, so that fails instead of hanging (#319).
+ *
+ * @param {number} [ms]
+ */
+export function settle(ms = 5000) {
+    return new Promise((resolve, reject) => {
+        const idle = subscribe(null, 'idle', ['low'], () => {
+            clearTimeout(timer);
+            resolve(undefined);
+        });
+        const timer = setTimeout(() => {
+            idle.close();
+            reject(new Error('the main loop never idled'));
+        }, ms);
+    });
 }
 
 /**
