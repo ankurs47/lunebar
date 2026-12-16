@@ -155,6 +155,46 @@ test('the Sound and Display sections hide while their services have nothing', as
     host.fake_brightness({ displays: DISPLAYS });
 });
 
+test('the mixer sits in Sound flat; a tile that is on is lit and says so', async () => {
+    await settle();
+    const source = { notifications: notifications() };
+    const panel = opened(() => dropdowns.quick_settings({ source }));
+    const [mixer] = with_class(panel.tree(), 'mixer');
+    const inner = with_class(mixer, 'section');
+    assert_eq(inner.length > 0 && inner.every((s) => has(s, 'flat')), true, 'no card in a card');
+    const [wifi, dnd] = with_class(panel.tree(), 'tile');
+    assert_eq([has(wifi, 'on'), has(dnd, 'on')], [true, false]);
+    const tip = (/** @type {Tree} */ t) => with_class(t, 'toggle')[0].tooltip;
+    assert_eq(tip(dnd), 'Do not disturb is off · Click to turn it on');
+    source.notifications.dnd.set(true);
+    await settle();
+    const lit = with_class(panel.tree(), 'tile')[1];
+    assert_eq([has(lit, 'on'), tip(lit)], [true, 'Do not disturb is on · Click to turn it off']);
+    panel.dispose();
+});
+
+test('with no service at all, the empty state', async () => {
+    audio({ available: false });
+    host.fake_brightness({ displays: [] });
+    host.fake_power({ logind: false, profiles: [] });
+    await settle();
+    const no_wifi = { has_wifi: state(false), wifi_enabled: state(false) };
+    const quiet = { ...notifications(), can: state({ ...can, dnd: false }) };
+    const panel = opened(() =>
+        dropdowns.quick_settings({ source: { notifications: quiet, network: no_wifi } }),
+    );
+    const [empty] = with_class(panel.tree(), 'empty');
+    assert_eq([empty.visible, texts(empty)[0]], [true, 'Nothing to set']);
+    panel.dispose();
+    audio();
+    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_power({
+        logind: true,
+        profile: 'balanced',
+        profiles: ['power-saver', 'balanced', 'performance'],
+    });
+});
+
 test('freeing frees the widget and the panel', async () => {
     // The first build starts the services' feeds, which stay up after it.
     opened(() => dropdowns.quick_settings()).dispose();

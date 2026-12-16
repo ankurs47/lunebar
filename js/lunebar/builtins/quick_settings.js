@@ -24,8 +24,7 @@ import { wifi_networks } from './wifi_networks.js';
  *
  * @typedef {object} TileOptions
  * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
- * @property {string} label
- * @property {string | (() => string)} tooltip
+ * @property {string} label also its tooltip's, which says its state
  * @property {Signal | (() => boolean)} [visible]
  * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
  *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
@@ -58,9 +57,12 @@ export function quick_settings_panel({ source = {} } = {}) {
     /** @type {Drawer} */
     const drawer = state(/** @type {string | null} */ (null));
     const network = s.network;
-    return w.column(
-        [
-            w.header('Quick settings', { icon: icon.settings }),
+    const sound = mixer({ source: s.audio, streams: false, inputs: false, flat: true });
+    return w.panel({
+        class: 'quick_settings',
+        title: 'Quick settings',
+        icon: icon.settings,
+        body: [
             tiles(s, drawer),
             // Built only while open and the radio on, so the networks feed scans only then.
             network &&
@@ -68,12 +70,16 @@ export function quick_settings_panel({ source = {} } = {}) {
                     () => is_open(drawer, 'wifi', () => radio_on(network)),
                     () => wifi_networks({ source: network }),
                 ),
-            w.section('Sound', [mixer({ source: s.audio, streams: false, inputs: false })]),
+            w.section('Sound', [sound]),
             w.section('Display', [brightness_list({ source: s.brightness })]),
             w.section('Power', [profile_choices({ source: s.power })]),
         ].filter((part) => part !== null),
-        { class: 'quick_settings', min_width: 320 },
-    );
+        empty: {
+            icon: icon.settings,
+            title: 'Nothing to set',
+            note: 'No network, sound, display or power service is available',
+        },
+    });
 }
 
 /**
@@ -132,8 +138,6 @@ function tiles({ network, notifications, stay_awake }, drawer) {
                 tile(network.wifi_enabled, {
                     icons: [icon.wifi_off, () => wifi_icon(network)],
                     label: 'Wi-Fi',
-                    tooltip: () =>
-                        network.wifi_enabled.get() ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on',
                     visible: network.has_wifi,
                     drawer: {
                         name: 'wifi',
@@ -146,19 +150,30 @@ function tiles({ network, notifications, stay_awake }, drawer) {
                 tile(notifications.dnd, {
                     icons: [icon.bell, icon.bell_off],
                     label: 'Do not disturb',
-                    tooltip: 'Do not disturb',
                     visible: () => notifications.can.get().dnd,
                 }),
             stay_awake &&
                 tile(stay_awake.stay_awake, {
                     icons: [icon.stay_awake_off, icon.stay_awake_on],
                     label: 'Stay awake',
-                    tooltip: 'Stay awake',
                 }),
         ].filter((t) => t !== null),
-        // A flow, not a grid: a hidden tile leaves no gap.
-        { max_per_line: 2, homogeneous: true, spacing: 8, class: 'tiles', visible: any },
+        // A flow, not a grid: a hidden tile leaves no gap. Its spacing is the CSS's (--tile-gap).
+        { max_per_line: 2, homogeneous: true, class: 'tiles', visible: any },
     );
+}
+
+/**
+ * A tile's tooltip: its state now and what a click does.
+ *
+ * @param {string} label
+ * @param {Signal} active
+ */
+function state_tooltip(label, active) {
+    return () =>
+        active.get()
+            ? `${label} is on · Click to turn it off`
+            : `${label} is off · Click to turn it on`;
 }
 
 /**
@@ -168,7 +183,7 @@ function tiles({ network, notifications, stay_awake }, drawer) {
  * @param {Signal} active writable
  * @param {TileOptions} options
  */
-function tile(active, { icons, label, tooltip, visible, drawer }) {
+function tile(active, { icons, label, visible, drawer }) {
     // Switching a drawer's tile off closes the drawer, so it doesn't open again when back on.
     const on_toggle = drawer
         ? (/** @type {boolean} */ next) => {
@@ -179,6 +194,7 @@ function tile(active, { icons, label, tooltip, visible, drawer }) {
               ).set(next);
           }
         : undefined;
+    const tooltip = state_tooltip(label, active);
     const parts = [w.toggle(active, { icons, label, tooltip, hexpand: true, on_toggle })];
     if (drawer) {
         const { name, what, open, available } = drawer;
@@ -187,7 +203,7 @@ function tile(active, { icons, label, tooltip, visible, drawer }) {
         parts.push(chevron(shown, flip, available, what));
     }
     return w.row(parts, {
-        class: drawer ? ['tile', 'split'] : 'tile',
+        class: ['tile', { split: Boolean(drawer), on: active }],
         gap: 'sm',
         hexpand: true,
         visible,

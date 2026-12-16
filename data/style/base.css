@@ -552,7 +552,8 @@ entry:focus-within {
    user's rule set other numeric variants. */
 .meter .value,
 .counter .count,
-.stat .figure {
+.stat .figure,
+.connection .rates > label {
   font-feature-settings: "tnum";
 }
 
@@ -697,6 +698,17 @@ entry:focus-within {
   margin: var(--row-error-margin, 0 8px 4px);
 }
 
+/* The mixer: a dropdown's narrow tier; a device's ports under its name, past the row's padding,
+   its mark and the row gap. */
+.mixer {
+  min-width: var(--dropdown-width-sm, 260px);
+}
+
+.mixer .device > .body {
+  margin: var(--_space-1) 0 var(--_space-2)
+    calc(8px + var(--row-icon-size, 18px) + var(--row-gap, var(--_space-4)));
+}
+
 /* `w.level`: a mute button (a control, tinted by the row's tone) over the name and slider, and
    the percent; the slider reads the track variables. */
 .level {
@@ -771,9 +783,15 @@ entry:focus-within {
 /* Quick settings' tiles: a block per switch, its icon (which shows on or off) and name, on the
    surface its sections have (the panel variables), so a theme's panel style reaches them too.
    A tile, `.tile`, is a row holding its switch and, on a `.split` tile, the chevron that opens
-   its drawer. They sit in a flow, each in GTK's `flowboxchild`. */
+   its drawer. They sit in a flow, each in GTK's `flowboxchild`, which ignores `border-spacing`:
+   half the gap pads each slot, and the flow's margin takes the outer half back. A tile that's on
+   (`.on`) is lit, the selected state's wash and colour. */
+.quick_settings .tiles {
+  margin: calc(var(--tile-gap, var(--_space-2)) / -2);
+}
+
 .quick_settings .tiles > flowboxchild {
-  padding: 0;
+  padding: calc(var(--tile-gap, var(--_space-2)) / 2);
 }
 
 .quick_settings .tile {
@@ -781,6 +799,11 @@ entry:focus-within {
   border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
   background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
   border: var(--panel-border, none);
+}
+
+.quick_settings .tile.on {
+  background: var(--tile-on-bg, var(--_selected-bg));
+  color: var(--tile-on-fg, var(--_selected-fg));
 }
 
 .quick_settings .tile.split {
@@ -797,7 +820,8 @@ entry:focus-within {
   -gtk-icon-size: var(--tile-icon-size, 20px);
 }
 
-/* The icon says on or off; the tile isn't lit as well (`.selected` stays a hook). */
+/* The tile, not its switch, is lit while on (`.tile.on`), so a split tile's chevron shares the
+   wash; the switch only hovers (`.selected` stays a hook). */
 .quick_settings .tile > .toggle.selected {
   --_bg: transparent;
   --_bg-hover: var(--_hover-bg);

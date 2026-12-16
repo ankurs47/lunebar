@@ -128,7 +128,7 @@ test('the output row shows the short name, the details the full one', async () =
     assert_eq(texts(output).includes('Desk'), true);
     assert_eq(texts(output).includes('SPEAKERS'), false);
     const [device] = with_class(view(), 'device');
-    assert_eq(texts(device), ['SPEAKERS']);
+    assert_eq(texts(with_class(device, 'titles')[0]), ['SPEAKERS']);
 });
 
 test('a custom source without short names shows the device name', () => {
@@ -186,8 +186,13 @@ test('each device in the mixer shows its kind: icon name, form factor, then port
     await settle();
     const view = mixer_tree();
     const rows = with_class(view(), 'device').map(icons);
-    // The check marks the default; the kind follows; an unknown one shows nothing.
-    assert_eq(rows.slice(0, 4), [['check', 'headphones'], ['tv'], ['headphones'], []]);
+    // The radio marks the default; the kind follows; an unknown one shows nothing.
+    assert_eq(rows.slice(0, 4), [
+        ['radio_on', 'headphones'],
+        ['radio_off', 'tv'],
+        ['radio_off', 'headphones'],
+        ['radio_off'],
+    ]);
 });
 
 test("the bar's and the output row's icon stay the level", async () => {

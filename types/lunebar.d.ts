@@ -2459,8 +2459,7 @@ declare const power_profile: DefinedWidget<[], {
  *
  * @typedef {object} TileOptions
  * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
- * @property {string} label
- * @property {string | (() => string)} tooltip
+ * @property {string} label also its tooltip's, which says its state
  * @property {Signal | (() => boolean)} [visible]
  * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
  *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`

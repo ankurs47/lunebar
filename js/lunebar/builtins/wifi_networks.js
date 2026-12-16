@@ -1,9 +1,9 @@
 // "Networks", a part of the network dropdown (network_details.js): the Wi-Fi networks in range
 // (the networks feed scans while it shows), connected first, then saved (marked), then the rest. A
 // click joins a saved or open network, "Connecting…" while it does and the reason under the row
-// when it fails. A click on a new WPA network unfolds a password entry under it where a dropdown's
-// entry gets keys (`bar.caps.entry_keys`); elsewhere, and for WEP and enterprise networks, it says
-// to use the editor.
+// when it fails. A click on a new WPA network unfolds a password entry under it, one at a time,
+// where a dropdown's entry gets keys (`bar.caps.entry_keys`); elsewhere, and for WEP and
+// enterprise networks, it says to use the editor.
 import { action, caps, format, icon, state, w } from '../index.js';
 import { service_of } from './source.js';
 
@@ -14,6 +14,9 @@ const PASSWORD_ONLY = ['wpa2', 'wpa3'];
  * @typedef {import('../svc.js').WifiNetwork} WifiNetwork
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {{ source?: NetworkService }} PartOptions `source`: a service in place of `svc.network`
+ * @typedef {import('../signal.js').State<string | null>} Asking the SSID whose password entry is
+ *   open, or null
+ * @typedef {import('../signal.js').State<string>} Password what the open entry holds
  */
 
 /**
@@ -28,18 +31,39 @@ export function wifi_networks({ source } = {}) {
     // Read only while the radio is on, so the networks feed (and its scans) runs only then.
     const networks = () =>
         radio() ? ordered(/** @type {WifiNetwork[]} */ (n.networks.get())) : [];
+    /** @type {Asking} */
+    const asking = state(/** @type {string | null} */ (null));
+    /** @type {Password} */
+    const password = state('');
     return w.section(
         'Networks',
         [
-            w.label('Scanning…', {
-                emphasis: 'muted',
-                xalign: 0,
-                visible: () => networks().length === 0,
-            }),
-            w.each(networks, network_row),
+            // Built while the radio is on, so turning it on scans again.
+            w.show(radio, () => scan_state(n, () => networks().length === 0)),
+            w.each(networks, (/** @type {WifiNetwork} */ net) =>
+                network_row(net, asking, password),
+            ),
         ],
         { class: 'wifi_networks', tone: 'info', visible: radio },
     );
+}
+
+/**
+ * The line while no network is listed: "Scanning…" while the scan this starts runs, then "No
+ * networks in range".
+ *
+ * @param {NetworkService} n
+ * @param {() => boolean} none
+ */
+function scan_state(n, none) {
+    const scan = action(() => n.scan());
+    scan();
+    return w.label(() => (scan.running.get() ? 'Scanning…' : 'No networks in range'), {
+        class: 'scan_state',
+        emphasis: 'muted',
+        xalign: 0,
+        visible: none,
+    });
 }
 
 /**
@@ -54,64 +78,104 @@ export function ordered(networks) {
 }
 
 /**
- * A network: its signal, its SSID over "Connected" or "Connecting…", a bookmark when saved, a lock
- * when it would need a password, a tick when connected, else its strength; a click joins it, or
- * unfolds a password entry under it, and a failure's reason shows under it. A saved one has a
- * button beside it that forgets it.
+ * A network: its item, a forget button beside it when saved, and its password entry under it
+ * while it's the one asking.
  *
  * @param {WifiNetwork} net
+ * @param {Asking} asking
+ * @param {Password} password
  */
-function network_row(net) {
-    const asking = state(false);
-    const password = state('');
-    // `null`: the row was clicked; a string: the password typed, folded away while it connects
-    // and unfolded, emptied, if that fails.
-    const join = action(function* (/** @type {string | null} */ typed) {
-        if (net.active.peek()) return;
-        if (typed === null && !net.known.peek() && net.security.peek() !== 'open') {
-            if (!takes_password(net)) throw needs_editor();
-            asking.set(!asking.peek());
-            return;
-        }
-        if (typed === null) {
-            yield net.join();
-            return;
-        }
-        asking.set(false);
-        try {
-            yield net.join({ password: typed });
-            password.set('');
-        } catch (e) {
-            password.set('');
-            asking.set(true);
-            throw e;
-        }
-    });
+function network_row(net, asking, password) {
+    const join = joining(net, asking, password);
     const forget = action(() => net.forget());
+    const open = () => asking.get() === net.id;
     return w.column([
         w.row([
-            item_of(net, join, forget),
+            item_of(net, join, forget, open),
             w.show(
                 net.known,
-                w.button(w.icon(icon.close), {
+                w.icon_button(icon.close, {
                     class: 'forget',
+                    tone: 'danger',
                     emphasis: 'muted',
                     tooltip: () => `Forget ${net.ssid.get()}`,
+                    confirm: 'Click again to forget',
                     sensitive: () => !forget.running.get() && !join.running.get(),
                     on_click: () => forget(),
                 }),
             ),
         ]),
-        w.show(
-            asking,
-            w.entry(password, {
-                class: 'password',
-                password: true,
-                placeholder: 'Password',
-                on_submit: (t) => (t ? join(t) : undefined),
-            }),
-        ),
+        w.show(open, () => password_form(password, (t) => (t ? join(t) : undefined))),
     ]);
+}
+
+/**
+ * Joining `net`. `null`: the row was clicked, which joins it, or for a new secured network opens
+ * its password entry (closing any other) or closes it again; a string: the password typed. The
+ * entry folds while it connects and opens again, emptied, if that fails.
+ *
+ * @param {WifiNetwork} net
+ * @param {Asking} asking
+ * @param {Password} password
+ */
+function joining(net, asking, password) {
+    return action(function* (/** @type {string | null} */ typed) {
+        if (net.active.peek()) return;
+        password.set('');
+        if (typed === null && !net.known.peek() && net.security.peek() !== 'open') {
+            const again = asking.peek() === net.id;
+            asking.set(again || !takes_password(net) ? null : net.id);
+            if (!takes_password(net)) throw needs_editor(net);
+            return;
+        }
+        // Another network's entry closes: one thing at a time.
+        if (asking.peek() !== net.id) asking.set(null);
+        if (typed === null) {
+            yield net.join();
+            return;
+        }
+        asking.set(null);
+        try {
+            yield net.join({ password: typed });
+        } catch (e) {
+            asking.set(net.id);
+            throw e;
+        } finally {
+            password.set('');
+        }
+    });
+}
+
+/**
+ * The password entry with a Connect button, and the hint that Enter connects too.
+ *
+ * @param {Password} password
+ * @param {(typed: string) => unknown} submit
+ */
+function password_form(password, submit) {
+    return w.column(
+        [
+            w.row(
+                [
+                    w.entry(password, {
+                        class: 'password',
+                        password: true,
+                        placeholder: 'Password',
+                        hexpand: true,
+                        on_submit: submit,
+                    }),
+                    w.button('Connect', {
+                        class: 'connect',
+                        sensitive: () => password.get() !== '',
+                        on_click: () => submit(password.peek()),
+                    }),
+                ],
+                { gap: 'sm' },
+            ),
+            w.note('Enter to connect', { xalign: 0 }),
+        ],
+        { class: 'password_form', gap: 'xs' },
+    );
 }
 
 /**
@@ -123,20 +187,31 @@ function takes_password(net) {
     return caps.entry_keys && PASSWORD_ONLY.includes(net.security.peek());
 }
 
-function needs_editor() {
-    return Object.assign(new Error('a new secured network needs a password'), {
-        reason: 'Needs a password: use the editor',
+/**
+ * Why a click can't join `net` here: an enterprise network needs sign-in details, the others a
+ * password typed in the editor.
+ *
+ * @param {WifiNetwork} net
+ */
+function needs_editor(net) {
+    const enterprise = net.security.peek() === 'enterprise';
+    const reason = enterprise
+        ? 'Needs a sign-in (802.1X): set it up in the editor'
+        : 'Needs a password: use the editor';
+    return Object.assign(new Error(`a new ${net.security.peek()} network needs the editor`), {
+        reason,
     });
 }
 
 /**
- * The row's item.
+ * The row's item; no "Connect to" tooltip while connected or while its password entry is open.
  *
  * @param {WifiNetwork} net
  * @param {import('../action.js').Action<[string | null], void>} join
  * @param {import('../action.js').Action<[], void>} forget
+ * @param {() => boolean} open its password entry is open
  */
-function item_of(net, join, forget) {
+function item_of(net, join, forget, open) {
     const busy = () => join.running.get();
     const status = () => (busy() ? 'Connecting…' : net.active.get() ? 'Connected' : null);
     return w.item({
@@ -151,14 +226,14 @@ function item_of(net, join, forget) {
         selected: net.active,
         emphasis: () => (net.known.get() ? null : 'dim'),
         hexpand: true,
-        tooltip: () => (net.active.get() ? null : `Connect to ${net.ssid.get()}`),
+        tooltip: () => (net.active.get() || open() ? null : `Connect to ${net.ssid.get()}`),
         on_click: () => join(null),
     });
 }
 
 /**
  * A network row's trailing marks: saved, needs a password, connected, else its strength; quiet
- * marks, a tabular strength.
+ * marks, a tabular strength aligned to the right.
  *
  * @param {WifiNetwork} net
  * @param {() => boolean} busy
@@ -180,6 +255,7 @@ function marks(net, busy) {
             w.label(() => format.percent(net.strength.get()), {
                 class: 'strength',
                 min_chars: 4,
+                xalign: 1,
                 visible: () => !net.active.get() && !busy(),
             }),
         ],

@@ -1,7 +1,7 @@
-// The network dropdown (builtins.md, `w.network`; `bar.dropdowns.network`): a header with the
-// connection and the Wi-Fi switch, then its parts, each in its own file and also exported for a
-// config's own panel (`network_connection`, `vpn_profiles`, `wifi_networks`), then the editor
-// button. Built per open.
+// The network dropdown (builtins.md, `w.network`; `bar.dropdowns.network`): a panel whose header
+// has the connection and the Wi-Fi switch, then its parts, each in its own file and also exported
+// for a config's own panel (`network_connection`, `vpn_profiles`, `wifi_networks`), then the
+// editor button in the footer. Built per open.
 import { icon, w } from '../index.js';
 import { carrier, link_icon } from './network.js';
 import { network_connection } from './network_connection.js';
@@ -26,31 +26,29 @@ const EDITOR = ['nm-connection-editor'];
  */
 export function network_details({ source, editor = EDITOR } = {}) {
     const n = /** @type {NetworkService} */ (service_of(source, 'network'));
-    const parts = [
-        header(n),
-        network_connection({ source }),
-        vpn_profiles({ source }),
-        wifi_networks({ source }),
-    ];
-    if (editor) parts.push(settings_button(editor));
-    return w.column(parts, { class: 'network_details', min_width: 300, tone: 'info' });
+    const link = () => carrier(n);
+    const off = () => n.has_wifi.get() && !n.wifi_enabled.get();
+    return w.panel({
+        class: 'network_details',
+        tone: 'info',
+        title: () => link()?.name.get() ?? (off() ? 'Wi-Fi off' : 'Not connected'),
+        icon: () => link_icon(link(), off() && link() === null),
+        actions: [wifi_switch(n)],
+        body: [network_connection({ source }), vpn_profiles({ source }), wifi_networks({ source })],
+        ...(editor ? { footer: settings_button(editor) } : {}),
+    });
 }
 
 /**
- * The connection's icon and name, and the Wi-Fi switch, which writes the radio's field.
+ * The Wi-Fi switch, which writes the radio's field.
  *
  * @param {NetworkService} n
  */
-function header(n) {
-    const link = () => carrier(n);
-    const off = () => n.has_wifi.get() && !n.wifi_enabled.get();
-    return w.header(() => link()?.name.get() ?? (off() ? 'Wi-Fi off' : 'Not connected'), {
-        icon: () => link_icon(link(), off() && link() === null),
-        trailing: w.switch(n.wifi_enabled, {
-            valign: 'center',
-            visible: n.has_wifi,
-            tooltip: () => (n.wifi_enabled.get() ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on'),
-        }),
+function wifi_switch(n) {
+    return w.switch(n.wifi_enabled, {
+        valign: 'center',
+        visible: n.has_wifi,
+        tooltip: () => (n.wifi_enabled.get() ? 'Turn Wi-Fi off' : 'Turn Wi-Fi on'),
     });
 }
 
@@ -60,7 +58,7 @@ function header(n) {
  * @param {string[]} editor
  */
 function settings_button(editor) {
-    return w.button(w.row([w.icon(icon.settings), w.label('Network settings')]), {
+    return w.button([w.icon(icon.settings), 'Network settings'], {
         class: 'editor',
         halign: 'end',
         emphasis: 'dim',

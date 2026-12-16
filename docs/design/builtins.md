@@ -66,6 +66,18 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   a notification's action closes the centre; a one-window app's menu has one close, at its foot;
   the calendar's month name starts its row, so "Today" appearing doesn't move it. Times of day
   are 24-hour (`%H:%M`, the clock's default) in the calendar and the forecast alike.
+- **Network, quick settings and the mixer follow the same rules.** The network dropdown and
+  quick settings are a `w.panel` (quick settings shows its empty state when no service is
+  available); the network editor button sits in the footer. Wi-Fi and VPN rows are `w.item`, a
+  VPN's switch trailing and its error line only while there is one. Forgetting a saved network
+  takes a second click. One password entry is open at a time, with a Connect button and an
+  "Enter to connect" hint; clicking another network closes it. The networks list says
+  "Scanning…" while the scan it starts on opening runs, then "No networks in range". An
+  enterprise (802.1X) network says to set it up in the editor. Multi-value facts (addresses, DNS)
+  take a line each and wrap; the rates have a fixed width in tabular figures. A quick-settings
+  tile that's on is lit (`.tile.on`), and its tooltip says its state. `mixer({ flat })` makes its
+  inner sections flat, as quick settings embeds it in its Sound section; its devices are
+  `w.item`s with a radio mark, their ports in the item's body under the name.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - Not v1: key navigation, cava, GPU and process stats.

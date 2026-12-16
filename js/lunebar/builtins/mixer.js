@@ -16,6 +16,8 @@ import { service_of } from './source.js';
  * @property {boolean} [streams] the apps' sliders; `true`
  * @property {boolean} [inputs] the microphone's slider and sources; `true`
  * @property {object} [source] a service in place of `svc.audio`
+ * @property {boolean} [flat] its sections without a card of their own, for a mixer inside another
+ *   section; `false`
  *
  * @typedef {{ id: Signal, name: Signal, available: Signal }} Port a device's port, as `w.each`
  *   hands it over
@@ -28,39 +30,33 @@ import { service_of } from './source.js';
  *
  * @param {MixerOptions} [options]
  */
-export function mixer({ streams = true, inputs = true, source } = {}) {
+export function mixer({ streams = true, inputs = true, source, flat = false } = {}) {
     // A source is any object with the fields the mixer reads, a test's fake included.
     const audio = /** @type {AudioService} */ (
         service_of(/** @type {AudioService | undefined} */ (source), 'audio')
     );
     const unfolded = state(false);
-    const parts = [play_on(audio)];
-    if (inputs) parts.push(input_section(audio));
-    if (streams) parts.push(streams_section(audio));
+    const parts = [play_on(audio, flat)];
+    if (inputs) parts.push(input_section(audio, flat));
+    if (streams) parts.push(streams_section(audio, flat));
     const details = () =>
         choices(audio.sinks.get()) ||
         (inputs && audio.source.get() !== null) ||
         (streams && audio.streams.get().length > 0);
+    const shown = () => unfolded.get() && details();
     return w.column(
         [
             output_row(
                 audio,
-                chevron(
-                    () => unfolded.get(),
-                    () => unfolded.set(!unfolded.peek()),
-                    details,
-                ),
+                chevron(shown, () => unfolded.set(!unfolded.peek()), details),
             ),
-            w.revealer(() => unfolded.get() && details(), w.column(parts, { gap: 'md' }), {
-                transition: 'slide_down',
-            }),
+            w.revealer(shown, w.column(parts, { gap: 'md' }), { transition: 'slide_down' }),
         ],
         // GTK spaces the always-built revealer even while its content is folded, so the gap
         // comes and goes with the details, not the rows.
         {
             class: 'mixer',
-            min_width: 280,
-            gap: () => (unfolded.get() ? null : 'none'),
+            gap: () => (shown() ? 'md' : 'none'),
             // Hidden while the audio server doesn't answer, so a section around it collapses.
             visible: audio.available,
         },
@@ -77,18 +73,12 @@ export function mixer({ streams = true, inputs = true, source } = {}) {
  * @param {string} [what] what it unfolds, for its tooltip
  */
 export function chevron(unfolded, flip, details, what = 'details') {
-    return w.button(
-        w.icon(() => (unfolded() ? icon.chevron_down : icon.chevron_right)),
-        {
-            class: { unfolded },
-            valign: 'center',
-            min_width: 28,
-            min_height: 28,
-            visible: details,
-            tooltip: () => `${unfolded() ? 'Hide' : 'Show'} ${what}`,
-            on_click: flip,
-        },
-    );
+    return w.icon_button(() => (unfolded() ? icon.chevron_down : icon.chevron_right), {
+        class: { chevron: true, unfolded },
+        visible: details,
+        tooltip: () => `${unfolded() ? 'Hide' : 'Show'} ${what}`,
+        on_click: flip,
+    });
 }
 
 /**
@@ -118,15 +108,22 @@ function output_row(audio, chevron) {
     return w.row([level, chevron], { class: 'output' });
 }
 
-/** @param {AudioService} audio */
-function play_on(audio) {
+/**
+ * @param {AudioService} audio
+ * @param {boolean} flat
+ */
+function play_on(audio, flat) {
     return w.section('Play on', [w.each(audio.sinks, device_row)], {
+        flat,
         visible: () => choices(audio.sinks.get()),
     });
 }
 
-/** @param {AudioService} audio */
-function input_section(audio) {
+/**
+ * @param {AudioService} audio
+ * @param {boolean} flat
+ */
+function input_section(audio, flat) {
     const level = w.level(audio.mic_volume, {
         icon: () => (audio.mic_muted.get() ? icon.mic_muted : icon.mic),
         name: () => device_name(audio.source.get()) ?? '',
@@ -138,15 +135,20 @@ function input_section(audio) {
         w.column([w.each(audio.sources, device_row)]),
     );
     return w.section('Input', [level, sources], {
+        flat,
         tone: 'info',
         visible: () => audio.source.get() !== null,
     });
 }
 
-/** @param {AudioService} audio */
-function streams_section(audio) {
+/**
+ * @param {AudioService} audio
+ * @param {boolean} flat
+ */
+function streams_section(audio, flat) {
     const row_of = (/** @type {AudioStream} */ s) => stream_row(s, max_of(audio));
     return w.section('Applications', [w.each(audio.streams, row_of)], {
+        flat,
         tone: 'warning',
         visible: () => audio.streams.get().length > 0,
     });
@@ -171,6 +173,9 @@ function choices(devices) {
 export function max_of(audio) {
     return audio.max_volume ?? 100;
 }
+
+/** How many characters of a device's name show before it's cut with "…". */
+const DEVICE_CHARS = 24;
 
 /** The embedded icon for each word a device's icon name, form factor or port type uses. */
 const KIND_ICONS = /** @type {Record<string, keyof typeof icon>} */ ({
@@ -211,33 +216,33 @@ function kind_icon(device) {
 }
 
 /**
- * A sink or source to pick: a check while it's the default, what kind of device it is, and its
- * name; the current one is the one `selected` state. Its ports below when it has several.
+ * A sink or source to pick: a radio mark on while it's the default, its name, and what kind of
+ * device it is; the current one is the one `selected` state. Its ports under the name when it
+ * has several.
  *
  * @param {AudioDevice} device
  */
 function device_row(device) {
-    // Fills the row and ellipsizes, never widening the mixer (see w.level's names).
-    const name = w.label(() => device.name.get(), { xalign: 0, max_chars: 1, hexpand: true });
-    // The check's room stays on every row, so the names line up.
-    const check = w.icon(() => (device.default.get() ? icon.check : null), { min_width: 16 });
-    const kind = w.icon(() => kind_icon(device), { min_width: 16 });
-    return w.column([
-        w.button(w.row([check, kind, name], { gap: 'lg' }), {
-            class: ['device', { selected: device.default }],
-            on_click: () => device.make_default(),
+    return w.item({
+        mark: 'radio',
+        checked: device.default,
+        title: () => device.name.get(),
+        // Cut within the mixer's narrow tier; the full name is the tooltip.
+        max_chars: DEVICE_CHARS,
+        // Hidden without a kind, so the trailing slot collapses and leaves no gap.
+        trailing: w.icon(() => kind_icon(device), {
+            emphasis: 'muted',
+            visible: () => kind_icon(device) !== null,
         }),
-        w.show(
-            () => device.ports.get().length > 1,
-            w.row(
-                [
-                    w.label('', { min_width: 34 }),
-                    w.each(device.ports, (/** @type {Port} */ p) => port_button(device, p)),
-                ],
-                { gap: 'sm' },
-            ),
-        ),
-    ]);
+        selected: device.default,
+        class: 'device',
+        expanded: () => device.ports.get().length > 1,
+        body: w.row([w.each(device.ports, (/** @type {Port} */ p) => port_button(device, p))], {
+            class: 'ports',
+            gap: 'sm',
+        }),
+        on_click: () => device.make_default(),
+    });
 }
 
 /**
