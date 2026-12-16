@@ -19,9 +19,19 @@ import { header } from './header.js';
 import { child } from './text.js';
 
 /**
- * `empty`: what `w.empty` takes, as one object.
+ * `empty`: what `w.empty` takes, as one object; the icon, title and note may be signals or
+ * functions.
  *
- * @typedef {{ icon?: unknown, title?: unknown, note?: unknown, action?: unknown }} Empty
+ * @typedef {import('../../signal.js').Signal<string | number | null>
+ *   | (() => string | number | null) | string | number | null} EmptyText
+ * @typedef {{
+ *   icon?: import('../../icons/icon.js').IconRef | string | null
+ *     | import('../../signal.js').Signal<import('../../icons/icon.js').IconRef | string | null>
+ *     | (() => import('../../icons/icon.js').IconRef | string | null),
+ *   title?: EmptyText,
+ *   note?: EmptyText,
+ *   action?: import('../blueprint.js').Child,
+ * }} Empty
  */
 
 /** What each `empty` field takes, as `w.empty` does. */
@@ -35,7 +45,7 @@ const EMPTY_FIELDS = /** @type {Record<string, import('../../checks.js').Check>}
 /**
  * `empty`'s check, its fields included, so a bad one throws at the `w.panel` call.
  *
- * @type {import('../../checks.js').Check}
+ * @type {import('../../checks.js').Check<Empty>}
  */
 const empty_check = (v) => {
     if (!is_plain_object(v)) return 'an object { icon, title, note, action }';

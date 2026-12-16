@@ -2614,6 +2614,14 @@ declare namespace ___builtins_all_js {
   };
 }
 
+type EmptyText = Signal$2<string | number | null> | (() => string | number | null) | string | number | null;
+type Empty = {
+    icon?: IconRef | string | null | Signal$2<IconRef | string | null> | (() => IconRef | string | null);
+    title?: EmptyText;
+    note?: EmptyText;
+    action?: Child$1;
+};
+
 type Confirm = true | string | {
     prompt?: string;
     timeout?: number | string;
@@ -3579,7 +3587,7 @@ declare const primitives: {
         status: Check$4<Status>;
         width: Check$4<"lg" | "md" | "sm">;
         body: Check$4<unknown>;
-        empty: Check$4<unknown>;
+        empty: Check$4<Empty>;
         footer: Check$4<unknown>;
     }, readonly ["actions", "status", "width", "body", "empty", "footer"]>;
     section: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<unknown>], {

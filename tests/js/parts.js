@@ -797,6 +797,7 @@ test('w.panel shows its empty state while no body item is visible, live', async 
 test("a bad w.panel 'empty' field throws at the call", () => {
     let message = '';
     try {
+        // @ts-expect-error: a bad title, on purpose
         w.panel({ empty: { title: {} } });
     } catch (e) {
         message = String(e);
