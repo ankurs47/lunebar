@@ -57,6 +57,29 @@ test('the details tiles center their icon, value and caption alike', async () =>
     open.dispose();
 });
 
+test('the dropdown: gusts in their unit, 24-hour times', async () => {
+    host.http_route('/forecast', { body: forecast_reply });
+    const w = wx.forecast({
+        location: { latitude: 52.52, longitude: 13.41, name: 'Berlin' },
+        units: 'metric',
+        api: { forecast: `${base}/forecast` },
+    });
+    const open = opened(() => wx.forecast_view(w));
+    await until(() => !w.forecast.pending.peek());
+    const shown = texts(open.tree());
+    assert_eq(
+        shown.some((t) => /^Gusts \d+ km\/h$/.test(t)),
+        true,
+        shown.join(' | '),
+    );
+    assert_eq(
+        shown.some((t) => /[AP]M$|\d(am|pm)$/.test(t)),
+        false,
+        'no 12-hour time, as the calendar',
+    );
+    open.dispose();
+});
+
 test('w.weather on a bar: the temperature, a condition class, and hidden without a location', async () => {
     host.http_route('/forecast', { body: forecast_reply });
     const api = { forecast: `${base}/forecast` };

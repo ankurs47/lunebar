@@ -56,6 +56,16 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   own; `w.network` says `Offline`, and `Connecting…` (`.connecting`, an info-toned icon) apart
   from it; performance is the accent, not danger (warning is the daemon holding a profile back);
   the notifications badge dims in do-not-disturb, whose tooltip keeps the unread count.
+- **Dropdown built-ins are a `w.panel`** (widgets.md): calendar, power menu, tray menu, app menu,
+  notification centre and weather. Their rows are `w.item`, their icon controls `w.icon_button`,
+  their spacing `gap` steps and the panel's defaults, their width a panel tier; no pixel sizes. A
+  destructive action asks for a second click with `confirm`: the power menu's log out, restart
+  and shut down, the app menu's "Close all *n* windows", the notification centre's "Clear all".
+  Each control arms on its own. The power menu with no action allowed shows the panel's empty
+  state; the tray menu's failed read is toned danger, apart from "Loading…" and "Empty"; running
+  a notification's action closes the centre; a one-window app's menu has one close, at its foot;
+  the calendar's month name starts its row, so "Today" appearing doesn't move it. Times of day
+  are 24-hour (`%H:%M`, the clock's default) in the calendar and the forecast alike.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - Not v1: key navigation, cava, GPU and process stats.

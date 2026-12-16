@@ -534,6 +534,20 @@ entry:focus-within {
   min-width: var(--dropdown-width-lg, 380px);
 }
 
+/* The calendar's month: day columns a two-digit day wide, the week column narrower, the rows one
+   line tall, in ems so they follow the font. */
+.calendar grid > label {
+  min-height: 1.6em;
+}
+
+.calendar grid > label.day {
+  min-width: 2em;
+}
+
+.calendar grid > label.week {
+  min-width: 1.5em;
+}
+
 /* Figures that change in place keep their width: tabular digits even where a theme's font or a
    user's rule set other numeric variants. */
 .meter .value,

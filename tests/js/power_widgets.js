@@ -228,21 +228,36 @@ test('the power menu locks at once; restart needs a second click', async () => {
     host.power_requests();
     const menu = opened(() => dropdowns.power_menu());
     const row = (/** @type {string} */ key) => with_class(menu.tree(), key)[0];
+    const armed = (/** @type {string} */ key) => with_class(row(key), 'armed').length > 0;
     click(row('lock'));
     await settle();
     assert_eq(host.power_requests(), ['lock']);
     click(row('reboot'));
     await settle();
     assert_eq(host.power_requests(), [], 'armed, not run');
-    assert_eq(has(row('reboot'), 'armed'), true);
-    assert_eq(texts(row('reboot')).includes('Click again to restart'), true);
+    assert_eq(armed('reboot'), true);
+    assert_eq(button_in(row('reboot'))?.tooltip, 'Click again to restart');
     click(row('power_off'));
     await settle();
-    assert_eq([has(row('reboot'), 'armed'), has(row('power_off'), 'armed')], [false, true]);
+    assert_eq(armed('power_off'), true);
     click(row('power_off'));
     await settle();
     assert_eq(host.power_requests(), ['power_off']);
-    assert_eq(has(row('power_off'), 'armed'), false);
+    assert_eq(armed('power_off'), false);
+    menu.dispose();
+});
+
+test('the power menu with no action allowed shows its empty state', async () => {
+    power({ logind: false });
+    await settle();
+    const menu = opened(() => dropdowns.power_menu({ commands: {} }));
+    // Log out is the compositor's, which a test has none of: so no row is left.
+    assert_eq(caps.quit, false, 'a test runs without the compositor, so log out is hidden too');
+    const empty = () => with_class(menu.tree(), 'empty').filter((t) => t.type === 'GtkBox')[0];
+    assert_eq([empty().visible, texts(empty()).includes('No power actions')], [true, true]);
+    power();
+    await settle();
+    assert_eq(empty().visible, false, 'hidden once logind allows a row');
     menu.dispose();
 });
 

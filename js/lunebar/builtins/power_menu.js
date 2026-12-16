@@ -1,12 +1,11 @@
 // `w.power_menu` (builtins.md): a power button whose dropdown (`bar.dropdowns.power_menu`) shows
 // the user, the host and the uptime over the session's actions (lock, suspend) and the system's
-// (log out, restart, shut down). The system's run on a second click within 3 s (`bar.arming`).
+// (log out, restart, shut down). The system's run on a second click within 3 s (`confirm`).
 // `commands` runs a command in place of an action's built-in one: detached, as a click's command
 // is, so closing the dropdown doesn't stop it.
 
 import {
     action,
-    arming,
     caps,
     check,
     derive,
@@ -108,60 +107,52 @@ function known(d) {
  */
 export function power_actions({ commands = {}, source } = {}, who = session()) {
     const power = /** @type {PowerService} */ (service_of(source, 'power'));
-    const armed = arming();
     /** @param {Key} key */
-    const row = (key) => action_row(key, armed, commands, power);
-    return w.column(
-        [
-            w.header(() => known(who.user) ?? hostname, {
-                subtitle: () => (known(who.user) ? hostname : ''),
-                icon: icon.power,
-                // The uptime is a quiet detail, not a badge: plain dim text at the header's end.
-                trailing: w.detail(() => known(who.uptime) ?? '', { valign: 'center' }),
-            }),
+    const row = (key) => action_row(key, commands, power);
+    return w.panel({
+        class: 'power_actions',
+        title: () => known(who.user) ?? hostname,
+        subtitle: () => (known(who.user) ? hostname : ''),
+        icon: icon.power,
+        // The uptime is a quiet detail, not a badge: plain dim text at the header's end.
+        actions: [w.detail(() => known(who.uptime) ?? '', { valign: 'center' })],
+        body: [
             w.section('Session', [row('lock'), row('suspend')]),
             w.section('System', [row('logout'), row('reboot'), row('power_off')]),
         ],
-        { class: 'power_actions', min_width: 300 },
-    );
+        empty: {
+            icon: icon.power,
+            title: 'No power actions',
+            note: 'Nothing here is allowed: logind is unavailable or refuses them',
+        },
+    });
 }
 
 /**
  * A row: its icon, title and hint, busy while its action runs and its failure under it. One that
- * needs a second click shows it in its hint while armed, over a draining line.
+ * needs a second click says so while armed, over a draining line.
  *
  * @param {Key} key
- * @param {import('../arming.js').Arming} armed
  * @param {Commands} commands
  * @param {PowerService} power
  */
-function action_row(key, armed, commands, power) {
+function action_row(key, commands, power) {
     const { title, hint, icon: glyph, verb } = ACTIONS[key];
     const run = action(function* () {
         yield start(key, commands, power);
         dropdown.close();
     });
-    const is_armed = () => armed.armed.get() === key;
-    return w.column(
-        [
-            w.item({
-                icon: glyph,
-                title,
-                subtitle: () => (is_armed() ? `Click again to ${verb}` : hint),
-                busy: run.running,
-                error: run.error,
-                // The one armed state: on the column as a hook, on the item so its row paints.
-                class: { armed: is_armed },
-                on_click: () => (verb ? armed.press(key, run) : run()),
-            }),
-            armed.line(key),
-        ],
-        {
-            class: ['power_action', key, { armed: is_armed }],
-            gap: 'none',
-            visible: () => allowed(key, commands, power),
-        },
-    );
+    return w.item({
+        icon: glyph,
+        title,
+        subtitle: hint,
+        busy: run.running,
+        error: run.error,
+        class: ['power_action', key],
+        visible: () => allowed(key, commands, power),
+        on_click: () => run(),
+        ...(verb ? { confirm: `Click again to ${verb}` } : {}),
+    });
 }
 
 /**

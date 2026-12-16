@@ -47,47 +47,39 @@ export function app_entry(app_id) {
  */
 export function app_menu(app, entry, menu) {
     const windows = /** @type {Signal} */ (app.windows);
-    const window_row = (/** @type {Window} */ win) => window_item(win, menu);
-    return w.column(
-        [
-            header(app, entry),
-            w.section('Windows', [w.column([w.each(windows, window_row)], { gap: 'sm' })]),
+    const several = () => windows.get().length > 1;
+    const window_row = (/** @type {Window} */ win) => window_item(win, menu, several);
+    const count = () => {
+        const n = windows.get().length;
+        return `${n} window${n === 1 ? '' : 's'}`;
+    };
+    return w.panel({
+        class: 'app_menu',
+        title: () => entry.get()?.name ?? app.app_id.get(),
+        subtitle: count,
+        icon: () => icon.app(app.app_id.get()),
+        body: [
+            w.section('Windows', [w.each(windows, window_row)]),
             w.section(null, [
                 w.show(entry, (/** @type {unknown} */ _, /** @type {Signal} */ s) =>
                     launchers(s.peek()),
                 ),
-                close_all(windows),
+                ...close_all(windows, several),
             ]),
         ],
-        { class: 'app_menu', min_width: 280 },
-    );
-}
-
-/**
- * The app's icon, name and window count.
- *
- * @param {Record<string, any>} app
- * @param {Signal} entry
- */
-function header(app, entry) {
-    const count = () => {
-        const n = app.windows.get().length;
-        return `${n} window${n === 1 ? '' : 's'}`;
-    };
-    return w.header(() => entry.get()?.name ?? app.app_id.get(), {
-        subtitle: count,
-        icon: () => icon.app(app.app_id.get()),
     });
 }
 
 /**
- * One window: its title and workspace, which focuses it; "bring here"; ×. The focused one is the
- * one selected state, its title strong; the others read dim. The buttons stay quiet.
+ * One window: its title and workspace, which focuses it; "bring here"; × while the app has
+ * several (one window's is "Close window" below). The focused one is the one selected state, its
+ * title strong; the others read dim.
  *
  * @param {Window} win
  * @param {Menu} menu
+ * @param {() => boolean} several
  */
-function window_item(win, { compositor, here, can_move }) {
+function window_item(win, { compositor, here, can_move }, several) {
     const workspace = derive(() => {
         const list = /** @type {Workspace[]} */ (compositor.workspaces?.get() ?? []);
         return list.find((ws) => ws.id === win.workspace.get()) ?? null;
@@ -102,6 +94,7 @@ function window_item(win, { compositor, here, can_move }) {
         if (target !== null) win.move_to(target);
         dropdown.close();
     };
+    // The icon buttons are the item's siblings: a button inside its button would take its clicks.
     return w.row(
         [
             w.item({
@@ -120,23 +113,22 @@ function window_item(win, { compositor, here, can_move }) {
                     dropdown.close();
                 },
             }),
-            w.show(
-                () => can_move && here.get() !== null && !is_here(),
-                w.button(w.icon(icon.bring_here), {
-                    class: 'bring_here',
-                    emphasis: 'muted',
-                    tooltip: 'Bring to this workspace',
-                    on_click: bring,
-                }),
-            ),
-            w.button(w.icon(icon.close), {
+            w.icon_button(icon.bring_here, {
+                class: 'bring_here',
+                emphasis: 'muted',
+                tooltip: 'Bring to this workspace',
+                visible: () => can_move && here.get() !== null && !is_here(),
+                on_click: bring,
+            }),
+            w.icon_button(icon.close, {
                 class: 'close',
                 emphasis: 'muted',
                 tooltip: 'Close window',
+                visible: several,
                 on_click: () => win.close(),
             }),
         ],
-        { class: { window: true, focused: win.focused } },
+        { class: { window: true, focused: win.focused }, gap: 'xs' },
     );
 }
 
@@ -147,9 +139,10 @@ function window_item(win, { compositor, here, can_move }) {
  */
 function launchers(entry) {
     const own_new_window = entry.actions.some((a) => NEW_WINDOW.test(a.name));
-    const action = (/** @type {string} */ title, /** @type {() => void} */ run) =>
+    /** @param {string} title @param {() => void} run */
+    const action = (title, run) =>
         w.item({
-            icon: icon.new_window,
+            icon: action_icon(title),
             title,
             class: 'action',
             on_click: () => {
@@ -164,23 +157,40 @@ function launchers(entry) {
 }
 
 /**
- * "Close window", or "Close all *n* windows": reads danger, as it closes things.
+ * An action's icon: a new window's the new-window one, any other a neutral one.
+ *
+ * @param {string} title
+ */
+export function action_icon(title) {
+    return NEW_WINDOW.test(title) ? icon.new_window : icon.app_generic;
+}
+
+/**
+ * "Close window", or "Close all *n* windows" on a second click: reads danger, as it closes
+ * things.
  *
  * @param {Signal} windows
+ * @param {() => boolean} several
  */
-function close_all(windows) {
-    const title = () => {
-        const n = windows.get().length;
-        return n === 1 ? 'Close window' : `Close all ${n} windows`;
+function close_all(windows, several) {
+    const run = () => {
+        for (const win of /** @type {Window[]} */ (windows.peek())) win.close();
+        dropdown.close();
     };
-    return w.item({
-        icon: icon.close,
-        title,
-        tone: 'danger',
-        class: ['action', 'close_all'],
-        on_click: () => {
-            for (const win of /** @type {Window[]} */ (windows.peek())) win.close();
-            dropdown.close();
-        },
-    });
+    const common = { icon: icon.close, tone: 'danger', on_click: run };
+    return [
+        w.item({
+            ...common,
+            title: 'Close window',
+            class: ['action', 'close_one'],
+            visible: () => !several(),
+        }),
+        w.item({
+            ...common,
+            title: () => `Close all ${windows.get().length} windows`,
+            class: ['action', 'close_all'],
+            visible: several,
+            confirm: 'Click again to close them all',
+        }),
+    ];
 }

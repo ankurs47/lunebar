@@ -194,9 +194,14 @@ test('the centre: dismiss, clear all, and actions only on shown rows', async () 
     const reply = with_class(shown, 'actions')[0].children[0];
     click(reply);
     click(with_class(past, 'dismiss')[0]);
-    click(with_class(open.tree(), 'clear')[0]);
+    const clear = () => with_class(open.tree(), 'clear')[0];
+    click(clear());
     await settle();
-    assert_eq(source.asked, ['invoke 2 default', 'invoke 2 reply', 'dismiss 1', 'clear']);
+    assert_eq(source.asked, ['invoke 2 default', 'invoke 2 reply', 'dismiss 1'], 'armed');
+    assert_eq([has(clear(), 'armed'), clear().tooltip], [true, 'Click again to clear']);
+    click(clear());
+    await settle();
+    assert_eq(source.asked.at(-1), 'clear');
     open.dispose();
 });
 

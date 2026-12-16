@@ -57,7 +57,7 @@ test('imperial units: Fahrenheit and mph', () => {
     );
     assert_eq(
         wx.tooltip_of(f, f.quarters[0].at),
-        'Berlin: Light rain, 46°F, feels like 40°\nRain until 9:45 PM',
+        'Berlin: Light rain, 46°F, feels like 40°\nRain until 21:45',
     );
     const q = wx.forecast_query(/** @type {any} */ (BERLIN), 'imperial');
     assert_eq([q.temperature_unit, q.wind_speed_unit], ['fahrenheit', 'mph']);
@@ -99,7 +99,7 @@ test('night turns at sunrise and sunset, with its icons', () => {
 
 test('the rain outlook: when it starts or stops, within six hours', () => {
     const start = metric.quarters[0].at;
-    assert_eq(wx.rain_outlook(metric, start + 60_000), 'Rain until 9:45 PM', 'from the recording');
+    assert_eq(wx.rain_outlook(metric, start + 60_000), 'Rain until 21:45', 'from the recording');
     /** @param {number[]} mm @param {number} [code] */
     const with_quarters = (mm, code = 61) => ({
         ...metric,
@@ -108,7 +108,7 @@ test('the rain outlook: when it starts or stops, within six hours', () => {
     });
     const dry = Array(24).fill(0);
     assert_eq(wx.rain_outlook(with_quarters(dry), start), 'Dry for the next 6 h');
-    assert_eq(wx.rain_outlook(with_quarters([0, 0, 0.3, 0.5]), start), 'Rain from 5:00 PM');
+    assert_eq(wx.rain_outlook(with_quarters([0, 0, 0.3, 0.5]), start), 'Rain from 17:00');
     assert_eq(wx.rain_outlook(with_quarters([0.2, 0.2], 71), start), 'Snow for the next 1 h');
     assert_eq(wx.rain_outlook(with_quarters([]), start), null);
     assert_eq(wx.rain_outlook(with_quarters(dry), start + 7 * 3_600_000), null, 'past the data');
