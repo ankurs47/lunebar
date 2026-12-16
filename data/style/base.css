@@ -723,8 +723,6 @@ entry:focus-within {
 }
 
 .message button.open {
-  background: none;
-  box-shadow: none;
   padding: 2px;
 }
 
@@ -743,11 +741,7 @@ entry:focus-within {
 }
 
 .message button.dismiss {
-  background: none;
-  box-shadow: none;
   color: var(--_text-muted);
-  min-width: 0;
-  min-height: 0;
   padding: var(--_space-1);
 }
 
@@ -1055,6 +1049,12 @@ image.toned,
   box-shadow: var(--selected-shadow, none);
 }
 
+/* A toned label, icon or chip colours itself (label.toned, .chip.toned above): the state, the
+   variants and `armed` below each say again that their colour wins. */
+.toned.selected {
+  color: var(--_selected-fg);
+}
+
 /* `variant`: how the tone is applied; with no tone set anywhere above, the accent's. */
 .variant-plain {
   color: var(--tone, var(--accent));
@@ -1065,7 +1065,8 @@ image.toned,
   color: var(--tone, var(--accent));
 }
 
-.variant-filled {
+.variant-filled,
+.toned.variant-filled {
   background: var(--tone, var(--accent));
   color: var(--on-tone, var(--on-accent));
 }
@@ -1138,13 +1139,14 @@ image {
   box-shadow: var(--overlay-shadow, var(--_shadow-3));
 }
 
-/* States: one rule each, reading the state variables. GTK marks an insensitive widget's children :disabled too, so only the controls
-   themselves fade, not each level again. (`selected` is before the variants, so a variant paints
-   over it.) */
+/* States: one rule each, reading the state variables. GTK marks an insensitive widget's children
+   :disabled too, so only the controls themselves fade, not each level again. (`selected` is
+   before the variants, so a variant paints over it.) */
 
 /* `armed`: a second click confirms (a power action). Danger, so a mistake reads as one; a
    component's own rules give it its surface. */
-.armed {
+.armed,
+.toned.armed {
   background: var(--armed-bg, none);
   color: var(--armed-fg, var(--danger));
   box-shadow: var(--armed-shadow, none);

@@ -263,7 +263,8 @@ tooltip                                        (its own surface)
 </code></pre>
 <p>A dropdown's popover is a CSS child of its anchor, so <code>window.bar .x</code> and
 <code>.bar_root .x</code> also match inside dropdowns. To style only the bar, go from
-<code>.bar_root</code> by child combinators (<code>.bar_root &gt; box &gt; .module</code>); to style
+<code>.bar_root</code> by child combinators (<code>.bar_root &gt; box.left</code>,
+<code>.bar_root &gt; box &gt; box.group</code>); <code>.module</code> is on the bar only. To style
 only dropdowns, start from <code>.dropdown_root</code>.</p>
 <table>
 <tr><th>Class</th><th>On</th><th>When</th></tr>
@@ -300,7 +301,7 @@ may change. A part class is scoped by its component: <code>.item .title</code> a
 <tr><td>Roles</td><td><code>.role-&lt;role&gt;</code> alongside the part class</td></tr>
 <tr><td>Options</td><td><code>.tone-&lt;tone&gt;</code>, <code>.emphasis-&lt;level&gt;</code>, <code>.variant-&lt;variant&gt;</code>, <code>.size-&lt;size&gt;</code>, <code>.surface-&lt;level&gt;</code></td></tr>
 <tr><td>States</td><td><code>.selected</code>, <code>.disabled</code>, <code>.busy</code>, <code>.armed</code>, <code>.open</code>, <code>.expanded</code>, <code>.pending</code>, <code>.stale</code>, <code>.failed</code>, <code>.urgent</code>; GTK's <code>:hover</code>, <code>:active</code>, <code>:focus-visible</code>, <code>:checked</code></td></tr>
-<tr><td>Instances</td><td>the widget's name (`.battery`), <code>name:</code>, <code>class:</code> and <code>id:</code>; <code>popover.dropdown.&lt;name&gt;</code>; <code>window.bar.&lt;bar name&gt;</code>, <code>.position-top</code>/<code>.position-bottom</code>, <code>.bar_root</code>, <code>.dropdown_root</code></td></tr>
+<tr><td>Instances</td><td>the widget's name (<code>.battery</code>), <code>name:</code>, <code>class:</code> and <code>id:</code>; <code>popover.dropdown.&lt;name&gt;</code>; <code>window.bar.&lt;bar name&gt;</code>, <code>.position-top</code>/<code>.position-bottom</code>, <code>.bar_root</code>, <code>.dropdown_root</code></td></tr>
 </table>
 <p>Custom widgets have their own state vocabulary (<code>.focused</code>, <code>.empty</code>,
 <code>.muted</code>, <code>.off</code>, <code>.warning</code>, <code>.critical</code>,
