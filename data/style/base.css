@@ -722,6 +722,21 @@ entry:focus-within {
   color: var(--tone);
 }
 
+/* `w.counter`: an icon and its count, which is small and strong; unread, both take the tone (else
+   the accent). */
+.counter {
+  border-spacing: var(--counter-gap, var(--_space-1));
+}
+
+.counter .count {
+  font-size: var(--font-sm, 0.85em);
+  font-weight: var(--weight-strong, 700);
+}
+
+.counter.unread {
+  color: var(--tone, var(--accent));
+}
+
 /* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */
 .gauge {
   border-spacing: var(--gauge-gap, var(--_space-1));
