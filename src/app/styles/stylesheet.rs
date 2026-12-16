@@ -295,6 +295,91 @@ mod tests {
         assert_eq!(selected, rest);
     }
 
+    // An untoned message keeps the panel's border on all four sides; only a toned one draws the
+    // accent at its start.
+    #[test]
+    fn styles_an_untoned_message_keeps_the_panel_border() {
+        let widths = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let width = |classes: &[&str]| {
+                let message = gtk::Box::default();
+                classes.iter().for_each(|c| message.add_css_class(c));
+                message.measure(gtk::Orientation::Horizontal, -1).0
+            };
+            let toned = ["message", "toned", "tone-danger"];
+            let plain = [width(&["message"]), width(&toned)];
+            let theme = css_on_display(":root { --panel-border: 3px solid red; }");
+            let bordered = [width(&["message"]), width(&toned)];
+            drop((theme, sheets));
+            (plain, bordered)
+        });
+        let Some(([plain, toned], [bordered, toned_bordered])) = widths else { return };
+        assert_eq!(bordered - plain, 6, "the panel border on both sides");
+        assert_eq!(toned - plain, 1, "a toned message draws the accent at its start");
+        assert_eq!(toned_bordered - plain, 4, "the accent replaces the panel border's start");
+    }
+
+    // An unread counter takes the accent, but an untoned variant or state on it still sets the
+    // colour: a filled one keeps its --on-tone text, not accent on accent.
+    #[test]
+    fn styles_an_unread_counter_yields_to_variants_and_states() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let counter = |classes: &[&str]| fg(gtk::Box::default(), classes);
+            let colors = [
+                [counter(&["counter", "unread", "variant-filled"]), counter(&["variant-filled"])],
+                [counter(&["counter", "unread", "selected"]), counter(&["selected"])],
+                [counter(&["counter", "unread", "armed"]), counter(&["armed"])],
+                [counter(&["counter", "unread"]), counter(&["counter"])],
+                // w.notifications has `.unread` too, and keeps the module's colour.
+                [counter(&["notifications", "module", "unread"]), counter(&["module"])],
+                // Read, a counter keeps the colours of what it is: a module, a state.
+                [counter(&["counter", "module"]), counter(&["module"])],
+                [counter(&["counter", "muted"]), counter(&["muted"])],
+                [
+                    counter(&["counter", "unread", "emphasis-muted"]),
+                    counter(&["counter", "unread"]),
+                ],
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([filled, selected, armed, unread, notifications, module, muted, emphasis]) =
+            colors
+        else {
+            return;
+        };
+        assert_eq!(module[0], module[1], "a read counter module keeps --module-fg");
+        assert_eq!(muted[0], muted[1], "a read counter keeps its state's colour");
+        assert_ne!(emphasis[0], emphasis[1], "emphasis applies to an unread counter");
+        assert_eq!(notifications[0], notifications[1], "unread is the counter's alone");
+        assert_eq!(filled[0], filled[1], "filled wins over unread");
+        assert_eq!(selected[0], selected[1], "selected wins over unread");
+        assert_eq!(armed[0], armed[1], "armed wins over unread");
+        assert_ne!(unread[0], unread[1], "unread takes the accent");
+    }
+
+    #[test]
+    fn styles_base_css_reads_no_undefined_radius() {
+        let (_, text) = crate::embedded_file("data/style/base.css").expect("base.css is embedded");
+        assert!(!text.contains("--radius-md"), "no theme defines --radius-md");
+    }
+
+    /// `css` on the display, above the shipped sheets, while the guard lives.
+    fn css_on_display(css: &str) -> impl Drop {
+        struct Loaded(gdk::Display, gtk::CssProvider);
+        impl Drop for Loaded {
+            fn drop(&mut self) {
+                gtk::style_context_remove_provider_for_display(&self.0, &self.1);
+            }
+        }
+        let display = gdk::Display::default().expect("a display once GTK initialized");
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(css);
+        gtk::style_context_add_provider_for_display(&display, &provider, USER + 10);
+        Loaded(display, provider)
+    }
+
     /// base.css and the default palette on the display while the guard lives.
     fn shipped_on_display() -> impl Drop {
         struct Loaded(gdk::Display, Vec<Stylesheet>);

@@ -366,7 +366,7 @@ button {
 /* Its hover is the control default its buttons read (`button`, above), so a variant on one, like
    the tray's tinted attention items, still wins. */
 .strip {
-  --_hover-bg: var(--strip-hover-bg, var(--_surface-raised));
+  --_hover-bg: var(--strip-hover-bg, var(--_bar-hover-bg, var(--hover-bg, var(--_surface-raised))));
   border-spacing: var(--strip-gap, var(--_space-1));
 }
 
@@ -397,9 +397,9 @@ button {
   color: var(--on-accent);
 }
 
-/* A strip button's icon and label. */
+/* A strip button's icon and label; --strip-gap is between the buttons. */
 .strip button > box {
-  border-spacing: var(--strip-gap, var(--_space-2));
+  border-spacing: var(--strip-item-gap, var(--_space-2));
 }
 
 /* `w.entry`: a text input, quiet until focused. */
@@ -423,19 +423,19 @@ entry:focus-within {
 
 .header {
   border-spacing: var(--header-gap, var(--_space-4));
-  margin: 0 4px;
+  margin: var(--header-margin, 0 4px);
 }
 
 .header > box > .title,
 .item .title {
-  font-weight: 700;
+  font-weight: var(--weight-strong, 700);
 }
 
 .header .subtitle,
 .item .subtitle,
 .stat .detail {
   color: var(--_text-muted);
-  font-size: smaller;
+  font-size: var(--font-sm, 0.85em);
 }
 
 /* Stacks that read as one block. */
@@ -467,12 +467,13 @@ entry:focus-within {
   box-shadow: var(--panel-shadow, none);
 }
 
+/* A section's caption reads the caption tokens, with small capitals as its own default. */
 .section > .caption {
   color: alpha(var(--tone, var(--accent)), 0.85);
-  font-size: 0.7em;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
+  font-size: var(--font-caption, 0.7em);
+  font-weight: var(--weight-display, 800);
+  letter-spacing: var(--caption-tracking, 1.5px);
+  text-transform: var(--caption-case, uppercase);
   margin: 0 2px;
 }
 
@@ -527,8 +528,8 @@ entry:focus-within {
 
 .item > button,
 .tray_menu button.entry {
-  --_bg-hover: var(--row-hover-bg, alpha(var(--text), 0.08));
-  --_bg-active: var(--row-pressed-bg, alpha(var(--text), 0.14));
+  --_bg-hover: var(--row-hover-bg, var(--_hover-bg));
+  --_bg-active: var(--row-pressed-bg, var(--_pressed-bg));
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
@@ -590,7 +591,7 @@ entry:focus-within {
 
 .item > .error {
   color: var(--danger);
-  font-size: smaller;
+  font-size: var(--font-sm, 0.85em);
   margin: 0 8px 4px;
 }
 
@@ -601,7 +602,7 @@ entry:focus-within {
 }
 
 .level .percent {
-  min-width: 3em;
+  min-width: var(--level-percent-width, 3em);
   color: var(--_text-dim);
 }
 
@@ -684,6 +685,12 @@ entry:focus-within {
   --_bg-hover: var(--_hover-bg);
   --_bg-active: var(--_pressed-bg);
   color: inherit;
+  border-color: transparent;
+}
+
+/* At rest only, so a hovered tile still takes --hover-shadow. */
+.quick_settings .tile > .toggle.selected:not(:hover) {
+  box-shadow: none;
 }
 
 /* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
@@ -719,6 +726,23 @@ entry:focus-within {
 /* Toned, its text and icon take the hue; the background comes from its variant, or a wash. */
 .chip.toned {
   color: var(--tone);
+}
+
+/* `w.counter`: an icon and its count, which is small and strong; unread, both take the tone (else
+   the accent). */
+.counter {
+  border-spacing: var(--counter-gap, var(--_space-1));
+}
+
+.counter .count {
+  font-size: var(--font-sm, 0.85em);
+  font-weight: var(--weight-strong, 700);
+}
+
+/* Scoped to the counter: w.notifications has `.unread` too. Like a tone, the emphases, `selected`,
+   the filled variant and `armed` below each say again that their colour wins over it. */
+.counter.unread {
+  color: var(--tone, var(--accent));
 }
 
 /* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */
@@ -757,12 +781,13 @@ entry:focus-within {
   padding: var(--message-padding, var(--_space-2));
   background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
   border: var(--panel-border, none);
-  border-left: var(--message-accent, var(--border-width, 1px) solid transparent);
-  border-radius: var(--panel-radius, var(--radius-sm, 4px));
+  border-radius: var(--panel-radius, var(--_shape-radius, var(--radius-sm, 4px)));
   box-shadow: var(--panel-shadow, none);
 }
 
+/* Only a toned message draws the accent, so an untoned one keeps the panel's border. */
 .message.toned {
+  border-left: var(--message-accent, var(--border-width, 1px) solid);
   border-left-color: var(--tone);
 }
 
@@ -779,7 +804,7 @@ entry:focus-within {
 }
 
 .message .title {
-  font-weight: 700;
+  font-weight: var(--weight-strong, 700);
 }
 
 .message .time,
@@ -836,6 +861,7 @@ popover.dropdown > contents {
 
 popover.dropdown > arrow {
   background: var(--dropdown-bg, alpha(var(--surface), var(--dropdown-opacity)));
+  border: var(--dropdown-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
 }
 
 /* Animations a variable can pick by name: `--pending-animation: pulse 1.2s ease-in-out infinite`. */
@@ -861,10 +887,13 @@ popover.dropdown > arrow {
   }
 }
 
-/* Tooltips are surfaces of their own, outside window.bar. */
+/* Tooltips are surfaces of their own, outside window.bar, so they take the global type here. */
 tooltip {
   background: var(--surface);
   color: var(--text);
+  font-family: var(--font-family, inherit);
+  font-size: var(--font-size, inherit);
+  border: var(--tooltip-border, var(--border-width, 1px) solid alpha(var(--text), 0.1));
   border-radius: var(--radius-sm);
 }
 
@@ -913,8 +942,8 @@ scale slider {
 
 /* `w.graph` measures nothing of its own: this is its size until a theme sets one. */
 graph {
-  min-width: 40px;
-  min-height: 16px;
+  min-width: var(--graph-width, 40px);
+  min-height: var(--graph-height, 16px);
   color: var(--tone, var(--accent));
 }
 
@@ -1091,6 +1120,7 @@ image.toned,
 /* A coloured variant with no tone of its own takes the accent's: muted, it's a muted accent, not
    a grey. (Filled keeps its --on-tone text.) */
 .toned.emphasis-dim,
+.unread.emphasis-dim,
 .variant-plain.emphasis-dim,
 .variant-tinted.emphasis-dim,
 .variant-outline.emphasis-dim {
@@ -1098,6 +1128,7 @@ image.toned,
 }
 
 .toned.emphasis-muted,
+.unread.emphasis-muted,
 .variant-plain.emphasis-muted,
 .variant-tinted.emphasis-muted,
 .variant-outline.emphasis-muted {
@@ -1105,6 +1136,7 @@ image.toned,
 }
 
 .toned.emphasis-faint,
+.unread.emphasis-faint,
 .variant-plain.emphasis-faint,
 .variant-tinted.emphasis-faint,
 .variant-outline.emphasis-faint {
@@ -1150,7 +1182,8 @@ image.toned,
 
 /* A toned label, icon or chip colours itself (label.toned, .chip.toned above): the state, the
    variants and `armed` below each say again that their colour wins. */
-.toned.selected {
+.toned.selected,
+.unread.selected {
   color: var(--_selected-fg);
 }
 
@@ -1177,7 +1210,8 @@ image.toned,
 }
 
 .variant-filled,
-.toned.variant-filled {
+.toned.variant-filled,
+.unread.variant-filled {
   color: var(--on-tone, var(--on-accent));
 }
 
@@ -1272,7 +1306,8 @@ image {
 }
 
 .armed,
-.toned.armed {
+.toned.armed,
+.unread.armed {
   color: var(--armed-fg, var(--danger));
   box-shadow: var(--armed-shadow, none);
 }
@@ -1288,7 +1323,7 @@ switch:disabled {
 /* `w.media`'s dropdown (builtins.md): the cover is a rounded square, the controls are a centered
    row of round buttons, and the toggles (shuffle, repeat) read selected while on. */
 .media .cover {
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius, 8px);
   background: var(--_surface-sunken);
 }
 
