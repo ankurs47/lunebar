@@ -277,6 +277,12 @@ test('an empty workspace reads faint, not dim; tooltips say the windows and the 
     assert_eq([has(eight, 'emphasis-dim'), has(seven, 'emphasis-faint')], [true, false]);
     assert_eq(seven.tooltip, 'Workspace 7 · no windows');
     assert_eq(eight.tooltip, 'Workspace 8 · 1 window\nClick to go there');
+    const blank = buttons(build(w.workspaces({ source, format: () => null }))())[1];
+    assert_eq(
+        blank.tooltip,
+        'Workspace 8 · 1 window\nClick to go there',
+        'a format giving nothing',
+    );
 });
 
 await run();

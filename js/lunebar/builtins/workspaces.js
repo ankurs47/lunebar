@@ -1,7 +1,7 @@
 // `w.workspaces` (builtins.md): a button per workspace on the bar's output, labelled with its name,
 // else its index, optionally followed by its windows' app icons; a click focuses it, scrolling
 // steps through the output's workspaces. Each button keeps its identity by workspace id, so CSS
-// transitions on `.active` run.
+// transitions on `.selected` run.
 import { caps, check, derive, w } from '../index.js';
 import { service_of, service_with } from './source.js';
 import { app_icon, on_output } from './windows.js';
@@ -71,7 +71,8 @@ export function windows_by_workspace(compositor, known) {
  * @param {ByWorkspace} windows by workspace id, or null
  */
 function workspace_button(ws, format, apps, windows) {
-    const text = format ? () => format(ws) : () => ws.name.get() ?? String(ws.index.get());
+    const own = () => ws.name.get() ?? String(ws.index.get());
+    const text = format ? () => format(ws) : own;
     const mine = derive(() => windows.get()?.get(ws.id) ?? []);
     const icon = (/** @type {Window} */ win) => app_icon(() => win.app_id.get());
     const empty = () => windows.get() !== null && mine.get().length === 0;
@@ -86,7 +87,8 @@ function workspace_button(ws, format, apps, windows) {
         // The active and urgent ones speak up; the rest read dim, an empty one fainter.
         emphasis: () => (ws.active.get() || ws.urgent.get() ? null : empty() ? 'faint' : 'dim'),
         tooltip: {
-            title: () => `Workspace ${text()}`,
+            // A format may give nothing: the tooltip still names the workspace.
+            title: () => `Workspace ${text() || own()}`,
             detail: () => detail_of(ws, windows.get() === null ? null : mine.get().length),
             hints: { click: () => (ws.active.get() ? null : 'go there') },
         },

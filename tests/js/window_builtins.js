@@ -139,7 +139,25 @@ test('taskbar: an icon per app in order of first appearance, focus and urgency a
     assert_eq(taskbar().children, icons, 'buttons straight in the taskbar');
     assert_eq([has(icons[0], 'focused'), has(icons[0], 'urgent')], [true, false]);
     assert_eq([has(icons[1], 'focused'), has(icons[1], 'urgent')], [false, true]);
+    assert_eq([has(icons[1], 'tone-danger'), has(icons[1], 'variant-tinted')], [true, true]);
+    assert_eq([has(icons[0], 'multiple'), has(icons[1], 'multiple')], [true, true]);
+    await settle();
+    assert_eq(
+        all(taskbar(), 'GtkButton')[0].tooltip,
+        'Firefox · 2 windows\nClick to cycle its windows · right-click to see its menu',
+        'named by its desktop entry once found',
+    );
     assert_eq(all(on_bar(w.taskbar({ group: false }))(), 'GtkButton').length, 4);
+});
+
+test('taskbar: a window without an app id is named by its title, alone', async () => {
+    send([win('a', '', '1', 'DP-1', { title: 'Untitled' })]);
+    await settle();
+    const [icon] = all(on_bar(w.taskbar())(), 'GtkButton');
+    assert_eq(
+        [icon.tooltip, has(icon, 'multiple')],
+        ['Untitled\nClick to focus it · right-click to see its menu', false],
+    );
 });
 
 test('taskbar: filters by this output, or by its active workspace', async () => {
