@@ -685,6 +685,8 @@ entry:focus-within {
   --_bg-hover: var(--_hover-bg);
   --_bg-active: var(--_pressed-bg);
   color: inherit;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* `w.empty`: a list's placeholder, centred and quiet. The state vocabulary's `.empty` (muted) is
