@@ -66,19 +66,19 @@ export function calendar(options = {}) {
     const shown = state(current());
     const weekday = first_weekday === undefined ? locale_weekday() : () => first_weekday;
     const cells = () => month_cells(shown.get(), today(), weekday(), week_numbers);
-    return w.column(
-        [
-            w.header(at('%A'), {
-                icon: icon.calendar,
-                subtitle: at('%-d %B %Y'),
-                // The ISO week is a quiet detail, not a badge: plain dim text at the end.
-                trailing: w.detail(at('Week %V'), { valign: 'center' }),
-            }),
+    return w.panel({
+        class: 'calendar',
+        title: at('%A'),
+        subtitle: at('%-d %B %Y'),
+        icon: icon.calendar,
+        // The ISO week is a quiet detail, not a badge: plain dim text at the end.
+        actions: [w.detail(at('Week %V'), { valign: 'center' })],
+        width: 'sm',
+        body: [
             w.section('Now', [time_row(at, seconds)]),
             w.section(null, [month_bar(shown, current), month_grid(shown, cells, week_numbers)]),
         ],
-        { class: 'calendar', min_width: 300 },
-    );
+    });
 }
 
 /**
@@ -99,8 +99,8 @@ function time_row(at, seconds) {
 }
 
 /**
- * The shown month's name between its arrows, and "Today" while another month shows. The buttons
- * are plain controls: the one control hover, "Today" tinted in the accent.
+ * The shown month's name at the start, then "Today" while another month shows, then the arrows.
+ * The name starts the row and the controls end it, so "Today" appearing moves neither.
  *
  * @param {import('../signal.js').State<number>} shown
  * @param {() => number} current today's month
@@ -109,44 +109,38 @@ function month_bar(shown, current) {
     const step = (/** @type {number} */ by) => () => shown.update((m) => m + by);
     return w.row(
         [
-            w.button(w.icon(icon.chevron_left), {
-                class: 'previous',
-                tooltip: 'Previous month',
-                on_click: step(-1),
-            }),
             w.title(() => format.time(date_text(first_day(shown.get())), '%B %Y'), {
                 class: 'month',
                 hexpand: true,
+                xalign: 0,
             }),
             w.button('Today', {
                 class: 'go_today',
                 tone: 'accent',
-                variant: 'plain',
+                variant: 'tinted',
+                size: 'sm',
+                valign: 'center',
                 visible: () => shown.get() !== current(),
                 on_click: () => shown.set(current()),
             }),
-            w.button(w.icon(icon.chevron_right), {
+            w.icon_button(icon.chevron_left, {
+                class: 'previous',
+                tooltip: 'Previous month',
+                on_click: step(-1),
+            }),
+            w.icon_button(icon.chevron_right, {
                 class: 'next',
                 tooltip: 'Next month',
                 on_click: step(1),
             }),
         ],
-        { class: 'month_bar', gap: 'sm' },
+        { class: 'month_bar', gap: 'xs' },
     );
-}
-
-/** The cells' size: day columns a two-digit day wide, the week column narrower, the rows one
-    line tall. @param {CellKind} kind */
-function cell_size(kind) {
-    return {
-        min_width: kind === 'week' ? 20 : kind === 'day' ? 26 : 0,
-        min_height: 23,
-    };
 }
 
 /**
  * The weekday names and six weeks of days; scrolling changes month. The one-off grid: its cells
- * are labels (a click does nothing) filling their cell, sized by `cell_size`; today is the one
+ * are labels (a click does nothing) filling their cell, sized in base.css; today is the one
  * `selected` state with the accent filled, and the loudness of the rest comes from `emphasis`.
  *
  * @param {import('../signal.js').State<number>} shown
@@ -164,7 +158,6 @@ function month_grid(shown, cells, week_numbers) {
             variant: () => (c.today.get() ? 'filled' : null),
             emphasis: () => emphasis_of(c),
             hexpand: true,
-            ...cell_size(kind),
         });
     };
     /** @param {string} dir */

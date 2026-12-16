@@ -113,6 +113,15 @@ test('the calendar: today over the month; the arrows and Today move it, rebuildi
     const weeks = weeks_of_month();
     assert_eq([days().length, with_class(view(), 'week').length], [weeks * 7, weeks]);
     assert_eq(todays().length, 1);
+    const cells = ['corner', 'weekday', 'week', 'day'].flatMap((c) => with_class(view(), c));
+    assert_eq(
+        [...new Set(cells.map((c) => c.type))],
+        ['GtkLabel'],
+        'cells are labels, not buttons',
+    );
+    // The month starts its row, so "Today" appearing after it can't move it.
+    const [bar] = with_class(view(), 'month_bar');
+    assert_eq([has(bar.children[0], 'month'), bar.children[0].xalign], [true, 0]);
     const ids = days().map((d) => d.id);
     const click = (/** @type {string} */ c) =>
         host.emit(Number(with_class(view(), c)[0].id), 'clicked', null);
