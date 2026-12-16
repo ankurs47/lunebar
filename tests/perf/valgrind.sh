@@ -3,8 +3,10 @@
 #   tools/bench/run.sh tests/perf/valgrind.sh target/debug
 # Lets the config load, quits the bar with SIGTERM (a clean exit), and fails on any leak Valgrind
 # reports (definitely, indirectly or possibly lost) or any memory error, after GLib's and GTK's
-# suppressions and tests/perf/valgrind.supp. Slow (a few minutes), so it runs by hand and
-# nightly, not on every PR. The full report is in $VALGRIND_LOG (default: a temporary file).
+# suppressions and tests/perf/valgrind.supp. Slow (a few minutes), so it runs by hand only, where
+# debuginfod resolves the libraries' symbols (Fedora); CI runs tests/perf/lsan.sh instead, as
+# Ubuntu's libraries have no symbols for the suppressions to match (#112). The full report is in
+# $VALGRIND_LOG (default: a temporary file).
 # shellcheck source=../smoke/lib.sh
 source "$(dirname "$0")/../smoke/lib.sh"
 build=$1

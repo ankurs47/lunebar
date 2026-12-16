@@ -1,0 +1,6 @@
+# LeakSanitizer suppressions for tests/perf/lsan.sh. Each entry is memory a library keeps for the
+# life of the process by design; a frame matches by function name, which LeakSanitizer reads from
+# the libraries' own symbol tables, so no debug packages are needed.
+
+# GIO's default VFS (GVfs's module where installed) and the files it makes, created once and kept.
+leak:g_vfs_get_default
