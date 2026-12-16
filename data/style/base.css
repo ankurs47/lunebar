@@ -739,15 +739,10 @@ entry:focus-within {
   font-weight: var(--weight-strong, 700);
 }
 
-/* The colour is set by one class, before the emphases, states and variants, so any of them on the
-   counter wins; unread only gives it a value (unset otherwise, so it inherits). Scoped to the
-   counter: w.notifications has `.unread` too. */
-.counter {
-  color: var(--_counter-fg);
-}
-
+/* Scoped to the counter: w.notifications has `.unread` too. Like a tone, the emphases, `selected`,
+   the filled variant and `armed` below each say again that their colour wins over it. */
 .counter.unread {
-  --_counter-fg: var(--tone, var(--accent));
+  color: var(--tone, var(--accent));
 }
 
 /* `w.gauge`: a caption over the bar and its value, or a range's bounds on each side. */
@@ -1125,6 +1120,7 @@ image.toned,
 /* A coloured variant with no tone of its own takes the accent's: muted, it's a muted accent, not
    a grey. (Filled keeps its --on-tone text.) */
 .toned.emphasis-dim,
+.unread.emphasis-dim,
 .variant-plain.emphasis-dim,
 .variant-tinted.emphasis-dim,
 .variant-outline.emphasis-dim {
@@ -1132,6 +1128,7 @@ image.toned,
 }
 
 .toned.emphasis-muted,
+.unread.emphasis-muted,
 .variant-plain.emphasis-muted,
 .variant-tinted.emphasis-muted,
 .variant-outline.emphasis-muted {
@@ -1139,6 +1136,7 @@ image.toned,
 }
 
 .toned.emphasis-faint,
+.unread.emphasis-faint,
 .variant-plain.emphasis-faint,
 .variant-tinted.emphasis-faint,
 .variant-outline.emphasis-faint {
@@ -1184,7 +1182,8 @@ image.toned,
 
 /* A toned label, icon or chip colours itself (label.toned, .chip.toned above): the state, the
    variants and `armed` below each say again that their colour wins. */
-.toned.selected {
+.toned.selected,
+.unread.selected {
   color: var(--_selected-fg);
 }
 
@@ -1211,7 +1210,8 @@ image.toned,
 }
 
 .variant-filled,
-.toned.variant-filled {
+.toned.variant-filled,
+.unread.variant-filled {
   color: var(--on-tone, var(--on-accent));
 }
 
@@ -1306,7 +1306,8 @@ image {
 }
 
 .armed,
-.toned.armed {
+.toned.armed,
+.unread.armed {
   color: var(--armed-fg, var(--danger));
   box-shadow: var(--armed-shadow, none);
 }

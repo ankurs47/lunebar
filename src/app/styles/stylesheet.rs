@@ -333,11 +333,21 @@ mod tests {
                 [counter(&["counter", "unread"]), counter(&["counter"])],
                 // w.notifications has `.unread` too, and keeps the module's colour.
                 [counter(&["notifications", "module", "unread"]), counter(&["module"])],
+                // Read, a counter keeps the colours of what it is: a module, a state.
+                [counter(&["counter", "module"]), counter(&["module"])],
+                [counter(&["counter", "muted"]), counter(&["muted"])],
+                [counter(&["counter", "unread", "emphasis-muted"]), counter(&["counter", "unread"])],
             ];
             drop(sheets);
             colors
         });
-        let Some([filled, selected, armed, unread, notifications]) = colors else { return };
+        let Some([filled, selected, armed, unread, notifications, module, muted, emphasis]) = colors
+        else {
+            return;
+        };
+        assert_eq!(module[0], module[1], "a read counter module keeps --module-fg");
+        assert_eq!(muted[0], muted[1], "a read counter keeps its state's colour");
+        assert_ne!(emphasis[0], emphasis[1], "emphasis applies to an unread counter");
         assert_eq!(notifications[0], notifications[1], "unread is the counter's alone");
         assert_eq!(filled[0], filled[1], "filled wins over unread");
         assert_eq!(selected[0], selected[1], "selected wins over unread");
