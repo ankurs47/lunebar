@@ -23,7 +23,8 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
 - **Two zones, `.bar_root` and `.dropdown_root`:** a dropdown's popover is a CSS child of its
   anchor, so `window.bar <descendant>` rules leak into dropdowns. Rules for the bar's own layout
   (sections, the group surface) go by child combinators from `.bar_root`; everything else in
-  base.css is unscoped. Only the bar marks modules, so `.module` never appears in a dropdown.
+  base.css is unscoped. Only a section marks modules, passing through a group it holds (and a
+  group in that), so `.module` never appears inside a module or a dropdown.
 - **base.css resets GTK's button chrome with a plain `button` rule:** its provider is above GTK's
   theme, so priority beats the theme and Lunebar's own classes beat the reset by specificity. A
   `window.bar button` reset outranked `.chip`, `.module`, `.selected` and the variants.

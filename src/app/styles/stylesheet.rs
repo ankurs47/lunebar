@@ -195,11 +195,18 @@ mod tests {
                 ],
                 [label(&["toned", "tone-info", "selected"]), label(&["selected"])],
                 [label(&["toned", "tone-info", "armed"]), label(&["armed"])],
+                // A w.item's state paints its row, not its whole column.
+                [chip(&["item", "toned", "tone-info", "selected"]), chip(&["item"])],
+                [chip(&["item", "toned", "tone-info", "armed"]), chip(&["item"])],
             ];
             drop(sheets);
             colors
         });
-        let Some([filled, chip, selected, armed]) = colors else { return };
+        let Some([filled, chip, selected, armed, item_selected, item_armed]) = colors else {
+            return;
+        };
+        assert_eq!(item_selected[0], item_selected[1], "a selected item's column keeps its colour");
+        assert_eq!(item_armed[0], item_armed[1], "an armed item's column keeps its colour");
         assert_ne!(filled[0], filled[1], "a filled label's text is not its background");
         assert_ne!(chip[0], chip[1], "a filled chip's text is not its background");
         assert_eq!(selected[0], selected[1], "selected wins over a tone");

@@ -209,8 +209,9 @@ box.group {
 }
 
 /* The bar's group surface, transparent by default: --group-bg draws the leaves form. A section's
-   child only, so it does not pill a w.group inside a dropdown. */
-.bar_root > box > box.group {
+   group, or a group in one, so it does not pill a w.group inside a module or a dropdown. */
+.bar_root > box > box.group,
+.bar_root > box > box.group > box.group {
   background: var(--group-bg, transparent);
   border: var(--group-border, none);
   border-radius: var(--group-radius, var(--_shape-radius, 0));
@@ -504,7 +505,8 @@ entry:focus-within {
 }
 
 /* The one current-item state, on the row rather than the item's whole column. */
-.item.selected {
+.item.selected,
+.item.toned.selected {
   background: none;
   color: inherit;
   box-shadow: none;
@@ -516,7 +518,8 @@ entry:focus-within {
 }
 
 /* The armed state, the same way: the row takes the danger wash, not the whole column. */
-.item.armed {
+.item.armed,
+.item.toned.armed {
   background: none;
   color: inherit;
   box-shadow: none;

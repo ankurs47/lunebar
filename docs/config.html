@@ -191,7 +191,9 @@ is logged once. To hide bars from a keybinding, see
 anything a container accepts, including a function called per bar:
 <code>({ output }) =&gt; output.connector === 'eDP-1' ? w.battery() : null</code>.</p>
 <p><code>w.group([...])</code> is a row with the <code>group</code> class that hides while none of
-its children is visible.</p>
+its children is visible. In a section, or in a group that is, it is a layer of the bar: its
+children are modules and it draws the group surface. Anywhere else (inside a module, in a
+dropdown) it is a plain row.</p>
 <p><code>collapse</code> hides the named widgets in order, by natural width, until the sides fit,
 and shows them again when there's room.</p>
 

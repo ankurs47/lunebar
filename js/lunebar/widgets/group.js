@@ -1,6 +1,7 @@
 // `w.group`: a row CSS draws as one pill around several widgets (config.md, "Sections and
-// groups"). Its children are modules, as a section's are, and it isn't one itself; it hides while
-// none of its children is visible.
+// groups"). Placed in a section, or in a group that is, its children are modules and it isn't one
+// itself; anywhere else (in a module, in a dropdown) it is a plain row. It hides while none of its
+// children is visible.
 
 import { number } from '../checks.js';
 import { bind_prop, bind_props } from './bind.js';
@@ -13,29 +14,74 @@ import { value } from './props.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
 
-/** @type {WeakSet<Widget>} */
-const groups = new WeakSet();
+/** A group's children, which become modules once the group is a section's or a bar group's. */
+class Modules {
+    on = false;
+    /** @type {Set<Widget>} */
+    children = new Set();
+
+    /** @param {Widget} child */
+    add(child) {
+        this.children.add(child);
+        if (this.on) mark_module(child);
+    }
+
+    mark_all() {
+        this.on = true;
+        for (const child of this.children) mark_module(child);
+    }
+}
+
+/** @type {WeakMap<Widget, Modules>} */
+const groups = new WeakMap();
 
 /**
- * Where a section's or a group's children go: on the bar each gets `.module`, except groups, whose
- * own children are the modules; in a dropdown, which has no modules, none does.
+ * Makes `widget` a module, or, for a group, its children.
+ *
+ * @param {Widget} widget
+ */
+function mark_module(widget) {
+    const modules = groups.get(widget);
+    if (modules) modules.mark_all();
+    else widget.add_class('module');
+}
+
+/**
+ * Where a section's children go: each is a module, a group's children in its place.
  *
  * @param {Widget} box
- * @param {(widget: Widget) => void} [on_place] also called for each widget placed
- * @param {(widget: Widget) => void} [on_remove]
- * @param {boolean} [on_bar]
  * @returns {import('./range.js').Host}
  */
-export function module_host(box, on_place = () => {}, on_remove = () => {}, on_bar = true) {
+export function module_host(box) {
     const host = box_host(box);
     return {
         place: (widget, after) => {
-            if (on_bar && !groups.has(widget)) widget.add_class('module');
+            mark_module(widget);
             host.place(widget, after);
-            on_place(widget);
+        },
+        remove: (widget) => host.remove(widget),
+    };
+}
+
+/**
+ * Where a group's children go: tracked for its visibility, and modules once it is on the bar.
+ *
+ * @param {Widget} box
+ * @param {Modules} modules
+ * @param {Visibility} shown
+ * @returns {import('./range.js').Host}
+ */
+function group_host(box, modules, shown) {
+    const host = box_host(box);
+    return {
+        place: (widget, after) => {
+            modules.add(widget);
+            host.place(widget, after);
+            shown.track(widget);
         },
         remove: (widget) => {
-            on_remove(widget);
+            shown.untrack(widget);
+            modules.children.delete(widget);
             host.remove(widget);
         },
     };
@@ -50,19 +96,15 @@ export const group = define({
         const widget = new Widget('box', { visible: false });
         widget.add_class('group');
         mark_own_spacing(widget, bp);
-        groups.add(widget);
+        const modules = new Modules();
+        groups.set(widget, modules);
         bind_props(widget, bp, mount, { spacing: 'spacing' });
         const shown = new Visibility(widget, mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, ...rest } = bp.props;
         apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
         bind_prop(bp, 'visible', mount, (v) => shown.set_wanted(v));
-        const on_bar = mount.dropdown === null;
-        fill(
-            new Range(module_host(widget, shown.track, shown.untrack, on_bar)),
-            bp.children,
-            mount,
-        );
+        fill(new Range(group_host(widget, modules, shown)), bp.children, mount);
         return widget;
     },
 });
