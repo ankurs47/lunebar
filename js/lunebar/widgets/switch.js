@@ -42,7 +42,6 @@ export const toggle_switch = define({
             const result = set(active);
             if (result instanceof Promise) result.then(show_signal, show_signal);
         });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

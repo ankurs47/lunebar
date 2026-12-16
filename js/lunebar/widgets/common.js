@@ -15,8 +15,14 @@ import { class_list } from './props.js';
 import { report_at } from './site.js';
 import { set_span } from './span.js';
 import { apply_status } from './status.js';
-import { gtk_limit } from './widget.js';
+import { gtk_limit, Widget } from './widget.js';
 
+/**
+ * The widgets whose GTK widget lays its children out with a layout manager. GTK presents a
+ * popover again, at its content's new size, only as such an anchor is allocated: on any other
+ * (an image, a label) a dropdown keeps the size it opened at and clips what unfolds in it.
+ */
+const PRESENTS_POPOVERS = new Set(['box', 'button', 'grid', 'overlay']);
 const CLICKS = /** @type {const} */ ([
     ['on_click', 1],
     ['on_middle_click', 2],
@@ -40,13 +46,17 @@ const TOOLTIPS = Object.freeze({ tooltip: 'tooltip_text', tooltip_markup: 'toolt
 const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 'size', 'surface']);
 
 /**
- * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner.
+ * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner;
+ * returns what goes in the parent: `widget`, or a box holding it when it has a dropdown but
+ * can't anchor one (`PRESENTS_POPOVERS`), which then takes the common props.
  *
- * @param {import('./widget.js').Widget} widget
+ * @param {Widget} leaf
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @returns {Widget}
  */
-export function apply_common(widget, bp, mount) {
+export function apply_common(leaf, bp, mount) {
+    const widget = anchor_for(leaf, bp);
     apply_names(widget, bp, mount);
     apply_class_props(widget, bp, mount);
     const spec = as_spec(bp.props.dropdown);
@@ -65,6 +75,21 @@ export function apply_common(widget, bp, mount) {
     }
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
     connect_handlers(widget, bp, mount, anchor);
+    return widget;
+}
+
+/**
+ * `leaf`, or a box holding it when it has a dropdown and can't anchor one.
+ *
+ * @param {Widget} leaf
+ * @param {import('./blueprint.js').Blueprint} bp
+ */
+function anchor_for(leaf, bp) {
+    if (!as_spec(bp.props.dropdown) || PRESENTS_POPOVERS.has(leaf.type)) return leaf;
+    const box = new Widget('box');
+    box.add_class('anchor');
+    box.place(leaf, null);
+    return box;
 }
 
 /**

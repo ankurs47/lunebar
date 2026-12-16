@@ -998,9 +998,12 @@ separator {
 
 /* Toned text and icons take the hue themselves; a toned container passes --tone down to its
    captions, variants, data and toned children, not to its body text. `toned` is added with any
-   `.tone-*`. */
+   `.tone-*`. A dropdown's text or icon anchor is held in a box, `.anchor`, which takes its
+   classes. */
 label.toned,
 image.toned,
+.anchor.toned > label,
+.anchor.toned > image,
 .toned .role-caption {
   color: var(--tone);
 }

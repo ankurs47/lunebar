@@ -31,7 +31,6 @@ export const revealer = define({
         );
         set_child(widget, bp, mount);
         bind_props(widget, bp, mount, { reveal: 'reveal_child' });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

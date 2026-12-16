@@ -29,7 +29,6 @@ export const scroll = define({
         bind_prop(bp, 'max_height', mount, (v) => widget.set('max_content_height', gtk_limit(v)));
         bind_prop(bp, 'max_width', mount, (v) => widget.set('max_content_width', gtk_limit(v)));
         set_child(widget, bp, mount);
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

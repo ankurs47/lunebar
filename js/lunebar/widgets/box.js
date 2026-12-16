@@ -23,9 +23,9 @@ function box(type, orientation) {
             widget.add_class(type);
             mark_own_spacing(widget, bp);
             bind_props(widget, bp, mount, { spacing: 'spacing', homogeneous: 'homogeneous' });
-            apply_common(widget, bp, mount);
+            const placed = apply_common(widget, bp, mount);
             fill_box(widget, bp.children, mount);
-            return widget;
+            return placed;
         },
     });
 }

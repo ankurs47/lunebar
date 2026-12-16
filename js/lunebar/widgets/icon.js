@@ -32,8 +32,7 @@ export const icon = define({
                 report_at(bp.site, message_of(e), 'a prop');
             }
         });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });
 

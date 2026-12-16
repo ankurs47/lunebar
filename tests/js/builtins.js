@@ -43,7 +43,8 @@ const buttons = (t) => t.children.filter((c) => c.type === 'GtkButton');
 
 test('the clock shows the time in its format, with its type and name as classes', () => {
     const clock = build(w.clock({ format: 'year %Y', timezone: 'UTC' }))();
-    assert_eq(clock.text, host.format_time('year %Y', host.real_us(), 'UTC'));
+    // A box holds the label, which can't resize the calendar it anchors.
+    assert_eq(clock.children[0].text, host.format_time('year %Y', host.real_us(), 'UTC'));
     assert_eq([has(clock, 'clock'), has(clock, 'module')], [true, true]);
     const named = build(w.clock({ name: 'utc_clock' }))();
     assert_eq([has(named, 'clock'), has(named, 'utc_clock')], [true, true]);

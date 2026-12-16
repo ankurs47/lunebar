@@ -39,8 +39,7 @@ export function build_label(bp, mount, classes = []) {
         widget.set('wrap_mode', 'word_char');
     });
     bind_props(widget, bp, mount, { xalign: 'xalign' });
-    apply_common(widget, bp, mount);
-    return widget;
+    return apply_common(widget, bp, mount);
 }
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */

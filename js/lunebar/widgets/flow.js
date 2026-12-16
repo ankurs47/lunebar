@@ -25,8 +25,8 @@ export const flow = define({
             widget.set('row_spacing', n);
             widget.set('column_spacing', n);
         });
-        apply_common(widget, bp, mount);
+        const placed = apply_common(widget, bp, mount);
         fill_box(widget, bp.children, mount);
-        return widget;
+        return placed;
     },
 });

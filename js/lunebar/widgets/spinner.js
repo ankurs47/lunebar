@@ -16,7 +16,6 @@ export const spinner = define({
     build(bp, mount) {
         const widget = new Widget('spinner', { spinning: true });
         bind_props(widget, bp, mount, { spinning: 'spinning' });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });

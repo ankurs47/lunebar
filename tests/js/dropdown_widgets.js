@@ -50,6 +50,22 @@ const texts = (t) => [...(t.text ? [t.text] : []), ...t.children.flatMap(texts)]
 /** @param {Tree} t */
 const is_open = (t) => t.classes.includes('open');
 
+test('a text or icon anchor is held in a box, which a popover resizes on', async () => {
+    const icon = await mount(w.icon('x', { name: 'gear', dropdown: () => w.label('in') }));
+    const t = icon.tree();
+    assert_eq(
+        [t.type, t.classes.includes('anchor'), t.classes.includes('gear')],
+        ['GtkBox', true, true],
+    );
+    assert_eq(t.children[0].type, 'GtkImage');
+    dropdown.open('gear');
+    assert_eq(popover(icon.tree())?.visible, true, 'the popover hangs from the box');
+    dropdown.close();
+    const row = await mount(w.row([w.label('r')], { dropdown: () => w.label('in') }));
+    assert_eq([row.tree().type, row.tree().classes.includes('anchor')], ['GtkBox', false]);
+    assert_eq((await mount(w.icon('x'))).tree().type, 'GtkImage', 'no dropdown, no box');
+});
+
 test('nothing is built until it opens, and each open builds afresh', async () => {
     let builds = 0;
     const { widget, tree } = await mount(

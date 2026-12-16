@@ -37,8 +37,7 @@ export const image = define({
             widget.set('file', v == null || v === '' ? null : file_of(v));
         });
         bind_props(widget, bp, mount, { fit: 'content_fit' });
-        apply_common(widget, bp, mount);
-        return widget;
+        return apply_common(widget, bp, mount);
     },
 });
 
