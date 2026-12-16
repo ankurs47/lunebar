@@ -14,6 +14,8 @@ import { current, text_label } from './text.js';
 export const ranked = define_widget('ranked', {
     content: [text, optional_number],
     options: { max: number, format: format_check },
+    // A function `format` formats the figure; reactive, it would be read as a getter.
+    fixed: ['format'],
     render([name, figure], { max = 100, format = 'percent' }) {
         const v = as_signal(figure);
         const percent = new Derive(() => {

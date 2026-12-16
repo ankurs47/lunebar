@@ -628,6 +628,25 @@ test('ranked: the name, the figure as a share of max, and its bar', async () => 
     );
 });
 
+test('ranked, gauge: a format function formats the figure, not read as a getter', async () => {
+    /** @type {unknown[]} */
+    const calls = [];
+    const format = (/** @type {unknown} */ n) => {
+        calls.push(n);
+        return `${n} MiB`;
+    };
+    const ranked = mount(w.ranked('firefox', 512, { format }));
+    const gauge = mount(w.gauge(62, { caption: 'Memory', format }));
+    assert_eq(
+        [texts(ranked()), texts(gauge()), calls],
+        [
+            ['firefox', '512 MiB'],
+            ['Memory', '62 MiB'],
+            [512, 62],
+        ],
+    );
+});
+
 test('message: icon, title with its time, body, source, actions and dismiss; urgency as tone', async () => {
     let dismissed = 0;
     let replied = '';

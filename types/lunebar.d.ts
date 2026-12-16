@@ -3741,11 +3741,11 @@ declare const primitives: {
         max: Check$4<number>;
         marks: Check$3<unknown>;
         format: Check$3<unknown>;
-    }, []>;
+    }, readonly ["format"]>;
     ranked: DefinedWidget<readonly [Check$4<string | number | null>, Check$4<number | null | undefined>], {
         max: Check$4<number>;
         format: Check$3<unknown>;
-    }, []>;
+    }, readonly ["format"]>;
     facts: DefinedWidget<readonly [Check$3<unknown>], {
         key: Check$3<unknown>;
         gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
