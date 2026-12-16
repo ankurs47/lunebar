@@ -690,7 +690,6 @@ entry:focus-within {
   --_bg: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
   --_bg-hover: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
   --_bg-active: alpha(var(--tone, var(--accent)), 0.4);
-  background: var(--_bg);
   min-width: var(--level-mute-size, 34px);
   min-height: var(--level-mute-size, 34px);
   padding: var(--control-padding, 0);
@@ -698,6 +697,12 @@ entry:focus-within {
   box-shadow: none;
   border-radius: var(--control-radius, var(--radius));
   color: var(--tone, var(--accent));
+}
+
+/* The plain badge paints its rest background itself; a button's comes from the control rules, so
+   their hover and pressed still win over it. */
+.level image.mute {
+  background: var(--_bg);
 }
 
 .level.muted .mute {
