@@ -34,11 +34,7 @@ export const media = w.define('media', {
             {
                 class: { playing: () => p.status.get() === 'playing' },
                 visible: () => m.player.get() !== null,
-                tooltip: {
-                    title: () => title_of(m.player.get()),
-                    detail: () => m.player.get()?.name.get(),
-                    hints: { click: 'see the player', middle_click: 'play or pause' },
-                },
+                tooltip: media_tooltip(m),
                 on_middle_click: () => toggle(m),
                 dropdown: w.dropdown(() => media_card({ source }), { class: 'media' }),
             },
@@ -59,14 +55,23 @@ export function summary(title, artist, name) {
 }
 
 /**
- * The tooltip's title: the track, its artist and album, one to a line.
+ * The tooltip: the track as its title, else the player's name; the artist, album and player after
+ * it.
  *
- * @param {MediaPlayer | null} player
+ * @param {MediaService} m
  */
-function title_of(player) {
-    if (!player) return null;
-    const lines = [player.title.get(), player.artist.get(), player.album.get()];
-    return lines.filter(Boolean).join('\n') || null;
+function media_tooltip(m) {
+    const title = () => m.player.get()?.title.get() || null;
+    return {
+        title: () => title() ?? m.player.get()?.name.get(),
+        detail: () => {
+            const p = m.player.get();
+            if (!p) return null;
+            const parts = [p.artist.get(), p.album.get(), title() && p.name.get()];
+            return parts.filter(Boolean).join(' · ') || null;
+        },
+        hints: { click: 'see the player', middle_click: 'play or pause' },
+    };
 }
 
 /**

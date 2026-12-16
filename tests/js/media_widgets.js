@@ -23,6 +23,30 @@ test('the bar shows artist and title, and hides without a player', async () => {
     assert_eq(widget().visible, false);
 });
 
+test('the tooltip: the track, then artist, album and player; the player alone without one', async () => {
+    host.fake_media({ players: [{ ...SONG, album: 'Record' }] });
+    await settle();
+    const widget = on_bar(w.media({ name: 'f' }));
+    const hints = 'Click to see the player · middle-click to play or pause';
+    assert_eq(widget().tooltip, `Song · Band · Record · Spotify\n${hints}`);
+    host.fake_media({ players: [{ id: 'a', name: 'Spotify', status: 'paused' }] });
+    await settle();
+    assert_eq(widget().tooltip, `Spotify\n${hints}`);
+});
+
+test('shuffle and repeat show the selected state, never .on', async () => {
+    host.fake_media({ players: [{ ...SONG, shuffle: true, repeat: 'none' }] });
+    await settle();
+    const card = opened(() => dropdowns.media());
+    const controls = with_class(card.tree(), 'controls')[0].children;
+    assert_eq(
+        controls.some((c) => c.classes.includes('on')),
+        false,
+    );
+    assert_eq(controls.filter((c) => c.classes.includes('selected')).length, 1, 'shuffle only');
+    card.dispose();
+});
+
 test('the bar text is muted while not playing; the dropdown is not', async () => {
     host.fake_media({ players: [{ ...SONG, status: 'paused' }] });
     await settle();
