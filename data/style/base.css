@@ -1293,7 +1293,7 @@ switch:disabled {
 /* `w.media`'s dropdown (builtins.md): the cover is a rounded square, the controls are a centered
    row of round buttons, and the toggles (shuffle, repeat) read selected while on. */
 .media .cover {
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius, 8px);
   background: var(--_surface-sunken);
 }
 
