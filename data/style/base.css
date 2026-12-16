@@ -499,27 +499,35 @@ entry:focus-within {
   border-spacing: 4px;
 }
 
-/* `w.item`: a list's row. The row variables let a theme size and tint every row at once; the
+/* `w.item`: a list's row, and a tray menu's entries (tray_menu.js), which are buttons that take the
+   same look. The row variables let a theme size and tint every row at once; the
    button's chrome is the control primitive's (reset once, above), so only the row's own shape and
    states are here. */
-.item > button > box {
+.item > button > box,
+.tray_menu button.entry > box {
   border-spacing: var(--row-gap, var(--_space-4));
 }
 
 window.bar .item > button,
-.item > button {
+.item > button,
+window.bar .tray_menu button.entry,
+.tray_menu button.entry {
   border-radius: var(--row-radius, var(--radius-sm, 4px));
   padding: var(--row-padding, 6px 8px);
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
 window.bar .item > button:hover,
-.item > button:hover {
+.item > button:hover,
+window.bar .tray_menu button.entry:hover,
+.tray_menu button.entry:hover {
   background: var(--row-hover-bg, alpha(var(--text), 0.08));
 }
 
 .item .lead,
-.item .mark {
+.item .mark,
+.tray_menu .lead,
+.tray_menu .mark {
   -gtk-icon-size: var(--row-icon-size, 18px);
 }
 
