@@ -48,7 +48,7 @@ pub struct Client {
     pub fullscreen: Fullscreen,
 }
 
-/// A mode since Hyprland 0.42 (0 for none), a boolean before.
+/// Flags since Hyprland 0.42 (1 maximized, 2 fullscreen), a boolean before.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(untagged)]
 pub enum Fullscreen {
@@ -64,7 +64,8 @@ impl Default for Fullscreen {
 
 impl Fullscreen {
     pub fn on(&self) -> bool {
-        matches!(*self, Fullscreen::Flag(true)) || matches!(*self, Fullscreen::Mode(m) if m != 0)
+        matches!(*self, Fullscreen::Flag(true))
+            || matches!(*self, Fullscreen::Mode(m) if m & 2 != 0)
     }
 }
 
@@ -185,6 +186,12 @@ mod tests {
         assert_eq!(Snapshot::parse(&replies).map(|s| s.active), Ok(None));
         let flag: Fullscreen = serde_json::from_str("true").expect("a flag");
         assert!(flag.on() && !Fullscreen::Mode(0).on());
+    }
+
+    #[test]
+    fn a_maximized_window_is_not_fullscreen() {
+        assert!(!Fullscreen::Mode(1).on());
+        assert!(Fullscreen::Mode(2).on() && Fullscreen::Mode(3).on());
     }
 
     #[test]
