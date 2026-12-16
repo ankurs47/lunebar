@@ -36,7 +36,7 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
     DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --config-file=tests/smoke/session-bus.conf --fork \
         --print-address=1)
     export DBUS_SYSTEM_BUS_ADDRESS
-    python3 -m dbusmock --system --template logind >/dev/null 2>&1 &
+    python3 -m dbusmock --system --template logind >/dev/null &
     gdbus wait --system --timeout 10 org.freedesktop.login1
 
     sway_log() { echo "--- sway.log"; tail -20 tools/bench/sway.log 2>/dev/null || true; }
