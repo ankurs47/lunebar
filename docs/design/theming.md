@@ -100,6 +100,12 @@ matter for the code:
   text color) and leaves `--success` and
   `--warning` to the theme. Lunebar reads `@import` lines itself to watch imported files, so a
   matugen rewrite restyles at once.
+- Fixed sizes and type in base.css are variables with the old value as fallback, and parts read
+  the shared tokens (`--weight-strong`, `--font-sm`, `--caption-*`, `--hover-bg`) rather than
+  literals: so `--header-margin`, `--level-percent-width`, `--graph-width`/`--graph-height`,
+  `--strip-item-gap` (apart from `--strip-gap`, between buttons), `--counter-gap` and
+  `--tooltip-border`. Tooltips sit outside `window.bar`, so they set `--font-family` and
+  `--font-size` themselves. A message's accent border shows only when it is toned.
 - A unit test (`cargo test --lib styles`, run in headless Sway by CI) parses base.css, every
   built-in theme, `data/init/style.css` and the rendered matugen template, and fails on any
   parse error.

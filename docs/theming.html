@@ -157,10 +157,10 @@ color inside it.</p>
 <tr><td><code>--shape-radius</code></td><td>Four corners every surface takes instead of its own radius. <code>--shape-radius-top-bar</code> and <code>--shape-radius-bottom-bar</code> override it per bar edge, for shapes that hang from the bar</td></tr>
 <tr><td><code>--border-width</code></td><td>Outlines, the dropdown's and the overlay's borders (1 px)</td></tr>
 <tr><td><code>--space</code>, <code>--density</code></td><td>Spacing unit (4 px) and a multiplier; <code>--space-1</code> … <code>--space-4</code> are the steps</td></tr>
-<tr><td><code>--font-family</code>, <code>--font-size</code></td><td>The dropdowns' type; the bar's is <code>--bar-font-size</code></td></tr>
+<tr><td><code>--font-family</code>, <code>--font-size</code></td><td>The dropdowns' and tooltips' type; the bar's is <code>--bar-font-size</code></td></tr>
 <tr><td><code>--font-sm</code>, <code>--font-lg</code>, <code>--font-display</code>, <code>--font-caption</code></td><td>The type sizes beyond the default</td></tr>
 <tr><td><code>--weight-strong</code>, <code>--weight-display</code></td><td>Title and display weights (700, 800)</td></tr>
-<tr><td><code>--caption-case</code>, <code>--caption-tracking</code></td><td><code>text-transform</code> and <code>letter-spacing</code> of captions</td></tr>
+<tr><td><code>--caption-case</code>, <code>--caption-tracking</code></td><td><code>text-transform</code> and <code>letter-spacing</code> of captions (a section's caption defaults to uppercase, 1.5 px)</td></tr>
 <tr><td><code>--icon-sm</code>, <code>--icon-md</code>, <code>--icon-lg</code></td><td>Icon size per <code>size</code> (14, 18, 24 px)</td></tr>
 <tr><td><code>--track-height</code>, <code>--track-radius</code>, <code>--thumb-size</code></td><td>Slider, meter and progress geometry</td></tr>
 <tr><td><code>--duration</code>, <code>--easing</code></td><td>Transitions and the dropdown's animation (150ms, ease-out)</td></tr>
@@ -272,8 +272,10 @@ A theme sets <code>--bar-bg</code>, not a <code>window.bar</code> background. Th
 <code>--dropdown-shadow</code> (<code>--shadow-2</code>), <code>--dropdown-padding</code> (12 px),
 <code>--dropdown-gap</code>, <code>--dropdown-min-width</code>, <code>--dropdown-animation</code>
 (<code>dropdown_in</code>; <code>pulse</code> and <code>spin</code> also ship) and
-<code>--dropdown-duration</code>. Dropdowns take <code>--font-family</code> and
-<code>--font-size</code>, not the bar's type.</p>
+<code>--dropdown-duration</code>. The arrow takes the dropdown's background and border. Dropdowns
+take <code>--font-family</code> and <code>--font-size</code>, not the bar's type.</p>
+<p>Tooltips are a surface of their own, outside the bar: they take <code>--font-family</code>,
+<code>--font-size</code> and <code>--tooltip-border</code> (a faint line of the text color).</p>
 
 <h2 id="classes">Classes and the node tree</h2>
 <h3 id="classes-tree">The node tree</h3>
@@ -339,25 +341,26 @@ component only if it wants to. Every component takes <code>tone</code>, <code>em
 <code>size</code> and <code>surface</code> through to its primitives.</p>
 <table>
 <tr><th>Component</th><th>Variables</th></tr>
-<tr><td><code>.header</code></td><td><code>--header-icon-size</code>, <code>--header-icon-bg</code>, <code>--header-icon-radius</code>, <code>--header-icon-padding</code>, <code>--header-gap</code></td></tr>
+<tr><td><code>.header</code></td><td><code>--header-icon-size</code>, <code>--header-icon-bg</code>, <code>--header-icon-radius</code>, <code>--header-icon-padding</code>, <code>--header-gap</code>, <code>--header-margin</code></td></tr>
 <tr><td><code>.status_line</code></td><td><code>--status-padding</code>, <code>--status-bg</code>, <code>--status-radius</code>, <code>--status-font-size</code></td></tr>
 <tr><td><code>.section</code></td><td><code>--panel-bg</code>, <code>--panel-border</code>, <code>--panel-radius</code>, <code>--panel-shadow</code>, <code>--panel-padding</code>, <code>--panel-gap</code></td></tr>
 <tr><td><code>.empty</code></td><td><code>--empty-icon-size</code>, <code>--empty-padding</code>, <code>--empty-gap</code></td></tr>
 <tr><td><code>.separator</code></td><td><code>--separator-color</code>, <code>--separator-margin</code></td></tr>
-<tr><td><code>.item</code></td><td><code>--row-padding</code>, <code>--row-radius</code>, <code>--row-gap</code>, <code>--row-hover-bg</code>, <code>--row-pressed-bg</code>, <code>--row-selected-bg</code>, <code>--row-icon-size</code>, <code>--row-body-margin</code></td></tr>
-<tr><td><code>.level</code></td><td><code>--level-gap</code>, <code>--level-names-gap</code>, <code>--level-mute-size</code>; the mute button reads the control variables, the slider the track variables</td></tr>
+<tr><td><code>.item</code></td><td><code>--row-padding</code>, <code>--row-radius</code>, <code>--row-gap</code>, <code>--row-hover-bg</code>, <code>--row-pressed-bg</code>, <code>--row-selected-bg</code>, <code>--row-icon-size</code>, <code>--row-body-margin</code>; hover and pressed default to <code>--hover-bg</code> and <code>--pressed-bg</code></td></tr>
+<tr><td><code>.level</code></td><td><code>--level-gap</code>, <code>--level-names-gap</code>, <code>--level-mute-size</code>, <code>--level-percent-width</code>; the mute button reads the control variables, the slider the track variables</td></tr>
 <tr><td><code>.gauge</code></td><td><code>--gauge-gap</code>, <code>--gauge-label-width</code>; the track variables</td></tr>
 <tr><td><code>.table</code>, <code>.facts</code></td><td><code>--table-row-gap</code>, <code>--table-col-gap</code></td></tr>
-<tr><td><code>.message</code></td><td><code>--message-padding</code>, <code>--message-gap</code>, <code>--message-accent</code>, <code>--message-icon-size</code>, <code>--message-actions-gap</code>; the panel variables</td></tr>
+<tr><td><code>.message</code></td><td><code>--message-padding</code>, <code>--message-gap</code>, <code>--message-accent</code>, <code>--message-icon-size</code>, <code>--message-actions-gap</code>; the panel variables. The accent (the left border) shows only on a toned message, so an untoned one keeps <code>--panel-border</code></td></tr>
+<tr><td><code>.counter</code></td><td><code>--counter-gap</code>; <code>.count</code> takes <code>--font-sm</code> and <code>--weight-strong</code>, and <code>.unread</code> the tone, else the accent</td></tr>
 <tr><td><code>.stat</code></td><td><code>--stat-gap</code>; the figure's role and size; the panel variables on <code>.compact</code></td></tr>
 <tr><td><code>.ranked</code></td><td><code>--ranked-gap</code>, <code>--ranked-figure-width</code>; the track variables</td></tr>
 <tr><td><code>.choices</code></td><td><code>--choice-padding</code>, <code>--choice-radius</code>, <code>--choice-gap</code>; the selected state</td></tr>
 <tr><td><code>.switch</code></td><td><code>--switch-width</code>, <code>--switch-height</code>, <code>--switch-radius</code>; <code>--switch-track</code>, <code>--switch-track-hover</code>, <code>--switch-track-on</code>, <code>--switch-track-on-hover</code>; <code>--switch-thumb</code>, <code>--switch-thumb-on</code>, <code>--switch-thumb-size</code>, <code>--switch-thumb-margin</code>, <code>--switch-thumb-radius</code></td></tr>
 <tr><td><code>.entry</code></td><td><code>--entry-bg</code>, <code>--entry-border</code>, <code>--entry-radius</code>, <code>--entry-padding</code>, <code>--entry-height</code>, <code>--entry-fg</code>, <code>--entry-focus-border</code></td></tr>
 <tr><td><code>.chip</code></td><td><code>--chip-padding</code>, <code>--chip-radius</code>, <code>--chip-gap</code>, <code>--chip-bg</code>, <code>--chip-fg</code>; the tint and fill variables</td></tr>
-<tr><td><code>.strip</code></td><td><code>--strip-gap</code>, <code>--strip-padding</code>, <code>--strip-radius</code>, <code>--strip-hover-bg</code>, <code>--strip-focused-bg</code>, <code>--strip-selected-bg</code>, <code>--workspace-width</code> (a workspace button's minimum width, so switching doesn't move the bar)</td></tr>
+<tr><td><code>.strip</code></td><td><code>--strip-gap</code> (between buttons), <code>--strip-item-gap</code> (between a button's icon and label),<code>--strip-padding</code>, <code>--strip-radius</code>, <code>--strip-hover-bg</code>, <code>--strip-focused-bg</code>, <code>--strip-selected-bg</code>, <code>--workspace-width</code> (a workspace button's minimum width, so switching doesn't move the bar)</td></tr>
 <tr><td><code>.module</code></td><td><code>--module-bg</code>, <code>--module-hover-bg</code>, <code>--module-open-bg</code>, <code>--module-selected-bg</code>, <code>--module-fg</code>, <code>--module-border</code>, <code>--module-shadow</code>, <code>--module-radius</code>, <code>--module-padding-x</code>, <code>--module-gap</code>; in a group, <code>--group-module-bg</code>, <code>--group-module-border</code>, <code>--group-module-shadow</code></td></tr>
-<tr><td><code>graph</code>, <code>.progress</code></td><td><code>--graph-height</code>, <code>--graph-stroke</code>; the track variables</td></tr>
+<tr><td><code>graph</code>, <code>.progress</code></td><td><code>--graph-width</code>, <code>--graph-height</code> (a graph's minimum size, 40 × 16 px); the track variables</td></tr>
 <tr><td>Controls</td><td><code>--control-bg</code>, <code>--control-hover-bg</code>, <code>--control-radius</code>, <code>--control-padding</code>; the armed state: <code>--armed-bg</code>, <code>--armed-fg</code></td></tr>
 </table>
 
