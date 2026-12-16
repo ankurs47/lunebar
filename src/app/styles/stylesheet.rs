@@ -29,11 +29,13 @@ pub(super) struct Stylesheet {
     /// A missing file applies nothing until it's created (`style.css`).
     optional: bool,
     pub(super) provider: Option<gtk::CssProvider>,
+    /// The last load's errors, as `file:line: message`.
+    pub(super) errors: Vec<String>,
 }
 
 impl Stylesheet {
     pub(super) fn new(source: Source, priority: u32, optional: bool) -> Self {
-        Self { source, priority, optional, provider: None }
+        Self { source, priority, optional, provider: None, errors: Vec::new() }
     }
 
     pub(super) fn load(&mut self, display: &gdk::Display, root: &Path) {
@@ -42,6 +44,7 @@ impl Stylesheet {
         }
         let (next, errors) = self.parse();
         self.log_errors(&errors, root);
+        self.errors = self.located(&errors, root);
         if errors.is_empty() || self.provider.is_none() {
             self.unload(display);
             gtk::style_context_add_provider_for_display(display, &next, self.priority);
@@ -54,6 +57,7 @@ impl Stylesheet {
     }
 
     pub(super) fn unload(&mut self, display: &gdk::Display) {
+        self.errors.clear();
         if let Some(provider) = self.provider.take() {
             gtk::style_context_remove_provider_for_display(display, &provider);
         }
@@ -95,11 +99,22 @@ impl Stylesheet {
 
     fn log_errors(&self, errors: &[ParseError], root: &Path) {
         for (file, line, message) in errors {
-            let shown =
-                file.as_deref().map(|f| shown_path(f, root)).unwrap_or_else(|| self.name(root));
+            let shown = self.file_name(file.as_deref(), root);
             let line = u32::try_from(*line).unwrap_or(0);
             crate::log::console(log::Level::Error, "config", None, Some(&shown), line, message);
         }
+    }
+
+    fn located(&self, errors: &[ParseError], root: &Path) -> Vec<String> {
+        let locate = |(file, line, message): &ParseError| {
+            format!("{}:{line}: {message}", self.file_name(file.as_deref(), root))
+        };
+        errors.iter().map(locate).collect()
+    }
+
+    // The file an error is in, as shown: where GTK says, else this sheet's.
+    fn file_name(&self, file: Option<&Path>, root: &Path) -> String {
+        file.map(|f| shown_path(f, root)).unwrap_or_else(|| self.name(root))
     }
 
     fn name(&self, root: &Path) -> String {

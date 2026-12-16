@@ -59,6 +59,11 @@ expect "$out" 44 44
 alive
 echo "ok: $scenario"
 
+scenario="a broken edit sends a desktop notification"
+# The private bus has no notification daemon, so sending it is logged.
+logged "can't show a notification"
+echo "ok: $scenario"
+
 scenario="fixing it applies it"
 height_css 36 >"$dir/themes/tall/size.css"
 expect "$out" 36 36

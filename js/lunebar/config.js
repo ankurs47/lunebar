@@ -117,6 +117,16 @@ export function style_options(config) {
     return { theme, base_style };
 }
 
+/**
+ * Whether a failed edit sends a desktop notification while this config runs (diagnostics.md).
+ *
+ * @param {Config} config
+ * @returns {boolean}
+ */
+export function notify_errors(config) {
+    return /** @type {boolean} */ (expect(boolean, config.notify_errors ?? true, 'notify_errors'));
+}
+
 /** @type {import('./checks.js').Check} a folder name under `themes/`: no slashes or leading dot */
 const theme_folder = (v) =>
     typeof v === 'string' && /^[\w-][\w.-]*$/.test(v) ? null : 'the name of a folder in themes/';

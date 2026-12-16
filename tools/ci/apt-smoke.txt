@@ -10,3 +10,5 @@ fonts-dejavu-core
 imagemagick
 # tests/smoke/bars.sh: a window to make fullscreen.
 foot
+# tests/smoke/lib.sh: each script runs on a private session bus.
+dbus-bin

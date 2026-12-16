@@ -12,7 +12,9 @@
 - **Repeats collapse** after five per site in 10 s.
 - **`console` is the only JS logging API;** it adds `file:line`, source and widget.
 - **Rust logs with `log` macros,** the service name as target; never `eprintln!` or `g_warning!`.
-- **A failed edit sends one desktop notification** (`notify_errors: false` turns it off).
+- **A failed edit sends one desktop notification** (`notify_errors: false` turns it off), from
+  Rust, while the config or a stylesheet fails; withdrawn once none does
+  ([below](#failed-edit-notification)).
 - **Slow callbacks:** 16 ms debug, 50 ms warn, 1 s stall, 5 s in JS interrupted. Fixed.
 
 ## The log
@@ -49,6 +51,28 @@ add to the error widget. It reaches Rust through an undocumented `log` host func
 `log::warn!(target: "network", "can't connect: {e}")`; module-path targets count as `core`. One
 `log::Log` in `src/log/` forwards to GLib's structured log. Tests check output with
 `log::capture()`.
+
+## Failed-edit notification
+
+A typo in `init.js` or `style.css` keeps the previous bar (or styles) running, which looks like
+nothing happened; one desktop notification says why.
+
+- **Rust, not `svc.notifications`.** It must work when `init.js` doesn't load and without any JS
+  service: `app/edit_errors.rs` keeps the state, `dbus/notifier.rs` talks to
+  `org.freedesktop.Notifications` on the session bus. `App` is given it as the `Notifier` trait;
+  tests use `testing::notifications::FakeNotifier`.
+- **D-Bus:** async `Notify` and `CloseNotification` with the usual timeout and `NO_AUTO_START` (a
+  bar starts no daemon). No daemon is a logged warning, nothing more.
+- **Which parts fail** are tracked apart: the config (a reload rejected, or at startup the user's
+  `init.js` failing so the default runs) and the styles (any stylesheet's last parse had
+  errors). The notification names every failing part's error, cut to six lines each; the log has
+  them all.
+- **One notification:** the first failure shows it; later changes replace it (`replaces_id`), and
+  it's withdrawn only once no part fails. A clean `init.js` reload doesn't withdraw it while
+  `style.css` is still broken. A change while `Notify` hasn't answered waits for its id, so it
+  replaces rather than doubles.
+- **Which `notify_errors` applies:** the running config's, set when it loads; on until a config
+  has loaded, and for the default config. Turning it off withdraws what shows.
 
 ## The error widget and the rest
 

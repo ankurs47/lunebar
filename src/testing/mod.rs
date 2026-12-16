@@ -9,6 +9,7 @@ use gtk::glib;
 pub use tempfile::TempDir;
 
 pub mod geoclue;
+pub mod notifications;
 pub mod profile_calls;
 pub mod typedefs;
 

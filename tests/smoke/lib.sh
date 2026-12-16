@@ -3,6 +3,13 @@
 # `scenario` before each check, and use `start` to run the bar under test; its stderr is in $log.
 set -euo pipefail
 
+# A private session bus with no notification daemon: a broken config's notification mustn't reach
+# the desktop running the tests, and its sending logs a warning scenarios can wait for.
+if [ -z "${LUNEBAR_SMOKE_BUS:-}" ]; then
+    LUNEBAR_SMOKE_BUS=1 exec dbus-run-session --config-file="$(dirname "${BASH_SOURCE[0]}")/session-bus.conf" \
+        -- "$0" "$@"
+fi
+
 # CI runners have no accessibility bus, and GTK warns about it; tests fail on any warning.
 export GTK_A11Y=none
 # One renderer everywhere: CI runners have no GPU, and GTK's walk from Vulkan through GL to

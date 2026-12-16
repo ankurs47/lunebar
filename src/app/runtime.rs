@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 
+use super::edit_errors::Part;
 use super::{App, host};
 use crate::bridge::{Bridge, Options};
 use crate::host::keyring::SecretService;
@@ -101,7 +102,7 @@ impl App {
     }
 
     /// The pending runtime loaded: it fills the bars, and the old one is shut down.
-    pub(super) fn accept(&self) {
+    pub(super) fn accept(&self, notify_errors: bool) {
         let Some(new) = self.pending.borrow_mut().take() else { return };
         let old = self.active.borrow_mut().replace(new.clone());
         if let Some(old) = old {
@@ -114,6 +115,7 @@ impl App {
         self.apply_styles(&new);
         self.watch_config(&new);
         self.send_outputs();
+        self.config_ran(notify_errors, None);
         self.reloaded(&Ok(()));
     }
 
@@ -122,7 +124,22 @@ impl App {
         if let Some(failed) = self.pending.borrow_mut().take() {
             glib::idle_add_local_once(move || failed.bridge.shutdown());
         }
+        self.config_failed(&error);
         self.reloaded(&Err(error));
+    }
+
+    /// A config runs, with its `notify_errors`; `error` is the user's config's when the default
+    /// runs in its place (at startup).
+    pub(super) fn config_ran(&self, notify_errors: bool, error: Option<&str>) {
+        self.edit_errors.set_enabled(notify_errors);
+        match error {
+            Some(error) => self.edit_errors.fail(Part::Config, error),
+            None => self.edit_errors.clear(Part::Config),
+        }
+    }
+
+    pub(super) fn config_failed(&self, error: &str) {
+        self.edit_errors.fail(Part::Config, error);
     }
 
     pub(super) fn apply_styles(&self, runtime: &Runtime) {

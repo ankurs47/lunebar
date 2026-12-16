@@ -8,6 +8,7 @@ use gtk::{gio, glib};
 pub mod introspection;
 mod name_owner;
 mod name_watch;
+pub(crate) mod notifier;
 mod properties;
 
 pub use name_owner::NameOwner;
