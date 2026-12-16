@@ -189,7 +189,7 @@ declare const CODEPOINTS: Readonly<{
     lightbulb: 983861;
     lock: 983870;
     logout: 983875;
-    memory: 983899;
+    memory: 985262;
     mic: 983916;
     mic_muted: 983917;
     mouse: 983933;
@@ -2678,6 +2678,24 @@ declare const stay_awake: DefinedWidget<[], {
 }, readonly ["source"]>;
 
 /**
+ * `w.system({ show, levels, format, graph, history, warning, source, sensors })`.
+ */
+declare const system: DefinedWidget<[], {
+    show: Check$2<("cpu" | "memory" | "temperature")[]>;
+    levels: Check$4<unknown>;
+    format: Check$4<unknown>;
+    graph: Check$4<boolean>;
+    history: Check$4<unknown>;
+    warning: Check$2<string | null | undefined>;
+    source: Check$4<{
+        cpu: Signal$2<any>;
+    } & Record<string, unknown>>;
+    sensors: Check$4<{
+        temperature: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["show", "levels", "format", "graph", "history", "source", "sensors"]>;
+
+/**
  * @typedef {import('../svc.js').Window} Window
  * @typedef {import('../svc.js').Workspace} Workspace
  * @typedef {{ id: string, app_id: string, windows: Window[] }} App an icon's windows
@@ -2783,6 +2801,7 @@ declare const ___builtins_all_js_power_menu: typeof power_menu;
 declare const ___builtins_all_js_power_profile: typeof power_profile;
 declare const ___builtins_all_js_quick_settings: typeof quick_settings;
 declare const ___builtins_all_js_stay_awake: typeof stay_awake;
+declare const ___builtins_all_js_system: typeof system;
 declare const ___builtins_all_js_taskbar: typeof taskbar;
 declare const ___builtins_all_js_tray: typeof tray;
 declare const ___builtins_all_js_urgent: typeof urgent;
@@ -2803,6 +2822,7 @@ declare namespace ___builtins_all_js {
     ___builtins_all_js_power_profile as power_profile,
     ___builtins_all_js_quick_settings as quick_settings,
     ___builtins_all_js_stay_awake as stay_awake,
+    ___builtins_all_js_system as system,
     ___builtins_all_js_taskbar as taskbar,
     ___builtins_all_js_tray as tray,
     ___builtins_all_js_urgent as urgent,

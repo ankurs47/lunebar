@@ -128,11 +128,12 @@ bars: { main: {
              w.media(),
              w.group([w.volume(), w.brightness()]),
              w.network(),
+             w.system(),
              w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
              w.notifications(), w.power_menu()],
-    collapse: ['focused_window', 'taskbar', 'media'],
+    collapse: ['focused_window', 'taskbar', 'media', 'system'],
 } }
 ```
 
 Rows above that aren't implemented yet stay listed because they're the plan: `keyboard_layout`,
-`mode`, `bluetooth`, `system` and `errors` (the site marks them TODO). `quick_settings` is built without a Bluetooth tile (#93) or a theme switch (#269).
+`mode`, `bluetooth` and `errors` (the site marks them TODO). `quick_settings` is built without a Bluetooth tile (#93) or a theme switch (#269).
