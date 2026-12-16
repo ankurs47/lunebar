@@ -551,6 +551,48 @@ test('message: an action keeps its button under its key as the list changes', as
     );
 });
 
+/**
+ * A container of `w.each` rows whose visibility each follows its own state; checks the container
+ * still follows its rows after an update keeps some, and that it all frees with its owner.
+ *
+ * @param {(rows: any) => any} container
+ */
+async function follows_kept_rows(container) {
+    const widgets = live('widgets');
+    const handlers = live('handlers');
+    const owner = new Owner(current_owner());
+    const shown = { a: state(true), b: state(true), c: state(true) };
+    const names = state(['a', 'b']);
+    const row = (/** @type {'a' | 'b' | 'c'} */ n) => w.label(n, { visible: shown[n] });
+    const tree = mount(container(w.each(names, row)), owner);
+    const two_rows = live('handlers');
+    names.set(['a', 'b', 'c']);
+    await settle();
+    names.set(['b', 'a']);
+    await settle();
+    assert_eq(live('handlers') <= two_rows, true, "a dropped row's handlers are freed at once");
+    shown.a.set(false);
+    shown.b.set(false);
+    await settle();
+    assert_eq(tree().visible, false, 'hides once every kept row is hidden');
+    shown.a.set(true);
+    await settle();
+    assert_eq(tree().visible, true, 'shows again with a kept row');
+    owner.dispose();
+    assert_eq(
+        [live('widgets') <= widgets, live('handlers') <= handlers],
+        [true, true],
+        'its widgets and handlers are freed',
+    );
+}
+
+test('w.group follows rows a w.each update keeps', () =>
+    // In a column, so the tree's first child is the group, not its first row.
+    follows_kept_rows((rows) => w.column([w.group([rows])])));
+
+test('w.section follows rows a w.each update keeps', () =>
+    follows_kept_rows((rows) => w.section('Rows', [rows])));
+
 test('the parts free with their owner', () => {
     const parts = [
         w.header('Title', { icon: 'bell', pill: 'on' }),
