@@ -146,10 +146,13 @@ impl FakeBluez {
         self.state.holding.borrow_mut().push(method.into());
     }
 
-    /// Answers the held calls, as if they had gone through.
+    /// Answers the oldest held call, as if it had gone through; later calls are still held.
     pub fn release(&self) {
-        self.state.holding.borrow_mut().clear();
-        for (path, method, invocation) in self.state.held.take() {
+        let oldest = {
+            let mut held = self.state.held.borrow_mut();
+            (!held.is_empty()).then(|| held.remove(0))
+        };
+        if let Some((path, method, invocation)) = oldest {
             self.state.answer(&path, &method, invocation);
         }
     }

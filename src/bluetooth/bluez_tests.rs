@@ -139,6 +139,10 @@ fn a_device_is_busy_while_connecting_and_failures_say_why() {
         let busy = || device(&s, PODS).is_some_and(|d| d.busy);
         assert!(run_until(|| s.fake.calls().len() == 2 && busy()), "both sent, and busy");
         s.fake.release();
+        assert!(run_until(|| answered.get() == 1), "the first answered");
+        crate::testing::spin(20);
+        assert!(busy(), "busy while the second is in flight");
+        s.fake.release();
         assert!(run_until(|| answered.get() == 2), "both answered");
         assert!(run_until(|| device(&s, PODS).is_some_and(|d| d.connected && !d.busy)));
         s.fake.fail("Pair", "Authentication Failed");
@@ -165,5 +169,18 @@ fn pairing_trusts_and_forgetting_removes() {
         assert!(run_until(|| device(&s, PODS).is_none()), "gone");
         assert!(s.fake.calls().contains(&format!("RemoveDevice {ADAPTER}")));
         assert!(s.fake.owned());
+    });
+}
+
+#[test]
+fn a_followed_backend_is_freed_when_dropped() {
+    on_main_context(|| {
+        let Some(s) = setup() else { return };
+        s.bluez.follow(DISCOVERY);
+        assert!(run_until(|| s.bluez.snapshot().discovering));
+        let weak = Rc::downgrade(&s.bluez);
+        drop(s.bluez);
+        crate::testing::spin(20);
+        assert!(weak.upgrade().is_none(), "no cycle holds it");
     });
 }
