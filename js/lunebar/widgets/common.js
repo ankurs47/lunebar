@@ -53,10 +53,10 @@ const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 
  * @param {Widget} leaf
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
- * @param {Guard} [guard] what `on_click` runs through: `confirm`'s arming
+ * @param {import('./confirm.js').Confirmation | null} [confirm] the control's `confirm`
  * @returns {Widget}
  */
-export function apply_common(leaf, bp, mount, guard = (run) => run) {
+export function apply_common(leaf, bp, mount, confirm = null) {
     const widget = anchor_for(leaf, bp);
     apply_names(widget, bp, mount);
     apply_class_props(widget, bp, mount);
@@ -68,18 +68,42 @@ export function apply_common(leaf, bp, mount, guard = (run) => run) {
     bind_prop(bp, 'min_height', mount, (v) => widget.set('height_request', gtk_limit(v)));
     // An anchor stays shown while its own dropdown is open (dropdowns.md, "Behaviour").
     bind_prop(bp, 'visible', mount, (v) => (anchor ? anchor.show(v) : widget.set(visible, v)));
-    if ('status' in bp.props) apply_status(widget, bp, mount);
-    else {
-        for (const [key, property] of Object.entries(TOOLTIPS)) {
-            bind_prop(bp, key, mount, (v) => widget.set(property, v ? String(v) : null));
-        }
-    }
+    apply_tooltips(widget, bp, mount, confirm?.prompt ?? null);
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
-    connect_handlers(widget, bp, mount, anchor, guard);
+    connect_handlers(widget, bp, mount, anchor, confirm?.guard ?? ((run) => run));
     return widget;
 }
 
 /** @typedef {(run: () => unknown) => () => unknown} Guard */
+
+/**
+ * The tooltip props, or the `status` prop's tooltip; while `prompt` holds text (`confirm` armed),
+ * it shows instead, and the tooltip last set comes back when it goes.
+ *
+ * @param {Widget} widget
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ * @param {import('../signal.js').Signal<string | null> | null} prompt
+ */
+function apply_tooltips(widget, bp, mount, prompt) {
+    /** @type {[string, string | null]} */
+    let last = ['tooltip_text', null];
+    const set = (/** @type {string} */ property, /** @type {string | null} */ v) => {
+        last = [property, v];
+        if (prompt?.peek() == null) widget.set(property, v);
+    };
+    if (prompt) {
+        const show = (/** @type {string | null} */ p) =>
+            p === null ? widget.set(...last) : widget.set('tooltip_text', p);
+        bind(mount.owner, prompt, show, "the 'confirm' prompt");
+    }
+    if ('status' in bp.props) apply_status(widget, bp, mount, set);
+    else {
+        for (const [key, property] of Object.entries(TOOLTIPS)) {
+            bind_prop(bp, key, mount, (v) => set(property, v ? String(v) : null));
+        }
+    }
+}
 
 /**
  * `leaf`, or a box holding it when it has a dropdown and can't anchor one.

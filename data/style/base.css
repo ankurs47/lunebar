@@ -277,10 +277,18 @@ button {
   transition: background-color var(--duration, 150ms) var(--easing, ease-out);
 }
 
-/* `w.button` with no variant is ghost (widgets.md): padded like a control, by its size or a
-   step. Early, so a component's own padding (a module's, a chip's, a row's) and the variants win. */
+/* `w.button` with no variant (`.default_variant`) is ghost (widgets.md, `.variant-ghost` below):
+   padded like a control, by its size or a step, and toned, its text and hover take the tone.
+   Early, so a component's own padding (a module's, a chip's, a row's) wins, and the toned states
+   (`.toned.selected`, `.toned.armed`) say their colour again. Untoned, it keeps the control hover. */
 .button {
   padding: var(--_pad-y, var(--_space-1)) var(--_pad-x, var(--_space-2));
+}
+
+.toned.default_variant {
+  --_bg-hover: alpha(var(--tone), 0.1);
+  --_bg-active: alpha(var(--tone), 0.18);
+  color: var(--tone);
 }
 
 /* A sized surface is a card: its size pads it. Early, so a component's own padding (a module's,

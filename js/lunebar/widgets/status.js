@@ -44,8 +44,9 @@ function is_action(v) {
  * @param {import('./widget.js').Widget} widget
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
+ * @param {(property: string, v: string | null) => void} set_tooltip
  */
-export function apply_status(widget, bp, mount) {
+export function apply_status(widget, bp, mount, set_tooltip) {
     const status = /** @type {Status} checked by the prop */ (bp.props.status);
     const phase = phase_of(status);
     const what = `w.${bp.primitive.type} 'status'`;
@@ -66,7 +67,7 @@ export function apply_status(widget, bp, mount) {
         return lines.filter((l) => l).join('\n') || null;
     };
     const property = markup ? 'tooltip_markup' : 'tooltip_text';
-    bind(mount.owner, tooltip, (v) => widget.set(property, v), what);
+    bind(mount.owner, tooltip, (v) => set_tooltip(property, v), what);
 }
 
 /**

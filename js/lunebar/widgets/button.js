@@ -1,11 +1,12 @@
 // `w.button`: a clickable area, as a GtkButton (widgets.md). Its content is a child, or several
 // side by side: `w.button('Go', { on_click })`, `w.button([w.icon(name), 'Go'], { on_click })`.
 // It needs a primary click action, `on_click` or a dropdown the left button opens; a middle or
-// right click alone goes on a `w.row` or `w.box`. Without a variant it looks ghost (base.css).
+// right click alone goes on a `w.row` or `w.column`. Without a variant it looks ghost (base.css,
+// `.default_variant`).
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
-import { check_confirm, confirm_needs_click, confirmation } from './confirm.js';
+import { check_confirm, confirmation } from './confirm.js';
 import { as_spec } from './dropdown.js';
 import { box_of, build } from './mount.js';
 import { fixed } from './props.js';
@@ -15,7 +16,8 @@ import { Widget } from './widget.js';
 export const CONTROL_PROPS = { ...COMMON_PROPS, confirm: fixed(check_confirm) };
 
 /**
- * A control's `check`: a primary click action, and `confirm` only with `on_click`.
+ * A control's `check`: a primary click action, and `confirm` only on an `on_click` that runs (a
+ * dropdown the left button opens replaces it).
  *
  * @param {Record<string, unknown>} props
  * @returns {string | null}
@@ -23,9 +25,12 @@ export const CONTROL_PROPS = { ...COMMON_PROPS, confirm: fixed(check_confirm) };
 export function check_control(props) {
     const opens = as_spec(props.dropdown)?.options.button === 'left';
     if (!('on_click' in props) && !opens) {
-        return 'give on_click, or a dropdown the left button opens; a middle or right click alone goes on a w.row or w.box';
+        return 'give on_click, or a dropdown the left button opens; a middle or right click alone goes on a w.row or w.column';
     }
-    return confirm_needs_click(props);
+    if ('confirm' in props && (opens || !('on_click' in props))) {
+        return "'confirm' needs on_click, and no dropdown on the left button";
+    }
+    return null;
 }
 
 /**
@@ -42,6 +47,7 @@ export function control(content, bp, mount, classes = []) {
     // The stable component class, alongside GTK's `button` node name: a rule targeting
     // `.button` survives however a button is made.
     widget.add_class('button', ...classes);
+    if (!('variant' in bp.props)) widget.add_class('default_variant');
     if (!('confirm' in bp.props)) {
         if (content) widget.set('child', content);
         return apply_common(widget, bp, mount);

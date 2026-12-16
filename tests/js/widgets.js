@@ -298,8 +298,45 @@ test('confirm: the first click arms, a second runs on_click, the timeout disarms
     assert_eq([armed(), clicks], [true, 1], 'a click arms it again');
 });
 
-test('confirm: the countdown line shows while armed; the owner frees its timers', async () => {
+test('confirm: the prompt holds the tooltip while armed; its markup and latest value come back', async () => {
+    const tip = state('one');
+    const plain = mount(w.button('x', { confirm: true, tooltip: tip, on_click: () => {} }));
+    plain.emit('clicked');
+    await settle();
+    tip.set('two');
+    await settle();
+    assert_eq(plain.get('tooltip_text'), 'Click again to confirm', 'an update waits');
+    plain.emit('clicked');
+    await settle();
+    assert_eq(plain.get('tooltip_text'), 'two', 'the latest value, not the one before arming');
+    const marked = mount(
+        w.button('x', { confirm: true, tooltip_markup: '<b>Forget</b>', on_click: () => {} }),
+    );
+    marked.emit('clicked');
+    await settle();
+    assert_eq(marked.get('tooltip_text'), 'Click again to confirm');
+    marked.emit('clicked');
+    await settle();
+    assert_eq(marked.get('tooltip_markup'), '<b>Forget</b>');
+});
+
+test('a button without a variant is .default_variant; with one, it is not', () => {
+    const classes = (/** @type {any} */ bp) => tree(mount(bp)).classes;
+    const on_click = () => {};
+    assert_eq(classes(w.button('x', { on_click })).includes('default_variant'), true);
+    assert_eq(
+        classes(w.icon_button('edit-symbolic', { on_click })).includes('default_variant'),
+        true,
+    );
+    assert_eq(
+        classes(w.button('x', { variant: 'tinted', on_click })).includes('default_variant'),
+        false,
+    );
+});
+
+test('confirm: the countdown line shows while armed; the owner frees its timers and widgets', async () => {
     const timers = live('timers');
+    const widgets = live('widgets');
     const owner = new Owner(current_owner());
     const button = build(
         w.icon_button('window-close-symbolic', { confirm: true, on_click: () => {} }),
@@ -312,7 +349,7 @@ test('confirm: the countdown line shows while armed; the owner frees its timers'
     assert_eq([line().visible, button.get('tooltip_text')], [true, 'Click again to confirm']);
     assert_eq(live('timers') > timers, true, 'arming ticks');
     owner.dispose();
-    assert_eq(live('timers'), timers);
+    assert_eq([live('timers'), live('widgets')], [timers, widgets]);
 });
 
 test('components are called once per mount with its context and owner', () => {

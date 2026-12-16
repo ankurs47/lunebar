@@ -224,10 +224,11 @@ dropdown's content, a part's own gap. The step becomes the class <code>.gap-&lt;
 <p><code>w.button</code> and <code>w.icon_button</code> need a primary click action:
 <code>on_click</code>, or a <code>dropdown</code> the left button opens (its default). Anything else
 is an error at the call, which <code>lunebar check</code> reports with its line. A middle or right
-click alone goes on a <code>w.row</code> or <code>w.box</code>, which then doesn't look
+click alone goes on a <code>w.row</code> or <code>w.column</code>, which then doesn't look
 clickable.</p>
-<p>Without a <code>variant</code> a button is ghost: no background until hovered, padded like a
-control by its <code>size</code>. <code>w.icon_button</code> is a square around its icon, 28 px (24
+<p>Without a <code>variant</code> a button is ghost (the class <code>.default_variant</code>): no
+background until hovered, padded like a control by its <code>size</code>, and with a
+<code>tone</code> its text and hover take the tone. <code>w.icon_button</code> is a square around its icon, 28 px (24
 at <code>size: 'sm'</code>, 32 at <code>lg</code>), centered where it sits; give it a
 <code>tooltip</code> saying what it does. Its class is <code>.icon_button</code>, and a theme can
 change the squares with <code>--icon-button-sm</code>, <code>--icon-button-md</code> and
@@ -238,7 +239,8 @@ that mustn't run on one stray click. The first click arms the button: it gets
 <code>.armed</code>, its tooltip becomes the prompt and a line along its bottom drains over the
 timeout. A second click within the timeout runs <code>on_click</code>; otherwise it disarms. It is
 <code>true</code>, a prompt, or <code>{ prompt, timeout }</code> (default "Click again to confirm"
-and 3 s), and needs <code>on_click</code>.</p>
+and 3 s), and needs <code>on_click</code> with no dropdown on the left button, which would take
+the click instead.</p>
 <pre><code>w.icon_button(bar.icon.close, {
     tone: 'danger',
     tooltip: 'Forget',

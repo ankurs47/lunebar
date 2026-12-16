@@ -25,18 +25,21 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   `border-spacing`, alone keeps a pixel `spacing`.
 - **The button contract:** `w.button` and `w.icon_button` need a primary click action, `on_click`
   or a `dropdown` the left button opens, checked when the blueprint is made (so `lunebar check`
-  reports it at its line). A middle or right click alone goes on `w.row`/`w.box`. `.clickable`
+  reports it at its line). A middle or right click alone goes on `w.row`/`w.column`. `.clickable`
   (hover and pressed looks) comes only with a primary click action or `on_scroll`. A `w.button`
-  without a variant is ghost: `.button` pads it like a control, early in base.css so a
-  component's padding and the variants win.
+  without a `variant` option is ghost through its own class, `.default_variant` (toned, its text
+  and hover take the tone), not `.variant-ghost`, whose surface and padding would beat a bar
+  module's; `.button` pads it like a control, early in base.css so a component's padding wins.
 - **`w.icon_button(icon, options)`** is the one icon-only control: a square hit target (24/28/32
   px by `size`, `md` by default), centered (`valign`/`halign: 'center'` unless given), so
   dropdowns don't hand-roll padded icon buttons.
-- **`confirm` on a control** (`true | prompt | { prompt, timeout }`, needs `on_click`): the first
-  click arms through `bar.arming()` (3 s by default), adding `.armed`, the prompt as the tooltip
-  and the arming line along the bottom (an overlay, so the size doesn't jump); a second click
-  within the timeout runs `on_click`. The arming belongs to the mount's owner, which frees its
-  timers.
+- **`confirm` on a control** (`true | prompt | { prompt, timeout }`, needs `on_click` and no
+  left-button dropdown, which would take the click): the first click arms through `bar.arming()`
+  (3 s by default), adding `.armed`, the prompt as the tooltip and the arming line along the
+  content's bottom (an overlay, so the size doesn't jump; it sits inside the button's padding,
+  whose size CSS can't tell it); a second click within the timeout runs `on_click`. While armed,
+  the tooltip props and `status` keep their latest value and show it again on disarming. The
+  arming belongs to the mount's owner, which frees its timers and widgets.
 - Structure primitives (`w.each`, `w.show`, `w.match`) insert children, not widgets.
 - **Common layouts are parts** (`w.header`, `w.section`, `w.facts`, ...), styled by `base.css`, so
   a user's dropdown matches the built-ins.
