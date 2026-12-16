@@ -25,6 +25,10 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
   (sections, the group surface) go by child combinators from `.bar_root`; everything else in
   base.css is unscoped. Only a section marks modules, passing through a group it holds (and a
   group in that), so `.module` never appears inside a module or a dropdown.
+- **A grouped module reads `--group-module-*`:** the group already paints its surface, so leaves
+  paints lone modules with `--module-bg` and clears it in groups, without a selector. They set
+  private `--_module-*` that the `.module` rule reads, so its hover, open and selected rules still
+  win by order.
 - **base.css resets GTK's button chrome with a plain `button` rule:** its provider is above GTK's
   theme, so priority beats the theme and Lunebar's own classes beat the reset by specificity. A
   `window.bar button` reset outranked `.chip`, `.module`, `.selected` and the variants.
@@ -73,7 +77,8 @@ matter for the code:
   ([#269](https://github.com/ankurs47/lunebar/issues/269)); anything else in the node tree may
   change. A part class is scoped by its component (`.item .title` vs `.header .title`).
 - `lunebar init` writes a matugen template (`matugen/colors.css`) producing `colors.css` for
-  `style.css` to import; it sets the public names from Material roles and leaves `--success` and
+  `style.css` to import; it sets the public names from Material roles (each tone with its `--on-*`
+  text color) and leaves `--success` and
   `--warning` to the theme. Lunebar reads `@import` lines itself to watch imported files, so a
   matugen rewrite restyles at once.
 - A unit test (`cargo test --lib styles`, run in headless Sway by CI) parses base.css, every

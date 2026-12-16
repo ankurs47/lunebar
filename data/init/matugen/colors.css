@@ -11,5 +11,7 @@
   --accent: {{colors.primary.default.hex}};
   --on-accent: {{colors.on_primary.default.hex}};
   --info: {{colors.secondary.default.hex}};
+  --on-info: {{colors.on_secondary.default.hex}};
   --danger: {{colors.error.default.hex}};
+  --on-danger: {{colors.on_error.default.hex}};
 }
