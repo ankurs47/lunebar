@@ -41,15 +41,16 @@ import { call_site, error_at, report_at } from './site.js';
  */
 
 /**
- * A spec of Lunebar's own widgets, whose `render` also gets the mount: `w.actions` closes its
- * dropdown.
+ * A spec of Lunebar's own widgets, whose `render` also gets the mount when `Internal.mounted` asks
+ * for it, to read `mount.dropdown`: `w.actions` closes its dropdown, `w.panel` caps its body at
+ * its height. A user's `w.define` never gets it.
  *
  * @template {readonly Check[]} [C=readonly Check[]]
  * @template {Record<string, Check>} [O=Record<string, Check>]
  * @template {Fixed} [F=Fixed]
  * @typedef {Omit<Spec<C, O, F>, 'render'> & { render: (content: any[],
  *   options: Record<string, any>, context: Context, shared: any,
- *   mount: import('./mount.js').Mount) => Child | null }} OwnSpec
+ *   mount?: import('./mount.js').Mount) => Child | null }} OwnSpec
  */
 
 /**
@@ -91,6 +92,7 @@ import { call_site, error_at, report_at } from './site.js';
  * @typedef {object} Internal what only Lunebar's own widgets give
  * @property {(content: unknown[], options: Record<string, unknown>) => string | null} [check]
  *   what the content and options together must be, else what's wrong; thrown at the call
+ * @property {boolean} [mounted] `render` gets the mount last, for the dropdown it's built in
  */
 
 /** What each blueprint's content arguments are. */
@@ -130,7 +132,7 @@ const SPEC = {
  * @param {Internal} [internal]
  * @returns {DefinedWidget<C, O, F>}
  */
-export function define_widget(type, spec, { check } = {}) {
+export function define_widget(type, spec, { check, mounted = false } = {}) {
     const { content = [], options, fixed: kept = [], setup, render } = checked(type, spec);
     const own = Object.keys(options);
     const content_checks = content.map((check, i) => as_prop(check, kept.includes(i)));
@@ -145,7 +147,8 @@ export function define_widget(type, spec, { check } = {}) {
             const given = contents.get(bp) ?? [];
             const opts = pick(bp.props, own);
             watch_values(bp, given, content_checks, own, mount);
-            const root = render(given, opts, mount.context, shared_of.get(bp), mount);
+            const shared = shared_of.get(bp);
+            const root = render(given, opts, mount.context, shared, mounted ? mount : undefined);
             if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };

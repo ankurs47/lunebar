@@ -730,6 +730,81 @@ test('w.group follows rows a w.each update keeps', () =>
 test('w.section follows rows a w.each update keeps', () =>
     follows_kept_rows((rows) => w.section('Rows', [rows])));
 
+test('w.section is a .card, or with flat the caption and rows alone', () => {
+    const card = mount(w.section('Rows', ['a']));
+    const flat = mount(w.section('Rows', ['a'], { flat: true }));
+    assert_eq([has(card(), 'card'), has(card(), 'flat')], [true, false]);
+    assert_eq([has(flat(), 'flat'), has(flat(), 'card')], [true, false]);
+    assert_eq(texts(flat()), ['Rows', 'a']);
+});
+
+test('w.panel: header, status, the body in its own scrolled window, then the footer', () => {
+    const tree = mount(
+        w.panel({
+            title: 'Wi-Fi',
+            subtitle: 'On',
+            actions: [w.button('r', { class: 'rescan', on_click: () => {} })],
+            status: action(() => {}),
+            width: 'sm',
+            body: ['a', 'b'],
+            footer: w.label('settings'),
+        }),
+    );
+    const root = tree();
+    assert_eq(
+        ['panel', 'width-sm'].map((c) => has(root, c)),
+        [true, true],
+    );
+    const parts = root.children.map((c) =>
+        ['header', 'status_line', 'panel_scroll', 'panel_footer'].find((k) => has(c, k)),
+    );
+    assert_eq(parts, ['header', 'status_line', 'panel_scroll', 'panel_footer']);
+    const scroll = /** @type {Tree} */ (find(root, 'panel_scroll'));
+    assert_eq(scroll.type, 'GtkScrolledWindow');
+    assert_eq([find(scroll, 'header'), find(scroll, 'panel_footer')], [undefined, undefined]);
+    assert_eq(find(root, 'rescan') !== undefined, true, 'the actions trail the header');
+    assert_eq(texts(scroll), ['a', 'b']);
+});
+
+test('w.panel shows its empty state while no body item is visible, live', async () => {
+    const names = state(['a']);
+    const shown = state(true);
+    const tree = mount(
+        w.panel({
+            title: 'Devices',
+            body: [
+                w.each(names, (/** @type {string} */ n) => w.label(n)),
+                w.section('More', [w.label('m', { visible: shown })]),
+            ],
+            empty: { icon: 'bell', title: 'No devices', note: 'Pair one' },
+        }),
+    );
+    const showing = () => {
+        const t = tree();
+        return [find(t, 'panel_scroll')?.visible, find(t, 'empty')?.visible];
+    };
+    assert_eq(showing(), [true, false]);
+    names.set([]);
+    shown.set(false);
+    await settle();
+    assert_eq(showing(), [false, true], 'every item hidden: the empty state');
+    assert_eq(texts(tree()).includes('No devices'), true);
+    shown.set(true);
+    await settle();
+    assert_eq(showing(), [true, false], 'one item back: the body');
+});
+
+test("a bad w.panel 'empty' field throws at the call", () => {
+    let message = '';
+    try {
+        // @ts-expect-error: a bad title, on purpose
+        w.panel({ empty: { title: {} } });
+    } catch (e) {
+        message = String(e);
+    }
+    assert_eq(message.includes("w.panel: 'empty'"), true, message);
+});
+
 test('the parts free with their owner', () => {
     const parts = [
         w.header('Title', { icon: 'bell', pill: 'on' }),
@@ -747,6 +822,15 @@ test('the parts free with their owner', () => {
         w.table([['a', 'b']]),
         w.facts([['a', 'b']]),
         w.message({ title: 'Summary', body: 'text' }),
+        w.section('Flat', ['a'], { flat: true }),
+        w.panel({
+            title: 'Panel',
+            actions: [w.button('r', { on_click: () => {} })],
+            status: action(() => {}),
+            body: [w.each(state(['a']), (/** @type {string} */ s) => w.label(s))],
+            empty: { icon: 'bell', title: 'None' },
+            footer: 'f',
+        }),
     ];
     for (const part of parts) {
         const widgets = live('widgets');

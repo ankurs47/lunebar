@@ -1,7 +1,7 @@
 // Every part in every tone, variant, emphasis and size, for checking a theme or a change to the
 // styles at a glance. Each entry on the bar opens a page of the gallery as its dropdown: items and
-// levels, data parts, messages, buttons, inputs, chips, and states. Everything is fake data and
-// local state, so it runs anywhere, headless Sway included.
+// levels, data parts, messages, buttons, inputs, chips, states, and the panel shell with its empty
+// state. Everything is fake data and local state, so it runs anywhere, headless Sway included.
 //
 // Run it as a config of its own:
 //   lunebar --config examples/gallery
@@ -30,6 +30,7 @@ export const PAGES = [
     { name: 'gallery_inputs', title: 'Inputs', sections: inputs_page },
     { name: 'gallery_chips', title: 'Chips', sections: chips_page },
     { name: 'gallery_states', title: 'States', sections: states_page },
+    { name: 'gallery_panel', title: 'Panel', sections: panel_page, footer: panel_footer },
 ];
 
 /** The bar's entries, one per page. */
@@ -39,11 +40,44 @@ export function gallery() {
     );
 }
 
-/** A page's dropdown content: its header, then its sections. */
-export function page({ title, sections }) {
-    return w.column([w.header(title, { subtitle: 'Gallery' }), ...sections()], {
+/**
+ * A page's dropdown content: a panel of its sections, with an empty state while every one is
+ * hidden; `footer` adds a pinned footer.
+ *
+ * @param {{ title: string, sections: () => any[], footer?: () => any }} p
+ */
+export function page({ title, sections, footer }) {
+    return w.panel({
         class: 'gallery',
-        min_width: 400,
+        title,
+        subtitle: 'Gallery',
+        width: 'lg',
+        body: sections(),
+        footer: footer?.(),
+        empty: {
+            icon: 'edit-find-symbolic',
+            title: 'Nothing here',
+            note: 'Every section is hidden',
+        },
+    });
+}
+
+/** The panel page's rows: a flat section and a card, both hidden once the rows are cleared. */
+const devices = state(['Keyboard', 'Mouse']);
+
+function panel_page() {
+    const row = (name) => w.item({ icon: 'input-keyboard-symbolic', title: name });
+    return [
+        w.section('Flat', [w.each(devices, row)], { flat: true }),
+        w.section('Card', [w.each(devices, row)]),
+    ];
+}
+
+/** Clears the panel page's rows, showing its empty state, or brings them back. */
+function panel_footer() {
+    return w.button(() => (devices.get().length ? 'Clear' : 'Restore'), {
+        variant: 'tinted',
+        on_click: () => devices.set(devices.peek().length ? [] : ['Keyboard', 'Mouse']),
     });
 }
 

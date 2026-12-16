@@ -34,7 +34,7 @@ test('an action runs a function or a command, then closes its dropdown', () => {
     let closed = 0;
     let ran = 0;
     const owner = new Owner(current_owner());
-    const dropdown = { close: () => closed++, anchor_owner: owner };
+    const dropdown = { close: () => closed++, anchor_owner: owner, max_height: null };
     const activate = activator(new Mount({ owner: new Owner(owner), dropdown }));
     activate({ label: 'Lock', run: () => ran++ });
     activate({ label: 'Nothing', run: ['true'] });
@@ -56,9 +56,8 @@ test("a command's signals and functions are read when it runs", async () => {
 test('an action that waits outlives the dropdown it was clicked in', async () => {
     const anchor = new Owner(current_owner());
     const open = new Owner(anchor);
-    const activate = activator(
-        new Mount({ owner: open, dropdown: { close: () => open.dispose(), anchor_owner: anchor } }),
-    );
+    const dropdown = { close: () => open.dispose(), anchor_owner: anchor, max_height: null };
+    const activate = activator(new Mount({ owner: open, dropdown }));
     /** @type {string[]} */
     const steps = [];
     activate({

@@ -106,20 +106,23 @@ export const stocks = w.define('stocks', {
 
 function watchlist(quotes, clock) {
     const market = () => (trading(quotes.get(), clock.get()) ? 'Open' : 'Closed');
-    return w.column(
-        [
-            w.header('Watchlist', {
-                icon: CHART,
-                subtitle: quotes.updated.map((t) => `Yahoo Finance · ${format.time(t, '%H:%M')}`),
-                pill: w.chip(market, { tone: () => (market() === 'Open' ? 'success' : 'neutral') }),
-            }),
-            w.column([w.each(quotes, (s) => stock(s), { key: 'symbol' })], {
-                class: 'quotes',
-                gap: 'xs',
+    return w.panel({
+        class: 'watchlist',
+        title: 'Watchlist',
+        icon: CHART,
+        subtitle: quotes.updated.map((t) => `Yahoo Finance · ${format.time(t, '%H:%M')}`),
+        actions: [
+            w.chip(market, {
+                tone: () => (market() === 'Open' ? 'success' : 'neutral'),
+                valign: 'center',
             }),
         ],
-        { class: 'watchlist', status: quotes, min_width: 340 },
-    );
+        status: quotes,
+        body: w.column([w.each(quotes, (s) => stock(s), { key: 'symbol' })], {
+            class: 'quotes',
+            gap: 'xs',
+        }),
+    });
 }
 
 // `s` is a quote as w.each gives it: a signal per field. The row is one control; its tone and

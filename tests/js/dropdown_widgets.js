@@ -319,4 +319,46 @@ test('content that expands doesn’t stretch its anchor on the bar', async () =>
     dropdown.close();
 });
 
+/**
+ * The first node with class `c` under `t`, depth first.
+ *
+ * @param {Tree | undefined} t
+ * @param {string} c
+ * @returns {Tree | undefined}
+ */
+const find = (t, c) =>
+    !t ? undefined : t.classes.includes(c) ? t : t.children.map((n) => find(n, c)).find((n) => n);
+
+test('a w.panel root scrolls its body alone: no .dropdown_scroll around it', async () => {
+    const { tree } = await mount(
+        w.label('x', {
+            name: 'panel',
+            dropdown: () => w.panel({ title: 'Head', body: ['a'], footer: 'foot' }),
+        }),
+    );
+    dropdown.open('panel');
+    const shown = popover(tree());
+    assert_eq(find(shown, 'dropdown_scroll'), undefined);
+    const scroll = find(shown, 'panel_scroll');
+    assert_eq(scroll?.type, 'GtkScrolledWindow');
+    assert_eq([find(scroll, 'header'), find(scroll, 'panel_footer')], [undefined, undefined]);
+    assert_eq(find(shown, 'dropdown_root') !== undefined, true);
+    dropdown.close();
+});
+
+test('w.actions in a dropdown closes it through mount.dropdown', async () => {
+    let ran = 0;
+    const { tree } = await mount(
+        w.label('x', {
+            name: 'power',
+            dropdown: () => w.panel({ body: w.actions([{ label: 'Lock', run: () => ran++ }]) }),
+        }),
+    );
+    dropdown.open('power');
+    const line = /** @type {Tree} */ (find(popover(tree()), 'line'));
+    host.emit(/** @type {number} */ (line.id), 'clicked', null);
+    await settle();
+    assert_eq([ran, popover(tree()), dropdown.current.get()], [1, undefined, null]);
+});
+
 await run();

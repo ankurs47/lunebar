@@ -808,55 +808,49 @@ export function tooltip_of(f, now) {
 // The dropdown
 
 /**
- * The forecast's dropdown content: header, the error line (from `status:`), now, details, the
- * next hours, and three days.
+ * The forecast's dropdown content: a panel of the place, when it was updated and a refresh
+ * button over the error line (from `status`), then now, details, the next hours, and three days.
  *
  * @param {Weather} wx
  */
 export function forecast_view(wx) {
     const data = wx.forecast;
     const f = () => /** @type {Forecast} */ (data.get());
-    return w.column(
-        [
-            header(wx, f),
-            w.show(
-                () => !data.pending.get(),
-                () => [
-                    now_tile(wx, f),
-                    details(wx, f),
-                    hours_tile(wx, f),
-                    days_tile(f),
-                    w.note('Weather data by Open-Meteo.com', { xalign: 0 }),
-                ],
-            ),
-        ],
-        { class: 'forecast', status: data, min_width: 380 },
-    );
-}
-
-/**
- * The place, when it was updated (and a time-zone guess flagged), and a refresh button.
- *
- * @param {Weather} wx
- * @param {() => Forecast} f
- */
-function header(wx, f) {
-    const data = wx.forecast;
     const ready = () => !data.pending.get();
     const updated = () => {
         if (data.updated.pending.get()) return '';
         const ago = format.ago(/** @type {number} */ (data.updated.get()), wx.clock.get());
         return `Updated ${ago}${origin_note(f())}`;
     };
-    return w.header(() => (ready() ? f().place : 'Weather'), {
+    return w.panel({
+        class: 'forecast',
+        title: () => (ready() ? f().place : 'Weather'),
         subtitle: updated,
-        // Only while the last update failed: otherwise the next poll is soon enough.
-        trailing: w.button(w.icon(icon.refresh), {
-            class: 'refresh',
-            tooltip: 'Try again',
-            visible: () => data.error.get() !== null,
-            on_click: data.refresh,
-        }),
+        actions: [refresh_button(data)],
+        status: data,
+        width: 'lg',
+        body: w.show(ready, () => [
+            now_tile(wx, f),
+            details(wx, f),
+            hours_tile(wx, f),
+            days_tile(f),
+            w.note('Weather data by Open-Meteo.com', { xalign: 0 }),
+        ]),
+    });
+}
+
+/**
+ * A refresh button, shown only while the last update failed: otherwise the next poll is soon
+ * enough.
+ *
+ * @param {Weather['forecast']} data
+ */
+function refresh_button(data) {
+    return w.button(w.icon(icon.refresh), {
+        class: 'refresh',
+        tooltip: 'Try again',
+        visible: () => data.error.get() !== null,
+        on_click: data.refresh,
     });
 }
 

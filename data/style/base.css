@@ -12,7 +12,7 @@
 :root,
 window.bar,
 popover.dropdown,
-.section,
+.section.card,
 .surface-panel,
 .surface-raised,
 .surface-sunken,
@@ -89,7 +89,7 @@ window.bar.position-bottom {
   :root,
   window.bar,
   popover.dropdown,
-  .section,
+  .section.card,
   .surface-panel,
   .surface-raised,
   .surface-sunken,
@@ -490,10 +490,14 @@ entry:focus-within {
   padding: var(--header-icon-padding, var(--_space-1));
 }
 
-/* `w.section`: a surface of its own, from the panel variables, so a theme's panel style reaches
-   every section. */
+/* `w.section`: a surface of its own (`.card`), from the panel variables, so a theme's panel style
+   reaches every section; a `.flat` one is the caption and rows alone, for one inside another
+   surface. */
 .section {
   border-spacing: var(--panel-gap, var(--_space-2));
+}
+
+.section.card {
   padding: var(--panel-padding, var(--_space-4) var(--_space-2) var(--_space-3));
   border-radius: var(--panel-radius, var(--_shape-radius, var(--radius)));
   background: var(--panel-bg, alpha(var(--_surface-raised), 0.45));
@@ -509,6 +513,25 @@ entry:focus-within {
   letter-spacing: var(--caption-tracking, 1.5px);
   text-transform: var(--caption-case, uppercase);
   margin: 0 2px;
+}
+
+/* `w.panel`: a dropdown's shell, a width tier wide, its parts (header, status, body, footer) and
+   the body's items spaced by --dropdown-gap. */
+.panel,
+.panel_body {
+  border-spacing: var(--dropdown-gap, var(--_space-3));
+}
+
+.panel.width-sm {
+  min-width: var(--dropdown-width-sm, 260px);
+}
+
+.panel.width-md {
+  min-width: var(--dropdown-width-md, 320px);
+}
+
+.panel.width-lg {
+  min-width: var(--dropdown-width-lg, 380px);
 }
 
 /* Figures that change in place keep their width: tabular digits even where a theme's font or a

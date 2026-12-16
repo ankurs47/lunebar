@@ -163,10 +163,10 @@ test('a plain source and bar.follow are pending until their first value', async 
     assert_eq(tree().children.map(phases), [['pending'], ['pending']]);
 });
 
-test("a dropdown's content gets a Loading… line, then the failure, then none", async () => {
+test("w.panel's status: a Loading… line, then the failure, then none; never a class", async () => {
     const mode = state();
     const d = feed(mode);
-    const content = () => w.column(['rows'], { status: d });
+    const content = () => w.panel({ title: 'Weather', status: d, body: 'rows' });
     const { tree } = await mount(w.button('x', { name: 'weather', dropdown: content }), {
         shown: true,
     });
@@ -183,16 +183,18 @@ test("a dropdown's content gets a Loading… line, then the failure, then none",
         [line()?.text, phases(/** @type {Tree} */ (line()))],
         ['Update failed: 503 <down>', ['failed']],
     );
+    const panel = /** @type {Tree} */ (find(tree(), 'panel'));
+    assert_eq(phases(panel), [], 'the panel, its header and actions, are never dimmed');
     mode.set('up');
     await succeeded(d, 'up');
     assert_eq(line()?.visible, false);
     dropdown.close();
 });
 
-test('only a container gets the line; a label keeps the classes and tooltip only', async () => {
+test("only w.panel gets the line; a dropdown's column keeps the classes and tooltip", async () => {
     const d = feed(state());
     const { tree } = await mount(
-        w.button('x', { name: 'one', dropdown: () => w.label('rows', { status: d }) }),
+        w.button('x', { name: 'one', dropdown: () => w.column(['rows'], { status: d }) }),
         { shown: true },
     );
     dropdown.open('one');

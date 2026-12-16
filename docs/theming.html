@@ -270,7 +270,9 @@ A theme sets <code>--bar-bg</code>, not a <code>window.bar</code> background. Th
 <code>--dropdown-opacity</code> (0.95), <code>--dropdown-border</code>,
 <code>--dropdown-radius</code> (<code>--shape-radius</code>, else <code>--radius-lg</code>),
 <code>--dropdown-shadow</code> (<code>--shadow-2</code>), <code>--dropdown-padding</code> (12 px),
-<code>--dropdown-gap</code>, <code>--dropdown-min-width</code>, <code>--dropdown-animation</code>
+<code>--dropdown-gap</code>, <code>--dropdown-min-width</code>, <code>w.panel</code>'s widths
+<code>--dropdown-width-sm</code>, <code>-md</code> and <code>-lg</code> (260, 320 and 380 px),
+<code>--dropdown-animation</code>
 (<code>dropdown_in</code>; <code>pulse</code> and <code>spin</code> also ship) and
 <code>--dropdown-duration</code>. The arrow takes the dropdown's background and border. Dropdowns
 take <code>--font-family</code> and <code>--font-size</code>, not the bar's type.</p>
@@ -328,7 +330,7 @@ may change. A part class is scoped by its component: <code>.item .title</code> a
 <code>.header .title</code> are separate hooks.</p>
 <table>
 <tr><th>Kind</th><th>Classes</th></tr>
-<tr><td>Components</td><td><code>.header</code>, <code>.status_line</code>, <code>.section</code>, <code>.empty</code>, <code>.separator</code>, <code>.item</code>, <code>.level</code>, <code>.gauge</code>, <code>.table</code>, <code>.message</code>, <code>.stat</code>, <code>graph</code>, <code>.progress</code>, <code>.ranked</code>, <code>.button</code>, <code>.icon_button</code>, <code>.choices</code>, <code>.switch</code>, <code>.entry</code>, <code>.chip</code>; on the bar <code>.module</code>, <code>.strip</code>, <code>.toggle</code>, <code>.group</code>, and <code>left</code>/<code>center</code>/<code>right</code> sections</td></tr>
+<tr><td>Components</td><td><code>.panel</code>, <code>.header</code>, <code>.status_line</code>, <code>.section</code>, <code>.empty</code>, <code>.separator</code>, <code>.item</code>, <code>.level</code>, <code>.gauge</code>, <code>.table</code>, <code>.message</code>, <code>.stat</code>, <code>graph</code>, <code>.progress</code>, <code>.ranked</code>, <code>.button</code>, <code>.icon_button</code>, <code>.choices</code>, <code>.switch</code>, <code>.entry</code>, <code>.chip</code>; on the bar <code>.module</code>, <code>.strip</code>, <code>.toggle</code>, <code>.group</code>, and <code>left</code>/<code>center</code>/<code>right</code> sections</td></tr>
 <tr><td>Parts</td><td><code>.icon</code>, <code>.title</code>, <code>.subtitle</code>, <code>.caption</code>, <code>.body</code>, <code>.detail</code>, <code>.note</code>, <code>.display</code>, <code>.figure</code>, <code>.value</code>, <code>.key</code>, <code>.trailing</code>, <code>.lead</code>, <code>.actions</code>, <code>.choice</code>, <code>.track</code>, <code>.fill</code></td></tr>
 <tr><td>Roles</td><td><code>.role-&lt;role&gt;</code> alongside the part class</td></tr>
 <tr><td>Options</td><td><code>.tone-&lt;tone&gt;</code>, <code>.emphasis-&lt;level&gt;</code>, <code>.variant-&lt;variant&gt;</code>, <code>.size-&lt;size&gt;</code>, <code>.surface-&lt;level&gt;</code>, <code>.gap-&lt;step&gt;</code></td></tr>
@@ -348,7 +350,7 @@ component only if it wants to. Every component takes <code>tone</code>, <code>em
 <tr><th>Component</th><th>Variables</th></tr>
 <tr><td><code>.header</code></td><td><code>--header-icon-size</code>, <code>--header-icon-bg</code>, <code>--header-icon-radius</code>, <code>--header-icon-padding</code>, <code>--header-gap</code>, <code>--header-margin</code></td></tr>
 <tr><td><code>.status_line</code></td><td><code>--status-padding</code>, <code>--status-bg</code>, <code>--status-radius</code>, <code>--status-font-size</code></td></tr>
-<tr><td><code>.section</code></td><td><code>--panel-bg</code>, <code>--panel-border</code>, <code>--panel-radius</code>, <code>--panel-shadow</code>, <code>--panel-padding</code>, <code>--panel-gap</code></td></tr>
+<tr><td><code>.section.card</code> (not <code>.flat</code>)</td><td><code>--panel-bg</code>, <code>--panel-border</code>, <code>--panel-radius</code>, <code>--panel-shadow</code>, <code>--panel-padding</code>, <code>--panel-gap</code></td></tr>
 <tr><td><code>.empty</code></td><td><code>--empty-icon-size</code>, <code>--empty-padding</code>, <code>--empty-gap</code></td></tr>
 <tr><td><code>.separator</code></td><td><code>--separator-color</code>, <code>--separator-margin</code></td></tr>
 <tr><td><code>.item</code></td><td><code>--row-padding</code>, <code>--row-radius</code>, <code>--row-gap</code>, <code>--row-hover-bg</code>, <code>--row-pressed-bg</code>, <code>--row-selected-bg</code>, <code>--row-icon-size</code>, <code>--row-body-margin</code>, <code>--row-error-margin</code>; hover and pressed default to <code>--hover-bg</code> and <code>--pressed-bg</code></td></tr>

@@ -101,11 +101,17 @@ dropdown:</p>
 <pre><code>w.button(w.icon(bar.icon.volume_high), {
     name: 'mixer',
     dropdown: dd =&gt;                  // dd.close(), dd.output, dd.bar
-        w.column([
-            w.slider(svc.audio.volume),     // a drag sets the writable volume
-            w.each(svc.audio.sinks, sink_row),
-        ]),
+        w.panel({
+            title: 'Sound',
+            body: [
+                w.slider(svc.audio.volume), // a drag sets the writable volume
+                w.each(svc.audio.sinks, sink_row),
+            ],
+        }),
 });</code></pre>
+<p><code>w.panel</code> is the shell the built-ins use: a header, a status line, the body and a
+footer, a width tier wide, with an empty state (<a href="widgets.html#structure">Parts</a>). Any
+widget works as the content too.</p>
 <h3 id="declare-fresh">Starts fresh, costs nothing</h3>
 <ul>
   <li>Nothing is built before the first open; a closed dropdown holds no subscriptions, so data
@@ -154,7 +160,9 @@ replaces it, and <code>bar.dropdowns.&lt;name&gt;(opts)</code> reuses one elsewh
   on the output.</li>
   <li>Natural content size; fixed widths are CSS <code>min-width</code>.</li>
   <li>Height capped at the output minus the bar, or <code>max_height</code>; the content scrolls
-  past the cap.</li>
+  past the cap. When the content is a <code>w.panel</code>, only its body scrolls: the header,
+  status line and footer stay put.</li>
+  <li>Widths are tiers: <code>w.panel</code>'s <code>width: 'sm' | 'md' | 'lg'</code>.</li>
   <li>Resizes with its content and stays anchored. A text or icon widget with a dropdown is held
   in a box with the class <code>anchor</code>, which takes its classes and props.</li>
 </ul>

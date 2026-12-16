@@ -34,6 +34,7 @@ import { level } from './parts/level.js';
 import { list } from './parts/list.js';
 import { message } from './parts/message.js';
 import { module_widget } from './parts/module.js';
+import { panel } from './parts/panel.js';
 import { ranked } from './parts/ranked.js';
 import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
@@ -97,6 +98,7 @@ const primitives = {
     table,
     message,
     header,
+    panel,
     section,
     stat,
     item,

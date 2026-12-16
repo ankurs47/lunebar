@@ -31,18 +31,22 @@ const items_check = list_of(
 );
 
 /** `w.actions(items)`. */
-export const actions = define_widget('actions', {
-    content: [items_check],
-    options: {},
-    render([items], _options, _context, _shared, mount) {
-        const activate = activator(mount);
-        return column([
-            each(items, (/** @type {Record<string, any>} */ f) => action_row(f, activate), {
-                key: (/** @type {Action} */ i) => i.id ?? i.label,
-            }),
-        ]);
+export const actions = define_widget(
+    'actions',
+    {
+        content: [items_check],
+        options: {},
+        render([items], _options, _context, _shared, mount) {
+            const activate = activator(/** @type {import('./mount.js').Mount} mounted */ (mount));
+            return column([
+                each(items, (/** @type {Record<string, any>} */ f) => action_row(f, activate), {
+                    key: (/** @type {Action} */ i) => i.id ?? i.label,
+                }),
+            ]);
+        },
     },
-});
+    { mounted: true },
+);
 
 /**
  * What a click on an item does: runs it, then closes the dropdown the list is in. A function runs
