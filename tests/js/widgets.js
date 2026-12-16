@@ -276,7 +276,7 @@ test('a button with one child', () => {
     assert_eq(tree(text).children[0].text, 'Go');
 });
 
-test('clickable: a primary click or on_scroll, not a middle or right click alone', () => {
+test('clickable: a primary click, not on_scroll or a middle or right click alone', () => {
     const clickable = (/** @type {any} */ bp) => tree(mount(bp)).classes.includes('clickable');
     const fn = () => {};
     assert_eq(
@@ -286,9 +286,10 @@ test('clickable: a primary click or on_scroll, not a middle or right click alone
             clickable(w.row(['x'], { dropdown: w.dropdown(() => 'y', { button: 'middle' }) })),
             clickable(w.row(['x'], { on_scroll: fn })),
             clickable(w.row(['x'], { on_click: fn })),
+            clickable(w.row(['x'], { on_click: fn, on_scroll: fn })),
             clickable(w.button('x', { dropdown: () => 'y' })),
         ],
-        [false, false, false, true, true, true],
+        [false, false, false, false, true, true, true],
     );
 });
 

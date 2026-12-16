@@ -112,14 +112,16 @@
 <tr><td>GTK's built-in theme, pinned</td><td>The bar looks the same on every system</td></tr>
 <tr><td><code>~/.config/gtk-4.0/gtk.css</code></td><td>Your desktop-wide GTK CSS</td></tr>
 <tr><td>Base stylesheet</td><td>Lunebar's own: recolors every GTK widget the themes don't reach (sliders, switches, level bars, …). <code>base_style: false</code> drops it</td></tr>
-<tr><td>Default palette</td><td>The built-in <code>default</code> theme, loaded under every theme</td></tr>
+<tr><td>Default theme</td><td>The built-in <code>default</code> theme, Drift, loaded under every theme</td></tr>
 <tr><td>The theme</td><td><code>themes/&lt;name&gt;/theme.css</code></td></tr>
 <tr><td><code>style.css</code></td><td>Yours; always beats the base and the theme</td></tr>
 </table>
 
 <h2 id="themes">Themes</h2>
-<p>A theme is a folder of CSS. The built-in <code>default</code> palette loads under every theme, so
-a theme sets only what it changes — <code>:root { --accent: #88c0d0; }</code> is a whole theme.
+<p>A theme is a folder of CSS. The built-in <code>default</code> theme, Drift, loads under every
+theme: a see-through bar and one violet accent, with a light palette under a light color scheme.
+Its colors all derive from the seeds, so a theme sets only what it changes —
+<code>:root { --accent: #88c0d0; }</code> is a whole theme, Drift's form in your color.
 An unknown name is logged and the current theme stays. <code>theme</code> may be a signal, so
 switching themes is one line: <code>theme: saved_theme</code> where <code>saved_theme</code> is a
 signal. (Saving the choice across restarts comes with planned <code>bar.persist</code>.)</p>
@@ -306,7 +308,7 @@ only dropdowns, start from <code>.dropdown_root</code>.</p>
 <tr><td><code>row</code>, <code>column</code></td><td><code>w.row</code>, <code>w.column</code></td><td>Always</td></tr>
 <tr><td><code>gap-none</code> … <code>gap-lg</code></td><td><code>w.row</code>, <code>w.column</code>, <code>w.group</code>, <code>w.grid</code> given a <code>gap</code></td><td>While it is given</td></tr>
 <tr><td>type and <code>name</code></td><td>Built-ins; <code>name</code> on any widget</td><td>Always</td></tr>
-<tr><td><code>clickable</code></td><td>Widgets with <code>on_click</code>, a dropdown the left button opens, or <code>on_scroll</code> (not a middle or right click alone)</td><td>Always</td></tr>
+<tr><td><code>clickable</code></td><td>Widgets with <code>on_click</code> or a dropdown the left button opens (not <code>on_scroll</code>, a middle or right click alone)</td><td>Always</td></tr>
 <tr><td><code>default_variant</code></td><td><code>w.button</code>, <code>w.icon_button</code> given no <code>variant</code>: the ghost look</td><td>Always</td></tr>
 <tr><td><code>armed</code></td><td>A control with <code>confirm</code></td><td>After the first click, until the second or the timeout</td></tr>
 <tr><td><code>open</code></td><td>Anchor, tray item, taskbar icon</td><td>While its dropdown is open</td></tr>

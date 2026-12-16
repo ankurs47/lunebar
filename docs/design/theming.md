@@ -52,6 +52,12 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
   tracks show and pressed (sunken) is deeper than hovered (raised) in light mode too.
 - **No pointer cursor from CSS:** GTK 4 has no `cursor` property; a hand cursor on controls needs
   `gtk_widget_set_cursor` in code (a follow-up).
+- **The default theme is Drift, a look and not only a palette:** a see-through bar, one violet
+  accent, accent hover tints and brighter greys, in variables only, with a light palette. It
+  loads under every theme, so every colour in it derives from the seeds. It keeps base.css's
+  corners: a signature shape (a leaf on every component's radius was tried) would leave every
+  other theme overriding a dozen radii; only the group, which it paints, is rounded, following
+  `--shape-radius`. Catppuccin Mocha and Latte as a bare palette were the default before.
 - **Reduced motion is GTK's:** `gtk-enable-animations` turns CSS animations off; the
   `prefers-reduced-motion` query needs GTK 4.22, above the 4.20 lunebar targets.
 
@@ -64,7 +70,7 @@ Lowest first; a higher priority wins whatever the specificity.
 | GTK's built-in theme, pinned | theme |
 | `~/.config/gtk-4.0/gtk.css` | `USER` (800) |
 | Base stylesheet (`data/style/base.css`); `base_style: false` drops it | `USER + 1` |
-| Default palette (`data/themes/default/theme.css`) | `USER + 2` |
+| Default theme, Drift (`data/themes/default/theme.css`) | `USER + 2` |
 | The theme (`themes/<name>/theme.css`) | `USER + 3` |
 | The config's `style.css` | `USER + 4` |
 | `bar.css` calls ([api.md](api.md#generated-css)) | `USER + 5` |
