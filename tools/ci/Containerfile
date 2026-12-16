@@ -5,7 +5,7 @@ FROM docker.io/library/ubuntu:26.04
 COPY apt-build.txt apt-smoke.txt /tmp/
 RUN apt-get update -qq \
     && sed 's/#.*//' /tmp/apt-build.txt /tmp/apt-smoke.txt | xargs \
-        apt-get install -yqq --no-install-recommends git ca-certificates curl \
+        apt-get install -yqq --no-install-recommends git ca-certificates curl python3-dbusmock \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home tester

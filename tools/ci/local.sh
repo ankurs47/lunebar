@@ -31,11 +31,13 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
     mkdir -p -m 700 "$XDG_RUNTIME_DIR"
     mkdir src && tar -x -C src && cd src
     export CI=1 CARGO_TERM_COLOR=never
-    # CI runners have a system bus without NetworkManager, UPower or power-profiles-daemon on it:
-    # an empty private bus matches, so the bar does not warn of a missing bus.
+    # CI runners have a system bus with logind but without NetworkManager, UPower or
+    # power-profiles-daemon: a private bus with a mock logind matches, so the bar does not warn.
     DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --config-file=tests/smoke/session-bus.conf --fork \
         --print-address=1)
     export DBUS_SYSTEM_BUS_ADDRESS
+    python3 -m dbusmock --system --template logind >/dev/null 2>&1 &
+    gdbus wait --system --timeout 10 org.freedesktop.login1
 
     sway_log() { echo "--- sway.log"; tail -20 tools/bench/sway.log 2>/dev/null || true; }
     step() { echo; echo "=== $1"; }
