@@ -177,11 +177,11 @@ impl Compositor {
     /// workspace isn't known, the focused one. None without `caps.fullscreen`.
     pub fn fullscreen_outputs(&self) -> HashSet<String> {
         let workspaces = self.workspaces();
-        let shown = |w: &Window| match w.workspace.as_ref() {
-            Some(id) if workspaces.iter().any(|ws| &ws.id == id) => {
-                workspaces.iter().any(|ws| &ws.id == id && ws.active)
-            }
-            _ => w.focused,
+        let shown = |w: &Window| {
+            w.workspace
+                .as_ref()
+                .and_then(|id| workspaces.iter().find(|ws| &ws.id == id))
+                .map_or(w.focused, |ws| ws.active)
         };
         self.windows()
             .into_iter()
