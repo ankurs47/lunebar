@@ -119,12 +119,9 @@
 
 <h2 id="themes">Themes</h2>
 <p>A theme is a folder of CSS. The built-in <code>default</code> theme, Drift, loads under every
-theme: a see-through bar, one violet accent and the leaf shape (two round corners, two tight ones)
-on every surface, with a light palette under a light color scheme. Its colors all derive from the
-seeds, so a theme sets only what it changes — <code>:root { --accent: #88c0d0; }</code> is a whole
-theme, Drift's form in your color. To change the shape, set a component's radius
-(<code>--module-radius</code>, <code>--row-radius</code>, …) or <code>--shape-radius</code>; the
-leaf's sizes are <code>--leaf-sm</code>, <code>--leaf</code> and <code>--leaf-lg</code>.
+theme: a see-through bar and one violet accent, with a light palette under a light color scheme.
+Its colors all derive from the seeds, so a theme sets only what it changes —
+<code>:root { --accent: #88c0d0; }</code> is a whole theme, Drift's form in your color.
 An unknown name is logged and the current theme stays. <code>theme</code> may be a signal, so
 switching themes is one line: <code>theme: saved_theme</code> where <code>saved_theme</code> is a
 signal. (Saving the choice across restarts comes with planned <code>bar.persist</code>.)</p>

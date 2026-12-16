@@ -1,6 +1,5 @@
 /* Lunebar's built-in default theme, Drift (docs/design/theming.md): a quiet see-through bar with
-   one signature, the leaf shape (two round corners, two tight ones) on every surface, and one
-   violet accent. It loads under every theme, so a theme of your own sets only what it changes:
+   one violet accent. It loads under every theme, so a theme of your own sets only what it changes:
    every colour here derives from the seeds, so a three-colour theme (`--surface`, `--text`,
    `--accent`) recolours all of it, and the greys, the raised and sunken surfaces and the states
    derive from them in base.css. */
@@ -11,9 +10,12 @@
   --text: #eceef6;
   --accent: #8b7cf6;
 
-  /* Muted text a step brighter than base.css's, to hold on the see-through bar; still derived,
-     so a theme's own seeds move it. */
+  /* The greys a step brighter than base.css's (0.22, 0.55, 0.75), to hold on the see-through bar
+     and on a tinted pill (an empty workspace reads faint); still derived, so a theme's own seeds
+     move them. */
+  --text-dim: mix(var(--text), var(--surface), 0.15);
   --text-muted: mix(var(--text), var(--surface), 0.4);
+  --text-faint: mix(var(--text), var(--surface), 0.55);
 
   /* Tones: the semantic hues; no derivation gives them their meaning. */
   --info: #38bdf8;
@@ -32,31 +34,9 @@
   --bar-font-weight: 500;
   --font-size: 12px;
 
-  /* The leaf, in three sizes. Set on each component's radius, not on --radius-*, which themes
-     compose into their own corners (`var(--radius-lg) 0 var(--radius-lg) 0`) and so must stay
-     one length. The surfaces that follow a theme's --shape-radius still do; the leaf is only
-     their fallback. */
-  --leaf-sm: 7px 3px 7px 3px;
-  --leaf: 10px 4px 10px 4px;
-  --leaf-lg: 14px 5px 14px 5px;
-
-  --module-radius: var(--shape-radius, var(--leaf));
-  --group-radius: var(--shape-radius, var(--leaf));
-  --raised-radius: var(--shape-radius, var(--leaf));
-  --sunken-radius: var(--shape-radius, var(--leaf));
-  --overlay-radius: var(--shape-radius, var(--leaf-lg));
-  --panel-radius: var(--shape-radius, var(--leaf-lg));
-  --strip-radius: var(--leaf);
-  --control-radius: var(--leaf);
-  --row-radius: var(--leaf-sm);
-  --choice-radius: var(--leaf-sm);
-  --chip-radius: var(--leaf-sm);
-  --entry-radius: var(--leaf-sm);
-  --status-radius: var(--leaf-sm);
-  --header-icon-radius: var(--leaf-sm);
-  --switch-radius: 11px 5px 11px 5px;
-  --switch-thumb-radius: 8px 3px 8px 3px;
-  --dropdown-radius: var(--shape-radius, 18px 6px 18px 6px);
+  /* Corners are base.css's (--radius-sm, --radius, --radius-lg); only the group, which this theme
+     paints and base.css leaves square, is rounded, still following a theme's --shape-radius. */
+  --group-radius: var(--shape-radius, var(--radius));
 
   /* Dropdowns hover with the accent, not a grey. */
   --hover-bg: alpha(var(--accent), 0.12);

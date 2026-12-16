@@ -53,12 +53,11 @@ Plain GTK CSS, reloaded in place on save. Minimum GTK 4.20 (custom properties ne
 - **No pointer cursor from CSS:** GTK 4 has no `cursor` property; a hand cursor on controls needs
   `gtk_widget_set_cursor` in code (a follow-up).
 - **The default theme is Drift, a look and not only a palette:** a see-through bar, one violet
-  accent and the leaf shape (two round corners, two tight) on every surface, in variables only,
-  with a light palette. It loads under every theme, so every colour in it derives from the seeds,
-  and its leaf goes on each component's radius (`--module-radius`, `--row-radius`, ...), never
-  on `--radius-*`, which themes compose into corners and so must stay one length. The surfaces
-  that follow `--shape-radius` keep following it; the leaf is their fallback. Catppuccin Mocha
-  and Latte as a bare palette were the default before.
+  accent, accent hover tints and brighter greys, in variables only, with a light palette. It
+  loads under every theme, so every colour in it derives from the seeds. It keeps base.css's
+  corners: a signature shape (a leaf on every component's radius was tried) would leave every
+  other theme overriding a dozen radii; only the group, which it paints, is rounded, following
+  `--shape-radius`. Catppuccin Mocha and Latte as a bare palette were the default before.
 - **Reduced motion is GTK's:** `gtk-enable-animations` turns CSS animations off; the
   `prefers-reduced-motion` query needs GTK 4.22, above the 4.20 lunebar targets.
 
