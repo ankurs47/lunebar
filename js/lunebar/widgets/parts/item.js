@@ -4,7 +4,7 @@
 // with `on_click`, else a plain box, so a row that does nothing doesn't look clickable.
 import { boolean, handler, number, one_of, text } from '../../checks.js';
 import { icon } from '../../icons/icon.js';
-import { is_child } from '../blueprint.js';
+import { Blueprint } from '../blueprint.js';
 import { column, row } from '../box.js';
 import { button } from '../button.js';
 import { tone_check } from '../common_props.js';
@@ -30,7 +30,7 @@ const error_check = (v) =>
 const mark_check = one_of('check', 'radio');
 
 /** @type {import('../../checks.js').Check} */
-const lead_check = (v) => (is_child(v) && typeof v === 'object' ? null : 'a widget');
+const lead_check = (v) => (v instanceof Blueprint ? null : 'a widget');
 
 /** How many characters of a title or subtitle show, by default, before it's cut with "…". */
 const MAX_CHARS = 40;
@@ -62,7 +62,8 @@ export const item = define_widget(
             sensitive: boolean,
             tone: tone_check,
         },
-        fixed: ['lead', 'trailing', 'body', 'on_click', 'confirm'],
+        // The kind of lead is chosen once, so `mark` is fixed; `checked` stays reactive.
+        fixed: ['mark', 'lead', 'trailing', 'body', 'on_click', 'confirm'],
         render(_, options) {
             const busy = state_of(options, 'busy');
             const selected = state_of(options, 'selected');
@@ -90,7 +91,9 @@ export const item = define_widget(
 function check_item(_content, options) {
     const leads = ['icon', 'mark', 'lead'].filter((k) => options[k] !== undefined);
     if (leads.length > 1) return 'give one of icon, mark and lead';
-    if ('confirm' in options && !('on_click' in options)) return "'confirm' needs on_click";
+    if (options.confirm !== undefined && options.on_click === undefined) {
+        return "'confirm' needs on_click";
+    }
     return null;
 }
 

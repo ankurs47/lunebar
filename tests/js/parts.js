@@ -373,6 +373,20 @@ test('item: confirm needs on_click; one lead at most', () => {
         fails(() => w.item({ icon: 'bell', lead: w.label('L') })),
         true,
     );
+    assert_eq(
+        fails(() => w.item({ title: 'a', confirm: true, on_click: undefined })),
+        true,
+    );
+    assert_eq(
+        fails(() => w.item({ mark: () => 'check' })),
+        true,
+        'mark is fixed',
+    );
+    assert_eq(
+        fails(() => w.item({ lead: state('x') })),
+        true,
+        'lead is a widget',
+    );
 });
 
 test('level: the slider writes the value, the button toggles muted', async () => {
@@ -384,13 +398,20 @@ test('level: the slider writes the value, the button toggles muted', async () =>
         ['Speakers', '40%'],
         'the value is the percent; max bounds the slider',
     );
-    const mute = /** @type {Tree} */ (find(tree(), 'mute'));
-    click(mute);
+    const mute = () => /** @type {Tree} */ (find(tree(), 'mute'));
+    assert_eq([mute().type, mute().tooltip], ['GtkButton', 'Mute']);
+    click(mute());
     await settle();
-    assert_eq([muted.peek(), has(tree(), 'muted')], [true, true]);
+    assert_eq([muted.peek(), has(tree(), 'muted'), mute().tooltip], [true, true, 'Unmute']);
     volume.set(100);
     await settle();
     assert_eq(texts(tree()).at(-1), '100%');
+});
+
+test('level: without a writable muted the icon is a plain badge, no button', () => {
+    const tree = mount(w.level(state(40), { icon: 'bell', name: 'Screen' }));
+    const mute = /** @type {Tree} */ (find(tree(), 'mute'));
+    assert_eq([mute.type, JSON.stringify(tree()).includes('GtkButton')], ['GtkImage', false]);
 });
 
 test('choices: a button per option, .selected on the current; a click sets it', async () => {
@@ -639,6 +660,9 @@ test('message: no actions, no dismiss, no click renders the card alone', async (
     assert_eq(texts(tree()), ['Summary', 'text']);
     assert_eq(find(tree(), 'actions'), undefined, 'no empty action row');
     assert_eq(find(tree(), 'dismiss'), undefined, 'no dismiss button');
+    assert_eq(find(tree(), 'open')?.type, 'GtkBox', 'no button without on_click');
+    const clickable = mount(w.message({ title: 'Summary', on_click: () => {} }));
+    assert_eq(find(clickable(), 'open')?.type, 'GtkButton');
 });
 
 test('message: an action keeps its button under its key as the list changes', async () => {

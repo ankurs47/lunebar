@@ -477,8 +477,7 @@ entry:focus-within {
 .titles,
 .item,
 .list,
-.level > .column,
-.level .names {
+.level > .column {
   border-spacing: 0;
 }
 
@@ -666,15 +665,26 @@ entry:focus-within {
   color: var(--_text-dim);
 }
 
+.level .names {
+  border-spacing: var(--level-names-gap, var(--_space-2));
+}
+
+.level .subtitle {
+  color: var(--_text-muted);
+  font-size: var(--font-sm, 0.85em);
+}
+
 .level.muted .name,
 .level.muted .percent {
   color: var(--_text-muted);
 }
 
-.level button.mute {
+/* The icon's badge: a button when the level mutes, else a plain icon with the same rest look. */
+.level .mute {
   --_bg: var(--control-bg, alpha(var(--tone, var(--accent)), 0.16));
   --_bg-hover: var(--control-hover-bg, alpha(var(--tone, var(--accent)), 0.3));
   --_bg-active: alpha(var(--tone, var(--accent)), 0.4);
+  background: var(--_bg);
   min-width: var(--level-mute-size, 34px);
   min-height: var(--level-mute-size, 34px);
   padding: var(--control-padding, 0);
@@ -684,7 +694,7 @@ entry:focus-within {
   color: var(--tone, var(--accent));
 }
 
-.level.muted button.mute {
+.level.muted .mute {
   --_bg: alpha(var(--_text-muted), 0.16);
   --_bg-hover: alpha(var(--_text-muted), 0.28);
   --_bg-active: alpha(var(--_text-muted), 0.38);
@@ -865,10 +875,12 @@ entry:focus-within {
   -gtk-icon-size: var(--message-icon-size, 24px);
 }
 
-.message button.open {
+/* The main area: a button for the default action, else a plain row, padded alike. */
+.message .open {
   padding: 2px;
 }
 
+.message box.open,
 .message button.open > box {
   border-spacing: var(--message-gap, var(--_space-2));
 }

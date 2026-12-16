@@ -76,9 +76,3 @@ const BUTTON = /** @type {const} */ ({
 
 /** `w.button(content, { on_click })`. */
 export const button = define({ ...BUTTON, check: check_control });
-
-/**
- * A button that may have no action, for the parts that render one either way: `w.item`,
- * `w.level` and `w.message`, until they render a box without `on_click` (#312).
- */
-export const any_button = define(BUTTON);

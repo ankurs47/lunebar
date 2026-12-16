@@ -3600,7 +3600,7 @@ declare const primitives: {
         confirm: Check$3<Confirm>;
         sensitive: Check$4<boolean>;
         tone: Check$4<string | null>;
-    }, readonly ["lead", "trailing", "body", "on_click", "confirm"]>;
+    }, readonly ["mark", "lead", "trailing", "body", "on_click", "confirm"]>;
     level: DefinedWidget<readonly [Check$4<unknown>], {
         icon: Check$3<string | IconRef | null>;
         name: Check$4<string | number | null>;
