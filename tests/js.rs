@@ -114,6 +114,8 @@ js_tests!(
     behaviour_widgets,
     network,
     network_widgets,
+    bluetooth,
+    bluetooth_widgets,
     tray,
     tray_widgets,
     pending,
