@@ -296,10 +296,9 @@ impl Services {
 }
 
 fn linger(value: &Value) -> Result<Duration, String> {
-    value
-        .as_f64()
-        .filter(|s| s.is_finite() && *s >= 0.0)
-        .map(Duration::from_secs_f64)
+    let seconds = value.as_f64();
+    seconds
+        .and_then(|s| Duration::try_from_secs_f64(s).ok())
         .ok_or_else(|| "seconds, such as 10".into())
 }
 
@@ -328,6 +327,8 @@ mod tests {
         let err = audio(Value::object([("max", 1i64.into())])).expect_err("unknown");
         assert_eq!(err, "services.audio.max: unknown option; options: linger, max_volume");
         assert!(audio(Value::object([("linger", (-1i64).into())])).is_err());
+        assert!(audio(Value::object([("linger", 1e300.into())])).is_err(), "too long, no panic");
+        assert!(audio(Value::object([("linger", f64::NAN.into())])).is_err());
         let compositor =
             services.configure("compositor", &Value::object([("linger", 1i64.into())]));
         assert!(compositor.expect_err("always on").contains("takes none"));
