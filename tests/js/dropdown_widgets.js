@@ -123,6 +123,16 @@ test('the content root has .dropdown_root, one child or several', async () => {
     dropdown.close();
 });
 
+test('a dropdown has none of the bar zone’s classes', async () => {
+    const { tree } = await mount(
+        w.label('x', { name: 'zones', dropdown: () => w.group(['a', 'b']) }),
+    );
+    dropdown.open('zones');
+    const shown = JSON.stringify(popover(tree())) ?? '';
+    assert_eq([shown.includes('"bar_root"'), shown.includes('"module"')], [false, false]);
+    dropdown.close();
+});
+
 test('closing frees what the content made, its subscriptions included', async () => {
     const s = state('a');
     let cleaned = 0;

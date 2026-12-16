@@ -141,3 +141,129 @@ pub(super) fn apply_color_scheme(provider: &gtk::CssProvider) {
 fn shown_path(path: &Path, root: &Path) -> String {
     path.strip_prefix(root).unwrap_or(path).to_string_lossy().into_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{TempDir, on_main_context, temp_dir};
+
+    const MATUGEN: &str = "data/init/matugen/colors.css";
+
+    /// Runs `test` with GTK initialized, or skips it (`None`) where there is no display at all,
+    /// as in the plain `cargo test` job; CI's smoke job runs these in headless Sway. With a
+    /// display, GTK failing to initialize is a failure, not a skip.
+    fn with_gtk<R: Send + 'static>(test: impl FnOnce() -> R + Send + 'static) -> Option<R> {
+        let display = ["WAYLAND_DISPLAY", "DISPLAY"].iter().any(|v| std::env::var_os(v).is_some());
+        display.then(|| {
+            on_main_context(move || {
+                gtk::init().expect("GTK initializes on the display");
+                test()
+            })
+        })
+    }
+
+    #[test]
+    fn styles_every_embedded_stylesheet_parses_without_errors() {
+        let checked = with_gtk(|| {
+            let dir = temp_dir();
+            let css = crate::embedded::FILES.iter().filter(|(name, _)| name.ends_with(".css"));
+            let names = css.clone().map(|(name, _)| *name).collect::<Vec<_>>();
+            let errors = css.flat_map(|(name, text)| errors_in(source_of(name, text, &dir), &dir));
+            (names, errors.collect::<Vec<_>>())
+        });
+        let Some((names, errors)) = checked else { return };
+        assert!(names.contains(&"data/style/base.css") && names.contains(&MATUGEN), "{names:?}");
+        assert_eq!(errors, Vec::<String>::new());
+    }
+
+    // A label's or chip's own tone colours its text, but a filled variant, `selected` and
+    // `armed` still set it: the toned rules are more specific than the plain vocabulary.
+    #[test]
+    fn styles_a_tone_yields_to_filled_selected_and_armed() {
+        let colors = with_gtk(|| {
+            let sheets = shipped_on_display();
+            let label = |classes: &[&str]| fg(gtk::Label::new(None), classes);
+            let chip = |classes: &[&str]| fg(gtk::Box::default(), classes);
+            let colors = [
+                [
+                    label(&["toned", "tone-danger", "variant-filled"]),
+                    label(&["toned", "tone-danger"]),
+                ],
+                [
+                    chip(&["chip", "toned", "tone-danger", "variant-filled"]),
+                    label(&["toned", "tone-danger"]),
+                ],
+                [label(&["toned", "tone-info", "selected"]), label(&["selected"])],
+                [label(&["toned", "tone-info", "armed"]), label(&["armed"])],
+                // A w.item's state paints its row, not its whole column.
+                [chip(&["item", "toned", "tone-info", "selected"]), chip(&["item"])],
+                [chip(&["item", "toned", "tone-info", "armed"]), chip(&["item"])],
+            ];
+            drop(sheets);
+            colors
+        });
+        let Some([filled, chip, selected, armed, item_selected, item_armed]) = colors else {
+            return;
+        };
+        assert_eq!(item_selected[0], item_selected[1], "a selected item's column keeps its colour");
+        assert_eq!(item_armed[0], item_armed[1], "an armed item's column keeps its colour");
+        assert_ne!(filled[0], filled[1], "a filled label's text is not its background");
+        assert_ne!(chip[0], chip[1], "a filled chip's text is not its background");
+        assert_eq!(selected[0], selected[1], "selected wins over a tone");
+        assert_eq!(armed[0], armed[1], "armed wins over a tone");
+    }
+
+    /// base.css and the default palette on the display while the guard lives.
+    fn shipped_on_display() -> impl Drop {
+        struct Loaded(gdk::Display, Vec<Stylesheet>);
+        impl Drop for Loaded {
+            fn drop(&mut self) {
+                self.1.iter_mut().for_each(|s| s.unload(&self.0));
+            }
+        }
+        let display = gdk::Display::default().expect("a display once GTK initialized");
+        let sheets = ["data/style/base.css", "data/themes/default/theme.css"];
+        let loaded = sheets.iter().zip(1..).map(|(name, above)| {
+            let mut sheet = Stylesheet::new(Source::BuiltIn(name), USER + above, false);
+            sheet.load(&display, Path::new(""));
+            sheet
+        });
+        Loaded(display.clone(), loaded.collect())
+    }
+
+    const USER: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER;
+
+    fn fg(widget: impl IsA<gtk::Widget>, classes: &[&str]) -> String {
+        classes.iter().for_each(|c| widget.add_css_class(c));
+        widget.color().to_string()
+    }
+
+    fn errors_in(source: Source, root: &TempDir) -> Vec<String> {
+        let sheet = Stylesheet::new(source, 0, false);
+        let (_, errors) = sheet.parse();
+        sheet.located(&errors, root.path())
+    }
+
+    /// An embedded stylesheet; matugen's template as matugen renders it, in `dir`.
+    fn source_of(name: &'static str, text: &str, dir: &TempDir) -> Source {
+        if name != MATUGEN {
+            return Source::BuiltIn(name);
+        }
+        let out = dir.path().join("colors.css");
+        std::fs::write(&out, placeholders_filled(text)).unwrap();
+        Source::File(out)
+    }
+
+    /// A colour in each `{{…}}`; an unclosed one is left for the parser to report.
+    fn placeholders_filled(text: &str) -> String {
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some((before, after)) = rest.split_once("{{") {
+            let Some((_, tail)) = after.split_once("}}") else { break };
+            out.push_str(before);
+            out.push_str("#808080");
+            rest = tail;
+        }
+        out + rest
+    }
+}

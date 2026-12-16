@@ -130,8 +130,8 @@ class Errors {
 }
 
 /**
- * A bar's widgets for one output: a centre box of `box.left`, `.center` and `.right`, under an
- * owner the caller disposes when the content goes.
+ * A bar's widgets for one output: a centre box, `.bar_root`, of `box.left`, `.center` and
+ * `.right`, under an owner the caller disposes when the content goes.
  *
  * @param {BarSpec} spec
  * @param {import('./outputs.js').Output} output
@@ -144,11 +144,13 @@ export function build_content(spec, output) {
         const [start, center, end] = SECTIONS.map((side, i) =>
             section(side, spec.sections[i], mount),
         );
-        return new Widget('center_box', {
+        const root = new Widget('center_box', {
             start_widget: start,
             center_widget: center,
             end_widget: end,
         });
+        root.add_class('bar_root');
+        return root;
     });
     return { widget, owner };
 }

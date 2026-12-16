@@ -28,6 +28,7 @@ export const media = w.define('media', {
                 w.icon(() => (p.status.get() === 'playing' ? icon.play : icon.pause)),
                 w.label(() => summary(p.title.get(), p.artist.get(), p.name.get()), {
                     max_chars,
+                    emphasis: () => (p.status.get() === 'playing' ? null : 'muted'),
                 }),
             ],
             {
@@ -62,9 +63,7 @@ function tooltip(player) {
         player.artist.get(),
         player.album.get(),
     ];
-    return (
-        lines.filter(Boolean).join('\n') + `\n${player.name.get()} · middle click to play or pause`
-    );
+    return `${lines.filter(Boolean).join('\n')}\n${player.name.get()} · middle click to play or pause`;
 }
 
 /**

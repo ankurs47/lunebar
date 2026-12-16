@@ -110,6 +110,8 @@ jobs:
         run: tools/bench/run.sh cargo test --release --test js
       - name: Bars per output, hotplug and reload
         run: tools/bench/run.sh tests/smoke/bars.sh target/release
+      - name: Shipped CSS parses
+        run: tools/bench/run.sh cargo test --release --lib styles
       - name: CSS loading and hot reload
         run: tools/bench/run.sh tests/smoke/styles.sh target/release
       - name: CSS screenshots

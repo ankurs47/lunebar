@@ -238,6 +238,8 @@ test('urgent: unfocused urgent windows anywhere, hidden with none', async () => 
     await settle();
     const widget = on_bar(w.urgent());
     assert_eq([widget().visible, has(widget(), 'urgent')], [true, true]);
+    // A button, still a module: base.css resets buttons below .module.
+    assert_eq([widget().type, has(widget(), 'module')], ['GtkButton', true]);
     // The alert and foot's icon; mpv has focus.
     assert_eq(all(widget(), 'GtkImage').length, 2);
     send(FOCUSED.map((x) => ({ ...x, urgent: false })));
