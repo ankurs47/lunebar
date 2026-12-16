@@ -17,6 +17,7 @@ import {
     svc,
     w,
 } from '../index.js';
+import { TIME_FORMAT } from './calendar.js';
 
 /**
  * @template T @typedef {import('../signal.js').Signal<T>} Signal
@@ -625,13 +626,13 @@ function precipitation_word(f, at) {
 }
 
 /**
- * A time of day in the place's time zone: `5:15 PM`.
+ * A time of day in the place's time zone, as the calendar shows it: `17:15`.
  *
  * @param {number} at
  * @param {string} timezone
  */
 function clock_time(at, timezone) {
-    return format.time(at, '%-l:%M %p', { timezone }).trim();
+    return format.time(at, TIME_FORMAT, { timezone });
 }
 
 // WMO codes
@@ -853,7 +854,7 @@ export function forecast_view(wx) {
  * @param {Weather['forecast']} data
  */
 function refresh_button(data) {
-    return w.button(w.icon(icon.refresh), {
+    return w.icon_button(icon.refresh, {
         class: 'refresh',
         tooltip: 'Try again',
         visible: () => data.error.get() !== null,
@@ -926,7 +927,7 @@ function details(wx, f) {
             detail(icon.humidity, 'Humidity', () => `${f().now.humidity}%`, 'info'),
             detail(
                 icon.wind,
-                () => `Wind · gusts ${f().now.gusts}`,
+                () => `Wind · gusts ${f().now.gusts} ${f().speed_unit}`,
                 () => f().now.wind,
                 null,
             ),
@@ -977,14 +978,14 @@ function hours_tile(wx, f) {
 }
 
 /**
- * The hour (`3pm`), its icon by its own day or night, temperature, and chance of rain,
+ * The hour (`15:00`), its icon by its own day or night, temperature, and chance of rain,
  * `.likely` from 10%.
  *
  * @param {{ [K in keyof Hour]: Signal<Hour[K]> }} h
  * @param {() => string} timezone
  */
 function hour_tile(h, timezone) {
-    const hour_label = () => format.time(h.at.get(), '%-l%P', { timezone: timezone() }).trim();
+    const hour_label = () => clock_time(h.at.get(), timezone());
     const which = () => ({ code: h.code.get(), night: h.night.get() });
     return w.column(
         [
@@ -1042,15 +1043,16 @@ export function day_name(d, i, timezone) {
 function day_row(d) {
     const which = () => ({ code: d.code.get(), night: false });
     return [
-        w.title(d.name, { xalign: 0, min_width: 72 }),
+        w.title(d.name, { xalign: 0 }),
         w.icon(() => condition(d.code.get(), false).icon, {
             class: condition_classes(which),
             size: 'md',
             tone: () => condition_tone(condition(d.code.get(), false).kind, false),
         }),
-        w.detail(d.summary, { hexpand: true, xalign: 0, min_width: 130 }),
-        w.label(() => `${d.low.get()}°`, { xalign: 1, min_width: 28, tone: 'info' }),
-        w.label(() => `${d.high.get()}°`, { xalign: 1, min_width: 28, tone: 'warning' }),
+        // A long summary wraps rather than widening the dropdown.
+        w.detail(d.summary, { hexpand: true, xalign: 0, max_chars: 24, wrap: true }),
+        w.label(() => `${d.low.get()}°`, { xalign: 1, tone: 'info' }),
+        w.label(() => `${d.high.get()}°`, { xalign: 1, tone: 'warning' }),
         chance(() => d.rain.get(), 1, { halign: 'end' }),
     ];
 }

@@ -26,6 +26,9 @@ const is_object = check.record_of(check.any);
  * @property {boolean} weekend
  */
 
+/** A time of day as the built-ins show it, the clock's default: 24-hour, `17:15`. */
+export const TIME_FORMAT = '%H:%M';
+
 const DAY_MS = 86_400_000;
 const WEEKS = 6;
 
@@ -90,7 +93,7 @@ export function calendar(options = {}) {
 function time_row(at, seconds) {
     return w.row(
         [
-            w.display(at('%H:%M')),
+            w.display(at(TIME_FORMAT)),
             seconds && w.display(at(':%S'), { size: 'sm', emphasis: 'muted', valign: 'end' }),
             w.detail(at('Day %-j'), { hexpand: true, xalign: 1, valign: 'end' }),
         ],
