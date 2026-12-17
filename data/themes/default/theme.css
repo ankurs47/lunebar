@@ -42,7 +42,7 @@
   --hover-bg: alpha(var(--accent), 0.12);
   --pressed-bg: alpha(var(--accent), 0.2);
 
-  --bar-bg: alpha(var(--surface), 0.55);
+  --bar-bg: alpha(var(--surface), 0.9);
   --bar-edge-border: 1px solid alpha(var(--text), 0.08);
   --bar-padding-x: 10px;
   --bar-padding-y: 3px;
@@ -85,7 +85,7 @@
     --on-warning: #ffffff;
     --on-danger: #ffffff;
 
-    --bar-bg: alpha(var(--surface), 0.7);
+    --bar-bg: alpha(var(--surface), 0.9);
   }
 }
 
