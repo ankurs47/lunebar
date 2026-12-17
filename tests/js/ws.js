@@ -102,7 +102,7 @@ test('wait times out, and rejects when the connection closes', async () => {
     owner.dispose();
 });
 
-test('unsubscribe sends its message with a request id of its own; the reply goes nowhere', async () => {
+test('unsubscribe sends its message with a request id of its own', async () => {
     const owner = new Owner();
     /** @type {any[]} */
     const got = [];
@@ -119,8 +119,37 @@ test('unsubscribe sends its message with a request id of its own; the reply goes
     assert_eq(sent.subscription, first.id);
     assert_eq(typeof sent.id, 'number');
     assert_eq(sent.id !== first.id, true);
-    await settle();
-    assert_eq(got.length, 0, 'the reply was taken');
+    owner.dispose();
+});
+
+test("an unsubscribe's reply doesn't reach on_message, and a non-object message goes as is", async () => {
+    const owner = new Owner();
+    /** @type {any[]} */
+    const got = [];
+    let array = false;
+    const socket = owner.run(() =>
+        ws(url, {
+            unsubscribe: (/** @type {number} */ id) =>
+                array ? ['unsubscribe', id] : { type: 'unsubscribe', subscription: id },
+            on_message: (/** @type {unknown} */ msg) => got.push(msg),
+        }),
+    );
+    owner.run(() => socket.subscribe({ type: 'events' }, () => {})).close();
+    await until(() => socket.connected.peek());
+    const sub = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    await sub.ready;
+    sub.close();
+    // The echo comes back in order: the probe after it shows it was taken.
+    socket.send('probe');
+    await until(() => got.length > 0);
+    assert_eq(got, ['probe']);
+    array = true;
+    const second = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    const reply = await second.ready;
+    second.close();
+    socket.send('probe');
+    await until(() => got.length > 1);
+    assert_eq(got[1], ['unsubscribe', reply.id], 'an array is sent without an id of its own');
     owner.dispose();
 });
 

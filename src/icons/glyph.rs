@@ -164,10 +164,16 @@ mod imp {
 /// How much of a symbolic icon's box its ink fills; the glyph's ink is scaled to the same.
 const INK_FILL: f64 = 0.85;
 
+/// How far the font may be scaled from the box's size, so a small mark (a dot, a dash) stays small.
+const SCALE_RANGE: (f64, f64) = (0.5, 1.5);
+
 /// The font size, in pixels, that makes a glyph whose ink is `ink_side` at `side` pixels fill
-/// `INK_FILL` of a `side` box.
+/// `INK_FILL` of a `side` box, within `SCALE_RANGE`.
 fn fitted_size(side: f64, ink_side: f64) -> f64 {
-    if ink_side <= 0.0 { side } else { side * side * INK_FILL / ink_side }
+    if side <= 0.0 || ink_side <= 0.0 {
+        return side;
+    }
+    side * (side * INK_FILL / ink_side).clamp(SCALE_RANGE.0, SCALE_RANGE.1)
 }
 
 #[cfg(test)]
@@ -186,6 +192,10 @@ mod tests {
         // Ink larger than the box shrinks the font; none at all leaves the size.
         assert!(fitted_size(16.0, 20.0) < 16.0);
         assert_eq!(fitted_size(16.0, 0.0), 16.0);
+        // A 2px dot isn't blown up past the range.
+        assert_eq!(fitted_size(16.0, 2.0), 24.0);
+        assert_eq!(fitted_size(16.0, 100.0), 8.0);
+        assert_eq!(fitted_size(0.0, 5.0), 0.0);
     }
 
     #[test]

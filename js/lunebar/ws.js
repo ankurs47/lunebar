@@ -5,6 +5,7 @@
 import { abortable } from './abortable.js';
 import { argument, check_options } from './arguments.js';
 import { callback, duration, string, string_record, strings } from './checks.js';
+import { is_plain_object } from './config.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { report } from './report.js';
@@ -347,11 +348,10 @@ class Connection extends Session {
     send_unsubscribe(message, id) {
         try {
             const msg = message(id);
-            if (msg === null || typeof msg !== 'object') return this.send(msg);
-            // A protocol of numbered requests wants a number on this one too; its reply is of no use.
-            const own = this.next_id++;
-            this.send({ [this.request_id]: own, ...msg });
-            this.pending.set(own, { resolve() {}, reject() {} });
+            if (!is_plain_object(msg)) return this.send(msg);
+            // A protocol of numbered requests wants a number on this one too. It goes as a
+            // request, so its reply is taken and the wait for it is bounded; nobody uses either.
+            this.request(msg, undefined).catch(() => {});
         } catch (e) {
             report(e, 'unsubscribe');
         }

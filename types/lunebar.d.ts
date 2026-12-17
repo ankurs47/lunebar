@@ -799,13 +799,13 @@ declare class Feed {
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
- * @param {(tools: { available: State<boolean>, options: State<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
  * @returns {Readonly<T & { available: State<boolean> }>}
  */
 declare function service<T extends Record<string, unknown>>(name: string, setup: (tools: {
     available: State$2<boolean>;
-    options: State$2<Record<string, unknown>>;
+    options: Signal$3<Record<string, unknown>>;
     feed: (name: string, start: (feed: {
         ready: () => void;
     }) => unknown, opts?: {

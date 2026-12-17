@@ -6,7 +6,7 @@ import { argument, argument_error, check_options } from './arguments.js';
 import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
 import { current_owner, Owner, root } from './owner.js';
-import { PENDING, State } from './signal.js';
+import { Derive, PENDING, State } from './signal.js';
 import { family, Source } from './source.js';
 
 /** How long a feed runs after its last reader goes, as a built-in's does (services.md). */
@@ -209,7 +209,7 @@ function feed(feeds, name, start, opts = {}) {
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
- * @param {(tools: { available: State<boolean>, options: State<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
  * @returns {Readonly<T & { available: State<boolean> }>}
  */
@@ -224,7 +224,7 @@ export function service(name, setup) {
     const feeds = [];
     const tools = {
         available,
-        options,
+        options: new Derive(() => options.get()),
         feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
             feed(feeds, n, start, opts),
         family,
