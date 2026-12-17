@@ -125,10 +125,24 @@ mod tests {
 
     #[test]
     fn finds_none_in_what_is_not_an_object_or_has_no_usable_id() {
-        for text in
-            ["[1]", "\"id\"", "plain", "", r#"{"id": null}"#, r#"{"id": [1]}"#, r#"{"id": true}"#]
-        {
+        let texts = [
+            "[1]",
+            "\"id\"",
+            "plain",
+            "",
+            r#"{"id": null}"#,
+            r#"{"id": [1]}"#,
+            r#"{"id": {"a": 1}}"#,
+            r#"{"id": true}"#,
+        ];
+        for text in texts {
             assert_eq!(find(text, "id"), None, "{text}");
         }
+    }
+
+    #[test]
+    fn stops_at_the_id_so_a_broken_rest_of_the_frame_still_has_one() {
+        // The scan never reads past the id; JS parses the text if anything needs the object.
+        assert_eq!(find(r#"{"id": 1, broken"#, "id"), Some(FrameId::Number(1.0)));
     }
 }
