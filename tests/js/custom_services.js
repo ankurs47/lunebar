@@ -161,11 +161,16 @@ test('a late ready from a stopped run does not mark the next run fresh', async (
     await pending;
 });
 
-test('methods throw while available is false, and run under their caller', () => {
+test('methods throw while available is false, and run under their caller', async () => {
     const made = service('gated_service', ({ available }) => {
         available.set(false);
-        return { source: () => log_source(), value: 3 };
+        return { source: () => log_source(), value: 3, later: async () => 1 };
     });
+    const rejected = await made.later().then(
+        () => null,
+        (e) => e.message,
+    );
+    assert_eq(rejected, 'gated_service: unavailable', 'an async method rejects');
     assert_eq(
         msg(() => made.source()),
         'gated_service: unavailable',
