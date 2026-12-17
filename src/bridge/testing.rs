@@ -13,6 +13,7 @@ use gtk4_layer_shell::{Edge, LayerShell};
 use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
+use crate::bluetooth::fake::{Fake as BluetoothFake, snapshot_of as bluetooth_snapshot};
 use crate::brightness::fake::{Fake as BrightnessFake, snapshot_of as brightness_snapshot};
 use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
@@ -194,6 +195,7 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
     });
     register_network_fake(host, weak);
+    register_bluetooth_fake(host, weak);
     register_brightness_fake(host, weak);
     register_system_fake(host, weak);
     let sensors = Rc::new(SensorsFake::default());
@@ -297,6 +299,24 @@ fn register_network_fake(host: &Host, weak: &Weak<Bridge>) {
             ("networks", f.networks.into()),
             ("rates", f.rates.into()),
         ]))
+    });
+}
+
+fn register_bluetooth_fake(host: &Host, weak: &Weak<Bridge>) {
+    let bluetooth = Rc::new(BluetoothFake::default());
+    add_fake(
+        host,
+        weak,
+        "fake_bluetooth",
+        &bluetooth,
+        |f, v| f.set(bluetooth_snapshot(v)),
+        |b, f| b.options.services.bluetooth().use_backend(f),
+    );
+    let requests = bluetooth.clone();
+    host.add("bluetooth_requests", move |_| Ok(debug_texts(&requests.take_requests())));
+    host.add("bluetooth_following", move |_| {
+        let f = bluetooth.following();
+        Ok(Value::object([("devices", f.devices.into()), ("discovery", f.discovery.into())]))
     });
 }
 

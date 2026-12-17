@@ -46,6 +46,16 @@ pub fn system_proxy(
     );
 }
 
+/// For an ObjectManager client, the types GLib uses when given no function: an object proxy, and a
+/// plain proxy per interface. Passed explicitly, as gio-rs 0.22 leaks a box when given none (no
+/// destroy notify).
+pub fn proxy_type(_: &gio::DBusObjectManagerClient, _: &str, iface: Option<&str>) -> glib::Type {
+    match iface {
+        Some(_) => gio::DBusProxy::static_type(),
+        None => gio::DBusObjectProxy::static_type(),
+    }
+}
+
 /// `f()` after the cached properties change: on a `PropertiesChanged`, and when the owner comes
 /// (gio notifies `g-name-owner` once it has fetched the new owner's properties) or goes, which
 /// gio doesn't always report as a property change. The handlers, for `guard::Handlers`.

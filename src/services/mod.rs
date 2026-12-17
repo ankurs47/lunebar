@@ -6,6 +6,7 @@
 mod audio;
 mod backed;
 mod battery;
+mod bluetooth;
 mod brightness;
 mod compositor;
 pub mod feeds;
@@ -27,6 +28,7 @@ use std::time::Duration;
 
 pub use audio::AudioService;
 pub use battery::BatteryService;
+pub use bluetooth::BluetoothService;
 pub use brightness::BrightnessService;
 pub use compositor::CompositorService;
 pub use location::LocationService;
@@ -40,6 +42,7 @@ pub use tray::TrayService;
 
 use crate::audio::Pulse;
 use crate::battery::UPower;
+use crate::bluetooth::Bluez;
 use crate::brightness::Displays;
 use crate::compositor::Compositor;
 use crate::engine::{HostError, Value};
@@ -116,6 +119,7 @@ pub struct Services {
     compositor: Rc<CompositorService>,
     audio: OnceCell<Rc<AudioService>>,
     battery: OnceCell<Rc<BatteryService>>,
+    bluetooth: OnceCell<Rc<BluetoothService>>,
     brightness: OnceCell<Rc<BrightnessService>>,
     location: OnceCell<Rc<LocationService>>,
     media: OnceCell<Rc<MediaService>>,
@@ -133,6 +137,7 @@ impl Services {
             compositor: CompositorService::new(compositor),
             audio: OnceCell::new(),
             battery: OnceCell::new(),
+            bluetooth: OnceCell::new(),
             brightness: OnceCell::new(),
             location: OnceCell::new(),
             media: OnceCell::new(),
@@ -154,6 +159,7 @@ impl Services {
             "compositor" => Some(self.compositor.clone()),
             "audio" => Some(self.audio().clone()),
             "battery" => Some(self.battery().clone()),
+            "bluetooth" => Some(self.bluetooth().clone()),
             "brightness" => Some(self.brightness().clone()),
             "location" => Some(self.location().clone()),
             "media" => Some(self.media().clone()),
@@ -183,6 +189,11 @@ impl Services {
     /// `svc.battery`, following UPower while its feed runs.
     pub fn battery(&self) -> &Rc<BatteryService> {
         self.battery.get_or_init(|| BatteryService::new(UPower::new()))
+    }
+
+    /// `svc.bluetooth`: BlueZ followed while its feed runs or discovery is held.
+    pub fn bluetooth(&self) -> &Rc<BluetoothService> {
+        self.bluetooth.get_or_init(|| BluetoothService::new(Bluez::new()))
     }
 
     /// `svc.brightness`: backlights and DDC/CI monitors read while its feed runs.
@@ -242,9 +253,10 @@ impl Services {
     /// The services made so far; the compositor always.
     fn started(&self) -> Vec<Rc<dyn Service>> {
         let compositor: Rc<dyn Service> = self.compositor.clone();
-        let others: [Option<Rc<dyn Service>>; 10] = [
+        let others: [Option<Rc<dyn Service>>; 11] = [
             self.audio.get().map(|s| s.clone() as Rc<dyn Service>),
             self.battery.get().map(|s| s.clone() as Rc<dyn Service>),
+            self.bluetooth.get().map(|s| s.clone() as Rc<dyn Service>),
             self.brightness.get().map(|s| s.clone() as Rc<dyn Service>),
             self.location.get().map(|s| s.clone() as Rc<dyn Service>),
             self.media.get().map(|s| s.clone() as Rc<dyn Service>),

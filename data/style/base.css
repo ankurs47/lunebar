@@ -792,15 +792,10 @@ entry:focus-within {
 /* Quick settings' tiles: a block per switch, its icon (which shows on or off) and name, on the
    surface its sections have (the panel variables), so a theme's panel style reaches them too.
    A tile, `.tile`, is a row holding its switch and, on a `.split` tile, the chevron that opens
-   its drawer. They sit in a flow, each in GTK's `flowboxchild`, which ignores `border-spacing`:
-   half the gap pads each slot, and the flow's margin takes the outer half back. A tile that's on
-   (`.on`) is lit, the selected state's wash and colour. */
+   its drawer. They sit in a grid, two equal columns, an odd last tile across both. A tile that's
+   on (`.on`) is lit, the selected state's wash and colour. */
 .quick_settings .tiles {
-  margin: calc(var(--tile-gap, var(--_space-2)) / -2);
-}
-
-.quick_settings .tiles > flowboxchild {
-  padding: calc(var(--tile-gap, var(--_space-2)) / 2);
+  border-spacing: var(--tile-gap, var(--_space-2));
 }
 
 .quick_settings .tile {
@@ -817,6 +812,12 @@ entry:focus-within {
 
 .quick_settings .tile.split {
   padding-right: var(--_space-2);
+}
+
+/* A split tile's divider: a short rule between its switch and chevron, in the tile's colour. */
+.quick_settings .tile > separator.divider {
+  background: alpha(currentColor, 0.2);
+  margin: var(--tile-divider-margin, var(--_space-3) 0);
 }
 
 .quick_settings .tile > .toggle {

@@ -75,9 +75,21 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   "Scanning…" while the scan it starts on opening runs, then "No networks in range". An
   enterprise (802.1X) network says to set it up in the editor. Multi-value facts (addresses, DNS)
   take a line each and wrap; the rates have a fixed width in tabular figures. A quick-settings
-  tile that's on is lit (`.tile.on`), and its tooltip says its state. `mixer({ flat })` makes its
+  tile that's on is lit (`.tile.on`), its tooltip says its state, and a note under its name says
+  what it's on for (the network, the devices) or "Off". The tiles are a two-column grid, an odd
+  last tile across both; the radios' line comes first and a drawer opens right under it, over the
+  other switches, so it reads as the tile's. A drawer slides (`w.revealer`), built as it opens and
+  freed once shut; a divider sets a tile's chevron apart from its switch. `mixer({ flat })` makes its
   inner sections flat, as quick settings embeds it in its Sound section; its devices are
   `w.item`s with a radio mark, their ports in the item's body under the name.
+- **The Bluetooth dropdown scans only on request:** discovery drains power and floods the list,
+  so "Search for devices" builds the nearby list, which holds `discovery` while it shows; opening
+  the dropdown alone doesn't scan. Known devices (paired or connected) come first, a click
+  connecting or disconnecting, forgetting on a second click. A click on a nearby device pairs it,
+  then connects it; one pairing at a time, owned by the section, since a device leaves the
+  nearby list once paired, while it still connects. No pairing agent: a device that asks for a
+  code needs blueman's or the desktop's. Quick settings' Bluetooth tile opens the same two
+  lists in its drawer.
 - **Text entry only where `bar.caps.entry_keys` holds**: the Wi-Fi password. No other key
   handling.
 - **The system dropdown** is the host: its name over the CPU model, uptime as the header's chip.
@@ -130,7 +142,7 @@ bars: { main: {
     right:  [w.tray(),
              w.media(),
              w.group([w.volume(), w.brightness()]),
-             w.network(),
+             w.network(), w.bluetooth(),
              w.system(),
              w.group([w.stay_awake(), w.power_profile(), w.battery(), w.peripherals()]),
              w.notifications(), w.power_menu()],
@@ -139,4 +151,4 @@ bars: { main: {
 ```
 
 Rows above that aren't implemented yet stay listed because they're the plan: `keyboard_layout`,
-`mode`, `bluetooth` and `errors` (the site marks them TODO). `quick_settings` is built without a Bluetooth tile (#93) or a theme switch (#269).
+`mode` and `errors` (the site marks them TODO). `quick_settings` is built without a theme switch (#269).

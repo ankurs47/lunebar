@@ -56,6 +56,7 @@
         <div class="tree-branch">
           <a class="tree-link sub2" href="#audio">Audio</a>
           <a class="tree-link sub2" href="#network">Network</a>
+          <a class="tree-link sub2" href="#bluetooth">Bluetooth</a>
           <a class="tree-link sub2" href="#battery">Battery</a>
           <a class="tree-link sub2" href="#media">Media</a>
           <a class="tree-link sub2" href="#power">Power</a>
@@ -187,6 +188,32 @@ A network has <code>ssid</code>, <code>strength</code>, <code>security</code> (<
 <code>active</code>, <code>known</code>; methods <code>join({ password })</code> (WEP and enterprise
 refuse: use the connection editor) and <code>forget()</code>. <code>svc.network.scan()</code>
 rescans Wi-Fi.</p>
+
+<h3 id="bluetooth">Bluetooth</h3>
+<p>The adapter and its devices, from BlueZ.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><code>available</code></td><td>There is a Bluetooth adapter</td></tr>
+<tr><td><code>powered</code></td><td>Bluetooth on/off — <strong>writable</strong></td></tr>
+<tr><td><code>discovering</code></td><td>The adapter is scanning, for whoever asked</td></tr>
+<tr><td><code>devices</code></td><td>Paired and connected devices, and named ones a scan found: connected first, then paired, then by name</td></tr>
+</table>
+<p>A device has <code>id</code> (its address), <code>name</code>, <code>icon</code> (BlueZ's,
+such as <code>audio-headset</code>), <code>paired</code>, <code>trusted</code>
+(<strong>writable</strong>), <code>connected</code>, <code>busy</code> (a connect, disconnect or
+pair from the bar is under way) and <code>battery</code> (percent, where the device reports it).
+Methods: <code>connect_device()</code>, <code>disconnect_device()</code>, <code>pair()</code>
+(which also trusts it, so it reconnects on its own) and <code>forget()</code>; each resolves when
+BlueZ confirms. A device that asks for a code to pair needs an agent running, such as blueman's
+applet; Lunebar has none.</p>
+<p>Scanning drains power, so it runs only while something holds it:
+<code>svc.bluetooth.hold('discovery')</code>, released with its owner. The Bluetooth dropdown
+holds it while its "Search for devices" list shows.</p>
+<pre><code>const nearby = w.dropdown(() => {
+    svc.bluetooth.hold('discovery');
+    return w.each(() => svc.bluetooth.devices.get().filter((d) => !d.paired.get()),
+                  (d) => w.button(d.name, { on_click: () => d.pair() }));
+});</code></pre>
 
 <h3 id="battery">Battery</h3>
 <p>Laptop and device batteries, from UPower.</p>
@@ -377,8 +404,8 @@ none. The CPU's temperature is the first of AMD's <code>Tctl</code>, zenpower's
 }</code>).</p>
 
 <h2 id="planned">Planned</h2>
-<div class="todo">TODO: <code>svc.bluetooth</code> (BlueZ) is designed but not implemented yet; so
-are media's <code>seeked</code> event and its <code>ignore</code> option.</div>
+<div class="todo">TODO: media's <code>seeked</code> event and its <code>ignore</code> option are
+designed but not implemented yet.</div>
 
 <h2 id="custom">Custom services</h2>
 <p>You can write your own service in JavaScript, with the same lifecycle as the built-ins. The

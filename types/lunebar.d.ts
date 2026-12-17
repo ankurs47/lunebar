@@ -1935,6 +1935,72 @@ type BrightnessService = {
      */
     hold: (intent: 'live') => void;
 };
+type BluetoothDevice = {
+    /**
+     * its address, `'AA:BB:CC:DD:EE:FF'`
+     */
+    id: string;
+    /**
+     * its alias: the name given it, else its own
+     */
+    name: Signal<string>;
+    /**
+     * BlueZ's icon name, such as `'audio-headset'`
+     */
+    icon: Signal<string | null>;
+    paired: Signal<boolean>;
+    /**
+     * may connect on its own
+     */
+    trusted: Writable<boolean>;
+    connected: Signal<boolean>;
+    /**
+     * a connect, disconnect or pair from the bar is under way
+     */
+    busy: Signal<boolean>;
+    /**
+     * percent, where the device reports it
+     */
+    battery: Signal<number | null>;
+    /**
+     * resolves once connected
+     */
+    connect_device: () => Promise<void>;
+    disconnect_device: () => Promise<void>;
+    /**
+     * pairs and trusts it; a code to confirm needs an agent
+     * (such as blueman's) running
+     */
+    pair: () => Promise<void>;
+    /**
+     * removes it and its pairing
+     */
+    forget: () => Promise<void>;
+};
+type BluetoothService = {
+    /**
+     * there is an adapter
+     */
+    available: Signal<boolean>;
+    /**
+     * the adapter is on
+     */
+    powered: Writable<boolean>;
+    /**
+     * the adapter is scanning, for whoever asked
+     */
+    discovering: Signal<boolean>;
+    /**
+     * paired, connected, and named ones a scan found:
+     * connected first, then paired, then by name
+     */
+    devices: Signal<BluetoothDevice[]>;
+    /**
+     * scans while the adapter is on, until the
+     * current owner goes
+     */
+    hold: (intent: 'discovery') => void;
+};
 type PowerService = {
     /**
      * logind runs
@@ -2306,6 +2372,7 @@ type Services = {
     compositor: CompositorService;
     audio: AudioService;
     battery: BatteryService;
+    bluetooth: BluetoothService;
     brightness: BrightnessService;
     location: LocationService;
     media: MediaService;
@@ -2525,6 +2592,37 @@ declare const battery: DefinedWidget<[], {
 }, readonly ["warning", "critical", "percent", "format", "source"]>;
 
 /**
+ * @typedef {import('../svc.js').NetworkService} NetworkService
+ * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ */
+/** @param {unknown} v */
+declare const command_or_null: (v: unknown) => "a command like ['nm-connection-editor'], or null" | null;
+/** `w.network({ label, max_chars, format, editor, source })`. */
+declare const network: DefinedWidget<[], {
+    label: Check$4<boolean>;
+    max_chars: Check$4<number>;
+    format: Check$4<(...args: any[]) => unknown>;
+    editor: typeof command_or_null;
+    source: Check$4<{
+        links: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["label", "max_chars", "format", "editor", "source"]>;
+
+/**
+ * @typedef {import('../svc.js').BluetoothService} BluetoothService
+ * @typedef {import('../svc.js').BluetoothDevice} BluetoothDevice
+ */
+/** `w.bluetooth({ when_off, count, manager, source })`. */
+declare const bluetooth: DefinedWidget<[], {
+    when_off: Check$4<"hide" | "show">;
+    count: Check$4<boolean>;
+    manager: typeof command_or_null;
+    source: Check$4<{
+        devices: Signal$2<any>;
+    } & Record<string, unknown>>;
+}, readonly ["when_off", "count", "manager", "source"]>;
+
+/**
  * @typedef {import('../svc.js').BrightnessService} BrightnessService
  * @typedef {import('../svc.js').BrightnessDisplay} BrightnessDisplay
  *
@@ -2590,23 +2688,6 @@ declare const media: DefinedWidget<[], {
 }, readonly ["max_chars", "source"]>;
 
 /**
- * @typedef {import('../svc.js').NetworkService} NetworkService
- * @typedef {import('../svc.js').NetworkLink} NetworkLink
- */
-/** @param {unknown} v */
-declare const command_or_null: (v: unknown) => "a command like ['nm-connection-editor'], or null" | null;
-/** `w.network({ label, max_chars, format, editor, source })`. */
-declare const network: DefinedWidget<[], {
-    label: Check$4<boolean>;
-    max_chars: Check$4<number>;
-    format: Check$4<(...args: any[]) => unknown>;
-    editor: typeof command_or_null;
-    source: Check$4<{
-        links: Signal$2<any>;
-    } & Record<string, unknown>>;
-}, readonly ["label", "max_chars", "format", "editor", "source"]>;
-
-/**
  * @typedef {import('../svc.js').NotificationsService} NotificationsService
  * @typedef {{ dropdown: { open: () => void } | null }} Self
  */
@@ -2650,23 +2731,6 @@ declare const power_profile: DefinedWidget<[], {
     } & Record<string, unknown>>;
 }, readonly ["label", "names", "source"]>;
 
-/**
- * @typedef {import('../svc.js').Services} Services
- * @typedef {import('../svc.js').NetworkService} NetworkService
- * @typedef {import('../svc.js').NetworkLink} NetworkLink
- * @typedef {import('../signal.js').Signal} Signal
- * @typedef {import('../signal.js').State<string | null>} Drawer the open drawer's name, or null
- *
- * @typedef {object} PanelOptions
- * @property {Partial<Services>} [source] services in place of `svc`'s, by name
- *
- * @typedef {object} TileOptions
- * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
- * @property {string} label also its tooltip's, which says its state
- * @property {Signal | (() => boolean)} [visible]
- * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
- *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
- */
 /** @param {unknown} v */
 declare const source_option: (v: unknown) => "an object of services" | null;
 /** `w.quick_settings({ source })`. */
@@ -2794,6 +2858,7 @@ declare const workspaces: DefinedWidget<[], {
 }, readonly ["output", "format", "apps", "scroll", "source"]>;
 
 declare const ___builtins_all_js_battery: typeof battery;
+declare const ___builtins_all_js_bluetooth: typeof bluetooth;
 declare const ___builtins_all_js_brightness: typeof brightness;
 declare const ___builtins_all_js_clock: typeof clock;
 declare const ___builtins_all_js_focused_window: typeof focused_window;
@@ -2815,6 +2880,7 @@ declare const ___builtins_all_js_workspaces: typeof workspaces;
 declare namespace ___builtins_all_js {
   export {
     ___builtins_all_js_battery as battery,
+    ___builtins_all_js_bluetooth as bluetooth,
     ___builtins_all_js_brightness as brightness,
     ___builtins_all_js_clock as clock,
     ___builtins_all_js_focused_window as focused_window,
@@ -2968,6 +3034,7 @@ declare const primitives: {
         status: Prop$1<Action | Source<any>, false>;
         columns: Prop$1<number, true>;
         gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
+        homogeneous: Prop$1<boolean, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -3735,6 +3802,7 @@ declare const primitives: {
     toggle: DefinedWidget<readonly [Check$4<unknown>], {
         icons: Check$3<unknown>;
         label: Check$4<string | number | null>;
+        note: Check$4<string | number | null>;
         on_toggle: Check$4<(...args: any[]) => unknown>;
     }, readonly ["icons", "label", "on_toggle"]>;
     cycle: DefinedWidget<readonly [Check$4<unknown>, Check$4<unknown>], {
@@ -3975,6 +4043,9 @@ declare function ws(url: string, opts?: {
 }): WebSocket;
 
 declare const dropdowns: Readonly<{
+    bluetooth: (options?: Record<string, unknown> | undefined) => Blueprint;
+    bluetooth_devices: (options?: Record<string, unknown> | undefined) => Blueprint;
+    bluetooth_nearby: (options?: Record<string, unknown> | undefined) => Blueprint;
     brightness: (options?: Record<string, unknown> | undefined) => Blueprint;
     calendar: (options?: Record<string, unknown> | undefined) => Blueprint;
     media: (options?: Record<string, unknown> | undefined) => Blueprint;

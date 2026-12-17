@@ -46,7 +46,7 @@ impl Objects {
             flags,
             &name,
             &path,
-            proxy_type,
+            crate::dbus::proxy_type,
         );
         let client =
             super::within(OPEN_TIMEOUT, making, || format!("no answer from {name}")).await?;
@@ -114,14 +114,6 @@ fn coalesced(
                 on_tree(tree(&client));
             }
         });
-    }
-}
-
-/// The types GLib uses when given no function: an object proxy, and a plain proxy per interface.
-fn proxy_type(_: &gio::DBusObjectManagerClient, _: &str, iface: Option<&str>) -> glib::Type {
-    match iface {
-        Some(_) => gio::DBusProxy::static_type(),
-        None => gio::DBusObjectProxy::static_type(),
     }
 }
 

@@ -1,9 +1,11 @@
 // `bar.dropdowns` (dropdowns.md, "Built-in dropdowns"): the built-in widgets' dropdown contents,
 // and their parts, for reuse in a quick-settings panel or a custom widget:
-// `dropdown: () => bar.dropdowns.mixer()`. Later built-ins add theirs (bluetooth, ...).
+// `dropdown: () => bar.dropdowns.mixer()`.
 // Each checks its options, as any public call does. Not a built-in itself, but the API's own
 // wrapping of them, so it sits beside index.js; it's imported last, with them.
 import { check_options } from './arguments.js';
+import { bluetooth_details } from './builtins/bluetooth_details.js';
+import { bluetooth_devices, bluetooth_nearby } from './builtins/bluetooth_devices.js';
 import { brightness_list } from './builtins/brightness.js';
 import { calendar, weekday_check } from './builtins/calendar.js';
 import { media_card } from './builtins/media.js';
@@ -42,6 +44,11 @@ function checked(name, make, checks) {
 }
 
 export const dropdowns = Object.freeze({
+    bluetooth: checked('bluetooth', bluetooth_details, {
+        manager: (v) => (v === null ? null : command(v)),
+    }),
+    bluetooth_devices: checked('bluetooth_devices', bluetooth_devices, {}),
+    bluetooth_nearby: checked('bluetooth_nearby', bluetooth_nearby, {}),
     brightness: checked('brightness', brightness_list, {}),
     calendar: checked('calendar', calendar, {
         week_numbers: boolean,

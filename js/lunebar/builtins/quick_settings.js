@@ -1,11 +1,13 @@
 // `w.quick_settings` (builtins.md): a gear whose dropdown (`bar.dropdowns.quick_settings`) holds
-// the everyday switches and sliders, built from the other built-ins' parts: tiles for Wi-Fi (its
-// chevron opening the networks in range in a drawer under the tiles), do not disturb and stay
-// awake, then the output's volume, the displays' brightness and the power profile in sections.
-// Each part is hidden while its service can't fill it. Bluetooth joins the tiles, with a drawer
-// of its own, with its service (#93); one drawer is open at a time.
+// the everyday switches and sliders, built from the other built-ins' parts: tiles for Wi-Fi and
+// Bluetooth (each chevron opening a drawer right under their line: the networks in range, or the devices
+// and the search for nearby ones; one drawer at a time), do not disturb and stay awake, then the
+// output's volume, the displays' brightness and the power profile in sections. Each part is hidden
+// while its service can't fill it.
 
-import { icon, state, w } from '../index.js';
+import { after, effect, icon, state, w } from '../index.js';
+import { connected } from './bluetooth.js';
+import { bluetooth_devices, bluetooth_nearby } from './bluetooth_devices.js';
 import { brightness_list } from './brightness.js';
 import { chevron, mixer } from './mixer.js';
 import { profile_choices } from './power_profile.js';
@@ -16,6 +18,7 @@ import { wifi_networks } from './wifi_networks.js';
  * @typedef {import('../svc.js').Services} Services
  * @typedef {import('../svc.js').NetworkService} NetworkService
  * @typedef {import('../svc.js').NetworkLink} NetworkLink
+ * @typedef {import('../svc.js').BluetoothService} BluetoothService
  * @typedef {import('../signal.js').Signal} Signal
  * @typedef {import('../signal.js').State<string | null>} Drawer the open drawer's name, or null
  *
@@ -25,10 +28,19 @@ import { wifi_networks } from './wifi_networks.js';
  * @typedef {object} TileOptions
  * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
  * @property {string} label also its tooltip's, which says its state
- * @property {Signal | (() => boolean)} [visible]
+ * @property {() => string} [note] its second line: what it's on for, else 'Off'
+ * @property {() => number} [span] its columns in the tiles' grid
  * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
  *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
+ *
+ * @typedef {object} TileEntry
+ * @property {Signal} active writable
+ * @property {() => boolean} shows
+ * @property {TileOptions} options
  */
+
+/** How long a drawer takes to slide open or shut, in seconds. */
+const SLIDE = 0.2;
 
 /** @param {unknown} v */
 const source_option = (v) => (typeof v === 'object' && v !== null ? null : 'an object of services');
@@ -56,7 +68,7 @@ export function quick_settings_panel({ source = {} } = {}) {
     const s = services(source);
     /** @type {Drawer} */
     const drawer = state(/** @type {string | null} */ (null));
-    const network = s.network;
+    const { network, bluetooth } = s;
     const sound = mixer({ source: s.audio, streams: false, inputs: false, flat: true });
     return w.panel({
         class: 'quick_settings',
@@ -64,12 +76,6 @@ export function quick_settings_panel({ source = {} } = {}) {
         icon: icon.settings,
         body: [
             tiles(s, drawer),
-            // Built only while open and the radio on, so the networks feed scans only then.
-            network &&
-                w.show(
-                    () => is_open(drawer, 'wifi', () => radio_on(network)),
-                    () => wifi_networks({ source: network }),
-                ),
             w.section('Sound', [sound]),
             w.section('Display', [brightness_list({ source: s.brightness })]),
             w.section('Power', [profile_choices({ source: s.power })]),
@@ -77,7 +83,7 @@ export function quick_settings_panel({ source = {} } = {}) {
         empty: {
             icon: icon.settings,
             title: 'Nothing to set',
-            note: 'No network, sound, display or power service is available',
+            note: 'No network, Bluetooth, sound, display or power service is available',
         },
     });
 }
@@ -91,6 +97,7 @@ export function quick_settings_panel({ source = {} } = {}) {
 function services(source) {
     return {
         network: service_of(source.network, 'network'),
+        bluetooth: service_of(source.bluetooth, 'bluetooth'),
         notifications: service_of(source.notifications, 'notifications'),
         audio: service_of(source.audio, 'audio') ?? undefined,
         brightness: service_of(source.brightness, 'brightness') ?? undefined,
@@ -121,46 +128,206 @@ function is_open(drawer, name, available) {
 }
 
 /**
- * The on-off tiles, two to a line and of one width, each hidden while its service can't switch
- * it; hidden as a whole while none shows.
+ * The on-off tiles, two to a line in equal columns, each built only while its service can switch
+ * it; hidden as a whole while none shows. The radios' line comes first, the open drawer across the
+ * grid right under it, then the other switches. In each group an odd last tile takes its whole
+ * line, so no cell stands empty beside it and the drawer always starts a line of its own.
  *
  * @param {ReturnType<typeof services>} s
  * @param {Drawer} drawer
  */
-function tiles({ network, notifications, stay_awake }, drawer) {
-    const any = () =>
-        stay_awake !== null ||
-        Boolean(network?.has_wifi.get()) ||
-        Boolean(notifications?.can.get().dnd);
-    return w.flow(
-        [
-            network &&
-                tile(network.wifi_enabled, {
-                    icons: [icon.wifi_off, () => wifi_icon(network)],
-                    label: 'Wi-Fi',
-                    visible: network.has_wifi,
-                    drawer: {
-                        name: 'wifi',
-                        what: 'networks',
-                        open: drawer,
-                        available: () => radio_on(network),
-                    },
-                }),
-            notifications &&
-                tile(notifications.dnd, {
-                    icons: [icon.bell, icon.bell_off],
-                    label: 'Do not disturb',
-                    visible: () => notifications.can.get().dnd,
-                }),
-            stay_awake &&
-                tile(stay_awake.stay_awake, {
-                    icons: [icon.stay_awake_off, icon.stay_awake_on],
-                    label: 'Stay awake',
-                }),
-        ].filter((t) => t !== null),
-        // A flow, not a grid: a hidden tile leaves no gap. Its spacing is the CSS's (--tile-gap).
-        { max_per_line: 2, homogeneous: true, class: 'tiles', visible: any },
+function tiles(s, drawer) {
+    const radios = radio_entries(s, drawer);
+    const switches = switch_entries(s);
+    const any = () => [...radios, ...switches].some((e) => e.shows());
+    // Its spacing is the CSS's (--tile-gap).
+    return w.grid([...tile_cells(radios), ...drawers(s, drawer), ...tile_cells(switches)], {
+        columns: 2,
+        homogeneous: true,
+        class: 'tiles',
+        visible: any,
+    });
+}
+
+/**
+ * A group's tiles, each built while it shows, an odd last one across both columns.
+ *
+ * @param {TileEntry[]} entries
+ */
+function tile_cells(entries) {
+    const span = (/** @type {TileEntry} */ entry) => () => {
+        const shown = entries.filter((e) => e.shows());
+        return shown.length % 2 === 1 && shown.at(-1) === entry ? 2 : 1;
+    };
+    return entries.map((e) =>
+        w.show(e.shows, () => tile(e.active, { ...e.options, span: span(e) })),
     );
+}
+
+/**
+ * The drawers, `.drawer`, each across the grid, built only while open and its radio on, so the
+ * networks feed and the devices search scan only then.
+ *
+ * @param {ReturnType<typeof services>} s
+ * @param {Drawer} drawer
+ */
+function drawers({ network, bluetooth }, drawer) {
+    return [
+        network &&
+            sliding(
+                () => is_open(drawer, 'wifi', () => radio_on(network)),
+                () => [wifi_networks({ source: network })],
+            ),
+        bluetooth &&
+            sliding(
+                () => is_open(drawer, 'bluetooth', () => bluetooth_on(bluetooth)),
+                () => [
+                    bluetooth_devices({ source: bluetooth }),
+                    bluetooth_nearby({ source: bluetooth }),
+                ],
+            ),
+    ].filter((d) => d !== null);
+}
+
+/**
+ * A drawer, `.drawer`, across the grid: it slides down as it opens and up as it closes. Its parts
+ * are built as it opens and freed once it has slid shut, so what they run (a scan) runs only
+ * then; while shut it's hidden, so the grid spaces no empty line for it.
+ *
+ * @param {() => boolean} open
+ * @param {() => import('../widgets/blueprint.js').Children} parts
+ */
+function sliding(open, parts) {
+    const built = state(false);
+    // Revealed a tick after it's built and shown: a revealer told to reveal before it's mapped
+    // snaps open instead of sliding.
+    const revealed = state(false);
+    // Set from timers, as an effect can't set a signal; each run's timers go with the next run,
+    // so reopening while it slides shut cancels the pending free.
+    effect(() => {
+        if (open()) {
+            after(0, () => {
+                built.set(true);
+                after(0, () => revealed.set(true));
+            });
+        } else if (built.peek()) {
+            after(SLIDE, () => {
+                revealed.set(false);
+                built.set(false);
+            });
+        }
+    });
+    return w.revealer(
+        () => revealed.get() && open(),
+        w.show(built, () => w.column(parts(), { gap: 'sm' })),
+        { transition: 'slide_down', duration: SLIDE, class: 'drawer', span: 2, visible: built },
+    );
+}
+
+/**
+ * The radios' tiles, each with a drawer.
+ *
+ * @param {ReturnType<typeof services>} s
+ * @param {Drawer} drawer
+ * @returns {TileEntry[]}
+ */
+function radio_entries({ network, bluetooth }, drawer) {
+    /** @type {(TileEntry | null)[]} */
+    const entries = [
+        network && {
+            active: network.wifi_enabled,
+            shows: () => network.has_wifi.get(),
+            options: {
+                icons: [icon.wifi_off, () => wifi_icon(network)],
+                label: 'Wi-Fi',
+                note: () => wifi_note(network),
+                drawer: {
+                    name: 'wifi',
+                    what: 'networks',
+                    open: drawer,
+                    available: () => radio_on(network),
+                },
+            },
+        },
+        bluetooth && {
+            active: bluetooth.powered,
+            shows: () => bluetooth.available.get(),
+            options: {
+                icons: [icon.bluetooth_off, () => bluetooth_icon(bluetooth)],
+                label: 'Bluetooth',
+                note: () => bluetooth_note(bluetooth),
+                drawer: {
+                    name: 'bluetooth',
+                    what: 'devices',
+                    open: drawer,
+                    available: () => bluetooth_on(bluetooth),
+                },
+            },
+        },
+    ];
+    return entries.filter((e) => e !== null);
+}
+
+/**
+ * The other switches' tiles.
+ *
+ * @param {ReturnType<typeof services>} s
+ * @returns {TileEntry[]}
+ */
+function switch_entries({ notifications, stay_awake }) {
+    /** @type {(TileEntry | null)[]} */
+    const entries = [
+        notifications && {
+            active: notifications.dnd,
+            shows: () => notifications.can.get().dnd,
+            options: {
+                icons: [icon.bell, icon.bell_off],
+                label: 'Do not disturb',
+                note: () => (notifications.dnd.get() ? 'Pop-ups silenced' : 'Off'),
+            },
+        },
+        stay_awake && {
+            active: stay_awake.stay_awake,
+            shows: () => true,
+            options: {
+                icons: [icon.stay_awake_off, icon.stay_awake_on],
+                label: 'Stay awake',
+                note: () => (stay_awake.stay_awake.get() ? 'No idle lock or blanking' : 'Off'),
+            },
+        },
+    ];
+    return entries.filter((e) => e !== null);
+}
+
+/**
+ * The Bluetooth tile's icon while on: connected or not.
+ *
+ * @param {BluetoothService} bluetooth
+ */
+function bluetooth_icon(bluetooth) {
+    return connected(bluetooth).length > 0 ? icon.bluetooth_connected : icon.bluetooth;
+}
+
+/**
+ * The Wi-Fi tile's second line: the network joined, else whether the radio is on.
+ *
+ * @param {NetworkService} network
+ */
+function wifi_note(network) {
+    if (!network.wifi_enabled.get()) return 'Off';
+    const links = /** @type {NetworkLink[]} */ (network.links.get());
+    return links.find((l) => l.kind.get() === 'wifi')?.name.get() ?? 'Not connected';
+}
+
+/**
+ * The Bluetooth tile's second line: the devices connected, else whether it's on.
+ *
+ * @param {BluetoothService} bluetooth
+ */
+function bluetooth_note(bluetooth) {
+    if (!bluetooth.powered.get()) return 'Off';
+    const names = connected(bluetooth).map((d) => d.name.get());
+    return names.length > 0 ? names.join(', ') : 'Nothing connected';
 }
 
 /**
@@ -183,7 +350,7 @@ function state_tooltip(label, active) {
  * @param {Signal} active writable
  * @param {TileOptions} options
  */
-function tile(active, { icons, label, visible, drawer }) {
+function tile(active, { icons, label, note, span, drawer }) {
     // Switching a drawer's tile off closes the drawer, so it doesn't open again when back on.
     const on_toggle = drawer
         ? (/** @type {boolean} */ next) => {
@@ -195,18 +362,22 @@ function tile(active, { icons, label, visible, drawer }) {
           }
         : undefined;
     const tooltip = state_tooltip(label, active);
-    const parts = [w.toggle(active, { icons, label, tooltip, hexpand: true, on_toggle })];
+    const parts = [w.toggle(active, { icons, label, note, tooltip, hexpand: true, on_toggle })];
     if (drawer) {
         const { name, what, open, available } = drawer;
         const shown = () => is_open(open, name, available);
         const flip = () => open.set(open.peek() === name ? null : name);
-        parts.push(chevron(shown, flip, available, what));
+        // A short rule sets the chevron apart from the switch, shown with it.
+        parts.push(
+            w.separator({ orientation: 'vertical', class: 'divider', visible: available }),
+            chevron(shown, flip, available, what),
+        );
     }
     return w.row(parts, {
         class: ['tile', { split: Boolean(drawer), on: active }],
         gap: 'sm',
         hexpand: true,
-        visible,
+        span,
     });
 }
 
@@ -217,6 +388,15 @@ function tile(active, { icons, label, visible, drawer }) {
  */
 function radio_on(network) {
     return network.has_wifi.get() && network.wifi_enabled.get();
+}
+
+/**
+ * Whether there's an adapter, and it's on.
+ *
+ * @param {BluetoothService} bluetooth
+ */
+function bluetooth_on(bluetooth) {
+    return bluetooth.available.get() && bluetooth.powered.get();
 }
 
 /**
