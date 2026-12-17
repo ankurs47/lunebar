@@ -47,9 +47,14 @@ function fake_adapter(can = SWAYNC) {
     };
 }
 
+let made = 0;
+/** A service name each test can have, as a runtime has one `notifications`. */
+const unique = () => `notifications_${++made}`;
+
 /** @param {Record<string, ReturnType<typeof fake_adapter>>} adapters */
 const on_fake_bus = (adapters) =>
     notifications({
+        service: unique(),
         bus: dbus.session,
         name: service.name,
         path: service.path,
@@ -169,6 +174,7 @@ test('a daemon without a panel opens the centre; history, dismiss, clear and inv
     const adapter = fake_adapter(MAKO);
     const centre = /** @type {string[]} */ ([]);
     const n = notifications({
+        service: unique(),
         bus: dbus.session,
         name: service.name,
         path: service.path,
