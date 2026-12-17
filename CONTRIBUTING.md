@@ -24,6 +24,14 @@ when the work is specific to one compositor:
 
 Run `gh label list` for descriptions.
 
+## Releases
+
+A merged version bump is a release: the PR raises `version` in `Cargo.toml`, `Cargo.lock` and
+`packaging/lunebar.spec`, and the [release workflow](.github/workflows/release.yml) then tags it,
+publishes the notes and starts the Copr build. Release notes are generated from PR titles, grouped
+by label; add `no-notes` to a PR that users need not read about. Details in
+[docs/design/releasing.md](docs/design/releasing.md).
+
 ## License
 
 Contributions are MIT-licensed, like the rest of the project. MIT code may be reused with

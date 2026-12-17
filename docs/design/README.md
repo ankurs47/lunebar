@@ -16,6 +16,7 @@ The source of truth for decisions; follow-ups live in GitHub issues. Each file o
 | [icons.md](icons.md) | The embedded icon set, `bar.icon`, Nerd Font glyphs, app icons |
 | [ipc.md](ipc.md) | The CLI, the socket protocol, `bar.ipc.on`, single instance, signals |
 | [diagnostics.md](diagnostics.md) | The log, `console`, the error widget, the watchdog, inspection commands |
+| [releasing.md](releasing.md) | Tagging on a version bump, release notes, Copr, the release workflow |
 | [theming.md](theming.md) | GTK CSS layers, themes, palette tokens, light and dark, classes |
 
 ## Goals
