@@ -261,10 +261,17 @@ export function service(name, setup) {
 function gated(name, fields, available) {
     const entries = Object.entries(fields).map(([key, value]) => {
         if (typeof value !== 'function' || families.has(value)) return [key, value];
+        // An `async` method rejects, as a built-in's does; any other throws, since a function
+        // that returns a Promise can't be told apart before it is called.
+        const rejects = value.constructor.name === 'AsyncFunction';
         return [
             key,
             (/** @type {unknown[]} */ ...args) => {
-                if (!available.peek()) throw new Error(`${name}: unavailable`);
+                if (!available.peek()) {
+                    const error = new Error(`${name}: unavailable`);
+                    if (rejects) return Promise.reject(error);
+                    throw error;
+                }
                 return value(...args);
             },
         ];

@@ -425,7 +425,10 @@ designed but not implemented yet.</div>
 <ul>
   <li><code>setup</code> runs once, at the call, under an owner that lives for the process. It
   only declares; work starts when read. <code>name</code> is unique <code>snake_case</code>.</li>
-  <li><code>available</code> is a writable signal, <code>true</code> by default.</li>
+  <li><code>available</code> is a writable signal, <code>true</code> by default. While it is
+  <code>false</code>, the methods <code>setup</code> returns throw <code>&lt;name&gt;: unavailable</code>
+  (an <code>async</code> method rejects instead); signals and <code>family</code> functions still
+  work.</li>
   <li><code>options</code> is a signal of the config's <code>services.&lt;name&gt;</code> object,
   <code>{}</code> until the config has loaded. Read it in a feed's <code>start</code>, which runs
   after.</li>
