@@ -1,6 +1,7 @@
 // svc.notifications (services.md): the daemon named by GetServerInformation on a fake
 // `org.freedesktop.Notifications` owner (host::fake_bus, on a private bus), and the swaync adapter
 // over a fake swaync-client (fixtures/swaync-client) emitting waybar JSON.
+import { describe_services } from 'lunebar:/lunebar/custom_service.js';
 import { host, request } from 'lunebar:/lunebar/host.js';
 import { notifications } from 'lunebar:/lunebar/notifications.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
@@ -47,9 +48,14 @@ function fake_adapter(can = SWAYNC) {
     };
 }
 
+let made = 0;
+/** A service name each test can have, as a runtime has one `notifications`. */
+const unique = () => `notifications_${++made}`;
+
 /** @param {Record<string, ReturnType<typeof fake_adapter>>} adapters */
 const on_fake_bus = (adapters) =>
     notifications({
+        service: unique(),
         bus: dbus.session,
         name: service.name,
         path: service.path,
@@ -138,7 +144,11 @@ test('dnd and toggle_panel go to the adapter, by what it can do', async () => {
     const n = on_fake_bus({ swaync: full });
     const owner = reading([n.available, n.dnd, n.can]);
     await wait(50);
-    assert_eq(thrown(() => n.toggle_panel()).message, 'notifications: unavailable');
+    assert_eq(
+        thrown(() => n.toggle_panel()).message.endsWith(': unavailable'),
+        true,
+        'the service gates its methods',
+    );
     host.dbus_own(true);
     await until(() => n.available.peek() === true);
     n.dnd.set(true);
@@ -169,6 +179,7 @@ test('a daemon without a panel opens the centre; history, dismiss, clear and inv
     const adapter = fake_adapter(MAKO);
     const centre = /** @type {string[]} */ ([]);
     const n = notifications({
+        service: unique(),
         bus: dbus.session,
         name: service.name,
         path: service.path,
@@ -189,6 +200,44 @@ test('a daemon without a panel opens the centre; history, dismiss, clear and inv
     owner.dispose();
     host.dbus_own(false);
     host.dbus_server('SwayNotificationCenter');
+});
+
+test('two feeds are listed; a restarted history follows the daemon found this run', async () => {
+    const n = notifications({
+        service: 'notifications_feeds',
+        bus: dbus.session,
+        name: service.name,
+        path: service.path,
+        iface: service.name,
+        adapters: { swaync: fake_adapter(SWAYNC), mako: fake_adapter(MAKO) },
+    });
+    const feeds = () =>
+        Object.fromEntries(
+            describe_services()
+                .find((s) => s.name === 'notifications_feeds')
+                ?.feeds.map((f) => [f.name, f.state]) ?? [],
+        );
+    assert_eq(feeds(), { daemon: 'stopped', history: 'stopped' });
+    host.dbus_server('SwayNotificationCenter');
+    host.dbus_own(true);
+    const count = reading([n.count]);
+    await until(() => n.daemon.peek() === 'swaync');
+    assert_eq(feeds(), { daemon: 'running', history: 'stopped' }, 'history only while read');
+    count.dispose();
+    await until(() => feeds().daemon === 'stopped');
+    assert_eq(n.available.peek(), false, 'unavailable while stopped');
+
+    host.dbus_own(false);
+    host.dbus_server('mako');
+    host.dbus_own(true);
+    const history = reading([n.history]);
+    await until(() => n.daemon.peek() === 'mako');
+    await until(() => JSON.stringify(n.history.peek()) === '[{"id":1}]');
+    assert_eq(feeds(), { daemon: 'running', history: 'running' });
+    history.dispose();
+    host.dbus_own(false);
+    host.dbus_server('SwayNotificationCenter');
+    await settle();
 });
 
 await run();

@@ -1,16 +1,19 @@
 // `svc.notifications` (services.md): the notification daemon's count, do-not-disturb and history.
 // The freedesktop spec covers sending only, so the daemon owning `org.freedesktop.Notifications`
 // is named by `GetServerInformation()` and picks an adapter (swaync.js, mako.js, dunst.js); one
-// without an adapter leaves the service unavailable. Written in JS; like every service it runs
-// only while read, and the history only while the centre (or anything else) reads it.
+// without an adapter leaves the service unavailable. A `bar.service` (custom_service.js): its
+// `daemon` feed runs only while the count, DND or abilities are read, its `history` feed only
+// while the centre (or anything else) reads the history.
 import { AsyncDerive } from './async_derive.js';
+import { service } from './custom_service.js';
 import { dbus } from './dbus.js';
 import { dropdown } from './dropdowns.js';
 import { dunst } from './dunst.js';
+import { effect } from './effect.js';
 import { host } from './host.js';
 import { mako } from './mako.js';
-import { root } from './owner.js';
-import { Derive } from './signal.js';
+import { on_cleanup } from './owner.js';
+import { Derive, PENDING, State } from './signal.js';
 import { source } from './source.js';
 import { swaync } from './swaync.js';
 
@@ -88,6 +91,7 @@ class Dnd extends Derive {
 
 /**
  * @typedef {object} Where where the daemon is; tests point it at a fake
+ * @property {string} [service] the service's name, `notifications`; one per runtime
  * @property {Bus} [bus]
  * @property {string} [name]
  * @property {string} [path]
@@ -97,45 +101,203 @@ class Dnd extends Derive {
  */
 
 /**
- * The service, made under the root owner: it lives for the runtime.
+ * @typedef {object} Context what both feeds need
+ * @property {Bus} bus
+ * @property {string} name
+ * @property {{ path: string, iface: string }} at
+ * @property {Record<string, Adapter>} known the adapters, made once: they are lazy, and mako's
+ *   remembers what it has seen across restarts
+ *
+ * @typedef {object} Fields the feeds' signals
+ * @property {State<string | null>} daemon
+ * @property {State<number>} count
+ * @property {State<boolean>} dnd
+ * @property {State<Readonly<Can>>} can
+ * @property {State<Entry[]>} history
+ */
+
+/** No linger, as before the port: a stopped bell lets go of the bus and the daemon at once. */
+const NO_LINGER = { linger: 0 };
+
+/** The daemon's adapter while the `daemon` feed runs, and `available` with it. */
+class Live {
+    /** @type {Adapter | null} */
+    adapter = null;
+    /** Whether `fields.daemon` is this run's, not a stopped run's. */
+    fresh = new State(false);
+
+    /** @param {State<boolean>} available */
+    constructor(available) {
+        this.available = available;
+    }
+
+    /** @param {Adapter | null} adapter */
+    set(adapter) {
+        this.adapter = adapter;
+        this.available.set(adapter !== null);
+        this.fresh.set(true);
+    }
+
+    clear() {
+        this.adapter = null;
+        this.available.set(false);
+        this.fresh.set(false);
+    }
+}
+
+/**
+ * `bar.service('notifications')`: a `daemon` feed finds the daemon and mirrors its adapter's count,
+ * DND and abilities; a `history` feed follows its history, so that runs only while read.
  *
  * @param {Where} [where]
  */
 export function notifications(where = {}) {
-    return root.run(() => make(where));
+    return service(where.service ?? 'notifications', (tools) => declare(tools, where));
 }
 
-/** @param {Where} where */
-function make({ bus = dbus.session, name = BUS_NAME, path, iface, adapters, open_centre }) {
-    const known = adapters ?? {
+/**
+ * @param {{ available: State<boolean>, feed: Parameters<Parameters<typeof service>[1]>[0]['feed'] }} tools
+ * @param {Where} where
+ */
+function declare({ available, feed }, where) {
+    const bus = where.bus ?? dbus.session;
+    const name = where.name ?? BUS_NAME;
+    const at = {
+        path: where.path ?? '/org/freedesktop/Notifications',
+        iface: where.iface ?? BUS_NAME,
+    };
+    const known = where.adapters ?? {
         swaync: swaync(),
         mako: mako({ bus, name }),
         dunst: dunst({ bus, name }),
     };
-    const at = { path: path ?? '/org/freedesktop/Notifications', iface: iface ?? BUS_NAME };
-    const daemon = detect(bus, name, at, known);
-    const adapter = new Derive(() => {
-        const d = daemon.get();
-        return typeof d === 'string' ? (known[d] ?? null) : null;
-    });
-    const now = () => adapter.peek() ?? null;
-    const centre = open_centre ?? (() => dropdown.toggle('notifications'));
+    const centre = where.open_centre ?? (() => dropdown.toggle('notifications'));
+    const context = { bus, name, at, known };
+    const live = new Live(available);
+    const daemon = feed(
+        'daemon',
+        ({ ready }) => follow_daemon(context, fields, live, ready),
+        NO_LINGER,
+    );
+    const past = feed(
+        'history',
+        ({ ready }) => follow_history(context, fields, live, ready),
+        NO_LINGER,
+    );
+    const fields = {
+        daemon: daemon.state(/** @type {string | null} */ (null)),
+        count: daemon.state(0),
+        dnd: daemon.state(false),
+        can: daemon.state(/** @type {Readonly<Can>} */ (NONE)),
+        history: past.state(/** @type {Entry[]} */ ([])),
+    };
+    available.set(false);
+    return methods(fields, live, centre);
+}
+
+/**
+ * @param {Fields} fields
+ * @param {Live} live
+ * @param {() => void} centre
+ */
+function methods(fields, live, centre) {
+    const now = () => live.adapter;
     return {
-        available: new Derive(() => adapter.get() !== null),
-        daemon,
-        count: new Derive(() => adapter.get()?.count.get() ?? 0),
+        ...fields,
         dnd: new Dnd(
-            () => adapter.get()?.dnd.get() ?? false,
+            () => fields.dnd.get(),
             (on) => usable(now(), 'dnd').set_dnd(on),
         ),
-        can: new Derive(() => adapter.get()?.can ?? NONE),
-        history: new Derive(() => adapter.get()?.history?.get() ?? []),
         toggle_panel: () => (usable(now(), 'panel').toggle_panel ?? centre)(),
         dismiss: (/** @type {number} */ id) => usable(now(), 'dismiss').dismiss?.(id),
         clear: () => usable(now(), 'dismiss').clear?.(),
         invoke: (/** @type {number} */ id, /** @type {string} */ key) =>
             usable(now(), 'actions').invoke?.(id, key),
     };
+}
+
+/**
+ * @param {unknown} daemon `detect`'s value
+ * @param {Record<string, Adapter>} known
+ * @returns {Adapter | null}
+ */
+function adapter_of(daemon, known) {
+    return typeof daemon === 'string' ? (known[daemon] ?? null) : null;
+}
+
+/**
+ * The history, from the daemon the `daemon` feed found this run (reading it keeps that feed
+ * running).
+ *
+ * @param {Context} context
+ * @param {Fields} fields
+ * @param {Live} live
+ * @param {() => void} ready
+ */
+function follow_history({ known }, fields, live, ready) {
+    follow_field(
+        fields.history,
+        () => {
+            const daemon = fields.daemon.get();
+            if (!live.fresh.get()) throw PENDING;
+            return adapter_of(daemon, known)?.history?.get() ?? [];
+        },
+        ready,
+    );
+}
+
+/**
+ * Copies the daemon and its adapter's count, DND and abilities into the feed's, until the feed
+ * stops; they stay pending until the daemon is known and has given each. Each effect reads, then
+ * yields, since a signal can't be set while the effect is tracked.
+ *
+ * @param {Context} context
+ * @param {Fields} fields
+ * @param {Live} live
+ * @param {() => void} ready
+ */
+function follow_daemon({ bus, name, at, known }, fields, live, ready) {
+    const detected = detect(bus, name, at, known);
+    on_cleanup(() => live.clear());
+    const adapter = () => {
+        const d = detected.get();
+        if (d === undefined) throw PENDING;
+        return adapter_of(d, known);
+    };
+    effect(function* () {
+        const d = detected.get();
+        if (d === undefined) return;
+        const a = adapter_of(d, known);
+        yield;
+        fields.daemon.set(d);
+        live.set(a);
+    });
+    follow_field(fields.count, () => adapter()?.count.get() ?? 0);
+    follow_field(fields.dnd, () => adapter()?.dnd.get() ?? false);
+    follow_field(fields.can, () => adapter()?.can ?? NONE);
+    // Ready once the count and DND have a value, so neither settles to its init on the way.
+    const stop = effect(function* () {
+        adapter()?.count.get();
+        adapter()?.dnd.get();
+        yield;
+        ready();
+        stop();
+    });
+}
+
+/**
+ * @template T
+ * @param {State<T>} field
+ * @param {() => T} read throws PENDING until there is a value
+ * @param {() => void} [ready] called after the first
+ */
+function follow_field(field, read, ready) {
+    effect(function* () {
+        const value = read();
+        yield;
+        field.set(value);
+        ready?.();
+    });
 }
 
 /**
