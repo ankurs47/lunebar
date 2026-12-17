@@ -1,5 +1,5 @@
 Name:           lunebar
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        A Wayland status bar with embedded JavaScript widgets
 License:        MIT
@@ -42,5 +42,8 @@ install -Dpm0644 data/geoclue/90-lunebar.conf %{buildroot}%{_sysconfdir}/geoclue
 %config(noreplace) %{_sysconfdir}/geoclue/conf.d/90-lunebar.conf
 
 %changelog
+* Thu Dec 17 2026 Ankur Srivastava <ankurs47@gmail.com> - 0.2.0-1
+- First release; notes at https://github.com/ankurs47/lunebar/releases
+
 * Thu Dec 17 2026 Ankur Srivastava <ankurs47@gmail.com> - 0.1.0-1
 - Initial package
