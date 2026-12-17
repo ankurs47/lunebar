@@ -3,6 +3,7 @@
 // loads it.
 import { bar_specs } from './bars.js';
 import { ConfigError, is_plain_object, notify_errors, style_options, validate } from './config.js';
+import { configure_custom_service } from './custom_service.js';
 import { host } from './host.js';
 import { configure_icons } from './icons/settings.js';
 import { display_name, info } from './paths.js';
@@ -63,7 +64,7 @@ function configure_services(services = {}) {
     if (!is_plain_object(services)) throw new ConfigError('services: an object of services');
     for (const [name, options] of Object.entries(services)) {
         try {
-            host.service_configure(name, options);
+            if (!configure_custom_service(name, options)) host.service_configure(name, options);
         } catch (e) {
             throw new ConfigError(message_of(e));
         }

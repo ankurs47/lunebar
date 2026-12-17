@@ -6,6 +6,7 @@ pub mod fake_bus;
 pub mod fake_object;
 pub mod fake_server;
 pub mod files;
+pub mod frame_id;
 pub mod http;
 pub mod keyring;
 pub mod lines;

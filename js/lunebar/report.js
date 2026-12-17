@@ -3,6 +3,7 @@
 import { AbortError, host } from './host.js';
 import { log_source } from './owner.js';
 import { display_name } from './paths.js';
+import { record_service_error } from './service_errors.js';
 
 /**
  * @typedef {object} Site
@@ -121,5 +122,9 @@ export function report(e, what) {
  * @param {string} message
  */
 export function log_config(level, file, line, message) {
-    host.log(level, log_source(), null, file ? display_name(file) : null, line, message);
+    const source = log_source();
+    const shown = file ? display_name(file) : null;
+    if (level === 'error' && source !== 'config')
+        record_service_error(source, shown, line, message);
+    host.log(level, source, null, shown, line, message);
 }

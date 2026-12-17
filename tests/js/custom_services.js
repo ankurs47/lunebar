@@ -1,10 +1,11 @@
 // bar.service (services.md, "Custom services"): feeds that run only while read, pending until
 // `ready()`, `use()` for methods, and the log source.
 
-import { describe_services } from 'lunebar:/lunebar/custom_service.js';
+import { configure_custom_service, describe_services } from 'lunebar:/lunebar/custom_service.js';
+import { host } from 'lunebar:/lunebar/host.js';
 import { log_source } from 'lunebar:/lunebar/owner.js';
-import { derive, effect, on_cleanup, service } from 'lunebar';
-import { assert_eq, run, settle, test, thrown, wait } from './harness.js';
+import { derive, effect, on_cleanup, service, ws } from 'lunebar';
+import { assert_eq, run, settle, test, thrown, until, wait } from './harness.js';
 
 /** @param {() => unknown} fn */
 const msg = (fn) => thrown(fn).message;
@@ -173,13 +174,13 @@ test('available can be set, and family works in setup', () => {
 test('a failed setup frees its name, and a bad feed is refused', () => {
     assert_eq(
         msg(() =>
-            service('failing_service', () => {
+            service('erroring_service', () => {
                 throw new Error('boom');
             }),
         ),
         'boom',
     );
-    service('failing_service', () => ({}));
+    service('erroring_service', () => ({}));
     assert_eq(
         msg(() => service('arrays_service', () => /** @type {any} */ ([]))).includes('an object'),
         true,
@@ -235,6 +236,70 @@ test('a feed updating its own signal does not keep itself running', async () => 
         await wait(20);
     }
     assert_eq(stops, 1, 'stopped after its linger despite the updates');
+});
+
+test("a service reads the config's options for it, {} until given", () => {
+    /** @type {any} */
+    let seen = null;
+    service('with_options', ({ options }) => {
+        seen = options;
+        return {};
+    });
+    assert_eq(seen.peek(), {});
+    assert_eq(configure_custom_service('with_options', { url: 'ws://x' }), true);
+    assert_eq(seen.peek(), { url: 'ws://x' });
+    assert_eq(msg(() => configure_custom_service('with_options', 3)).includes('an object'), true);
+    assert_eq(configure_custom_service('not_custom', {}), false);
+});
+
+test('the last error a service logged is listed with it, first line only', async () => {
+    const made = service('last_error_service', ({ feed }) => {
+        const f = feed('socket', () => {
+            throw new Error('the socket broke\nsecond line');
+        });
+        return { value: f.state(1) };
+    });
+    const listed = () => describe_services().find((s) => s.name === 'last_error_service');
+    assert_eq(listed()?.last_error, null, 'none before anything failed');
+    effect(() => made.value.get());
+    await settle();
+    const error = listed()?.last_error;
+    assert_eq(error?.text.includes('Error: the socket broke'), true, `${error?.text}`);
+    assert_eq(error?.text.includes('second line'), false);
+    assert_eq(typeof error?.at, 'number');
+    assert_eq(describe_services().find((s) => s.name === 'first_service')?.last_error, null);
+});
+
+test("a service's WebSocket closing abnormally is its last error, and so are async failures", async () => {
+    /** @type {import('lunebar').WebSocket | null} */
+    let socket = null;
+    const made = service('socket_error_service', ({ feed }) => {
+        const f = feed(
+            'socket',
+            ({ ready }) => {
+                socket = ws(`${host.http_server().replace('http', 'ws')}/ws`, {
+                    on_open: () => ready(),
+                    // Rejects after the callback returned, outside any step of it.
+                    on_message: function* () {
+                        yield Promise.resolve();
+                        throw new Error('late failure');
+                    },
+                });
+            },
+            { linger: 0 },
+        );
+        return { value: f.state(1) };
+    });
+    const listed = () => describe_services().find((s) => s.name === 'socket_error_service');
+    effect(() => made.value.get());
+    await until(() => socket?.connected.peek() === true);
+    host.ws_close(4000);
+    const mentions = (/** @type {string} */ text) =>
+        Boolean(listed()?.last_error?.text.includes(text));
+    await until(() => mentions('closed with 4000'));
+    await until(() => socket?.connected.peek() === true, 5000);
+    host.ws_push('x');
+    await until(() => mentions('late failure'));
 });
 
 await run();

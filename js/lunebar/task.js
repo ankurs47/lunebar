@@ -18,15 +18,19 @@ import { is_thenable, PENDING } from './signal.js';
  * @param {...any} args
  */
 export function call(owner, what, fn, ...args) {
+    // Reported under `owner`, so a custom service's errors are filed under its name.
+    const failed = (/** @type {unknown} */ e) => {
+        if (e !== PENDING) owner.run(() => report(e, what));
+    };
     let result;
     try {
         result = owner.run(() => fn(...args));
         if (is_generator(result)) result = run_task(result, owner);
     } catch (e) {
-        if (e !== PENDING) report(e, what);
+        failed(e);
         return undefined;
     }
-    if (is_thenable(result)) result.then(undefined, (e) => e !== PENDING && report(e, what));
+    if (is_thenable(result)) result.then(undefined, failed);
     return result;
 }
 
@@ -132,7 +136,7 @@ class Task {
         try {
             this.generator.return(undefined);
         } catch (e) {
-            report(e, "a cancelled task's finally block");
+            this.owner.run(() => report(e, "a cancelled task's finally block"));
         }
     }
 }

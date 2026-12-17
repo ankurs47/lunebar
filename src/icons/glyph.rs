@@ -119,7 +119,8 @@ mod imp {
     }
 
     impl SymbolicPaintableImpl for Glyph {
-        // The character as tall as the box, its ink centred, in the foreground colour.
+        // The character with its ink as large as a symbolic icon's, centred, in the foreground
+        // colour.
         fn snapshot_symbolic(
             &self,
             snapshot: &gdk::Snapshot,
@@ -132,12 +133,13 @@ mod imp {
             else {
                 return;
             };
+            let side = width.min(height);
             let layout = pango::Layout::new(&context);
-            let mut description = pango::FontDescription::new();
-            description.set_family(&self.family.borrow());
-            description.set_absolute_size(width.min(height) * f64::from(pango::SCALE));
-            layout.set_font_description(Some(&description));
             layout.set_text(&self.text.borrow());
+            self.set_size(&layout, side);
+            let (ink, _) = layout.extents();
+            let ink_side = f64::from(ink.width().max(ink.height())) / f64::from(pango::SCALE);
+            self.set_size(&layout, fitted_size(side, ink_side));
             let (ink, _) = layout.pixel_extents();
             let x = (width - f64::from(ink.width())) / 2.0 - f64::from(ink.x());
             let y = (height - f64::from(ink.height())) / 2.0 - f64::from(ink.y());
@@ -147,6 +149,31 @@ mod imp {
             snapshot.restore();
         }
     }
+
+    impl Glyph {
+        // `layout`'s font: the glyph's family, `size` pixels high.
+        fn set_size(&self, layout: &pango::Layout, size: f64) {
+            let mut description = pango::FontDescription::new();
+            description.set_family(&self.family.borrow());
+            description.set_absolute_size(size * f64::from(pango::SCALE));
+            layout.set_font_description(Some(&description));
+        }
+    }
+}
+
+/// How much of a symbolic icon's box its ink fills; the glyph's ink is scaled to the same.
+const INK_FILL: f64 = 0.85;
+
+/// How far the font may be scaled from the box's size, so a small mark (a dot, a dash) stays small.
+const SCALE_RANGE: (f64, f64) = (0.5, 1.5);
+
+/// The font size, in pixels, that makes a glyph whose ink is `ink_side` at `side` pixels fill
+/// `INK_FILL` of a `side` box, within `SCALE_RANGE`.
+fn fitted_size(side: f64, ink_side: f64) -> f64 {
+    if side <= 0.0 || ink_side <= 0.0 {
+        return side;
+    }
+    side * (side * INK_FILL / ink_side).clamp(SCALE_RANGE.0, SCALE_RANGE.1)
 }
 
 #[cfg(test)]
@@ -155,6 +182,20 @@ mod tests {
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|n| (*n).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_glyph_is_scaled_so_its_ink_fills_a_symbolic_icons_share() {
+        // Ink 70% of the box at the box's size: grown to the 85% of the box.
+        let size = fitted_size(16.0, 11.2);
+        assert!((size - 16.0 * 0.85 / 0.7).abs() < 1e-9, "{size}");
+        // Ink larger than the box shrinks the font; none at all leaves the size.
+        assert!(fitted_size(16.0, 20.0) < 16.0);
+        assert_eq!(fitted_size(16.0, 0.0), 16.0);
+        // A 2px dot isn't blown up past the range.
+        assert_eq!(fitted_size(16.0, 2.0), 24.0);
+        assert_eq!(fitted_size(16.0, 100.0), 8.0);
+        assert_eq!(fitted_size(0.0, 5.0), 0.0);
     }
 
     #[test]

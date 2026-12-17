@@ -6,7 +6,8 @@ import { argument, argument_error, check_options } from './arguments.js';
 import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
 import { current_owner, Owner, root } from './owner.js';
-import { PENDING, State } from './signal.js';
+import { last_service_error } from './service_errors.js';
+import { Derive, PENDING, State } from './signal.js';
 import { family, Source } from './source.js';
 
 /** How long a feed runs after its last reader goes, as a built-in's does (services.md). */
@@ -21,6 +22,29 @@ const RESERVED = new Set(['core', 'config']);
  * @type {Map<string, Feed[]>}
  */
 const made = new Map();
+
+/**
+ * The `options` signal of each custom service, which `services.<name>` of the config sets.
+ *
+ * @type {Map<string, State<Record<string, unknown>>>}
+ */
+const options_of = new Map();
+
+/**
+ * Hands the custom service `name`, if there is one, its `services.<name>` from the config.
+ *
+ * @param {string} name
+ * @param {unknown} options
+ * @returns {boolean} whether `name` is a custom service
+ */
+export function configure_custom_service(name, options) {
+    const signal = options_of.get(name);
+    if (!signal) return false;
+    if (!is_plain_object(options))
+        throw new Error(`services.${name}: expected an object of options`);
+    signal.set(options);
+    return true;
+}
 
 /**
  * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
@@ -186,18 +210,22 @@ function feed(feeds, name, start, opts = {}) {
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
- * @param {(tools: { available: State<boolean>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * `options` holds the config's `services.<name>`, `{}` until it's loaded
  * @returns {Readonly<T & { available: State<boolean> }>}
  */
 export function service(name, setup) {
     check_name(name);
     argument('bar.service', callback, setup, 'setup');
     const available = new State(true);
+    /** @type {State<Record<string, unknown>>} */
+    const options = new State({});
     const owner = new Owner(root, name);
     /** @type {Feed[]} */
     const feeds = [];
     const tools = {
         available,
+        options: new Derive(() => options.get()),
         feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
             feed(feeds, n, start, opts),
         family,
@@ -212,6 +240,7 @@ export function service(name, setup) {
         }
         // Named only now: a setup that failed leaves the name free for the fix on reload.
         made.set(name, feeds);
+        options_of.set(name, options);
         return Object.freeze({ ...declared, available });
     } catch (e) {
         owner.dispose();
@@ -234,12 +263,14 @@ function check_name(name) {
  * Each custom service with its feeds' states, as the host's `services` command lists the
  * built-ins'.
  *
- * @returns {{ name: string, subscribers: null, feeds: { name: string, state: string, readers: number }[] }[]}
+ * @returns {{ name: string, subscribers: null, last_error: import('./service_errors.js').ServiceError | null,
+ *   feeds: { name: string, state: string, readers: number }[] }[]}
  */
 export function describe_services() {
     return [...made].map(([name, feeds]) => ({
         name,
         subscribers: null,
+        last_error: last_service_error(name),
         feeds: feeds.map((f) => ({
             name: f.name,
             state: f.status,

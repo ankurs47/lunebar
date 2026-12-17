@@ -5,18 +5,31 @@
 import { abortable } from './abortable.js';
 import { argument, check_options } from './arguments.js';
 import { callback, duration, string, string_record, strings } from './checks.js';
+import { is_plain_object } from './config.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
-import { report } from './report.js';
+import { is_empty_pick, reduce } from './pick.js';
+import { log_config, report } from './report.js';
 import { HostStream, Session } from './streams.js';
 import { call } from './task.js';
 import { seconds, within } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
+/** The largest message taken by default; libsoup's own 128 KiB is too small for a state dump. */
+const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+
+/** @type {import('./checks.js').Check<number>} */
+const positive_integer = (v) =>
+    typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 0xffffffff
+        ? null
+        : 'a whole number of bytes';
+
+const REQUEST_OPTIONS = { timeout: duration, pick: string };
 const OPTIONS = {
     headers: string_record,
     protocols: strings,
     request_id: string,
+    max_message_size: positive_integer,
     unsubscribe: callback,
     on_open: callback,
     on_message: callback,
@@ -38,9 +51,11 @@ const ws_url = (v) =>
  * @typedef {object} WebSocket
  * @property {State} connected
  * @property {(msg: unknown) => void} send an object is sent as JSON
- * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
- *   Promise<any>} request the first reply with its id
- * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string, pick?: string }) =>
+ *   Promise<any>} request the first reply with its id, reduced by `pick` (a jq program) if given
+ * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown,
+ *   opts?: { pick?: string }) => Subscription} subscribe with `pick`, `fn` gets what the
+ *   program makes of each message, and none that make nothing; `ready` is the first reply as sent
  * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
  *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
  * @property {() => void} close
@@ -61,7 +76,7 @@ const ws_url = (v) =>
 
 /**
  * @typedef {object} Pending a request waiting for its reply
- * @property {(reply: any) => void} resolve
+ * @property {(text: string, parsed: Parsed) => void} resolve the reply's text, and it parsed
  * @property {(e: Error) => void} reject
  */
 
@@ -70,18 +85,24 @@ const ws_url = (v) =>
  * @property {Record<string, unknown>} msg as given, without an id
  * @property {(reply: any) => unknown} fn
  * @property {Owner} owner the caller's, which it ends with
- * @property {(reply: any) => void} first resolves `ready`
+ * @property {(parsed: Parsed) => void} first resolves `ready` with the message parsed
+ * @property {string | undefined} pick a jq program run on each message before `fn` gets it
+ * @property {Error} site where it was subscribed, for a failing `pick`
+ * @property {Promise<unknown>} chain the picks so far: they finish in the order they began
+ * @property {boolean} closed set by `close`; nothing more goes to `fn`
  */
 
 /**
- * `bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })`.
+ * `bar.ws(url, { headers, protocols, request_id, max_message_size, unsubscribe, on_open,
+ * on_message, on_close })`.
  *
  * @param {string} url `ws://` or `wss://`
  * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
- *   unsubscribe?: (id: number) => unknown,
+ *   max_message_size?: number, unsubscribe?: (id: number) => unknown,
  *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
  *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators;
- *   `unsubscribe` gives the message to send when a subscription with that id closes
+ *   `max_message_size` is the largest message in bytes (16 MiB); `unsubscribe` gives the message
+ *   to send when a subscription with that id closes, which gets a fresh `request_id` of its own
  * @returns {WebSocket}
  */
 export function ws(url, opts = {}) {
@@ -91,6 +112,7 @@ export function ws(url, opts = {}) {
         headers = {},
         protocols = [],
         request_id = 'id',
+        max_message_size = MAX_MESSAGE_BYTES,
         unsubscribe,
         on_open,
         on_message,
@@ -99,6 +121,7 @@ export function ws(url, opts = {}) {
     return new Connection(url, request_id, unsubscribe).start({
         headers,
         protocols,
+        max_message_size,
         on_open,
         on_message,
         on_close,
@@ -131,10 +154,13 @@ class Connection extends Session {
             connected: this.up,
             send: (msg) => this.send(msg),
             request: (msg, opts = {}) => {
-                const { timeout } = check_options('ws.request', { timeout: duration }, opts);
-                return this.request(msg, timeout);
+                const { timeout, pick } = check_options('ws.request', REQUEST_OPTIONS, opts);
+                return this.request(msg, timeout, pick);
             },
-            subscribe: (msg, fn) => this.subscribe(msg, fn),
+            subscribe: (msg, fn, opts = {}) => {
+                const { pick } = check_options('ws.subscribe', { pick: string }, opts);
+                return this.subscribe(msg, fn, pick);
+            },
             wait: (match, opts = {}) => {
                 argument('ws.wait', callback, match, 'the match');
                 const { timeout } = check_options('ws.wait', { timeout: duration }, opts);
@@ -147,15 +173,23 @@ class Connection extends Session {
     /**
      * Starts connecting; the handle.
      *
-     * @param {{ headers: Record<string, string>, protocols: string[],
+     * @param {{ headers: Record<string, string>, protocols: string[], max_message_size: number,
      *   on_open?: Function, on_message?: Function, on_close?: Function }} opts
      */
-    start({ headers, protocols, on_open, on_message, on_close }) {
+    start({ headers, protocols, max_message_size, on_open, on_message, on_close }) {
         this.keep_open({
-            open: (owner) => HostStream.websocket(this.url, headers, protocols, owner),
+            open: (owner) =>
+                HostStream.websocket(
+                    this.url,
+                    headers,
+                    protocols,
+                    max_message_size,
+                    this.request_id,
+                    owner,
+                ),
             up: (stream, live) => this.opened_with(stream, live, on_open),
-            line: (text, live) => this.message(text, live, on_message),
-            down: () => this.closed(on_close),
+            line: (text, live, id) => this.message(text, live, on_message, id),
+            down: (_, error) => this.closed(on_close, error),
             again: () => true,
         });
         return this.handle;
@@ -178,9 +212,15 @@ class Connection extends Session {
             });
     }
 
-    /** @param {Function | undefined} on_close */
-    closed(on_close) {
+    /**
+     * @param {Function | undefined} on_close
+     * @param {string | null} error why it closed, when it wasn't a normal close
+     */
+    closed(on_close, error) {
         this.opened = false;
+        // Under the connection's owner, so a custom service's `lunebar msg services` lists it.
+        if (error && !this.owner.disposed)
+            this.owner.run(() => log_config('error', null, 0, `ws ${this.url}: ${error}`));
         for (const { reject } of [...this.pending.values(), ...this.waiters]) {
             reject(new Error(`ws ${this.url}: the connection closed`));
         }
@@ -190,27 +230,55 @@ class Connection extends Session {
     }
 
     /**
-     * One message: a reply goes to its request or subscriber, anything else to `on_message`.
+     * One message: a reply goes to its request or subscriber, anything else to `on_message`. The
+     * host found `id` in the text, so it's parsed only for what takes the parsed message: a
+     * `wait`, `on_message`, a reply no `pick` reduces.
      *
      * @param {string} text
      * @param {Owner} live
      * @param {Function | undefined} on_message
+     * @param {number | string | null | undefined} id
      */
-    message(text, live, on_message) {
-        const msg = parse(text);
-        if (this.waited(msg)) return;
-        const id = msg !== null && typeof msg === 'object' ? msg[this.request_id] : undefined;
-        const waiting = id === undefined ? undefined : this.pending.get(id);
-        const subscriber = id === undefined ? undefined : this.subscribers.get(id);
+    message(text, live, on_message, id) {
+        /** @type {Parsed} */
+        const parsed = once_parsed(text);
+        if (this.waiters.size > 0 && this.waited(parsed())) return;
+        const key = id ?? undefined;
+        const waiting = key === undefined ? undefined : this.pending.get(key);
+        const subscriber = key === undefined ? undefined : this.subscribers.get(key);
         if (waiting) {
-            this.pending.delete(id);
-            waiting.resolve(msg);
+            this.pending.delete(key);
+            waiting.resolve(text, parsed);
         } else if (subscriber) {
-            subscriber.first(msg);
-            call(subscriber.owner, 'a subscription', subscriber.fn, msg);
+            subscriber.first(parsed);
+            this.deliver(subscriber, parsed, text);
         } else if (on_message) {
-            call(live, 'on_message', on_message, msg, this.handle);
+            call(live, 'on_message', on_message, parsed(), this.handle);
         }
+    }
+
+    /**
+     * Gives `subscriber` a message: as it is, or reduced by its `pick`, where a program that
+     * produces nothing drops the message.
+     *
+     * @param {Subscriber} subscriber
+     * @param {Parsed} parsed
+     * @param {string} text
+     */
+    deliver(subscriber, parsed, text) {
+        const { owner, fn, pick, site } = subscriber;
+        if (pick === undefined) return void call(owner, 'a subscription', fn, parsed());
+        subscriber.chain = subscriber.chain
+            .then(() => (subscriber.closed ? undefined : reduce(pick, text, { owner, site })))
+            .then(
+                (picked) => {
+                    if (!subscriber.closed) call(owner, 'a subscription', fn, picked);
+                },
+                (e) => {
+                    if (subscriber.closed || is_empty_pick(e) || e instanceof AbortError) return;
+                    owner.run(() => report(e, 'a subscription'));
+                },
+            );
     }
 
     /**
@@ -224,7 +292,7 @@ class Connection extends Session {
             try {
                 accepted = Boolean(waiter.match(msg));
             } catch (e) {
-                report(e, "a ws.wait's match");
+                this.owner.run(() => report(e, "a ws.wait's match"));
             }
             if (!accepted) continue;
             this.waiters.delete(waiter);
@@ -261,9 +329,12 @@ class Connection extends Session {
     /**
      * @param {Record<string, unknown>} msg
      * @param {number | string | undefined} timeout
+     * @param {string} [pick] a jq program the reply is reduced by
      * @returns {Promise<any>}
      */
-    request(msg, timeout) {
+    request(msg, timeout, pick) {
+        const owner = current_owner();
+        const site = new Error();
         const id = this.next_id++;
         let limit = 0;
         try {
@@ -272,7 +343,13 @@ class Connection extends Session {
         } catch (e) {
             return Promise.reject(e);
         }
-        const reply = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+        const reply = new Promise((resolve, reject) =>
+            this.pending.set(id, {
+                resolve: (text, parsed) =>
+                    resolve(pick === undefined ? parsed() : reduce(pick, text, { owner, site })),
+                reject,
+            }),
+        );
         const late = new Error(`ws ${this.url}: no reply in ${limit} s`);
         return abortable(() => within(reply, limit, late)).finally(() => this.pending.delete(id));
     }
@@ -280,9 +357,10 @@ class Connection extends Session {
     /**
      * @param {Record<string, unknown>} msg
      * @param {(reply: any) => unknown} fn
+     * @param {string} [pick] a jq program each message is reduced by
      * @returns {Subscription}
      */
-    subscribe(msg, fn) {
+    subscribe(msg, fn, pick) {
         const owner = current_owner();
         /** @type {{ resolve: (reply: any) => void, reject: (e: Error) => void } | null} */
         let settle = null;
@@ -298,8 +376,18 @@ class Connection extends Session {
             settle = null;
         };
         /** @type {Subscriber} */
-        const subscriber = { msg, fn, owner, first: (reply) => once((s) => s.resolve(reply)) };
+        const subscriber = {
+            msg,
+            fn,
+            owner,
+            first: (parsed) => once((s) => s.resolve(parsed())),
+            pick,
+            site: new Error(),
+            chain: Promise.resolve(),
+            closed: false,
+        };
         const close = () => {
+            subscriber.closed = true;
             once((s) => s.reject(new AbortError()));
             this.forget(subscriber);
         };
@@ -331,9 +419,15 @@ class Connection extends Session {
      */
     send_unsubscribe(message, id) {
         try {
-            this.send(message(id));
+            const msg = message(id);
+            if (!is_plain_object(msg)) return this.send(msg);
+            // A protocol of numbered requests wants a number on this one too. It goes as a
+            // request, so its reply is taken and the wait for it is bounded; nobody uses either.
+            // Under the connection's owner: the subscriber's may be disposed, which would end
+            // the wait at once.
+            this.owner.run(() => this.request(msg, undefined)).catch(() => {});
         } catch (e) {
-            report(e, 'unsubscribe');
+            this.owner.run(() => report(e, 'unsubscribe'));
         }
     }
 
@@ -351,9 +445,27 @@ class Connection extends Session {
         try {
             this.send({ ...subscriber.msg, [this.request_id]: id });
         } catch (e) {
-            report(e, 'a subscription');
+            this.owner.run(() => report(e, 'a subscription'));
         }
     }
+}
+
+/**
+ * @callback Parsed a message as JSON when it parses, else its text; parsed on the first call
+ * @returns {any}
+ */
+
+/**
+ * @param {string} text
+ * @returns {Parsed}
+ */
+function once_parsed(text) {
+    /** @type {{ value: any } | null} */
+    let done = null;
+    return () => {
+        done ??= { value: parse(text) };
+        return done.value;
+    };
 }
 
 /**

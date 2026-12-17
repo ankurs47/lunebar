@@ -300,8 +300,10 @@ export interface StreamEnd {
 /** A process's or a Unix socket's reports: its output in batches of lines, then its end. */
 export type StreamEvent = ['lines', string] | ['ended', StreamEnd];
 
-/** A WebSocket's reports: each message's text, then its end. */
-export type WebSocketEvent = ['message', string] | ['ended', { error: string | null }];
+/** A WebSocket's reports: each message's text with the id found in it, then its end. */
+export type WebSocketEvent =
+    | ['message', { text: string; id: number | string | null }]
+    | ['ended', { error: string | null }];
 
 /** A timer's one report, as it fires. */
 export type TimerEvent = ['ended', null];
@@ -332,7 +334,13 @@ export type BarsEvent =
 export interface Openings {
     socket: { args: [path: string]; events: StreamEvent };
     websocket: {
-        args: [url: string, headers: Record<string, string>, protocols: string[]];
+        args: [
+            url: string,
+            headers: Record<string, string>,
+            protocols: string[],
+            max_message_bytes: number,
+            request_id: string,
+        ];
         events: WebSocketEvent;
     };
     /** All the properties each time; a signal's name and arguments. */

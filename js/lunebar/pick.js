@@ -45,3 +45,13 @@ export function pick_error(e, site) {
     if (at) Object.assign(error, { fileName: at.file, lineNumber: at.line });
     return error;
 }
+
+/**
+ * Whether `e` is a `pick` whose program produced nothing (jq's `empty`), which a subscription takes
+ * as "not this message".
+ *
+ * @param {unknown} e
+ */
+export function is_empty_pick(e) {
+    return e instanceof PickError && e.message.startsWith('pick: the program produced no output;');
+}

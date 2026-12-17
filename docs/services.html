@@ -133,7 +133,7 @@ and the values come back.</p>
   use <a href="widgets.html#notes"><code>w.show</code></a> to stop it. A one-off <code>.peek()</code>
   or a write runs the service briefly.</li>
   <li>A few stay on: the compositor, the tray and stay-awake.</li>
-  <li><code>lunebar msg services [--verbose]</code> shows what's connected and who's reading it.</li>
+  <li><code>lunebar msg services [--verbose]</code> shows what's connected and who's reading it. A custom service's last uncaught error (a feed that threw, a rejected task) is in its <code>LAST ERROR</code> column, cut to fit; the full text is in the JSON output.</li>
 </ul>
 
 <h2 id="options">Options</h2>
@@ -426,6 +426,9 @@ designed but not implemented yet.</div>
   <li><code>setup</code> runs once, at the call, under an owner that lives for the process. It
   only declares; work starts when read. <code>name</code> is unique <code>snake_case</code>.</li>
   <li><code>available</code> is a writable signal, <code>true</code> by default.</li>
+  <li><code>options</code> is a signal of the config's <code>services.&lt;name&gt;</code> object,
+  <code>{}</code> until the config has loaded. Read it in a feed's <code>start</code>, which runs
+  after.</li>
   <li><code>feed(name, start, { linger })</code>: work producing several signals.
   <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
   subscriber; <code>await f.use()</code> runs it for one linger period, for methods. A signal is

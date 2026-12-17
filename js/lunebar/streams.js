@@ -46,7 +46,7 @@ export function backoff(n) {
 export class HostStream {
     /** @type {((text: string) => void) | null} complete lines, joined by `\n` */
     on_lines = null;
-    /** @type {((text: string) => void) | null} one WebSocket message, whole */
+    /** @type {((text: string, id: number | string | null) => void) | null} one message, whole */
     on_message = null;
     /** @type {((error: string | null) => void) | null} */
     on_ended = null;
@@ -63,7 +63,7 @@ export class HostStream {
      */
     event([kind, payload]) {
         if (kind === 'lines') this.on_lines?.(payload);
-        else if (kind === 'message') this.on_message?.(payload);
+        else if (kind === 'message') this.on_message?.(payload.text, payload.id);
         else {
             if ('status' in payload) {
                 this.status = payload.status ?? -1;
@@ -91,11 +91,19 @@ export class HostStream {
      * @param {string} url
      * @param {Record<string, string>} headers
      * @param {string[]} protocols
+     * @param {number} max_message_bytes
+     * @param {string} request_id the field of a message that has its request id
      * @param {Owner} owner
      * @returns {Promise<HostStream>}
      */
-    static websocket(url, headers, protocols, owner) {
-        return HostStream.#open(owner, 'websocket', [url, headers, protocols]);
+    static websocket(url, headers, protocols, max_message_bytes, request_id, owner) {
+        return HostStream.#open(owner, 'websocket', [
+            url,
+            headers,
+            protocols,
+            max_message_bytes,
+            request_id,
+        ]);
     }
 
     /**
@@ -147,7 +155,8 @@ export class HostStream {
  * @property {(owner: Owner) => Promise<HostStream>} open a stream that closes with `owner`
  * @property {(stream: HostStream, owner: Owner) => void} up a stream opened; `owner` lasts while
  *   it does
- * @property {(line: string, owner: Owner) => void} line a line, or a whole WebSocket message
+ * @property {(line: string, owner: Owner, id?: number | string | null) => void} line a line, or a
+ *   whole WebSocket message and the request id found in it
  * @property {(stream: HostStream, error: string | null) => void} down it ended
  * @property {() => boolean} again whether to open another after it ends or fails to open
  * @property {string} what for the log
@@ -247,7 +256,7 @@ function until_ended(stream, owner, session) {
         stream.on_lines = (text) => {
             for (const line of text.split('\n')) session.line(line, live);
         };
-        stream.on_message = (text) => session.line(text, live);
+        stream.on_message = (text, id) => session.line(text, live, id);
         stream.on_ended = (error) => {
             stop_closing();
             live.dispose();

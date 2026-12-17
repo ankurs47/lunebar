@@ -1,5 +1,6 @@
 use super::*;
 use crate::host::fake_server::{FakeServer, WEBSOCKET_PATH};
+use crate::host::frame_id::FrameId;
 use crate::host::http::Http;
 use crate::testing::{on_main_context, run_until, spin};
 
@@ -11,13 +12,15 @@ fn connect(server: &FakeServer, received: &Received, end: &End) -> Result<WebSoc
         url: format!("{}{WEBSOCKET_PATH}", server.url().replacen("http", "ws", 1)),
         headers: vec![("X-Key".into(), "k".into())],
         protocols: Vec::new(),
+        max_message_bytes: 1 << 20,
+        request_id: "id".into(),
     };
     let (received, end) = (received.clone(), end.clone());
     let http = Http::new(None);
     glib::MainContext::default().block_on(WebSocket::connect(
         http.session(),
         to,
-        move |text| received.borrow_mut().push(text),
+        move |message| received.borrow_mut().push(message.text),
         move |reason| *end.borrow_mut() = Some(reason),
     ))
 }
@@ -69,10 +72,44 @@ fn a_refused_connection_fails() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         drop(listener);
-        let to =
-            Connect { url: format!("ws://127.0.0.1:{port}/"), headers: vec![], protocols: vec![] };
+        let to = Connect {
+            url: format!("ws://127.0.0.1:{port}/"),
+            headers: vec![],
+            protocols: vec![],
+            max_message_bytes: 1 << 20,
+            request_id: "id".into(),
+        };
         let http = Http::new(None);
         let connecting = WebSocket::connect(http.session(), to, |_| {}, |_| {});
         assert!(glib::MainContext::default().block_on(connecting).is_err());
+    });
+}
+
+#[test]
+fn a_message_arrives_with_the_id_found_in_it() {
+    on_main_context(|| {
+        let server = FakeServer::start().unwrap();
+        let ids: Rc<RefCell<Vec<Option<FrameId>>>> = Rc::default();
+        let seen = ids.clone();
+        let to = Connect {
+            url: format!("{}{WEBSOCKET_PATH}", server.url().replacen("http", "ws", 1)),
+            headers: vec![],
+            protocols: vec![],
+            max_message_bytes: 1 << 20,
+            request_id: "seq".into(),
+        };
+        let http = Http::new(None);
+        let connecting = WebSocket::connect(
+            http.session(),
+            to,
+            move |message| seen.borrow_mut().push(message.id),
+            |_| {},
+        );
+        let _socket = glib::MainContext::default().block_on(connecting).unwrap();
+        server.push(r#"{"seq": 3, "event": {"seq": 9}}"#);
+        server.push(r#"{"id": 3}"#);
+        server.push("plain");
+        assert!(run_until(|| ids.borrow().len() == 3));
+        assert_eq!(*ids.borrow(), [Some(FrameId::Number(3.0)), None, None]);
     });
 }

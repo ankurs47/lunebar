@@ -102,7 +102,7 @@ test('wait times out, and rejects when the connection closes', async () => {
     owner.dispose();
 });
 
-test('unsubscribe sends its message when a subscription closes', async () => {
+test('unsubscribe sends its message with a request id of its own', async () => {
     const owner = new Owner();
     /** @type {any[]} */
     const got = [];
@@ -115,8 +115,164 @@ test('unsubscribe sends its message when a subscription closes', async () => {
     const sub = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
     const first = await sub.ready;
     sub.close();
-    await until(() => got.length === 1);
-    assert_eq(got[0], { type: 'unsubscribe', subscription: first.id });
+    const sent = await socket.wait((/** @type {any} */ m) => m.type === 'unsubscribe');
+    assert_eq(sent.subscription, first.id);
+    assert_eq(typeof sent.id, 'number');
+    assert_eq(sent.id !== first.id, true);
+    owner.dispose();
+});
+
+test("an unsubscribe's reply doesn't reach on_message, and a non-object message goes as is", async () => {
+    const owner = new Owner();
+    /** @type {any[]} */
+    const got = [];
+    let array = false;
+    const socket = owner.run(() =>
+        ws(url, {
+            unsubscribe: (/** @type {number} */ id) =>
+                array ? ['unsubscribe', id] : { type: 'unsubscribe', subscription: id },
+            on_message: (/** @type {unknown} */ msg) => got.push(msg),
+        }),
+    );
+    owner.run(() => socket.subscribe({ type: 'events' }, () => {})).close();
+    await until(() => socket.connected.peek());
+    const sub = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    await sub.ready;
+    sub.close();
+    // The echo comes back in order: the probe after it shows it was taken.
+    socket.send('probe');
+    await until(() => got.length > 0);
+    assert_eq(got, ['probe']);
+    // Closed by its owner's disposal, as a dropdown closing does: the reply is still taken.
+    const closing = new Owner();
+    const third = closing.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    await third.ready;
+    closing.dispose();
+    socket.send('probe2');
+    await until(() => got.length > 1);
+    assert_eq(got, ['probe', 'probe2']);
+    array = true;
+    const second = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    const reply = await second.ready;
+    second.close();
+    socket.send('probe');
+    await until(() => got.length > 2);
+    assert_eq(got[2], ['unsubscribe', reply.id], 'an array is sent without an id of its own');
+    owner.dispose();
+});
+
+test('a request with pick resolves with the reduced reply; a bad program rejects', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url));
+    await until(() => socket.connected.peek());
+    const picked = await socket.request({ data: { a: 1, b: 2 } }, { pick: '.data.a' });
+    assert_eq(picked, 1);
+    const failure = await rejection(socket.request({ data: 1 }, { pick: '.data | error("no")' }));
+    assert_eq(failure.message.startsWith('pick: '), true);
+    owner.dispose();
+});
+
+test('a subscription with pick gets the reduced messages, and none that produce nothing', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    const socket = owner.run(() => ws(url));
+    const sub = owner.run(() =>
+        socket.subscribe({ type: 'events' }, (m) => got.push(m), { pick: 'select(.n > 1) | .n' }),
+    );
+    const first = await sub.ready;
+    assert_eq(first.type, 'events', 'ready is the reply as sent');
+    for (const n of [1, 2, 3]) host.ws_push(JSON.stringify({ id: first.id, n }));
+    await until(() => got.length === 2);
+    assert_eq(got, [2, 3]);
+    owner.dispose();
+});
+
+test('nothing picked reaches a subscription after it is closed', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    const socket = owner.run(() => ws(url));
+    /** @type {{ close: () => void, ready: Promise<any> } | null} */
+    let sub = null;
+    // Closed from its own callback, with the next message already queued behind it.
+    sub = owner.run(() =>
+        socket.subscribe(
+            { type: 'events' },
+            (m) => {
+                got.push(m);
+                if (m === 1) sub?.close();
+            },
+            { pick: 'select(.n) | .n' },
+        ),
+    );
+    const first = await sub.ready;
+    for (const n of [1, 2, 3]) host.ws_push(JSON.stringify({ id: first.id, n }));
+    await until(() => got.length >= 1);
+    await wait(100);
+    assert_eq(got, [1]);
+    owner.dispose();
+});
+
+/**
+ * Runs `fn`, counting the JSON.parse calls on text with `marker` in it.
+ *
+ * @param {string} marker
+ * @param {() => Promise<void>} fn
+ */
+async function parses_of(marker, fn) {
+    const real = JSON.parse;
+    let count = 0;
+    JSON.parse = (/** @type {string} */ text, ...rest) => {
+        if (typeof text === 'string' && text.includes(marker)) count++;
+        return real(text, ...rest);
+    };
+    try {
+        await fn();
+    } finally {
+        JSON.parse = real;
+    }
+    return count;
+}
+
+test('a message a pick reduces is not parsed on the main thread, unless a wait is pending', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    const socket = owner.run(() => ws(url));
+    const sub = owner.run(() =>
+        socket.subscribe({ type: 'events' }, (m) => got.push(m), { pick: 'select(.n) | .n' }),
+    );
+    const first = await sub.ready;
+    const blob = JSON.stringify({ id: first.id, n: 1, rows: 'MARKER'.repeat(100) });
+    assert_eq(
+        await parses_of('MARKER', async () => {
+            host.ws_push(blob);
+            await until(() => got.length === 1);
+        }),
+        0,
+        'picked without a parse',
+    );
+    assert_eq(got, [1]);
+    const waiting = socket.wait((/** @type {any} */ m) => m.n === 'never', { timeout: 5 });
+    waiting.catch(() => {});
+    assert_eq(
+        await parses_of('MARKER', async () => {
+            host.ws_push(blob);
+            await until(() => got.length === 2);
+        }),
+        1,
+        'parsed for the wait, once',
+    );
+    owner.dispose();
+});
+
+test('a message over max_message_size closes the connection', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url, { max_message_size: 1000 }));
+    await until(() => socket.connected.peek());
+    host.ws_push('x'.repeat(2000));
+    await until(() => !socket.connected.peek());
     owner.dispose();
 });
 
