@@ -3,7 +3,7 @@ changelog:
     labels:
       - no-notes
     authors:
-      - dependabot
+      - dependabot[bot]
   categories:
     - title: Features
       labels: [type:feature]

@@ -13,24 +13,39 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   release:
     name: Tag and publish
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    permissions:
+      contents: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The parent commit, to see whether this merge changed the version.
+          fetch-depth: 2
+      # The assignment comes first so a failing check fails the step; inside echo's argument it
+      # would be swallowed and publish a tag named "v".
       - name: Check the version
         id: version
-        run: echo "version=$(tools/ci/release-version.sh)" >> "$GITHUB_OUTPUT"
-      # A merge that touches Cargo.toml without a new version (a dependency edit) finds its tag.
+        run: |
+          version=$(tools/ci/release-version.sh)
+          [ -n "$version" ]
+          git show HEAD^:Cargo.toml > "$RUNNER_TEMP/previous.toml"
+          previous=$(sed -n 's/^version = "\(.*\)"$/\1/;t found;d;:found;p;q' "$RUNNER_TEMP/previous.toml")
+          [ "$version" != "$previous" ] && changed=true || changed=false
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      # Only a merge that changes the version releases: a dependency edit to Cargo.toml, or the
+      # untagged 0.1.0 already in the file, releases nothing. The tag check makes a rerun safe.
       - name: Publish a release for a new version
         id: tag
+        if: steps.version.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -48,7 +63,8 @@ jobs:
   copr:
     name: Build on Copr
     needs: release
-    if: needs.release.outputs.tag != ''
+    # Not a pre-release: an RC in the stable project would upgrade everyone on `dnf upgrade`.
+    if: needs.release.outputs.tag != '' && !contains(needs.release.outputs.tag, '-')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
