@@ -136,7 +136,7 @@ class Task {
         try {
             this.generator.return(undefined);
         } catch (e) {
-            report(e, "a cancelled task's finally block");
+            this.owner.run(() => report(e, "a cancelled task's finally block"));
         }
     }
 }

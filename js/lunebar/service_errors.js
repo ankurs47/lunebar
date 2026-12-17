@@ -20,7 +20,7 @@ const last = new Map();
  */
 export function record_service_error(service, file, line, message) {
     const first = message.split('\n', 1)[0];
-    const at = file ? `${file}:${line}: ` : '';
+    const at = file ? `${file}${line > 0 ? `:${line}` : ''}: ` : '';
     last.set(service, { at: Date.now(), text: `${at}${first}` });
 }
 

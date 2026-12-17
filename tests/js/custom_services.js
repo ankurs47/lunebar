@@ -2,9 +2,10 @@
 // `ready()`, `use()` for methods, and the log source.
 
 import { configure_custom_service, describe_services } from 'lunebar:/lunebar/custom_service.js';
+import { host } from 'lunebar:/lunebar/host.js';
 import { log_source } from 'lunebar:/lunebar/owner.js';
-import { derive, effect, on_cleanup, service } from 'lunebar';
-import { assert_eq, run, settle, test, thrown, wait } from './harness.js';
+import { derive, effect, on_cleanup, service, ws } from 'lunebar';
+import { assert_eq, run, settle, test, thrown, until, wait } from './harness.js';
 
 /** @param {() => unknown} fn */
 const msg = (fn) => thrown(fn).message;
@@ -267,6 +268,34 @@ test('the last error a service logged is listed with it, first line only', async
     assert_eq(error?.text.includes('second line'), false);
     assert_eq(typeof error?.at, 'number');
     assert_eq(describe_services().find((s) => s.name === 'first_service')?.last_error, null);
+});
+
+test("a service's WebSocket closing abnormally is its last error, and so are async failures", async () => {
+    /** @type {import('lunebar').WebSocket | null} */
+    let socket = null;
+    const made = service('socket_error_service', ({ feed }) => {
+        const f = feed('socket', ({ ready }) => {
+            socket = ws(`${host.http_server().replace('http', 'ws')}/ws`, {
+                on_open: () => ready(),
+                // Rejects after the callback returned, outside any step of it.
+                on_message: function* () {
+                    yield Promise.resolve();
+                    throw new Error('late failure');
+                },
+            });
+        });
+        return { value: f.state(1) };
+    });
+    const listed = () => describe_services().find((s) => s.name === 'socket_error_service');
+    effect(() => made.value.get());
+    await until(() => socket?.connected.peek() === true);
+    host.ws_close(4000);
+    const mentions = (/** @type {string} */ text) =>
+        Boolean(listed()?.last_error?.text.includes(text));
+    await until(() => mentions('closed with 4000'));
+    await until(() => socket?.connected.peek() === true, 5000);
+    host.ws_push('x');
+    await until(() => mentions('late failure'));
 });
 
 await run();

@@ -9,7 +9,7 @@ import { is_plain_object } from './config.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
 import { is_empty_pick, reduce } from './pick.js';
-import { report } from './report.js';
+import { log_config, report } from './report.js';
 import { HostStream, Session } from './streams.js';
 import { call } from './task.js';
 import { seconds, within } from './time.js';
@@ -189,7 +189,7 @@ class Connection extends Session {
                 ),
             up: (stream, live) => this.opened_with(stream, live, on_open),
             line: (text, live, id) => this.message(text, live, on_message, id),
-            down: () => this.closed(on_close),
+            down: (_, error) => this.closed(on_close, error),
             again: () => true,
         });
         return this.handle;
@@ -212,9 +212,14 @@ class Connection extends Session {
             });
     }
 
-    /** @param {Function | undefined} on_close */
-    closed(on_close) {
+    /**
+     * @param {Function | undefined} on_close
+     * @param {string | null} error why it closed, when it wasn't a normal close
+     */
+    closed(on_close, error) {
         this.opened = false;
+        // Under the connection's owner, so a custom service's `lunebar msg services` lists it.
+        if (error) this.owner.run(() => log_config('error', null, 0, `ws ${this.url}: ${error}`));
         for (const { reject } of [...this.pending.values(), ...this.waiters]) {
             reject(new Error(`ws ${this.url}: the connection closed`));
         }
@@ -270,7 +275,7 @@ class Connection extends Session {
                 },
                 (e) => {
                     if (subscriber.closed || is_empty_pick(e) || e instanceof AbortError) return;
-                    report(e, 'a subscription');
+                    owner.run(() => report(e, 'a subscription'));
                 },
             );
     }
@@ -286,7 +291,7 @@ class Connection extends Session {
             try {
                 accepted = Boolean(waiter.match(msg));
             } catch (e) {
-                report(e, "a ws.wait's match");
+                this.owner.run(() => report(e, "a ws.wait's match"));
             }
             if (!accepted) continue;
             this.waiters.delete(waiter);
@@ -421,7 +426,7 @@ class Connection extends Session {
             // the wait at once.
             this.owner.run(() => this.request(msg, undefined)).catch(() => {});
         } catch (e) {
-            report(e, 'unsubscribe');
+            this.owner.run(() => report(e, 'unsubscribe'));
         }
     }
 
@@ -439,7 +444,7 @@ class Connection extends Session {
         try {
             this.send({ ...subscriber.msg, [this.request_id]: id });
         } catch (e) {
-            report(e, 'a subscription');
+            this.owner.run(() => report(e, 'a subscription'));
         }
     }
 }
