@@ -1,6 +1,6 @@
 // DDC/CI through ddcutil: `detect --terse` lists the monitors, `getvcp 10 --brief` reads the
 // brightness (VCP feature 0x10), `setvcp 10 <n> --noverify` writes it. Each run is an async
-// subprocess with a timeout, so the main thread never waits on the I²C bus (about 0.3 s a call).
+// subprocess with a timeout, so the main thread never waits on the I²C bus (about 0.05 s a call).
 use std::ffi::OsStr;
 use std::time::Duration;
 
@@ -28,13 +28,19 @@ pub(super) async fn detect() -> Result<Vec<Monitor>, String> {
 /// The brightness of the monitor on `bus`: `(current, max)`.
 pub(super) async fn read(bus: u32) -> Result<(u32, u32), String> {
     let bus = bus.to_string();
-    let text = run(&["--bus", &bus, "getvcp", "10", "--brief"], CALL_TIMEOUT).await?;
+    let text = run(&on_bus(&bus, &["getvcp", "10", "--brief"]), CALL_TIMEOUT).await?;
     parse_vcp(&text).ok_or_else(|| format!("unexpected getvcp output: {}", text.trim()))
 }
 
 pub(super) async fn write(bus: u32, raw: u32) -> Result<(), String> {
     let (bus, raw) = (bus.to_string(), raw.to_string());
-    run(&["--bus", &bus, "setvcp", "10", &raw, "--noverify"], CALL_TIMEOUT).await.map(drop)
+    run(&on_bus(&bus, &["setvcp", "10", &raw, "--noverify"]), CALL_TIMEOUT).await.map(drop)
+}
+
+/// `command` on a monitor `detect` found. `detect` already ran ddcutil's DDC checks; repeating
+/// them on every call takes about 10 more I²C transfers, 5x the time and CPU of a read alone.
+fn on_bus<'a>(bus: &'a str, command: &[&'a str]) -> Vec<&'a str> {
+    ["--bus", bus, "--skip-ddc-checks"].into_iter().chain(command.iter().copied()).collect()
 }
 
 async fn run(args: &[&str], limit: Duration) -> Result<String, String> {
@@ -127,6 +133,14 @@ Display 2
             [(6, "DELL U2723QE", Some("DP-2")), (9, "LG ULTRAFINE", Some("HDMI-A-2"))]
         );
         assert!(parse_detect("No displays found.\n").is_empty());
+    }
+
+    #[test]
+    fn calls_on_a_detected_bus_skip_the_ddc_checks() {
+        assert_eq!(
+            on_bus("6", &["getvcp", "10", "--brief"]),
+            ["--bus", "6", "--skip-ddc-checks", "getvcp", "10", "--brief"]
+        );
     }
 
     #[test]
