@@ -8,8 +8,9 @@ use gtk::glib::translate::IntoGlib;
 use gtk::{gio, glib};
 use soup::prelude::*;
 
-use crate::engine::HostError;
+use crate::engine::{HostError, Value};
 use crate::guard::Handlers;
+use crate::host::frame_id::{self, FrameId};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Seconds between pings, and how long a pong may take before the connection counts as lost.
@@ -23,6 +24,26 @@ pub struct Connect {
     pub protocols: Vec<String>,
     /// The largest message accepted, in bytes; a bigger one closes the connection.
     pub max_message_bytes: u32,
+    /// The top-level field messages carry their request id in.
+    pub request_id: String,
+}
+
+/// A text message, and the request id it carries, found without parsing the rest of it.
+pub struct Message {
+    pub text: String,
+    pub id: Option<FrameId>,
+}
+
+impl Message {
+    /// `{ text, id }`, `id` null when there is none.
+    pub fn into_value(self) -> Value {
+        let id = match self.id {
+            Some(FrameId::Number(n)) => Value::from(n),
+            Some(FrameId::Text(s)) => Value::from(s),
+            None => Value::Null,
+        };
+        Value::object([("text", Value::from(self.text)), ("id", id)])
+    }
 }
 
 /// An open connection. Dropping it closes it with `1000` (normal) and stops its callbacks.
@@ -37,7 +58,7 @@ impl WebSocket {
     pub async fn connect(
         session: &soup::Session,
         to: Connect,
-        on_message: impl Fn(String) + 'static,
+        on_message: impl Fn(Message) + 'static,
         on_end: impl FnOnce(Option<String>) + 'static,
     ) -> Result<Self, HostError> {
         let message = handshake(&to)?;
@@ -47,6 +68,7 @@ impl WebSocket {
         connection.set_max_incoming_payload_size(u64::from(to.max_message_bytes));
         connection.set_keepalive_interval(KEEPALIVE_S);
         connection.set_keepalive_pong_timeout(PONG_TIMEOUT_S);
+        let on_message = with_id(to.request_id, on_message);
         let handlers = Handlers::new(&connection, watch(&connection, on_message, on_end));
         Ok(Self { connection, handlers })
     }
@@ -93,6 +115,14 @@ async fn open(
         });
     });
     Ok(opening.await?)
+}
+
+// `on_message` given each text with its id.
+fn with_id(field: String, on_message: impl Fn(Message) + 'static) -> impl Fn(String) + 'static {
+    move |text| {
+        let id = frame_id::find(&text, &field);
+        on_message(Message { text, id });
+    }
 }
 
 // The messages and the end: the last error seen, or the close code and reason.

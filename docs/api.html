@@ -372,9 +372,10 @@ arrive parsed when they're JSON, else as text. Subscriptions go out once <code>o
 finished and again, with new ids, after each reconnect. <code>unsubscribe(id)</code> returns the
 message to send when a subscription closes; it gets an id of its own under <code>request_id</code>,
 and its reply isn't passed on. <code>max_message_size</code> is the largest message taken, in bytes
-(16 MiB by default); a bigger one closes the connection, which then reconnects. A message is
-parsed once on the main thread to find its id, so <code>pick</code> saves what you'd otherwise
-keep of it, not that parse.</p>
+(16 MiB by default); a bigger one closes the connection, which then reconnects. The host
+finds a message's id without parsing the rest, so a reply or event that goes through
+<code>pick</code> is never parsed on the main thread; a pending <code>wait</code>, a subscription
+without <code>pick</code> and <code>on_message</code> do parse it.</p>
 
 <h2 id="processes">Processes and files</h2>
 <h3 id="processes-commands">Running commands</h3>

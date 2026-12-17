@@ -214,6 +214,59 @@ test('nothing picked reaches a subscription after it is closed', async () => {
     owner.dispose();
 });
 
+/**
+ * Runs `fn`, counting the JSON.parse calls on text with `marker` in it.
+ *
+ * @param {string} marker
+ * @param {() => Promise<void>} fn
+ */
+async function parses_of(marker, fn) {
+    const real = JSON.parse;
+    let count = 0;
+    JSON.parse = (/** @type {string} */ text, ...rest) => {
+        if (typeof text === 'string' && text.includes(marker)) count++;
+        return real(text, ...rest);
+    };
+    try {
+        await fn();
+    } finally {
+        JSON.parse = real;
+    }
+    return count;
+}
+
+test('a message a pick reduces is not parsed on the main thread, unless a wait is pending', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    const socket = owner.run(() => ws(url));
+    const sub = owner.run(() =>
+        socket.subscribe({ type: 'events' }, (m) => got.push(m), { pick: 'select(.n) | .n' }),
+    );
+    const first = await sub.ready;
+    const blob = JSON.stringify({ id: first.id, n: 1, rows: 'MARKER'.repeat(100) });
+    assert_eq(
+        await parses_of('MARKER', async () => {
+            host.ws_push(blob);
+            await until(() => got.length === 1);
+        }),
+        0,
+        'picked without a parse',
+    );
+    assert_eq(got, [1]);
+    const waiting = socket.wait((/** @type {any} */ m) => m.n === 'never', { timeout: 5 });
+    waiting.catch(() => {});
+    assert_eq(
+        await parses_of('MARKER', async () => {
+            host.ws_push(blob);
+            await until(() => got.length === 2);
+        }),
+        1,
+        'parsed for the wait, once',
+    );
+    owner.dispose();
+});
+
 test('a message over max_message_size closes the connection', async () => {
     const owner = new Owner();
     const socket = owner.run(() => ws(url, { max_message_size: 1000 }));

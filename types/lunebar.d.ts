@@ -1351,7 +1351,7 @@ type Subscription$1 = {
  */
 /**
  * @typedef {object} Pending a request waiting for its reply
- * @property {(reply: any, text: string) => void} resolve the reply, and its text
+ * @property {(text: string, parsed: Parsed) => void} resolve the reply's text, and it parsed
  * @property {(e: Error) => void} reject
  */
 /**
@@ -1359,7 +1359,7 @@ type Subscription$1 = {
  * @property {Record<string, unknown>} msg as given, without an id
  * @property {(reply: any) => unknown} fn
  * @property {Owner} owner the caller's, which it ends with
- * @property {(reply: any) => void} first resolves `ready`
+ * @property {(parsed: Parsed) => void} first resolves `ready` with the message parsed
  * @property {string | undefined} pick a jq program run on each message before `fn` gets it
  * @property {Error} site where it was subscribed, for a failing `pick`
  * @property {Promise<unknown>} chain the picks so far: they finish in the order they began

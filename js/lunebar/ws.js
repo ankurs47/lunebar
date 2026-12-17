@@ -76,7 +76,7 @@ const ws_url = (v) =>
 
 /**
  * @typedef {object} Pending a request waiting for its reply
- * @property {(reply: any, text: string) => void} resolve the reply, and its text
+ * @property {(text: string, parsed: Parsed) => void} resolve the reply's text, and it parsed
  * @property {(e: Error) => void} reject
  */
 
@@ -85,7 +85,7 @@ const ws_url = (v) =>
  * @property {Record<string, unknown>} msg as given, without an id
  * @property {(reply: any) => unknown} fn
  * @property {Owner} owner the caller's, which it ends with
- * @property {(reply: any) => void} first resolves `ready`
+ * @property {(parsed: Parsed) => void} first resolves `ready` with the message parsed
  * @property {string | undefined} pick a jq program run on each message before `fn` gets it
  * @property {Error} site where it was subscribed, for a failing `pick`
  * @property {Promise<unknown>} chain the picks so far: they finish in the order they began
@@ -179,9 +179,16 @@ class Connection extends Session {
     start({ headers, protocols, max_message_size, on_open, on_message, on_close }) {
         this.keep_open({
             open: (owner) =>
-                HostStream.websocket(this.url, headers, protocols, max_message_size, owner),
+                HostStream.websocket(
+                    this.url,
+                    headers,
+                    protocols,
+                    max_message_size,
+                    this.request_id,
+                    owner,
+                ),
             up: (stream, live) => this.opened_with(stream, live, on_open),
-            line: (text, live) => this.message(text, live, on_message),
+            line: (text, live, id) => this.message(text, live, on_message, id),
             down: () => this.closed(on_close),
             again: () => true,
         });
@@ -217,26 +224,30 @@ class Connection extends Session {
     }
 
     /**
-     * One message: a reply goes to its request or subscriber, anything else to `on_message`.
+     * One message: a reply goes to its request or subscriber, anything else to `on_message`. The
+     * host found `id` in the text, so it's parsed only for what takes the parsed message: a
+     * `wait`, `on_message`, a reply no `pick` reduces.
      *
      * @param {string} text
      * @param {Owner} live
      * @param {Function | undefined} on_message
+     * @param {number | string | null | undefined} id
      */
-    message(text, live, on_message) {
-        const msg = parse(text);
-        if (this.waited(msg)) return;
-        const id = msg !== null && typeof msg === 'object' ? msg[this.request_id] : undefined;
-        const waiting = id === undefined ? undefined : this.pending.get(id);
-        const subscriber = id === undefined ? undefined : this.subscribers.get(id);
+    message(text, live, on_message, id) {
+        /** @type {Parsed} */
+        const parsed = once_parsed(text);
+        if (this.waiters.size > 0 && this.waited(parsed())) return;
+        const key = id ?? undefined;
+        const waiting = key === undefined ? undefined : this.pending.get(key);
+        const subscriber = key === undefined ? undefined : this.subscribers.get(key);
         if (waiting) {
-            this.pending.delete(id);
-            waiting.resolve(msg, text);
+            this.pending.delete(key);
+            waiting.resolve(text, parsed);
         } else if (subscriber) {
-            subscriber.first(msg);
-            this.deliver(subscriber, msg, text);
+            subscriber.first(parsed);
+            this.deliver(subscriber, parsed, text);
         } else if (on_message) {
-            call(live, 'on_message', on_message, msg, this.handle);
+            call(live, 'on_message', on_message, parsed(), this.handle);
         }
     }
 
@@ -245,12 +256,12 @@ class Connection extends Session {
      * produces nothing drops the message.
      *
      * @param {Subscriber} subscriber
-     * @param {unknown} msg
+     * @param {Parsed} parsed
      * @param {string} text
      */
-    deliver(subscriber, msg, text) {
+    deliver(subscriber, parsed, text) {
         const { owner, fn, pick, site } = subscriber;
-        if (pick === undefined) return void call(owner, 'a subscription', fn, msg);
+        if (pick === undefined) return void call(owner, 'a subscription', fn, parsed());
         subscriber.chain = subscriber.chain
             .then(() => (subscriber.closed ? undefined : reduce(pick, text, { owner, site })))
             .then(
@@ -328,8 +339,8 @@ class Connection extends Session {
         }
         const reply = new Promise((resolve, reject) =>
             this.pending.set(id, {
-                resolve: (reply, text) =>
-                    resolve(pick === undefined ? reply : reduce(pick, text, { owner, site })),
+                resolve: (text, parsed) =>
+                    resolve(pick === undefined ? parsed() : reduce(pick, text, { owner, site })),
                 reject,
             }),
         );
@@ -363,7 +374,7 @@ class Connection extends Session {
             msg,
             fn,
             owner,
-            first: (reply) => once((s) => s.resolve(reply)),
+            first: (parsed) => once((s) => s.resolve(parsed())),
             pick,
             site: new Error(),
             chain: Promise.resolve(),
@@ -431,6 +442,24 @@ class Connection extends Session {
             report(e, 'a subscription');
         }
     }
+}
+
+/**
+ * @callback Parsed a message as JSON when it parses, else its text; parsed on the first call
+ * @returns {any}
+ */
+
+/**
+ * @param {string} text
+ * @returns {Parsed}
+ */
+function once_parsed(text) {
+    /** @type {{ value: any } | null} */
+    let done = null;
+    return () => {
+        done ??= { value: parse(text) };
+        return done.value;
+    };
 }
 
 /**

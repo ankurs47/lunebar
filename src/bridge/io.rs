@@ -72,8 +72,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
-// websocket(url, headers, protocols, max_message_bytes): the connection; then `message` with each
-// message's text and `ended` with `{ error }`.
+// websocket(url, headers, protocols, max_message_bytes, request_id): the connection; then `message`
+// with each message's `{ text, id }` (`id`: the number or string under `request_id`, else null)
+// and `ended` with `{ error }`.
 fn connect_websocket(
     b: &Rc<Bridge>,
     args: Args,
@@ -85,9 +86,11 @@ fn connect_websocket(
         headers,
         protocols: args.strings(2)?,
         max_message_bytes: args.u32(3)?,
+        request_id: args.string(4)?,
     };
     let session = b.options.http.session().clone();
-    let on_message = events.to("message");
+    let deliver = events.to::<Value>("message");
+    let on_message = move |message: websocket::Message| deliver(message.into_value());
     let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));
     Ok(async move {
         let socket = WebSocket::connect(&session, to, on_message, on_end).await?;
