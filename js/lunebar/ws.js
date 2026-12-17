@@ -219,7 +219,8 @@ class Connection extends Session {
     closed(on_close, error) {
         this.opened = false;
         // Under the connection's owner, so a custom service's `lunebar msg services` lists it.
-        if (error) this.owner.run(() => log_config('error', null, 0, `ws ${this.url}: ${error}`));
+        if (error && !this.owner.disposed)
+            this.owner.run(() => log_config('error', null, 0, `ws ${this.url}: ${error}`));
         for (const { reject } of [...this.pending.values(), ...this.waiters]) {
             reject(new Error(`ws ${this.url}: the connection closed`));
         }

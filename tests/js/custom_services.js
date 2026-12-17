@@ -274,16 +274,20 @@ test("a service's WebSocket closing abnormally is its last error, and so are asy
     /** @type {import('lunebar').WebSocket | null} */
     let socket = null;
     const made = service('socket_error_service', ({ feed }) => {
-        const f = feed('socket', ({ ready }) => {
-            socket = ws(`${host.http_server().replace('http', 'ws')}/ws`, {
-                on_open: () => ready(),
-                // Rejects after the callback returned, outside any step of it.
-                on_message: function* () {
-                    yield Promise.resolve();
-                    throw new Error('late failure');
-                },
-            });
-        });
+        const f = feed(
+            'socket',
+            ({ ready }) => {
+                socket = ws(`${host.http_server().replace('http', 'ws')}/ws`, {
+                    on_open: () => ready(),
+                    // Rejects after the callback returned, outside any step of it.
+                    on_message: function* () {
+                        yield Promise.resolve();
+                        throw new Error('late failure');
+                    },
+                });
+            },
+            { linger: 0 },
+        );
         return { value: f.state(1) };
     });
     const listed = () => describe_services().find((s) => s.name === 'socket_error_service');
