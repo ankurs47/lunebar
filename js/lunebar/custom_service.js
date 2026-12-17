@@ -8,7 +8,7 @@ import { is_plain_object } from './config.js';
 import { current_owner, Owner, root } from './owner.js';
 import { last_service_error } from './service_errors.js';
 import { Derive, PENDING, State } from './signal.js';
-import { family, Source } from './source.js';
+import { families, family, Source } from './source.js';
 
 /** How long a feed runs after its last reader goes, as a built-in's does (services.md). */
 const LINGER_S = 10;
@@ -241,11 +241,35 @@ export function service(name, setup) {
         // Named only now: a setup that failed leaves the name free for the fix on reload.
         made.set(name, feeds);
         options_of.set(name, options);
-        return Object.freeze({ ...declared, available });
+        return Object.freeze({ ...gated(name, declared, available), available });
     } catch (e) {
         owner.dispose();
         throw e;
     }
+}
+
+/**
+ * `fields` with each method wrapped to throw `<name>: unavailable` while `available` is false, as
+ * a built-in's do (a family reads signals, so it is left). The wrapper only checks: the method runs, and logs, under its caller's owner.
+ *
+ * @template {Record<string, unknown>} T
+ * @param {string} name
+ * @param {T} fields
+ * @param {State<boolean>} available
+ * @returns {T}
+ */
+function gated(name, fields, available) {
+    const entries = Object.entries(fields).map(([key, value]) => {
+        if (typeof value !== 'function' || families.has(value)) return [key, value];
+        return [
+            key,
+            (/** @type {unknown[]} */ ...args) => {
+                if (!available.peek()) throw new Error(`${name}: unavailable`);
+                return value(...args);
+            },
+        ];
+    });
+    return /** @type {T} */ (Object.fromEntries(entries));
 }
 
 /** @param {string} name */

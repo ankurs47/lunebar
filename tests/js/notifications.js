@@ -143,7 +143,11 @@ test('dnd and toggle_panel go to the adapter, by what it can do', async () => {
     const n = on_fake_bus({ swaync: full });
     const owner = reading([n.available, n.dnd, n.can]);
     await wait(50);
-    assert_eq(thrown(() => n.toggle_panel()).message, 'notifications: unavailable');
+    assert_eq(
+        thrown(() => n.toggle_panel()).message.endsWith(': unavailable'),
+        true,
+        'the service gates its methods',
+    );
     host.dbus_own(true);
     await until(() => n.available.peek() === true);
     n.dnd.set(true);

@@ -222,7 +222,7 @@ export function family(make, opts = {}) {
     const owner = current_owner();
     /** @type {Map<string, Source>} */
     const signals = new Map();
-    return (/** @type {any[]} */ ...key) => {
+    const get = (/** @type {any[]} */ ...key) => {
         const id = JSON.stringify(key);
         let signal = signals.get(id);
         if (!signal) {
@@ -231,7 +231,12 @@ export function family(make, opts = {}) {
         }
         return signal;
     };
+    families.add(get);
+    return get;
 }
+
+/** The functions `family` made: they read signals, so a service's `available` doesn't gate them. */
+export const families = new WeakSet();
 
 /**
  * @param {(...key: any[]) => Signal} make

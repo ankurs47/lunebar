@@ -137,8 +137,8 @@ The fields, items and methods of each service are the docs site's reference:
   no linger, as before) and a `history` feed, so the history runs only while the center reads it.
   What the port showed `bar.service` lacks: `available` is a plain state, so reading only it
   doesn't start a feed (the service sets it false when the feed stops); a feed has no way to
-  mirror another signal without an effect that yields before it sets; methods can't be gated on
-  what the daemon can do.
+  mirror another signal without an effect that yields before it sets. Method gating (#297) moved
+  into `bar.service`; the per-ability check stays here.
 - **Lunebar doesn't become a notification daemon:** a bar restarts and reloads far more often than
   a daemon should be down, and popups, timeouts, stacking and replies are a second product. The
   daemon shows popups; Lunebar shows the bell and, where the daemon has none, the center. mako is
@@ -186,7 +186,8 @@ site ([docs/api.html](../api.html#services)); the decisions:
 
 - **`setup` runs at the call,** not on first access: it only declares, and an error in it
   surfaces at the line that made the service. Its code logs under the service's name (the owner
-  carries it). `f.event` and `available` gating methods are not built yet. `lunebar msg services` lists them after
+  carries it). `f.event` is not built yet. While `available` is false the service's methods throw
+  `<name>: unavailable`; the wrapper only checks, so a method still runs and logs under its caller. `lunebar msg services` lists them after
   the built-ins: the host asks the runtime's `custom_services` command for each feed's state.
 - **The last error is listed:** an error logged under a custom service's name is kept (its first
   line, with `file:line`) and shown as `last_error` in `lunebar msg services`, so a feed that

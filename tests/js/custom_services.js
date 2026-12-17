@@ -161,6 +161,20 @@ test('a late ready from a stopped run does not mark the next run fresh', async (
     await pending;
 });
 
+test('methods throw while available is false, and run under their caller', () => {
+    const made = service('gated_service', ({ available }) => {
+        available.set(false);
+        return { source: () => log_source(), value: 3 };
+    });
+    assert_eq(
+        msg(() => made.source()),
+        'gated_service: unavailable',
+    );
+    assert_eq(made.value, 3, 'only methods are gated');
+    made.available.set(true);
+    assert_eq(made.source(), log_source(), 'logged under the caller, not the service');
+});
+
 test('available can be set, and family works in setup', () => {
     const made = service('family_service', ({ available, family }) => {
         available.set(false);
