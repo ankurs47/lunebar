@@ -459,7 +459,8 @@ returns it, with an <code>available</code> signal (<code>true</code> by default)
 <code>setup</code> returns. <code>setup</code> runs once, at the call, and only declares; work starts
 while something reads a signal of a feed. What the service logs (<code>console</code>, errors) is
 filed under its name, except in the methods it returns, which log under whoever calls them and
-throw <code>&lt;name&gt;: unavailable</code> while <code>available</code> is false. See <a href="services.html#custom">Services</a> for the pieces.</p>
+throw <code>&lt;name&gt;: unavailable</code> while <code>available</code> is false (an
+<code>async</code> method rejects with it). See <a href="services.html#custom">Services</a> for the pieces.</p>
 <p>A station read over HTTP, with alerts pushed over a WebSocket (each feed runs only while one of
 its signals is read, and the service is unavailable while the socket is down):</p>
 <pre><code>export default bar.service('station', ({ available, feed }) =&gt; {

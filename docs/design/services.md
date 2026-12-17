@@ -187,7 +187,8 @@ site ([docs/api.html](../api.html#services)); the decisions:
 - **`setup` runs at the call,** not on first access: it only declares, and an error in it
   surfaces at the line that made the service. Its code logs under the service's name (the owner
   carries it). `f.event` is not built yet. While `available` is false the service's methods throw
-  `<name>: unavailable`; the wrapper only checks, so a method still runs and logs under its caller. `lunebar msg services` lists them after
+  `<name>: unavailable` (an `async` one rejects; a plain function returning a Promise can't be told
+  apart, so it throws); the wrapper only checks, so a method still runs and logs under its caller. `lunebar msg services` lists them after
   the built-ins: the host asks the runtime's `custom_services` command for each feed's state.
 - **The last error is listed:** an error logged under a custom service's name is kept (its first
   line, with `file:line`) and shown as `last_error` in `lunebar msg services`, so a feed that

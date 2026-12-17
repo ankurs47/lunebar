@@ -107,7 +107,6 @@ class Dnd extends Derive {
  * @property {{ path: string, iface: string }} at
  * @property {Record<string, Adapter>} known the adapters, made once: they are lazy, and mako's
  *   remembers what it has seen across restarts
- * @property {() => void} centre
  *
  * @typedef {object} Fields the feeds' signals
  * @property {State<string | null>} daemon
@@ -173,7 +172,7 @@ function declare({ available, feed }, where) {
         dunst: dunst({ bus, name }),
     };
     const centre = where.open_centre ?? (() => dropdown.toggle('notifications'));
-    const context = { bus, name, at, known, centre };
+    const context = { bus, name, at, known };
     const live = new Live(available);
     const daemon = feed(
         'daemon',
@@ -277,11 +276,12 @@ function follow_daemon({ bus, name, at, known }, fields, live, ready) {
     follow_field(fields.dnd, () => adapter()?.dnd.get() ?? false);
     follow_field(fields.can, () => adapter()?.can ?? NONE);
     // Ready once the count and DND have a value, so neither settles to its init on the way.
-    effect(function* () {
+    const stop = effect(function* () {
         adapter()?.count.get();
         adapter()?.dnd.get();
         yield;
         ready();
+        stop();
     });
 }
 
