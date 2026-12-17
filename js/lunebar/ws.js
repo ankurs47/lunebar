@@ -258,8 +258,8 @@ class Connection extends Session {
                     if (!subscriber.closed) call(owner, 'a subscription', fn, picked);
                 },
                 (e) => {
-                    if (!is_empty_pick(e) && !(e instanceof AbortError))
-                        report(e, 'a subscription');
+                    if (subscriber.closed || is_empty_pick(e) || e instanceof AbortError) return;
+                    report(e, 'a subscription');
                 },
             );
     }
