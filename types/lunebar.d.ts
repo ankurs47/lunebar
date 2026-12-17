@@ -4,7 +4,7 @@
  *
  * @template [T=any]
  */
-declare class Signal$2<T = any> {
+declare class Signal$3<T = any> {
     #private;
     /**
      * The current value; subscribes the running derive or effect.
@@ -24,7 +24,7 @@ declare class Signal$2<T = any> {
      *
      * @returns {Derive<boolean>}
      */
-    get pending(): Derive<boolean>;
+    get pending(): Derive$1<boolean>;
     /**
      * A signal of `fn(value)`: `bar.derive(() => fn(s.get()))`.
      *
@@ -32,7 +32,7 @@ declare class Signal$2<T = any> {
      * @param {(value: T) => U} fn
      * @returns {Derive<U>}
      */
-    map<U>(fn: (value: T) => U): Derive<U>;
+    map<U>(fn: (value: T) => U): Derive$1<U>;
     /**
      * A signal of `a` while this one is truthy, else `b`.
      *
@@ -41,7 +41,7 @@ declare class Signal$2<T = any> {
      * @param {B} b
      * @returns {Derive<A | B>}
      */
-    choose<A, B>(a: A, b: B): Derive<A | B>;
+    choose<A, B>(a: A, b: B): Derive$1<A | B>;
     /**
      * Resolves with the value: at once unless pending, else at the first value, rejecting after
      * READY_TIMEOUT_S.
@@ -56,7 +56,7 @@ declare class Signal$2<T = any> {
  * @template [T=any]
  * @extends {Signal<T>}
  */
-declare class Cell<T = any> extends Signal$2<T> {
+declare class Cell<T = any> extends Signal$3<T> {
     /** @param {T} init PENDING for a cell pending until its first write */
     constructor(init: T);
     /** @returns {T} */
@@ -71,7 +71,7 @@ declare class Cell<T = any> extends Signal$2<T> {
  * @template [T=any]
  * @extends {Cell<T>}
  */
-declare class State$1<T = any> extends Cell<T> {
+declare class State$2<T = any> extends Cell<T> {
     /** @param {T} value */
     set(value: T): void;
     /** @param {(value: T) => T} fn */
@@ -85,7 +85,7 @@ declare class State$1<T = any> extends Cell<T> {
  * @template [T=any]
  * @extends {Signal<T>}
  */
-declare class Derive<T = any> extends Signal$2<T> {
+declare class Derive$1<T = any> extends Signal$3<T> {
     /** @returns {T} */
     get(): T;
 }
@@ -129,7 +129,7 @@ type Prop$1<T = unknown, R extends boolean = boolean> = {
      */
     reactive: R;
 };
-type Given$1<P> = P extends Prop$1<infer T, true> ? T | Signal$2<T> | (() => T) : P extends Prop$1<infer T, false> ? T : never;
+type Given$1<P> = P extends Prop$1<infer T, true> ? T | Signal$3<T> | (() => T) : P extends Prop$1<infer T, false> ? T : never;
 
 declare const CODEPOINTS: Readonly<{
     alert: 983080;
@@ -314,7 +314,7 @@ type Icons = {
 declare const icon: Icons;
 
 type AnyProp = Prop$1<any, boolean>;
-type Child$1 = Blueprint | string | number | Signal$2 | IconRef | ((ctx: Context$1) => unknown);
+type Child$1 = Blueprint | string | number | Signal$3 | IconRef | ((ctx: Context$1) => unknown);
 type Children = Child$1 | null | undefined | boolean | readonly Children[];
 /**
  * @typedef {import('./props.js').Prop<any, boolean>} AnyProp
@@ -413,7 +413,7 @@ type Config$1 = {
     /**
      * a folder in themes/, else a built-in theme
      */
-    theme?: string | Signal$2 | (() => string);
+    theme?: string | Signal$3 | (() => string);
     /**
      * `false` drops the shipped base stylesheet
      */
@@ -436,7 +436,7 @@ type ConfigOverride$1 = {
     bars?: Record<string, { [K in keyof BarConfig$1]?: BarConfig$1[K] | null; } | null> | null;
 };
 
-type Signal$1 = Signal$2;
+type Signal$2<T = any> = Signal$3<T>;
 type SourceOptions<T = any> = {
     /**
      * the value before the first `set`; without it, pending until then
@@ -462,7 +462,7 @@ type SourceOptions<T = any> = {
  * @template [T=any]
  * @extends {Cell<T>}
  */
-declare class Source<T = any> extends Cell<T> {
+declare class Source$1<T = any> extends Cell<T> {
     get(): T;
     /** Resolves with a fresh value: at once while running with one, else after starting. */
     ready(): Promise<any>;
@@ -478,18 +478,21 @@ declare class Source<T = any> extends Cell<T> {
 declare function source<T>(start: SourceOptions<T>['start'], opts?: {
     init?: T;
     linger?: number | string;
-}): Source<T>;
+}): Source$1<T>;
 /**
  * `bar.family(make, { linger })`: a function of a key that returns one shared signal per key. The
  * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
  * signal is forgotten `linger` after its last subscriber goes.
  *
- * @param {(...key: any[]) => Signal} make
+ * @template {unknown[]} K
+ * @template R
+ * @param {(...key: K) => Signal<R>} make
  * @param {{ linger?: number | string }} [opts]
+ * @returns {(...key: K) => Source<R>}
  */
-declare function family(make: (...key: any[]) => Signal$1, opts?: {
+declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>, opts?: {
     linger?: number | string;
-}): (/** @type {any[]} */ ...key: any[]) => Source<any>;
+}): (...key: K) => Source$1<R>;
 /**
  * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
  * into a derive, or a value), oldest first, gathered while it is read.
@@ -499,7 +502,7 @@ declare function family(make: (...key: any[]) => Signal$1, opts?: {
  * @param {number} n
  * @returns {Source<T[]>}
  */
-declare function history<T>(value: Signal$2<T> | (() => T) | T, n: number): Source<T[]>;
+declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
 
 /**
  * A signal of what a generator last returned, re-run while read: `bar.derive(function* ...)`.
@@ -507,26 +510,26 @@ declare function history<T>(value: Signal$2<T> | (() => T) | T, n: number): Sour
  * @template [T=any]
  * @extends {Source<T>}
  */
-declare class AsyncDerive<T = any> extends Source<T> {
+declare class AsyncDerive<T = any> extends Source$1<T> {
     /**
      * The last run's failure, or `null` since the last success.
      *
      * @type {State<any>} an Error usually, but anything can be thrown
      */
-    error: State$1<any>;
+    error: State$2<any>;
     /**
      * When the last run succeeded, in ms since the epoch; pending until one does.
      *
      * @type {State<number>}
      */
-    updated: State$1<number>;
+    updated: State$2<number>;
     /** Runs it again now (in the next flush) while read; bound, so it can be a handler. */
     refresh: () => void;
 }
 
 type Action$1<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
-    running: State$1<boolean>;
-    error: State$1<any>;
+    running: State$2<boolean>;
+    error: State$2<any>;
     cancel: () => void;
 };
 /**
@@ -599,7 +602,7 @@ type Arming = {
     /**
      * the armed key, or `null`
      */
-    armed: State$1<string | null>;
+    armed: State$2<string | null>;
     /**
      * runs `run` if `key` is armed
      * (returning its result), else arms `key`
@@ -742,7 +745,7 @@ declare const check: Readonly<{
     callback: Check$4<(...args: any[]) => unknown>;
     command: Check$4<string[]>;
     icon: Check$3<string | IconRef | null>;
-    signal: Check$4<Signal$2<any>>;
+    signal: Check$4<Signal$3<any>>;
     one_of: typeof one_of;
     list_of: typeof list_of;
     record_of: typeof record_of;
@@ -782,7 +785,7 @@ declare class Feed {
      * @param {T} init its value once `ready()` is called without it being set
      * @returns {State<T>}
      */
-    state<T>(init: T): State$1<T>;
+    state<T>(init: T): State$2<T>;
     /**
      * Runs the feed for one linger period, resolving at its `ready()`: for a method that needs
      * the connection.
@@ -796,11 +799,13 @@ declare class Feed {
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
- * @param {(tools: { available: State<boolean>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @param {(tools: { available: State<boolean>, options: State<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * `options` holds the config's `services.<name>`, `{}` until it's loaded
  * @returns {Readonly<T & { available: State<boolean> }>}
  */
 declare function service<T extends Record<string, unknown>>(name: string, setup: (tools: {
-    available: State$1<boolean>;
+    available: State$2<boolean>;
+    options: State$2<Record<string, unknown>>;
     feed: (name: string, start: (feed: {
         ready: () => void;
     }) => unknown, opts?: {
@@ -808,11 +813,11 @@ declare function service<T extends Record<string, unknown>>(name: string, setup:
     }) => Feed;
     family: typeof family;
 }) => T): Readonly<T & {
-    available: State$1<boolean>;
+    available: State$2<boolean>;
 }>;
 
 /** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
-declare class Prop extends Derive {
+declare class Prop extends Derive$1 {
     /**
      * Sets a writable property; the new value shows once the daemon announces it.
      *
@@ -828,7 +833,7 @@ declare class DBusProxy {
      *
      * @type {State<Record<string, unknown>>}
      */
-    properties: State$1<Record<string, unknown>>;
+    properties: State$2<Record<string, unknown>>;
     /** @param {string} name */
     prop(name: string): Prop;
     /**
@@ -866,7 +871,7 @@ declare class Bus {
      * @param {string} name
      * @returns {State}
      */
-    watch_name(name: string): State$1;
+    watch_name(name: string): State$2;
     /**
      * The tree of the ObjectManager at `path` of `name`, kept current: `{ [path]: { [iface]:
      * { [property]: value } } }`, or what the jq program `pick` makes of it; `null` until known.
@@ -879,7 +884,7 @@ declare class Bus {
      */
     objects(name: string, path: string, opts?: {
         pick?: string;
-    }): State$1;
+    }): State$2;
 }
 /** `bar.dbus.system` and `bar.dbus.session`. */
 declare const dbus: {
@@ -910,7 +915,7 @@ declare const dropdown$1: Readonly<{
      * @param {Target} [options]
      */
     toggle: (name: string, options?: Target) => void;
-    current: Derive<string | null>;
+    current: Derive$1<string | null>;
 }>;
 
 /**
@@ -994,7 +999,7 @@ declare function follow(cmd: string[], opts?: {
     init?: unknown;
     parse?: Parse;
     linger?: number | string;
-}): Source<any>;
+}): Source$1<any>;
 
 /**
  * `level` as `'40%'`.
@@ -1278,6 +1283,106 @@ declare function poll(every: number | string, fn: (() => unknown) | string[], op
     pick?: string;
 }): Poll<any>;
 
+type State$1 = State$2;
+type WebSocket$1 = {
+    connected: State$1;
+    /**
+     * an object is sent as JSON
+     */
+    send: (msg: unknown) => void;
+    /**
+     * the first reply with its id
+     */
+    request: (msg: Record<string, unknown>, opts?: {
+        timeout?: number | string;
+    }) => Promise<any>;
+    subscribe: (msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription$1;
+    /**
+     * the first message `match` accepts, which goes nowhere else
+     */
+    wait: (match: (msg: any) => unknown, opts?: {
+        timeout?: number | string;
+    }) => Promise<any>;
+    close: () => void;
+};
+type Subscription$1 = {
+    /**
+     * the first reply; rejects with AbortError if closed first
+     */
+    ready: Promise<any>;
+    close: () => void;
+};
+/**
+ * @typedef {import('./owner.js').Owner} Owner
+ * @typedef {import('./signal.js').State} State
+ */
+/**
+ * What `bar.ws` returns, and its callbacks get last.
+ *
+ * @typedef {object} WebSocket
+ * @property {State} connected
+ * @property {(msg: unknown) => void} send an object is sent as JSON
+ * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
+ *   Promise<any>} request the first reply with its id
+ * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
+ *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
+ * @property {() => void} close
+ */
+/**
+ * @typedef {object} Waiter a `wait` for a message
+ * @property {(msg: any) => unknown} match
+ * @property {(msg: any) => void} resolve
+ * @property {(e: Error) => void} reject
+ */
+/**
+ * @typedef {object} Subscription
+ * @property {Promise<any>} ready the first reply; rejects with AbortError if closed first
+ * @property {() => void} close
+ */
+/**
+ * @typedef {object} Pending a request waiting for its reply
+ * @property {(reply: any) => void} resolve
+ * @property {(e: Error) => void} reject
+ */
+/**
+ * @typedef {object} Subscriber
+ * @property {Record<string, unknown>} msg as given, without an id
+ * @property {(reply: any) => unknown} fn
+ * @property {Owner} owner the caller's, which it ends with
+ * @property {(reply: any) => void} first resolves `ready`
+ */
+/**
+ * `bar.ws(url, { headers, protocols, request_id, max_message_size, unsubscribe, on_open,
+ * on_message, on_close })`.
+ *
+ * @param {string} url `ws://` or `wss://`
+ * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
+ *   max_message_size?: number, unsubscribe?: (id: number) => unknown,
+ *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
+ *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators;
+ *   `max_message_size` is the largest message in bytes (16 MiB); `unsubscribe` gives the message
+ *   to send when a subscription with that id closes, which gets a fresh `request_id` of its own
+ * @returns {WebSocket}
+ */
+declare function ws(url: string, opts?: {
+    headers?: Record<string, string>;
+    protocols?: string[];
+    request_id?: string;
+    max_message_size?: number;
+    unsubscribe?: (id: number) => unknown;
+    on_open?: (ws: WebSocket$1) => unknown;
+    on_message?: (msg: any, ws: WebSocket$1) => unknown;
+    on_close?: (ws: WebSocket$1) => unknown;
+}): WebSocket$1;
+
+type Signal$1<T = any> = Signal$3<T>;
+type State<T = any> = State$2<T>;
+type Derive<T = any> = Derive$1<T>;
+type Source<T = any> = Source$1<T>;
+type WebSocket = WebSocket$1;
+type Subscription = Subscription$1;
+
 /**
  * `bar.read(path, { format, pick })`: `null` when the file doesn't exist.
  *
@@ -1301,7 +1406,7 @@ declare function read(path: string, opts?: {
 declare function secret(name: string): Promise<string | null>;
 
 type Socket = {
-    connected: State$1;
+    connected: State$2;
     /**
      * an object is sent as JSON; a newline is added
      */
@@ -1309,7 +1414,7 @@ type Socket = {
     close: () => void;
 };
 type Process = {
-    running: State$1;
+    running: State$2;
     /**
      * to its stdin, as it is
      */
@@ -1425,8 +1530,8 @@ type Entry = {
     live: boolean;
 };
 
-type Signal<T = any> = Signal$2<T>;
-type Writable<T = any> = State$1<T>;
+type Signal<T = any> = Signal$3<T>;
+type Writable<T = any> = State$2<T>;
 type Workspace = {
     /**
      * the compositor's id
@@ -2423,7 +2528,7 @@ declare function every(duration: number | string, fn: () => unknown): () => void
  */
 declare function tone(value: unknown, thresholds: Record<string, number>, opts?: {
     below?: boolean;
-}): Signal$2<string | null>;
+}): Signal$3<string | null>;
 
 /**
  * `bar.watch.file(path, { format, pick })`: `null` while the file doesn't exist.
@@ -2435,7 +2540,7 @@ declare function tone(value: unknown, thresholds: Record<string, number>, opts?:
 declare function file(path: string, opts?: {
     format?: 'text' | 'lines' | 'json';
     pick?: string;
-}): Source<any>;
+}): Source$1<any>;
 
 declare const watch_d_file: typeof file;
 declare namespace watch_d {
@@ -2456,10 +2561,10 @@ declare function fields(item: unknown): Record<string, any>;
 
 type Action = {
     (...args: any[]): unknown;
-    running: State$1<boolean>;
-    error: State$1<any>;
+    running: State$2<boolean>;
+    error: State$2<any>;
 };
-type Status = Source | Action;
+type Status = Source$1 | Action;
 
 /** The mouse button numbers, by the `button` option's names; `none` opens only from handlers. */
 declare const BUTTONS: {
@@ -2503,7 +2608,7 @@ declare function dropdown(content: Content | Blueprint, options?: Partial<Option
 /** The props every primitive takes, by name. */
 declare const COMMON_PROPS: {
     name: Prop$1<string, false>;
-    class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+    class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
     id: Prop$1<string, false>;
     tone: Prop$1<string | null, true>;
     emphasis: Prop$1<string | null, true>;
@@ -2521,13 +2626,13 @@ declare const COMMON_PROPS: {
     span: Prop$1<number, true>;
     min_width: Prop$1<number, true>;
     min_height: Prop$1<number, true>;
-    on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-    on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-    on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
     on_scroll: Prop$1<(...args: any[]) => unknown, false>;
     on_hover: Prop$1<(...args: any[]) => unknown, false>;
     dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-    status: Prop$1<Action | Source<any>, false>;
+    status: Prop$1<Action | Source$1<any>, false>;
 };
 
 type Check$1 = Check$4<any>;
@@ -2560,7 +2665,7 @@ type Spec<C extends readonly Check$1[] = readonly Check$1[], O extends Record<st
      */
     render: (content: any[], options: Record<string, any>, context: Context, shared: any) => Child | null;
 };
-type Takes<C, Kept extends boolean> = C extends Check$4<infer T> ? (Kept extends true ? T : T | Signal$2<T> | (() => T)) : never;
+type Takes<C, Kept extends boolean> = C extends Check$4<infer T> ? (Kept extends true ? T : T | Signal$3<T> | (() => T)) : never;
 type DefinedContent<C extends readonly Check$1[], F extends Fixed> = {
     [K in keyof C]?: Takes<C[K], K extends `${Extract<F[number], number>}` ? true : false>;
 };
@@ -2587,7 +2692,7 @@ declare const battery: DefinedWidget<[], {
     percent: Check$4<boolean>;
     format: Check$4<(...args: any[]) => unknown>;
     source: Check$4<{
-        percent: Signal$2<any>;
+        percent: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["warning", "critical", "percent", "format", "source"]>;
 
@@ -2604,7 +2709,7 @@ declare const network: DefinedWidget<[], {
     format: Check$4<(...args: any[]) => unknown>;
     editor: typeof command_or_null;
     source: Check$4<{
-        links: Signal$2<any>;
+        links: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["label", "max_chars", "format", "editor", "source"]>;
 
@@ -2618,7 +2723,7 @@ declare const bluetooth: DefinedWidget<[], {
     count: Check$4<boolean>;
     manager: typeof command_or_null;
     source: Check$4<{
-        devices: Signal$2<any>;
+        devices: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["when_off", "count", "manager", "source"]>;
 
@@ -2637,7 +2742,7 @@ declare const brightness: DefinedWidget<[], {
     scroll_step: Check$4<number>;
     percent: Check$4<boolean>;
     source: Check$4<{
-        displays: Signal$2<any>;
+        displays: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["display", "scroll_step", "percent", "source"]>;
 
@@ -2668,7 +2773,7 @@ declare const focused_window: DefinedWidget<[], {
     format: Check$4<(...args: any[]) => unknown>;
     output: Check$4<"any" | "own">;
     source: Check$4<{
-        windows: Signal$2<any>;
+        windows: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["max_chars", "icon", "format", "output", "source"]>;
 
@@ -2683,7 +2788,7 @@ declare const focused_window: DefinedWidget<[], {
 declare const media: DefinedWidget<[], {
     max_chars: Check$4<number>;
     source: Check$4<{
-        player: Signal$2<any>;
+        player: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["max_chars", "source"]>;
 
@@ -2695,7 +2800,7 @@ declare const media: DefinedWidget<[], {
 declare const notifications: DefinedWidget<[], {
     badge: Check$4<boolean>;
     source: Check$4<{
-        count: Signal$2<any>;
+        count: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["badge", "source"]>;
 
@@ -2708,7 +2813,7 @@ declare const peripherals: DefinedWidget<[], {
     warning: Check$4<number>;
     critical: Check$4<number>;
     source: Check$4<{
-        devices: Signal$2<any>;
+        devices: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["warning", "critical", "source"]>;
 
@@ -2718,7 +2823,7 @@ declare function commands_check(v: unknown): string | null;
 declare const power_menu: DefinedWidget<[], {
     commands: typeof commands_check;
     source: Check$4<{
-        can: Signal$2<any>;
+        can: Signal$3<any>;
     } & Record<string, unknown>>;
 }, string[]>;
 
@@ -2727,7 +2832,7 @@ declare const power_profile: DefinedWidget<[], {
     label: Check$4<boolean>;
     names: Check$2<Record<string, string>>;
     source: Check$4<{
-        profile: Signal$2<any>;
+        profile: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["label", "names", "source"]>;
 
@@ -2741,7 +2846,7 @@ declare const quick_settings: DefinedWidget<[], {
 /** `w.stay_awake({ source })`. */
 declare const stay_awake: DefinedWidget<[], {
     source: Check$4<{
-        stay_awake: Signal$2<any>;
+        stay_awake: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["source"]>;
 
@@ -2756,10 +2861,10 @@ declare const system: DefinedWidget<[], {
     history: Check$4<unknown>;
     warning: Check$2<string | null | undefined>;
     source: Check$4<{
-        cpu: Signal$2<any>;
+        cpu: Signal$3<any>;
     } & Record<string, unknown>>;
     sensors: Check$4<{
-        temperature: Signal$2<any>;
+        temperature: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["show", "levels", "format", "graph", "history", "source", "sensors"]>;
 
@@ -2774,7 +2879,7 @@ declare const taskbar: DefinedWidget<[], {
     group: Check$4<boolean>;
     filter: Check$4<"all" | "output" | "workspace">;
     source: Check$4<{
-        windows: Signal$2<any>;
+        windows: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["group", "filter", "source"]>;
 
@@ -2783,7 +2888,7 @@ declare const tray: DefinedWidget<[], {
     hidden: Check$2<any[]>;
     passive: Check$4<boolean>;
     source: Check$4<{
-        items: Signal$2<any>;
+        items: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["hidden", "passive", "source"]>;
 
@@ -2791,7 +2896,7 @@ declare const tray: DefinedWidget<[], {
 /** `w.urgent({ source })`. */
 declare const urgent: DefinedWidget<[], {
     source: Check$4<{
-        windows: Signal$2<any>;
+        windows: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["source"]>;
 
@@ -2816,7 +2921,7 @@ declare const volume: DefinedWidget<[], {
     streams: Check$4<boolean>;
     inputs: Check$4<boolean>;
     source: Check$4<{
-        volume: Signal$2<any>;
+        volume: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["scroll_step", "mic", "percent", "streams", "inputs", "source"]>;
 
@@ -2853,7 +2958,7 @@ declare const workspaces: DefinedWidget<[], {
     apps: Check$4<boolean>;
     scroll: Check$4<boolean>;
     source: Check$4<{
-        workspaces: Signal$2<any>;
+        workspaces: Signal$3<any>;
     } & Record<string, unknown>>;
 }, readonly ["output", "format", "apps", "scroll", "source"]>;
 
@@ -2902,9 +3007,9 @@ declare namespace ___builtins_all_js {
   };
 }
 
-type EmptyText = Signal$2<string | number | null> | (() => string | number | null) | string | number | null;
+type EmptyText = Signal$3<string | number | null> | (() => string | number | null) | string | number | null;
 type Empty = {
-    icon?: IconRef | string | null | Signal$2<IconRef | string | null> | (() => IconRef | string | null);
+    icon?: IconRef | string | null | Signal$3<IconRef | string | null> | (() => IconRef | string | null);
     title?: EmptyText;
     note?: EmptyText;
     action?: Child$1;
@@ -2918,7 +3023,7 @@ type Confirm = true | string | {
 declare const primitives: {
     row: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -2936,19 +3041,19 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     column: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -2966,19 +3071,19 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     group: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -2996,18 +3101,18 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     grid: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3025,20 +3130,20 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         columns: Prop$1<number, true>;
         gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3056,20 +3161,20 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         max_per_line: Prop$1<number, true>;
         spacing: Prop$1<number, true>;
         homogeneous: Prop$1<boolean, true>;
     }>;
     scroll: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3087,20 +3192,20 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         max_height: Prop$1<number, true>;
         max_width: Prop$1<number, true>;
         horizontal: Prop$1<boolean, true>;
     }>;
     overlay: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3118,17 +3223,17 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
     }>;
     stack: WidgetFunction<readonly ["page", "pages"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3146,20 +3251,20 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         page: Prop$1<unknown, true>;
         pages: Prop$1<unknown, false>;
         transition: Prop$1<string, true>;
     }>;
     revealer: WidgetFunction<readonly ["reveal", "children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3177,20 +3282,20 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         reveal: Prop$1<boolean, true>;
         transition: Prop$1<string, true>;
         duration: Prop$1<string | number, true>;
     }>;
     separator: WidgetFunction<readonly [], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3208,18 +3313,18 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         orientation: Prop$1<"horizontal" | "vertical", true>;
     }>;
     label: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3237,13 +3342,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3253,7 +3358,7 @@ declare const primitives: {
     }>;
     text: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3271,13 +3376,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3288,7 +3393,7 @@ declare const primitives: {
     }>;
     title: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3306,13 +3411,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3322,7 +3427,7 @@ declare const primitives: {
     }>;
     caption: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3340,13 +3445,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3356,7 +3461,7 @@ declare const primitives: {
     }>;
     detail: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3374,13 +3479,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3390,7 +3495,7 @@ declare const primitives: {
     }>;
     note: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3408,13 +3513,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3424,7 +3529,7 @@ declare const primitives: {
     }>;
     display: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3442,13 +3547,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         markup: Prop$1<boolean, false>;
         max_chars: Prop$1<number, true>;
@@ -3458,7 +3563,7 @@ declare const primitives: {
     }>;
     icon: WidgetFunction<readonly ["icon"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3476,18 +3581,18 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         icon: Prop$1<string | IconRef | null, true>;
     }>;
     image: WidgetFunction<readonly ["src"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3505,19 +3610,19 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         src: Prop$1<unknown, true>;
         fit: Prop$1<string, true>;
     }>;
     progress: WidgetFunction<readonly ["value"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3535,13 +3640,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         value: Prop$1<number, true>;
         min: Prop$1<number, true>;
         max: Prop$1<number, true>;
@@ -3550,7 +3655,7 @@ declare const primitives: {
     }>;
     spinner: WidgetFunction<readonly ["spinning"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3568,18 +3673,18 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         spinning: Prop$1<boolean, true>;
     }>;
     graph: WidgetFunction<readonly ["values"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3597,13 +3702,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         values: Prop$1<(number | null | undefined)[], true>;
         kind: Prop$1<"area" | "bars" | "line", true>;
         min: Prop$1<number | null, true>;
@@ -3613,7 +3718,7 @@ declare const primitives: {
     }>;
     button: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3631,18 +3736,18 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         confirm: Prop$1<Confirm, false>;
     }>;
     icon_button: WidgetFunction<readonly ["icon"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3660,19 +3765,19 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         confirm: Prop$1<Confirm, false>;
         icon: Prop$1<string | IconRef | null, true>;
     }>;
     slider: WidgetFunction<readonly ["value"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3690,13 +3795,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         value: Prop$1<number | null, true>;
         min: Prop$1<number, true>;
         max: Prop$1<number, true>;
@@ -3707,7 +3812,7 @@ declare const primitives: {
     }>;
     switch: WidgetFunction<readonly ["active"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3725,19 +3830,19 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         active: Prop$1<boolean, true>;
         on_toggle: Prop$1<(...args: any[]) => unknown, false>;
     }>;
     entry: WidgetFunction<readonly ["text"], {
         name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$2<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
         id: Prop$1<string, false>;
         tone: Prop$1<string | null, true>;
         emphasis: Prop$1<string | null, true>;
@@ -3755,13 +3860,13 @@ declare const primitives: {
         span: Prop$1<number, true>;
         min_width: Prop$1<number, true>;
         min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
         on_scroll: Prop$1<(...args: any[]) => unknown, false>;
         on_hover: Prop$1<(...args: any[]) => unknown, false>;
         dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source<any>, false>;
+        status: Prop$1<Action | Source$1<any>, false>;
         text: Prop$1<string | number | null, true>;
         placeholder: Prop$1<string, true>;
         password: Prop$1<boolean, false>;
@@ -3818,7 +3923,7 @@ declare const primitives: {
     banner: DefinedWidget<readonly [Check$4<string | number | null>], {}, []>;
     chip: DefinedWidget<readonly [Check$4<string | number | null>], {
         icon: Check$3<string | IconRef | null>;
-        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        on_click: Check$4<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
     }, readonly ["on_click"]>;
     empty: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<string | number | null>], {
         note: Check$4<string | number | null>;
@@ -3858,9 +3963,9 @@ declare const primitives: {
         source: Check$4<string | number | null>;
         actions: Check$3<unknown>;
         key: Check$3<unknown>;
-        dismiss: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        dismiss: Check$4<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         dismissable: Check$4<boolean>;
-        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        on_click: Check$4<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         sensitive: Check$4<boolean>;
     }, readonly ["key", "dismiss", "on_click"]>;
     header: DefinedWidget<readonly [Check$4<string | number | null>], {
@@ -3907,7 +4012,7 @@ declare const primitives: {
         error: Check$4<unknown>;
         expanded: Check$4<boolean>;
         body: Check$4<unknown>;
-        on_click: Check$4<(string | Signal$2<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
+        on_click: Check$4<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown)>;
         confirm: Check$3<Confirm>;
         sensitive: Check$4<boolean>;
         tone: Check$4<string | null>;
@@ -3951,96 +4056,6 @@ type Builtins = typeof ___builtins_all_js;
 /** @typedef {typeof import('../builtins/all.js')} Builtins */
 /** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
 declare const w: Readonly<typeof primitives & Builtins>;
-
-type State = State$1;
-type WebSocket = {
-    connected: State;
-    /**
-     * an object is sent as JSON
-     */
-    send: (msg: unknown) => void;
-    /**
-     * the first reply with its id
-     */
-    request: (msg: Record<string, unknown>, opts?: {
-        timeout?: number | string;
-    }) => Promise<any>;
-    subscribe: (msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription;
-    /**
-     * the first message `match` accepts, which goes nowhere else
-     */
-    wait: (match: (msg: any) => unknown, opts?: {
-        timeout?: number | string;
-    }) => Promise<any>;
-    close: () => void;
-};
-type Subscription = {
-    /**
-     * the first reply; rejects with AbortError if closed first
-     */
-    ready: Promise<any>;
-    close: () => void;
-};
-/**
- * @typedef {import('./owner.js').Owner} Owner
- * @typedef {import('./signal.js').State} State
- */
-/**
- * What `bar.ws` returns, and its callbacks get last.
- *
- * @typedef {object} WebSocket
- * @property {State} connected
- * @property {(msg: unknown) => void} send an object is sent as JSON
- * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
- *   Promise<any>} request the first reply with its id
- * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
- * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
- *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
- * @property {() => void} close
- */
-/**
- * @typedef {object} Waiter a `wait` for a message
- * @property {(msg: any) => unknown} match
- * @property {(msg: any) => void} resolve
- * @property {(e: Error) => void} reject
- */
-/**
- * @typedef {object} Subscription
- * @property {Promise<any>} ready the first reply; rejects with AbortError if closed first
- * @property {() => void} close
- */
-/**
- * @typedef {object} Pending a request waiting for its reply
- * @property {(reply: any) => void} resolve
- * @property {(e: Error) => void} reject
- */
-/**
- * @typedef {object} Subscriber
- * @property {Record<string, unknown>} msg as given, without an id
- * @property {(reply: any) => unknown} fn
- * @property {Owner} owner the caller's, which it ends with
- * @property {(reply: any) => void} first resolves `ready`
- */
-/**
- * `bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })`.
- *
- * @param {string} url `ws://` or `wss://`
- * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
- *   unsubscribe?: (id: number) => unknown,
- *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
- *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators;
- *   `unsubscribe` gives the message to send when a subscription with that id closes
- * @returns {WebSocket}
- */
-declare function ws(url: string, opts?: {
-    headers?: Record<string, string>;
-    protocols?: string[];
-    request_id?: string;
-    unsubscribe?: (id: number) => unknown;
-    on_open?: (ws: WebSocket) => unknown;
-    on_message?: (msg: any, ws: WebSocket) => unknown;
-    on_close?: (ws: WebSocket) => unknown;
-}): WebSocket;
 
 declare const dropdowns: Readonly<{
     bluetooth: (options?: Record<string, unknown> | undefined) => Blueprint;
@@ -4107,12 +4122,12 @@ declare function try_import(path: string): Promise<Record<string, any> | null>;
  * @param {T} [init]
  * @returns {State<T>}
  */
-declare function state<T>(init?: T): State$1<T>;
+declare function state<T>(init?: T): State$2<T>;
 declare function derive<T>(fn: () => Generator<unknown, T, any>, opts?: {
     init?: T;
     linger?: number | string;
 }): AsyncDerive<T>;
-declare function derive<T>(fn: () => T): Derive<T>;
+declare function derive<T>(fn: () => T): Derive$1<T>;
 
 export { AbortError, ExecError, HttpError, PickError, action, after, all, apps, arming, caps, check, config_dir, dbus, derive, dropdown$1 as dropdown, dropdowns, effect, env, every, exec, family, fields, follow, format_d as format, history, hostname, http_d as http, icon, ipc_d as ipc, levels, on_cleanup, poll, process, race, read, secret, service, sleep, socket, source, spawn, state, svc, tone, try_import, version, w, watch_d as watch, ws };
-export type { BarConfig, Check, Config, ConfigOverride };
+export type { BarConfig, Check, Config, ConfigOverride, Derive, Signal$1 as Signal, Source, State, Subscription, WebSocket };

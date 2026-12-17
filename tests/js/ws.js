@@ -102,7 +102,7 @@ test('wait times out, and rejects when the connection closes', async () => {
     owner.dispose();
 });
 
-test('unsubscribe sends its message when a subscription closes', async () => {
+test('unsubscribe sends its message with a request id of its own; the reply goes nowhere', async () => {
     const owner = new Owner();
     /** @type {any[]} */
     const got = [];
@@ -115,8 +115,21 @@ test('unsubscribe sends its message when a subscription closes', async () => {
     const sub = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
     const first = await sub.ready;
     sub.close();
-    await until(() => got.length === 1);
-    assert_eq(got[0], { type: 'unsubscribe', subscription: first.id });
+    const sent = await socket.wait((/** @type {any} */ m) => m.type === 'unsubscribe');
+    assert_eq(sent.subscription, first.id);
+    assert_eq(typeof sent.id, 'number');
+    assert_eq(sent.id !== first.id, true);
+    await settle();
+    assert_eq(got.length, 0, 'the reply was taken');
+    owner.dispose();
+});
+
+test('a message over max_message_size closes the connection', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url, { max_message_size: 1000 }));
+    await until(() => socket.connected.peek());
+    host.ws_push('x'.repeat(2000));
+    await until(() => !socket.connected.peek());
     owner.dispose();
 });
 

@@ -122,7 +122,7 @@ test('ready() starts a stopped source for its first value', async () => {
 test('a family shares one signal per key and forgets unread ones', async () => {
     /** @type {[string, number][]} */
     const made = [];
-    const value = family((/** @type {string} */ query, every = 30) => {
+    const value = family((/** @type {string} */ query, /** @type {number} */ every = 30) => {
         made.push([query, every]);
         return state(`${query}@${every}`);
     });

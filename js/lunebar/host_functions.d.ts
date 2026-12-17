@@ -332,7 +332,12 @@ export type BarsEvent =
 export interface Openings {
     socket: { args: [path: string]; events: StreamEvent };
     websocket: {
-        args: [url: string, headers: Record<string, string>, protocols: string[]];
+        args: [
+            url: string,
+            headers: Record<string, string>,
+            protocols: string[],
+            max_message_bytes: number,
+        ];
         events: WebSocketEvent;
     };
     /** All the properties each time; a signal's name and arguments. */

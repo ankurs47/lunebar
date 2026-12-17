@@ -13,7 +13,10 @@ import { effect } from './effect.js';
 import { current_owner, Owner } from './owner.js';
 import { as_signal, Cell, PENDING, untracked } from './signal.js';
 
-/** @typedef {import('./signal.js').Signal} Signal */
+/**
+ * @template [T=any]
+ * @typedef {import('./signal.js').Signal<T>} Signal
+ */
 import { call } from './task.js';
 import { seconds, within } from './time.js';
 import { effect as alien_effect, getActiveSub } from './vendor/alien-signals/index.mjs';
@@ -207,8 +210,11 @@ export function source(start, opts = {}) {
  * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
  * signal is forgotten `linger` after its last subscriber goes.
  *
- * @param {(...key: any[]) => Signal} make
+ * @template {unknown[]} K
+ * @template R
+ * @param {(...key: K) => Signal<R>} make
  * @param {{ linger?: number | string }} [opts]
+ * @returns {(...key: K) => Source<R>}
  */
 export function family(make, opts = {}) {
     argument('bar.family', callback, make);

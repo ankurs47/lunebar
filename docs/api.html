@@ -351,7 +351,7 @@ if (reply.ok) console.log('created', reply.json);</code></pre>
 
 <h2 id="ws">WebSockets</h2>
 <h3 id="ws-connecting">Connecting</h3>
-<p><code>bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })</code>
+<p><code>bar.ws(url, { headers, protocols, request_id, max_message_size, unsubscribe, on_open, on_message, on_close })</code>
 reconnects with backoff, pings every 30 s, and closes with its owner.</p>
 <p>In practice:</p>
 <pre><code>bar.ws('wss://example.com/stream', {
@@ -369,7 +369,10 @@ reconnects with backoff, pings every 30 s, and closes with its owner.</p>
 </table>
 <p><code>request_id</code> is the field the ids go in (<code>'id'</code> by default); messages
 arrive parsed when they're JSON, else as text. Subscriptions go out once <code>on_open</code> has
-finished and again, with new ids, after each reconnect.</p>
+finished and again, with new ids, after each reconnect. <code>unsubscribe(id)</code> returns the
+message to send when a subscription closes; it gets an id of its own under <code>request_id</code>,
+and its reply isn't passed on. <code>max_message_size</code> is the largest message taken, in bytes
+(16 MiB by default); a bigger one closes the connection, which then reconnects.</p>
 
 <h2 id="processes">Processes and files</h2>
 <h3 id="processes-commands">Running commands</h3>

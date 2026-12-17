@@ -21,6 +21,8 @@ pub struct Connect {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub protocols: Vec<String>,
+    /// The largest message accepted, in bytes; a bigger one closes the connection.
+    pub max_message_bytes: u32,
 }
 
 /// An open connection. Dropping it closes it with `1000` (normal) and stops its callbacks.
@@ -42,6 +44,7 @@ impl WebSocket {
         let opening = open(session.clone(), message, to.protocols);
         let connection =
             super::within(CONNECT_TIMEOUT, opening, || "timed out connecting".into()).await?;
+        connection.set_max_incoming_payload_size(u64::from(to.max_message_bytes));
         connection.set_keepalive_interval(KEEPALIVE_S);
         connection.set_keepalive_pong_timeout(PONG_TIMEOUT_S);
         let handlers = Handlers::new(&connection, watch(&connection, on_message, on_end));

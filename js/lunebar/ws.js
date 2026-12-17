@@ -13,10 +13,20 @@ import { call } from './task.js';
 import { seconds, within } from './time.js';
 
 const REQUEST_TIMEOUT_S = 10;
+/** The largest message taken by default; libsoup's own 128 KiB is too small for a state dump. */
+const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
+
+/** @type {import('./checks.js').Check<number>} */
+const positive_integer = (v) =>
+    typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 0xffffffff
+        ? null
+        : 'a whole number of bytes';
+
 const OPTIONS = {
     headers: string_record,
     protocols: strings,
     request_id: string,
+    max_message_size: positive_integer,
     unsubscribe: callback,
     on_open: callback,
     on_message: callback,
@@ -74,14 +84,16 @@ const ws_url = (v) =>
  */
 
 /**
- * `bar.ws(url, { headers, protocols, request_id, unsubscribe, on_open, on_message, on_close })`.
+ * `bar.ws(url, { headers, protocols, request_id, max_message_size, unsubscribe, on_open,
+ * on_message, on_close })`.
  *
  * @param {string} url `ws://` or `wss://`
  * @param {{ headers?: Record<string, string>, protocols?: string[], request_id?: string,
- *   unsubscribe?: (id: number) => unknown,
+ *   max_message_size?: number, unsubscribe?: (id: number) => unknown,
  *   on_open?: (ws: WebSocket) => unknown, on_message?: (msg: any, ws: WebSocket) => unknown,
  *   on_close?: (ws: WebSocket) => unknown }} [opts] the callbacks may be generators;
- *   `unsubscribe` gives the message to send when a subscription with that id closes
+ *   `max_message_size` is the largest message in bytes (16 MiB); `unsubscribe` gives the message
+ *   to send when a subscription with that id closes, which gets a fresh `request_id` of its own
  * @returns {WebSocket}
  */
 export function ws(url, opts = {}) {
@@ -91,6 +103,7 @@ export function ws(url, opts = {}) {
         headers = {},
         protocols = [],
         request_id = 'id',
+        max_message_size = MAX_MESSAGE_BYTES,
         unsubscribe,
         on_open,
         on_message,
@@ -99,6 +112,7 @@ export function ws(url, opts = {}) {
     return new Connection(url, request_id, unsubscribe).start({
         headers,
         protocols,
+        max_message_size,
         on_open,
         on_message,
         on_close,
@@ -147,12 +161,13 @@ class Connection extends Session {
     /**
      * Starts connecting; the handle.
      *
-     * @param {{ headers: Record<string, string>, protocols: string[],
+     * @param {{ headers: Record<string, string>, protocols: string[], max_message_size: number,
      *   on_open?: Function, on_message?: Function, on_close?: Function }} opts
      */
-    start({ headers, protocols, on_open, on_message, on_close }) {
+    start({ headers, protocols, max_message_size, on_open, on_message, on_close }) {
         this.keep_open({
-            open: (owner) => HostStream.websocket(this.url, headers, protocols, owner),
+            open: (owner) =>
+                HostStream.websocket(this.url, headers, protocols, max_message_size, owner),
             up: (stream, live) => this.opened_with(stream, live, on_open),
             line: (text, live) => this.message(text, live, on_message),
             down: () => this.closed(on_close),
@@ -331,7 +346,12 @@ class Connection extends Session {
      */
     send_unsubscribe(message, id) {
         try {
-            this.send(message(id));
+            const msg = message(id);
+            if (msg === null || typeof msg !== 'object') return this.send(msg);
+            // A protocol of numbered requests wants a number on this one too; its reply is of no use.
+            const own = this.next_id++;
+            this.send({ [this.request_id]: own, ...msg });
+            this.pending.set(own, { resolve() {}, reject() {} });
         } catch (e) {
             report(e, 'unsubscribe');
         }

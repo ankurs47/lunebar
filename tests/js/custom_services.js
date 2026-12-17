@@ -1,7 +1,7 @@
 // bar.service (services.md, "Custom services"): feeds that run only while read, pending until
 // `ready()`, `use()` for methods, and the log source.
 
-import { describe_services } from 'lunebar:/lunebar/custom_service.js';
+import { configure_custom_service, describe_services } from 'lunebar:/lunebar/custom_service.js';
 import { log_source } from 'lunebar:/lunebar/owner.js';
 import { derive, effect, on_cleanup, service } from 'lunebar';
 import { assert_eq, run, settle, test, thrown, wait } from './harness.js';
@@ -235,6 +235,20 @@ test('a feed updating its own signal does not keep itself running', async () => 
         await wait(20);
     }
     assert_eq(stops, 1, 'stopped after its linger despite the updates');
+});
+
+test("a service reads the config's options for it, {} until given", () => {
+    /** @type {any} */
+    let seen = null;
+    service('with_options', ({ options }) => {
+        seen = options;
+        return {};
+    });
+    assert_eq(seen.peek(), {});
+    assert_eq(configure_custom_service('with_options', { url: 'ws://x' }), true);
+    assert_eq(seen.peek(), { url: 'ws://x' });
+    assert_eq(msg(() => configure_custom_service('with_options', 3)).includes('an object'), true);
+    assert_eq(configure_custom_service('not_custom', {}), false);
 });
 
 await run();

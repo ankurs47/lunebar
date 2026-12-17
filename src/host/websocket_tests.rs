@@ -11,6 +11,7 @@ fn connect(server: &FakeServer, received: &Received, end: &End) -> Result<WebSoc
         url: format!("{}{WEBSOCKET_PATH}", server.url().replacen("http", "ws", 1)),
         headers: vec![("X-Key".into(), "k".into())],
         protocols: Vec::new(),
+        max_message_bytes: 1 << 20,
     };
     let (received, end) = (received.clone(), end.clone());
     let http = Http::new(None);
@@ -69,8 +70,12 @@ fn a_refused_connection_fails() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         drop(listener);
-        let to =
-            Connect { url: format!("ws://127.0.0.1:{port}/"), headers: vec![], protocols: vec![] };
+        let to = Connect {
+            url: format!("ws://127.0.0.1:{port}/"),
+            headers: vec![],
+            protocols: vec![],
+            max_message_bytes: 1 << 20,
+        };
         let http = Http::new(None);
         let connecting = WebSocket::connect(http.session(), to, |_| {}, |_| {});
         assert!(glib::MainContext::default().block_on(connecting).is_err());

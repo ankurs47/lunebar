@@ -183,6 +183,8 @@ site ([docs/api.html](../api.html#services)); the decisions:
   surfaces at the line that made the service. Its code logs under the service's name (the owner
   carries it). `f.event` and `available` gating methods are not built yet. `lunebar msg services` lists them after
   the built-ins: the host asks the runtime's `custom_services` command for each feed's state.
+- **Options are a signal:** `setup` runs before the config's `services.<name>` is known, so it
+  gets them as `options`, `{}` until the config loads, read by a feed when it starts.
 - **Filter at the source:** subscribe to what the service shows, never the whole stream.
 - **Sources are code;** only reductions are declarative (`pick`). A whole source as a spec Rust
   runs was rejected.

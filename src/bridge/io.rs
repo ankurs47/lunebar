@@ -72,15 +72,20 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
 }
 
-// websocket(url, headers, protocols): the connection; then `message` with each message's text and
-// `ended` with `{ error }`.
+// websocket(url, headers, protocols, max_message_bytes): the connection; then `message` with each
+// message's text and `ended` with `{ error }`.
 fn connect_websocket(
     b: &Rc<Bridge>,
     args: Args,
     events: Events,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
     let headers = args.string_map(1)?;
-    let to = websocket::Connect { url: args.string(0)?, headers, protocols: args.strings(2)? };
+    let to = websocket::Connect {
+        url: args.string(0)?,
+        headers,
+        protocols: args.strings(2)?,
+        max_message_bytes: args.u32(3)?,
+    };
     let session = b.options.http.session().clone();
     let on_message = events.to("message");
     let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));

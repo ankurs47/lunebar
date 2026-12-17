@@ -91,11 +91,12 @@ export class HostStream {
      * @param {string} url
      * @param {Record<string, string>} headers
      * @param {string[]} protocols
+     * @param {number} max_message_bytes
      * @param {Owner} owner
      * @returns {Promise<HostStream>}
      */
-    static websocket(url, headers, protocols, owner) {
-        return HostStream.#open(owner, 'websocket', [url, headers, protocols]);
+    static websocket(url, headers, protocols, max_message_bytes, owner) {
+        return HostStream.#open(owner, 'websocket', [url, headers, protocols, max_message_bytes]);
     }
 
     /**

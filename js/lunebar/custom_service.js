@@ -23,6 +23,29 @@ const RESERVED = new Set(['core', 'config']);
 const made = new Map();
 
 /**
+ * The `options` signal of each custom service, which `services.<name>` of the config sets.
+ *
+ * @type {Map<string, State<Record<string, unknown>>>}
+ */
+const options_of = new Map();
+
+/**
+ * Hands the custom service `name`, if there is one, its `services.<name>` from the config.
+ *
+ * @param {string} name
+ * @param {unknown} options
+ * @returns {boolean} whether `name` is a custom service
+ */
+export function configure_custom_service(name, options) {
+    const signal = options_of.get(name);
+    if (!signal) return false;
+    if (!is_plain_object(options))
+        throw new Error(`services.${name}: expected an object of options`);
+    signal.set(options);
+    return true;
+}
+
+/**
  * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
  * gives it `init` if the feed hasn't set it by then. Reading it counts as reading the feed.
  *
@@ -186,18 +209,22 @@ function feed(feeds, name, start, opts = {}) {
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
- * @param {(tools: { available: State<boolean>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * @param {(tools: { available: State<boolean>, options: State<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
+ * `options` holds the config's `services.<name>`, `{}` until it's loaded
  * @returns {Readonly<T & { available: State<boolean> }>}
  */
 export function service(name, setup) {
     check_name(name);
     argument('bar.service', callback, setup, 'setup');
     const available = new State(true);
+    /** @type {State<Record<string, unknown>>} */
+    const options = new State({});
     const owner = new Owner(root, name);
     /** @type {Feed[]} */
     const feeds = [];
     const tools = {
         available,
+        options,
         feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
             feed(feeds, n, start, opts),
         family,
@@ -212,6 +239,7 @@ export function service(name, setup) {
         }
         // Named only now: a setup that failed leaves the name free for the fix on reload.
         made.set(name, feeds);
+        options_of.set(name, options);
         return Object.freeze({ ...declared, available });
     } catch (e) {
         owner.dispose();
