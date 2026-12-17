@@ -137,6 +137,15 @@ test('a toggle shows its state as an icon and the selected state', async () => {
     assert_eq(has(tree(), 'selected'), true);
 });
 
+test("a toggle's note is a second line under its label, following its function", async () => {
+    const on = state(false);
+    const tree = mount(w.toggle(on, { label: 'VPN', note: () => (on.get() ? 'Work' : 'Off') }));
+    assert_eq(texts(tree()), ['VPN', 'Off']);
+    on.set(true);
+    await settle();
+    assert_eq(texts(tree()), ['VPN', 'Work']);
+});
+
 test('a cycle shows the name of its value, as a class too; hidden while null', async () => {
     const mode = state(/** @type {string | null} */ ('a'));
     const tree = mount(w.cycle(mode, ['a', 'b'], { names: { a: 'Alpha' } }));

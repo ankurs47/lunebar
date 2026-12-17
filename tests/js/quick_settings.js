@@ -56,12 +56,12 @@ test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follo
     const tiles = with_class(panel.tree(), 'tiles')[0];
     assert_eq(
         texts(tiles),
-        ['Wi-Fi', 'Bluetooth', 'Do not disturb'],
-        'no stay awake without the cap',
+        ['Wi-Fi', 'Home', 'Bluetooth', 'Pods', 'Do not disturb', 'Off'],
+        'no stay awake without the cap; each says what it is on for',
     );
     assert_eq(with_class(panel.tree(), 'power_profiles').length, 1, 'the profile picker');
     assert_eq(texts(panel.tree()).includes('Panel'), true, "a display's row");
-    // Each tile is a `.tile` in the flow's slot, its switch in it.
+    // Each tile is a `.tile` in the grid, its switch in it.
     const toggle = (/** @type {number} */ i) =>
         with_class(with_class(tiles, 'tile')[i], 'toggle')[0];
     assert_eq(with_class(tiles, 'tile').length, 3, 'every tile is a .tile');
@@ -73,7 +73,19 @@ test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follo
     await settle();
     const lit = with_class(with_class(panel.tree(), 'tile')[2], 'toggle')[0];
     assert_eq(has(lit, 'selected'), true, 'do not disturb switches on');
+    assert_eq(texts(lit), ['Do not disturb', 'Pop-ups silenced']);
+    network({ links: [] });
+    host.fake_bluetooth({ powered: false, devices: [PODS] });
+    await settle();
+    assert_eq(texts(with_class(panel.tree(), 'tiles')[0]).slice(0, 4), [
+        'Wi-Fi',
+        'Not connected',
+        'Bluetooth',
+        'Off',
+    ]);
     panel.dispose();
+    network();
+    host.fake_bluetooth({ powered: true, devices: [PODS] });
 });
 
 /** @param {{ tree(): Tree }} panel */
@@ -89,12 +101,27 @@ const click = (button) =>
 test("the Wi-Fi tile's chevron opens the networks, built only while open", async () => {
     network({ networks: [{ ssid: 'Home', strength: 64, security: 'wpa2', active: true }] });
     await settle();
-    const panel = opened(() => dropdowns.quick_settings({ source: {} }));
+    const source = { notifications: notifications() };
+    const panel = opened(() => dropdowns.quick_settings({ source }));
     const lists = () => with_class(panel.tree(), 'wifi_networks').length;
     assert_eq([wifi_chevron(panel).visible, lists()], [true, 0]);
     click(wifi_chevron(panel));
     await settle();
     assert_eq(texts(panel.tree()).includes('Home'), true, 'the network in range');
+    // Across the grid, right under the radios' line and over the other switches'.
+    // By row: GTK's child order isn't the cells' order.
+    const cells = with_class(panel.tree(), 'tiles')[0]
+        .children.map((c) => [has(c, 'drawer') ? 'drawer' : texts(c)[0], c.cell])
+        .sort(([, a], [, b]) => {
+            const [p, q] = /** @type {{ row: number, column: number }[]} */ ([a, b]);
+            return p.row - q.row || p.column - q.column;
+        });
+    assert_eq(cells, [
+        ['Wi-Fi', { column: 0, row: 0, width: 1 }],
+        ['Bluetooth', { column: 1, row: 0, width: 1 }],
+        ['drawer', { column: 0, row: 1, width: 2 }],
+        ['Do not disturb', { column: 0, row: 2, width: 2 }],
+    ]);
     click(wifi_chevron(panel));
     await settle();
     assert_eq(lists(), 0, 'closed: freed');
@@ -171,6 +198,37 @@ test("the Bluetooth tile's chevron opens the devices; only a search scans", asyn
     host.fake_bluetooth({ powered: true, devices: [PODS] });
 });
 
+test('an odd last tile takes its whole line; an even count fills both columns', async () => {
+    await settle();
+    const quiet = { ...notifications(), can: state({ ...can, dnd: false }) };
+    const source = { notifications: notifications() };
+    const panel = opened(() => dropdowns.quick_settings({ source }));
+    const tiles = with_class(panel.tree(), 'tiles')[0];
+    /** @param {Tree} grid */
+    const widths = (grid) =>
+        with_class(grid, 'tile').map((t) => [texts(t)[0], t.cell?.column, t.cell?.width]);
+    assert_eq(
+        widths(tiles),
+        [
+            ['Wi-Fi', 0, 1],
+            ['Bluetooth', 1, 1],
+            ['Do not disturb', 0, 2],
+        ],
+        'three: the last across both columns',
+    );
+    panel.dispose();
+    const two = opened(() => dropdowns.quick_settings({ source: { notifications: quiet } }));
+    assert_eq(
+        widths(with_class(two.tree(), 'tiles')[0]),
+        [
+            ['Wi-Fi', 0, 1],
+            ['Bluetooth', 1, 1],
+        ],
+        'two: side by side',
+    );
+    two.dispose();
+});
+
 test('a tile is hidden while its service can not switch it', async () => {
     await settle();
     const no_wifi = { has_wifi: state(false), wifi_enabled: state(false) };
@@ -182,7 +240,7 @@ test('a tile is hidden while its service can not switch it', async () => {
     );
     const tiles = with_class(panel.tree(), 'tiles')[0];
     assert_eq(tiles.children.filter((t) => t.visible).length, 0, 'no Wi-Fi, no do-not-disturb');
-    assert_eq(tiles.visible, false, 'no tiles, no empty flow');
+    assert_eq(tiles.visible, false, 'no tiles, no empty grid');
     panel.dispose();
 });
 

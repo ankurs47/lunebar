@@ -2745,9 +2745,15 @@ declare const power_profile: DefinedWidget<[], {
  * @typedef {object} TileOptions
  * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
  * @property {string} label also its tooltip's, which says its state
- * @property {Signal | (() => boolean)} [visible]
+ * @property {() => string} [note] its second line: what it's on for, else 'Off'
+ * @property {() => number} [span] its columns in the tiles' grid
  * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
  *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
+ *
+ * @typedef {object} TileEntry
+ * @property {Signal} active writable
+ * @property {() => boolean} shows
+ * @property {TileOptions} options
  */
 /** @param {unknown} v */
 declare const source_option: (v: unknown) => "an object of services" | null;
@@ -3052,6 +3058,7 @@ declare const primitives: {
         status: Prop$1<Action | Source<any>, false>;
         columns: Prop$1<number, true>;
         gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
+        homogeneous: Prop$1<boolean, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
         name: Prop$1<string, false>;
@@ -3819,6 +3826,7 @@ declare const primitives: {
     toggle: DefinedWidget<readonly [Check$4<unknown>], {
         icons: Check$3<unknown>;
         label: Check$4<string | number | null>;
+        note: Check$4<string | number | null>;
         on_toggle: Check$4<(...args: any[]) => unknown>;
     }, readonly ["icons", "label", "on_toggle"]>;
     cycle: DefinedWidget<readonly [Check$4<unknown>, Check$4<unknown>], {

@@ -5,10 +5,11 @@
 import { any, callback, list_of, text } from '../checks.js';
 import { as_signal, is_thenable, Signal, setter } from '../signal.js';
 import { is_generator } from '../task.js';
-import { row } from './box.js';
+import { column, row } from './box.js';
 import { define_widget } from './define.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
+import { note as note_widget } from './text.js';
 
 /** An icon, or a function giving one, for an icon that follows a signal (Wi-Fi's strength). */
 /** @type {import('./props.js').Check} */
@@ -21,21 +22,27 @@ const icon_list = list_of(icon_or_function, 'two icons, [off, on]');
 const icons_check = (v) =>
     Array.isArray(v) && v.length === 2 ? icon_list(v) : 'two icons, [off, on]';
 
-/** `w.toggle(active, { icons, label, on_toggle })`. */
+/** `w.toggle(active, { icons, label, note, on_toggle })`; `note`: a second line under the label. */
 export const toggle = define_widget('toggle', {
     content: [any],
-    options: { icons: icons_check, label: text, on_toggle: callback },
+    options: { icons: icons_check, label: text, note: text, on_toggle: callback },
     fixed: ['icons', 'label', 'on_toggle'],
-    render([active], { icons, label, on_toggle }) {
+    render([active], { icons, label, note, on_toggle }) {
         const on = as_signal(active);
         setter(on, on_toggle, 'w.toggle', 'on_toggle');
+        const name = label != null && label_widget(label, { xalign: 0 });
         const parts = [
             icons &&
                 icon_widget(() => {
                     const shown = icons[on.get() ? 1 : 0];
                     return typeof shown === 'function' ? shown() : shown;
                 }),
-            label != null && label_widget(label, { xalign: 0 }),
+            note != null
+                ? column([name, note_widget(note, { xalign: 0, max_chars: 24 })], {
+                      class: 'titles',
+                      valign: 'center',
+                  })
+                : name,
         ];
         return row(parts, {
             class: { selected: () => Boolean(on.get()) },

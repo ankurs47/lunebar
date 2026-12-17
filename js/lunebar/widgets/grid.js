@@ -2,7 +2,7 @@
 // right and wrap after `columns`; a child's `span` takes that many cells. `w.each` and `w.show`
 // inside insert children in order, and the cells are laid out again.
 
-import { number } from '../checks.js';
+import { boolean, number } from '../checks.js';
 import { bind_prop } from './bind.js';
 import { define } from './blueprint.js';
 import { apply_common } from './common.js';
@@ -14,15 +14,16 @@ import { Range } from './range.js';
 import { span_of, unwatch_span, watch_span } from './span.js';
 import { Widget } from './widget.js';
 
-/** `w.grid(children, { columns, gap })`; 2 columns by default. */
+/** `w.grid(children, { columns, gap, homogeneous })`; 2 columns by default; `homogeneous`: equal columns. */
 export const grid = define({
     type: 'grid',
     content: ['children'],
-    props: { ...COMMON_PROPS, columns: value(number), gap: gap_prop },
+    props: { ...COMMON_PROPS, columns: value(number), gap: gap_prop, homogeneous: value(boolean) },
     build(bp, mount) {
         const widget = new Widget('grid');
         const cells = new Cells(widget);
         bind_prop(bp, 'columns', mount, (v) => cells.set_columns(v));
+        bind_prop(bp, 'homogeneous', mount, (v) => widget.set('column_homogeneous', v));
         bind_gap(widget, bp, mount);
         const placed = apply_common(widget, bp, mount);
         fill(new Range(cells), bp.children, mount);

@@ -396,9 +396,11 @@ inhibit). Hidden on compositors that can't do it. Takes no options besides the c
 
 <h3 id="quick-settings">Quick settings</h3>
 <p><strong>Shows</strong> a gear; click opens a panel with tiles for Wi-Fi, Bluetooth, do not
-disturb and stay awake (each hidden where its service can't switch it; one that's on is lit, and
-its tooltip says its state). The Wi-Fi and Bluetooth tiles have a chevron that opens a drawer under
-the tiles, one at a time: the networks in range, or your devices and the search for nearby ones.
+disturb and stay awake, two to a line (each hidden where its service can't switch it; one that's on
+is lit, and its tooltip says its state). Under each tile's name is what it's on for: the network
+joined, the devices connected, or "Off". The Wi-Fi and Bluetooth tiles share the first line, and
+each has a chevron that opens a drawer right under it, one at a time: the networks in range, or
+your devices and the search for nearby ones.
 Then the output's volume with the mixer's details, a slider per display, and the power
 profile picker. With none of those services available, it says there's nothing to set. Also
 <code>bar.dropdowns.quick_settings()</code>, which takes <code>source</code>, an object of

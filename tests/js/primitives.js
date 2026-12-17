@@ -458,6 +458,15 @@ test('grid: cells left to right, spans, and children inserted by w.each', async 
     });
 });
 
+test('grid: homogeneous gives equal columns', async () => {
+    const even = state(true);
+    const grid = mount(w.grid([w.label('a'), w.label('b')], { homogeneous: even }));
+    assert_eq(grid.get('column_homogeneous'), true);
+    even.set(false);
+    await settle();
+    assert_eq(grid.get('column_homogeneous'), false);
+});
+
 test('flow: children in order through w.each, with spacing', async () => {
     const items = state(['a', 'b', 'c']);
     const flow = mount(
