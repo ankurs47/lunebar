@@ -8,6 +8,7 @@ import { callback, duration, string, string_record, strings } from './checks.js'
 import { is_plain_object } from './config.js';
 import { AbortError } from './host.js';
 import { current_owner } from './owner.js';
+import { is_empty_pick, reduce } from './pick.js';
 import { report } from './report.js';
 import { HostStream, Session } from './streams.js';
 import { call } from './task.js';
@@ -23,6 +24,7 @@ const positive_integer = (v) =>
         ? null
         : 'a whole number of bytes';
 
+const REQUEST_OPTIONS = { timeout: duration, pick: string };
 const OPTIONS = {
     headers: string_record,
     protocols: strings,
@@ -49,9 +51,11 @@ const ws_url = (v) =>
  * @typedef {object} WebSocket
  * @property {State} connected
  * @property {(msg: unknown) => void} send an object is sent as JSON
- * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
- *   Promise<any>} request the first reply with its id
- * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string, pick?: string }) =>
+ *   Promise<any>} request the first reply with its id, reduced by `pick` (a jq program) if given
+ * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown,
+ *   opts?: { pick?: string }) => Subscription} subscribe with `pick`, `fn` gets what the
+ *   program makes of each message, and none that make nothing; `ready` is the first reply as sent
  * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
  *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
  * @property {() => void} close
@@ -72,7 +76,7 @@ const ws_url = (v) =>
 
 /**
  * @typedef {object} Pending a request waiting for its reply
- * @property {(reply: any) => void} resolve
+ * @property {(reply: any, text: string) => void} resolve the reply, and its text
  * @property {(e: Error) => void} reject
  */
 
@@ -82,6 +86,10 @@ const ws_url = (v) =>
  * @property {(reply: any) => unknown} fn
  * @property {Owner} owner the caller's, which it ends with
  * @property {(reply: any) => void} first resolves `ready`
+ * @property {string | undefined} pick a jq program run on each message before `fn` gets it
+ * @property {Error} site where it was subscribed, for a failing `pick`
+ * @property {Promise<unknown>} chain the picks so far: they finish in the order they began
+ * @property {boolean} closed set by `close`; nothing more goes to `fn`
  */
 
 /**
@@ -146,10 +154,13 @@ class Connection extends Session {
             connected: this.up,
             send: (msg) => this.send(msg),
             request: (msg, opts = {}) => {
-                const { timeout } = check_options('ws.request', { timeout: duration }, opts);
-                return this.request(msg, timeout);
+                const { timeout, pick } = check_options('ws.request', REQUEST_OPTIONS, opts);
+                return this.request(msg, timeout, pick);
             },
-            subscribe: (msg, fn) => this.subscribe(msg, fn),
+            subscribe: (msg, fn, opts = {}) => {
+                const { pick } = check_options('ws.subscribe', { pick: string }, opts);
+                return this.subscribe(msg, fn, pick);
+            },
             wait: (match, opts = {}) => {
                 argument('ws.wait', callback, match, 'the match');
                 const { timeout } = check_options('ws.wait', { timeout: duration }, opts);
@@ -220,13 +231,37 @@ class Connection extends Session {
         const subscriber = id === undefined ? undefined : this.subscribers.get(id);
         if (waiting) {
             this.pending.delete(id);
-            waiting.resolve(msg);
+            waiting.resolve(msg, text);
         } else if (subscriber) {
             subscriber.first(msg);
-            call(subscriber.owner, 'a subscription', subscriber.fn, msg);
+            this.deliver(subscriber, msg, text);
         } else if (on_message) {
             call(live, 'on_message', on_message, msg, this.handle);
         }
+    }
+
+    /**
+     * Gives `subscriber` a message: as it is, or reduced by its `pick`, where a program that
+     * produces nothing drops the message.
+     *
+     * @param {Subscriber} subscriber
+     * @param {unknown} msg
+     * @param {string} text
+     */
+    deliver(subscriber, msg, text) {
+        const { owner, fn, pick, site } = subscriber;
+        if (pick === undefined) return void call(owner, 'a subscription', fn, msg);
+        subscriber.chain = subscriber.chain
+            .then(() => (subscriber.closed ? undefined : reduce(pick, text, { owner, site })))
+            .then(
+                (picked) => {
+                    if (!subscriber.closed) call(owner, 'a subscription', fn, picked);
+                },
+                (e) => {
+                    if (!is_empty_pick(e) && !(e instanceof AbortError))
+                        report(e, 'a subscription');
+                },
+            );
     }
 
     /**
@@ -277,9 +312,12 @@ class Connection extends Session {
     /**
      * @param {Record<string, unknown>} msg
      * @param {number | string | undefined} timeout
+     * @param {string} [pick] a jq program the reply is reduced by
      * @returns {Promise<any>}
      */
-    request(msg, timeout) {
+    request(msg, timeout, pick) {
+        const owner = current_owner();
+        const site = new Error();
         const id = this.next_id++;
         let limit = 0;
         try {
@@ -288,7 +326,13 @@ class Connection extends Session {
         } catch (e) {
             return Promise.reject(e);
         }
-        const reply = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+        const reply = new Promise((resolve, reject) =>
+            this.pending.set(id, {
+                resolve: (reply, text) =>
+                    resolve(pick === undefined ? reply : reduce(pick, text, { owner, site })),
+                reject,
+            }),
+        );
         const late = new Error(`ws ${this.url}: no reply in ${limit} s`);
         return abortable(() => within(reply, limit, late)).finally(() => this.pending.delete(id));
     }
@@ -296,9 +340,10 @@ class Connection extends Session {
     /**
      * @param {Record<string, unknown>} msg
      * @param {(reply: any) => unknown} fn
+     * @param {string} [pick] a jq program each message is reduced by
      * @returns {Subscription}
      */
-    subscribe(msg, fn) {
+    subscribe(msg, fn, pick) {
         const owner = current_owner();
         /** @type {{ resolve: (reply: any) => void, reject: (e: Error) => void } | null} */
         let settle = null;
@@ -314,8 +359,18 @@ class Connection extends Session {
             settle = null;
         };
         /** @type {Subscriber} */
-        const subscriber = { msg, fn, owner, first: (reply) => once((s) => s.resolve(reply)) };
+        const subscriber = {
+            msg,
+            fn,
+            owner,
+            first: (reply) => once((s) => s.resolve(reply)),
+            pick,
+            site: new Error(),
+            chain: Promise.resolve(),
+            closed: false,
+        };
         const close = () => {
+            subscriber.closed = true;
             once((s) => s.reject(new AbortError()));
             this.forget(subscriber);
         };

@@ -1291,12 +1291,19 @@ type WebSocket$1 = {
      */
     send: (msg: unknown) => void;
     /**
-     * the first reply with its id
+     * the first reply with its id, reduced by `pick` (a jq program) if given
      */
     request: (msg: Record<string, unknown>, opts?: {
         timeout?: number | string;
+        pick?: string;
     }) => Promise<any>;
-    subscribe: (msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription$1;
+    /**
+     * with `pick`, `fn` gets what the
+     * program makes of each message, and none that make nothing; `ready` is the first reply as sent
+     */
+    subscribe: (msg: Record<string, unknown>, fn: (reply: any) => unknown, opts?: {
+        pick?: string;
+    }) => Subscription$1;
     /**
      * the first message `match` accepts, which goes nowhere else
      */
@@ -1322,9 +1329,11 @@ type Subscription$1 = {
  * @typedef {object} WebSocket
  * @property {State} connected
  * @property {(msg: unknown) => void} send an object is sent as JSON
- * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string }) =>
- *   Promise<any>} request the first reply with its id
- * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown) => Subscription} subscribe
+ * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string, pick?: string }) =>
+ *   Promise<any>} request the first reply with its id, reduced by `pick` (a jq program) if given
+ * @property {(msg: Record<string, unknown>, fn: (reply: any) => unknown,
+ *   opts?: { pick?: string }) => Subscription} subscribe with `pick`, `fn` gets what the
+ *   program makes of each message, and none that make nothing; `ready` is the first reply as sent
  * @property {(match: (msg: any) => unknown, opts?: { timeout?: number | string }) =>
  *   Promise<any>} wait the first message `match` accepts, which goes nowhere else
  * @property {() => void} close
@@ -1342,7 +1351,7 @@ type Subscription$1 = {
  */
 /**
  * @typedef {object} Pending a request waiting for its reply
- * @property {(reply: any) => void} resolve
+ * @property {(reply: any, text: string) => void} resolve the reply, and its text
  * @property {(e: Error) => void} reject
  */
 /**
@@ -1351,6 +1360,10 @@ type Subscription$1 = {
  * @property {(reply: any) => unknown} fn
  * @property {Owner} owner the caller's, which it ends with
  * @property {(reply: any) => void} first resolves `ready`
+ * @property {string | undefined} pick a jq program run on each message before `fn` gets it
+ * @property {Error} site where it was subscribed, for a failing `pick`
+ * @property {Promise<unknown>} chain the picks so far: they finish in the order they began
+ * @property {boolean} closed set by `close`; nothing more goes to `fn`
  */
 /**
  * `bar.ws(url, { headers, protocols, request_id, max_message_size, unsubscribe, on_open,

@@ -362,8 +362,8 @@ reconnects with backoff, pings every 30 s, and closes with its owner.</p>
 <table>
 <tr><th>Member</th><th>What it does</th></tr>
 <tr><td><code>send(msg)</code></td><td>Sends; objects as JSON</td></tr>
-<tr><td><code>await request(msg, { timeout })</code></td><td>Resolves with the first reply carrying the request id</td></tr>
-<tr><td><code>subscribe(msg, fn)</code></td><td><code>{ ready, close() }</code>; <code>fn</code> gets each message with the subscription id</td></tr>
+<tr><td><code>await request(msg, { timeout, pick })</code></td><td>Resolves with the first reply carrying the request id, reduced by the jq program <code>pick</code> if given</td></tr>
+<tr><td><code>subscribe(msg, fn, { pick })</code></td><td><code>{ ready, close() }</code>; <code>fn</code> gets each message with the subscription id. With <code>pick</code> it gets what the jq program makes of each message, and none that it makes nothing of (<code>empty</code>); <code>ready</code> is still the first reply as sent</td></tr>
 <tr><td><code>await wait(match, { timeout })</code></td><td>Resolves with the first message <code>match(msg)</code> accepts — for handshakes in <code>on_open</code></td></tr>
 <tr><td><code>connected</code> (signal), <code>close()</code></td><td>Connection state and shutdown</td></tr>
 </table>
@@ -372,7 +372,9 @@ arrive parsed when they're JSON, else as text. Subscriptions go out once <code>o
 finished and again, with new ids, after each reconnect. <code>unsubscribe(id)</code> returns the
 message to send when a subscription closes; it gets an id of its own under <code>request_id</code>,
 and its reply isn't passed on. <code>max_message_size</code> is the largest message taken, in bytes
-(16 MiB by default); a bigger one closes the connection, which then reconnects.</p>
+(16 MiB by default); a bigger one closes the connection, which then reconnects. A message is
+parsed once on the main thread to find its id, so <code>pick</code> saves what you'd otherwise
+keep of it, not that parse.</p>
 
 <h2 id="processes">Processes and files</h2>
 <h3 id="processes-commands">Running commands</h3>

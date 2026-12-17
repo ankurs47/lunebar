@@ -161,6 +161,59 @@ test("an unsubscribe's reply doesn't reach on_message, and a non-object message 
     owner.dispose();
 });
 
+test('a request with pick resolves with the reduced reply; a bad program rejects', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url));
+    await until(() => socket.connected.peek());
+    const picked = await socket.request({ data: { a: 1, b: 2 } }, { pick: '.data.a' });
+    assert_eq(picked, 1);
+    const failure = await rejection(socket.request({ data: 1 }, { pick: '.data | error("no")' }));
+    assert_eq(failure.message.startsWith('pick: '), true);
+    owner.dispose();
+});
+
+test('a subscription with pick gets the reduced messages, and none that produce nothing', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    const socket = owner.run(() => ws(url));
+    const sub = owner.run(() =>
+        socket.subscribe({ type: 'events' }, (m) => got.push(m), { pick: 'select(.n > 1) | .n' }),
+    );
+    const first = await sub.ready;
+    assert_eq(first.type, 'events', 'ready is the reply as sent');
+    for (const n of [1, 2, 3]) host.ws_push(JSON.stringify({ id: first.id, n }));
+    await until(() => got.length === 2);
+    assert_eq(got, [2, 3]);
+    owner.dispose();
+});
+
+test('nothing picked reaches a subscription after it is closed', async () => {
+    const owner = new Owner();
+    /** @type {unknown[]} */
+    const got = [];
+    const socket = owner.run(() => ws(url));
+    /** @type {{ close: () => void, ready: Promise<any> } | null} */
+    let sub = null;
+    // Closed from its own callback, with the next message already queued behind it.
+    sub = owner.run(() =>
+        socket.subscribe(
+            { type: 'events' },
+            (m) => {
+                got.push(m);
+                if (m === 1) sub?.close();
+            },
+            { pick: 'select(.n) | .n' },
+        ),
+    );
+    const first = await sub.ready;
+    for (const n of [1, 2, 3]) host.ws_push(JSON.stringify({ id: first.id, n }));
+    await until(() => got.length >= 1);
+    await wait(100);
+    assert_eq(got, [1]);
+    owner.dispose();
+});
+
 test('a message over max_message_size closes the connection', async () => {
     const owner = new Owner();
     const socket = owner.run(() => ws(url, { max_message_size: 1000 }));
