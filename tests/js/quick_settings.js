@@ -2,7 +2,7 @@
 // the profile picker it gathers, each hidden while its service can't fill it. Needs a display, so
 // it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, needs_display, run, settle, test } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, wait } from './harness.js';
 
 needs_display();
 
@@ -94,6 +94,12 @@ const wifi_chevron = (panel) => {
     return /** @type {Tree} */ (split.children.find((c) => c.type === 'GtkButton'));
 };
 
+/** Past a drawer's slide shut, when it's freed. */
+const slid = async () => {
+    await wait(300);
+    await settle();
+};
+
 /** @param {Tree} button */
 const click = (button) =>
     host.emit(/** @type {number} a widget JS made */ (button.id), 'clicked', null);
@@ -111,19 +117,23 @@ test("the Wi-Fi tile's chevron opens the networks, built only while open", async
     // Across the grid, right under the radios' line and over the other switches'.
     // By row: GTK's child order isn't the cells' order.
     const cells = with_class(panel.tree(), 'tiles')[0]
-        .children.map((c) => [has(c, 'drawer') ? 'drawer' : texts(c)[0], c.cell])
+        .children.filter((c) => c.visible)
+        .map((c) => [has(c, 'drawer') ? 'drawer' : texts(c)[0], c.cell])
         .sort(([, a], [, b]) => {
             const [p, q] = /** @type {{ row: number, column: number }[]} */ ([a, b]);
             return p.row - q.row || p.column - q.column;
         });
+    // The shut Bluetooth drawer, hidden, holds row 2; GTK spaces no line with nothing shown.
     assert_eq(cells, [
         ['Wi-Fi', { column: 0, row: 0, width: 1 }],
         ['Bluetooth', { column: 1, row: 0, width: 1 }],
         ['drawer', { column: 0, row: 1, width: 2 }],
-        ['Do not disturb', { column: 0, row: 2, width: 2 }],
+        ['Do not disturb', { column: 0, row: 3, width: 2 }],
     ]);
     click(wifi_chevron(panel));
     await settle();
+    assert_eq(lists(), 1, 'closing: kept while it slides shut');
+    await slid();
     assert_eq(lists(), 0, 'closed: freed');
     network({ wifi_enabled: false });
     await settle();
@@ -141,13 +151,13 @@ test('the networks are freed while the radio is off', async () => {
     await settle();
     assert_eq(lists(), 1, 'open');
     network({ wifi_enabled: false });
-    await settle();
+    await slid();
     assert_eq(lists(), 0, 'freed with the radio off');
     network();
     await settle();
     assert_eq(lists(), 1, 'the radio back on, from elsewhere');
     network({ has_wifi: false });
-    await settle();
+    await slid();
     assert_eq(lists(), 0, 'freed with the Wi-Fi hardware gone');
     panel.dispose();
     network();
@@ -190,6 +200,7 @@ test("the Bluetooth tile's chevron opens the devices; only a search scans", asyn
     assert_eq(host.bluetooth_following().discovery, true, 'searching');
     click(chevron());
     await settle();
+    await slid();
     assert_eq([drawers(), host.bluetooth_following().discovery], [0, false], 'closed: freed');
     host.fake_bluetooth({ powered: false, devices: [PODS] });
     await settle();

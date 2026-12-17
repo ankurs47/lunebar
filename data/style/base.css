@@ -814,6 +814,12 @@ entry:focus-within {
   padding-right: var(--_space-2);
 }
 
+/* A split tile's divider: a short rule between its switch and chevron, in the tile's colour. */
+.quick_settings .tile > separator.divider {
+  background: alpha(currentColor, 0.2);
+  margin: var(--tile-divider-margin, var(--_space-3) 0);
+}
+
 .quick_settings .tile > .toggle {
   padding: var(--tile-padding, 0 var(--_space-4));
   border-spacing: var(--_space-3);

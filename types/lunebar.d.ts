@@ -2731,30 +2731,6 @@ declare const power_profile: DefinedWidget<[], {
     } & Record<string, unknown>>;
 }, readonly ["label", "names", "source"]>;
 
-/**
- * @typedef {import('../svc.js').Services} Services
- * @typedef {import('../svc.js').NetworkService} NetworkService
- * @typedef {import('../svc.js').NetworkLink} NetworkLink
- * @typedef {import('../svc.js').BluetoothService} BluetoothService
- * @typedef {import('../signal.js').Signal} Signal
- * @typedef {import('../signal.js').State<string | null>} Drawer the open drawer's name, or null
- *
- * @typedef {object} PanelOptions
- * @property {Partial<Services>} [source] services in place of `svc`'s, by name
- *
- * @typedef {object} TileOptions
- * @property {[unknown, unknown]} icons off and on, each an icon or a function giving one
- * @property {string} label also its tooltip's, which says its state
- * @property {() => string} [note] its second line: what it's on for, else 'Off'
- * @property {() => number} [span] its columns in the tiles' grid
- * @property {{ name: string, what: string, open: Drawer, available: () => boolean }} [drawer] a
- *   chevron opening the drawer `name` (holding `what`, for its tooltip), shown while `available`
- *
- * @typedef {object} TileEntry
- * @property {Signal} active writable
- * @property {() => boolean} shows
- * @property {TileOptions} options
- */
 /** @param {unknown} v */
 declare const source_option: (v: unknown) => "an object of services" | null;
 /** `w.quick_settings({ source })`. */

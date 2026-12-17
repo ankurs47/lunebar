@@ -5,7 +5,7 @@
 // output's volume, the displays' brightness and the power profile in sections. Each part is hidden
 // while its service can't fill it.
 
-import { icon, state, w } from '../index.js';
+import { after, effect, icon, state, w } from '../index.js';
 import { connected } from './bluetooth.js';
 import { bluetooth_devices, bluetooth_nearby } from './bluetooth_devices.js';
 import { brightness_list } from './brightness.js';
@@ -38,6 +38,9 @@ import { wifi_networks } from './wifi_networks.js';
  * @property {() => boolean} shows
  * @property {TileOptions} options
  */
+
+/** How long a drawer takes to slide open or shut, in seconds. */
+const SLIDE = 0.2;
 
 /** @param {unknown} v */
 const source_option = (v) => (typeof v === 'object' && v !== null ? null : 'an object of services');
@@ -169,24 +172,56 @@ function tile_cells(entries) {
  * @param {Drawer} drawer
  */
 function drawers({ network, bluetooth }, drawer) {
-    /** @param {import('../widgets/blueprint.js').Children} parts */
-    const column = (parts) => w.column(parts, { class: 'drawer', span: 2, gap: 'sm' });
     return [
         network &&
-            w.show(
+            sliding(
                 () => is_open(drawer, 'wifi', () => radio_on(network)),
-                () => column([wifi_networks({ source: network })]),
+                () => [wifi_networks({ source: network })],
             ),
         bluetooth &&
-            w.show(
+            sliding(
                 () => is_open(drawer, 'bluetooth', () => bluetooth_on(bluetooth)),
-                () =>
-                    column([
-                        bluetooth_devices({ source: bluetooth }),
-                        bluetooth_nearby({ source: bluetooth }),
-                    ]),
+                () => [
+                    bluetooth_devices({ source: bluetooth }),
+                    bluetooth_nearby({ source: bluetooth }),
+                ],
             ),
     ].filter((d) => d !== null);
+}
+
+/**
+ * A drawer, `.drawer`, across the grid: it slides down as it opens and up as it closes. Its parts
+ * are built as it opens and freed once it has slid shut, so what they run (a scan) runs only
+ * then; while shut it's hidden, so the grid spaces no empty line for it.
+ *
+ * @param {() => boolean} open
+ * @param {() => import('../widgets/blueprint.js').Children} parts
+ */
+function sliding(open, parts) {
+    const built = state(false);
+    // Revealed a tick after it's built and shown: a revealer told to reveal before it's mapped
+    // snaps open instead of sliding.
+    const revealed = state(false);
+    // Set from timers, as an effect can't set a signal; each run's timers go with the next run,
+    // so reopening while it slides shut cancels the pending free.
+    effect(() => {
+        if (open()) {
+            after(0, () => {
+                built.set(true);
+                after(0, () => revealed.set(true));
+            });
+        } else if (built.peek()) {
+            after(SLIDE, () => {
+                revealed.set(false);
+                built.set(false);
+            });
+        }
+    });
+    return w.revealer(
+        () => revealed.get() && open(),
+        w.show(built, () => w.column(parts(), { gap: 'sm' })),
+        { transition: 'slide_down', duration: SLIDE, class: 'drawer', span: 2, visible: built },
+    );
 }
 
 /**
@@ -332,7 +367,11 @@ function tile(active, { icons, label, note, span, drawer }) {
         const { name, what, open, available } = drawer;
         const shown = () => is_open(open, name, available);
         const flip = () => open.set(open.peek() === name ? null : name);
-        parts.push(chevron(shown, flip, available, what));
+        // A short rule sets the chevron apart from the switch, shown with it.
+        parts.push(
+            w.separator({ orientation: 'vertical', class: 'divider', visible: available }),
+            chevron(shown, flip, available, what),
+        );
     }
     return w.row(parts, {
         class: ['tile', { split: Boolean(drawer), on: active }],

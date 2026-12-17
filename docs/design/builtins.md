@@ -78,7 +78,8 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   tile that's on is lit (`.tile.on`), its tooltip says its state, and a note under its name says
   what it's on for (the network, the devices) or "Off". The tiles are a two-column grid, an odd
   last tile across both; the radios' line comes first and a drawer opens right under it, over the
-  other switches, so it reads as the tile's. `mixer({ flat })` makes its
+  other switches, so it reads as the tile's. A drawer slides (`w.revealer`), built as it opens and
+  freed once shut; a divider sets a tile's chevron apart from its switch. `mixer({ flat })` makes its
   inner sections flat, as quick settings embeds it in its Sound section; its devices are
   `w.item`s with a radio mark, their ports in the item's body under the name.
 - **The Bluetooth dropdown scans only on request:** discovery drains power and floods the list,
