@@ -133,7 +133,7 @@ and the values come back.</p>
   use <a href="widgets.html#notes"><code>w.show</code></a> to stop it. A one-off <code>.peek()</code>
   or a write runs the service briefly.</li>
   <li>A few stay on: the compositor, the tray and stay-awake.</li>
-  <li><code>lunebar msg services [--verbose]</code> shows what's connected and who's reading it.</li>
+  <li><code>lunebar msg services [--verbose]</code> shows what's connected and who's reading it. A custom service's last uncaught error (a feed that threw, a rejected task) is in its <code>LAST ERROR</code> column, cut to fit; the full text is in the JSON output.</li>
 </ul>
 
 <h2 id="options">Options</h2>

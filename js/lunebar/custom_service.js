@@ -6,6 +6,7 @@ import { argument, argument_error, check_options } from './arguments.js';
 import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
 import { current_owner, Owner, root } from './owner.js';
+import { last_service_error } from './service_errors.js';
 import { Derive, PENDING, State } from './signal.js';
 import { family, Source } from './source.js';
 
@@ -262,12 +263,14 @@ function check_name(name) {
  * Each custom service with its feeds' states, as the host's `services` command lists the
  * built-ins'.
  *
- * @returns {{ name: string, subscribers: null, feeds: { name: string, state: string, readers: number }[] }[]}
+ * @returns {{ name: string, subscribers: null, last_error: import('./service_errors.js').ServiceError | null,
+ *   feeds: { name: string, state: string, readers: number }[] }[]}
  */
 export function describe_services() {
     return [...made].map(([name, feeds]) => ({
         name,
         subscribers: null,
+        last_error: last_service_error(name),
         feeds: feeds.map((f) => ({
             name: f.name,
             state: f.status,

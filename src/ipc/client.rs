@@ -111,22 +111,37 @@ fn services_table(services: &[Json]) -> String {
         let feeds = s["feeds"].as_array().cloned().unwrap_or_default();
         let name = inline(&s["name"]);
         let subscribers = inline(&s["subscribers"]);
-        let row = move |feed: &Json| {
+        let error = last_error(&s["last_error"]);
+        // The service's error goes on its first row only.
+        let row = move |(i, feed): (usize, &Json)| {
             vec![
                 name.clone(),
                 inline(&feed["name"]),
                 inline(&feed["state"]),
                 inline(&feed["readers"]),
                 subscribers.clone(),
+                if i == 0 { error.clone() } else { "-".into() },
             ]
         };
         if feeds.is_empty() {
-            vec![row(&serde_json::json!({}))]
+            vec![row((0, &serde_json::json!({})))]
         } else {
-            feeds.iter().map(row).collect()
+            feeds.iter().enumerate().map(row).collect()
         }
     });
-    table(&["SERVICE", "FEED", "STATE", "READERS", "SUBSCRIBERS"], rows)
+    table(&["SERVICE", "FEED", "STATE", "READERS", "SUBSCRIBERS", "LAST ERROR"], rows)
+}
+
+/// How much of a service's last error a table cell shows; `--json` has all of it.
+const ERROR_CELL: usize = 60;
+
+fn last_error(error: &Json) -> String {
+    let text = inline(&error["text"]);
+    if text.chars().count() <= ERROR_CELL {
+        return text;
+    }
+    let shown: String = text.chars().take(ERROR_CELL - 1).collect();
+    format!("{shown}…")
 }
 
 fn table(header: &[&str], rows: impl Iterator<Item = Vec<String>>) -> String {
@@ -203,9 +218,26 @@ mod tests {
         }]);
         assert_eq!(
             text("services", &services),
-            "SERVICE     FEED        STATE    READERS  SUBSCRIBERS\n\
-             compositor  workspaces  running  1        2"
+            "SERVICE     FEED        STATE    READERS  SUBSCRIBERS  LAST ERROR\n\
+             compositor  workspaces  running  1        2            -"
         );
+    }
+
+    #[test]
+    fn a_services_last_error_is_on_its_first_row_and_cut_to_fit() {
+        let long = "init.js:3: Error: ".to_owned() + &"x".repeat(80);
+        let services = json!([{
+            "name": "station", "subscribers": null,
+            "last_error": {"at": 1, "text": long},
+            "feeds": [
+                {"name": "a", "state": "running", "readers": 1},
+                {"name": "b", "state": "stopped", "readers": 0},
+            ],
+        }]);
+        let table = text("services", &services);
+        let rows: Vec<&str> = table.lines().collect();
+        assert!(rows[1].contains("init.js:3: Error: xxx") && rows[1].ends_with('…'), "{table}");
+        assert!(rows[2].ends_with(" -"), "{table}");
     }
 
     // A bar that answers one request with `reply`; joins to the request it got.

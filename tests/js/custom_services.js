@@ -173,13 +173,13 @@ test('available can be set, and family works in setup', () => {
 test('a failed setup frees its name, and a bad feed is refused', () => {
     assert_eq(
         msg(() =>
-            service('failing_service', () => {
+            service('erroring_service', () => {
                 throw new Error('boom');
             }),
         ),
         'boom',
     );
-    service('failing_service', () => ({}));
+    service('erroring_service', () => ({}));
     assert_eq(
         msg(() => service('arrays_service', () => /** @type {any} */ ([]))).includes('an object'),
         true,
@@ -249,6 +249,24 @@ test("a service reads the config's options for it, {} until given", () => {
     assert_eq(seen.peek(), { url: 'ws://x' });
     assert_eq(msg(() => configure_custom_service('with_options', 3)).includes('an object'), true);
     assert_eq(configure_custom_service('not_custom', {}), false);
+});
+
+test('the last error a service logged is listed with it, first line only', async () => {
+    const made = service('last_error_service', ({ feed }) => {
+        const f = feed('socket', () => {
+            throw new Error('the socket broke\nsecond line');
+        });
+        return { value: f.state(1) };
+    });
+    const listed = () => describe_services().find((s) => s.name === 'last_error_service');
+    assert_eq(listed()?.last_error, null, 'none before anything failed');
+    effect(() => made.value.get());
+    await settle();
+    const error = listed()?.last_error;
+    assert_eq(error?.text.includes('Error: the socket broke'), true, `${error?.text}`);
+    assert_eq(error?.text.includes('second line'), false);
+    assert_eq(typeof error?.at, 'number');
+    assert_eq(describe_services().find((s) => s.name === 'first_service')?.last_error, null);
 });
 
 await run();
