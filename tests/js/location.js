@@ -15,6 +15,7 @@ test('the feed runs while read and follows the fix', async () => {
         const l = svc.location;
         seen = [l.available.get(), l.latitude.get(), l.accuracy.get(), l.source.get()];
     });
+    await settle();
     assert_eq([host.location_following(), seen], [true, [true, 48.1, 3000, 'geoclue']]);
     host.fake_location({ latitude: 52.5, longitude: 13.4, source: 'time_zone' });
     await settle();

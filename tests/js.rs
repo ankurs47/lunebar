@@ -64,7 +64,33 @@ macro_rules! js_tests {
                 run(stringify!($name));
             }
         )*
+        /// The modules run by the list, for `every_module_runs`.
+        const LISTED: &[&str] = &[$(stringify!($name)),*];
     };
+}
+
+/// The modules with a test of their own below, and the helpers the tests import.
+const RUN_BELOW: &[&str] = &["screenshot_example", "dbus_unreachable", "env"];
+const HELPERS: &[&str] = &["harness", "tree"];
+
+/// A module in tests/js/ that nothing here runs would never run in CI: each is listed, run below,
+/// or a helper.
+#[test]
+fn every_module_runs() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js");
+    let mut unrun: Vec<String> = std::fs::read_dir(&folder)
+        .expect("tests/js reads")
+        .filter_map(|entry| {
+            let path = entry.expect("an entry reads").path();
+            let name = path.file_stem()?.to_str()?.to_owned();
+            (path.extension()? == "js").then_some(name)
+        })
+        .filter(|name| {
+            ![LISTED, RUN_BELOW, HELPERS].iter().any(|known| known.contains(&name.as_str()))
+        })
+        .collect();
+    unrun.sort();
+    assert!(unrun.is_empty(), "tests/js modules nothing runs; add them to js_tests!: {unrun:?}");
 }
 
 js_tests!(
@@ -116,6 +142,13 @@ js_tests!(
     network_widgets,
     bluetooth,
     bluetooth_widgets,
+    wifi_password,
+    quick_settings,
+    brightness,
+    brightness_widgets,
+    location,
+    tone,
+    notify_errors,
     tray,
     tray_widgets,
     pending,
