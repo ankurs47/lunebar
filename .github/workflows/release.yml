@@ -1,0 +1,67 @@
+name: Release
+
+# A merged version bump is a release (docs/design/releasing.md): this tags the commit, publishes the
+# GitHub release with notes generated from the pull requests, and starts the Copr build. One
+# workflow, because a tag pushed with GITHUB_TOKEN starts no other workflow.
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+
+# Two merges in a row release in order, and a release is never cancelled half done.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Tag and publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        id: version
+        run: echo "version=$(tools/ci/release-version.sh)" >> "$GITHUB_OUTPUT"
+      # A merge that touches Cargo.toml without a new version (a dependency edit) finds its tag.
+      - name: Publish a release for a new version
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+              echo "$tag exists; nothing to release"
+              exit 0
+          fi
+          pre=()
+          [[ $VERSION == *-* ]] && pre=(--prerelease)
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes "${pre[@]}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  copr:
+    name: Build on Copr
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Install copr-cli
+        run: pipx install copr-cli
+      # The secret is ~/.config/copr's contents; its token expires every 180 days.
+      - name: Start the build at the tag
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          mkdir -p ~/.config
+          printf '%s\n' "$COPR_CONFIG" > ~/.config/copr
+          copr-cli buildscm --nowait \
+              --clone-url "https://github.com/$GITHUB_REPOSITORY.git" --commit "$TAG" \
+              --spec packaging/lunebar.spec --method make_srpm ankurs47/lunebar

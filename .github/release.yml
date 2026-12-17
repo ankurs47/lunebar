@@ -1,0 +1,15 @@
+changelog:
+  exclude:
+    labels:
+      - no-notes
+    authors:
+      - dependabot
+  categories:
+    - title: Features
+      labels: [type:feature]
+    - title: Fixes
+      labels: [bug]
+    - title: Maintenance
+      labels: [type:docs, type:infra, type:test]
+    - title: Other changes
+      labels: ["*"]

@@ -16,7 +16,10 @@ How a version reaches users: tags, release notes and packages.
 - **Versions are SemVer.** `-rc.N` (any `-` suffix) makes a GitHub pre-release. Before 1.0 a minor
   bump may break the API, as `docs/api.md` says.
 - **The versions must agree.** `tools/ci/release-version.sh` fails when `Cargo.toml` and the spec
-  differ or the version is not SemVer; CI runs it on every pull request, so a bad bump cannot merge.
+  differ or the version is not SemVer 2.0 (build metadata is refused: RPM and tags can't carry
+  it). `tests/release_version.rs` tests the script against the SemVer grammar and runs it on the
+  repository's own files, so `cargo test` in CI stops a bad bump before it merges. A pre-release
+  is `-rc.1` in `Cargo.toml` and `~rc.1` in the spec, since RPM forbids `-` in `Version`.
 - **Release notes are generated from pull requests,** grouped by label (`.github/release.yml`):
   `type:feature` and `bug` get their own groups, `type:docs`, `type:infra` and `type:test` are
   collected under maintenance, and a `no-notes` label leaves a pull request out. Squash merges mean
@@ -24,8 +27,9 @@ How a version reaches users: tags, release notes and packages.
   with the generated notes; a short summary can be added afterwards with `gh release edit`.
 - **Copr builds releases only.** The workflow starts the build with `copr-cli buildscm` at the tag;
   there is no GitHub webhook, so a push to `main` builds nothing. The package version is the spec's
-  `Version`, so every release is a new, higher RPM version. A packaging-only fix to an existing
-  version raises the spec's `Release`.
+  `Version`, so every release is a new, higher RPM version; the spec's `Release` is `1` unless a
+  packaging-only fix to an existing version raises it. That fix touches no `Cargo.toml`, so it
+  starts no workflow: run `copr-cli buildscm` by hand at the tag.
 - **Distro packages beyond Fedora** (#146) are further jobs of the same workflow, attached to the
   release.
 

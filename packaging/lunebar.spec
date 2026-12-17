@@ -1,6 +1,6 @@
 Name:           lunebar
 Version:        0.1.0
-Release:        1%{?snapshot:.%{snapshot}}%{?dist}
+Release:        1%{?dist}
 Summary:        A Wayland status bar with embedded JavaScript widgets
 License:        MIT
 URL:            https://github.com/ankurs47/lunebar
