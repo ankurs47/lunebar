@@ -351,7 +351,9 @@ class Connection extends Session {
             if (!is_plain_object(msg)) return this.send(msg);
             // A protocol of numbered requests wants a number on this one too. It goes as a
             // request, so its reply is taken and the wait for it is bounded; nobody uses either.
-            this.request(msg, undefined).catch(() => {});
+            // Under the connection's owner: the subscriber's may be disposed, which would end
+            // the wait at once.
+            this.owner.run(() => this.request(msg, undefined)).catch(() => {});
         } catch (e) {
             report(e, 'unsubscribe');
         }

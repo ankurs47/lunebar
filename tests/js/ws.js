@@ -143,13 +143,21 @@ test("an unsubscribe's reply doesn't reach on_message, and a non-object message 
     socket.send('probe');
     await until(() => got.length > 0);
     assert_eq(got, ['probe']);
+    // Closed by its owner's disposal, as a dropdown closing does: the reply is still taken.
+    const closing = new Owner();
+    const third = closing.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    await third.ready;
+    closing.dispose();
+    socket.send('probe2');
+    await until(() => got.length > 1);
+    assert_eq(got, ['probe', 'probe2']);
     array = true;
     const second = owner.run(() => socket.subscribe({ type: 'events' }, () => {}));
     const reply = await second.ready;
     second.close();
     socket.send('probe');
-    await until(() => got.length > 1);
-    assert_eq(got[1], ['unsubscribe', reply.id], 'an array is sent without an id of its own');
+    await until(() => got.length > 2);
+    assert_eq(got[2], ['unsubscribe', reply.id], 'an array is sent without an id of its own');
     owner.dispose();
 });
 
