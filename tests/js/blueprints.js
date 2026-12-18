@@ -4,7 +4,7 @@
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { location } from 'lunebar:/lunebar/report.js';
 import { run_command, scroll_steps } from 'lunebar:/lunebar/widgets/common.js';
-import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { DROPDOWN, dropdown_of } from 'lunebar:/lunebar/widgets/mount.js';
 import { Range } from 'lunebar:/lunebar/widgets/range.js';
 import { icon, state, w } from 'lunebar';
 import { assert_eq, run, test, thrown } from './harness.js';
@@ -166,10 +166,10 @@ test('a command handler spawns it, then closes the dropdown it is in', () => {
     let closed = 0;
     const owner = new Owner(current_owner());
     const dropdown = { close: () => closed++, anchor_owner: owner, max_height: null };
-    const mount = new Mount({ owner, dropdown });
-    run_command(['true'], mount);
-    run_command(['true'], mount.with_owner(new Owner(owner)));
-    run_command(['true'], new Mount({ owner }));
+    owner.provide(DROPDOWN, dropdown);
+    run_command(['true'], dropdown_of(owner));
+    run_command(['true'], dropdown_of(new Owner(owner)));
+    run_command(['true'], dropdown_of(new Owner(current_owner())));
     assert_eq(closed, 2);
     owner.dispose();
 });
@@ -181,7 +181,7 @@ test('a command part that throws is reported, and the dropdown still closes', ()
     const boom = () => {
         throw new Error('no part');
     };
-    run_command(['true', boom], new Mount({ owner, dropdown }));
+    run_command(['true', boom], dropdown);
     assert_eq(closed, 1);
     owner.dispose();
 });

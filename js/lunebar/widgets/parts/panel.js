@@ -5,10 +5,12 @@
 
 import { list_of, one_of, text } from '../../checks.js';
 import { is_plain_object } from '../../config.js';
+import { current_owner } from '../../owner.js';
 import { column, row } from '../box.js';
 import { ChildVisibility } from '../child_visibility.js';
 import { define_widget } from '../define.js';
 import { icon_check } from '../icon.js';
+import { dropdown_of } from '../mount.js';
 import { is_dynamic } from '../props.js';
 import { scroll } from '../scroll.js';
 import { check_status } from '../status.js';
@@ -59,39 +61,35 @@ const empty_check = (v) => {
 };
 
 /** `w.panel({ title, subtitle, icon, actions, status, width, body, empty, footer })`. */
-export const panel = define_widget(
-    'panel',
-    {
-        options: {
-            title: text,
-            subtitle: text,
-            icon: icon_check,
-            actions: list_of(child, 'a list of widgets'),
-            status: check_status,
-            width: one_of('sm', 'md', 'lg'),
-            body: child,
-            empty: empty_check,
-            footer: child,
-        },
-        fixed: ['actions', 'status', 'width', 'body', 'empty', 'footer'],
-        render(_content, options, _context, _shared, given) {
-            const mount = /** @type {import('../mount.js').Mount} mounted */ (given);
-            const { status, width = 'md', footer } = options;
-            const shown = new ChildVisibility(mount.owner);
-            return column(
-                [
-                    top(options),
-                    status !== undefined && status_line(status),
-                    body(options.body, shown, mount.dropdown?.max_height ?? null),
-                    options.empty !== undefined && empty_state(options.empty, shown),
-                    footer != null && column([footer], { class: 'panel_footer' }),
-                ],
-                { class: `width-${width}` },
-            );
-        },
+export const panel = define_widget('panel', {
+    options: {
+        title: text,
+        subtitle: text,
+        icon: icon_check,
+        actions: list_of(child, 'a list of widgets'),
+        status: check_status,
+        width: one_of('sm', 'md', 'lg'),
+        body: child,
+        empty: empty_check,
+        footer: child,
     },
-    { mounted: true },
-);
+    fixed: ['actions', 'status', 'width', 'body', 'empty', 'footer'],
+    render(_content, options) {
+        const { status, width = 'md', footer } = options;
+        const owner = current_owner();
+        const shown = new ChildVisibility(owner);
+        return column(
+            [
+                top(options),
+                status !== undefined && status_line(status),
+                body(options.body, shown, dropdown_of(owner)?.max_height ?? null),
+                options.empty !== undefined && empty_state(options.empty, shown),
+                footer != null && column([footer], { class: 'panel_footer' }),
+            ],
+            { class: `width-${width}` },
+        );
+    },
+});
 
 /**
  * The header, with the actions trailing; none when it has nothing to show.

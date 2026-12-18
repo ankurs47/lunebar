@@ -6,7 +6,7 @@ import { Owner } from '../owner.js';
 import { call } from '../task.js';
 import { Blueprint } from './blueprint.js';
 import { auto_align, BUTTONS, height_cap } from './dropdown.js';
-import { as_children, box_of, build } from './mount.js';
+import { as_children, box_of, build, DROPDOWN } from './mount.js';
 import { class_list } from './props.js';
 import { SCROLLS_PAST_LIMIT, Widget } from './widget.js';
 
@@ -101,8 +101,8 @@ export class Anchor {
      */
     #content(owner, max_height) {
         const close = () => this.close();
-        const dropdown = { close, anchor_owner: this.mount.owner, max_height };
-        const mount = this.mount.with_owner(owner, dropdown);
+        owner.provide(DROPDOWN, { close, anchor_owner: this.mount.owner, max_height });
+        const mount = this.mount.with_owner(owner);
         const dd = { ...mount.context, close };
         const what = this.name ? `the '${this.name}' dropdown` : 'a dropdown';
         const children = as_children(call(owner, what, this.spec.content, dd), what);

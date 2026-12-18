@@ -3,7 +3,7 @@
 
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { activator } from 'lunebar:/lunebar/widgets/actions.js';
-import { Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { DROPDOWN } from 'lunebar:/lunebar/widgets/mount.js';
 import { flip } from 'lunebar:/lunebar/widgets/toggle.js';
 import { exec, sleep, state, w } from 'lunebar';
 import { assert_eq, run, test, thrown, wait } from './harness.js';
@@ -48,8 +48,8 @@ test('an action runs a function or a command, then closes its dropdown', () => {
     let closed = 0;
     let ran = 0;
     const owner = new Owner(current_owner());
-    const dropdown = { close: () => closed++, anchor_owner: owner, max_height: null };
-    const activate = activator(new Mount({ owner: new Owner(owner), dropdown }));
+    owner.provide(DROPDOWN, { close: () => closed++, anchor_owner: owner, max_height: null });
+    const activate = activator(new Owner(owner));
     activate({ label: 'Lock', run: () => ran++ });
     activate({ label: 'Nothing', run: ['true'] });
     assert_eq([ran, closed], [1, 2]);
@@ -59,7 +59,7 @@ test('an action runs a function or a command, then closes its dropdown', () => {
 test("a command's signals and functions are read when it runs", async () => {
     const path = `/tmp/lunebar-command-${Math.random().toString(36).slice(2)}`;
     const word = state('old');
-    const activate = activator(new Mount({ owner: new Owner(current_owner()) }));
+    const activate = activator(new Owner(current_owner()));
     word.set('new');
     activate({ label: 'Write', run: ['sh', '-c', 'echo "$1" > "$0"', () => path, word] });
     await wait(300);
@@ -70,8 +70,8 @@ test("a command's signals and functions are read when it runs", async () => {
 test('an action that waits outlives the dropdown it was clicked in', async () => {
     const anchor = new Owner(current_owner());
     const open = new Owner(anchor);
-    const dropdown = { close: () => open.dispose(), anchor_owner: anchor, max_height: null };
-    const activate = activator(new Mount({ owner: open, dropdown }));
+    open.provide(DROPDOWN, { close: () => open.dispose(), anchor_owner: anchor, max_height: null });
+    const activate = activator(open);
     /** @type {string[]} */
     const steps = [];
     activate({

@@ -40,19 +40,6 @@ import { call_site, error_at, report_at } from './site.js';
  */
 
 /**
- * A spec of Lunebar's own widgets, whose `render` also gets the mount when `Internal.mounted` asks
- * for it, to read `mount.dropdown`: `w.actions` closes its dropdown, `w.panel` caps its body at
- * its height. A user's `w.define` never gets it.
- *
- * @template {readonly Check[]} [C=readonly Check[]]
- * @template {Record<string, Check>} [O=Record<string, Check>]
- * @template {Fixed} [F=Fixed]
- * @typedef {Omit<Spec<C, O, F>, 'render'> & { render: (content: any[],
- *   options: Record<string, any>, context: Context, shared: any,
- *   mount?: import('./mount.js').Mount) => Child | null }} OwnSpec
- */
-
-/**
  * What an argument takes: what its check passes, and unless it's fixed, a signal of that or a
  * function returning it.
  *
@@ -91,7 +78,6 @@ import { call_site, error_at, report_at } from './site.js';
  * @typedef {object} Internal what only Lunebar's own widgets give
  * @property {(content: unknown[], options: Record<string, unknown>) => string | null} [check]
  *   what the content and options together must be, else what's wrong; thrown at the call
- * @property {boolean} [mounted] `render` gets the mount last, for the dropdown it's built in
  */
 
 const COMMON_KEYS = Object.keys(COMMON_PROPS);
@@ -121,11 +107,11 @@ const SPEC = {
  * @template {Record<string, Check>} [O=Record<string, Check>]
  * @template {Fixed} [const F=[]]
  * @param {string} type `'facts'`, as in `w.facts`: its class and default `name`
- * @param {OwnSpec<C, O, F>} spec
+ * @param {Spec<C, O, F>} spec
  * @param {Internal} [internal]
  * @returns {DefinedWidget<C, O, F>}
  */
-export function define_widget(type, spec, { check, mounted = false } = {}) {
+export function define_widget(type, spec, { check } = {}) {
     const { content = [], options, fixed: kept = [], setup, render } = checked(type, spec);
     const own = Object.keys(options);
     const content_checks = content.map((check, i) => as_prop(check, kept.includes(i)));
@@ -138,7 +124,7 @@ export function define_widget(type, spec, { check, mounted = false } = {}) {
         build(bp, mount, range) {
             if (!range) return;
             const { given, opts } = lazily_checked(bp, content_checks, own);
-            const root = render(given, opts, mount.context, bp.shared, mounted ? mount : undefined);
+            const root = render(given, opts, mount.context, bp.shared);
             if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };
@@ -163,12 +149,12 @@ export function define_widget(type, spec, { check, mounted = false } = {}) {
  *
  * @param {unknown} type
  * @param {unknown} spec
- * @returns {OwnSpec}
+ * @returns {Spec}
  */
 function checked(type, spec) {
     const t = name(type);
     if (t) throw argument_error('w.define', mismatch('the type', t, type));
-    const s = /** @type {OwnSpec} checked here */ (check_options('w.define', SPEC, spec));
+    const s = /** @type {Spec} checked here */ (check_options('w.define', SPEC, spec));
     if (!s.options || !s.render) throw argument_error('w.define', 'give options and render');
     const bad = (s.fixed ?? []).find((k) =>
         typeof k === 'number' ? !(k in (s.content ?? [])) : !(k in s.options),
@@ -276,8 +262,10 @@ function checked_on_read(bp, what, v, prop) {
             );
         return got;
     };
-    // A derive, so a value is checked once per change however many parts read it.
+    // A derive, so a value is checked once per change however many parts read it; a function stays
+    // one, as a part may tell it from a signal.
     const view = new Derive(v instanceof Signal ? () => verify(v.get()) : () => verify(v()));
+    if (!(v instanceof Signal)) return () => view.get();
     if (is_writable(v)) forward_writes(view, v);
     return view;
 }
