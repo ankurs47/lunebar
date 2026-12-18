@@ -83,7 +83,7 @@ impl Service for SystemService {
         self.set.set(Some(every));
         self.interval.set(every);
         self.backed.backend().set_interval(every);
-        self.backed.republish();
+        self.backed.refresh();
         Ok(())
     }
 }

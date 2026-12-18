@@ -149,7 +149,7 @@ impl Service for AudioService {
         match (name, value.as_f64()) {
             ("max_volume", Some(v)) if v.is_finite() && v >= 0.0 => {
                 self.max_volume.set(v);
-                self.backed.republish();
+                self.backed.refresh();
                 Ok(())
             }
             _ => Err("a percentage, such as 150".into()),
@@ -287,6 +287,15 @@ mod tests {
         assert_eq!(fake.take_requests(), [Request::Volume(Target::Sink("speakers".into()), 140.0)]);
         assert_eq!(*service.backed.published().values().get("max_volume"), Value::from(150.0));
         assert!(service.set_option("max_volume", &"x".into()).is_err());
+    }
+
+    #[test]
+    fn max_volume_before_the_first_snapshot_keeps_the_fields_pending() {
+        let service = AudioService::new(Rc::new(Fake::default()));
+        service.set_option("max_volume", &150i64.into()).expect("an option");
+        let published = service.backed.published();
+        assert!(!published.is_ready());
+        assert_eq!(*published.values().get("max_volume"), Value::from(150.0));
     }
 
     #[test]

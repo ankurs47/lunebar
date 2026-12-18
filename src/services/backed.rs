@@ -85,6 +85,13 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
         self.updated();
     }
 
+    /// As `republish`, but the fields stay pending until the backend's first snapshot: for an
+    /// option that changes what the table publishes.
+    pub fn refresh(&self) {
+        self.published.refresh((self.values)(&self.backend().snapshot()));
+        self.updated();
+    }
+
     /// Calls `f` after each republish and each follow, replacing what was set.
     pub fn after_update(&self, f: impl Fn() + 'static) {
         self.after.replace(Some(Rc::new(f)));

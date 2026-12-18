@@ -73,7 +73,7 @@ impl SensorsService {
         let chip = value.get("chip").as_str().ok_or(wanted)?;
         let label = value.get("label").as_str().ok_or(wanted)?;
         self.choice.replace(Some((chip.to_owned(), label.to_owned())));
-        self.backed.republish();
+        self.backed.refresh();
         Ok(())
     }
 }

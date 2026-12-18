@@ -72,6 +72,16 @@ impl Published {
         }
     }
 
+    /// As `publish`, except that before the first snapshot it only replaces the neutral values, so
+    /// the fields stay pending: for what an option changes before the backend has answered.
+    pub fn refresh(&self, values: Vec<Value>) {
+        if self.ready.get() {
+            self.publish(values);
+        } else {
+            self.current.replace(values);
+        }
+    }
+
     /// Calls `f(update)` with each snapshot's changes until the subscription is dropped.
     pub fn subscribe(self: &Rc<Self>, f: impl Fn(Value) + 'static) -> Subscription {
         let id = self.next_id.get() + 1;
