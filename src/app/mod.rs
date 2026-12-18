@@ -10,6 +10,7 @@ mod hides;
 mod host;
 mod lifecycle;
 mod outputs;
+mod reload;
 mod runtime;
 pub mod styles;
 pub mod windows;
@@ -35,6 +36,7 @@ use crate::services::Services;
 use edit_errors::EditErrors;
 use hides::Hides;
 pub use lifecycle::run;
+use reload::ReloadState;
 use runtime::{Role, Runtime};
 use styles::Styles;
 use windows::BarWindow;
@@ -53,8 +55,7 @@ pub struct App {
     gtk_app: gtk::Application,
     config_dir: PathBuf,
     windows: RefCell<HashMap<String, BarWindow>>,
-    active: RefCell<Option<Rc<Runtime>>>,
-    pending: RefCell<Option<Rc<Runtime>>>,
+    runtimes: RefCell<ReloadState<Rc<Runtime>>>,
     styles: RefCell<Option<Styles>>,
     compositor: Rc<Compositor>,
     services: Rc<Services>,
@@ -66,6 +67,8 @@ pub struct App {
     hold: RefCell<Option<gio::ApplicationHoldGuard>>,
     sources: RefCell<Vec<glib::SourceId>>,
     monitors_handler: RefCell<Option<Handlers<gio::ListModel>>>,
+    // One per monitor in the list, for its connector name arriving after it does.
+    connector_handlers: RefCell<Vec<Handlers<gtk::gdk::Monitor>>>,
     warned_no_match: Cell<bool>,
     hides: RefCell<Hides>,
     warned_no_fullscreen: Cell<bool>,
@@ -89,8 +92,7 @@ impl App {
             gtk_app,
             config_dir: settings.config_dir,
             windows: RefCell::default(),
-            active: RefCell::default(),
-            pending: RefCell::default(),
+            runtimes: RefCell::default(),
             styles: RefCell::default(),
             services: Services::new(compositor.clone()),
             http: Http::new(Some(&glib::user_cache_dir().join("lunebar/http"))),
@@ -100,6 +102,7 @@ impl App {
             hold: RefCell::default(),
             sources: RefCell::default(),
             monitors_handler: RefCell::default(),
+            connector_handlers: RefCell::default(),
             warned_no_match: Cell::new(false),
             hides: RefCell::default(),
             warned_no_fullscreen: Cell::new(false),

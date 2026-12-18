@@ -1,6 +1,8 @@
 // Bar windows (config.md, "Bars"): one layer-shell window per placement the runtime asks for. A
 // window whose options didn't change survives a reload or an outputs change, so its exclusive zone
 // never drops; the rest are made or taken down.
+use std::collections::HashSet;
+
 use gtk::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
@@ -79,7 +81,9 @@ pub struct Plan {
     pub remove: Vec<String>,
 }
 
-/// The plan for `current` windows (key, output, options) and the `wanted` placements.
+/// The plan for `current` windows (key, output, options) and the `wanted` placements. A key wanted
+/// twice gets one window, from its first placement: a window per placement would leave the earlier
+/// one open with nothing to close it.
 pub fn plan(current: &[(String, String, WindowOptions)], wanted: &[Placement]) -> Plan {
     let mut plan = Plan::default();
     for (key, output, options) in current {
@@ -87,7 +91,12 @@ pub fn plan(current: &[(String, String, WindowOptions)], wanted: &[Placement]) -
             wanted.iter().any(|p| &p.key == key && &p.output == output && &p.window == options);
         if same { plan.keep.push(key.clone()) } else { plan.remove.push(key.clone()) }
     }
-    plan.create = wanted.iter().filter(|p| !plan.keep.contains(&p.key)).cloned().collect();
+    let mut seen = HashSet::new();
+    plan.create = wanted
+        .iter()
+        .filter(|p| !plan.keep.contains(&p.key) && seen.insert(p.key.as_str()))
+        .cloned()
+        .collect();
     plan
 }
 
@@ -203,6 +212,14 @@ mod tests {
         assert_eq!(p.keep, ["main@DP-1"]);
         assert_eq!(p.remove, ["main@DP-2"]);
         assert_eq!(p.create, [taller, new]);
+    }
+
+    #[test]
+    fn a_key_wanted_twice_is_created_once() {
+        let (first, again) =
+            (placement("main@DP-1", "DP-1", 30), placement("main@DP-1", "DP-1", 40));
+        let p = plan(&[], &[first.clone(), again]);
+        assert_eq!(p.create, [first]);
     }
 
     #[test]

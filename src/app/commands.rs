@@ -1,5 +1,6 @@
 // The bar's answers to `lunebar msg` (ipc.md, "Commands"): plain JSON, which the client prints as
 // text or as is. The client checked the command line; a raw socket request is taken as it comes.
+use std::future::Future;
 use std::rc::Rc;
 
 use futures_channel::oneshot;
@@ -18,7 +19,7 @@ impl App {
     pub(super) fn answer(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
         match request.command.as_str() {
             "open" | "close" | "toggle" => self.dropdown(request),
-            "bar" => self.after_reload(move |app| app.bar(&request)),
+            "bar" => self.after_reload(move |app| ready(app.bar(&request))),
             "call" => self.call(&request),
             "reload" => self.reload_and_wait(),
             "quit" => {
@@ -38,9 +39,7 @@ impl App {
             return ready(Ok(Json::Null)).boxed_local();
         };
         let custom = self
-            .active
-            .borrow()
-            .as_ref()
+            .active()
             .map(|r| r.bridge.ipc_call(IpcKind::Command, "custom_services", Vec::new()));
         async move {
             if let Some(custom) = custom {
@@ -56,7 +55,7 @@ impl App {
 
     // `call`: the handlers' names, or a handler's answer.
     fn call(&self, request: &Request) -> LocalBoxFuture<'static, Reply> {
-        let Some(runtime) = self.active.borrow().clone() else {
+        let Some(runtime) = self.active() else {
             return ready(Err("no config is running".to_owned())).boxed_local();
         };
         let Some((name, args)) = request.args.split_first() else {
@@ -74,36 +73,29 @@ impl App {
     // `open|close|toggle <name> [--output <o>]`: the config's runtime answers with `bar.dropdown`,
     // as `fn(name, { output })`. During a reload, once the new runtime runs (or the old one stays).
     fn dropdown(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {
-        let reloading = self.pending.borrow().is_some().then(|| self.reload_done());
-        let weak = Rc::downgrade(self);
-        async move {
-            if let Some(done) = reloading {
-                let _ = done.await;
-            }
-            let app = weak.upgrade().ok_or("the bar is quitting")?;
-            let runtime = app.active.borrow().clone().ok_or("no config is running")?;
+        self.after_reload(move |app| async move {
+            let runtime = app.active().ok_or("no config is running")?;
             let name = request.args.first().map_or(Value::Null, from_json);
             let options = from_json(&Json::Object(request.options));
             let args = vec![name, options];
             runtime.bridge.ipc_call(IpcKind::Command, &request.command, args).await?;
             Ok(Json::Null)
-        }
-        .boxed_local()
+        })
     }
 
     // Runs `f` now or, during a reload, once the new runtime has placed its bars (or the old one
     // stays): a bar the reload adds can be named.
-    fn after_reload(
+    fn after_reload<F: Future<Output = Reply> + 'static>(
         self: &Rc<Self>,
-        f: impl FnOnce(&Self) -> Reply + 'static,
+        f: impl FnOnce(Rc<Self>) -> F + 'static,
     ) -> LocalBoxFuture<'static, Reply> {
-        let reloading = self.pending.borrow().is_some().then(|| self.reload_done());
+        let reloading = self.is_reloading().then(|| self.reload_done());
         let weak = Rc::downgrade(self);
         async move {
             if let Some(done) = reloading {
                 let _ = done.await;
             }
-            f(&*weak.upgrade().ok_or("the bar is quitting")?)
+            f(weak.upgrade().ok_or("the bar is quitting")?).await
         }
         .boxed_local()
     }

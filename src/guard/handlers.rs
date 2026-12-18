@@ -12,6 +12,10 @@ impl<O: IsA<glib::Object>> Handlers<O> {
         Self { object: object.clone(), ids }
     }
 
+    pub fn object(&self) -> &O {
+        &self.object
+    }
+
     /// Disconnects them now: before closing the object, so its own signals reach no one.
     pub fn disconnect(&mut self) {
         for id in self.ids.drain(..) {

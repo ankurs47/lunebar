@@ -211,8 +211,8 @@ impl Drop for Bridge {
 mod tests {
     use std::cell::Cell;
 
-    use gtk::gio;
     use gtk::prelude::*;
+    use gtk::{gio, glib};
 
     use super::*;
     use crate::compositor::Compositor;
@@ -289,6 +289,32 @@ mod tests {
             assert!(weak.upgrade().is_some());
             bridge.shutdown();
             assert!(weak.upgrade().is_none(), "freed with the engine, not with the bridge");
+        });
+    }
+
+    #[test]
+    fn an_opening_cancelled_as_it_opens_is_released() {
+        testing::on_main_context(|| {
+            let (opened, owner) = (gio::Cancellable::new(), gio::Cancellable::new());
+            let (handle, token) = (opened.clone(), owner.clone());
+            let register: Register = Box::new(move |host, weak| {
+                add_opening(host, weak, "open", move |_, _, _| {
+                    let (handle, token) = (Handle::Token(handle.clone()), token.clone());
+                    // The owner goes as the opening finishes.
+                    Ok(async move {
+                        token.cancel();
+                        Ok(handle)
+                    })
+                });
+            });
+            let (bridge, dir) = start(Some(register));
+            let token = bridge.handles.insert(Handle::Token(owner));
+            let file = module(&dir, &format!("__host.open({token}, 1);"));
+            bridge.import(&file).expect("the module runs");
+            let context = glib::MainContext::default();
+            while context.iteration(false) {}
+            assert!(opened.is_cancelled(), "released, not just dropped");
+            assert_eq!(bridge.handles.len(), 1, "only the owner's token is left");
         });
     }
 }
