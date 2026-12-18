@@ -22,7 +22,7 @@ Config code sees them as `bar.caps`.
 | Capability | Means | Hyprland | Niri | Sway | Generic |
 | --- | --- | --- | --- | --- | --- |
 | `workspaces` | Workspaces, `focus_workspace()` | IPC | IPC | IPC | ext-workspace-v1 |
-| `windows` | Windows, focus, close | IPC | IPC | IPC | wlr-foreign-toplevel |
+| `windows` | Windows, focus, close | IPC | IPC | IPC | wlr-foreign-toplevel and a seat |
 | `window_workspaces` | `workspace` on windows | IPC | IPC | IPC | no |
 | `move_windows` | `window.move_to()` | IPC | IPC | IPC | no |
 | `urgent` | `urgent` on windows | IPC | IPC | IPC | no |

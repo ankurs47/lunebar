@@ -29,14 +29,17 @@ use workspaces::Workspaces;
 
 const WORKSPACES: &str = "ext_workspace_manager_v1";
 const TOPLEVELS: &str = "zwlr_foreign_toplevel_manager_v1";
+const SEAT: &str = "wl_seat";
 
-/// What the generic backend's lists give, from the globals `globals` lists. It runs no commands, so no capability
-/// that is only a command (`power_off_monitors`) is among them.
+/// What the generic backend gives, from the globals `globals` lists. `windows` covers focusing a
+/// window, which activates it on a seat, so it needs one too. No capability that is only a command
+/// the protocols lack (`power_off_monitors`) is among them.
 fn caps_from(globals: &Globals) -> Caps {
+    let windows = globals.has(TOPLEVELS) && globals.has(SEAT);
     let pairs = [
         (Cap::Workspaces, globals.has(WORKSPACES)),
-        (Cap::Windows, globals.has(TOPLEVELS)),
-        (Cap::Fullscreen, globals.has(TOPLEVELS)),
+        (Cap::Windows, windows),
+        (Cap::Fullscreen, windows),
     ];
     pairs.into_iter().filter(|(_, has)| *has).fold(Caps::default(), |caps, (c, _)| caps.with(c))
 }
@@ -85,7 +88,7 @@ impl State {
                 (),
             );
         }
-        if let Some(g) = globals.find("wl_seat") {
+        if let Some(g) = globals.find(SEAT) {
             self.seat = Some(registry.bind(g.name, 1, handle, ()));
         }
     }
@@ -229,9 +232,13 @@ mod tests {
     #[test]
     fn caps_follow_the_globals() {
         assert_eq!(caps_from(&globals(&["wl_compositor"])), Caps::default());
-        let all = caps_from(&globals(&[WORKSPACES, TOPLEVELS, "zwlr_output_power_manager_v1"]));
+        let all =
+            caps_from(&globals(&[WORKSPACES, TOPLEVELS, SEAT, "zwlr_output_power_manager_v1"]));
         // The output-power global gives nothing: generic can't send the command.
         assert_eq!(all, Caps::of(&[Cap::Workspaces, Cap::Windows, Cap::Fullscreen]));
+        // Windows can't be focused without a seat, so they aren't offered.
+        let seatless = caps_from(&globals(&[WORKSPACES, TOPLEVELS]));
+        assert_eq!(seatless, Caps::of(&[Cap::Workspaces]));
     }
 
     #[test]
