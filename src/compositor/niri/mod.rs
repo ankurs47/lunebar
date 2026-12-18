@@ -2,6 +2,7 @@
 // over to the event stream, which sends the full state on connecting and then each change; each
 // command opens one of its own.
 mod events;
+mod line;
 mod requests;
 mod state;
 
@@ -16,7 +17,7 @@ use gtk::gio;
 use super::backend::{Backend, Wayland, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
-use super::items::Items;
+use super::items::{Items, Lists};
 use super::within;
 use crate::host::streams::{Ended, Stream};
 use state::State;
@@ -168,11 +169,13 @@ fn event(line: &str) -> Option<events::Event> {
 }
 
 fn publish(items: &Items, state: &State) {
-    items.set_workspaces(state.workspaces());
-    items.set_windows(state.windows());
-    items.set_keyboard_layouts(state.keyboard_layouts());
-    items.set_overview(state.overview());
-    items.changed();
+    items.publish(Lists {
+        workspaces: state.workspaces(),
+        windows: state.windows(),
+        keyboard_layouts: state.keyboard_layouts(),
+        overview: state.overview(),
+        ..Lists::default()
+    });
 }
 
 #[cfg(test)]

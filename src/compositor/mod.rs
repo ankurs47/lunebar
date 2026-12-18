@@ -23,7 +23,7 @@ use crate::wayland::{self, Globals, Registry};
 use backend::{Backend, Wayland};
 use caps::{Cap, Caps};
 use command::Command;
-use items::{Items, KeyboardLayouts, Window, Workspace};
+use items::{Items, KeyboardLayouts, Lists, Window, Workspace};
 
 // How long the probe and the backend's first snapshot may take.
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -114,9 +114,7 @@ impl Compositor {
     ) {
         *self.backend.borrow_mut() = fake;
         self.caps.set(caps);
-        self.items.set_workspaces(workspaces);
-        self.items.set_windows(windows);
-        self.items.changed();
+        self.items.publish(Lists { workspaces, windows, ..Lists::default() });
     }
 
     // The compositor's globals, probed on GDK's connection.
@@ -291,8 +289,11 @@ mod tests {
     #[test]
     fn lists_are_empty_without_their_capability() {
         let compositor = Compositor::new("generic", |_| None);
-        compositor.items.set_workspaces(vec![Workspace::default()]);
-        compositor.items.set_windows(vec![Window::default()]);
+        compositor.items.publish(Lists {
+            workspaces: vec![Workspace::default()],
+            windows: vec![Window::default()],
+            ..Lists::default()
+        });
         compositor.caps.set(Caps::of(&[Cap::Windows]));
         assert!(compositor.workspaces().is_empty());
         assert_eq!(compositor.windows().len(), 1);
@@ -311,7 +312,7 @@ mod tests {
             workspace: Some("1".into()),
             ..Window::default()
         };
-        compositor.items.set_windows(vec![window.clone()]);
+        compositor.items.publish(Lists { windows: vec![window.clone()], ..Lists::default() });
         compositor.caps.set(Caps::of(&[Cap::Windows]));
         assert_eq!(compositor.windows(), [Window::default()]);
         compositor.caps.set(Caps::of(&[
@@ -340,8 +341,7 @@ mod tests {
             fullscreen: true,
             ..Window::default()
         };
-        compositor.items.set_workspaces(vec![ws("1", "A", true), ws("2", "B", false)]);
-        compositor.items.set_windows(vec![
+        let windows = vec![
             full(Some("1"), "A", false),
             // On a workspace that isn't shown.
             full(Some("2"), "B", false),
@@ -349,7 +349,9 @@ mod tests {
             full(None, "C", true),
             full(None, "D", false),
             Window { output: Some("E".into()), ..Window::default() },
-        ]);
+        ];
+        let workspaces = vec![ws("1", "A", true), ws("2", "B", false)];
+        compositor.items.publish(Lists { workspaces, windows, ..Lists::default() });
         let all = [Cap::Workspaces, Cap::Windows, Cap::WindowWorkspaces, Cap::Fullscreen];
         compositor.caps.set(Caps::of(&all));
         let mut outputs: Vec<_> = compositor.fullscreen_outputs().into_iter().collect();
@@ -368,7 +370,7 @@ mod tests {
             fullscreen: true,
             ..Window::default()
         };
-        compositor.items.set_windows(vec![window]);
+        compositor.items.publish(Lists { windows: vec![window], ..Lists::default() });
         compositor.caps.set(Caps::of(&[Cap::Fullscreen]));
         assert!(compositor.windows().is_empty());
         assert_eq!(compositor.fullscreen_outputs(), HashSet::from(["A".to_owned()]));
@@ -377,10 +379,13 @@ mod tests {
     #[test]
     fn keyboard_layouts_overview_and_mode_need_their_capabilities() {
         let compositor = Compositor::new("niri", |_| None);
-        compositor.items.set_overview(true);
         let layouts = KeyboardLayouts { names: vec!["US".into()], current: Some(0) };
-        compositor.items.set_keyboard_layouts(layouts.clone());
-        compositor.items.set_mode(Some("resize".into()));
+        compositor.items.publish(Lists {
+            keyboard_layouts: layouts.clone(),
+            mode: Some("resize".into()),
+            overview: true,
+            ..Lists::default()
+        });
         assert!(!compositor.overview());
         assert_eq!(compositor.keyboard_layouts(), KeyboardLayouts::default());
         assert_eq!(compositor.mode(), None);

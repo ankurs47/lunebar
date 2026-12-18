@@ -1,7 +1,7 @@
 // Niri's IPC messages (niri-ipc's `Event`, `Workspace`, `Window`), with only the fields Lunebar
 // reads. Fields newer than the oldest supported Niri have defaults.
+use super::line::Line;
 use serde::Deserialize;
-use serde_json::Value;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Workspace {
@@ -45,49 +45,61 @@ pub struct KeyboardLayouts {
 /// The events Lunebar reads; the rest are skipped.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub enum Event {
-    WorkspacesChanged { workspaces: Vec<Workspace> },
-    WorkspaceUrgencyChanged { id: u64, urgent: bool },
-    WorkspaceActivated { id: u64, focused: bool },
-    WindowsChanged { windows: Vec<Window> },
-    WindowOpenedOrChanged { window: Window },
-    WindowClosed { id: u64 },
-    WindowFocusChanged { id: Option<u64> },
-    WindowUrgencyChanged { id: u64, urgent: bool },
-    WindowLayoutsChanged { changes: Vec<(u64, Layout)> },
-    KeyboardLayoutsChanged { keyboard_layouts: KeyboardLayouts },
-    KeyboardLayoutSwitched { idx: u32 },
-    OverviewOpenedOrClosed { is_open: bool },
+    WorkspacesChanged {
+        workspaces: Vec<Workspace>,
+    },
+    WorkspaceUrgencyChanged {
+        id: u64,
+        urgent: bool,
+    },
+    WorkspaceActivated {
+        id: u64,
+        focused: bool,
+    },
+    WindowsChanged {
+        windows: Vec<Window>,
+    },
+    WindowOpenedOrChanged {
+        window: Window,
+    },
+    WindowClosed {
+        id: u64,
+    },
+    WindowFocusChanged {
+        id: Option<u64>,
+    },
+    WindowUrgencyChanged {
+        id: u64,
+        urgent: bool,
+    },
+    WindowLayoutsChanged {
+        changes: Vec<(u64, Layout)>,
+    },
+    KeyboardLayoutsChanged {
+        keyboard_layouts: KeyboardLayouts,
+    },
+    KeyboardLayoutSwitched {
+        idx: u32,
+    },
+    OverviewOpenedOrClosed {
+        is_open: bool,
+    },
+    /// Any other name: only `line::Line` makes one, and `parse` never returns it.
+    #[serde(other)]
+    Ignored,
 }
-
-const KNOWN: [&str; 12] = [
-    "WorkspacesChanged",
-    "WorkspaceUrgencyChanged",
-    "WorkspaceActivated",
-    "WindowsChanged",
-    "WindowOpenedOrChanged",
-    "WindowClosed",
-    "WindowFocusChanged",
-    "WindowUrgencyChanged",
-    "WindowLayoutsChanged",
-    "KeyboardLayoutsChanged",
-    "KeyboardLayoutSwitched",
-    "OverviewOpenedOrClosed",
-];
 
 /// What one line of the socket says: an event Lunebar reads, `None` for anything else (other
 /// events, `{"Ok": ...}` replies), or an error for `{"Err": ...}` and malformed lines.
 pub fn parse(line: &str) -> Result<Option<Event>, String> {
-    let value: Value = serde_json::from_str(line).map_err(|e| format!("bad message: {e}"))?;
-    let Some((key, content)) = value.as_object().and_then(|o| o.iter().next()) else {
-        return Err(format!("bad message: {line}"));
+    // A line that is JSON but not an event says what is wrong with it; others are just bad.
+    let bad = |e: serde_json::Error| {
+        if e.is_data() { e.to_string() } else { format!("bad message: {e}") }
     };
-    match key.as_str() {
-        "Err" => Err(content.as_str().unwrap_or("error").to_owned()),
-        k if KNOWN.contains(&k) => {
-            let key = key.clone();
-            Event::deserialize(value).map(Some).map_err(|e| format!("bad {key}: {e}"))
-        }
-        _ => Ok(None),
+    match serde_json::from_str(line).map_err(bad)? {
+        Line::Event(event) => Ok(Some(event)),
+        Line::Error(message) => Err(message),
+        Line::Ignored => Ok(None),
     }
 }
 
@@ -111,11 +123,20 @@ mod tests {
     }
 
     #[test]
-    fn every_known_name_is_an_event() {
-        for name in KNOWN {
-            let error = parse(&format!(r#"{{"{name}":{{}}}}"#)).err().unwrap_or_default();
-            assert!(!error.contains("unknown variant"), "{name}: {error}");
+    fn a_malformed_event_names_itself_and_an_unknown_ones_content_is_skipped() {
+        for name in ["WorkspacesChanged", "WindowClosed", "OverviewOpenedOrClosed"] {
+            let error = parse(&format!(r#"{{"{name}":{{"bad":1}}}}"#)).unwrap_err();
+            assert!(error.starts_with(&format!("bad {name}: ")), "{error}");
         }
+        // One name and one position, whatever the nesting.
+        assert_eq!(
+            parse(r#"{"WindowClosed":{}}"#).unwrap_err(),
+            "bad WindowClosed: missing field `id` at line 1 column 18"
+        );
+        let unknown = r#"{"ConfigLoaded":{"failed":false,"list":[1,{"a":null}]},"Extra":3}"#;
+        assert_eq!(parse(unknown), Ok(None));
+        assert_eq!(parse("{}").unwrap_err(), "an object with no key at line 1 column 2");
+        assert!(parse(r#"{"Err":3}"#).is_err());
     }
 
     #[test]

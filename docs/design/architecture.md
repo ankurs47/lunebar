@@ -288,6 +288,9 @@ A reload runtime may only report how loading went until it is accepted.
   once more after it, since the fetch began before it.
 - Each backend's event queue runs from a GLib source on GDK's connection that reads only in
   `dispatch` (reading between GDK's `prepare` and `check` would block the loop).
+- A backend publishes each snapshot whole (`Items::publish(Lists)`: workspaces, windows, keyboard
+  layouts, mode, overview), so a reader never sees lists from two snapshots. What a backend can't
+  fill stays at its default.
 - Items update in place by `id`, so JS keeps their identity.
 - Commands are one `Command` enum, each naming its capability; a missing one errors without
   reaching the backend.
