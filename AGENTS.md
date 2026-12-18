@@ -46,7 +46,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - No `Manager`, `Helper`, `Utils`, `do_`/`handle_`, or non-domain abbreviations.
 - Logic is given its globals (display, clock, singletons) or a trait; only `app` wires real ones.
   Fakes that `lunebar --test` also uses (a private D-Bus, a local HTTP server) go in
-  `src/fakes/`; shared test helpers and fakes in `src/testing/`; tests touching GLib's main
+  `src/fakes/`; shared test helpers and shared fakes in `src/testing/`; tests touching GLib's main
   context run through `testing::on_main_context`.
 - Every change comes with tests; a bug fix starts with a failing test. Tests check freeing with a
   weak reference and the bridge's live counts.

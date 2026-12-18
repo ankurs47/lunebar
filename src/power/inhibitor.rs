@@ -69,31 +69,7 @@ impl Inhibitor {
             weak: weak.clone(),
         })
     }
-}
 
-impl StayAwake for Inhibitor {
-    fn wanted(&self) -> bool {
-        self.wanted.get()
-    }
-
-    fn set(&self, on: bool) {
-        self.wanted.set(on);
-        if !on {
-            return self.release();
-        }
-        let (unbound, missing) = {
-            let binding = self.binding.borrow();
-            (matches!(*binding, Binding::Unbound), matches!(*binding, Binding::Missing))
-        };
-        if missing {
-            self.wanted.set(false);
-            return (self.on_change)();
-        }
-        if unbound { self.bind() } else { self.hold() }
-    }
-}
-
-impl Inhibitor {
     fn bind(&self) {
         let Some(connection) = gtk::gdk::Display::default().and_then(|d| wayland::connection(&d))
         else {
@@ -201,6 +177,28 @@ impl Inhibitor {
             }
         });
         self.reopen.replace(Some(reopen));
+    }
+}
+
+impl StayAwake for Inhibitor {
+    fn wanted(&self) -> bool {
+        self.wanted.get()
+    }
+
+    fn set(&self, on: bool) {
+        self.wanted.set(on);
+        if !on {
+            return self.release();
+        }
+        let (unbound, missing) = {
+            let binding = self.binding.borrow();
+            (matches!(*binding, Binding::Unbound), matches!(*binding, Binding::Missing))
+        };
+        if missing {
+            self.wanted.set(false);
+            return (self.on_change)();
+        }
+        if unbound { self.bind() } else { self.hold() }
     }
 }
 
