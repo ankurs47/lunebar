@@ -10,6 +10,7 @@ import { connected } from './bluetooth.js';
 import { bluetooth_devices, bluetooth_nearby } from './bluetooth_devices.js';
 import { brightness_list } from './brightness.js';
 import { chevron, mixer } from './mixer.js';
+import { wifi_on } from './network.js';
 import { profile_choices } from './power_profile.js';
 import { service_of } from './source.js';
 import { wifi_networks } from './wifi_networks.js';
@@ -117,6 +118,20 @@ function close(drawer, name) {
 }
 
 /**
+ * Closes the drawer `name` once its radio is off, however it was turned off, so turning it back on
+ * doesn't bring the drawer back. Set from a timer, as an effect can't set a signal.
+ *
+ * @param {Drawer} drawer
+ * @param {string} name
+ * @param {() => boolean} available
+ */
+function close_when_off(drawer, name, available) {
+    effect(() => {
+        if (!available() && drawer.get() === name) after(0, () => close(drawer, name));
+    });
+}
+
+/**
  * Whether the drawer `name` shows: open, and its tile `available` (a radio that's on).
  *
  * @param {Drawer} drawer
@@ -172,10 +187,12 @@ function tile_cells(entries) {
  * @param {Drawer} drawer
  */
 function drawers({ network, bluetooth }, drawer) {
+    if (network) close_when_off(drawer, 'wifi', () => wifi_on(network));
+    if (bluetooth) close_when_off(drawer, 'bluetooth', () => bluetooth_on(bluetooth));
     return [
         network &&
             sliding(
-                () => is_open(drawer, 'wifi', () => radio_on(network)),
+                () => is_open(drawer, 'wifi', () => wifi_on(network)),
                 () => [wifi_networks({ source: network })],
             ),
         bluetooth &&
@@ -245,7 +262,7 @@ function radio_entries({ network, bluetooth }, drawer) {
                     name: 'wifi',
                     what: 'networks',
                     open: drawer,
-                    available: () => radio_on(network),
+                    available: () => wifi_on(network),
                 },
             },
         },
@@ -379,15 +396,6 @@ function tile(active, { icons, label, note, span, drawer }) {
         hexpand: true,
         span,
     });
-}
-
-/**
- * Whether there's a Wi-Fi radio, and it's on.
- *
- * @param {NetworkService} network
- */
-function radio_on(network) {
-    return network.has_wifi.get() && network.wifi_enabled.get();
 }
 
 /**

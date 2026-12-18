@@ -91,7 +91,8 @@ export const duration = (v) => {
 export const positive_duration = (v) => {
     const wrong = duration(v);
     if (wrong) return wrong;
-    return seconds(/** @type {number | string} */ (v)) > 0 ? null : 'a duration above 0';
+    const s = seconds(/** @type {number | string} */ (v));
+    return Number.isFinite(s) && s > 0 ? null : 'a duration above 0';
 };
 
 /** @type {Check<'horizontal' | 'vertical'>} */

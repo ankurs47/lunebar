@@ -154,8 +154,11 @@ test('the networks are freed while the radio is off', async () => {
     await slid();
     assert_eq(lists(), 0, 'freed with the radio off');
     network();
+    await slid();
+    assert_eq(lists(), 0, 'the radio back on, from elsewhere: the drawer stays shut');
+    click(wifi_chevron(panel));
     await settle();
-    assert_eq(lists(), 1, 'the radio back on, from elsewhere');
+    assert_eq(lists(), 1, 'opened again');
     network({ has_wifi: false });
     await slid();
     assert_eq(lists(), 0, 'freed with the Wi-Fi hardware gone');

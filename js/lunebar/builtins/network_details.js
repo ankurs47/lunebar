@@ -3,7 +3,7 @@
 // for a config's own panel (`network_connection`, `vpn_profiles`, `wifi_networks`), then the
 // editor button in the footer. Built per open.
 import { icon, w } from '../index.js';
-import { carrier, link_icon } from './network.js';
+import { carrier, link_icon, wifi_off } from './network.js';
 import { network_connection } from './network_connection.js';
 import { service_of } from './source.js';
 import { vpn_profiles } from './vpn_profiles.js';
@@ -27,7 +27,7 @@ const EDITOR = ['nm-connection-editor'];
 export function network_details({ source, editor = EDITOR } = {}) {
     const n = /** @type {NetworkService} */ (service_of(source, 'network'));
     const link = () => carrier(n);
-    const off = () => n.has_wifi.get() && !n.wifi_enabled.get();
+    const off = () => wifi_off(n);
     return w.panel({
         class: 'network_details',
         tone: 'info',

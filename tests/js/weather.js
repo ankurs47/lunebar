@@ -109,6 +109,7 @@ test('the rain outlook: when it starts or stops, within six hours', () => {
     const dry = Array(24).fill(0);
     assert_eq(wx.rain_outlook(with_quarters(dry), start), 'Dry for the next 6 h');
     assert_eq(wx.rain_outlook(with_quarters([0]), start), 'Dry for the next 15 min');
+    assert_eq(wx.rain_outlook(with_quarters([0, 0, 0, 0]), start + 20_000), 'Dry for the next 1 h');
     assert_eq(wx.rain_outlook(with_quarters([0, 0]), start + 1_000_000), 'Dry for the next 13 min');
     assert_eq(wx.rain_outlook(with_quarters([0, 0, 0.3, 0.5]), start), 'Rain from 17:00');
     assert_eq(wx.rain_outlook(with_quarters([0.2, 0.2], 71), start), 'Snow for the next 30 min');

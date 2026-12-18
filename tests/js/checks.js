@@ -32,7 +32,7 @@ test('positive and positive_duration reject zero, negatives and non-finite value
         assert_eq(positive(v), 'a number above 0', String(v));
     assert_eq(positive_duration('10m'), null);
     assert_eq(positive_duration(0.5), null);
-    for (const v of [0, '0s', 'soon', null])
+    for (const v of [0, -1, Infinity, '0s', 'soon', null])
         assert_eq(typeof positive_duration(v), 'string', String(v));
 });
 

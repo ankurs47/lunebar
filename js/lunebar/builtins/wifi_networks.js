@@ -5,6 +5,7 @@
 // where a dropdown's entry gets keys (`bar.caps.entry_keys`); elsewhere, and for WEP and
 // enterprise networks, it says to use the editor.
 import { action, caps, format, icon, state, w } from '../index.js';
+import { wifi_on } from './network.js';
 import { service_of } from './source.js';
 
 /** The kinds of security a password alone joins. */
@@ -27,7 +28,7 @@ const PASSWORD_ONLY = ['wpa2', 'wpa3'];
  */
 export function wifi_networks({ source } = {}) {
     const n = /** @type {NetworkService} */ (service_of(source, 'network'));
-    const radio = () => n.has_wifi.get() && n.wifi_enabled.get();
+    const radio = () => wifi_on(n);
     // Read only while the radio is on, so the networks feed (and its scans) runs only then.
     const networks = () =>
         radio() ? ordered(/** @type {WifiNetwork[]} */ (n.networks.get())) : [];

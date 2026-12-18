@@ -36,8 +36,6 @@ const levels_check = record_of(
 const graph_check = (v) =>
     Number.isInteger(v) && /** @type {number} */ (v) > 1 ? null : 'a number of values above 1';
 
-/** @type {import('./props.js').Check} */
-
 /**
  * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress,
  * value_chars })`; `max` may change (a volume's highest level).

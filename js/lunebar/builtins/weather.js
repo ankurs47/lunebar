@@ -588,10 +588,8 @@ export function rain_outlook(f, now) {
     const what = precipitation_word(f, wet ? first.at : (change ?? first).at);
     if (!change) {
         const left = last.at + QUARTER_MS - now;
-        const span =
-            left < HOUR_MS
-                ? `${Math.max(1, Math.round(left / 60_000))} min`
-                : `${Math.round(left / HOUR_MS)} h`;
+        const mins = Math.max(1, Math.round(left / 60_000));
+        const span = mins < 60 ? `${mins} min` : `${Math.round(left / HOUR_MS)} h`;
         return `${wet ? what : 'Dry'} for the next ${span}`;
     }
     const time = clock_time(change.at, f.timezone);

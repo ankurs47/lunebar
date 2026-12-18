@@ -106,7 +106,7 @@ test('hidden items match by id, title or RegExp; passive ones can be left out', 
     assert_eq(is_shown(steam, [STEAM.id], true), false, 'by id');
     assert_eq(is_shown(steam, [/^ste/i], true), false, 'by RegExp');
     assert_eq(is_shown(steam, ['steam'], true), true, 'a string matches whole');
-    const sticky = /ste/g;
+    const sticky = /Status/g;
     assert_eq([is_shown(steam, [sticky], true), is_shown(steam, [sticky], true)], [false, false]);
 });
 
