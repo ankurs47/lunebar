@@ -91,15 +91,16 @@ async fn serve(connection: gio::SocketConnection, answer: Answer) {
     let _ = glib::future_with_timeout(REPLY_TIMEOUT, close).await;
 }
 
-// Not `host::within`: that is bound to the engine's error type, and ipc must not depend on host.
-// A handler that never settles is cut off, so its client gets an error before its own timeout.
+// A handler that never settles is cut off, so its client gets an error before its own timeout. Not
+// `host::within`: that is bound to the engine's error type, and ipc must not depend on host.
 async fn within(limit: Duration, answer: impl Future<Output = Reply>) -> Reply {
     glib::future_with_timeout(limit, answer)
         .await
         .unwrap_or_else(|_| Err(format!("no answer within {} s", limit.as_secs_f32())))
 }
 
-// Reads up to the first newline, refusing more than MAX_REQUEST bytes.
+// Reads up to the first newline, refusing a request that reaches MAX_REQUEST bytes without one (the
+// chunk holding the newline may carry it a little past).
 async fn read_request(connection: &gio::SocketConnection) -> Result<Request, String> {
     let input = connection.input_stream();
     let mut bytes = Vec::new();

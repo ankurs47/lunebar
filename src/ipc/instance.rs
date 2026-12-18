@@ -63,6 +63,18 @@ mod tests {
     }
 
     #[test]
+    fn replace_does_not_wait_on_a_silent_bar_past_its_deadline() {
+        let dir = temp_dir();
+        let paths = paths(&dir);
+        let _first = claim(&paths, false, Duration::ZERO).unwrap();
+        let _silent = std::os::unix::net::UnixListener::bind(&paths.socket).unwrap();
+        let started = Instant::now();
+        let err = claim(&paths, true, Duration::from_millis(200)).unwrap_err();
+        assert!(err.contains("didn't quit"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    }
+
+    #[test]
     fn replace_waits_for_the_lock() {
         let dir = temp_dir();
         let first = claim(&paths(&dir), false, Duration::ZERO).unwrap();
