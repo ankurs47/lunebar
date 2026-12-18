@@ -8,7 +8,6 @@ import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fill_box } from './mount.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.flow(children, { max_per_line, spacing, homogeneous })`; `homogeneous`: equal widths. */
 export const flow = define({
@@ -21,7 +20,7 @@ export const flow = define({
         homogeneous: value(boolean),
     },
     build(bp, mount) {
-        const widget = new Widget('flow', { selection_mode: 'none' });
+        const widget = mount.widget('flow', { selection_mode: 'none' });
         bind_prop(bp, 'homogeneous', mount, (v) => widget.set('homogeneous', v));
         bind_prop(bp, 'max_per_line', mount, (v) =>
             widget.set('max_children_per_line', Math.max(1, Math.round(v))),

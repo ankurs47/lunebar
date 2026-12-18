@@ -7,7 +7,6 @@ import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.separator({ orientation })`. */
 export const separator = define({
@@ -15,7 +14,7 @@ export const separator = define({
     content: [],
     props: { ...COMMON_PROPS, orientation: value(orientation) },
     build(bp, mount) {
-        const widget = new Widget('separator');
+        const widget = mount.widget('separator');
         bind_props(widget, bp, mount, { orientation: 'orientation' });
         return apply_common(widget, bp, mount);
     },

@@ -6,7 +6,6 @@ import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.spinner(spinning)`. */
 export const spinner = define({
@@ -14,7 +13,7 @@ export const spinner = define({
     content: ['spinning'],
     props: { ...COMMON_PROPS, spinning: value(boolean) },
     build(bp, mount) {
-        const widget = new Widget('spinner', { spinning: true });
+        const widget = mount.widget('spinner', { spinning: true });
         bind_props(widget, bp, mount, { spinning: 'spinning' });
         return apply_common(widget, bp, mount);
     },

@@ -20,7 +20,7 @@ export const grid = define({
     content: ['children'],
     props: { ...COMMON_PROPS, columns: value(number), gap: gap_prop, homogeneous: value(boolean) },
     build(bp, mount) {
-        const widget = new Widget('grid');
+        const widget = mount.widget('grid');
         const cells = new Cells(widget);
         bind_prop(bp, 'columns', mount, (v) => cells.set_columns(v));
         bind_prop(bp, 'homogeneous', mount, (v) => widget.set('column_homogeneous', v));

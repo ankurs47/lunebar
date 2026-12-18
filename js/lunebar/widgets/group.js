@@ -88,7 +88,7 @@ export const group = define({
     content: ['children'],
     props: { ...COMMON_PROPS, gap: gap_prop },
     build(bp, mount) {
-        const widget = new Widget('box', { visible: false });
+        const widget = mount.widget('box', { visible: false });
         widget.add_class('group');
         bind_gap(widget, bp, mount);
         const modules = new Modules();

@@ -49,6 +49,27 @@ export class Mount {
     }
 
     /**
+     * A new widget, belonging to the mount's owner.
+     *
+     * @param {import('./widget.js').WidgetType} type
+     * @param {Record<string, unknown>} [props]
+     */
+    widget(type, props) {
+        return new Widget(this.owner, type, props);
+    }
+
+    /**
+     * Listens to `event` on `widget` for as long as the mount's owner lives.
+     *
+     * @param {Widget} widget
+     * @param {string} event
+     * @param {import('./widget.js').Listener} fn
+     */
+    on(widget, event, fn) {
+        return widget.on(this.owner, event, fn);
+    }
+
+    /**
      * The same place under `owner`, in `dropdown` if given.
      *
      * @param {Owner} owner
@@ -117,7 +138,7 @@ export function fill_box(widget, children, mount) {
  * @param {'horizontal' | 'vertical'} [orientation]
  */
 export function box_of(children, mount, orientation = 'horizontal') {
-    const box = mount.owner.run(() => new Widget('box', { orientation }));
+    const box = mount.widget('box', { orientation });
     fill_box(box, children, mount);
     return box;
 }

@@ -11,7 +11,6 @@ import { COMMON_PROPS } from './common_props.js';
 import { build } from './mount.js';
 import { fixed, value } from './props.js';
 import { report_at } from './site.js';
-import { Widget } from './widget.js';
 
 const TRANSITIONS = [
     'none',
@@ -60,7 +59,7 @@ export const stack = define({
         transition: value(one_of(...TRANSITIONS)),
     },
     build(bp, mount) {
-        const widget = new Widget('stack', {
+        const widget = mount.widget('stack', {
             hhomogeneous: false,
             vhomogeneous: false,
             interpolate_size: true,

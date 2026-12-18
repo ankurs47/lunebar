@@ -35,7 +35,7 @@ export const icon = define({
  * @param {import('./mount.js').Mount} mount
  */
 export function icon_image(bp, mount) {
-    const widget = new Widget('image');
+    const widget = mount.widget('image');
     bind_prop(bp, 'icon', mount, (v) => {
         try {
             show_icon(widget, v);

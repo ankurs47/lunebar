@@ -31,7 +31,7 @@ export const collapsing = define({
     },
     build(bp, mount) {
         const orientation = bp.props.horizontal === true ? 'horizontal' : 'vertical';
-        const widget = new Widget('box', { orientation, visible: false });
+        const widget = mount.widget('box', { orientation, visible: false });
         const shown =
             /** @type {ChildVisibility | undefined} checked by the prop */ (bp.props.tracker) ??
             new ChildVisibility(mount.owner);

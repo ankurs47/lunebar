@@ -8,7 +8,6 @@ import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.graph(values, { kind, min, max, reference, smooth })`; `kind` is `line`, `area` or `bars`. */
 export const graph = define({
@@ -24,7 +23,7 @@ export const graph = define({
         smooth: value(boolean),
     },
     build(bp, mount) {
-        const widget = new Widget('graph');
+        const widget = mount.widget('graph');
         bind_prop(bp, 'values', mount, (v) =>
             widget.set(
                 'values',

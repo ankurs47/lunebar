@@ -9,7 +9,6 @@ import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { set_child } from './mount.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 const TRANSITIONS = ['none', 'crossfade', 'slide_down', 'slide_up', 'slide_left', 'slide_right'];
 
@@ -24,7 +23,7 @@ export const revealer = define({
         duration: value(duration),
     },
     build(bp, mount) {
-        const widget = new Widget('revealer');
+        const widget = mount.widget('revealer');
         bind_props(widget, bp, mount, { transition: 'transition_type' });
         bind_prop(bp, 'duration', mount, (v) =>
             widget.set('transition_duration', Math.round(seconds(v) * 1000)),

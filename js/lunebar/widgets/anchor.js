@@ -37,7 +37,7 @@ export class Anchor {
         };
         mount.owner.on_cleanup(dropdowns.add(this.entry));
         mount.owner.on_cleanup(() => this.close());
-        widget.on('notify::visible', () => {
+        mount.on(widget, 'notify::visible', () => {
             if (!widget.get('visible')) this.close();
         });
     }
@@ -124,7 +124,7 @@ export class Anchor {
      */
     #show(content, geometry, max_height, owner) {
         const { options } = this.spec;
-        const popover = new Widget('popover', {
+        const popover = new Widget(owner, 'popover', {
             has_arrow: options.arrow,
             position: this.mount.position === 'bottom' ? 'top' : 'bottom',
             halign: this.#align(geometry),
@@ -132,14 +132,14 @@ export class Anchor {
             // expand, the popover's included, and the anchor would stretch along the bar.
             hexpand: false,
             vexpand: false,
-            child: content.scrolls ? content.root : scrolled(content.root, max_height),
+            child: content.scrolls ? content.root : scrolled(owner, content.root, max_height),
         });
         popover.add_class('dropdown', ...(this.name ? [this.name] : []));
         popover.add_class(...class_list(options.class));
         this.widget.place(popover, null);
         // Dismissed by GTK (an outside click, Escape): freed after GTK's hide has finished, not
         // inside it.
-        popover.on('notify::visible', () => {
+        popover.on(owner, 'notify::visible', () => {
             if (popover.get('visible')) return;
             const timer = setTimeout(() => {
                 if (this.#open === owner) this.close();
@@ -163,11 +163,12 @@ export class Anchor {
 /**
  * `content` in a scrolled window, `.dropdown_scroll`, that scrolls past `max_height`.
  *
+ * @param {Owner} owner
  * @param {Widget} content
  * @param {number | null} max_height
  */
-function scrolled(content, max_height) {
-    const scroll = new Widget('scroll', SCROLLS_PAST_LIMIT);
+function scrolled(owner, content, max_height) {
+    const scroll = new Widget(owner, 'scroll', SCROLLS_PAST_LIMIT);
     scroll.add_class('dropdown_scroll');
     if (max_height !== null) scroll.set('max_content_height', Math.round(max_height));
     scroll.set('child', content);

@@ -56,6 +56,9 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
   whose size CSS can't tell it); a second click within the timeout runs `on_click`. While armed,
   the tooltip props and `status` keep their latest value and show it again on disarming. The
   arming belongs to the mount's owner, which frees its timers and widgets.
+- **Widgets and their listeners take their owner explicitly:** `new Widget(owner, type, props)` and
+  `widget.on(owner, event, fn)`; build code uses `mount.widget()` and `mount.on()`, so what a
+  widget belongs to never depends on the effect that happens to be running (a `w.each` row's).
 - **Polymorphic parts render a button only with `on_click`:** `w.item`'s row (`.line`), `w.level`'s
   icon badge (`.mute`, a button only with a writable `muted`, its tooltip `'Mute'`/`'Unmute'`) and
   `w.message`'s main area (`.open`) are plain boxes otherwise, so nothing without an action shows

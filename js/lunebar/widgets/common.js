@@ -55,7 +55,7 @@ const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 
  * @returns {Widget}
  */
 export function apply_common(leaf, bp, mount, confirm = null) {
-    const widget = anchor_for(leaf, bp);
+    const widget = anchor_for(leaf, bp, mount);
     apply_names(widget, bp, mount);
     apply_class_props(widget, bp, mount);
     const spec = as_spec(bp.props.dropdown);
@@ -130,10 +130,11 @@ function bind_tooltip(bp, mount, apply) {
  *
  * @param {Widget} leaf
  * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
  */
-function anchor_for(leaf, bp) {
+function anchor_for(leaf, bp, mount) {
     if (!as_spec(bp.props.dropdown) || PRESENTS_POPOVERS.has(leaf.type)) return leaf;
-    const box = new Widget('box');
+    const box = mount.widget('box');
     box.add_class('anchor');
     box.place(leaf, null);
     return box;
@@ -245,14 +246,14 @@ function connect_handlers(widget, bp, mount, anchor, guard) {
     const self = self_of(anchor);
     const handler = (/** @type {string} */ key) => handler_of(bp, key, mount, self);
     const clicks = clicks_of(props, handler, anchor, guard);
-    if (clicks.length > 0) connect_clicks(widget, clicks);
+    if (clicks.length > 0) connect_clicks(widget, clicks, mount);
     if ('on_scroll' in props) {
         const fn = handler('on_scroll');
-        widget.on('scroll', ({ dx, dy }) => {
+        mount.on(widget, 'scroll', ({ dx, dy }) => {
             for (const dir of scroll_steps(dx, dy)) fn(dir);
         });
     }
-    if ('on_hover' in props) widget.on('hover', handler('on_hover'));
+    if ('on_hover' in props) mount.on(widget, 'hover', handler('on_hover'));
     const primary = clicks.some(([b]) => b === 1);
     if (primary) widget.add_class('clickable');
 }
@@ -381,15 +382,16 @@ function spawn_items(cmd) {
  *
  * @param {import('./widget.js').Widget} widget
  * @param {[number, () => void][]} handlers
+ * @param {import('./mount.js').Mount} mount
  */
-function connect_clicks(widget, handlers) {
+function connect_clicks(widget, handlers, mount) {
     const by_button = new Map(handlers);
     const primary = by_button.get(1);
     if (widget.type === 'button' && primary) {
-        widget.on('clicked', () => primary());
+        mount.on(widget, 'clicked', () => primary());
         by_button.delete(1);
     }
-    if (by_button.size > 0) widget.on('click', (button) => by_button.get(button)?.());
+    if (by_button.size > 0) mount.on(widget, 'click', (button) => by_button.get(button)?.());
 }
 
 /**

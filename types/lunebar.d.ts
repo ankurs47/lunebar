@@ -101,19 +101,19 @@ type ClassNames = string | Record<string, unknown> | null | undefined;
  */
 declare function one_of<C extends string>(...choices: C[]): Check$4<C>;
 
-type Output = {
-    connector: string;
-    make: string;
-    model: string;
-    description: string;
-};
-
 /**
  * Runs `fn` when the current owner is disposed, or before the effect running now runs again.
  *
  * @param {() => void} fn
  */
 declare function on_cleanup(fn: () => void): void;
+
+type Output = {
+    connector: string;
+    make: string;
+    model: string;
+    description: string;
+};
 
 type Context$1 = {
     output: Output;

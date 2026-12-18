@@ -8,7 +8,7 @@ import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { set_child } from './mount.js';
 import { value } from './props.js';
-import { gtk_limit, SCROLLS_PAST_LIMIT, Widget } from './widget.js';
+import { gtk_limit, SCROLLS_PAST_LIMIT } from './widget.js';
 
 /** `w.scroll(child, { max_height, max_width, horizontal })`; vertical by default. */
 export const scroll = define({
@@ -21,7 +21,7 @@ export const scroll = define({
         horizontal: value(boolean),
     },
     build(bp, mount) {
-        const widget = new Widget('scroll', SCROLLS_PAST_LIMIT);
+        const widget = mount.widget('scroll', SCROLLS_PAST_LIMIT);
         bind_prop(bp, 'horizontal', mount, (v) => {
             widget.set('hscrollbar_policy', v ? 'automatic' : 'never');
             widget.set('vscrollbar_policy', v ? 'never' : 'automatic');

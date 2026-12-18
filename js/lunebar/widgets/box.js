@@ -8,7 +8,6 @@ import { COMMON_PROPS } from './common_props.js';
 import { bind_gap, gap_prop } from './gap.js';
 import { fill_box } from './mount.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 /**
  * @param {'row' | 'column'} type
@@ -20,7 +19,7 @@ function box(type, orientation) {
         content: ['children'],
         props: { ...COMMON_PROPS, gap: gap_prop, homogeneous: value(boolean) },
         build(bp, mount) {
-            const widget = new Widget('box', { orientation });
+            const widget = mount.widget('box', { orientation });
             widget.add_class(type);
             bind_gap(widget, bp, mount);
             bind_props(widget, bp, mount, { homogeneous: 'homogeneous' });

@@ -30,7 +30,7 @@ export const TEXT_PROPS = {
  * @returns {Widget}
  */
 export function build_label(bp, mount, classes = []) {
-    const widget = new Widget('label', { use_markup: bp.props.markup === true });
+    const widget = mount.widget('label', { use_markup: bp.props.markup === true });
     widget.add_class(...classes);
     // Only reactive text needs a signal for the visibility; static text decides it once.
     const has_text = 'visible' in bp.props || !is_dynamic(bp.props.text) ? null : new State(false);

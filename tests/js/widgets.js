@@ -430,6 +430,25 @@ test('w.each keeps rows by key, moves them and drops the rest', async () => {
     assert_eq([made, dropped], [3, 1], 'the row with id 1 is kept, not rebuilt');
 });
 
+test('w.group over a w.each follows its rows, whose listeners outlive each update', async () => {
+    const items = state(['a']);
+    const a_shown = state(true);
+    const row = (/** @type {string} */ t) => w.label(t, { visible: t === 'a' ? a_shown : true });
+    const group = mount(w.group([w.each(items, row)]));
+    assert_eq(group.get('visible'), true);
+    // 'a' is kept across both updates, so its notify::visible listener must outlive them.
+    items.set(['a', 'b']);
+    await settle();
+    items.set(['a']);
+    await settle();
+    a_shown.set(false);
+    await settle();
+    assert_eq(group.get('visible'), false, "the kept row's own visibility is followed");
+    a_shown.set(true);
+    await settle();
+    assert_eq(group.get('visible'), true);
+});
+
 test('w.each: strings are their own keys; a key function', async () => {
     const names = state(['x', 'y']);
     const box = mount(w.column([w.each(names, (/** @type {string} */ n) => n)]));

@@ -144,7 +144,7 @@ export function build_content(spec, output) {
         const [start, center, end] = SECTIONS.map((side, i) =>
             section(side, spec.sections[i], mount),
         );
-        const root = new Widget('center_box', {
+        const root = mount.widget('center_box', {
             start_widget: start,
             center_widget: center,
             end_widget: end,
@@ -164,7 +164,7 @@ export function build_content(spec, output) {
  * @param {Mount} mount
  */
 function section(side, children, mount) {
-    const box = new Widget('box');
+    const box = mount.widget('box');
     box.add_class(side);
     fill(new Range(module_host(box)), children, mount);
     return box;

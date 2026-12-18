@@ -77,9 +77,9 @@ function options_of(confirm) {
  * @param {import('./mount.js').Mount} mount
  */
 function over_line(content, armed, mount) {
-    const overlay = mount.owner.run(() => new Widget('overlay'));
+    const overlay = mount.widget('overlay');
     if (content) overlay.set('child', content);
-    const edge = mount.owner.run(() => new Widget('box', { orientation: 'vertical' }));
+    const edge = mount.widget('box', { orientation: 'vertical' });
     edge.set('valign', 'end');
     fill_box(edge, [armed.line(KEY)], mount);
     overlay.place(edge, null);
