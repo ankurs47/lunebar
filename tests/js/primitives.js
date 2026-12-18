@@ -489,8 +489,34 @@ test('grid: a batch of changes attaches only the cells that moved, once', async 
     }
 });
 
+test('grid: a layout pending when its owner is disposed attaches nothing', async () => {
+    const items = state(['a']);
+    const owner = new Owner(current_owner());
+    build(w.grid(w.each(items, (/** @type {string} */ s) => w.label(s))), new Mount({ owner }));
+    const real = host.invoke;
+    let attaches = 0;
+    host.invoke = (
+        /** @type {number} */ id,
+        /** @type {string} */ method,
+        /** @type {any[]} */ ...rest
+    ) => {
+        if (method === 'attach') attaches++;
+        return real(id, method, ...rest);
+    };
+    try {
+        items.set(['a', 'b']);
+        await settle();
+        const settled = attaches;
+        items.set(['a', 'b', 'c']);
+        owner.dispose();
+        await settle();
+        assert_eq(attaches, settled, 'no attach after the owner is disposed');
+    } finally {
+        host.invoke = real;
+    }
+});
+
 test('widget: add_class and remove_class with no names make no host call', () => {
-    const label = mount(w.label('x'));
     const real = host.classes;
     let calls = 0;
     host.classes = (
@@ -502,9 +528,11 @@ test('widget: add_class and remove_class with no names make no host call', () =>
         return real(id, add, del);
     };
     try {
+        const label = mount(w.label('x'));
+        const before = calls;
         label.add_class();
         label.remove_class();
-        assert_eq(calls, 0);
+        assert_eq(calls, before);
     } finally {
         host.classes = real;
     }

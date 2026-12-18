@@ -23,13 +23,13 @@ export const grid = define({
     build(bp, mount) {
         const widget = mount.widget('grid');
         const cells = new Cells(widget);
+        mount.owner.on_cleanup(() => cells.close());
         bind_prop(bp, 'columns', mount, (v) => cells.set_columns(v));
         bind_prop(bp, 'homogeneous', mount, (v) => widget.set('column_homogeneous', v));
         bind_gap(widget, bp, mount);
         const placed = apply_common(widget, bp, mount);
         fill(new Range(cells), bp.children, mount);
         cells.flush();
-        mount.owner.on_cleanup(() => cells.close());
         return placed;
     },
 });
