@@ -84,7 +84,8 @@ fails to load.</p>
   (<code>{ '*': 'info', network: 'debug' }</code>)</li>
 </ul>
 <p>A spec is a level, sources' levels (<code>network=debug</code>), or both, comma-separated:
-<code>lunebar --log-level info,network=debug</code>. Sources are <code>core</code>,
+<code>lunebar --log-level info,network=debug</code>. An empty part, as in <code>info,</code>, is an
+error. Sources are <code>core</code>,
 <code>config</code>, the backend name, or a service name.</p>
 <h3 id="levels-meaning">What each level means</h3>
 <table>
