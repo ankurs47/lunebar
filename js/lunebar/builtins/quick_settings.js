@@ -44,7 +44,8 @@ import { wifi_networks } from './wifi_networks.js';
 const SLIDE = 0.2;
 
 /** @param {unknown} v */
-const source_option = (v) => (typeof v === 'object' && v !== null ? null : 'an object of services');
+const source_option = (v) =>
+    typeof v === 'object' && v !== null && !Array.isArray(v) ? null : 'an object of services';
 
 /** `w.quick_settings({ source })`. */
 export const quick_settings = w.define('quick_settings', {
@@ -69,7 +70,6 @@ export function quick_settings_panel({ source = {} } = {}) {
     const s = services(source);
     /** @type {Drawer} */
     const drawer = state(/** @type {string | null} */ (null));
-    const { network, bluetooth } = s;
     const sound = mixer({ source: s.audio, streams: false, inputs: false, flat: true });
     return w.panel({
         class: 'quick_settings',

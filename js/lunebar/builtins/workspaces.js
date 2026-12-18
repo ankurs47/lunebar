@@ -55,7 +55,10 @@ export function windows_by_workspace(compositor, known) {
         const by_id = new Map();
         for (const win of /** @type {Window[]} */ (compositor.windows.get())) {
             const id = win.workspace.get();
-            if (id !== null) by_id.set(id, [...(by_id.get(id) ?? []), win]);
+            if (id === null) continue;
+            const mine = by_id.get(id) ?? [];
+            mine.push(win);
+            by_id.set(id, mine);
         }
         return by_id;
     });

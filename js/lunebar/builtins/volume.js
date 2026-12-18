@@ -110,7 +110,7 @@ function level_part({ kind, shown, level, muted, visible }, max, step, percent, 
     // `'percent'`, which is of `max`. `value_chars` keeps room for "100%", so the part holds
     // its width as the level changes.
     return w.meter(shown, level, {
-        format: percent && ((/** @type {number | null} */ v) => format.percent(v)),
+        format: percent && format.percent,
         value_chars: percent ? 4 : undefined,
         max,
         step,

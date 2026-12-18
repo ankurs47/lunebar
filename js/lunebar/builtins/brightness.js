@@ -35,6 +35,7 @@ export const brightness = w.define('brightness', {
         return w.meter(() => icon.brightness(shown.level.get()), shown.level, {
             // Of the default `max`, 100: the level as is, and `value_chars` so it doesn't shift.
             format: percent ? 'percent' : false,
+            value_chars: percent ? 4 : undefined,
             step: scroll_step,
             class: { backlight: () => kind() === 'backlight', ddc: () => kind() === 'ddc' },
             visible: () => picked() !== null,

@@ -520,9 +520,10 @@ export function zone_city(zone) {
  * @param {number} degrees
  */
 export function compass(degrees) {
-    const points = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
-    return points[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
+    return COMPASS_POINTS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
 }
+
+const COMPASS_POINTS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
 
 /**
  * Whether `now` is between a sunset and the next sunrise; the reply's own `is_day` once `now`
@@ -677,12 +678,17 @@ function both(i) {
  * @returns {{ text: string, kind: Kind, icon: IconRef }}
  */
 export function condition(code, night) {
-    for (const [codes, texts, kind, day, by_night] of CONDITIONS) {
-        const i = codes.indexOf(code);
-        if (i >= 0) return { text: texts[i], kind, icon: night ? by_night : day };
-    }
-    return { text: 'Unknown', kind: 'cloudy', icon: icon.weather_unknown };
+    const found = CONDITION_BY_CODE.get(code);
+    if (!found) return { text: 'Unknown', kind: 'cloudy', icon: icon.weather_unknown };
+    return { text: found.text, kind: found.kind, icon: night ? found.night : found.day };
 }
+
+/** `CONDITIONS` by code, so a lookup doesn't scan them. */
+const CONDITION_BY_CODE = new Map(
+    CONDITIONS.flatMap(([codes, texts, kind, day, night]) =>
+        codes.map((code, i) => [code, { text: texts[i], kind, day, night }]),
+    ),
+);
 
 const KINDS = /** @type {Kind[]} */ (['clear', 'cloudy', 'fog', 'rain', 'snow', 'storm']);
 
