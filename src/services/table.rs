@@ -55,7 +55,7 @@ pub struct ItemField {
     pub name: &'static str,
 }
 
-/// The options a method takes as its last argument (`network.join(ssid, { password })`), checked
+/// The options a method takes as its last argument (`network.join({ password })`, the item's id going first), checked
 /// before the call: what the method is called in messages, and its string options.
 pub struct MethodOptions {
     pub method: &'static str,
