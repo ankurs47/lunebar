@@ -116,7 +116,8 @@ mod tests {
                 println!("skipped: no dbus-daemon");
                 return;
             };
-            let calling = call_starting(&connect(&bus), AT, "Add", None);
+            let client = connect(&bus);
+            let calling = call_starting(&client, AT, "Add", None);
             let e = glib::MainContext::default().block_on(calling).expect_err("no service");
             assert!(e.matches(gio::DBusError::ServiceUnknown), "{e}");
         });
