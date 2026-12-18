@@ -5,6 +5,7 @@
 import { argument, argument_error, check_options } from './arguments.js';
 import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
+import { DemandFeed } from './demand_feed.js';
 import { current_owner, Owner, root } from './owner.js';
 import { last_service_error } from './service_errors.js';
 import { PENDING, read_only, State } from './signal.js';
@@ -71,7 +72,7 @@ class FeedState extends State {
     }
 
     get() {
-        if (!this.#feed.source.readers.read()) this.#feed.touch();
+        this.#feed.read();
         return super.get();
     }
 
@@ -115,25 +116,21 @@ class Feed {
     constructor(name, start, linger) {
         this.name = name;
         this.source = new Source({ linger, start: () => start({ ready: this.#ready_for_run() }) });
+        this.#demand = new DemandFeed(this.source.readers, () => this.use());
     }
 
-    /**
-     * @internal Runs the feed for one linger period, as a built-in's `.peek()` does; asked in a
-     * microtask, since the feed may set signals as it starts, which the reader can't take.
-     */
+    /** @type {DemandFeed} */
+    #demand;
+
+    /** @internal Counts the computation running now as a reader, or touches the feed outside one. */
+    read() {
+        this.#demand.read();
+    }
+
+    /** @internal Runs the feed for one linger period, as a built-in's `.peek()` does. */
     touch() {
-        if (this.#touching) return;
-        this.#touching = true;
-        queueMicrotask(() => {
-            this.use().then(
-                () => (this.#touching = false),
-                // Never ready within the wait: the feed's own problem, logged by it.
-                () => (this.#touching = false),
-            );
-        });
+        this.#demand.touch();
     }
-
-    #touching = false;
 
     /** @internal `running`, `lingering` with no reader left, or `stopped`. */
     get status() {

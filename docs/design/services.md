@@ -138,7 +138,7 @@ The fields, items and methods of each service are the docs site's reference:
 - **Notifications is a JS service** (`js/lunebar/notifications.js`), not Rust: the freedesktop
   spec covers sending only; count, history and DND are each daemon's own. One adapter per daemon,
   on `bar.dbus` and `bar.follow`, wrapped in `bar.service`: a `daemon` feed (count, DND, abilities;
-  no linger, as before) and a `history` feed, so the history runs only while the center reads it.
+  the default linger, like any service's) and a `history` feed, so the history runs only while the center reads it.
   What the port showed `bar.service` lacks: `available` is a plain state, so reading only it
   doesn't start a feed (the service sets it false when the feed stops); a feed has no way to
   mirror another signal without an effect that yields before it sets. Method gating (#297) moved

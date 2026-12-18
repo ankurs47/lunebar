@@ -10,7 +10,6 @@ import { dbus } from './dbus.js';
 import { dropdown } from './dropdowns.js';
 import { dunst } from './dunst.js';
 import { effect } from './effect.js';
-import { host } from './host.js';
 import { mako } from './mako.js';
 import { Owner, on_cleanup } from './owner.js';
 import { PENDING, State, WritableView } from './signal.js';
@@ -91,6 +90,8 @@ function writable_dnd(dnd, write) {
  * @property {string} [path]
  * @property {string} [iface]
  * @property {Record<string, Adapter>} [adapters] by daemon
+ * @property {number | string} [linger] how long the feeds run after the last reader, as a service's
+ *   default; tests give 0 to see them stop
  * @property {() => void} [open_centre] Lunebar's centre, for a daemon without a panel
  */
 
@@ -109,9 +110,6 @@ function writable_dnd(dnd, write) {
  * @property {State<Readonly<Can>>} can
  * @property {State<Entry[]>} history
  */
-
-/** No linger, as before the port: a stopped bell lets go of the bus and the daemon at once. */
-const NO_LINGER = { linger: 0 };
 
 /** The daemon's adapter while the `daemon` feed runs, and `available` with it. */
 class Live {
@@ -168,16 +166,9 @@ function declare({ available, feed }, where) {
     const centre = where.open_centre ?? (() => dropdown.toggle('notifications'));
     const context = { bus, name, at, known };
     const live = new Live(available);
-    const daemon = feed(
-        'daemon',
-        ({ ready }) => follow_daemon(context, fields, live, ready),
-        NO_LINGER,
-    );
-    const past = feed(
-        'history',
-        ({ ready }) => follow_history(context, fields, live, ready),
-        NO_LINGER,
-    );
+    const opts = where.linger === undefined ? {} : { linger: where.linger };
+    const daemon = feed('daemon', ({ ready }) => follow_daemon(context, fields, live, ready), opts);
+    const past = feed('history', ({ ready }) => follow_history(context, fields, live, ready), opts);
     const fields = {
         daemon: daemon.state(/** @type {string | null} */ (null)),
         count: daemon.state(0),
@@ -343,14 +334,7 @@ function daemon_of(server, known) {
     if (daemon in known) return daemon;
     if (!logged.has(server)) {
         logged.add(server);
-        host.log(
-            'info',
-            'notifications',
-            null,
-            null,
-            0,
-            `no support for ${server}'s count and DND`,
-        );
+        console.info(`no support for ${server}'s count and DND`);
     }
     return null;
 }

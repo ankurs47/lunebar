@@ -1,10 +1,8 @@
 // A Rust service's feed as the JS wrapper holds it (services.md, "Lifecycle"): while any derive or
 // effect reads one of its fields, the runtime holds a lease on it, so the service runs the work;
 // a read outside any computation runs it for one linger period. The readers are counted as a
-// source's are, with source.js's `Readers`.
-//
-// The host is asked after the reader that read, in a microtask: a service may publish as its feed
-// starts (backlights are read then), and that update can't be written inside the reader.
+// source's are (demand_feed.js).
+import { DemandFeed } from './demand_feed.js';
 import { host } from './host.js';
 import { Cell, WritableView } from './signal.js';
 import { Readers } from './source.js';
@@ -14,10 +12,12 @@ export class Feed {
     lease = 0;
     /** Whether the readers want the lease: they may count out again before it's taken. */
     wanted = false;
-    touch_queued = false;
-    readers = new Readers(
-        () => this.acquire(),
-        () => this.release(),
+    #demand = new DemandFeed(
+        new Readers(
+            () => this.acquire(),
+            () => this.release(),
+        ),
+        () => host.service_touch(this.service, this.name),
     );
 
     /**
@@ -31,16 +31,11 @@ export class Feed {
 
     /** Counts the computation running now as a reader, or touches the feed outside one. */
     read() {
-        if (!this.readers.read()) this.touch();
+        this.#demand.read();
     }
 
     touch() {
-        if (this.touch_queued) return;
-        this.touch_queued = true;
-        queueMicrotask(() => {
-            this.touch_queued = false;
-            host.service_touch(this.service, this.name);
-        });
+        this.#demand.touch();
     }
 
     acquire() {

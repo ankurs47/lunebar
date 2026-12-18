@@ -17,9 +17,12 @@ import { Cell, Derive, PENDING, value_of } from './signal.js';
  *   feed: string | null, writable: boolean }} FieldSpec
  * @typedef {{ list: string, name: string, method: string }} ItemMethodSpec
  * @typedef {{ list: string, name: string }} ItemWriteSpec
+ * @typedef {{ method: string, api: string, strings: string[] }} MethodOptionsSpec the options a
+ *   method takes last: what it is called in messages, and the names of its string options
  * @typedef {{ fields: FieldSpec[], methods: string[], item_methods: ItemMethodSpec[],
  *   item_writes: ItemWriteSpec[], async_methods: string[],
- *   async_item_methods: ItemMethodSpec[], holds: string[] }} Table
+ *   async_item_methods: ItemMethodSpec[], holds: string[],
+ *   method_options: MethodOptionsSpec[] }} Table
  * @typedef {{ writes: string[], methods: ItemMethodSpec[], async_methods: ItemMethodSpec[] }}
  *   ListSpecs what a list's items have: writable fields, and methods
  * @typedef {{ field: string, add: Record<string, unknown>[], update: Record<string, unknown>[],
@@ -273,10 +276,8 @@ function build(wrapper, values) {
             service[name] = record_field(wrapper, name, feed, values[name]);
         }
     }
-    add_methods(service, by_name(table.methods), (method, args) => wrapper.call(method, args));
-    add_methods(service, by_name(table.async_methods), (method, args) =>
-        wrapper.call_async(method, args),
-    );
+    add_methods(service, by_name(table.methods), wrapper, false);
+    add_methods(service, by_name(table.async_methods), wrapper, true);
     if (table.holds.length > 0) service.hold = holder(wrapper.name, table.holds);
     return service;
 }
@@ -355,37 +356,33 @@ function make_item({ id, ...fields }, list, feed, wrapper) {
         const write = writes.includes(k) ? wrapper.writer(list, id, k) : null;
         item[k] = wrapper.signal(v, feed, write);
     }
-    add_methods(item, methods, (method, args) => wrapper.call(method, [id, ...args]));
-    add_methods(item, async_methods, (method, args) => wrapper.call_async(method, [id, ...args]));
+    add_methods(item, methods, wrapper, false, id);
+    add_methods(item, async_methods, wrapper, true, id);
     return Object.freeze(item);
 }
 
 /**
- * Puts each method on `target` as a function of its arguments, which calls `call`.
+ * Puts each method on `target` as a function of its arguments, which calls the service (with
+ * `id` first, for an item's), checking the options the table says it takes last.
  *
  * @param {Record<string, any>} target
  * @param {{ name: string, method: string }[]} methods
- * @param {(method: string, args: unknown[]) => unknown} call
+ * @param {Wrapper} wrapper
+ * @param {boolean} asynchronous whether the methods return a Promise
+ * @param {unknown} [id] the item's, for an item's methods
  */
-function add_methods(target, methods, call) {
+function add_methods(target, methods, wrapper, asynchronous, id) {
+    const lead = id === undefined ? [] : [id];
     for (const { name, method } of methods) {
-        const options = METHOD_OPTIONS[method];
+        const options = wrapper.table.method_options.find((o) => o.method === method);
+        const checks = options && Object.fromEntries(options.strings.map((k) => [k, string]));
         target[name] = (/** @type {unknown[]} */ ...args) => {
-            if (options) check_options(options.api, options.checks, args.at(-1) ?? {});
-            return call(method, args);
+            if (options && checks) check_options(options.api, checks, args.at(-1) ?? {});
+            const all = [...lead, ...args];
+            return asynchronous ? wrapper.call_async(method, all) : wrapper.call(method, all);
         };
     }
 }
-
-/**
- * The methods that take options last, by the service's name for them: what each is called in
- * messages, and its options.
- *
- * @type {Record<string, { api: string, checks: Record<string, import('./checks.js').Check> }>}
- */
-const METHOD_OPTIONS = {
-    join_network: { api: 'network.join', checks: { password: string } },
-};
 
 /**
  * Service methods under their own names.

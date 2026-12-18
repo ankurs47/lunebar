@@ -9,7 +9,7 @@ use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::setter::{Done, Setter};
-use super::table::{Field, ItemMethod, Kind, Table};
+use super::table::{Field, ItemMethod, Kind, MethodOptions, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::network::{Backend, Follow, Link, Network, Profile, Request, Snapshot};
@@ -37,6 +37,11 @@ static TABLE: Table = Table {
         ItemMethod { list: "connections", name: "activate", method: "activate_profile" },
         ItemMethod { list: "connections", name: "deactivate", method: "deactivate_profile" },
     ],
+    method_options: &[MethodOptions {
+        method: "join_network",
+        api: "network.join",
+        strings: &["password"],
+    }],
     ..Table::NONE
 };
 
