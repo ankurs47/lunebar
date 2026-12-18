@@ -169,9 +169,11 @@ src/
   log/          The log logger, filter and GLib writer
   engine/       JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
   bridge/       One runtime: handle table, deliveries, host functions behind bar.* and w.*
-  host/         Work behind them, testable without a runtime: pool, pick, files, streams, processes
+  io/           Engine-free runtime I/O: the worker pool, line streams and child processes
+  host/         Work behind them, testable without a runtime: pick, files, http, D-Bus
   services/     Service core; one module per service
   audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
+  dbus/         Bus, proxies (WatchedProxy, ProxySet), calls, name watches: never auto-start, 5 s
   compositor/   The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
   wayland/      Protocols GTK doesn't bind, on GDK's connection
   widgets/      Lunebar's own GTK widgets (w.graph)
@@ -192,7 +194,7 @@ types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)</
 <tr><th>Layer</th><th>How</th></tr>
 <tr><td>Rust logic</td><td><code>#[cfg(test)]</code> beside the code, fakes from <code>src/testing/</code>, a fake clock for timing</td></tr>
 <tr><td>Compositor backends</td><td>Recorded IPC replayed by a fake socket server</td></tr>
-<tr><td>D-Bus services</td><td><code>python-dbusmock</code> on a private bus</td></tr>
+<tr><td>D-Bus services</td><td><code>python-dbusmock</code> on a private bus; the <code>dbus</code> primitives and the tray against a private <code>dbus-daemon</code> passed in as <code>dbus::Bus::Given</code></td></tr>
 <tr><td>JS layer</td><td><code>tests/js/</code> through <code>lunebar --test &lt;file&gt;</code>, which boots the runtime without bars</td></tr>
 <tr><td>Whole bar</td><td><code>tests/smoke/</code> in headless Sway: exclusive zone, hotplug, reload, IPC</td></tr>
 <tr><td>CSS</td><td><code>tests/smoke/screenshots.sh</code>: each config captured with <code>grim</code> and compared with its reference image</td></tr>
