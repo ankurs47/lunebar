@@ -131,6 +131,7 @@ impl Inhibitor {
         if !bound || !self.wanted.get() || self.held.borrow().is_some() {
             return;
         }
+        self.reopen.take();
         let window = self.surface();
         let Some(surface) = wl_surface(&window) else {
             window.destroy();
@@ -191,7 +192,6 @@ impl Inhibitor {
         let weak = self.weak.clone();
         let reopen = Reopen::after_output(&display.monitors(), REOPEN_AFTER, move || {
             if let Some(inhibitor) = weak.upgrade() {
-                inhibitor.reopen.take();
                 inhibitor.hold();
             }
         });
