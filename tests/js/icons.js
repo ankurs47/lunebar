@@ -50,6 +50,16 @@ test('an unknown name throws when resolved, with a suggestion', () => {
     );
 });
 
+test('a name from Object.prototype is an unknown icon', () => {
+    for (const name of ['constructor', 'toString', '__proto__']) {
+        assert_eq(
+            thrown(() => resolve(new IconRef('named', name))).message.includes('unknown icon'),
+            true,
+            name,
+        );
+    }
+});
+
 test('icons.names overrides a name, or adds one', () => {
     const names = { cpu: 'my-cpu-symbolic', printer: '/icons/printer.svg' };
     with_icons({ names }, () => {

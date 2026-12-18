@@ -157,13 +157,26 @@ function note(n, f, now) {
 }
 
 /**
+ * A `file://` URI's path, percent-decoded; as it is when malformed (the app sends it, untrusted).
+ *
+ * @param {string} path
+ */
+function file_path(path) {
+    try {
+        return decodeURI(path);
+    } catch {
+        return path;
+    }
+}
+
+/**
  * The app's icon as an icon reference or name: a file's path decoded, else the bell; drawn at
  * icon size by the message (a picture would take the file's).
  *
  * @param {string | null} name
  */
-function app_icon(name) {
-    const path = name?.startsWith('file://') ? decodeURI(name.slice('file://'.length)) : name;
+export function app_icon(name) {
+    const path = name?.startsWith('file://') ? file_path(name.slice('file://'.length)) : name;
     return path || icon.bell;
 }
 

@@ -1,12 +1,13 @@
 // svc.notifications (services.md): the daemon named by GetServerInformation on a fake
 // `org.freedesktop.Notifications` owner (host::fake_bus, on a private bus), and the swaync adapter
 // over a fake swaync-client (fixtures/swaync-client) emitting waybar JSON.
+import { app_icon } from 'lunebar:/lunebar/builtins/notification_centre.js';
 import { describe_services } from 'lunebar:/lunebar/custom_service.js';
 import { host, request } from 'lunebar:/lunebar/host.js';
 import { notifications } from 'lunebar:/lunebar/notifications.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
 import { swaync } from 'lunebar:/lunebar/swaync.js';
-import { config_dir, dbus, effect, state } from 'lunebar';
+import { config_dir, dbus, effect, icon, state } from 'lunebar';
 import { assert_eq, run, settle, test, thrown, until, wait } from './harness.js';
 
 /** @type {{ name: string, path: string }} */
@@ -238,6 +239,15 @@ test('two feeds are listed; a restarted history follows the daemon found this ru
     host.dbus_own(false);
     host.dbus_server('SwayNotificationCenter');
     await settle();
+});
+
+test('an app icon: a file:// path decoded, as it is when malformed, else the bell', () => {
+    assert_eq(app_icon('file:///icons/my%20app.png'), '/icons/my app.png');
+    assert_eq(app_icon('file:///icons/100%.png'), '/icons/100%.png', 'a bad escape is kept');
+    assert_eq(
+        [app_icon('firefox'), app_icon(null), app_icon('')],
+        ['firefox', icon.bell, icon.bell],
+    );
 });
 
 await run();

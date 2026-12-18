@@ -30,6 +30,15 @@ test('a toggle waits for on_toggle, then refreshes a poll', async () => {
     assert_eq([on.peek(), refreshed], [false, 1], 'after: the signal is the daemon’s to move');
 });
 
+test('a toggle refreshes a poll when on_toggle fails too', () => {
+    let refreshed = 0;
+    const on = Object.assign(state(false), { refresh: () => refreshed++ });
+    const run_flip = flip(on, () => Promise.reject(new Error('refused')));
+    run_flip.next();
+    assert_eq(thrown(() => run_flip.throw(new Error('refused'))).message, 'refused');
+    assert_eq(refreshed, 1);
+});
+
 test('an action runs a function or a command, then closes its dropdown', () => {
     let closed = 0;
     let ran = 0;
