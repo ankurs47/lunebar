@@ -51,8 +51,8 @@ a timeout, not pool jobs. Rules:
   `io::within(limit, cancel, operation, message)`, which ends the wait at the limit or when the
   owner's token is cancelled. Dropping the operation cancels the GIO call; the token itself is
   never cancelled by a timeout. `Stream::connect` and a WebSocket (`websocket::CONNECT_TIMEOUT`)
-  each wait 10 s. Service methods (`Service::call_async`) take no token: the bridge drops their future with the
-  owner, which cancels the D-Bus call.
+  each wait 10 s. Service methods (`Service::call_async`) take no token: the bridge drops their
+  future with the owner, which cancels the D-Bus call.
 - A promise only helps if the work is really off the main loop.
 
 ## Keeping the main loop responsive
