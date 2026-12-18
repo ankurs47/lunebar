@@ -65,73 +65,71 @@ impl Service for TrayService {
     }
 
     fn call_async(&self, method: &str, args: &[Value]) -> AsyncResult {
-        if !matches!(method, "activate_item" | "menu_of") {
-            return failed(HostError::invalid(format!("tray: no method '{method}'")));
-        }
-        let id = match item_id(method, args) {
-            Ok(id) => id,
-            Err(e) => return failed(e),
+        let result = match method {
+            "activate_item" => item_id(method, args).map(|id| self.activate(&id)),
+            "menu_of" => item_id(method, args).and_then(|id| self.menu(&id, args.get(1))),
+            _ => Err(HostError::invalid(format!("tray: no method '{method}'"))),
         };
-        match method {
-            "activate_item" => {
-                let outcome = self.backed.backend().activate(&id);
-                Box::pin(async move {
-                    outcome
-                        .await
-                        .map(Value::from)
-                        .map_err(|e| HostError::action_failed("tray", "activate", e))
-                })
-            }
-            "menu_of" => {
-                let parent = match args.get(1) {
-                    None | Some(Value::Null) => Some(0),
-                    Some(v) => v.as_i64().and_then(|p| i32::try_from(p).ok()),
-                };
-                let Some(parent) = parent else {
-                    return failed(HostError::invalid("tray: menu: an entry's id, or nothing"));
-                };
-                let outcome = self.backed.backend().menu(&id, parent);
-                Box::pin(async move {
-                    let entries =
-                        outcome.await.map_err(|e| HostError::action_failed("tray", "menu", e))?;
-                    Ok(Value::Array(entries.iter().map(entry).collect()))
-                })
-            }
-            _ => failed(HostError::invalid(format!("tray: no method '{method}'"))),
-        }
+        result.unwrap_or_else(failed)
+    }
+}
+
+impl TrayService {
+    fn activate(&self, id: &str) -> AsyncResult {
+        let outcome = self.backed.backend().activate(id);
+        Box::pin(async move {
+            outcome
+                .await
+                .map(Value::from)
+                .map_err(|e| HostError::action_failed("tray", "activate", e))
+        })
+    }
+
+    // The entries under `parent`, an entry's id; the root's without one.
+    fn menu(&self, id: &str, parent: Option<&Value>) -> Result<AsyncResult, HostError> {
+        let parent = match parent {
+            None | Some(Value::Null) => Some(0),
+            Some(v) => v.as_i64().and_then(|p| i32::try_from(p).ok()),
+        };
+        let parent =
+            parent.ok_or_else(|| HostError::invalid("tray: menu: an entry's id, or nothing"))?;
+        let outcome = self.backed.backend().menu(id, parent);
+        Ok(Box::pin(async move {
+            let entries = outcome.await.map_err(|e| HostError::action_failed("tray", "menu", e))?;
+            Ok(Value::Array(entries.iter().map(entry).collect()))
+        }))
     }
 }
 
 // The request a sync item method makes.
 fn request(method: &str, args: &[Value]) -> Result<Request, HostError> {
-    if !matches!(method, "secondary_activate_item" | "scroll_item" | "click_menu") {
-        return Err(HostError::invalid(format!("tray: no method '{method}'")));
-    }
-    let item = item_id(method, args)?;
-    Ok(match method {
-        "secondary_activate_item" => Request::SecondaryActivate(item),
+    match method {
+        "secondary_activate_item" => item_id(method, args).map(Request::SecondaryActivate),
         "scroll_item" => {
-            let (delta, vertical) = match args.get(1).and_then(Value::as_str) {
-                Some("up") => (-1, true),
-                Some("down") => (1, true),
-                Some("left") => (-1, false),
-                Some("right") => (1, false),
-                _ => {
-                    return Err(HostError::invalid(
-                        "tray: scroll: 'up', 'down', 'left' or 'right'",
-                    ));
-                }
-            };
-            Request::Scroll { item, delta, vertical }
+            let item = item_id(method, args)?;
+            let (delta, vertical) = scroll_direction(args.get(1))?;
+            Ok(Request::Scroll { item, delta, vertical })
         }
         "click_menu" => {
+            let item = item_id(method, args)?;
             let entry = args.get(1).and_then(Value::as_i64).and_then(|e| i32::try_from(e).ok());
             let entry =
                 entry.ok_or_else(|| HostError::invalid("tray: click_menu: an entry's id"))?;
-            Request::ClickMenu { item, entry }
+            Ok(Request::ClickMenu { item, entry })
         }
-        _ => return Err(HostError::invalid(format!("tray: no method '{method}'"))),
-    })
+        _ => Err(HostError::invalid(format!("tray: no method '{method}'"))),
+    }
+}
+
+// A scroll's step and whether it's vertical.
+fn scroll_direction(direction: Option<&Value>) -> Result<(i32, bool), HostError> {
+    match direction.and_then(Value::as_str) {
+        Some("up") => Ok((-1, true)),
+        Some("down") => Ok((1, true)),
+        Some("left") => Ok((-1, false)),
+        Some("right") => Ok((1, false)),
+        _ => Err(HostError::invalid("tray: scroll: 'up', 'down', 'left' or 'right'")),
+    }
 }
 
 fn item_id(method: &str, args: &[Value]) -> Result<String, HostError> {

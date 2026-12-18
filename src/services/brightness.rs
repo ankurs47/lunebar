@@ -229,6 +229,7 @@ mod tests {
         let (service, fake) = faked();
         assert!(service.set_option("ddc", &1i64.into()).is_err());
         assert!(service.set_option("min", &101i64.into()).is_err());
+        assert!(service.set_option("nope", &1i64.into()).is_err(), "unknown options are refused");
         service.set_option("ddc", &false.into()).expect("ddc");
         assert_eq!(fake.take_requests(), [("ddc".to_owned(), 0)]);
         let swapped = Rc::new(Fake::default());

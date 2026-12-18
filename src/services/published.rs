@@ -19,6 +19,9 @@ pub struct Published {
     /// Whether a snapshot was published: until then the values are neutral, and JS holds the
     /// fields pending (api.md, "Pending").
     ready: Cell<bool>,
+    /// The neutral values from before the first `refresh`, which a runtime may already have read:
+    /// the first snapshot is diffed against them, so it sends what a refresh changed.
+    neutral: RefCell<Option<Vec<Value>>>,
 }
 
 impl Published {
@@ -31,6 +34,7 @@ impl Published {
             subscribers: RefCell::default(),
             next_id: Cell::new(0),
             ready: Cell::new(false),
+            neutral: RefCell::default(),
         })
     }
 
@@ -62,6 +66,7 @@ impl Published {
     pub fn publish(&self, values: Vec<Value>) {
         let first = !self.ready.replace(true);
         let old = self.current.replace(values);
+        let old = self.neutral.take().filter(|_| first).unwrap_or(old);
         let changed = update(self.table, &old, &self.current.borrow());
         let Some(update) = changed.or_else(|| first.then(empty_update)) else { return };
         // Called outside the borrow: a subscriber's runtime may unsubscribe while it handles one.
@@ -78,7 +83,8 @@ impl Published {
         if self.ready.get() {
             self.publish(values);
         } else {
-            self.current.replace(values);
+            let old = self.current.replace(values);
+            self.neutral.borrow_mut().get_or_insert(old);
         }
     }
 
@@ -197,6 +203,19 @@ mod tests {
         assert_eq!(log.len(), 1, "only the first");
         assert_eq!(*log[0].get("lists"), Value::Array(Vec::new()));
         assert_eq!(*log[0].get("values"), Value::Object(Vec::new()));
+    }
+
+    #[test]
+    fn the_first_snapshot_sends_what_a_refresh_changed_for_early_readers() {
+        let published = Published::new(&TABLE, values("a", 1, &[], Value::Null));
+        let (_subscription, log) = recorded(&published);
+        published.refresh(values("a", 5, &[], Value::Null));
+        assert!(!published.is_ready());
+        assert!(log.borrow().is_empty(), "a refresh sends nothing");
+        published.publish(values("a", 5, &[], Value::Null));
+        let log = log.borrow();
+        assert_eq!(log.len(), 1);
+        assert_eq!(*log[0].get("values").get("level"), Value::from(5i64));
     }
 
     #[test]
