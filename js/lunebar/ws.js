@@ -2,7 +2,6 @@
 // does, and closes with its owner; libsoup pings it. Messages that parse as JSON arrive parsed.
 // `request` and `subscribe` tag what they send with an id under `request_id` and take the replies
 // that carry it, so a protocol of numbered requests needs no bookkeeping in config code.
-import { abortable } from './abortable.js';
 import { argument, check_options } from './arguments.js';
 import { callback, duration, string, string_record, strings } from './checks.js';
 import { is_plain_object } from './config.js';
@@ -149,6 +148,9 @@ class Connection extends Session {
         this.url = url;
         this.request_id = request_id;
         this.unsubscribe_message = unsubscribe;
+        // A stream closed with the owner never reports its end, so whatever closes the connection
+        // (`ws.close()`, or its own owner going) ends the requests still waiting.
+        this.owner.on_cleanup(() => this.reject_waiting());
         /** @type {WebSocket} */
         this.handle = {
             connected: this.up,
@@ -221,12 +223,17 @@ class Connection extends Session {
         // Under the connection's owner, so a custom service's `lunebar msg services` lists it.
         if (error && !this.owner.disposed)
             this.owner.run(() => log_config('error', null, 0, `ws ${this.url}: ${error}`));
+        this.reject_waiting();
+        if (on_close) call(this.owner, 'on_close', on_close, this.handle);
+    }
+
+    /** Rejects the requests and waits still waiting for a reply this connection will not give. */
+    reject_waiting() {
         for (const { reject } of [...this.pending.values(), ...this.waiters]) {
             reject(new Error(`ws ${this.url}: the connection closed`));
         }
         this.pending.clear();
         this.waiters.clear();
-        if (on_close) call(this.owner, 'on_close', on_close, this.handle);
     }
 
     /**
@@ -308,6 +315,8 @@ class Connection extends Session {
      * @returns {Promise<any>}
      */
     wait(match, timeout) {
+        const owner = current_owner();
+        if (owner.disposed) return Promise.reject(new AbortError());
         const limit = seconds(timeout ?? REQUEST_TIMEOUT_S);
         /** @type {Waiter | null} */
         let waiter = null;
@@ -316,7 +325,7 @@ class Connection extends Session {
             this.waiters.add(waiter);
         });
         const late = new Error(`ws ${this.url}: no matching message in ${limit} s`);
-        return abortable(() => within(got, limit, late)).finally(() => {
+        return within(got, limit, late, owner).finally(() => {
             if (waiter) this.waiters.delete(waiter);
         });
     }
@@ -334,6 +343,7 @@ class Connection extends Session {
      */
     request(msg, timeout, pick) {
         const owner = current_owner();
+        if (owner.disposed) return Promise.reject(new AbortError());
         const site = new Error();
         const id = this.next_id++;
         let limit = 0;
@@ -351,7 +361,7 @@ class Connection extends Session {
             }),
         );
         const late = new Error(`ws ${this.url}: no reply in ${limit} s`);
-        return abortable(() => within(reply, limit, late)).finally(() => this.pending.delete(id));
+        return within(reply, limit, late, owner).finally(() => this.pending.delete(id));
     }
 
     /**
@@ -386,12 +396,16 @@ class Connection extends Session {
             chain: Promise.resolve(),
             closed: false,
         };
+        let forget_cleanup = () => {};
         const close = () => {
+            forget_cleanup();
             subscriber.closed = true;
             once((s) => s.reject(new AbortError()));
             this.forget(subscriber);
         };
-        owner.on_cleanup(close);
+        // A disposed owner's cleanup runs at once: closed before it is ever registered.
+        forget_cleanup = owner.on_cleanup(close);
+        if (owner.disposed) return { ready, close };
         if (this.opened) this.send_subscription(subscriber);
         else this.subscribers.set(Symbol(), subscriber);
         return { ready, close };

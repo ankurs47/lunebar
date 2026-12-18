@@ -104,7 +104,7 @@ export class Poll extends AsyncDerive {
         this.last_run = now(this.align);
         this.last_skew = skew();
         this.server_interval = 0;
-        pollers.set(runner, this);
+        runner.provide(POLL, this);
         this.start_run(runner);
     }
 
@@ -154,9 +154,9 @@ export class Poll extends AsyncDerive {
     }
 }
 
-// Each poll's runner (the owner its runs' calls are made under), to the poll.
-/** @type {WeakMap<Owner, Poll>} */
-const pollers = new WeakMap();
+// What a poll's runner provides: the poll, found by calls made under the run, however deep
+// (`bar.all` makes child owners).
+const POLL = Symbol('poll');
 
 // The polls running now, and the resume subscription they share while there are any.
 /** @type {Set<Poll>} */
@@ -191,7 +191,8 @@ export function resumed() {
  * @param {number} interval
  */
 export function stretch_poll(owner, interval) {
-    const poll = pollers.get(owner);
+    /** @type {Poll | undefined} */
+    const poll = owner.context(POLL);
     if (poll) poll.server_interval = Math.max(poll.server_interval, interval);
 }
 

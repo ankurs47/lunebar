@@ -4,7 +4,7 @@
 // is why code that waits more than once is a generator (task.js).
 import { argument } from './arguments.js';
 import { callback } from './checks.js';
-import { host } from './host.js';
+import { AbortError, host } from './host.js';
 import { log_config, report } from './report.js';
 import { call_site } from './widgets/site.js';
 
@@ -22,6 +22,8 @@ export class Owner {
     #children = new Set();
     /** @type {(() => void)[]} */
     #cleanups = [];
+    /** @type {Map<symbol, unknown>} */
+    #provided = new Map();
     /** @type {number} the cancel token's handle; 0 until made */
     #token = 0;
     disposed = false;
@@ -36,7 +38,64 @@ export class Owner {
     constructor(parent = current, service = null) {
         this.#parent = parent;
         this.service = service ?? parent?.service ?? null;
-        if (parent) parent.#children.add(this);
+        // Born under a disposed parent, which will never dispose it: dead on arrival, and not
+        // added to a set nothing will walk.
+        if (parent?.disposed) this.disposed = true;
+        else if (parent) parent.#children.add(this);
+    }
+
+    /**
+     * Makes `value` the answer to `context(key)` for this owner and everything under it, until it
+     * is cleared or disposed.
+     *
+     * @template T
+     * @param {symbol} key
+     * @param {T} value
+     */
+    provide(key, value) {
+        // A disposed owner is never cleared again, so it would keep `value` for good.
+        if (this.disposed) return;
+        this.#provided.set(key, value);
+    }
+
+    /**
+     * What the nearest owner at or above this one `provide`d for `key`.
+     *
+     * @template T
+     * @param {symbol} key
+     * @returns {T | undefined}
+     */
+    context(key) {
+        /** @type {Owner | null} */
+        let owner = this;
+        while (owner) {
+            // The cast: a key is provided with the one type its callers ask for.
+            if (owner.#provided.has(key)) return /** @type {T} */ (owner.#provided.get(key));
+            owner = owner.#parent;
+        }
+        return undefined;
+    }
+
+    /**
+     * `promise`, rejected with an AbortError as soon as this owner is cleared or disposed (at once,
+     * if it already is disposed). It cancels nothing by itself: host calls take `token` for that.
+     *
+     * @template T
+     * @param {Promise<T>} promise
+     * @returns {Promise<T>}
+     */
+    race(promise) {
+        if (this.disposed) {
+            // As in the live path, a late rejection of `promise` is not left unhandled.
+            promise.catch(() => {});
+            return Promise.reject(new AbortError());
+        }
+        let forget = () => {};
+        /** @type {Promise<never>} */
+        const aborted = new Promise((_, reject) => {
+            forget = this.on_cleanup(() => reject(new AbortError()));
+        });
+        return Promise.race([promise, aborted]).finally(forget);
     }
 
     /**
@@ -97,6 +156,7 @@ export class Owner {
     clear() {
         if (this.#token !== 0) host.free(this.#token);
         this.#token = 0;
+        this.#provided.clear();
         for (const child of [...this.#children].reverse()) child.dispose();
         for (const fn of this.#cleanups.splice(0).reverse()) this.run(() => run_cleanup(fn));
     }

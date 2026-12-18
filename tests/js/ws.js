@@ -332,4 +332,44 @@ test('closing with its owner frees the connection and its callbacks', async () =
     assert_eq(callback_count(), before.callbacks, 'callbacks forgotten');
 });
 
+test('a wait or request under a disposed owner rejects before anything is registered', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url));
+    await until(() => socket.connected.peek());
+    const gone = new Owner();
+    gone.dispose();
+    const wait_error = await rejection(gone.run(() => socket.wait(() => false)));
+    const request_error = await rejection(gone.run(() => socket.request({ type: 'x' })));
+    assert_eq([wait_error.name, request_error.name], ['AbortError', 'AbortError']);
+    owner.dispose();
+});
+
+test('a subscription made under a disposed owner is closed, and sends nothing', async () => {
+    const owner = new Owner();
+    const socket = owner.run(() => ws(url));
+    await until(() => socket.connected.peek());
+    const gone = new Owner();
+    gone.dispose();
+    const sub = gone.run(() => socket.subscribe({ type: 'events' }, () => {}));
+    assert_eq((await rejection(sub.ready)).name, 'AbortError');
+    sub.close();
+    owner.dispose();
+});
+
+test('ws.close() and a disposed owner both reject a wait still pending', async () => {
+    const owner = new Owner();
+    const closing = owner.run(() => ws(url));
+    await until(() => closing.connected.peek());
+    const first = owner.run(() => closing.wait(() => false));
+    closing.close();
+    assert_eq((await rejection(first)).message, `ws ${url}: the connection closed`);
+    const outer = new Owner();
+    const inner = outer.run(() => ws(url));
+    await until(() => inner.connected.peek());
+    const second = owner.run(() => inner.wait(() => false));
+    outer.dispose();
+    assert_eq((await rejection(second)).message, `ws ${url}: the connection closed`);
+    owner.dispose();
+});
+
 await run();

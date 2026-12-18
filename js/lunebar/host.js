@@ -244,10 +244,17 @@ export function open(owner, name, args, on_event) {
                 reject(host_error(report[1]));
             } else on_event(...report);
         };
-        const handle = new HostHandle(owner, on_report, (id) => {
-            call(name, [...args, owner.token, id]);
-            return 0;
-        });
+        /** @type {HostHandle} */
+        let handle;
+        try {
+            handle = new HostHandle(owner, on_report, (id) => {
+                call(name, [...args, owner.token, id]);
+                return 0;
+            });
+        } catch (e) {
+            drop();
+            throw e;
+        }
     });
 }
 

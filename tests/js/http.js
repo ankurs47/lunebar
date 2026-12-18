@@ -1,7 +1,7 @@
 // bar.http (api.md, "Network") against the local test server.
 import { callback_count, host } from 'lunebar:/lunebar/host.js';
 import { Owner } from 'lunebar:/lunebar/owner.js';
-import { effect, HttpError, http, poll } from 'lunebar';
+import { all, effect, HttpError, http, poll } from 'lunebar';
 import { assert_eq, rejection, run, settle, test, thrown, wait } from './harness.js';
 
 const base = host.http_server();
@@ -141,6 +141,28 @@ test('an X-Poll-Interval that is not a finite number is ignored', async () => {
     await wait(100);
     stop();
     assert_eq(host.http_hits().length - before > 1, true, 'the poll keeps its own interval');
+});
+
+test('X-Poll-Interval reaches its poll from inside bar.all', async () => {
+    host.http_route('/events', { headers: { 'X-Poll-Interval': '60' }, body: '1' });
+    const before = host.http_hits().length;
+    /** @returns {Generator<Promise<unknown>, unknown, unknown>} */
+    function* get() {
+        return yield http.get(`${base}/events`);
+    }
+    const p = poll(
+        '20ms',
+        /** @returns {Generator<Promise<unknown>, unknown, unknown>} */
+        function* () {
+            // A generator, so `all` runs it under a child owner of the run's.
+            return yield all([get()]);
+        },
+    );
+    const stop = effect(() => p.get());
+    await settle();
+    await wait(100);
+    stop();
+    assert_eq(host.http_hits().length - before, 1, 'one run in 100 ms');
 });
 
 await run();

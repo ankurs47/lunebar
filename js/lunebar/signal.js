@@ -7,6 +7,8 @@
 // source (or a service's feed) running and is never kept alive by what it reads.
 import { argument, computation } from './arguments.js';
 import { open_batch } from './flush.js';
+import { AbortError } from './host.js';
+import { current_owner } from './owner.js';
 import { report } from './report.js';
 import { within } from './time.js';
 import {
@@ -125,6 +127,8 @@ export class Signal {
      */
     ready() {
         if (!this.pending.peek()) return Promise.resolve(this.peek());
+        const owner = current_owner();
+        if (owner.disposed) return Promise.reject(new AbortError());
         let stop = () => {};
         const set = new Promise((resolve) => {
             stop = untracked(() =>
@@ -134,7 +138,7 @@ export class Signal {
             );
         });
         const late = new Error(`no value within ${READY_TIMEOUT_S} s`);
-        return within(set, READY_TIMEOUT_S, late).finally(() => stop());
+        return within(set, READY_TIMEOUT_S, late, owner).finally(() => stop());
     }
 }
 

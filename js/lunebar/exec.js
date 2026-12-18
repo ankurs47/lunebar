@@ -2,7 +2,6 @@
 // with its output. Built on the stream `bar.process` uses: stdout arrives as lines (a trailing
 // `\r` dropped, no final newline); stderr goes to the bar's log, its end kept for the result. Ends
 // with its owner, which kills the child.
-import { abortable } from './abortable.js';
 import { argument, check_options } from './arguments.js';
 import { boolean, command, duration, string, string_record } from './checks.js';
 import { AbortError } from './host.js';
@@ -85,7 +84,7 @@ function completed(cmd, given) {
     const owner = current_owner();
     const site = new Error();
     const limit = seconds(timeout);
-    return abortable(() => run(cmd, env, limit, owner), owner).then(async (result) => {
+    return run(cmd, env, limit, owner).then(async (result) => {
         if (check && result.status !== 0) throw new ExecError(cmd, result);
         if (pick !== undefined) result.picked = await reduce(pick, result.stdout, { owner, site });
         return result;
@@ -102,6 +101,7 @@ function completed(cmd, given) {
  * @returns {Promise<ExecResult>}
  */
 async function run(cmd, env, limit, owner) {
+    if (owner.disposed) throw new AbortError();
     const stream = HostStream.spawn(cmd, env, owner, { input: false });
     /** @type {Promise<ExecResult>} */
     const ended = new Promise((resolve, reject) => {
@@ -117,19 +117,11 @@ async function run(cmd, env, limit, owner) {
         };
     });
     // A stream closed with its owner never ends, so the owner going ends the wait, and its timer.
-    /** @type {() => void} */
-    let forget = () => {};
-    /** @type {Promise<never>} */
-    const gone = new Promise((_, reject) => {
-        forget = owner.on_cleanup(() => reject(new AbortError()));
-    });
     const late = new Error(`exec ${cmd[0]}: timed out after ${limit} s`);
     try {
-        return await within(Promise.race([ended, gone]), limit, late);
+        return await within(ended, limit, late, owner);
     } catch (e) {
         if (e === late) stream.close();
         throw e;
-    } finally {
-        forget();
     }
 }
