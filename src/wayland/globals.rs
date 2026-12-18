@@ -81,19 +81,24 @@ async fn answered_within(timeout: Duration, synced: oneshot::Receiver<()>) -> Re
     }
 }
 
-/// The globals on `connection`, for a backend that binds none of them, probed on a queue of its
-/// own. The registry can't be destroyed, so the queue lives as long as this does and takes the
-/// registry's later events.
+/// The globals on `connection`, probed once on a queue of its own, and the registry to bind them
+/// from (a bind may name any queue). The registry can't be destroyed, so the queue lives as long
+/// as this does and takes the registry's later events.
 pub struct Registry {
     pub globals: Globals,
-    _pump: Pump<Probing>,
+    pub proxy: WlRegistry,
+    pump: Pump<Probing>,
 }
 
 impl Registry {
     pub async fn probe(connection: &Connection) -> Result<Self, String> {
         let pump = Pump::new(connection, Probing, |_| None::<()>, |()| {});
-        let (_, globals) = probe(&pump).await?;
-        Ok(Self { globals, _pump: pump })
+        let (proxy, globals) = probe(&pump).await?;
+        Ok(Self { globals, proxy, pump })
+    }
+
+    pub fn connection(&self) -> &Connection {
+        self.pump.connection()
     }
 }
 

@@ -96,6 +96,11 @@ impl Workspaces {
         self.current = self.pending.clone();
     }
 
+    /// The protocol id of the handle of the workspace with this `id`.
+    pub fn handle_of(&self, id: &str) -> Option<u32> {
+        self.current.workspaces.iter().find(|w| id_of(w) == id).map(|w| w.handle)
+    }
+
     /// The committed workspaces, by output, then position; hidden ones left out. `connector`
     /// names an output by its `wl_output`'s protocol id.
     pub fn list(&self, connector: impl Fn(u32) -> Option<String>) -> Vec<Workspace> {
@@ -139,9 +144,14 @@ impl Workspaces {
     }
 }
 
+// The protocol's id if it gives one, else the handle's.
+fn id_of(raw: &Raw) -> String {
+    raw.id.clone().unwrap_or_else(|| raw.handle.to_string())
+}
+
 fn describe(raw: &Raw, index: u32, output: &Option<String>) -> Workspace {
     Workspace {
-        id: raw.id.clone().unwrap_or_else(|| raw.handle.to_string()),
+        id: id_of(raw),
         index,
         name: Some(raw.name.clone()).filter(|n| !n.is_empty()),
         output: output.clone(),
@@ -165,7 +175,9 @@ impl Dispatch<ExtWorkspaceManagerV1, ()> for State {
                 state.workspaces.group_created(workspace_group.id().protocol_id());
             }
             manager::Event::Workspace { workspace } => {
-                state.workspaces.created(workspace.id().protocol_id());
+                let handle = workspace.id().protocol_id();
+                state.workspaces.created(handle);
+                state.workspace_handles.insert(handle, workspace);
             }
             manager::Event::Done => {
                 state.workspaces.done();
@@ -244,6 +256,7 @@ impl Dispatch<ExtWorkspaceHandleV1, ()> for State {
             }
             handle::Event::Removed => {
                 workspaces.removed(id);
+                state.workspace_handles.remove(&id);
                 proxy.destroy();
             }
             _ => {}
@@ -274,6 +287,16 @@ mod tests {
         ws.set_state(3, ACTIVE);
         ws.done();
         ws
+    }
+
+    #[test]
+    fn an_id_finds_its_handle_by_the_protocols_id_else_the_handles() {
+        let mut ws = two_outputs();
+        ws.set_id(4, "dev".into());
+        ws.done();
+        assert_eq!(ws.handle_of("dev"), Some(4));
+        assert_eq!(ws.handle_of("3"), Some(3), "no protocol id: the handle's");
+        assert_eq!(ws.handle_of("4"), None);
     }
 
     fn names(list: &[Workspace]) -> Vec<(String, u32, String)> {

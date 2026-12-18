@@ -44,7 +44,8 @@ impl State {
             Event::Submap(name) => self.snapshot.iter_mut().for_each(|s| s.submap = name.clone()),
             Event::Stale => return false,
         }
-        true
+        // Without a snapshot there's nothing to apply it to: it makes the first one stale.
+        self.ready()
     }
 
     /// By output, then index; special workspaces left out. A workspace's index is its place among
@@ -52,7 +53,7 @@ impl State {
     pub fn workspaces(&self) -> Vec<Workspace> {
         let Some(s) = &self.snapshot else { return Vec::new() };
         let mut list: Vec<_> = s.workspaces.iter().filter(|w| !w.special()).collect();
-        list.sort_by_key(|w| (w.monitor.clone(), w.id < 0, w.id.abs()));
+        list.sort_by_key(|w| (w.monitor.clone(), w.id < 0, w.id.unsigned_abs()));
         let mut items: Vec<Workspace> = Vec::with_capacity(list.len());
         for w in list {
             let previous = items.last().filter(|p| p.output.as_deref() == Some(&w.monitor));
@@ -104,9 +105,9 @@ impl State {
     fn window_item(&self, s: &Snapshot, c: &messages::Client) -> Window {
         let id = id(&c.address);
         Window {
-            focused: s.active.as_ref() == Some(&id),
+            focused: s.active.as_deref() == Some(id),
             urgent: self.urgent(c),
-            id,
+            id: id.to_owned(),
             title: c.title.clone(),
             app_id: c.class.clone(),
             workspace: Some(c.workspace.id.to_string()),
@@ -118,7 +119,7 @@ impl State {
     }
 
     fn urgent(&self, c: &messages::Client) -> bool {
-        self.urgent.contains(&id(&c.address))
+        self.urgent.contains(id(&c.address))
     }
 
     fn client(&mut self, window: &str) -> Option<&mut messages::Client> {
@@ -146,7 +147,7 @@ mod tests {
     #[test]
     fn nothing_before_the_first_snapshot() {
         let mut state = State::default();
-        assert!(state.apply(Event::Title { id: "1".into(), title: "t".into() }));
+        assert!(!state.apply(Event::Title { id: "1".into(), title: "t".into() }));
         assert!(!state.ready() && state.windows().is_empty() && state.workspaces().is_empty());
         assert_eq!(state.keyboard_layouts(), KeyboardLayouts::default());
     }

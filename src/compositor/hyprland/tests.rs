@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use crate::compositor::refetch::refresh;
 use crate::testing::{TempDir, block_on, on_main_context, run_until, temp_dir};
 
 pub const SNAPSHOT: [(&str, &str); 6] = [
@@ -192,11 +193,25 @@ fn an_event_during_a_failed_fetch_fetches_again() {
         let (_hyprland, (_events, live), _stream) = connected(&fake, &Rc::default());
         fake.asked("j/clients", 1);
         fake.reply("j/clients", "slow:unknown request");
-        live.refresh();
+        refresh(&live);
         // The second comes while the first fetch, bound to fail, awaits its answer.
         fake.asked("j/clients", 1);
-        live.refresh();
+        refresh(&live);
         assert_eq!(fake.asked("j/clients", 1), 1, "fetched again");
+    });
+}
+
+#[test]
+fn an_in_place_event_during_a_fetch_fetches_again() {
+    on_main_context(|| {
+        let fake = FakeHyprland::start("{}");
+        let (_hyprland, (_events, live), mut events) = connected(&fake, &Rc::default());
+        fake.asked("j/clients", 1);
+        fake.reply("j/clients", "slow:[]");
+        refresh(&live);
+        // The fetch under way began before this event, so its snapshot may not show it.
+        events.write_all(b"submap>>resize\n").expect("an event");
+        assert_eq!(fake.asked("j/clients", 2), 2, "fetched again");
     });
 }
 
@@ -205,8 +220,8 @@ fn commands_use_the_configs_syntax_and_a_connection_each() {
     on_main_context(|| {
         let fake = FakeHyprland::start(r#"{"configProvider": "hyprlang"}"#);
         let (hyprland, _running, _events) = connected(&fake, &Rc::default());
-        hyprland.run(Command::FocusWorkspace("3".into()));
-        hyprland.run(Command::NextKeyboardLayout);
+        hyprland.run(Command::FocusWorkspace("3".into())).expect("a request");
+        hyprland.run(Command::NextKeyboardLayout).expect("a request");
         let mut commands = fake.commands(2);
         commands.sort();
         assert_eq!(commands, ["dispatch workspace 3", "switchxkblayout current next"]);
@@ -236,20 +251,9 @@ fn without_an_instance_it_fails() {
 }
 
 #[test]
-fn caps_are_hyprlands_with_blur_and_capture_from_the_globals() {
-    let caps = caps_from(&Globals::default());
+fn caps_are_hyprlands() {
+    let caps = ipc_caps();
     assert!(caps.has(Cap::Modes) && caps.has(Cap::Fullscreen) && caps.has(Cap::PopupKeys));
     assert!(caps.has(Cap::EntryKeys));
     assert!(!caps.has(Cap::Overview) && !caps.has(Cap::Columns) && !caps.has(Cap::Blur));
-    let global = |interface: &str| crate::wayland::Global {
-        name: 1,
-        interface: interface.into(),
-        version: 1,
-    };
-    let all = Globals(vec![
-        global("ext_background_effect_manager_v1"),
-        global("ext_image_copy_capture_manager_v1"),
-        global("ext_foreign_toplevel_image_capture_source_manager_v1"),
-    ]);
-    assert!(caps_from(&all).has(Cap::Blur) && caps_from(&all).has(Cap::WindowCapture));
 }

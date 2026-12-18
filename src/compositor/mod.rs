@@ -9,6 +9,7 @@ mod generic;
 mod hyprland;
 pub mod items;
 mod niri;
+mod refetch;
 mod sway;
 
 use std::cell::{Cell, RefCell};
@@ -18,8 +19,8 @@ use std::time::Duration;
 
 use gtk::glib;
 
-use crate::wayland;
-use backend::Backend;
+use crate::wayland::{self, Globals, Registry};
+use backend::{Backend, Wayland};
 use caps::{Cap, Caps};
 use command::Command;
 use items::{Items, KeyboardLayouts, Window, Workspace};
@@ -44,6 +45,8 @@ pub struct Compositor {
     backend: RefCell<Rc<dyn Backend>>,
     items: Rc<Items>,
     caps: Cell<Caps>,
+    /// The globals' probe, once made.
+    registry: RefCell<Option<Registry>>,
 }
 
 impl Compositor {
@@ -66,20 +69,28 @@ impl Compositor {
             backend: RefCell::new(backend),
             items: Rc::default(),
             caps: Cell::default(),
+            registry: RefCell::default(),
         })
     }
 
-    /// Probes the globals and starts the backend, falling back to generic if a named one fails;
-    /// if that fails too, no capability holds. Logs the backend and what's missing, once.
-    pub async fn start(&self, display: &gtk::gdk::Display) {
-        let mut caps = self.start_backend(display).await;
-        if caps.is_none() && self.name() != "generic" {
-            *self.backend.borrow_mut() = Rc::new(generic::Generic::default());
-            caps = self.start_backend(display).await;
-        }
-        let (caps, problems) = caps
-            .unwrap_or_default()
-            .restricted_by(&std::env::var("LUNEBAR_CAPS").unwrap_or_default());
+    /// Probes the globals once and starts the backend, falling back to generic if a named one
+    /// fails; if that fails too, no capability holds. The capabilities are the backend's and what
+    /// the globals give, less `restrictions` (`LUNEBAR_CAPS`). Logs the backend and what's
+    /// missing, once.
+    pub async fn start(&self, display: &gtk::gdk::Display, restrictions: &str) {
+        let (caps, problems) = match self.probe(display).await {
+            Ok(registry) => {
+                let own = self.start_probed(display, &registry).await;
+                let available = caps::available(own, &registry.globals, restrictions);
+                // It can't be destroyed, so it lives as long as the compositor.
+                *self.registry.borrow_mut() = Some(registry);
+                available
+            }
+            Err(e) => {
+                log::warn!(target: "compositor", "{e}");
+                caps::available(None, &Globals::default(), restrictions)
+            }
+        };
         problems.iter().for_each(|p| log::warn!(target: "compositor", "{p}"));
         self.caps.set(caps);
         log::info!(target: "compositor", "{}", self.summary());
@@ -108,14 +119,31 @@ impl Compositor {
         self.items.changed();
     }
 
-    // The current backend's caps, or `None` after logging why it didn't start.
-    async fn start_backend(&self, display: &gtk::gdk::Display) -> Option<Caps> {
+    // The compositor's globals, probed on GDK's connection.
+    async fn probe(&self, display: &gtk::gdk::Display) -> Result<Registry, String> {
+        let connection = wayland::connection(display).ok_or("not a Wayland display")?;
+        Registry::probe(&connection).await
+    }
+
+    // The caps once the backend named, or else generic, has started on `registry`.
+    async fn start_probed(&self, display: &gtk::gdk::Display, registry: &Registry) -> Option<Caps> {
+        let mut caps = self.start_backend(display, registry).await;
+        if caps.is_none() && self.name() != "generic" {
+            *self.backend.borrow_mut() = Rc::new(generic::Generic::default());
+            caps = self.start_backend(display, registry).await;
+        }
+        caps
+    }
+
+    // The current backend's own caps, or `None` after logging why it didn't start.
+    async fn start_backend(
+        &self,
+        display: &gtk::gdk::Display,
+        registry: &Registry,
+    ) -> Option<Caps> {
         let backend = self.backend();
-        let started = within(START_TIMEOUT, async {
-            let connection = wayland::connection(display).ok_or("not a Wayland display")?;
-            backend.start(&connection, &self.items).await
-        });
-        started
+        let wayland = Wayland { registry, display };
+        within(START_TIMEOUT, backend.start(&wayland, &self.items))
             .await
             .inspect_err(|e| log::warn!(target: "compositor", "{} backend: {e}", backend.name()))
             .ok()
@@ -133,8 +161,7 @@ impl Compositor {
         if !self.caps().has(needs) {
             return Err(format!("compositor: {} needs caps.{}", command.name(), needs.name()));
         }
-        self.backend().run(command);
-        Ok(())
+        self.backend().run(command).map_err(|e| format!("compositor: {e}"))
     }
 
     /// Disconnects the backend, for shutdown.
@@ -162,8 +189,13 @@ impl Compositor {
 
     /// The windows; none without `caps.windows`.
     pub fn windows(&self) -> Vec<Window> {
+        self.windows_with_fields(self.caps().has(Cap::Windows))
+    }
+
+    // The windows, with each field the capabilities allow; none unless `listed`.
+    fn windows_with_fields(&self, listed: bool) -> Vec<Window> {
         let caps = self.caps();
-        let mut windows = gated(caps.has(Cap::Windows), &self.items.windows());
+        let mut windows = gated(listed, &self.items.windows());
         for w in &mut windows {
             w.urgent &= caps.has(Cap::Urgent);
             w.fullscreen &= caps.has(Cap::Fullscreen);
@@ -186,7 +218,8 @@ impl Compositor {
                 .and_then(|id| workspaces.iter().find(|ws| &ws.id == id))
                 .map_or(w.focused, |ws| ws.active)
         };
-        self.windows()
+        // Fullscreen is its own capability: it holds without `caps.windows`.
+        self.windows_with_fields(true)
             .into_iter()
             .filter(|w| w.fullscreen && shown(w))
             .filter_map(|w| w.output)
@@ -327,6 +360,21 @@ mod tests {
     }
 
     #[test]
+    fn fullscreen_outputs_need_no_window_list() {
+        let compositor = Compositor::new("generic", |_| None);
+        let window = Window {
+            output: Some("A".into()),
+            focused: true,
+            fullscreen: true,
+            ..Window::default()
+        };
+        compositor.items.set_windows(vec![window]);
+        compositor.caps.set(Caps::of(&[Cap::Fullscreen]));
+        assert!(compositor.windows().is_empty());
+        assert_eq!(compositor.fullscreen_outputs(), HashSet::from(["A".to_owned()]));
+    }
+
+    #[test]
     fn keyboard_layouts_overview_and_mode_need_their_capabilities() {
         let compositor = Compositor::new("niri", |_| None);
         compositor.items.set_overview(true);
@@ -356,8 +404,11 @@ mod tests {
             Err("compositor: toggle_overview needs caps.overview".to_owned())
         );
         compositor.caps.set(Caps::of(&[Cap::Overview]));
-        // Not connected: the backend logs it, the call itself succeeds.
-        assert_eq!(compositor.run(Command::ToggleOverview), Ok(()));
+        // Not connected: the call says so.
+        assert_eq!(
+            compositor.run(Command::ToggleOverview),
+            Err("compositor: NIRI_SOCKET isn't set".to_owned())
+        );
     }
 
     #[test]

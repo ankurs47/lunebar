@@ -22,7 +22,7 @@ Config code sees them as `bar.caps`.
 | Capability | Means | Hyprland | Niri | Sway | Generic |
 | --- | --- | --- | --- | --- | --- |
 | `workspaces` | Workspaces, `focus_workspace()` | IPC | IPC | IPC | ext-workspace-v1 |
-| `windows` | Windows, focus, close | IPC | IPC | IPC | wlr-foreign-toplevel |
+| `windows` | Windows, focus, close | IPC | IPC | IPC | wlr-foreign-toplevel and a seat |
 | `window_workspaces` | `workspace` on windows | IPC | IPC | IPC | no |
 | `move_windows` | `window.move_to()` | IPC | IPC | IPC | no |
 | `urgent` | `urgent` on windows | IPC | IPC | IPC | no |
@@ -31,18 +31,22 @@ Config code sees them as `bar.caps`.
 | `keyboard_layout` | Layouts and switching | IPC | IPC | IPC | no |
 | `modes` | Binding mode or submap | IPC | no | IPC | no |
 | `overview` | `overview`, `toggle_overview()` | no | IPC | no | no |
-| `power_off_monitors` | `power_off_monitors()` | IPC | IPC | IPC | wlr-output-power-management |
+| `power_off_monitors` | `power_off_monitors()` | IPC | IPC | IPC | no |
 | `quit` | End the session | IPC | IPC | IPC | no |
 | `blur` | Blur behind the bar | ext-background-effect-v1 | ext-background-effect-v1 | no | if present |
 | `popup_keys` | A dropdown receives keys | yes | no | no | no |
 | `entry_keys` | A `w.entry` in a dropdown receives keys, and focus returns to the app on close | yes | yes | no | no |
-| `window_capture` | Per-window capture; no v1 consumer | ext-image-copy-capture | no | ext-image-copy-capture | if present |
+| `window_capture` | Per-window capture; no v1 consumer | ext-image-copy-capture | if present | ext-image-copy-capture | if present |
 | `stay_awake` | `svc.power.stay_awake` | idle-inhibit-unstable-v1 | idle-inhibit-unstable-v1 | idle-inhibit-unstable-v1 | if present |
 
 ### Backend notes
 
 - **Generic:** ext-workspace has no focus, so the focused workspace is the active one on the
   focused window's output. Hidden workspaces are left out; window ids are Lunebar's own.
+  It runs the commands the protocols have: `focus_workspace` (ext-workspace `activate` and
+  `commit`), `window.focus()` (foreign-toplevel `activate` on the first seat) and `window.close()`.
+  The rest need IPC, and the capabilities that are only those commands (`power_off_monitors`,
+  `move_windows`, `quit`) aren't reported, so a widget that checks `bar.caps` never throws.
 - **Hyprland:** the event stream says what changed; titles, focus, urgency, closing and submaps
   apply in place, anything else fetches a new snapshot (`j/monitors`, `j/workspaces`, `j/clients`,
   `j/devices`, `j/activewindow`, `j/submap`), one at a time and once more if events came during
@@ -68,7 +72,7 @@ Config code sees them as `bar.caps`.
   `entry_keys` the bar never leaves keyboard mode `none`.
 - CI runs the Sway backend on headless Sway (workspaces and modes followed live), and the generic
   backend there through `LUNEBAR_BACKEND=generic`: `workspaces`, `windows`, `fullscreen`,
-  `power_off_monitors`, `window_capture`, and the missing paths for the rest.
+  `window_capture`, and the missing paths for the rest.
 
 ## Fallbacks
 

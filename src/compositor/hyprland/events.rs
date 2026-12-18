@@ -45,11 +45,11 @@ pub fn parse(line: &str) -> Option<Event> {
     Some(match name {
         "windowtitlev2" => {
             let (address, title) = data.split_once(',')?;
-            Event::Title { id: id(address), title: title.to_owned() }
+            Event::Title { id: id(address).to_owned(), title: title.to_owned() }
         }
-        "activewindowv2" => Event::Focus((!data.is_empty()).then(|| id(data))),
-        "urgent" => Event::Urgent(id(data)),
-        "closewindow" => Event::Closed(id(data)),
+        "activewindowv2" => Event::Focus((!data.is_empty()).then(|| id(data).to_owned())),
+        "urgent" => Event::Urgent(id(data).to_owned()),
+        "closewindow" => Event::Closed(id(data).to_owned()),
         "submap" => Event::Submap(submap_name(data.to_owned())),
         n if STALE.contains(&n) => Event::Stale,
         _ => return None,

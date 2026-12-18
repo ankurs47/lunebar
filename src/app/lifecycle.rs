@@ -104,7 +104,8 @@ impl App {
     fn start_compositor(self: &Rc<Self>, display: gtk::gdk::Display) {
         let (weak, compositor) = (Rc::downgrade(self), self.compositor.clone());
         let start = glib::spawn_future_local(async move {
-            compositor.start(&display).await;
+            let restrictions = std::env::var("LUNEBAR_CAPS").unwrap_or_default();
+            compositor.start(&display, &restrictions).await;
             if let Some(app) = weak.upgrade() {
                 app.start_first_runtime();
             }
