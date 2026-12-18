@@ -19,9 +19,9 @@ pub struct Published {
     /// Whether a snapshot was published: until then the values are neutral, and JS holds the
     /// fields pending (api.md, "Pending").
     ready: Cell<bool>,
-    /// The neutral values from before the first `refresh`, which a runtime may already have read:
-    /// the first snapshot is diffed against them, so it sends what a refresh changed.
-    neutral: RefCell<Option<Vec<Value>>>,
+    /// Whether `refresh` replaced values before the first snapshot. A runtime may have read any
+    /// of them in between, so that snapshot sends every field instead of what changed.
+    refreshed: Cell<bool>,
 }
 
 impl Published {
@@ -34,7 +34,7 @@ impl Published {
             subscribers: RefCell::default(),
             next_id: Cell::new(0),
             ready: Cell::new(false),
-            neutral: RefCell::default(),
+            refreshed: Cell::new(false),
         })
     }
 
@@ -66,8 +66,8 @@ impl Published {
     pub fn publish(&self, values: Vec<Value>) {
         let first = !self.ready.replace(true);
         let old = self.current.replace(values);
-        let old = self.neutral.take().filter(|_| first).unwrap_or(old);
-        let changed = update(self.table, &old, &self.current.borrow());
+        let all = first && self.refreshed.take();
+        let changed = update(self.table, &old, &self.current.borrow(), all);
         let Some(update) = changed.or_else(|| first.then(empty_update)) else { return };
         // Called outside the borrow: a subscriber's runtime may unsubscribe while it handles one.
         let subscribers: Vec<Subscriber> =
@@ -83,8 +83,8 @@ impl Published {
         if self.ready.get() {
             self.publish(values);
         } else {
-            let old = self.current.replace(values);
-            self.neutral.borrow_mut().get_or_insert(old);
+            self.current.replace(values);
+            self.refreshed.set(true);
         }
     }
 
@@ -118,8 +118,9 @@ impl Drop for Subscription {
 /// One delivery that turns `old` into `new`, so JS applies a snapshot at once: `{ lists, values }`,
 /// `lists` a change per changed list (`{ field, add, update, remove, order }`), `values` the
 /// changed plain and item fields by name. JS applies the lists first, so an item field naming an
-/// item added in the same snapshot finds it. `None` when nothing changed.
-fn update(table: &Table, old: &[Value], new: &[Value]) -> Option<Value> {
+/// item added in the same snapshot finds it. `None` when nothing changed; with `all`, every plain
+/// and item field counts as changed.
+fn update(table: &Table, old: &[Value], new: &[Value], all: bool) -> Option<Value> {
     let mut values = Vec::new();
     let mut lists = Vec::new();
     for ((field, before), after) in table.fields.iter().zip(old).zip(new) {
@@ -131,7 +132,7 @@ fn update(table: &Table, old: &[Value], new: &[Value]) -> Option<Value> {
                     lists.push(Value::Object(change));
                 }
             }
-            _ if !list::same(before, after) => values.push((field.name, after.clone())),
+            _ if all || !list::same(before, after) => values.push((field.name, after.clone())),
             _ => {}
         }
     }
@@ -216,6 +217,16 @@ mod tests {
         let log = log.borrow();
         assert_eq!(log.len(), 1);
         assert_eq!(*log[0].get("values").get("level"), Value::from(5i64));
+    }
+
+    #[test]
+    fn a_refresh_back_to_the_neutral_value_is_still_sent_to_early_readers() {
+        let published = Published::new(&TABLE, values("a", 1, &[], Value::Null));
+        let (_subscription, log) = recorded(&published);
+        published.refresh(values("a", 5, &[], Value::Null));
+        published.refresh(values("a", 1, &[], Value::Null));
+        published.publish(values("a", 1, &[], Value::Null));
+        assert_eq!(*log.borrow()[0].get("values").get("level"), Value::from(1i64));
     }
 
     #[test]

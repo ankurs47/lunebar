@@ -93,8 +93,10 @@ impl Service for BrightnessService {
         Ok(())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["ddc", "min"]
+    fn reset_options(&self) {
+        self.min.set(DEFAULT_MIN);
+        self.ddc.set(true);
+        self.backed.backend().use_ddc(true);
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {

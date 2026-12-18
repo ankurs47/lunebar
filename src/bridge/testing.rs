@@ -154,7 +154,7 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         "fake_audio",
         &audio,
         |f, v| f.set(snapshot_of(v)),
-        |b, f| b.options.services.audio().use_backend(f),
+        |b, f| b.options.services.typed::<crate::services::AudioService>("audio").use_backend(f),
     );
     let requests = audio.clone();
     host.add("audio_requests", move |_| Ok(debug_texts(&requests.take_requests())));
@@ -169,7 +169,9 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         "fake_battery",
         &battery,
         |f, v| f.set(battery_snapshot(v)),
-        |b, f| b.options.services.battery().use_backend(f),
+        |b, f| {
+            b.options.services.typed::<crate::services::BatteryService>("battery").use_backend(f)
+        },
     );
     host.add("battery_following", move |_| Ok(battery.following().into()));
     let location = Rc::new(LocationFake::default());
@@ -179,7 +181,9 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         "fake_location",
         &location,
         |f, v| f.set(location_snapshot(v)),
-        |b, f| b.options.services.location().use_backend(f),
+        |b, f| {
+            b.options.services.typed::<crate::services::LocationService>("location").use_backend(f)
+        },
     );
     host.add("location_following", move |_| Ok(location.following().into()));
     register_media_fake(host, weak);
@@ -190,7 +194,7 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         "fake_power",
         &power,
         |f, v| f.set(power_snapshot(v)),
-        |b, f| b.options.services.power().use_backend(f),
+        |b, f| b.options.services.typed::<crate::services::PowerService>("power").use_backend(f),
     );
     host.add("power_requests", move |_| {
         Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
@@ -206,7 +210,9 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
         "fake_sensors",
         &sensors,
         |f, v| f.set(sensors_snapshot(v)),
-        |b, f| b.options.services.sensors().use_backend(f),
+        |b, f| {
+            b.options.services.typed::<crate::services::SensorsService>("sensors").use_backend(f)
+        },
     );
     host.add("sensors_following", move |_| Ok(sensors.following().into()));
     let tray = Rc::new(TrayFake::default());
@@ -223,7 +229,7 @@ fn register_media_fake(host: &Host, weak: &Weak<Bridge>) {
         "fake_media",
         &media,
         |f, v| f.set(media_snapshot(v)),
-        |b, f| b.options.services.media().use_backend(f),
+        |b, f| b.options.services.typed::<crate::services::MediaService>("media").use_backend(f),
     );
     let requests = media.clone();
     host.add("media_requests", move |_| Ok(debug_texts(&requests.take_requests())));
@@ -242,7 +248,7 @@ fn register_system_fake(host: &Host, weak: &Weak<Bridge>) {
         "fake_system",
         &system,
         |f, v| f.set(system_snapshot(v)),
-        |b, f| b.options.services.system().use_backend(f),
+        |b, f| b.options.services.typed::<crate::services::SystemService>("system").use_backend(f),
     );
     host.add("system_following", move |_| {
         let f = system.following();
@@ -263,7 +269,12 @@ fn register_brightness_fake(host: &Host, weak: &Weak<Bridge>) {
         "fake_brightness",
         &brightness,
         |f, v| f.set(brightness_snapshot(v)),
-        |b, f| b.options.services.brightness().use_backend(f),
+        |b, f| {
+            b.options
+                .services
+                .typed::<crate::services::BrightnessService>("brightness")
+                .use_backend(f)
+        },
     );
     let requests = brightness.clone();
     host.add("brightness_requests", move |_| {
@@ -289,7 +300,9 @@ fn register_network_fake(host: &Host, weak: &Weak<Bridge>) {
         "fake_network",
         &network,
         |f, v| f.set(network_snapshot(v)),
-        |b, f| b.options.services.network().use_backend(f),
+        |b, f| {
+            b.options.services.typed::<crate::services::NetworkService>("network").use_backend(f)
+        },
     );
     let requests = network.clone();
     host.add("network_requests", move |_| Ok(debug_texts(&requests.take_requests())));
@@ -311,7 +324,12 @@ fn register_bluetooth_fake(host: &Host, weak: &Weak<Bridge>) {
         "fake_bluetooth",
         &bluetooth,
         |f, v| f.set(bluetooth_snapshot(v)),
-        |b, f| b.options.services.bluetooth().use_backend(f),
+        |b, f| {
+            b.options
+                .services
+                .typed::<crate::services::BluetoothService>("bluetooth")
+                .use_backend(f)
+        },
     );
     let requests = bluetooth.clone();
     host.add("bluetooth_requests", move |_| Ok(debug_texts(&requests.take_requests())));

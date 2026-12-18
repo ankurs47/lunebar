@@ -10,7 +10,7 @@ use super::feeds::Feeds;
 use super::published::Published;
 use super::table::{Field, Kind, Table};
 use crate::engine::Value;
-use crate::sensors::{Backend, Kind as ReadingKind, Reading, Snapshot};
+use crate::sensors::{Backend, DEFAULT_INTERVAL, Kind as ReadingKind, Reading, Snapshot};
 
 static TABLE: Table = Table {
     name: "sensors",
@@ -87,14 +87,18 @@ impl Service for SensorsService {
         Some(self.backed.feeds())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["interval", "temperature"]
+    fn reset_options(&self) {
+        self.interval.set(None);
+        self.backed.backend().set_interval(DEFAULT_INTERVAL);
+        self.choice.replace(None);
+        self.backed.refresh();
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
         match name {
             "interval" => self.set_interval(value),
-            _ => self.set_temperature(value),
+            "temperature" => self.set_temperature(value),
+            _ => Err("not an option".into()),
         }
     }
 }

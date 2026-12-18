@@ -170,6 +170,7 @@ export interface Functions {
         value: unknown,
     ): void;
     service_configure(name: string, options: unknown): void;
+    service_configure_all(services: Record<string, unknown>): void;
     caps(): Record<string, boolean>;
     // Widgets (widgets.rs, geometry.rs, icons.rs).
     widget(type: string): HandleId;

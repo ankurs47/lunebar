@@ -72,8 +72,11 @@ impl Service for SystemService {
         Some(self.backed.feeds())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["interval"]
+    fn reset_options(&self) {
+        self.set.set(None);
+        self.interval.set(DEFAULT_INTERVAL);
+        self.backed.backend().set_interval(DEFAULT_INTERVAL);
+        self.backed.refresh();
     }
 
     fn set_option(&self, _: &str, value: &Value) -> Result<(), String> {

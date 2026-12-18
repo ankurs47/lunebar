@@ -141,8 +141,9 @@ impl Service for AudioService {
         Ok(())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["max_volume"]
+    fn reset_options(&self) {
+        self.max_volume.set(DEFAULT_MAX_VOLUME);
+        self.backed.refresh();
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {

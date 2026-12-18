@@ -62,12 +62,16 @@ export async function configure(name) {
  */
 function configure_services(services = {}) {
     if (!is_plain_object(services)) throw new ConfigError('services: an object of services');
-    for (const [name, options] of Object.entries(services)) {
-        try {
-            if (!configure_custom_service(name, options)) host.service_configure(name, options);
-        } catch (e) {
-            throw new ConfigError(message_of(e));
+    /** @type {Record<string, unknown>} */
+    const built_in = {};
+    try {
+        for (const [name, options] of Object.entries(services)) {
+            if (!configure_custom_service(name, options)) built_in[name] = options;
         }
+        // All at once: a built-in service the config omits goes back to its defaults.
+        host.service_configure_all(built_in);
+    } catch (e) {
+        throw new ConfigError(message_of(e));
     }
 }
 

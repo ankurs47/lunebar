@@ -63,6 +63,12 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::usage)?;
         Ok(Value::Null)
     });
+    // service_configure_all(services): the config's `services` for the built-in ones; those it
+    // omits go back to their defaults.
+    add(host, weak, "service_configure_all", |b, args| {
+        b.options.services.configure_all(args.get(0)).map_err(HostError::usage)?;
+        Ok(Value::Null)
+    });
     add(host, weak, "caps", |b, _| Ok(b.options.services.compositor().caps().to_value()));
 }
 
