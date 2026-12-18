@@ -123,6 +123,17 @@ export class Source extends Cell {
         this.linger = seconds(linger);
         this.on_stop = on_stop;
         this.parent = current_owner();
+        // A linger timer outlives nothing: it is stopped with the owner the source was made under.
+        // Weak: the owner's cleanup must not keep an unread source alive.
+        const weak = new WeakRef(this);
+        this.parent.on_cleanup(() => weak.deref()?.release());
+    }
+
+    /** @internal Stops now, running or lingering, as the owner the source belongs to goes. */
+    release() {
+        if (this.linger_timer) clearTimeout(this.linger_timer);
+        this.linger_timer = 0;
+        if (this.running) this.stop();
     }
 
     /** @internal @param {T} value */
@@ -150,7 +161,11 @@ export class Source extends Cell {
         this.running = running;
         // Untracked: the subscriber may be a derive, in which sets are errors, and `start`'s
         // reads aren't the subscriber's.
-        untracked(() => call(running, 'a source', this.start, this.set));
+        // A run that was stopped (and may have been replaced) sets nothing: late sets are dropped.
+        const set = (/** @type {T} */ value) => {
+            if (!running.disposed) this.set(value);
+        };
+        untracked(() => call(running, 'a source', this.start, set));
     }
 
     /** @internal */
@@ -182,7 +197,7 @@ export class Source extends Cell {
             this.waiters.add(done);
         });
         const late = new Error(`no value within ${READY_TIMEOUT_S} s`);
-        return within(set, READY_TIMEOUT_S, late).finally(() => {
+        return within(current_owner().race(set), READY_TIMEOUT_S, late).finally(() => {
             this.waiters.delete(done);
             release();
         });

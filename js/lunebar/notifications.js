@@ -12,7 +12,7 @@ import { dunst } from './dunst.js';
 import { effect } from './effect.js';
 import { host } from './host.js';
 import { mako } from './mako.js';
-import { on_cleanup } from './owner.js';
+import { Owner, on_cleanup } from './owner.js';
 import { Derive, PENDING, State } from './signal.js';
 import { source } from './source.js';
 import { swaync } from './swaync.js';
@@ -327,9 +327,17 @@ function detect(bus, name, at, known) {
     return new AsyncDerive(
         function* () {
             if (!watch.get().get()) return null;
-            const proxy = /** @type {Proxy} */ (yield bus.proxy(name, at));
-            const [server] = /** @type {unknown[]} */ (yield proxy.call('GetServerInformation'));
-            return daemon_of(String(server), known);
+            // The probe proxy lives only for this one call, not as long as the derive's run.
+            const probe = new Owner();
+            try {
+                const proxy = /** @type {Proxy} */ (yield probe.run(() => bus.proxy(name, at)));
+                const [server] = /** @type {unknown[]} */ (
+                    yield probe.run(() => proxy.call('GetServerInformation'))
+                );
+                return daemon_of(String(server), known);
+            } finally {
+                probe.dispose();
+            }
         },
         { init: undefined, linger: 0 },
     );

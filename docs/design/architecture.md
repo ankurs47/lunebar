@@ -289,10 +289,13 @@ the pool only through host functions.
 
 ## Calls that end with their owner
 
-Each JS owner has a cancel token (a bridge handle for a `gio::Cancellable`), made on first use and
-canceled when the owner is disposed or an effect re-runs. Every waiting `bar.*` call is a host
-`request` or `open` under its owner, which passes the token and rejects with `AbortError` as soon
-as the owner goes; `abortable(start)` does the same for waits that aren't host calls.
+Each JS owner has a cancel token (a bridge handle for a `gio::Cancellable`), made on first use by
+`host.request` or `host.open` only, and canceled when the owner is disposed or an effect re-runs.
+Every waiting `bar.*` call is a host `request` or `open` under its owner, which passes the token and
+rejects with `AbortError` as soon as the owner goes; `owner.race(promise)` does the same for waits
+that aren't host calls, without allocating a token. An owner made under a disposed one is born
+disposed. `owner.provide(key, value)` and `owner.context(key)` pass values down the owner tree
+(`bar.all` makes child owners), as `X-Poll-Interval` reaches its poll.
 
 On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
 `guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::NameWatch` and

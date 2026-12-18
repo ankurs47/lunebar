@@ -1,6 +1,5 @@
 // bar.all and bar.race (#204): generators run as tasks of a child owner, so the ones left behind
 // are aborted when the call settles.
-import { abortable } from 'lunebar:/lunebar/abortable.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { AbortError, all, on_cleanup, race, sleep } from 'lunebar';
 import { assert_eq, deferred, live, rejection, run, test, wait } from './harness.js';
@@ -29,7 +28,7 @@ function* nap(log, value, ms) {
  */
 function* hang(log) {
     try {
-        yield abortable(() => new Promise(() => {}));
+        yield current_owner().race(new Promise(() => {}));
     } finally {
         log.push('hang ended');
     }
