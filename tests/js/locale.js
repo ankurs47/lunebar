@@ -1,4 +1,4 @@
-// The shared `locale` query (builtins.md): asked once and kept, and not cancelled when the caller
+// The shared `locale` query (builtins.md): asked once and kept, and asked again when the caller
 // that asked goes away before it answers.
 import { locale_query } from 'lunebar:/lunebar/builtins/locale.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
@@ -14,7 +14,7 @@ test('the answer is shared, and the query asked once', async () => {
     await until(() => a.peek() !== 'none');
 });
 
-test("a caller's owner going away before the answer doesn't cancel the query", async () => {
+test("a query whose caller's owner went away before it answered is asked again", async () => {
     const query = {
         args: ['-k', 'LC_CTYPE'],
         parse: (/** @type {string} */ s) => s.trim() || undefined,

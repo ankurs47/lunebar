@@ -1,9 +1,7 @@
 // One `locale` query, shared by the builtins that read the user's locale (`w.calendar`'s first
-// weekday, `w.weather`'s units): asked once, under the root so no caller's owner can cancel it, and its
-// answer kept; a reload or shutdown that aborts it lets the next run ask again.
-import { exec, state } from '../index.js';
-import { root } from '../owner.js';
-import { is_abort } from '../report.js';
+// weekday, `w.weather`'s units): asked once and its answer kept. If the caller that asked goes away before it
+// answers, it is asked again once; if that is aborted too, the next caller asks.
+import { AbortError, exec, state } from '../index.js';
 
 /**
  * @template T
@@ -48,20 +46,23 @@ export function locale_query({ args, parse, what, init, fallback }) {
  * @param {(stdout: string) => T | undefined} parse
  * @param {string} what
  * @param {T | undefined} fallback
+ * @param {boolean} [retry] whether an abort asks again once
  */
-function ask(query, args, parse, what, fallback) {
-    // Under the root, not the caller: the answer is shared, so a dropdown closing mustn't cancel it.
-    if (root.disposed) return;
-    root.run(() => exec(['locale', ...args], { timeout: 5 })).then(
+function ask(query, args, parse, what, fallback, retry = true) {
+    exec(['locale', ...args], { timeout: 5 }).then(
         (r) => {
             const answer = parse(r.stdout);
             if (answer !== undefined) query.value.set(answer);
             else fail(query, what, 'unrecognized output', fallback);
         },
         (e) => {
-            // Only a reload or shutdown aborts it; the next run asks again.
-            if (is_abort(e)) query.asked = false;
-            else fail(query, what, e?.reason ?? e, fallback);
+            // The caller that asked went away. Ask again once, for whoever else shares the answer
+            // (the retry runs outside that caller's owner); if that is aborted too (a reload or
+            // shutdown), the next caller asks.
+            if (e instanceof AbortError) {
+                if (retry) ask(query, args, parse, what, fallback, false);
+                else query.asked = false;
+            } else fail(query, what, e?.reason ?? e, fallback);
         },
     );
 }
