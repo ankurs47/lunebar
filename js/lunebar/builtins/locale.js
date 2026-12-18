@@ -16,9 +16,9 @@ import { is_abort } from '../report.js';
 const queries = new Map();
 
 /**
- * The answer of `locale <args>` as a signal, from `parse` of its output (`undefined` keeps `init`),
- * `fallback` if it fails (nothing, to keep `init`). Pending while it has neither, when `init` is
- * left out.
+ * The answer of `locale <args>` as a signal, from `parse` of its output. When it fails, or `parse`
+ * returns `undefined` (the output isn't recognized), it is `fallback` if given, else it stays
+ * `init`: pending, when `init` is left out.
  *
  * @template T
  * @param {object} query

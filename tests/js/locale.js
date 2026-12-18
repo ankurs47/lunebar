@@ -2,7 +2,7 @@
 // that asked goes away before it answers.
 import { locale_query } from 'lunebar:/lunebar/builtins/locale.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
-import { assert_eq, run, settle, test, until } from './harness.js';
+import { assert_eq, run, test, until } from './harness.js';
 
 /** @param {string} stdout */
 const charmap = (stdout) => stdout.trim() || undefined;
