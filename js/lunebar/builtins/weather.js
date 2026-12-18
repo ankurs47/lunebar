@@ -587,8 +587,12 @@ export function rain_outlook(f, now) {
     const change = quarters.find((q) => q.mm >= WET_MM !== wet);
     const what = precipitation_word(f, wet ? first.at : (change ?? first).at);
     if (!change) {
-        const hours = Math.round((last.at + QUARTER_MS - now) / HOUR_MS);
-        return `${wet ? what : 'Dry'} for the next ${hours} h`;
+        const left = last.at + QUARTER_MS - now;
+        const span =
+            left < HOUR_MS
+                ? `${Math.max(1, Math.round(left / 60_000))} min`
+                : `${Math.round(left / HOUR_MS)} h`;
+        return `${wet ? what : 'Dry'} for the next ${span}`;
     }
     const time = clock_time(change.at, f.timezone);
     return wet ? `${what} until ${time}` : `${what} from ${time}`;
