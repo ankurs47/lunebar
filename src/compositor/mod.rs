@@ -189,8 +189,13 @@ impl Compositor {
 
     /// The windows; none without `caps.windows`.
     pub fn windows(&self) -> Vec<Window> {
+        self.windows_with_fields(self.caps().has(Cap::Windows))
+    }
+
+    // The windows, with each field the capabilities allow; none unless `listed`.
+    fn windows_with_fields(&self, listed: bool) -> Vec<Window> {
         let caps = self.caps();
-        let mut windows = gated(caps.has(Cap::Windows), &self.items.windows());
+        let mut windows = gated(listed, &self.items.windows());
         for w in &mut windows {
             w.urgent &= caps.has(Cap::Urgent);
             w.fullscreen &= caps.has(Cap::Fullscreen);
@@ -213,7 +218,8 @@ impl Compositor {
                 .and_then(|id| workspaces.iter().find(|ws| &ws.id == id))
                 .map_or(w.focused, |ws| ws.active)
         };
-        self.windows()
+        // Fullscreen is its own capability: it holds without `caps.windows`.
+        self.windows_with_fields(true)
             .into_iter()
             .filter(|w| w.fullscreen && shown(w))
             .filter_map(|w| w.output)
@@ -351,6 +357,21 @@ mod tests {
         assert_eq!(outputs, ["A", "C"]);
         compositor.caps.set(Caps::of(&all[..3]));
         assert!(compositor.fullscreen_outputs().is_empty());
+    }
+
+    #[test]
+    fn fullscreen_outputs_need_no_window_list() {
+        let compositor = Compositor::new("generic", |_| None);
+        let window = Window {
+            output: Some("A".into()),
+            focused: true,
+            fullscreen: true,
+            ..Window::default()
+        };
+        compositor.items.set_windows(vec![window]);
+        compositor.caps.set(Caps::of(&[Cap::Fullscreen]));
+        assert!(compositor.windows().is_empty());
+        assert_eq!(compositor.fullscreen_outputs(), HashSet::from(["A".to_owned()]));
     }
 
     #[test]

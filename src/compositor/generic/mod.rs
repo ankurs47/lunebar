@@ -35,11 +35,10 @@ const SEAT: &str = "wl_seat";
 /// window, which activates it on a seat, so it needs one too. No capability that is only a command
 /// the protocols lack (`power_off_monitors`) is among them.
 fn caps_from(globals: &Globals) -> Caps {
-    let windows = globals.has(TOPLEVELS) && globals.has(SEAT);
     let pairs = [
         (Cap::Workspaces, globals.has(WORKSPACES)),
-        (Cap::Windows, windows),
-        (Cap::Fullscreen, windows),
+        (Cap::Windows, globals.has(TOPLEVELS) && globals.has(SEAT)),
+        (Cap::Fullscreen, globals.has(TOPLEVELS)),
     ];
     pairs.into_iter().filter(|(_, has)| *has).fold(Caps::default(), |caps, (c, _)| caps.with(c))
 }
@@ -238,7 +237,7 @@ mod tests {
         assert_eq!(all, Caps::of(&[Cap::Workspaces, Cap::Windows, Cap::Fullscreen]));
         // Windows can't be focused without a seat, so they aren't offered.
         let seatless = caps_from(&globals(&[WORKSPACES, TOPLEVELS]));
-        assert_eq!(seatless, Caps::of(&[Cap::Workspaces]));
+        assert_eq!(seatless, Caps::of(&[Cap::Workspaces, Cap::Fullscreen]));
     }
 
     #[test]
