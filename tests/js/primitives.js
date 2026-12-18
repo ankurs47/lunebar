@@ -458,6 +458,58 @@ test('grid: cells left to right, spans, and children inserted by w.each', async 
     });
 });
 
+test('grid: a batch of changes attaches only the cells that moved, once', async () => {
+    const items = state(['a', 'b', 'c', 'd']);
+    mount(
+        w.grid(
+            w.each(items, (/** @type {string} */ s) => w.label(s)),
+            { columns: 2 },
+        ),
+    );
+    const real = host.invoke;
+    let attaches = 0;
+    host.invoke = (
+        /** @type {number} */ id,
+        /** @type {string} */ method,
+        /** @type {any[]} */ ...rest
+    ) => {
+        if (method === 'attach') attaches++;
+        return real(id, method, ...rest);
+    };
+    try {
+        items.set(['a', 'b', 'c', 'd', 'e']);
+        await settle();
+        assert_eq(attaches, 1, 'only the new child is attached');
+        attaches = 0;
+        items.set(['b', 'a', 'c', 'd', 'e']);
+        await settle();
+        assert_eq(attaches, 2, 'the swapped pair, not the whole grid');
+    } finally {
+        host.invoke = real;
+    }
+});
+
+test('widget: add_class and remove_class with no names make no host call', () => {
+    const label = mount(w.label('x'));
+    const real = host.classes;
+    let calls = 0;
+    host.classes = (
+        /** @type {number} */ id,
+        /** @type {string[]} */ add,
+        /** @type {string[]} */ del,
+    ) => {
+        calls++;
+        return real(id, add, del);
+    };
+    try {
+        label.add_class();
+        label.remove_class();
+        assert_eq(calls, 0);
+    } finally {
+        host.classes = real;
+    }
+});
+
 test('grid: homogeneous gives equal columns', async () => {
     const even = state(true);
     const grid = mount(w.grid([w.label('a'), w.label('b')], { homogeneous: even }));

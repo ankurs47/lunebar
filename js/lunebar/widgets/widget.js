@@ -105,12 +105,14 @@ export class Widget {
 
     /** @param {...string} names */
     add_class(...names) {
+        if (names.length === 0) return;
         for (const n of names) this.#classes.add(n);
         host.classes(this.id, names, []);
     }
 
     /** @param {...string} names */
     remove_class(...names) {
+        if (names.length === 0) return;
         for (const n of names) this.#classes.delete(n);
         host.classes(this.id, [], names);
     }

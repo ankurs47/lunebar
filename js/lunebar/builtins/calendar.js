@@ -3,7 +3,7 @@
 // moving between months only changes their text and classes. Dates are day numbers (days since
 // 1970-01-01), so no time zone or DST shift moves a day; names come from GLib, as QuickJS has no
 // `Intl`. Built per open, so it ticks only while it shows.
-import { check, format, icon, poll, state, w } from '../index.js';
+import { check, derive, format, icon, poll, state, w } from '../index.js';
 import { locale_query } from './locale.js';
 
 /** A plain object, of any values: `null` when it is one. */
@@ -65,11 +65,12 @@ export function calendar(options = {}) {
     const { week_numbers = true, seconds = true, first_weekday, timezone } = options;
     const now = poll(seconds ? 1 : 60, () => Date.now(), { align: true, init: Date.now() });
     const at = (/** @type {string} */ f) => () => format.time(now.get(), f, { timezone });
-    const today = () => day_of(format.time(now.get(), '%Y-%m-%d', { timezone }));
-    const current = () => month_of(today());
-    const shown = state(current());
+    // Derived, so the per-second tick only reaches what reads them when the day or month changes.
+    const today = derive(() => day_of(format.time(now.get(), '%Y-%m-%d', { timezone })));
+    const current = derive(() => month_of(today.get()));
+    const shown = state(current.get());
     const weekday = first_weekday === undefined ? locale_weekday() : () => first_weekday;
-    const cells = () => month_cells(shown.get(), today(), weekday(), week_numbers);
+    const cells = () => month_cells(shown.get(), today.get(), weekday(), week_numbers);
     return w.panel({
         class: 'calendar',
         title: at('%A'),
@@ -107,7 +108,7 @@ function time_row(at, seconds) {
  * The name starts the row and the controls end it, so "Today" appearing moves neither.
  *
  * @param {import('../signal.js').State<number>} shown
- * @param {() => number} current today's month
+ * @param {import('../signal.js').Derive<number>} current today's month
  */
 function month_bar(shown, current) {
     const step = (/** @type {number} */ by) => () => shown.update((m) => m + by);
@@ -124,8 +125,8 @@ function month_bar(shown, current) {
                 variant: 'tinted',
                 size: 'sm',
                 valign: 'center',
-                visible: () => shown.get() !== current(),
-                on_click: () => shown.set(current()),
+                visible: () => shown.get() !== current.get(),
+                on_click: () => shown.set(current.get()),
             }),
             w.icon_button(icon.chevron_left, {
                 class: 'previous',

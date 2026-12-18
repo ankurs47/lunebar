@@ -121,6 +121,7 @@ function apply_names(widget, bp, mount) {
     if (typeof props.name === 'string') widget.add_class(props.name);
     if (typeof props.id === 'string') widget.set('name', props.id);
     // `['card', q.trend, { problem }]`: each part on its own.
+    if (props.class === undefined) return;
     const parts = Array.isArray(props.class) ? props.class : [props.class];
     for (const part of parts) {
         if (is_plain_object(part)) toggle_classes(widget, bp, mount, part);
