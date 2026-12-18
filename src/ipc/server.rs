@@ -42,6 +42,7 @@ impl Server {
         // Only the user may connect, even when LUNEBAR_SOCKET puts it in a shared folder.
         if let Err(e) = restrict_to_user(path) {
             service.stop();
+            service.close();
             let _ = std::fs::remove_file(path);
             return Err(e);
         }
@@ -90,11 +91,12 @@ async fn serve(connection: gio::SocketConnection, answer: Answer) {
     let _ = glib::future_with_timeout(REPLY_TIMEOUT, close).await;
 }
 
+// Not `host::within`: that is bound to the engine's error type, and ipc must not depend on host.
 // A handler that never settles is cut off, so its client gets an error before its own timeout.
 async fn within(limit: Duration, answer: impl Future<Output = Reply>) -> Reply {
     glib::future_with_timeout(limit, answer)
         .await
-        .unwrap_or_else(|_| Err(format!("no answer within {limit:?}")))
+        .unwrap_or_else(|_| Err(format!("no answer within {} s", limit.as_secs_f32())))
 }
 
 // Reads up to the first newline, refusing more than MAX_REQUEST bytes.
@@ -102,17 +104,19 @@ async fn read_request(connection: &gio::SocketConnection) -> Result<Request, Str
     let input = connection.input_stream();
     let mut bytes = Vec::new();
     let mut buffer = vec![0u8; 4096];
-    while !bytes.contains(&b'\n') {
+    loop {
         let n;
         (buffer, n) = input
             .read_future(buffer, glib::Priority::DEFAULT)
             .await
             .map_err(|(_, e)| format!("couldn't read the request: {e}"))?;
-        if n == 0 {
+        bytes.extend_from_slice(&buffer[..n]);
+        // Only the new bytes can hold the first newline.
+        let complete = buffer[..n].contains(&b'\n');
+        if n == 0 || complete {
             break;
         }
-        bytes.extend_from_slice(&buffer[..n]);
-        if bytes.len() > MAX_REQUEST && !bytes.contains(&b'\n') {
+        if bytes.len() > MAX_REQUEST {
             return Err(format!("the request is over {MAX_REQUEST} bytes"));
         }
     }
