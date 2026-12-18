@@ -492,6 +492,39 @@ type ConfigOverride$1 = {
     bars?: Record<string, { [K in keyof BarConfig$1]?: BarConfig$1[K] | null; } | null> | null;
 };
 
+type Phase = 'pending' | 'failed' | 'stale';
+type StatusReport = {
+    /**
+     * null when it has a value and the
+     * last run didn't fail
+     */
+    phase: Signal$3<Phase | null>;
+    /**
+     * the last failure, tracked; null when none
+     */
+    error: () => unknown;
+    /**
+     * when the last run failed, in ms since the epoch; null
+     * for work that has no "ago" (an action)
+     */
+    failed_at: () => number | null;
+};
+type StatusProtocol = {
+    [STATUS]: () => StatusReport;
+};
+/** @typedef {'pending' | 'failed' | 'stale'} Phase */
+/**
+ * @typedef {object} StatusReport
+ * @property {import('./signal.js').Signal<Phase | null>} phase null when it has a value and the
+ *   last run didn't fail
+ * @property {() => unknown} error the last failure, tracked; null when none
+ * @property {() => number | null} failed_at when the last run failed, in ms since the epoch; null
+ *   for work that has no "ago" (an action)
+ */
+/** @typedef {{ [STATUS]: () => StatusReport }} StatusProtocol */
+/** The key of the method a status provider has. */
+declare const STATUS: unique symbol;
+
 type Signal$2<T = any> = Signal$3<T>;
 type SourceOptions<T = any> = {
     /**
@@ -520,6 +553,8 @@ type SourceOptions<T = any> = {
  */
 declare class Source$1<T = any> extends Cell<T> {
     get(): T;
+    /** @returns {import('./status_protocol.js').StatusReport} a plain source never fails */
+    [STATUS](): StatusReport;
     /** Resolves with a fresh value: at once while running with one, else after starting. */
     ready(): Promise<any>;
 }
@@ -561,7 +596,8 @@ declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>
 declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
 
 /**
- * A signal of what a generator last returned, re-run while read: `bar.derive(function* ...)`.
+ * A signal of what a function last returned, re-run while read: `bar.derive(function* ...)`, and
+ * `bar.poll`'s with a schedule.
  *
  * @template [T=any]
  * @extends {Source<T>}
@@ -579,20 +615,26 @@ declare class AsyncDerive<T = any> extends Source$1<T> {
      * @type {State<number>}
      */
     updated: State$2<number>;
-    /** Runs it again now (in the next flush) while read; bound, so it can be a handler. */
+    /**
+     * Runs it again now (in the next flush) while read; bound, so it can be a handler. A poll
+     * that isn't running starts, and its next tick is no longer waited for.
+     */
     refresh: () => void;
+    /** @returns {import('./status_protocol.js').StatusReport} */
+    [STATUS](): StatusReport;
 }
 
-type Action$1<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
+type Action<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>) & {
     running: State$2<boolean>;
     error: State$2<any>;
     cancel: () => void;
-};
+} & StatusProtocol;
 /**
  * @template {unknown[]} A
  * @template T
  * @typedef {((...args: A) => Promise<T | undefined>) & {
- *   running: State<boolean>, error: State<any>, cancel: () => void }} Action
+ *   running: State<boolean>, error: State<any>, cancel: () => void }
+ *   & import('./status_protocol.js').StatusProtocol} Action
  */
 /**
  * `bar.action(fn)`: a function running `fn` with its arguments, at most one run at a time. Its
@@ -603,7 +645,7 @@ type Action$1<A extends unknown[], T> = ((...args: A) => Promise<T | undefined>)
  * @param {(...args: A) => Generator<unknown, T, any> | Promise<T> | T} fn
  * @returns {Action<A, T>}
  */
-declare function action<A extends unknown[], T>(fn: (...args: A) => Generator<unknown, T, any> | Promise<T> | T): Action$1<A, T>;
+declare function action<A extends unknown[], T>(fn: (...args: A) => Generator<unknown, T, any> | Promise<T> | T): Action<A, T>;
 
 type App = {
     /**
@@ -957,10 +999,10 @@ declare class Bus {
     }): State$2;
 }
 /** `bar.dbus.system` and `bar.dbus.session`. */
-declare const dbus: {
-    system: Bus;
-    session: Bus;
-};
+declare const dbus: Readonly<{
+    system: Readonly<Bus>;
+    session: Readonly<Bus>;
+}>;
 
 type Target = {
     output?: string;
@@ -1311,18 +1353,6 @@ declare function levels(value: unknown, thresholds: Record<string, number>, opts
 }): Record<string, () => boolean>;
 
 /**
- * The signal `bar.poll` returns: an async derive (async_derive.js) also re-run every interval
- * while read. A run ends before the next interval starts, so ticks never overlap; a tracked change
- * or `refresh()` cancels the run going on, as it does a derive's.
- *
- * @template [T=any]
- * @extends {AsyncDerive<T>}
- */
-declare class Poll<T = any> extends AsyncDerive<T> {
-    /** Runs now while read, else as soon as something reads it; bound. */
-    refresh: () => void;
-}
-/**
  * `bar.poll(every, fn, { init, align, linger })`, or `bar.poll(every, cmd, { ..., parse, pick })`:
  * a command's stdout, parsed (`parse`) or reduced by jq (`pick`).
  *
@@ -1337,7 +1367,7 @@ declare function poll(every: number | string, fn: (() => unknown) | string[], op
     linger?: number | string;
     parse?: Parse;
     pick?: string;
-}): Poll<any>;
+}): AsyncDerive<any>;
 
 type State$1 = State$2;
 type WebSocket$1 = {
@@ -2629,13 +2659,6 @@ declare namespace watch_d {
  */
 declare function fields(item: unknown): Record<string, any>;
 
-type Action = {
-    (...args: any[]): unknown;
-    running: State$2<boolean>;
-    error: State$2<any>;
-};
-type Status = Source$1 | Action;
-
 /** The mouse button numbers, by the `button` option's names; `none` opens only from handlers. */
 declare const BUTTONS: {
     readonly left: 1;
@@ -2702,7 +2725,7 @@ declare const COMMON_PROPS: {
     on_scroll: Prop<(...args: any[]) => unknown, false>;
     on_hover: Prop<(...args: any[]) => unknown, false>;
     dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-    status: Prop<Action | Source$1<any>, false>;
+    status: Prop<StatusProtocol, false>;
 };
 
 type Check$1 = Check$4<any>;
@@ -3117,7 +3140,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop<boolean, true>;
     }>;
@@ -3147,7 +3170,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop<boolean, true>;
     }>;
@@ -3177,7 +3200,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     grid: WidgetFunction<readonly ["children"], {
@@ -3206,7 +3229,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         columns: Prop<number, true>;
         gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
         homogeneous: Prop<boolean, true>;
@@ -3237,7 +3260,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         max_per_line: Prop<number, true>;
         spacing: Prop<number, true>;
         homogeneous: Prop<boolean, true>;
@@ -3268,7 +3291,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         max_height: Prop<number, true>;
         max_width: Prop<number, true>;
         horizontal: Prop<boolean, true>;
@@ -3299,7 +3322,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
     }>;
     stack: WidgetFunction<readonly ["page", "pages"], {
         name: Prop<string, false>;
@@ -3327,7 +3350,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         page: Prop<unknown, true>;
         pages: Prop<unknown, false>;
         transition: Prop<string, true>;
@@ -3358,7 +3381,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         reveal: Prop<boolean, true>;
         transition: Prop<string, true>;
         duration: Prop<string | number, true>;
@@ -3389,7 +3412,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         orientation: Prop<"horizontal" | "vertical", true>;
     }>;
     label: WidgetFunction<readonly ["text"], {
@@ -3418,7 +3441,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3452,7 +3475,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3487,7 +3510,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3521,7 +3544,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3555,7 +3578,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3589,7 +3612,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3623,7 +3646,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         markup: Prop<boolean, false>;
         max_chars: Prop<number, true>;
@@ -3657,7 +3680,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         icon: Prop<string | IconRef | null, true>;
     }>;
     image: WidgetFunction<readonly ["src"], {
@@ -3686,7 +3709,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         src: Prop<unknown, true>;
         fit: Prop<string, true>;
     }>;
@@ -3716,7 +3739,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         value: Prop<number, true>;
         min: Prop<number, true>;
         max: Prop<number, true>;
@@ -3749,7 +3772,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         spinning: Prop<boolean, true>;
     }>;
     graph: WidgetFunction<readonly ["values"], {
@@ -3778,7 +3801,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         values: Prop<(number | null | undefined)[], true>;
         kind: Prop<"area" | "bars" | "line", true>;
         min: Prop<number | null, true>;
@@ -3812,7 +3835,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         confirm: Prop<Confirm, false>;
     }>;
     icon_button: WidgetFunction<readonly ["icon"], {
@@ -3841,7 +3864,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         confirm: Prop<Confirm, false>;
         icon: Prop<string | IconRef | null, true>;
     }>;
@@ -3871,7 +3894,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         value: Prop<number | null, true>;
         min: Prop<number, true>;
         max: Prop<number, true>;
@@ -3906,7 +3929,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         active: Prop<boolean, true>;
         on_toggle: Prop<(...args: any[]) => unknown, false>;
     }>;
@@ -3936,7 +3959,7 @@ declare const primitives: {
         on_scroll: Prop<(...args: any[]) => unknown, false>;
         on_hover: Prop<(...args: any[]) => unknown, false>;
         dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop<Action | Source$1<any>, false>;
+        status: Prop<StatusProtocol, false>;
         text: Prop<string | number | null, true>;
         placeholder: Prop<string, true>;
         password: Prop<boolean, false>;
@@ -4049,7 +4072,7 @@ declare const primitives: {
         subtitle: Check$4<string | number | null>;
         icon: Check$3<string | IconRef | null>;
         actions: Check$4<unknown[]>;
-        status: Check$4<Status>;
+        status: Check$4<StatusProtocol>;
         width: Check$4<"lg" | "md" | "sm">;
         body: Check$4<unknown>;
         empty: Check$4<Empty>;
@@ -4103,7 +4126,7 @@ declare const primitives: {
         key: Check$3<unknown>;
         empty: Check$4<string | number | null>;
         empty_icon: Check$3<string | IconRef | null>;
-        status: Check$4<Status>;
+        status: Check$4<StatusProtocol>;
         gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
     }, readonly [1, "key", "status", "gap"]>;
     strip: DefinedWidget<readonly [Check$3<unknown>, Check$4<(...args: any[]) => unknown>], {

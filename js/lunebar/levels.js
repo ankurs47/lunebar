@@ -1,8 +1,7 @@
 // `bar.levels` (api.md, "Reactivity"): threshold classes for `class:`. Levels are exclusive, so
 // CSS styles `.critical` without undoing `.warning`.
-import { argument, check_options } from './arguments.js';
-import { boolean, number, record_of } from './checks.js';
-import { as_signal } from './signal.js';
+import { number, record_of } from './checks.js';
+import { threshold_signal } from './threshold_signal.js';
 
 const THRESHOLDS = record_of(number, 'an object of numbers by level, { warning: 70 }');
 
@@ -16,16 +15,8 @@ const THRESHOLDS = record_of(number, 'an object of numbers by level, { warning: 
  * @returns {Record<string, () => boolean>}
  */
 export function levels(value, thresholds, opts = {}) {
-    argument('bar.levels', THRESHOLDS, thresholds, 'the thresholds');
-    const { below = false } = check_options('bar.levels', { below: boolean }, opts);
-    const reached = (/** @type {number} */ v, /** @type {number} */ t) => (below ? v <= t : v >= t);
-    // Most severe first: the highest threshold, or the lowest with `below`.
-    const order = Object.entries(thresholds).sort(([, a], [, b]) => (below ? a - b : b - a));
-    const current = as_signal(value).map((/** @type {unknown} */ v) => {
-        // A reading that doesn't apply reaches no level: `null <= 10` is true in JS.
-        if (typeof v !== 'number') return null;
-        const hit = order.find(([, t]) => reached(v, t));
-        return hit ? hit[0] : null;
-    });
-    return Object.fromEntries(order.map(([name]) => [name, () => current.get() === name]));
+    const current = threshold_signal('bar.levels', THRESHOLDS, value, thresholds, opts);
+    return Object.fromEntries(
+        Object.keys(thresholds).map((name) => [name, () => current.get() === name]),
+    );
 }

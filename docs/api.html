@@ -432,6 +432,8 @@ await upower.call('Suspend');                       // a method call</code></pre
   owner.</li>
   <li><code>bus.watch_name(name)</code>: signal of whether the name has an owner.
   <code>bus.objects(name, path, { pick })</code>: signal of an ObjectManager tree.</li>
+  <li>Names, paths, methods and signals must be strings, and handlers functions; anything else
+  throws at the call. <code>bar.dbus</code> itself is frozen.</li>
   <li>Values arrive as JSON would carry them: object paths and signatures as strings, tuples as
   arrays, dictionaries as objects, variants unboxed.</li>
 </ul>

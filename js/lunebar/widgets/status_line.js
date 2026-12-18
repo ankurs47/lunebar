@@ -1,8 +1,9 @@
 // The line `w.panel` puts under its header for its `status`, and `w.list` above its rows:
 // "Loading…" while pending, "Update failed: <reason>" while failed or stale, hidden otherwise.
 
+import { STATUS } from '../status_protocol.js';
 import { label } from './label.js';
-import { error_of, phase_of, reason_of } from './status.js';
+import { reason_of } from './status.js';
 
 /**
  * The label saying how `status` stands, wrapping.
@@ -10,11 +11,11 @@ import { error_of, phase_of, reason_of } from './status.js';
  * @param {import('./status.js').Status} status
  */
 export function status_line(status) {
-    const phase = phase_of(status);
+    const { phase, error } = status[STATUS]();
     const text = () => {
         const p = phase.get();
         if (p === 'pending') return 'Loading…';
-        return p ? `Update failed: ${reason_of(error_of(status))}` : '';
+        return p ? `Update failed: ${reason_of(error())}` : '';
     };
     return label(text, {
         class: () => `status_line ${phase.get() ?? ''}`,

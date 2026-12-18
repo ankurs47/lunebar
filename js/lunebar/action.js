@@ -6,13 +6,15 @@ import { callback } from './checks.js';
 import { current_owner, Owner } from './owner.js';
 import { error_text, is_abort, location, log_config } from './report.js';
 import { State } from './signal.js';
+import { action_phase, STATUS } from './status_protocol.js';
 import { invoke } from './task.js';
 
 /**
  * @template {unknown[]} A
  * @template T
  * @typedef {((...args: A) => Promise<T | undefined>) & {
- *   running: State<boolean>, error: State<any>, cancel: () => void }} Action
+ *   running: State<boolean>, error: State<any>, cancel: () => void }
+ *   & import('./status_protocol.js').StatusProtocol} Action
  */
 
 /**
@@ -61,7 +63,12 @@ export function action(fn) {
         running.set(false);
         run.dispose();
     };
-    return Object.assign(act, { running, error, cancel });
+    const status = () => ({
+        phase: action_phase(running, error),
+        error: () => error.get(),
+        failed_at: () => null,
+    });
+    return Object.assign(act, { running, error, cancel, [STATUS]: status });
 }
 
 /**

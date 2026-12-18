@@ -2,8 +2,8 @@
 // session bus, each closed with the owner it was made under. The host introspects an object on
 // its first call, so calls take plain values; D-Bus values cross as JSON text. A proxy never
 // starts a daemon: its properties are empty while the name has no owner.
-import { check_options } from './arguments.js';
-import { string } from './checks.js';
+import { argument, check_options } from './arguments.js';
+import { callback, string } from './checks.js';
 import { host_error, open, parse_json, request } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
@@ -44,6 +44,7 @@ class DBusProxy {
 
     /** @param {string} name */
     prop(name) {
+        argument('proxy.prop', string, name, 'the property name');
         const prop = this.props.get(name) ?? prop_view(this, name);
         this.props.set(name, prop);
         return prop;
@@ -57,6 +58,7 @@ class DBusProxy {
      * @returns {Promise<any>}
      */
     call(method, ...args) {
+        argument('proxy.call', string, method, 'the method');
         const sent = JSON.stringify(args);
         return request(current_owner(), 'dbus_call', this.id, method, sent).then((text) => {
             const values = parse_json(text);
@@ -71,6 +73,8 @@ class DBusProxy {
      * @param {(...args: any[]) => unknown} fn may be a generator
      */
     on(signal, fn) {
+        argument('proxy.on', string, signal, 'the signal');
+        argument('proxy.on', callback, fn, 'the handler');
         const entry = { fn, owner: current_owner() };
         const set = this.handlers.get(signal) ?? new Set();
         this.handlers.set(signal, set);
@@ -112,6 +116,7 @@ class Bus {
      */
     proxy(name, opts = {}) {
         const api = `bar.dbus.${this.kind}.proxy`;
+        argument(api, string, name, 'the bus name');
         const given = check_options(api, { path: string, iface: string }, opts);
         const { path = `/${name.replaceAll('.', '/')}`, iface = name } = given;
         const proxy = new DBusProxy();
@@ -131,6 +136,7 @@ class Bus {
      * @returns {State}
      */
     watch_name(name) {
+        argument(`bar.dbus.${this.kind}.watch_name`, string, name, 'the bus name');
         const owned = new State(false);
         open(current_owner(), 'dbus_watch_name', [this.kind, name], (_, value) =>
             owned.set(value),
@@ -149,7 +155,10 @@ class Bus {
      * @returns {State}
      */
     objects(name, path, opts = {}) {
-        const { pick } = check_options(`bar.dbus.${this.kind}.objects`, { pick: string }, opts);
+        const api = `bar.dbus.${this.kind}.objects`;
+        argument(api, string, name, 'the bus name');
+        argument(api, string, path, 'the object path');
+        const { pick } = check_options(api, { pick: string }, opts);
         const tree = new State(/** @type {unknown} */ (null));
         const what = `objects of ${name}`;
         // A pick that doesn't compile is reported at the config line that passed it.
@@ -168,4 +177,7 @@ class Bus {
 }
 
 /** `bar.dbus.system` and `bar.dbus.session`. */
-export const dbus = { system: new Bus('system'), session: new Bus('session') };
+export const dbus = Object.freeze({
+    system: Object.freeze(new Bus('system')),
+    session: Object.freeze(new Bus('session')),
+});

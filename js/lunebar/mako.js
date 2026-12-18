@@ -109,7 +109,7 @@ function dismiss(id, { shown, history, seen, makoctl }) {
 function clear(proxy, seen) {
     call_reported(proxy, 'ListHistory').then((past) => {
         if (!Array.isArray(past)) return;
-        seen.hide(past.map((raw) => seen.key_of(seen.entry(raw, false))));
+        seen.hide(past.map((raw) => seen.raw_key(raw)));
         call_reported(proxy, 'DismissNotifications', { all: true, history: false });
     });
 }
@@ -135,7 +135,7 @@ class Seen {
         const now = this.started ? Date.now() / 1000 : null;
         this.started = true;
         for (const raw of list) {
-            const key = this.key_of(this.entry(raw, true, 0));
+            const key = this.raw_key(raw);
             if (!this.times.has(key)) this.times.set(key, now);
         }
         return list;
@@ -147,7 +147,7 @@ class Seen {
      * @param {Raw[]} all its shown and past notifications
      */
     prune(all) {
-        const keys = new Set(all.map((raw) => this.key_of(this.entry(raw, false, 0))));
+        const keys = new Set(all.map((raw) => this.raw_key(raw)));
         for (const key of this.times.keys()) if (!keys.has(key)) this.times.delete(key);
         const hidden = [...this.hidden.peek()].filter((key) => keys.has(key));
         if (hidden.length !== this.hidden.peek().size) this.hidden.set(new Set(hidden));
@@ -160,17 +160,30 @@ class Seen {
 
     /** @param {Entry} e */
     key_of(e) {
-        return [e.id, e.app, e.summary, e.body].join('\n');
+        return notification_key(e.id, e.app, e.summary, e.body);
+    }
+
+    /**
+     * What `key_of` gives the entry of `raw`, without making one.
+     *
+     * @param {Raw} raw
+     */
+    raw_key(raw) {
+        return notification_key(
+            Number(raw.id),
+            raw['app-name'] ?? '',
+            raw.summary ?? '',
+            raw.body ?? '',
+        );
     }
 
     /**
      * @param {Raw} raw
      * @param {boolean} live
-     * @param {number} [time] when it was first seen, else as noted (a past one never seen shown
-     *   was there before Lunebar: null)
-     * @returns {Entry}
+     * @returns {Entry} its time is when it was first seen (a past one never seen shown was there
+     *   before Lunebar: null)
      */
-    entry(raw, live, time) {
+    entry(raw, live) {
         /** @type {Entry} */
         const e = {
             id: Number(raw.id),
@@ -183,7 +196,17 @@ class Seen {
             actions: Object.entries(raw.actions ?? {}).map(([key, label]) => ({ key, label })),
             live,
         };
-        e.time = time ?? this.times.get(this.key_of(e)) ?? null;
+        e.time = this.times.get(this.raw_key(raw)) ?? null;
         return Object.freeze(e);
     }
+}
+
+/**
+ * @param {number} id
+ * @param {string} app
+ * @param {string} summary
+ * @param {string} body
+ */
+function notification_key(id, app, summary, body) {
+    return [id, app, summary, body].join('\n');
 }

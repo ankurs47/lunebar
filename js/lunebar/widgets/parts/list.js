@@ -3,12 +3,13 @@
 
 import { callback, one_of, text } from '../../checks.js';
 import { as_signal } from '../../signal.js';
+import { STATUS } from '../../status_protocol.js';
 import { column } from '../box.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
 import { GAPS } from '../gap.js';
 import { icon_check } from '../icon.js';
-import { check_status, phase_of } from '../status.js';
+import { check_status } from '../status.js';
 import { status_line } from '../status_line.js';
 import { empty as empty_widget } from './empty.js';
 import { current, text_of } from './text.js';
@@ -26,7 +27,7 @@ export const list = define_widget('list', {
     fixed: [1, 'key', 'status', 'gap'],
     render([items, row], { key, empty, empty_icon, status, gap }) {
         const rows = as_signal(items);
-        const phase = status === undefined ? null : phase_of(status);
+        const phase = status === undefined ? null : status[STATUS]().phase;
         // A value: not pending, nor failed without one.
         const settled = () => phase === null || phase.get() === null || phase.get() === 'stale';
         const none = () => !rows.pending.get() && rows.get().length === 0 && settled();
