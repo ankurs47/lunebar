@@ -10,7 +10,7 @@ use super::ask;
 use super::events;
 use super::messages::{QUERIES, Snapshot};
 use super::state::State;
-use crate::compositor::items::Items;
+use crate::compositor::items::{Items, Lists};
 use crate::compositor::refetch::{self, Refetch, Refetcher};
 use crate::host::streams::{Ended, Stream};
 
@@ -82,10 +82,12 @@ impl Refetch for Live {
     fn publish(&self) {
         let Some(items) = self.items.upgrade() else { return };
         let state = self.state.borrow();
-        items.set_workspaces(state.workspaces());
-        items.set_windows(state.windows());
-        items.set_keyboard_layouts(state.keyboard_layouts());
-        items.set_mode(state.submap());
-        items.changed();
+        items.publish(Lists {
+            workspaces: state.workspaces(),
+            windows: state.windows(),
+            keyboard_layouts: state.keyboard_layouts(),
+            mode: state.submap(),
+            ..Lists::default()
+        });
     }
 }

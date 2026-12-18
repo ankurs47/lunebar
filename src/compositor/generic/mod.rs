@@ -22,7 +22,7 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_m
 use super::backend::{Backend, Wayland};
 use super::caps::{Cap, Caps};
 use super::command::Command;
-use super::items::{Items, Window, Workspace};
+use super::items::{Items, Lists, Window, Workspace};
 use crate::wayland::{Globals, Pump, Registry, Synced};
 use toplevels::Toplevels;
 use workspaces::Workspaces;
@@ -206,9 +206,7 @@ fn publish(items: &Weak<Items>, workspaces: Vec<Workspace>, windows: Vec<Window>
         workspaces.len(),
         windows.len()
     );
-    items.set_workspaces(workspaces);
-    items.set_windows(windows);
-    items.changed();
+    items.publish(Lists { workspaces, windows, ..Lists::default() });
 }
 
 crate::delegate_probe!(State);
