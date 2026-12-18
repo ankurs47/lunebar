@@ -1,19 +1,20 @@
 // `svc.power.stay_awake` (services.md): a 1×1 click-through overlay surface of its own holding a
 // `zwp_idle_inhibit_v1` while wanted, so the session doesn't idle whatever covers the bars. The
 // manager is bound on first use, on a queue of its own on GDK's connection. A surface the
-// compositor closes (its output went) is replaced on the next idle.
+// compositor closes (its output went) is replaced once an output is back, after a pause.
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gdk_wayland::prelude::WaylandSurfaceExtManual;
+use gtk::glib;
 use gtk::prelude::*;
-use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1;
 
+use super::reopen::Reopen;
 use crate::wayland::{self, Pump};
 
 const MANAGER: &str = "zwp_idle_inhibit_manager_v1";
@@ -50,6 +51,7 @@ pub struct Inhibitor {
     wanted: Cell<bool>,
     binding: RefCell<Binding>,
     held: RefCell<Option<Held>>,
+    reopen: RefCell<Option<Reopen>>,
     on_change: Box<dyn Fn()>,
     weak: Weak<Inhibitor>,
 }
@@ -61,6 +63,7 @@ impl Inhibitor {
             wanted: Cell::new(false),
             binding: RefCell::new(Binding::Unbound),
             held: RefCell::default(),
+            reopen: RefCell::default(),
             on_change: Box::new(on_change),
             weak: weak.clone(),
         })
@@ -140,6 +143,7 @@ impl Inhibitor {
     }
 
     fn release(&self) {
+        self.reopen.take();
         if let Some(Held { window, inhibitor }) = self.held.take() {
             inhibitor.destroy();
             window.destroy();
@@ -181,40 +185,18 @@ impl Inhibitor {
 
     fn hold_again(&self) {
         let Some(display) = gtk::gdk::Display::default() else { return };
+        if !self.wanted.get() {
+            return;
+        }
         let weak = self.weak.clone();
-        hold_later(&display.monitors(), REOPEN_AFTER, move || {
+        let reopen = Reopen::after_output(&display.monitors(), REOPEN_AFTER, move || {
             if let Some(inhibitor) = weak.upgrade() {
+                inhibitor.reopen.take();
                 inhibitor.hold();
             }
         });
+        self.reopen.replace(Some(reopen));
     }
-}
-
-/// Runs `then` after `pause` once `monitors` has an output: at once if it has one, else when one
-/// is added.
-fn hold_later(monitors: &gio::ListModel, pause: Duration, then: impl FnOnce() + 'static) {
-    let after_pause = move || {
-        glib::timeout_add_local_once(pause, then);
-    };
-    if monitors.n_items() > 0 {
-        return after_pause();
-    }
-    let pending = RefCell::new(Some(after_pause));
-    let handler = Rc::new(RefCell::new(None::<glib::SignalHandlerId>));
-    let id = monitors.connect_items_changed({
-        let handler = handler.clone();
-        move |monitors, _, _, _| {
-            if monitors.n_items() > 0
-                && let Some(run) = pending.take()
-            {
-                if let Some(id) = handler.take() {
-                    monitors.disconnect(id);
-                }
-                run();
-            }
-        }
-    });
-    handler.replace(Some(id));
 }
 
 impl Drop for Inhibitor {
@@ -225,64 +207,4 @@ impl Drop for Inhibitor {
 
 fn wl_surface(window: &gtk::Window) -> Option<wayland_client::protocol::wl_surface::WlSurface> {
     window.surface()?.downcast_ref::<gdk_wayland::WaylandSurface>()?.wl_surface()
-}
-
-#[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-
-    use super::*;
-    use crate::testing::{on_main_context, run_until};
-
-    const SHORT: Duration = Duration::from_millis(10);
-
-    fn pump_for(span: Duration) {
-        let end = std::time::Instant::now() + span;
-        run_until(|| std::time::Instant::now() > end);
-    }
-
-    fn flag() -> (Rc<Cell<bool>>, impl FnOnce() + 'static) {
-        let ran = Rc::new(Cell::new(false));
-        (ran.clone(), move || ran.set(true))
-    }
-
-    #[test]
-    fn waits_for_an_output_before_holding_again() {
-        on_main_context(|| {
-            let monitors = gio::ListStore::new::<gio::ListStore>();
-            let (ran, then) = flag();
-            hold_later(monitors.upcast_ref(), SHORT, then);
-            pump_for(Duration::from_millis(60));
-            assert!(!ran.get(), "no output, no new surface");
-            monitors.append(&gio::ListStore::new::<gio::ListStore>());
-            assert!(run_until(|| ran.get()));
-        });
-    }
-
-    #[test]
-    fn pauses_even_with_an_output() {
-        on_main_context(|| {
-            let monitors = gio::ListStore::new::<gio::ListStore>();
-            monitors.append(&gio::ListStore::new::<gio::ListStore>());
-            let (ran, then) = flag();
-            hold_later(monitors.upcast_ref(), Duration::from_millis(50), then);
-            assert!(!ran.get(), "not before the pause");
-            assert!(run_until(|| ran.get()));
-        });
-    }
-
-    #[test]
-    fn runs_once_and_lets_go_of_the_list() {
-        on_main_context(|| {
-            let monitors = gio::ListStore::new::<gio::ListStore>();
-            let count = Rc::new(Cell::new(0));
-            let seen = count.clone();
-            hold_later(monitors.upcast_ref(), SHORT, move || seen.set(seen.get() + 1));
-            monitors.append(&gio::ListStore::new::<gio::ListStore>());
-            monitors.append(&gio::ListStore::new::<gio::ListStore>());
-            assert!(run_until(|| count.get() > 0));
-            pump_for(Duration::from_millis(60));
-            assert_eq!(count.get(), 1);
-        });
-    }
 }
