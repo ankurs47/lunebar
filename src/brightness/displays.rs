@@ -12,6 +12,7 @@ use gtk::glib;
 
 use super::backlight::{self, Backlight};
 use super::{Backend, Display, Follow, Kind, Snapshot, ddc, logind};
+use crate::dbus::Bus;
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 
@@ -42,6 +43,7 @@ impl Monitor {
 }
 
 pub struct Displays {
+    bus: Bus,
     sys: PathBuf,
     backlights: RefCell<Vec<Backlight>>,
     monitors: RefCell<Vec<Monitor>>,
@@ -58,12 +60,13 @@ pub struct Displays {
 }
 
 impl Displays {
-    pub fn new() -> Rc<Self> {
-        Self::under("/sys".into())
+    pub fn new(bus: Bus) -> Rc<Self> {
+        Self::under(bus, "/sys".into())
     }
 
-    fn under(sys: PathBuf) -> Rc<Self> {
+    fn under(bus: Bus, sys: PathBuf) -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
+            bus,
             sys,
             backlights: RefCell::default(),
             monitors: RefCell::default(),
@@ -230,9 +233,9 @@ impl Displays {
     fn set_backlight(&self, name: &str, level: u32, done: Box<dyn FnOnce(bool)>) {
         let max = self.backlights.borrow().iter().find(|b| b.name == name).map(|b| b.max);
         let Some(max) = max else { return done(false) };
-        let (weak, name) = (self.weak.clone(), name.to_owned());
+        let (weak, name, bus) = (self.weak.clone(), name.to_owned(), self.bus.clone());
         glib::spawn_future_local(async move {
-            let result = logind::set_brightness(&name, backlight::raw(level, max)).await;
+            let result = logind::set_brightness(&bus, &name, backlight::raw(level, max)).await;
             if let Err(e) = &result {
                 log::warn!(target: "brightness", "can't set backlight {name}: {e}");
             }
@@ -339,7 +342,7 @@ mod tests {
             std::fs::create_dir_all(&dir).expect("a folder");
             std::fs::write(dir.join("max_brightness"), "10").expect("a file");
             std::fs::write(dir.join("brightness"), "3").expect("a file");
-            let displays = Displays::under(sys.path().into());
+            let displays = Displays::under(Bus::System, sys.path().into());
             displays.use_ddc(false);
             let notified = Rc::new(Cell::new(0));
             let count = notified.clone();
@@ -360,7 +363,7 @@ mod tests {
     #[test]
     fn a_detection_finishing_after_ddc_is_turned_off_is_dropped() {
         on_main_context(|| {
-            let displays = Displays::under(temp_dir().path().into());
+            let displays = Displays::under(Bus::System, temp_dir().path().into());
             let monitor = ddc::Monitor { bus: 6, model: "LG HDR 4K".into(), output: None };
             // A detection in flight when DDC/CI is turned off.
             let generation = displays.generation.get();
@@ -376,7 +379,7 @@ mod tests {
     #[test]
     fn a_write_to_an_unknown_display_is_refused() {
         on_main_context(|| {
-            let displays = Displays::under(temp_dir().path().into());
+            let displays = Displays::under(Bus::System, temp_dir().path().into());
             let refused = Rc::new(Cell::new(0));
             for id in ["backlight:none", "ddc:x", "ddc:4", "other"] {
                 let r = refused.clone();

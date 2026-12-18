@@ -48,6 +48,7 @@ use crate::battery::UPower;
 use crate::bluetooth::Bluez;
 use crate::brightness::Displays;
 use crate::compositor::Compositor;
+use crate::dbus::Bus;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
 use crate::location::{Locator, Settings as LocationSettings};
@@ -136,14 +137,14 @@ impl Services {
             Slot::new("battery", &[], no_options, true, || BatteryService::new(UPower::new())),
             Slot::new("bluetooth", &[], no_options, true, || BluetoothService::new(Bluez::new())),
             Slot::new("brightness", &["ddc", "min"], brightness::check_option, true, || {
-                BrightnessService::new(Displays::new())
+                BrightnessService::new(Displays::new(Bus::System))
             }),
             Slot::new("location", &[], no_options, true, || {
                 LocationService::new(Locator::new(LocationSettings::system()))
             }),
             Slot::new("media", &[], no_options, true, || MediaService::new(Mpris::new())),
             Slot::new("power", &[], no_options, true, || {
-                PowerService::new(Daemons::new(|changed| Inhibitor::new(changed)))
+                PowerService::new(Daemons::new(Bus::System, |changed| Inhibitor::new(changed)))
             }),
             Slot::new("sensors", &["interval", "temperature"], sensors::check_option, true, || {
                 SensorsService::new(Chips::new())

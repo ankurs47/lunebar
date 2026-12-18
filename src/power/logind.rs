@@ -5,18 +5,22 @@ use gtk::gio;
 use gtk::glib::{self, variant::ToVariant};
 
 use super::{Action, Can};
-use crate::dbus;
+use crate::dbus::{self, Bus, Object};
 
 pub(super) const NAME: &str = "org.freedesktop.login1";
 pub(super) const MANAGER_PATH: &str = "/org/freedesktop/login1";
 pub(super) const MANAGER: &str = "org.freedesktop.login1.Manager";
-const SESSION_PATH: &str = "/org/freedesktop/login1/session/auto";
-const SESSION: &str = "org.freedesktop.login1.Session";
+const SESSION: Object<'static> = Object {
+    name: NAME,
+    path: "/org/freedesktop/login1/session/auto",
+    iface: "org.freedesktop.login1.Session",
+};
+const MANAGER_OBJECT: Object<'static> = Object { name: NAME, path: MANAGER_PATH, iface: MANAGER };
 
 /// What logind allows; all `false` when it can't be asked.
-pub async fn can() -> Can {
-    let Ok(bus) = system_bus().await else { return Can::default() };
-    let ask = |method| allowed(&bus, method);
+pub async fn can(bus: &Bus) -> Can {
+    let Ok(connection) = connect(bus).await else { return Can::default() };
+    let ask = |method| allowed(&connection, method);
     Can {
         suspend: ask("CanSuspend").await,
         hibernate: ask("CanHibernate").await,
@@ -26,25 +30,25 @@ pub async fn can() -> Can {
 }
 
 /// Runs `action`; the error is a reason a person can read.
-pub async fn act(action: Action) -> Result<(), String> {
-    let bus = system_bus().await?;
+pub async fn act(bus: &Bus, action: Action) -> Result<(), String> {
+    let connection = connect(bus).await?;
     let method = match action {
-        Action::Lock => return call(&bus, SESSION_PATH, SESSION, "Lock", None).await.map(drop),
+        Action::Lock => return call(&connection, SESSION, "Lock", None).await.map(drop),
         Action::Suspend => "Suspend",
         Action::Hibernate => "Hibernate",
         Action::Reboot => "Reboot",
         Action::PowerOff => "PowerOff",
     };
     let interactive = (true,).to_variant();
-    call(&bus, MANAGER_PATH, MANAGER, method, Some(&interactive)).await.map(drop)
+    call(&connection, MANAGER_OBJECT, method, Some(&interactive)).await.map(drop)
 }
 
-async fn system_bus() -> Result<gio::DBusConnection, String> {
-    gio::bus_get_future(gio::BusType::System).await.map_err(|e| dbus::readable(&e))
+async fn connect(bus: &Bus) -> Result<gio::DBusConnection, String> {
+    bus.connect().await.map_err(|e| dbus::readable(&e))
 }
 
-async fn allowed(bus: &gio::DBusConnection, method: &str) -> bool {
-    let reply = call(bus, MANAGER_PATH, MANAGER, method, None).await;
+async fn allowed(connection: &gio::DBusConnection, method: &str) -> bool {
+    let reply = call(connection, MANAGER_OBJECT, method, None).await;
     match reply.map(|r| r.get::<(String,)>()) {
         Ok(Some((answer,))) => permits(&answer),
         Ok(None) => false,
@@ -61,17 +65,13 @@ fn permits(answer: &str) -> bool {
 }
 
 async fn call(
-    bus: &gio::DBusConnection,
-    path: &str,
-    iface: &str,
+    connection: &gio::DBusConnection,
+    at: Object<'_>,
     method: &str,
     args: Option<&glib::Variant>,
 ) -> Result<glib::Variant, String> {
-    let flags =
-        gio::DBusCallFlags::NO_AUTO_START | gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION;
-    let reply =
-        bus.call_future(Some(NAME), path, iface, method, args, None, flags, dbus::TIMEOUT_MS);
-    reply.await.map_err(|e| dbus::readable(&e))
+    let reply = dbus::call_interactive(connection, at, method, args).await;
+    reply.map_err(|e| dbus::readable(&e))
 }
 
 #[cfg(test)]

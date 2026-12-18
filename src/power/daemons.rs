@@ -13,20 +13,25 @@ use gtk::{gio, glib};
 
 use super::StayAwake;
 use super::{Action, Backend, Outcome, Snapshot, logind, profiles};
-use crate::dbus::{self, Bus, NameWatch};
+use crate::dbus::{self, Bus, NameWatch, Object, WatchedProxy};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 
-const LOGIND: &str = "org.freedesktop.login1";
-const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
-const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
+const PROFILES: Object<'static> = Object {
+    name: "org.freedesktop.UPower.PowerProfiles",
+    path: "/org/freedesktop/UPower/PowerProfiles",
+    iface: "org.freedesktop.UPower.PowerProfiles",
+};
 
 type Done = Box<dyn FnOnce(bool)>;
 
 pub struct Daemons {
+    bus: Bus,
     watch: RefCell<Option<NameWatch>>,
     generation: Cell<u64>,
-    proxy: RefCell<Option<gio::DBusProxy>>,
+    proxy: RefCell<Option<WatchedProxy>>,
+    /// Making the proxy, until `connected`.
+    opening: RefCell<Option<glib::JoinHandle<()>>>,
     snapshot: RefCell<Snapshot>,
     /// The profile asked for while connecting, until `wait_timeout`.
     waiting: RefCell<Option<(String, Done)>>,
@@ -38,16 +43,18 @@ pub struct Daemons {
 
 impl Daemons {
     /// `awake` makes what holds the session awake, given what to call when it changes by itself.
-    pub fn new(awake: impl FnOnce(Box<dyn Fn()>) -> Rc<dyn StayAwake>) -> Rc<Self> {
+    pub fn new(bus: Bus, awake: impl FnOnce(Box<dyn Fn()>) -> Rc<dyn StayAwake>) -> Rc<Self> {
         let notifier = Rc::new(Notifier::default());
         let inhibitor = awake(Box::new({
             let notifier = Rc::downgrade(&notifier);
             move || notifier.upgrade().iter().for_each(|n| n.notify())
         }));
         let daemons = Rc::new_cyclic(|weak| Self {
+            bus,
             watch: RefCell::default(),
             generation: Cell::default(),
             proxy: RefCell::default(),
+            opening: RefCell::default(),
             snapshot: RefCell::default(),
             waiting: RefCell::default(),
             wait_timeout: Timer::default(),
@@ -61,7 +68,7 @@ impl Daemons {
 
     fn watch_logind(&self) {
         let weak = self.weak.clone();
-        let watch = NameWatch::on_bus(&Bus::System, LOGIND, move |owner| {
+        let watch = NameWatch::on_bus(&self.bus, logind::NAME, move |owner| {
             if let Some(d) = weak.upgrade() {
                 d.snapshot.borrow_mut().logind = owner.is_some();
                 d.notifier.notify();
@@ -79,25 +86,31 @@ impl Daemons {
         let generation = self.generation.get() + 1;
         self.generation.set(generation);
         self.ask_logind(generation);
+        self.open_profiles();
+    }
+
+    fn open_profiles(&self) {
+        let opening = WatchedProxy::open(&self.bus, PROFILES, &gio::Cancellable::new());
         let weak = self.weak.clone();
-        dbus::system_proxy(PROFILES, PROFILES_PATH, PROFILES, move |result| {
-            let Some(d) = weak.upgrade().filter(|d| d.generation.get() == generation) else {
-                return;
-            };
+        let task = glib::spawn_future_local(async move {
+            let result = opening.await;
+            let Some(d) = weak.upgrade() else { return };
+            d.opening.take();
             match result {
                 Ok(proxy) => d.connected(proxy),
                 Err(e) => {
-                    log::warn!(target: "power", "can't reach the system bus: {e}");
+                    log::warn!(target: "power", "can't reach power-profiles-daemon: {e}");
                     d.give_up_waiting();
                 }
             }
         });
+        self.opening.replace(Some(task));
     }
 
     fn ask_logind(&self, generation: u64) {
-        let weak = self.weak.clone();
+        let (weak, bus) = (self.weak.clone(), self.bus.clone());
         glib::spawn_future_local(async move {
-            let can = logind::can().await;
+            let can = logind::can(&bus).await;
             let Some(d) = weak.upgrade().filter(|d| d.generation.get() == generation) else {
                 return;
             };
@@ -108,13 +121,14 @@ impl Daemons {
 
     fn stop(&self) {
         self.generation.set(self.generation.get() + 1);
+        self.opening.take().iter().for_each(|task| task.abort());
         self.proxy.replace(None);
         self.give_up_waiting();
     }
 
-    fn connected(&self, proxy: gio::DBusProxy) {
+    fn connected(&self, proxy: WatchedProxy) {
         let weak = self.weak.clone();
-        dbus::on_properties_changed(&proxy, move || {
+        let proxy = proxy.on_properties_changed(move || {
             if let Some(d) = weak.upgrade() {
                 d.refresh();
             }
@@ -127,8 +141,12 @@ impl Daemons {
         }
     }
 
+    fn profiles_proxy(&self) -> Option<gio::DBusProxy> {
+        self.proxy.borrow().as_ref().map(|p| p.proxy().clone())
+    }
+
     fn refresh(&self) {
-        let Some(proxy) = self.proxy.borrow().clone() else { return };
+        let Some(proxy) = self.profiles_proxy() else { return };
         let (profile, profiles, degraded) = profiles::read(|name: &str| dbus::cached(&proxy, name));
         {
             let mut s = self.snapshot.borrow_mut();
@@ -138,7 +156,7 @@ impl Daemons {
     }
 
     fn send(&self, profile: &str, done: Done) {
-        let Some(proxy) = self.proxy.borrow().clone().filter(|p| p.name_owner().is_some()) else {
+        let Some(proxy) = self.profiles_proxy().filter(|p| p.name_owner().is_some()) else {
             return done(false);
         };
         let profile = profile.to_variant();
@@ -206,7 +224,10 @@ impl Backend for Daemons {
     }
 
     fn act(&self, action: Action) -> Outcome {
-        Box::pin(logind::act(action))
+        Box::pin({
+            let bus = self.bus.clone();
+            async move { logind::act(&bus, action).await }
+        })
     }
 }
 
@@ -234,7 +255,7 @@ mod tests {
     fn with_fake() -> (Rc<Daemons>, Rc<FakeAwake>) {
         let fake = Rc::new(FakeAwake::default());
         let given = fake.clone();
-        let daemons = Daemons::new(move |changed| {
+        let daemons = Daemons::new(Bus::System, move |changed| {
             *given.changed.borrow_mut() = Some(changed);
             given
         });
