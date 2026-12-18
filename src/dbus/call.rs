@@ -1,4 +1,5 @@
 // Method calls without a proxy: never starting the daemon, and answered within the call timeout.
+use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::{Object, TIMEOUT_MS};
@@ -11,6 +12,18 @@ pub async fn call(
     args: Option<&glib::Variant>,
 ) -> Result<glib::Variant, glib::Error> {
     call_with(connection, at, method, args, gio::DBusCallFlags::NO_AUTO_START).await
+}
+
+/// As `call`, to the object `proxy` stands for: for the objects a `ProxySet` follows, whose paths
+/// aren't known to the caller.
+pub async fn call_on(
+    proxy: &gio::DBusProxy,
+    method: &str,
+    args: Option<&glib::Variant>,
+) -> Result<glib::Variant, glib::Error> {
+    let (name, path, iface) = (proxy.name(), proxy.object_path(), proxy.interface_name());
+    let at = Object { name: name.as_deref().unwrap_or_default(), path: &path, iface: &iface };
+    call(&proxy.connection(), at, method, args).await
 }
 
 /// As `call`, letting the daemon ask polkit for the user's consent first (logind's `Reboot`).
@@ -41,7 +54,7 @@ mod tests {
     use gtk::glib::variant::ToVariant;
 
     use super::*;
-    use crate::dbus::readable;
+    use crate::dbus::{Bus, readable};
     use crate::fakes::bus::{FakeService, NAME, PATH, PrivateBus};
     use crate::testing::{connect, on_main_context};
 
@@ -63,6 +76,25 @@ mod tests {
             assert_eq!(sum.get::<(i32,)>(), Some((5,)));
             let failed = context.block_on(call_interactive(&client, AT, "Fail", None));
             assert_eq!(failed.map_err(|e| readable(&e)).err().as_deref(), Some("it failed"));
+        });
+    }
+
+    #[test]
+    fn a_call_on_a_proxy_goes_to_its_object() {
+        on_main_context(|| {
+            let context = glib::MainContext::default();
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let service = FakeService::start(&connect(&bus)).expect("the service");
+            service.own_name(true);
+            let making =
+                crate::dbus::proxy(&Bus::Given(connect(&bus)), AT, &gio::Cancellable::new());
+            let proxy = context.block_on(making).expect("a proxy");
+            let args = (4i32, 5i32).to_variant();
+            let sum = context.block_on(call_on(&proxy, "Add", Some(&args))).expect("a reply");
+            assert_eq!(sum.get::<(i32,)>(), Some((9,)));
         });
     }
 

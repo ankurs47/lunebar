@@ -23,11 +23,16 @@ impl NetworkManager {
 
     /// The model the cached properties make.
     pub(super) fn model(&self) -> Model {
-        let root = self.root.borrow().as_ref().map(dbus::cached_all).unwrap_or_default();
+        let root =
+            self.root.borrow().as_ref().map(|r| dbus::cached_all(r.proxy())).unwrap_or_default();
         let profiles = self.kinds.profiles.paths();
         let settings = self.settings.borrow();
         Model {
-            available: self.root.borrow().as_ref().is_some_and(|r| r.name_owner().is_some()),
+            available: self
+                .root
+                .borrow()
+                .as_ref()
+                .is_some_and(|r| r.proxy().name_owner().is_some()),
             root,
             devices: self.kinds.devices.props(),
             wireless: self.kinds.wireless.props(),
@@ -89,7 +94,7 @@ impl NetworkManager {
     /// The profiles NetworkManager's settings list.
     fn profile_paths(&self) -> BTreeSet<String> {
         let Some(settings) = &*self.settings_root.borrow() else { return BTreeSet::new() };
-        dbus::cached_all(settings)
+        dbus::cached_all(settings.proxy())
             .value::<Vec<glib::variant::ObjectPath>>("Connections")
             .unwrap_or_default()
             .into_iter()

@@ -20,24 +20,31 @@ use gtk::{gio, glib};
 use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
-use crate::dbus::{self, Bus, NameWatch};
+use crate::dbus::{Bus, NameWatch, Object, WatchedProxy};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 use kinds::Kinds;
 use waits::Waits;
 
 const NAME: &str = "org.freedesktop.NetworkManager";
-const PATH: &str = "/org/freedesktop/NetworkManager";
-const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
-const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
+const ROOT: Object<'static> =
+    Object { name: NAME, path: "/org/freedesktop/NetworkManager", iface: NAME };
+const SETTINGS: Object<'static> = Object {
+    name: NAME,
+    path: "/org/freedesktop/NetworkManager/Settings",
+    iface: "org.freedesktop.NetworkManager.Settings",
+};
 
 pub struct NetworkManager {
+    bus: Bus,
     watch: RefCell<Option<NameWatch>>,
     running: Cell<bool>,
     generation: Cell<u64>,
     follow: Cell<Follow>,
-    root: RefCell<Option<gio::DBusProxy>>,
-    settings_root: RefCell<Option<gio::DBusProxy>>,
+    root: RefCell<Option<WatchedProxy>>,
+    settings_root: RefCell<Option<WatchedProxy>>,
+    /// Making the two roots; stopping abandons them.
+    opening: RefCell<Vec<glib::JoinHandle<()>>>,
     kinds: Kinds,
     /// Each profile's settings, by path, from `GetSettings`.
     settings: RefCell<BTreeMap<String, Option<Settings>>>,
@@ -55,17 +62,19 @@ pub struct NetworkManager {
 }
 
 impl NetworkManager {
-    pub fn new() -> Rc<Self> {
+    pub fn new(bus: Bus) -> Rc<Self> {
         let nm = Rc::new_cyclic(|weak: &Weak<Self>| {
             let refresh: Rc<dyn Fn()> = Rc::new(refresher(weak.clone()));
             Self {
+                kinds: Kinds::new(&bus, &refresh, Rc::new(profile_hook(weak.clone()))),
+                bus,
                 watch: RefCell::default(),
                 running: Cell::default(),
                 generation: Cell::default(),
                 follow: Cell::default(),
                 root: RefCell::default(),
                 settings_root: RefCell::default(),
-                kinds: Kinds::new(&refresh, Rc::new(profile_hook(weak.clone()))),
+                opening: RefCell::default(),
                 settings: RefCell::default(),
                 settled: Cell::default(),
                 snapshot: RefCell::default(),
@@ -85,7 +94,7 @@ impl NetworkManager {
     // `available` is NetworkManager owning its name, watched for the backend's life.
     fn watch_name(&self) {
         let weak = self.weak.clone();
-        let watch = NameWatch::on_bus(&Bus::System, NAME, move |owner| {
+        let watch = NameWatch::on_bus(&self.bus, NAME, move |owner| {
             if let Some(nm) = weak.upgrade() {
                 nm.snapshot.borrow_mut().available = owner.is_some();
                 nm.notifier.notify();
@@ -96,23 +105,25 @@ impl NetworkManager {
 
     fn start(&self) {
         self.running.set(true);
-        let generation = self.generation.get();
-        for (path, iface) in [(PATH, NAME), (SETTINGS_PATH, SETTINGS)] {
-            let weak = self.weak.clone();
-            dbus::system_proxy(NAME, path, iface, move |result| {
-                let Some(nm) = weak.upgrade().filter(|n| n.generation.get() == generation) else {
-                    return;
-                };
-                match result {
-                    Ok(proxy) => nm.connected(proxy, iface == NAME),
-                    Err(e) => log::warn!(target: "network", "can't reach the system bus: {e}"),
-                }
-            });
-        }
+        let tasks = [(ROOT, true), (SETTINGS, false)].map(|(at, is_root)| self.open(at, is_root));
+        self.opening.replace(tasks.into());
     }
 
-    fn connected(&self, proxy: gio::DBusProxy, is_root: bool) {
-        dbus::on_properties_changed(&proxy, refresher(self.weak.clone()));
+    fn open(&self, at: Object<'_>, is_root: bool) -> glib::JoinHandle<()> {
+        let opening = WatchedProxy::open(&self.bus, at, &gio::Cancellable::new());
+        let weak = self.weak.clone();
+        glib::spawn_future_local(async move {
+            let result = opening.await;
+            let Some(nm) = weak.upgrade() else { return };
+            match result {
+                Ok(proxy) => nm.connected(proxy, is_root),
+                Err(e) => log::warn!(target: "network", "can't reach NetworkManager: {e}"),
+            }
+        })
+    }
+
+    fn connected(&self, proxy: WatchedProxy, is_root: bool) {
+        let proxy = proxy.on_properties_changed(refresher(self.weak.clone()));
         let slot = if is_root { &self.root } else { &self.settings_root };
         slot.replace(Some(proxy));
         self.refresh();
@@ -122,6 +133,7 @@ impl NetworkManager {
         self.running.set(false);
         self.settled.set(false);
         self.generation.set(self.generation.get() + 1);
+        self.opening.take().iter().for_each(|task| task.abort());
         self.root.replace(None);
         self.settings_root.replace(None);
         self.kinds.all().iter().for_each(|k| k.clear());
@@ -140,16 +152,18 @@ fn refresher(weak: Weak<NetworkManager>) -> impl Fn() + 'static {
 }
 
 // A new profile proxy: fetch its settings now and whenever NetworkManager says they changed.
-fn profile_hook(weak: Weak<NetworkManager>) -> impl Fn(&str, &gio::DBusProxy) + 'static {
-    move |path, proxy| {
-        requests::fetch_settings(&weak, path, proxy);
+fn profile_hook(
+    weak: Weak<NetworkManager>,
+) -> impl Fn(&str, WatchedProxy) -> WatchedProxy + 'static {
+    move |path, watched| {
+        requests::fetch_settings(&weak, path, watched.proxy());
         let (weak, path) = (weak.clone(), path.to_owned());
-        dbus::on_signal(proxy, move |signal, _| {
+        watched.on_signal(move |signal, _| {
             let Some(nm) = weak.upgrade().filter(|_| signal == "Updated") else { return };
             if let Some(proxy) = nm.kinds.profiles.get(&path) {
                 requests::fetch_settings(&nm.weak, &path, &proxy);
             }
-        });
+        })
     }
 }
 

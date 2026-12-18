@@ -16,8 +16,8 @@ pub(super) struct Kinds {
 
 impl Kinds {
     /// Each kind calls `refresh` when its objects change; a new profile also calls `on_profile`.
-    pub(super) fn new(refresh: &Rc<dyn Fn()>, on_profile: Hook) -> Self {
-        let objects = |iface| ProxySet::new(Bus::System, NAME, iface, refresh.clone());
+    pub(super) fn new(bus: &Bus, refresh: &Rc<dyn Fn()>, on_profile: Hook) -> Self {
+        let objects = |iface| ProxySet::new(bus.clone(), NAME, iface, refresh.clone());
         Self {
             devices: objects("org.freedesktop.NetworkManager.Device"),
             wireless: objects("org.freedesktop.NetworkManager.Device.Wireless"),
@@ -25,7 +25,7 @@ impl Kinds {
             ip4: objects("org.freedesktop.NetworkManager.IP4Config"),
             access_points: objects("org.freedesktop.NetworkManager.AccessPoint"),
             profiles: ProxySet::with_hook(
-                Bus::System,
+                bus.clone(),
                 NAME,
                 "org.freedesktop.NetworkManager.Settings.Connection",
                 refresh.clone(),

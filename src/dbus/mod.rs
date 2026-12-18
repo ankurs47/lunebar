@@ -19,7 +19,7 @@ mod watched_proxy;
 
 pub use bus::Bus;
 pub use buses::{Buses, UnknownBus};
-pub use call::{call, call_interactive};
+pub use call::{call, call_interactive, call_on};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;

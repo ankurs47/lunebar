@@ -155,7 +155,7 @@ impl Services {
                 SystemService::new(Monitor::new())
             }),
             Slot::new("network", &[], no_options, true, || {
-                NetworkService::new(NetworkManager::new())
+                NetworkService::new(NetworkManager::new(Bus::System))
             }),
             Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new())),
         ];

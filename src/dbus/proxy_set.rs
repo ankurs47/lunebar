@@ -11,8 +11,9 @@ use gtk::{gio, glib};
 
 use super::{Bus, Object, Props, WatchedProxy};
 
-/// Called once for each proxy made: its path and the proxy.
-pub type Hook = Rc<dyn Fn(&str, &gio::DBusProxy)>;
+/// Called once for each proxy made, with its path and the proxy it is to follow; it gives the proxy
+/// back, with whatever handlers it adds (they go when the proxy does).
+pub type Hook = Rc<dyn Fn(&str, WatchedProxy) -> WatchedProxy>;
 
 pub struct ProxySet {
     bus: Bus,
@@ -98,9 +99,10 @@ impl ProxySet {
     fn adopt(&self, path: String, proxy: gio::DBusProxy) {
         let on_change = self.on_change.clone();
         let watched = WatchedProxy::new(proxy).on_properties_changed(move || on_change());
-        if let Some(on_new) = &self.on_new {
-            on_new(&path, watched.proxy());
-        }
+        let watched = match &self.on_new {
+            Some(on_new) => on_new(&path, watched),
+            None => watched,
+        };
         self.proxies.borrow_mut().insert(path, watched);
         (self.on_change)();
     }
