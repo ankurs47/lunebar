@@ -27,7 +27,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
   handlers and timers are `u32` handles in the bridge's one table, freed by their owner with
   `free(id)`. GTK closures capture ids and a `Weak`, never JS values or an `Rc` of their owner.
 - Threads: JS and JS-visible objects on the main thread only; blocking work goes to
-  `host::pool::run()`. No waiting on workers, no synchronous D-Bus, no nested main loops, no second
+  `io::pool::run()`. No waiting on workers, no synchronous D-Bus, no nested main loops, no second
   async executor; everything that waits has a timeout.
 - Code that waits more than once is a generator yielding Promises (`async` loses the owner after
   the first `await`).

@@ -11,6 +11,12 @@ One executable is both the bar and its client.
 - **Reloads stay in the process;** only `--replace` restarts it.
 - **Custom commands are `bar.ipc.on` handlers;** no command evaluates JS.
 - **No event stream** (`msg subscribe`) and no `SIGUSR1` toggles.
+- **Every wait on the socket is bounded.** The bar reads a request for 1 s, caps it at 64 KiB
+  (the chunk holding the newline may carry it a little past), answers within 10 s (a handler
+  that never settles gets an error), and gives up writing the reply after 5 s. The client waits
+  5 s to write and 15 s for the reply; `--replace` hands its quit request what is left of its
+  5 s, so the whole wait ends at the deadline. A socket whose permissions can't be set to 0600
+  is removed, not left open.
 - The client initialises neither GTK nor the engine, so `lunebar msg` costs a process start.
 
 ## Commands

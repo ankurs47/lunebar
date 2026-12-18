@@ -47,6 +47,12 @@ a timeout, not pool jobs. Rules:
 - No nested main loops.
 - Everything that waits has a timeout (`bar.http`, D-Bus, WebSocket requests, the Wayland registry
   probe: 5 s, then the backend counts as missing).
+- Waits end with their owner, too: a host call passes the owner's `gio::Cancellable` to
+  `io::within(limit, cancel, operation, message)`, which ends the wait at the limit or when the
+  owner's token is cancelled. Dropping the operation cancels the GIO call; the token itself is
+  never cancelled by a timeout. `Stream::connect` waits 10 s, a WebSocket 10 s (its own limit).
+  Service methods (`Service::call_async`) take no token: the bridge drops their future with the
+  owner, which cancels the D-Bus call.
 - A promise only helps if the work is really off the main loop.
 
 ## Keeping the main loop responsive
@@ -139,7 +145,8 @@ src/
   log/          The `log` logger, filter and GLib writer
   engine/       JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
   bridge/       One runtime: handle table, deliveries, host functions behind bar.* and w.*
-  host/         Work behind them, testable without a runtime: pool, pick, files, streams, processes
+  io/           Engine-free runtime I/O: the worker pool, line streams and child processes, `within`
+  host/         Work behind the host functions, testable without a runtime: pick, files, http, D-Bus
   services/     Service core, Backed, Feeds, Setter; one module per service
   source.rs     Source, what every service backend is
   audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
