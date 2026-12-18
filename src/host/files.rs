@@ -54,6 +54,7 @@ impl FileWatch {
             }
             keep
         });
+        self.inner.forget_unwatched(&wanted);
         for path in wanted {
             if !self.inner.monitors.borrow().contains_key(&path) {
                 self.add(path);
@@ -94,6 +95,16 @@ impl FileWatch {
 }
 
 impl Inner {
+    // Drops changes seen for paths no longer watched, and the timer once none are left, so a
+    // path that was unlisted is never reported.
+    fn forget_unwatched(&self, wanted: &BTreeSet<PathBuf>) {
+        let mut pending = self.pending.borrow_mut();
+        pending.retain(|path| wanted.contains(path));
+        if pending.is_empty() {
+            self.timer.stop();
+        }
+    }
+
     // An event for `path`: (re)start the settle timer.
     fn saw(&self, path: PathBuf, weak: &Weak<Inner>) {
         if self.quiet_until.get().is_some_and(|until| Instant::now() < until) {
@@ -189,6 +200,25 @@ mod tests {
             assert_eq!(watch.watched().len(), 1);
             watch.watch(Vec::<PathBuf>::new());
             assert!(watch.watched().is_empty());
+        });
+    }
+
+    #[test]
+    fn a_change_to_an_unlisted_path_is_not_reported() {
+        on_main_context(|| {
+            let dir = temp_dir();
+            let (kept, dropped) = (dir.path().join("kept"), dir.path().join("dropped"));
+            let changes = Rc::new(RefCell::new(Vec::new()));
+            let sink = changes.clone();
+            let watch = FileWatch::new(move |paths| sink.borrow_mut().push(paths));
+            watch.watch([&kept, &dropped]);
+            std::fs::write(&dropped, "a").unwrap();
+            assert!(run_until(|| watch.inner.timer.is_pending()), "the save was seen");
+            watch.watch([&kept]);
+            assert!(!watch.inner.timer.is_pending(), "nothing left to report");
+            let until = Instant::now() + SETTLE * 3;
+            run_until(|| Instant::now() > until || !changes.borrow().is_empty());
+            assert!(changes.borrow().is_empty());
         });
     }
 
