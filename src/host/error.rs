@@ -1,5 +1,5 @@
 // GLib's errors as the host's: a cancelled operation is `cancelled`, the rest `failed`. Here, not
-// in the engine, which has no GLib.
+// in the engine, whose errors keep GLib out.
 use gtk::glib;
 
 use crate::engine::HostError;

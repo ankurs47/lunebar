@@ -100,7 +100,8 @@ impl Service for BrightnessService {
 
     fn reset_option(&self, name: &str) {
         match name {
-            "ddc" => self.use_ddc(true),
+            "ddc" if !self.ddc.get() => self.use_ddc(true),
+            "ddc" => {}
             _ => self.min.set(DEFAULT_MIN),
         }
     }

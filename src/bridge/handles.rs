@@ -16,16 +16,26 @@ use crate::host::websocket::WebSocket;
 /// What a handle can own: it stops when dropped, and `KIND` is how counts name it.
 pub trait Resource: Any {
     const KIND: &'static str;
+
+    /// What it ran has ended by itself (a timer fired, a task is done): it has nothing left to
+    /// stop, so dropping it afterwards stops nothing.
+    fn finish(&mut self) {}
 }
 
 pub struct Handle {
     kind: &'static str,
     resource: Box<dyn Any>,
+    finish: fn(&mut dyn Any),
 }
 
 impl Handle {
     pub fn new<R: Resource>(resource: R) -> Self {
-        Self { kind: R::KIND, resource: Box::new(resource) }
+        let finish: fn(&mut dyn Any) = |any| {
+            if let Some(resource) = any.downcast_mut::<R>() {
+                resource.finish();
+            }
+        };
+        Self { kind: R::KIND, resource: Box::new(resource), finish }
     }
 
     pub fn kind(&self) -> &'static str {
@@ -61,15 +71,23 @@ impl Handles {
         self.items.borrow_mut().insert(id, handle);
     }
 
-    /// Takes a handle out without stopping it: a timer that fired, a task that finished.
-    pub fn forget(&self, id: u32) -> Option<Handle> {
+    /// Takes out a handle whose work ended by itself (a timer that fired, a task that finished,
+    /// a stream that closed). Dropping it stops nothing the work still runs: a stream's handle
+    /// is still inside the call that ended it, so the caller drops that later.
+    pub fn finish(&self, id: u32) -> Option<Handle> {
+        let mut handle = self.take(id)?;
+        (handle.finish)(handle.resource.as_mut());
+        Some(handle)
+    }
+
+    fn take(&self, id: u32) -> Option<Handle> {
         self.items.borrow_mut().remove(&id)
     }
 
     /// Stops and removes a handle; an unknown id (already freed) is no error.
     pub fn free(&self, id: u32) {
         // Dropped outside the borrow: dropping a stream or watch may call back into the table.
-        drop(self.forget(id));
+        drop(self.take(id));
     }
 
     pub fn free_all(&self) {
@@ -151,7 +169,7 @@ mod tests {
 
     use gtk::glib;
 
-    use super::super::guards::Timer;
+    use super::super::guards::{Task, Timer};
     use super::*;
 
     #[test]
@@ -175,10 +193,10 @@ mod tests {
             let fired = Rc::new(Cell::new(false));
             let flag = fired.clone();
             let pending = glib::timeout_add_local_once(Duration::from_secs(60), || {});
-            let id = handles.insert(Handle::new(Timer(pending)));
+            let id = handles.insert(Handle::new(Timer::new(pending)));
             handles.free(id);
             assert!(handles.is_empty());
-            let id = handles.insert(Handle::new(Timer(glib::timeout_add_local_once(
+            let id = handles.insert(Handle::new(Timer::new(glib::timeout_add_local_once(
                 Duration::ZERO,
                 move || flag.set(true),
             ))));
@@ -188,6 +206,34 @@ mod tests {
             }
             handles.free(id);
             assert!(handles.is_empty());
+        });
+    }
+
+    #[test]
+    fn a_finished_handle_stops_nothing_when_dropped() {
+        crate::testing::on_main_context(|| {
+            let handles = Handles::default();
+            let ran = Rc::new(Cell::new(false));
+            let flag = ran.clone();
+            let task = glib::spawn_future_local(async move { flag.set(true) });
+            let id = handles.insert(Handle::new(Task::new(task)));
+            glib::MainContext::default().iteration(false);
+            drop(handles.finish(id));
+            assert!(ran.get() && handles.is_empty());
+            // Finishing inside the task itself, as a call that ends does, isn't an abort.
+            let handles = Rc::new(Handles::default());
+            let (seen, own) = (Rc::new(Cell::new(0)), handles.clone());
+            let count = seen.clone();
+            let id = handles.reserve();
+            let task = glib::spawn_future_local(async move {
+                drop(own.finish(id));
+                glib::timeout_future(Duration::from_millis(1)).await;
+                count.set(1);
+            });
+            handles.put(id, Handle::new(Task::new(task)));
+            while seen.get() == 0 {
+                glib::MainContext::default().iteration(true);
+            }
         });
     }
 

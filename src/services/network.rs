@@ -88,7 +88,7 @@ impl Service for NetworkService {
             Err(e) => return failed(e),
         };
         let outcome = self.backed.backend().send(request);
-        self.backed.run_async("network", action(method), feed, outcome)
+        self.backed.run_async(action(method), feed, outcome)
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {

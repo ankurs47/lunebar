@@ -63,7 +63,7 @@ impl Service for PowerService {
             return failed(HostError::invalid("power: unavailable"));
         }
         let outcome = self.backed.backend().act(action);
-        self.backed.run_async("power", method, "power", outcome)
+        self.backed.run_async(method, "power", outcome)
     }
 
     fn write(

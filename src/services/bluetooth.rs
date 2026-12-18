@@ -104,7 +104,7 @@ impl Service for BluetoothService {
             Err(e) => return failed(e),
         };
         let outcome = self.backed.backend().send(request);
-        self.backed.run_async("bluetooth", action(method), DEVICES, outcome)
+        self.backed.run_async(action(method), DEVICES, outcome)
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {

@@ -73,7 +73,9 @@ impl Service for SystemService {
     }
 
     fn reset_option(&self, _: &str) {
-        self.set.set(None);
+        if self.set.take().is_none() {
+            return;
+        }
         self.interval.set(DEFAULT_INTERVAL);
         self.backed.backend().set_interval(DEFAULT_INTERVAL);
         self.backed.refresh();

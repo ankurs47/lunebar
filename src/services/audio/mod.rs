@@ -142,8 +142,9 @@ impl Service for AudioService {
     }
 
     fn reset_option(&self, _: &str) {
-        self.max_volume.set(DEFAULT_MAX_VOLUME);
-        self.backed.refresh();
+        if self.max_volume.replace(DEFAULT_MAX_VOLUME) != DEFAULT_MAX_VOLUME {
+            self.backed.refresh();
+        }
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {

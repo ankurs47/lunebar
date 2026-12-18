@@ -95,16 +95,16 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
         self.updated();
     }
 
-    /// An async method's result: `outcome` once it's done, as `service`'s `action` failing or
+    /// An async method's result: `outcome` once it's done, as the service's `action` failing or
     /// `null`. The feed is held for the call's whole life (a pairing or join waits up to a minute),
     /// then lingers as after any reader; a cancelled call drops the lease with the future.
     pub fn run_async<E: std::fmt::Display + 'static>(
         &self,
-        service: &'static str,
         action: impl Into<String>,
         feed: &str,
         outcome: impl Future<Output = Result<(), E>> + 'static,
     ) -> AsyncResult {
+        let service = self.published.table().name;
         let lease = self.feeds.acquire(feed);
         let action = action.into();
         Box::pin(async move {
@@ -183,6 +183,25 @@ mod tests {
         let _subscription = backed.published().subscribe(move |_| count.set(count.get() + 1));
         old.set(on_battery(true));
         assert_eq!(log.get(), 0, "the old backend's change is ignored");
+    }
+
+    #[test]
+    fn an_async_call_holds_its_feed_until_it_ends_or_is_dropped() {
+        use futures_util::FutureExt;
+        let fake = Rc::new(Fake::default());
+        let backed = backed(&fake);
+        let pending =
+            backed.run_async("join", "battery", std::future::pending::<Result<(), String>>());
+        assert!(fake.following(), "held while the call waits");
+        drop(pending);
+        assert!(!fake.following(), "released with a dropped call");
+        let done = backed.run_async("join", "battery", std::future::ready(Ok::<(), String>(())));
+        assert_eq!(done.now_or_never().expect("done"), Ok(Value::Null));
+        assert!(!fake.following());
+        let failed = backed.run_async("join", "battery", std::future::ready(Err("no secrets")));
+        let error = failed.now_or_never().expect("done").expect_err("failed");
+        assert_eq!(error.message, "test: join: no secrets");
+        assert_eq!(error.to_value().string("reason").as_deref(), Some("No secrets"));
     }
 
     #[test]

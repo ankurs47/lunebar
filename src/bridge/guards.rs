@@ -47,15 +47,29 @@ impl Resource for super::ipc::Registration {
 }
 
 /// A timer or idle source; dropping it removes it unless it already fired.
-pub struct Timer(pub glib::SourceId);
+pub struct Timer(Option<glib::SourceId>);
+
+impl Timer {
+    pub fn new(source: glib::SourceId) -> Self {
+        Self(Some(source))
+    }
+}
 
 impl Resource for Timer {
     const KIND: &'static str = "timers";
+
+    // It fired: nothing is left to remove.
+    fn finish(&mut self) {
+        self.0 = None;
+    }
 }
 
 impl Drop for Timer {
     fn drop(&mut self) {
-        if let Some(source) = glib::MainContext::default().find_source_by_id(&self.0) {
+        let source = self.0.take();
+        if let Some(source) =
+            source.and_then(|id| glib::MainContext::default().find_source_by_id(&id))
+        {
             source.destroy();
         }
     }
@@ -75,15 +89,28 @@ impl Drop for Token {
 }
 
 /// An async host call in flight; dropping it drops the call.
-pub struct Task(pub glib::JoinHandle<()>);
+pub struct Task(Option<glib::JoinHandle<()>>);
+
+impl Task {
+    pub fn new(task: glib::JoinHandle<()>) -> Self {
+        Self(Some(task))
+    }
+}
 
 impl Resource for Task {
     const KIND: &'static str = "tasks";
+
+    // It's done, and may be the task running this: dropped without aborting.
+    fn finish(&mut self) {
+        self.0 = None;
+    }
 }
 
 impl Drop for Task {
     fn drop(&mut self) {
-        self.0.abort();
+        if let Some(task) = self.0.take() {
+            task.abort();
+        }
     }
 }
 
