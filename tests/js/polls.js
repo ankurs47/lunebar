@@ -1,6 +1,6 @@
 // Timers and polls (api.md, "Time and polling").
 import { Owner } from 'lunebar:/lunebar/owner.js';
-import { clock, resumed } from 'lunebar:/lunebar/poll.js';
+import { clock, resumed } from 'lunebar:/lunebar/schedule.js';
 import { after, effect, every, poll, sleep, state } from 'lunebar';
 import { assert_eq, live, rejection, run, settle, test, thrown, wait } from './harness.js';
 

@@ -6,7 +6,7 @@ import { any, boolean, duration, record_of, string, string_record } from './chec
 import { request as host_request, parse_json } from './host.js';
 import { current_owner } from './owner.js';
 import { pick_error } from './pick.js';
-import { stretch_poll } from './poll.js';
+import { stretch_poll } from './schedule.js';
 import { seconds } from './time.js';
 
 const DEFAULT_TIMEOUT_S = 10;

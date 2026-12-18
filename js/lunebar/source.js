@@ -13,6 +13,7 @@ import { effect } from './effect.js';
 import { AbortError } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { as_signal, Cell, PENDING, untracked } from './signal.js';
+import { STATUS, signal_phase } from './status_protocol.js';
 
 /**
  * @template [T=any]
@@ -149,6 +150,12 @@ export class Source extends Cell {
     get() {
         this.readers.read();
         return super.get();
+    }
+
+    /** @returns {import('./status_protocol.js').StatusReport} a plain source never fails */
+    [STATUS]() {
+        const error = () => null;
+        return { phase: signal_phase(this, error), error, failed_at: () => null };
     }
 
     /** @internal */
