@@ -6,7 +6,7 @@
 // The host is asked after the reader that read, in a microtask: a service may publish as its feed
 // starts (backlights are read then), and that update can't be written inside the reader.
 import { host } from './host.js';
-import { Cell } from './signal.js';
+import { Cell, WRITABLE } from './signal.js';
 import { Readers } from './source.js';
 
 export class Feed {
@@ -88,6 +88,8 @@ export class FeedCell extends Cell {
  * `update` and `toggle` as a State's.
  */
 export class WritableCell extends FeedCell {
+    /** @type {true} */
+    [WRITABLE] = true;
     /** Whether a value was asked for since the daemon's latest change. */
     #asked = false;
 

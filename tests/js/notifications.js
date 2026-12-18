@@ -6,6 +6,7 @@ import { describe_services } from 'lunebar:/lunebar/custom_service.js';
 import { host, request } from 'lunebar:/lunebar/host.js';
 import { notifications } from 'lunebar:/lunebar/notifications.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
+import { is_writable } from 'lunebar:/lunebar/signal.js';
 import { swaync } from 'lunebar:/lunebar/swaync.js';
 import { config_dir, dbus, effect, icon, state } from 'lunebar';
 import { assert_eq, run, settle, test, thrown, until, wait } from './harness.js';
@@ -154,8 +155,14 @@ test('dnd and toggle_panel go to the adapter, by what it can do', async () => {
     await until(() => n.available.peek() === true);
     n.dnd.set(true);
     n.dnd.set(false);
+    n.dnd.toggle();
     n.toggle_panel();
-    assert_eq(full.asked, ['dnd true', 'panel'], 'setting the value it has is ignored');
+    assert_eq(
+        full.asked,
+        ['dnd true', 'dnd true', 'panel'],
+        'a set to the value it has is ignored',
+    );
+    assert_eq(is_writable(n.dnd), true);
     owner.dispose();
     host.dbus_own(false);
     await settle();

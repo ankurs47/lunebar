@@ -7,7 +7,7 @@ import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
 import { current_owner, Owner, root } from './owner.js';
 import { last_service_error } from './service_errors.js';
-import { Derive, PENDING, State } from './signal.js';
+import { PENDING, read_only, State } from './signal.js';
 import { families, family, Source } from './source.js';
 
 /** How long a feed runs after its last reader goes, as a built-in's does (services.md). */
@@ -212,7 +212,7 @@ function feed(feeds, name, start, opts = {}) {
  * @param {string} name unique, `snake_case`
  * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
- * @returns {Readonly<T & { available: State<boolean> }>}
+ * @returns {Readonly<T & { available: State<boolean> }>} each `feed.state` shows as a read-only signal
  */
 export function service(name, setup) {
     check_name(name);
@@ -225,7 +225,7 @@ export function service(name, setup) {
     const feeds = [];
     const tools = {
         available,
-        options: new Derive(() => options.get()),
+        options: read_only(options),
         feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
             feed(feeds, n, start, opts),
         family,
@@ -249,7 +249,7 @@ export function service(name, setup) {
 }
 
 /**
- * `fields` with each method wrapped to throw `<name>: unavailable` while `available` is false, as
+ * `fields` with each feed state shown read-only (the feed sets it, not a reader) and each method wrapped to throw `<name>: unavailable` while `available` is false, as
  * a built-in's do (a family reads signals, so it is left). The wrapper only checks: the method runs, and logs, under its caller's owner.
  *
  * @template {Record<string, unknown>} T
@@ -260,6 +260,7 @@ export function service(name, setup) {
  */
 function gated(name, fields, available) {
     const entries = Object.entries(fields).map(([key, value]) => {
+        if (value instanceof FeedState) return [key, read_only(value)];
         if (typeof value !== 'function' || families.has(value)) return [key, value];
         // An `async` method rejects, as a built-in's does; any other throws, since a function
         // that returns a Promise can't be told apart before it is called.

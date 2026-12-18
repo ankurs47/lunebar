@@ -19,7 +19,7 @@ import { wrap } from './service.js';
  * A writable signal: `set(v)` asks the service, and the value moves when the daemon confirms.
  *
  * @template [T=any]
- * @typedef {import('./signal.js').State<T>} Writable
+ * @typedef {import('./signal.js').Writable<T>} Writable
  */
 
 /**

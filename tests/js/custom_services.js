@@ -4,7 +4,8 @@
 import { configure_custom_service, describe_services } from 'lunebar:/lunebar/custom_service.js';
 import { host } from 'lunebar:/lunebar/host.js';
 import { log_source } from 'lunebar:/lunebar/owner.js';
-import { derive, effect, on_cleanup, service, ws } from 'lunebar';
+import { is_writable } from 'lunebar:/lunebar/signal.js';
+import { derive, effect, on_cleanup, service, state, ws } from 'lunebar';
 import { assert_eq, run, settle, test, thrown, until, wait } from './harness.js';
 
 /** @param {() => unknown} fn */
@@ -33,6 +34,15 @@ function counted(name, opts = {}) {
     });
     return { made, counts };
 }
+
+test('feed signals are read-only to a reader; a state the service returns stays writable', () => {
+    const made = service('readonly_service', ({ feed }) => {
+        const f = feed('numbers', ({ ready }) => ready());
+        return { fed: f.state(1), own: state(2) };
+    });
+    assert_eq([is_writable(made.fed), is_writable(made.own)], [false, true]);
+    assert_eq(made.fed.set, undefined);
+});
 
 test('a feed runs while one of its signals is read, and stops after the linger', async () => {
     const { made, counts } = counted('first_service', { linger: '50ms' });

@@ -2,7 +2,7 @@
 // `bar.fields`, `bar.levels` and `bar.format`.
 
 import { host } from 'lunebar:/lunebar/host.js';
-import { changing, peek_of, setter, value_of } from 'lunebar:/lunebar/signal.js';
+import { changing, is_writable, peek_of, setter, value_of } from 'lunebar:/lunebar/signal.js';
 
 /** @template T @typedef {import('lunebar:/lunebar/signal.js').State<T>} State */
 import { scroll_sign } from 'lunebar:/lunebar/widgets/common.js';
@@ -76,10 +76,21 @@ test('a field holding a writable signal sets the current item', () => {
     item.set(null);
     on.set(false);
     assert_eq(b.on.peek(), true, 'a no-op while there is no item');
-    assert_eq(
-        thrown(() => fields(state({ n: 1 })).n.set(2)).message,
-        "bar.fields: 'n' isn't a writable signal",
-    );
+});
+
+test("a fields() field is writable only when the item's field is", () => {
+    const plain = fields(state({ n: 1, on: state(false) }));
+    assert_eq(is_writable(plain.n), false, 'a plain value');
+    assert_eq(plain.n.set, undefined);
+    assert_eq(is_writable(plain.on), true, 'a writable signal');
+    plain.on.toggle();
+    assert_eq(plain.on.peek(), true);
+    plain.on.update((/** @type {boolean} */ v) => !v);
+    assert_eq(plain.on.peek(), false);
+    const item = state(/** @type {Record<string, unknown>} */ ({ on: state(false) }));
+    const swapped = fields(item).on;
+    item.set({ on: derive(() => false) });
+    assert_eq(thrown(() => swapped.set(true)).message, "bar.fields: 'on' isn't a writable signal");
 });
 
 test('levels are exclusive; the most severe reached wins', () => {
