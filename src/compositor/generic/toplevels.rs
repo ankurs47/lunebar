@@ -71,6 +71,11 @@ impl Toplevels {
         }
     }
 
+    /// The protocol id of the handle of the window with Lunebar's `id`.
+    pub fn handle_of(&self, id: &str) -> Option<u32> {
+        self.toplevels.iter().find(|t| t.id == id).map(|t| t.handle)
+    }
+
     /// The windows that have had their first `done`, oldest first.
     pub fn list(&self, connector: impl Fn(u32) -> Option<String>) -> Vec<Window> {
         self.toplevels
@@ -106,7 +111,9 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for State {
     ) {
         match event {
             manager::Event::Toplevel { toplevel } => {
-                state.toplevels.created(toplevel.id().protocol_id());
+                let handle = toplevel.id().protocol_id();
+                state.toplevels.created(handle);
+                state.toplevel_handles.insert(handle, toplevel);
             }
             manager::Event::Finished => {
                 log::warn!(target: "compositor", "the compositor stopped sending windows");
@@ -147,6 +154,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for State {
             }
             handle::Event::Closed => {
                 toplevels.closed(id);
+                state.toplevel_handles.remove(&id);
                 proxy.destroy();
                 state.changed = true;
             }
@@ -193,6 +201,19 @@ mod tests {
         t.done(5);
         let w = &t.list(connector)[0];
         assert!(w.focused && w.fullscreen);
+    }
+
+    #[test]
+    fn an_id_finds_its_handle_until_the_window_closes() {
+        let mut t = Toplevels::default();
+        t.created(5);
+        t.created(8);
+        assert_eq!(
+            (t.handle_of("1"), t.handle_of("2"), t.handle_of("3")),
+            (Some(5), Some(8), None)
+        );
+        t.closed(5);
+        assert_eq!(t.handle_of("1"), None);
     }
 
     #[test]

@@ -281,8 +281,8 @@ check <code>bar.caps</code> rather than this service's name.</p>
 <code>window.focus()</code>, <code>window.close()</code>, <code>window.move_to(workspace_id)</code>,
 <code>set_keyboard_layout_index(i)</code>, <code>next_keyboard_layout()</code>,
 <code>toggle_overview()</code>, <code>power_off_monitors()</code>, <code>quit()</code> — each throws
-on a compositor that can't do it, and so does every one on the <code>generic</code> backend, which
-only reports workspaces and windows. No raw command method: use <code>bar.exec</code>.</p>
+on a compositor that can't do it. The <code>generic</code> backend can focus workspaces and
+windows and close windows; the rest need a compositor's own backend. No raw command method: use <code>bar.exec</code>.</p>
 
 <h3 id="brightness">Brightness</h3>
 <p>Display brightness: the laptop backlight (through logind, no special permissions) and external

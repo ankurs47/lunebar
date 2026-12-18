@@ -43,8 +43,10 @@ Config code sees them as `bar.caps`.
 
 - **Generic:** ext-workspace has no focus, so the focused workspace is the active one on the
   focused window's output. Hidden workspaces are left out; window ids are Lunebar's own.
-  It runs no commands (the protocols it binds only report), so a command on it throws instead of
-  being logged.
+  It runs the commands the protocols have: `focus_workspace` (ext-workspace `activate` and
+  `commit`), `window.focus()` (foreign-toplevel `activate` on the first seat) and `window.close()`.
+  The rest need IPC, and the capabilities that are only those commands (`power_off_monitors`,
+  `move_windows`, `quit`) aren't reported, so a widget that checks `bar.caps` never throws.
 - **Hyprland:** the event stream says what changed; titles, focus, urgency, closing and submaps
   apply in place, anything else fetches a new snapshot (`j/monitors`, `j/workspaces`, `j/clients`,
   `j/devices`, `j/activewindow`, `j/submap`), one at a time and once more if events came during

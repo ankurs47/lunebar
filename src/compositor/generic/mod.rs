@@ -1,6 +1,7 @@
 // The generic backend (capabilities.md): Wayland protocols only, for any compositor without an
 // IPC backend. Workspaces from ext-workspace-v1, windows from wlr-foreign-toplevel-management,
 // both on GDK's connection.
+mod commands;
 mod toplevels;
 mod workspaces;
 
@@ -11,8 +12,11 @@ use std::rc::{Rc, Weak};
 use futures_util::future::LocalBoxFuture;
 use gtk::prelude::*;
 use wayland_client::protocol::wl_registry::WlRegistry;
+use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::{Proxy, QueueHandle};
+use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
+use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 
 use super::backend::{Backend, Wayland};
@@ -45,7 +49,14 @@ pub struct State {
     changed: bool,
     /// Names the outputs by connector.
     display: gtk::gdk::Display,
+    /// What the commands act on, by the handles' protocol ids.
+    workspace_handles: HashMap<u32, ExtWorkspaceHandleV1>,
+    toplevel_handles: HashMap<u32, ToplevelHandle>,
+    workspace_manager: Option<ExtWorkspaceManagerV1>,
+    seat: Option<WlSeat>,
 }
+
+type ToplevelHandle = ZwlrForeignToplevelHandleV1;
 
 impl State {
     fn new(display: gtk::gdk::Display) -> Self {
@@ -54,6 +65,28 @@ impl State {
             toplevels: Toplevels::default(),
             changed: false,
             display,
+            workspace_handles: HashMap::new(),
+            toplevel_handles: HashMap::new(),
+            workspace_manager: None,
+            seat: None,
+        }
+    }
+
+    // Binds what the compositor offers; each manager sends its current state, then changes.
+    fn bind(&mut self, registry: &WlRegistry, globals: &Globals, handle: &QueueHandle<State>) {
+        if let Some(g) = globals.find(WORKSPACES) {
+            self.workspace_manager = Some(registry.bind(g.name, 1, handle, ()));
+        }
+        if let Some(g) = globals.find(TOPLEVELS) {
+            registry.bind::<ZwlrForeignToplevelManagerV1, _, _>(
+                g.name,
+                g.version.min(3),
+                handle,
+                (),
+            );
+        }
+        if let Some(g) = globals.find("wl_seat") {
+            self.seat = Some(registry.bind(g.name, 1, handle, ()));
         }
     }
 
@@ -125,8 +158,8 @@ impl Backend for Generic {
                 move |(workspaces, windows)| publish(&items, workspaces, windows)
             });
             let Registry { globals, proxy, .. } = wayland.registry;
-            let synced = pump.with(|_, handle| {
-                bind(proxy, globals, handle);
+            let synced = pump.with(|state, handle| {
+                state.bind(proxy, globals, handle);
                 Synced::request(wayland.registry.connection(), handle)
             });
             synced.await.map_err(|_| "the first snapshot was dropped".to_owned())?;
@@ -148,23 +181,18 @@ impl Backend for Generic {
         }
     }
 
-    // The protocols it binds only report: it has no way to act on the compositor.
+    // The protocols focus and close; the rest needs a compositor's own IPC.
     fn run(&self, command: Command) -> Result<(), String> {
-        Err(format!("{} isn't supported without a compositor backend", command.name()))
+        if !commands::supported(&command) {
+            return Err(format!("{} isn't supported without a compositor backend", command.name()));
+        }
+        let pump = self.pump.borrow();
+        let pump = pump.as_ref().ok_or("the generic backend isn't running")?;
+        pump.with(|state, _| state.run(&command))
     }
 
     fn stop(&self) {
         self.pump.borrow_mut().take();
-    }
-}
-
-// Binds the managers the compositor offers; each sends its current state, then changes.
-fn bind(registry: &WlRegistry, globals: &Globals, handle: &QueueHandle<State>) {
-    if let Some(g) = globals.find(WORKSPACES) {
-        registry.bind::<ExtWorkspaceManagerV1, _, _>(g.name, 1, handle, ());
-    }
-    if let Some(g) = globals.find(TOPLEVELS) {
-        registry.bind::<ZwlrForeignToplevelManagerV1, _, _>(g.name, g.version.min(3), handle, ());
     }
 }
 
@@ -208,8 +236,14 @@ mod tests {
 
     #[test]
     fn commands_are_errors_not_silent() {
-        let error = Generic::default().run(Command::FocusWindow("1".into()));
-        assert_eq!(error, Err("focus isn't supported without a compositor backend".to_owned()));
+        let generic = Generic::default();
+        let error = generic.run(Command::PowerOffMonitors);
+        assert_eq!(
+            error,
+            Err("power_off_monitors isn't supported without a compositor backend".to_owned())
+        );
+        let stopped = generic.run(Command::FocusWindow("1".into()));
+        assert_eq!(stopped, Err("the generic backend isn't running".to_owned()));
     }
 
     fn workspace(output: &str, active: bool) -> Workspace {

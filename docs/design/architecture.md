@@ -281,7 +281,8 @@ A reload runtime may only report how loading went until it is accepted.
   any backend (`blur`, `window_capture`, `stay_awake`, `caps::from_wayland_globals`) are added
   after. Within 5 s, before the config runs.
 - `Backend::run` is required and returns an error for a command it can't start (no socket, no
-  request for it, generic's every command); one that fails later is logged.
+  request for it); one that fails later is logged. A capability is only reported if the backend
+  runs its commands.
 - Hyprland and Sway share `compositor::refetch`: events that apply in place publish at once, the
   rest fetch a snapshot, one fetch at a time. An event during a fetch, in place or not, fetches
   once more after it, since the fetch began before it.
