@@ -26,7 +26,7 @@ impl Filter {
         if spec.trim().is_empty() {
             return Err("an empty log level: give debug, info, warn or error".into());
         }
-        for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        for part in spec.split(',').map(str::trim) {
             let (source, name) = match part.split_once('=') {
                 Some((source, name)) => (Some(source.trim()), name.trim()),
                 None => (None, part),
@@ -102,5 +102,9 @@ mod tests {
         assert!(Filter::from_spec("=debug", None).is_err());
         assert!(Filter::from_spec("", None).is_err());
         assert!(Filter::from_spec(" ", None).is_err());
+        assert!(Filter::from_spec(",", None).is_err());
+        assert!(Filter::from_spec("warn,", None).is_err(), "a stray comma is an error");
+        assert!(Filter::from_spec("warn,,network=debug", None).is_err());
+        assert!(Filter::from_spec(" , ", None).is_err());
     }
 }

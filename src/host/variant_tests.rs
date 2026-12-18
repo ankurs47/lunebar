@@ -57,6 +57,13 @@ fn what_doesnt_fit_is_an_error() {
 }
 
 #[test]
+fn indefinite_types_are_an_error() {
+    for signature in ["*", "?", "a*", "(i*)", "m?"] {
+        assert!(from_json(&json!([1]), ty(signature)).is_err(), "{signature}");
+    }
+}
+
+#[test]
 fn arguments_and_results_are_tuples() {
     let args = arguments(&[json!(1), json!("a")], &["u".into(), "s".into()]).unwrap();
     assert_eq!(args.type_().as_str(), "(us)");

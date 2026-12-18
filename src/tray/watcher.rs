@@ -132,6 +132,10 @@ impl Watcher {
     }
 
     fn register_host(&self, sender: &str) {
+        if !gio::dbus_is_name(sender) {
+            log::debug!(target: "tray", "ignored a host registration from '{sender}'");
+            return;
+        }
         if self.hosts.borrow().iter().any(|h| h == sender) {
             return;
         }

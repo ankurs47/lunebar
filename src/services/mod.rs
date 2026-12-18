@@ -311,6 +311,8 @@ fn linger(value: &Value) -> Result<Duration, String> {
     let seconds = value.as_f64();
     seconds
         .and_then(|s| Duration::try_from_secs_f64(s).ok())
+        // GLib timers take a u32 of milliseconds.
+        .filter(|d| u32::try_from(d.as_millis()).is_ok())
         .ok_or_else(|| "seconds, such as 10".into())
 }
 
@@ -341,6 +343,7 @@ mod tests {
         assert!(audio(Value::object([("linger", (-1i64).into())])).is_err());
         assert!(audio(Value::object([("linger", 1e300.into())])).is_err(), "too long, no panic");
         assert!(audio(Value::object([("linger", f64::NAN.into())])).is_err());
+        assert!(audio(Value::object([("linger", 5e6.into())])).is_err(), "over u32 ms");
         let compositor =
             services.configure("compositor", &Value::object([("linger", 1i64.into())]));
         assert!(compositor.expect_err("always on").contains("takes none"));

@@ -85,6 +85,13 @@ fn retry_after_holds_back_the_host() {
 }
 
 #[test]
+fn a_hold_is_keyed_by_the_lowercase_host() {
+    let message = |url| build_message("GET", url, &[]).unwrap();
+    assert_eq!(host_of(&message("http://Example.COM/a")), "example.com");
+    assert_eq!(host_of(&message("http://example.com/b")), "example.com");
+}
+
+#[test]
 fn picks_from_the_body() {
     on_main_context(|| {
         let server = FakeServer::start().unwrap();
@@ -94,6 +101,17 @@ fn picks_from_the_body() {
         let response = send(&Http::new(None), request).unwrap();
         assert_eq!(response.picked.as_deref(), Some("[1,2]"));
     });
+}
+
+#[test]
+fn a_bad_method_or_header_is_an_error_not_a_crash() {
+    let url = "http://127.0.0.1:1/";
+    let header = |n: &str, v: &str| vec![(n.to_owned(), v.to_owned())];
+    assert!(build_message("GE T", url, &[]).is_err());
+    assert!(build_message("GET", url, &header("bad name", "x")).is_err());
+    assert!(build_message("GET", url, &header("x", "a\r\nb: c")).is_err());
+    assert!(build_message("GET", url, &header("", "x")).is_err());
+    assert!(build_message("GET", url, &header("x-ok", "fine")).is_ok());
 }
 
 #[test]

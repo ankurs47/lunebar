@@ -19,7 +19,9 @@ pub fn parse(sender: &str, arg: &str) -> Option<(String, String)> {
         Some(i) => (&arg[..i], &arg[i..]),
         None => (arg, DEFAULT_PATH),
     };
-    (!name.is_empty() && path.len() > 1).then(|| (name.to_owned(), path.to_owned()))
+    // Both reach D-Bus calls and proxies, which assert on a malformed name or path.
+    let valid = gtk::gio::dbus_is_name(name) && path.len() > 1 && crate::dbus::is_object_path(path);
+    valid.then(|| (name.to_owned(), path.to_owned()))
 }
 
 /// An item's id: its bus name and path, as the watcher lists it.
@@ -76,6 +78,16 @@ mod tests {
         assert_eq!(parsed(":1.9/Item"), Some((":1.9".into(), "/Item".into())));
         assert_eq!(parsed(""), None);
         assert_eq!(parsed("/"), None);
+    }
+
+    #[test]
+    fn malformed_names_and_paths_mean_nothing() {
+        let parsed = |arg| parse(":1.7", arg);
+        assert_eq!(parsed("not a name"), None);
+        assert_eq!(parsed("org.x/bad//path"), None);
+        assert_eq!(parsed("org.x/trailing/"), None);
+        assert_eq!(parsed("/bad path"), None);
+        assert_eq!(parsed("1bad/x"), None);
     }
 
     #[test]
