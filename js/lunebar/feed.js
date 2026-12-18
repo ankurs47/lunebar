@@ -7,14 +7,17 @@ import { host } from './host.js';
 import { Cell, WritableView } from './signal.js';
 import { Readers } from './source.js';
 
-export class Feed extends DemandFeed {
+export class Feed {
     /** The lease's handle while held; 0 when not. */
     lease = 0;
     /** Whether the readers want the lease: they may count out again before it's taken. */
     wanted = false;
-    readers = new Readers(
-        () => this.acquire(),
-        () => this.release(),
+    #demand = new DemandFeed(
+        new Readers(
+            () => this.acquire(),
+            () => this.release(),
+        ),
+        () => host.service_touch(this.service, this.name),
     );
 
     /**
@@ -22,13 +25,17 @@ export class Feed extends DemandFeed {
      * @param {string} name
      */
     constructor(service, name) {
-        super();
         this.service = service;
         this.name = name;
     }
 
-    demand() {
-        host.service_touch(this.service, this.name);
+    /** Counts the computation running now as a reader, or touches the feed outside one. */
+    read() {
+        this.#demand.read();
+    }
+
+    touch() {
+        this.#demand.touch();
     }
 
     acquire() {

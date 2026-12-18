@@ -172,6 +172,7 @@ js_tests!(
     stocks_example,
     gallery_example,
     custom_services,
+    demand_feed,
     service_example
 );
 

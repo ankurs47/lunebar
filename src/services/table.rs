@@ -55,6 +55,14 @@ pub struct ItemField {
     pub name: &'static str,
 }
 
+/// The options a method takes as its last argument (`network.join(ssid, { password })`), checked
+/// before the call: what the method is called in messages, and its string options.
+pub struct MethodOptions {
+    pub method: &'static str,
+    pub api: &'static str,
+    pub strings: &'static [&'static str],
+}
+
 pub struct Table {
     /// The service's name, `svc.<name>`, for errors.
     pub name: &'static str,
@@ -70,6 +78,7 @@ pub struct Table {
     /// Intents no read implies, each a feed with no fields that runs while JS holds it
     /// (`svc.brightness.hold('live')`, services.md, "Lifecycle").
     pub holds: &'static [&'static str],
+    pub method_options: &'static [MethodOptions],
 }
 
 impl Table {
@@ -83,11 +92,12 @@ impl Table {
         async_methods: &[],
         async_item_methods: &[],
         holds: &[],
+        method_options: &[],
     };
 
     /// The table as the JS wrapper reads it: `{ fields: [{ name, kind, list, feed, writable }],
     /// methods, item_methods: [{ list, name, method }], item_writes: [{ list, name }],
-    /// async_methods, async_item_methods, holds }`.
+    /// async_methods, async_item_methods, holds, method_options: [{ method, api, strings }] }`.
     pub fn to_value(&self) -> Value {
         let names = |list: &[&str]| Value::Array(list.iter().map(|&m| m.into()).collect());
         let item_methods = |list: &[ItemMethod]| {
@@ -102,6 +112,13 @@ impl Table {
         };
         let item_write =
             |f: &ItemField| Value::object([("list", f.list.into()), ("name", f.name.into())]);
+        let options = |o: &MethodOptions| {
+            Value::object([
+                ("method", o.method.into()),
+                ("api", o.api.into()),
+                ("strings", names(o.strings)),
+            ])
+        };
         Value::object([
             ("fields", Value::Array(self.fields.iter().map(field_value).collect())),
             ("methods", names(self.methods)),
@@ -110,6 +127,7 @@ impl Table {
             ("async_methods", names(self.async_methods)),
             ("async_item_methods", item_methods(self.async_item_methods)),
             ("holds", names(self.holds)),
+            ("method_options", Value::Array(self.method_options.iter().map(options).collect())),
         ])
     }
 
@@ -163,6 +181,11 @@ mod tests {
         async_methods: &["scan"],
         async_item_methods: &[ItemMethod { list: "items", name: "join", method: "join_item" }],
         holds: &["live"],
+        method_options: &[MethodOptions {
+            method: "join_item",
+            api: "test.join",
+            strings: &["key"],
+        }],
         ..Table::NONE
     };
 
@@ -170,6 +193,15 @@ mod tests {
     fn feeds_are_listed_once_in_order_then_holds() {
         assert_eq!(TABLE.feeds(), ["a", "b", "live"]);
         assert_eq!(*TABLE.to_value().get("holds"), Value::Array(vec!["live".into()]));
+    }
+
+    #[test]
+    fn the_js_table_carries_method_options() {
+        let value = TABLE.to_value();
+        let Value::Array(options) = value.get("method_options") else { panic!("method_options") };
+        assert_eq!(*options[0].get("method"), Value::from("join_item"));
+        assert_eq!(*options[0].get("api"), Value::from("test.join"));
+        assert_eq!(*options[0].get("strings"), Value::Array(vec!["key".into()]));
     }
 
     #[test]

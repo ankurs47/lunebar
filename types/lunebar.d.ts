@@ -150,124 +150,6 @@ declare function one_of<C extends string>(...choices: C[]): Check$4<C>;
  */
 declare function on_cleanup(fn: () => void): void;
 
-type Signal$2<T = any> = Signal$3<T>;
-type SourceOptions<T = any> = {
-    /**
-     * the value before the first `set`; without it, pending until then
-     */
-    init?: T;
-    /**
-     * runs under the source's own owner
-     * while anything subscribes; may be a generator
-     */
-    start: (set: (value: T) => void) => unknown;
-    /**
-     * how long it keeps running after the last subscriber goes
-     */
-    linger?: number | string;
-    /**
-     * called when it stops, for `family`
-     */
-    on_stop?: () => void;
-};
-/**
- * @template [T=any]
- * @typedef {object} SourceOptions
- * @property {T} [init] the value before the first `set`; without it, pending until then
- * @property {(set: (value: T) => void) => unknown} start runs under the source's own owner
- *   while anything subscribes; may be a generator
- * @property {number | string} [linger] how long it keeps running after the last subscriber goes
- * @property {() => void} [on_stop] called when it stops, for `family`
- */
-/**
- * The derives, effects and other holders reading something: `on_first` runs as the count leaves
- * zero, `on_last` once it is back at zero after the callback going on; they alternate.
- */
-declare class Readers {
-    #private;
-    on_first: () => void;
-    on_last: () => void;
-    count: number;
-    /**
-     * @param {() => void} on_first
-     * @param {() => void} on_last
-     */
-    constructor(on_first: () => void, on_last: () => void);
-    /** Counts the computation running now as a reader; false outside one. */
-    read(): boolean;
-    /** One more reader; returns what counts it out. */
-    add(): () => void;
-}
-/**
- * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
- *
- * @template [T=any]
- * @extends {Cell<T>}
- */
-declare class Source$1<T = any> extends Cell<T> {
-    get(): T;
-    /** Resolves with a fresh value: at once while running with one, else after starting. */
-    ready(): Promise<any>;
-}
-/**
- * `bar.source(start, { init, linger })`.
- *
- * @template T
- * @param {SourceOptions<T>['start']} start
- * @param {{ init?: T, linger?: number | string }} [opts]
- * @returns {Source<T>}
- */
-declare function source<T>(start: SourceOptions<T>['start'], opts?: {
-    init?: T;
-    linger?: number | string;
-}): Source$1<T>;
-/**
- * `bar.family(make, { linger })`: a function of a key that returns one shared signal per key. The
- * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
- * signal is forgotten `linger` after its last subscriber goes.
- *
- * @template {unknown[]} K
- * @template R
- * @param {(...key: K) => Signal<R>} make
- * @param {{ linger?: number | string }} [opts]
- * @returns {(...key: K) => Source<R>}
- */
-declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>, opts?: {
-    linger?: number | string;
-}): (...key: K) => Source$1<R>;
-/**
- * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
- * into a derive, or a value), oldest first, gathered while it is read.
- *
- * @template T
- * @param {import('./signal.js').Signal<T> | (() => T) | T} value
- * @param {number} n
- * @returns {Source<T[]>}
- */
-declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
-
-/** @abstract */
-declare class DemandFeed {
-    #private;
-    /**
-     * The computations reading what the feed fills, and the holds on it: the feed type's own,
-     * which it sets as it is made.
-     *
-     * @type {Readers}
-     */
-    readers: Readers;
-    /** Counts the computation running now as a reader, or touches the feed outside one. */
-    read(): void;
-    /** Runs the feed for one linger period, in a microtask; touches before it runs are one. */
-    touch(): void;
-    /**
-     * Runs the feed for one linger period.
-     *
-     * @abstract
-     */
-    demand(): void;
-}
-
 /** The rejection of work cancelled because its owner was disposed; never logged. */
 declare class AbortError extends Error {
     /** A short text to show (api.md, "Errors"). */
@@ -610,6 +492,74 @@ type ConfigOverride$1 = {
     bars?: Record<string, { [K in keyof BarConfig$1]?: BarConfig$1[K] | null; } | null> | null;
 };
 
+type Signal$2<T = any> = Signal$3<T>;
+type SourceOptions<T = any> = {
+    /**
+     * the value before the first `set`; without it, pending until then
+     */
+    init?: T;
+    /**
+     * runs under the source's own owner
+     * while anything subscribes; may be a generator
+     */
+    start: (set: (value: T) => void) => unknown;
+    /**
+     * how long it keeps running after the last subscriber goes
+     */
+    linger?: number | string;
+    /**
+     * called when it stops, for `family`
+     */
+    on_stop?: () => void;
+};
+/**
+ * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
+ *
+ * @template [T=any]
+ * @extends {Cell<T>}
+ */
+declare class Source$1<T = any> extends Cell<T> {
+    get(): T;
+    /** Resolves with a fresh value: at once while running with one, else after starting. */
+    ready(): Promise<any>;
+}
+/**
+ * `bar.source(start, { init, linger })`.
+ *
+ * @template T
+ * @param {SourceOptions<T>['start']} start
+ * @param {{ init?: T, linger?: number | string }} [opts]
+ * @returns {Source<T>}
+ */
+declare function source<T>(start: SourceOptions<T>['start'], opts?: {
+    init?: T;
+    linger?: number | string;
+}): Source$1<T>;
+/**
+ * `bar.family(make, { linger })`: a function of a key that returns one shared signal per key. The
+ * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
+ * signal is forgotten `linger` after its last subscriber goes.
+ *
+ * @template {unknown[]} K
+ * @template R
+ * @param {(...key: K) => Signal<R>} make
+ * @param {{ linger?: number | string }} [opts]
+ * @returns {(...key: K) => Source<R>}
+ */
+declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>, opts?: {
+    linger?: number | string;
+}): (...key: K) => Source$1<R>;
+/**
+ * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
+ * into a derive, or a value), oldest first, gathered while it is read.
+ *
+ * @template T
+ * @param {import('./signal.js').Signal<T> | (() => T) | T} value
+ * @param {number} n
+ * @returns {Source<T[]>}
+ */
+declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
+
 /**
  * A signal of what a generator last returned, re-run while read: `bar.derive(function* ...)`.
  *
@@ -897,7 +847,7 @@ declare class FeedState<T = any> extends State$2<T> {
     toggle(): void;
 }
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
-declare class Feed extends DemandFeed {
+declare class Feed {
     #private;
     /**
      * A signal the feed fills: `start` sets it, readers keep the feed running.

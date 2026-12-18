@@ -63,6 +63,7 @@ const on_fake_bus = (adapters) =>
         path: service.path,
         iface: service.name,
         adapters,
+        linger: 0,
     });
 
 /**
@@ -193,6 +194,7 @@ test('a daemon without a panel opens the centre; history, dismiss, clear and inv
         path: service.path,
         iface: service.name,
         adapters: { mako: adapter },
+        linger: 0,
         open_centre: () => void centre.push('centre'),
     });
     host.dbus_server('mako');
@@ -218,6 +220,7 @@ test('two feeds are listed; a restarted history follows the daemon found this ru
         path: service.path,
         iface: service.name,
         adapters: { swaync: fake_adapter(SWAYNC), mako: fake_adapter(MAKO) },
+        linger: 0,
     });
     const feeds = () =>
         Object.fromEntries(

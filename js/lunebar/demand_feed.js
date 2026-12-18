@@ -5,40 +5,38 @@
 //
 // The feed is asked after the reader that read, in a microtask: a feed may publish as it starts
 // (backlights are read then), and that update can't be written inside the reader.
-import { Readers } from './source.js';
 
-/** @abstract */
 export class DemandFeed {
+    #touching = false;
+
     /**
-     * The computations reading what the feed fills, and the holds on it: the feed type's own,
-     * which it sets as it is made.
-     *
-     * @type {Readers}
+     * @param {import('./source.js').Readers} readers the computations reading what the feed fills
+     * @param {() => Promise<unknown> | void} run runs the feed for one linger period; a Promise
+     *   it returns holds back further touches until it settles
      */
-    readers = /** @type {Readers} */ (/** @type {unknown} */ (null));
-    #touch_queued = false;
+    constructor(readers, run) {
+        this.readers = readers;
+        this.run = run;
+    }
 
     /** Counts the computation running now as a reader, or touches the feed outside one. */
     read() {
         if (!this.readers.read()) this.touch();
     }
 
-    /** Runs the feed for one linger period, in a microtask; touches before it runs are one. */
+    /** Runs the feed for one linger period, in a microtask; touches meanwhile are one. */
     touch() {
-        if (this.#touch_queued) return;
-        this.#touch_queued = true;
+        if (this.#touching) return;
+        this.#touching = true;
         queueMicrotask(() => {
-            this.#touch_queued = false;
-            this.demand();
+            const done = () => (this.#touching = false);
+            try {
+                // A feed that never gets ready is its own problem, which it logs.
+                Promise.resolve(this.run()).then(done, done);
+            } catch (e) {
+                done();
+                throw e;
+            }
         });
-    }
-
-    /**
-     * Runs the feed for one linger period.
-     *
-     * @abstract
-     */
-    demand() {
-        throw new Error('demand() is the feed type’s');
     }
 }

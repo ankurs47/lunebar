@@ -99,7 +99,7 @@ class FeedState extends State {
 }
 
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
-class Feed extends DemandFeed {
+class Feed {
     /** @internal @type {FeedState[]} */
     states = [];
     /** @internal @type {Source<boolean>} running while any of the feed's signals is read */
@@ -114,18 +114,22 @@ class Feed extends DemandFeed {
      * @param {number | string} linger
      */
     constructor(name, start, linger) {
-        super();
         this.name = name;
         this.source = new Source({ linger, start: () => start({ ready: this.#ready_for_run() }) });
-        this.readers = this.source.readers;
+        this.#demand = new DemandFeed(this.source.readers, () => this.use());
     }
 
-    /**
-     * @internal Runs the feed for one linger period, as a built-in's `.peek()` does. A feed that
-     * is never ready within the wait is its own problem, which it logs.
-     */
-    demand() {
-        this.use().catch(() => {});
+    /** @type {DemandFeed} */
+    #demand;
+
+    /** @internal Counts the computation running now as a reader, or touches the feed outside one. */
+    read() {
+        this.#demand.read();
+    }
+
+    /** @internal Runs the feed for one linger period, as a built-in's `.peek()` does. */
+    touch() {
+        this.#demand.touch();
     }
 
     /** @internal `running`, `lingering` with no reader left, or `stopped`. */
