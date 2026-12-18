@@ -59,6 +59,7 @@ iana-time-zone = "0.1.65"
 procfs = { version = "0.18", default-features = false }
 # svc.system: disk sizes (statvfs); already in the tree through tempfile.
 rustix = { version = "1", features = ["fs"] }
+http = "1"
 
 [[test]]
 name = "styles"

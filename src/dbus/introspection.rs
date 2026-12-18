@@ -44,6 +44,9 @@ impl Interface {
             let entering = element.local_name().as_ref() == b"interface";
             if entering && found.is_none() && attribute(element, "name").as_deref() == Some(name) {
                 found = Some(Self::default());
+                if empty {
+                    break;
+                }
             } else if let Some(interface) = &mut found {
                 method = interface.add(element, method.take());
                 if empty && element.local_name().as_ref() == b"method" {
@@ -120,6 +123,13 @@ mod tests {
         let count = Property { signature: "u".into(), writable: true };
         assert_eq!(interface.property("Count"), Some(&count));
         assert_eq!(interface.property("Name").map(|p| p.writable), Some(false));
+    }
+
+    #[test]
+    fn a_self_closing_interface_is_empty() {
+        let xml = r#"<node><interface name="org.test"/><interface name="org.x"><method name="Add"/></interface></node>"#;
+        let interface = Interface::parse(xml, "org.test").unwrap().unwrap();
+        assert_eq!(interface.inputs("Add"), None);
     }
 
     #[test]

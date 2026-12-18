@@ -15,6 +15,10 @@ pub(super) fn property_spec(
 ) -> Result<(glib::Object, glib::ParamSpec), HostError> {
     if let Some((holder, rest)) = name.split_once('.') {
         let (_, spec) = property_spec(object, holder)?;
+        // glib-rs panics reading a write-only property.
+        if !spec.flags().contains(glib::ParamFlags::READABLE) {
+            return Err(HostError::invalid(format!("{}.{holder} isn't readable", object.type_())));
+        }
         let inner = object.property_value(spec.name()).get::<Option<glib::Object>>().ok().flatten();
         let inner = inner.ok_or_else(|| {
             HostError::invalid(format!("{}.{holder} holds no object", object.type_()))

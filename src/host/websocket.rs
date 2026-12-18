@@ -92,14 +92,7 @@ impl Drop for WebSocket {
 }
 
 fn handshake(to: &Connect) -> Result<soup::Message, HostError> {
-    let message = soup::Message::new("GET", &to.url)
-        .map_err(|_| HostError::failed(format!("not a URL: {}", to.url)))?;
-    if let Some(headers) = message.request_headers() {
-        for (name, value) in &to.headers {
-            headers.replace(name, value);
-        }
-    }
-    Ok(message)
+    super::http::build_message("GET", &to.url, &to.headers)
 }
 
 async fn open(

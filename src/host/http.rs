@@ -81,7 +81,8 @@ impl Http {
     /// Sends `request`, failing after its timeout; any status is a response.
     pub async fn send(self: Rc<Self>, request: Request) -> Result<Response, HostError> {
         let message = message(&request)?;
-        let host = message.uri().and_then(|uri| uri.host()).map(String::from).unwrap_or_default();
+        let host = message.uri().and_then(|uri| uri.host()).map(|h| h.to_lowercase());
+        let host = host.unwrap_or_default();
         self.check_held(&host)?;
         let sent = self.session.send_and_read_future(&message, glib::Priority::DEFAULT);
         let after = request.timeout.as_secs_f64();
@@ -122,14 +123,33 @@ impl Drop for Http {
     }
 }
 
-fn message(request: &Request) -> Result<soup::Message, HostError> {
-    let message = soup::Message::new(&request.method, &request.url)
-        .map_err(|_| HostError::failed(format!("not a URL: {}", request.url)))?;
-    if let Some(headers) = message.request_headers() {
-        for (name, value) in &request.headers {
-            headers.replace(name, value);
+/// A message for `method` and `url` with `headers`; libsoup asserts on a bad method or header, so
+/// they are checked here.
+pub(super) fn build_message(
+    method: &str,
+    url: &str,
+    headers: &[(String, String)],
+) -> Result<soup::Message, HostError> {
+    ::http::Method::from_bytes(method.as_bytes())
+        .map_err(|_| HostError::invalid(format!("not an HTTP method: {method}")))?;
+    for (name, value) in headers {
+        ::http::HeaderName::from_bytes(name.as_bytes())
+            .map_err(|_| HostError::invalid(format!("not a header name: {name}")))?;
+        ::http::HeaderValue::from_str(value)
+            .map_err(|_| HostError::invalid(format!("not a value for header {name}")))?;
+    }
+    let message = soup::Message::new(method, url)
+        .map_err(|_| HostError::failed(format!("not a URL: {url}")))?;
+    if let Some(request_headers) = message.request_headers() {
+        for (name, value) in headers {
+            request_headers.replace(name, value);
         }
     }
+    Ok(message)
+}
+
+fn message(request: &Request) -> Result<soup::Message, HostError> {
+    let message = build_message(&request.method, &request.url, &request.headers)?;
     if let Some(body) = &request.body {
         let content_type = header(&request.headers, "content-type");
         let bytes = glib::Bytes::from(body.as_bytes());

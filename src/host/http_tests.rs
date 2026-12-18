@@ -97,6 +97,17 @@ fn picks_from_the_body() {
 }
 
 #[test]
+fn a_bad_method_or_header_is_an_error_not_a_crash() {
+    let url = "http://127.0.0.1:1/";
+    let header = |n: &str, v: &str| vec![(n.to_owned(), v.to_owned())];
+    assert!(build_message("GE T", url, &[]).is_err());
+    assert!(build_message("GET", url, &header("bad name", "x")).is_err());
+    assert!(build_message("GET", url, &header("x", "a\r\nb: c")).is_err());
+    assert!(build_message("GET", url, &header("", "x")).is_err());
+    assert!(build_message("GET", url, &header("x-ok", "fine")).is_ok());
+}
+
+#[test]
 fn times_out() {
     on_main_context(|| {
         // Accepts and never answers.

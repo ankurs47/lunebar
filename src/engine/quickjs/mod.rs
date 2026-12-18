@@ -138,11 +138,12 @@ fn interrupt_after(deadline: Rc<Cell<Option<Instant>>>) -> Box<dyn FnMut() -> bo
 
 fn track_rejections(unhandled: Unhandled) -> rquickjs::runtime::RejectionTracker {
     Box::new(move |ctx, promise, reason, handled| {
+        // Computed before the borrow: reading the reason runs JS, which may reject another promise.
+        let error = (!handled).then(|| error_of(&reason));
         let mut list = unhandled.borrow_mut();
-        if handled {
-            list.retain(|(p, _)| p.clone().restore(&ctx).is_ok_and(|p| p != promise));
-        } else {
-            list.push((Persistent::save(&ctx, promise), error_of(&reason)));
+        match error {
+            Some(error) => list.push((Persistent::save(&ctx, promise), error)),
+            None => list.retain(|(p, _)| p.clone().restore(&ctx).is_ok_and(|p| p != promise)),
         }
     })
 }

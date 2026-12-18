@@ -97,8 +97,8 @@ impl Feeds {
     /// even with `linger: 0`.
     pub fn touch(&self, name: &str) {
         let Some(index) = self.index(name) else { return };
-        let until = Instant::now() + self.linger.get().max(MIN_TOUCH);
-        self.feeds.borrow_mut()[index].touched_until = Some(until);
+        let until = Instant::now().checked_add(self.linger.get().max(MIN_TOUCH));
+        self.feeds.borrow_mut()[index].touched_until = until;
         self.start(index);
         if self.feeds.borrow()[index].leases == 0 {
             self.linger(index);

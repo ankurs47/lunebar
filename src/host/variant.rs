@@ -51,6 +51,10 @@ fn number(value: &Variant) -> Json {
 
 /// `value` as a GVariant of type `ty`; the error names what didn't fit.
 pub fn from_json(value: &Json, ty: &VariantTy) -> Result<Variant, String> {
+    // GLib aborts building a value of a type like `*` or `a?`.
+    if !ty.is_definite() {
+        return Err(format!("can't send a value of type {ty}"));
+    }
     if ty.is_basic() {
         return basic(value, ty);
     }
