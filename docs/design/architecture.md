@@ -275,8 +275,16 @@ A reload runtime may only report how loading went until it is accepted.
 
 `svc.compositor` is the same whatever the compositor; a `Backend` trait fills it.
 
-- `start` connects, probes Wayland globals on its own queue, takes the first snapshot and returns
-  `Caps`, within 5 s, before the config runs.
+- `Compositor::start` probes the Wayland globals once, on a queue of its own, and hands every
+  backend the connection, the registry and GDK's display. A backend's `start` connects, takes the
+  first snapshot and returns the capabilities of its own (IPC); the capabilities the globals give
+  any backend (`blur`, `window_capture`, `stay_awake`, `caps::from_wayland_globals`) are added
+  after. Within 5 s, before the config runs.
+- `Backend::run` is required and returns an error for a command it can't start (no socket, no
+  request for it, generic's every command); one that fails later is logged.
+- Hyprland and Sway share `compositor::refetch`: events that apply in place publish at once, the
+  rest fetch a snapshot, one fetch at a time. An event during a fetch, in place or not, fetches
+  once more after it, since the fetch began before it.
 - Each backend's event queue runs from a GLib source on GDK's connection that reads only in
   `dispatch` (reading between GDK's `prepare` and `check` would block the loop).
 - Items update in place by `id`, so JS keeps their identity.

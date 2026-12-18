@@ -36,7 +36,7 @@ Config code sees them as `bar.caps`.
 | `blur` | Blur behind the bar | ext-background-effect-v1 | ext-background-effect-v1 | no | if present |
 | `popup_keys` | A dropdown receives keys | yes | no | no | no |
 | `entry_keys` | A `w.entry` in a dropdown receives keys, and focus returns to the app on close | yes | yes | no | no |
-| `window_capture` | Per-window capture; no v1 consumer | ext-image-copy-capture | no | ext-image-copy-capture | if present |
+| `window_capture` | Per-window capture; no v1 consumer | ext-image-copy-capture | if present | ext-image-copy-capture | if present |
 | `stay_awake` | `svc.power.stay_awake` | idle-inhibit-unstable-v1 | idle-inhibit-unstable-v1 | idle-inhibit-unstable-v1 | if present |
 
 ### Backend notes
