@@ -38,8 +38,8 @@ pub struct ItemProxy {
     item: RefCell<Option<Item>>,
     /// The unique name behind `name`, once known.
     owner: RefCell<Option<String>>,
-    /// Bumped by each read, so only the latest lands.
-    generation: Cell<u64>,
+    /// The read of the properties in flight; the next read, or the item's going, abandons it.
+    reading: RefCell<Option<glib::JoinHandle<()>>>,
     refresh: Timer,
     /// Running while the bus name has no owner.
     grace: Timer,
@@ -67,7 +67,7 @@ impl ItemProxy {
             props: RefCell::default(),
             item: RefCell::default(),
             owner: RefCell::default(),
-            generation: Cell::new(0),
+            reading: RefCell::default(),
             refresh: Timer::default(),
             grace: Timer::default(),
             signals: RefCell::default(),
@@ -173,48 +173,59 @@ impl ItemProxy {
 
     /// Reads the properties again.
     pub fn read(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
         let weak = self.weak.clone();
         let (connection, name, path) =
             (self.connection.clone(), self.name.clone(), self.path.clone());
         let known = self.iface.get();
-        glib::spawn_future_local(async move {
+        let task = glib::spawn_future_local(async move {
             let read = bus::item_properties(&connection, &name, &path, known).await;
-            let Some(p) = weak.upgrade().filter(|p| p.generation.get() == generation) else {
-                return;
-            };
             match read {
-                Ok((iface, props)) => p.got(iface, props, generation).await,
+                Ok((iface, props)) => Self::got(&weak, iface, props).await,
                 // Electron hides its object and keeps its bus name: an item with nothing left to
                 // read is gone. A timeout may pass, so it isn't.
                 Err(e) if e.timed_out => {
+                    let Some(p) = weak.upgrade() else { return };
                     log::debug!(target: "tray", "{} didn't answer: {}", p.id, e.message)
                 }
                 Err(e) => {
+                    let Some(p) = weak.upgrade() else { return };
                     log::debug!(target: "tray", "dropped the item {}: {}", p.id, e.message);
                     (p.hooks.gone)(&p.id);
                 }
             }
         });
+        self.reading.replace(Some(task)).iter().for_each(|old| old.abort());
     }
 
-    // Takes the properties, then resolves the icon off the main thread.
-    async fn got(&self, iface: &'static str, props: Props, generation: u64) {
-        self.iface.set(Some(iface));
+    // Takes the properties, then resolves the icon off the main thread. The item isn't held while
+    // that waits: the read is the item's own task.
+    async fn got(weak: &Weak<Self>, iface: &'static str, props: Props) {
+        let Some(job) = weak.upgrade().map(|p| p.resolving(iface, &props)) else { return };
+        let icon = job.await;
+        let Some(p) = weak.upgrade() else { return };
         let get = |name: &str| props.get(name).cloned();
-        let source = convert::icon_source(&get);
+        p.item.replace(Some(convert::item(&p.id, &get, icon)));
+        p.props.replace(props);
+        (p.hooks.changed)();
+    }
+
+    fn resolving(
+        &self,
+        iface: &'static str,
+        props: &Props,
+    ) -> impl Future<Output = Option<String>> + use<> {
+        self.iface.set(Some(iface));
+        let source = convert::icon_source(&|name: &str| props.get(name).cloned());
         let in_theme = source.name.as_deref().is_some_and(in_theme);
         let folder = self.folder.clone();
-        let icon = crate::io::pool::run(move || icon::resolve(&source, in_theme, &folder))
-            .await
-            .unwrap_or(None);
-        if self.generation.get() != generation {
-            return;
-        }
-        self.item.replace(Some(convert::item(&self.id, &get, icon)));
-        self.props.replace(props);
-        (self.hooks.changed)();
+        let resolving = crate::io::pool::run(move || icon::resolve(&source, in_theme, &folder));
+        async move { resolving.await.unwrap_or(None) }
+    }
+}
+
+impl Drop for ItemProxy {
+    fn drop(&mut self) {
+        self.reading.take().iter().for_each(|task| task.abort());
     }
 }
 

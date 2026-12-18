@@ -18,7 +18,7 @@ use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
 use super::{ActivateOutcome, Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
-use crate::dbus::{NameOwner, NameWatch, Object};
+use crate::dbus::{Bus, NameOwner, NameWatch, Object};
 use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
@@ -33,16 +33,17 @@ pub struct Sni {
     /// In order of registration.
     items: RefCell<Vec<Rc<ItemProxy>>>,
     registered: Cell<bool>,
-    /// Bumped with each watcher owner, so a reply for an earlier one is dropped.
-    epoch: Cell<u64>,
+    /// Registering with the watcher and listing its items; the next watcher owner, or none,
+    /// abandons it.
+    registering: RefCell<Option<glib::JoinHandle<()>>>,
     notifier: Notifier,
     weak: Weak<Sni>,
 }
 
 impl Sni {
-    /// Hosts the tray on the session bus, once it's reached; icons go to a folder of this
-    /// process's under `icon::root()`, where what bars no longer running left is cleared first.
-    pub fn new() -> Rc<Self> {
+    /// Hosts the tray on `bus`, once it's reached; icons go to a folder of this process's under
+    /// `icon::root()`, where what bars no longer running left is cleared first.
+    pub fn new(bus: Bus) -> Rc<Self> {
         let root = icon::root();
         let sni = Self::unstarted(icon::folder_of(&root, std::process::id()));
         let weak = sni.weak.clone();
@@ -51,7 +52,7 @@ impl Sni {
                 return;
             }
             let _ = crate::io::pool::run(move || icon::clear_stale(&root, icon::running)).await;
-            match gio::bus_get_future(gio::BusType::Session).await {
+            match bus.connect().await {
                 Ok(connection) => {
                     if let Some(sni) = weak.upgrade() {
                         sni.start(&connection);
@@ -80,7 +81,7 @@ impl Sni {
             signals: RefCell::default(),
             items: RefCell::default(),
             registered: Cell::new(false),
-            epoch: Cell::new(0),
+            registering: RefCell::default(),
             notifier: Notifier::default(),
             weak: weak.clone(),
         })
@@ -140,7 +141,7 @@ impl Sni {
 
     // Apps register again with the next watcher, which lists them afresh.
     fn watcher_vanished(&self) {
-        self.epoch.set(self.epoch.get() + 1);
+        self.registering.take().iter().for_each(|task| task.abort());
         self.registered.set(false);
         self.items.borrow_mut().clear();
         self.notifier.notify();
@@ -150,12 +151,11 @@ impl Sni {
     // starts empty and its reply only adds: an app registering while the reply is on its way
     // arrives by signal and must stay.
     fn register(&self) {
-        let epoch = self.epoch.get() + 1;
-        self.epoch.set(epoch);
+        self.registering.take().iter().for_each(|task| task.abort());
         self.items.borrow_mut().clear();
         let (Some(connection), Some(host)) = (self.connection(), self.host()) else { return };
         let weak = self.weak.clone();
-        glib::spawn_future_local(async move {
+        let task = glib::spawn_future_local(async move {
             let at = |iface| Object { name: watcher::NAME, path: watcher::PATH, iface };
             let register = "RegisterStatusNotifierHost";
             let args = Some((host,).to_variant());
@@ -163,7 +163,7 @@ impl Sni {
             let properties = at(crate::dbus::PROPERTIES);
             let args = (watcher::NAME, "RegisteredStatusNotifierItems").to_variant();
             let listed = bus::call(&connection, properties, "Get", Some(args)).await;
-            let Some(sni) = weak.upgrade().filter(|s| s.epoch.get() == epoch) else { return };
+            let Some(sni) = weak.upgrade() else { return };
             if let Err(e) = &registered {
                 log::warn!(target: "tray", "the watcher refused the host: {e}");
             }
@@ -177,6 +177,7 @@ impl Sni {
             }
             sni.notifier.notify();
         });
+        self.registering.replace(Some(task));
     }
 
     // A new item, or one registered again (an app that recreated its object): read afresh.

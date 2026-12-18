@@ -159,7 +159,7 @@ impl Services {
             Slot::new("network", &[], no_options, true, || {
                 NetworkService::new(NetworkManager::new(Bus::System))
             }),
-            Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new())),
+            Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new(Bus::Session))),
         ];
         Rc::new(Self { compositor: CompositorService::new(compositor), slots, apps: Apps::new() })
     }
