@@ -174,7 +174,8 @@ mod tests {
         on_main_context(|| {
             let (sender, receiver) = oneshot::channel::<()>();
             drop(sender);
-            assert!(block_on(answered_within(SHORT, receiver)).is_err());
+            let result = block_on(answered_within(SHORT, receiver));
+            assert!(result.is_err_and(|e| e.contains("dropped")));
         });
     }
 }
