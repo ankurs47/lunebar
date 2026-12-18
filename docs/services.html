@@ -433,7 +433,7 @@ designed but not implemented yet.</div>
   <code>{}</code> until the config has loaded. Read it in a feed's <code>start</code>, which runs
   after.</li>
   <li><code>feed(name, start, { linger })</code>: work producing several signals.
-  <code>f.state(init)</code> makes its signals; <code>start({ ready })</code> runs while any has a
+  <code>f.state(init)</code> makes its signals, which readers of the service see read-only (<code>start</code> sets them; return a <code>bar.state</code> for a field readers may set); <code>start({ ready })</code> runs while any has a
   subscriber; <code>await f.use()</code> runs it for one linger period, for methods. A signal is
   pending until <code>ready()</code>, which gives the ones <code>start</code> hasn't set their
   <code>init</code>. <code>linger</code> is 10 seconds by default. Reading a signal with

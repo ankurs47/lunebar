@@ -34,6 +34,16 @@ const READY_TIMEOUT_S = 5;
 export const PENDING = Object.freeze({ pending: true });
 
 /**
+ * A signal with `set`, `update` and `toggle`: a State, a WritableView or a service's writable field.
+ *
+ * @template [T=any]
+ * @typedef {Signal<T> & { set: (value: T) => unknown, update: (fn: (value: T) => T) => unknown, toggle: () => unknown }} Writable
+ */
+
+/** Marks a signal `is_writable` accepts: it has `set`, `update` and `toggle`. */
+export const WRITABLE = Symbol('lunebar.writable');
+
+/**
  * `value`, or a throw of PENDING inside a computation (undefined outside one) when it's PENDING.
  *
  * @template T
@@ -190,6 +200,16 @@ export class Cell extends Signal {
         open_batch();
         this.cell(value);
     }
+
+    /**
+     * Ends the pending, if nothing has been set.
+     *
+     * @internal
+     * @param {T} neutral
+     */
+    settle(neutral) {
+        if (this.value === PENDING) this.write(neutral);
+    }
 }
 
 /**
@@ -200,6 +220,9 @@ export class Cell extends Signal {
  * @extends {Cell<T>}
  */
 export class State extends Cell {
+    /** @type {true} */
+    [WRITABLE] = true;
+
     /** @param {T} value */
     set(value) {
         this.write(value);
@@ -268,6 +291,60 @@ export class Derive extends Signal {
             return this.value;
         }
     }
+}
+
+/**
+ * A signal that can be set, whatever holds the value: `set`, `update` and `toggle` as a State's,
+ * with `write(value)` doing the setting (a service's request, a D-Bus property set). The value
+ * is `source`'s, so it moves when `source` does, not when `write` is called.
+ *
+ * @template [T=any]
+ * @template [R=unknown] what `write` returns, and so `set`
+ * @extends {Derive<T>}
+ */
+export class WritableView extends Derive {
+    /** @type {true} */
+    [WRITABLE] = true;
+    /** @internal @type {(value: T) => R} */
+    write_through;
+
+    /**
+     * @param {Signal<T>} source
+     * @param {(value: T) => R} write
+     */
+    constructor(source, write) {
+        super(() => source.get());
+        this.write_through = write;
+    }
+
+    /**
+     * @param {T} value
+     * @returns {R} what `write` returned
+     */
+    set(value) {
+        return this.write_through(value);
+    }
+
+    /** @param {(value: T) => T} fn */
+    update(fn) {
+        return this.set(fn(this.peek()));
+    }
+
+    /** Sets a boolean to its opposite. */
+    toggle() {
+        return this.set(/** @type {T} */ (!this.peek()));
+    }
+}
+
+/**
+ * A read-only view of `signal`: the same value, without `set`.
+ *
+ * @template T
+ * @param {Signal<T>} signal
+ * @returns {Derive<T>}
+ */
+export function read_only(signal) {
+    return new Derive(() => signal.get());
 }
 
 /**
@@ -361,14 +438,15 @@ export function setter(signal, fn, api, option) {
 }
 
 /**
- * Whether `v` is a writable signal: a State, a service's writable field or a `fields()` field have
- * `set`; a Derive hasn't.
+ * Whether `v` is a writable signal: one marked WRITABLE (a State, a WritableView, a service's
+ * writable field, a writable `fields()` field). A Derive and a read-only `Field` aren't, whatever
+ * methods they have.
  *
  * @param {unknown} v
- * @returns {v is Signal & { set: (value: unknown) => unknown }}
+ * @returns {v is Writable}
  */
 export function is_writable(v) {
-    return v instanceof Signal && typeof (/** @type {{ set?: unknown }} */ (v).set) === 'function';
+    return v instanceof Signal && /** @type {{ [WRITABLE]?: true }} */ (v)[WRITABLE] === true;
 }
 
 /**

@@ -7,7 +7,7 @@ import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
 import { current_owner, Owner, root } from './owner.js';
 import { last_service_error } from './service_errors.js';
-import { Derive, PENDING, State } from './signal.js';
+import { PENDING, read_only, State } from './signal.js';
 import { families, family, Source } from './source.js';
 
 /** How long a feed runs after its last reader goes, as a built-in's does (services.md). */
@@ -54,10 +54,9 @@ export function configure_custom_service(name, options) {
  * @extends {State<T>}
  */
 class FeedState extends State {
-    /** @internal */
-    init;
-    /** @internal */
-    feed;
+    // Private, so the generated types keep FeedState distinct from State (ReadOnlyFeedStates).
+    #init;
+    #feed;
 
     /**
      * @internal
@@ -66,24 +65,24 @@ class FeedState extends State {
      */
     constructor(init, feed) {
         super(/** @type {T} */ (/** @type {unknown} */ (PENDING)));
-        this.init = init;
-        this.feed = feed;
+        this.#init = init;
+        this.#feed = feed;
         feed.states.push(this);
     }
 
     get() {
-        if (!this.feed.source.readers.read()) this.feed.touch();
+        if (!this.#feed.source.readers.read()) this.#feed.touch();
         return super.get();
     }
 
     peek() {
-        this.feed.touch();
+        this.#feed.touch();
         return super.peek();
     }
 
     // Not through `peek`: a feed updating its own signal (a message arriving) must not count as a
     // read, or it would hold itself running.
-    /** @param {(value: any) => any} fn */
+    /** @param {(value: T) => T} fn */
     update(fn) {
         this.set(fn(super.peek()));
     }
@@ -94,7 +93,7 @@ class FeedState extends State {
 
     /** @internal Ends the pending, if nothing has been set. */
     settle() {
-        if (this.value === PENDING) this.write(this.init);
+        super.settle(this.#init);
     }
 }
 
@@ -162,7 +161,7 @@ class Feed {
      *
      * @template T
      * @param {T} init its value once `ready()` is called without it being set
-     * @returns {State<T>}
+     * @returns {FeedState<T>}
      */
     state(init) {
         return new FeedState(init, this);
@@ -206,13 +205,20 @@ function feed(feeds, name, start, opts = {}) {
 }
 
 /**
+ * `T` with each `feed.state` field a read-only signal, as readers see it.
+ *
+ * @template T
+ * @typedef {{ [K in keyof T]: T[K] extends FeedState<infer U> ? import('./signal.js').Signal<U> : T[K] }} ReadOnlyFeedStates
+ */
+
+/**
  * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
  * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
- * @returns {Readonly<T & { available: State<boolean> }>}
+ * @returns {Readonly<ReadOnlyFeedStates<T> & { available: State<boolean> }>}
  */
 export function service(name, setup) {
     check_name(name);
@@ -225,7 +231,7 @@ export function service(name, setup) {
     const feeds = [];
     const tools = {
         available,
-        options: new Derive(() => options.get()),
+        options: read_only(options),
         feed: (/** @type {string} */ n, /** @type {any} */ start, /** @type {any} */ opts) =>
             feed(feeds, n, start, opts),
         family,
@@ -241,7 +247,10 @@ export function service(name, setup) {
         // Named only now: a setup that failed leaves the name free for the fix on reload.
         made.set(name, feeds);
         options_of.set(name, options);
-        return Object.freeze({ ...gated(name, declared, available), available });
+        // gated() swaps each FeedState for its read-only view, which the return type states.
+        return /** @type {any} */ (
+            Object.freeze({ ...gated(name, declared, available), available })
+        );
     } catch (e) {
         owner.dispose();
         throw e;
@@ -249,7 +258,7 @@ export function service(name, setup) {
 }
 
 /**
- * `fields` with each method wrapped to throw `<name>: unavailable` while `available` is false, as
+ * `fields` with each feed state shown read-only (the feed sets it, not a reader) and each method wrapped to throw `<name>: unavailable` while `available` is false, as
  * a built-in's do (a family reads signals, so it is left). The wrapper only checks: the method runs, and logs, under its caller's owner.
  *
  * @template {Record<string, unknown>} T
@@ -260,6 +269,7 @@ export function service(name, setup) {
  */
 function gated(name, fields, available) {
     const entries = Object.entries(fields).map(([key, value]) => {
+        if (value instanceof FeedState) return [key, read_only(value)];
         if (typeof value !== 'function' || families.has(value)) return [key, value];
         // An `async` method rejects, as a built-in's does; any other throws, since a function
         // that returns a Promise can't be told apart before it is called.

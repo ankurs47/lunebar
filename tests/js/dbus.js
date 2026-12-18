@@ -2,6 +2,7 @@
 // `org.lunebar.Test` with Add, Pair, Emit (sends Ping) and Fail, a writable Count and a Name.
 import { callback_count, host, request } from 'lunebar:/lunebar/host.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
+import { is_writable } from 'lunebar:/lunebar/signal.js';
 import { dbus } from 'lunebar';
 import { assert_eq, live, rejection, run, test, until, wait } from './harness.js';
 
@@ -30,8 +31,11 @@ test('a proxy calls with plain values and keeps properties current', async () =>
     assert_eq(await owner.run(() => p.call('Add', 2, 3)), 5);
     assert_eq(JSON.stringify(await owner.run(() => p.call('Pair', 'abc'))), '["abc",3]');
     assert_eq(await owner.run(() => p.call('Emit', 'x')), undefined);
+    assert_eq(is_writable(count), true);
     await owner.run(() => count.set(4));
     await until(() => count.get() === 4);
+    await owner.run(() => count.update((n) => n + 1));
+    await until(() => count.get() === 5);
     host.dbus_count(7);
     await until(() => count.get() === 7);
     owner.dispose();

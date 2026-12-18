@@ -4,7 +4,7 @@
 
 import { argument_error, check_options, mismatch } from '../arguments.js';
 import { any, callback, describe, list_of, name, record_of } from '../checks.js';
-import { Derive, is_writable, Signal } from '../signal.js';
+import { Derive, is_writable, Signal, WritableView } from '../signal.js';
 import { Blueprint, check_call, prop_checks } from './blueprint.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fill } from './mount.js';
@@ -266,25 +266,8 @@ function checked_on_read(bp, what, v, prop) {
     // one, as a part may tell it from a signal.
     const view = new Derive(v instanceof Signal ? () => verify(v.get()) : () => verify(v()));
     if (!(v instanceof Signal)) return () => view.get();
-    if (is_writable(v)) forward_writes(view, v);
-    return view;
-}
-
-/**
- * Gives `view` the writes of `source`, as a part reads whether a reactive option is writable
- * (`w.level`'s `muted`).
- *
- * @param {Signal} view
- * @param {Signal & { set: (value: unknown) => unknown, update?: Function, toggle?: Function }} source
- */
-function forward_writes(view, source) {
-    const { set, update, toggle } = source;
-    const writes = { set, update, toggle };
-    for (const [method, write] of Object.entries(writes)) {
-        if (typeof write === 'function') {
-            Object.defineProperty(view, method, { value: write.bind(source) });
-        }
-    }
+    // A part reads whether a reactive option is writable (`w.level`'s `muted`).
+    return is_writable(v) ? new WritableView(view, (value) => v.set(value)) : view;
 }
 
 /**

@@ -8,37 +8,23 @@ import { host_error, open, parse_json, request } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { pick_error } from './pick.js';
 import { report } from './report.js';
-import { Derive, State } from './signal.js';
+import { Derive, State, WritableView } from './signal.js';
 import { call } from './task.js';
 
-/** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
-class Prop extends Derive {
-    /** @internal @type {DBusProxy} */
-    proxy;
-    /** @internal @type {string} */
-    name;
-
-    /**
-     * @internal
-     * @param {DBusProxy} proxy
-     * @param {string} name
-     */
-    constructor(proxy, name) {
-        super(() => proxy.properties.get()[name] ?? null);
-        this.proxy = proxy;
-        this.name = name;
-    }
-
-    /**
-     * Sets a writable property; the new value shows once the daemon announces it.
-     *
-     * @param {unknown} value
-     * @returns {Promise<void>}
-     */
-    set(value) {
-        const text = JSON.stringify(value);
-        return request(current_owner(), 'dbus_set', this.proxy.id, this.name, text).then(() => {});
-    }
+/**
+ * `p.prop(name)`: the property's value, kept current, `null` while it has none. `set` writes a
+ * writable property; the new value shows once the daemon announces it.
+ *
+ * @param {DBusProxy} proxy
+ * @param {string} name
+ * @returns {WritableView<any, Promise<void>>}
+ */
+function prop_view(proxy, name) {
+    const value = new Derive(() => proxy.properties.get()[name] ?? null);
+    return new WritableView(value, (v) => {
+        const text = JSON.stringify(v);
+        return request(current_owner(), 'dbus_set', proxy.id, name, text).then(() => {});
+    });
 }
 
 /** What `bus.proxy` resolves with. */
@@ -49,7 +35,7 @@ class DBusProxy {
      * @type {State<Record<string, unknown>>}
      */
     properties = new State({});
-    /** @internal @type {Map<string, Prop>} */
+    /** @internal @type {Map<string, WritableView<any, Promise<void>>>} */
     props = new Map();
     /** @internal @type {Map<string, Set<{ fn: Function, owner: Owner }>>} */
     handlers = new Map();
@@ -58,7 +44,7 @@ class DBusProxy {
 
     /** @param {string} name */
     prop(name) {
-        const prop = this.props.get(name) ?? new Prop(this, name);
+        const prop = this.props.get(name) ?? prop_view(this, name);
         this.props.set(name, prop);
         return prop;
     }

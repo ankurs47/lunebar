@@ -1,3 +1,16 @@
+type Writable$1<T = any> = Signal$3<T> & {
+    set: (value: T) => unknown;
+    update: (fn: (value: T) => T) => unknown;
+    toggle: () => unknown;
+};
+/**
+ * A signal with `set`, `update` and `toggle`: a State, a WritableView or a service's writable field.
+ *
+ * @template [T=any]
+ * @typedef {Signal<T> & { set: (value: T) => unknown, update: (fn: (value: T) => T) => unknown, toggle: () => unknown }} Writable
+ */
+/** Marks a signal `is_writable` accepts: it has `set`, `update` and `toggle`. */
+declare const WRITABLE: unique symbol;
 /**
  * A reactive value (api.md, "Reactivity"): `get()` reads it and subscribes the computation running
  * now, `peek()` reads it without subscribing. `State`, `Derive` and sources are signals.
@@ -72,6 +85,8 @@ declare class Cell<T = any> extends Signal$3<T> {
  * @extends {Cell<T>}
  */
 declare class State$2<T = any> extends Cell<T> {
+    /** @type {true} */
+    [WRITABLE]: true;
     /** @param {T} value */
     set(value: T): void;
     /** @param {(value: T) => T} fn */
@@ -88,6 +103,33 @@ declare class State$2<T = any> extends Cell<T> {
 declare class Derive$1<T = any> extends Signal$3<T> {
     /** @returns {T} */
     get(): T;
+}
+/**
+ * A signal that can be set, whatever holds the value: `set`, `update` and `toggle` as a State's,
+ * with `write(value)` doing the setting (a service's request, a D-Bus property set). The value
+ * is `source`'s, so it moves when `source` does, not when `write` is called.
+ *
+ * @template [T=any]
+ * @template [R=unknown] what `write` returns, and so `set`
+ * @extends {Derive<T>}
+ */
+declare class WritableView<T = any, R = unknown> extends Derive$1<T> {
+    /** @type {true} */
+    [WRITABLE]: true;
+    /**
+     * @param {Signal<T>} source
+     * @param {(value: T) => R} write
+     */
+    constructor(source: Signal$3<T>, write: (value: T) => R);
+    /**
+     * @param {T} value
+     * @returns {R} what `write` returned
+     */
+    set(value: T): R;
+    /** @param {(value: T) => T} fn */
+    update(fn: (value: T) => T): R;
+    /** Sets a boolean to its opposite. */
+    toggle(): R;
 }
 
 type Check$4<T = unknown> = ((value: unknown) => string | null) & {
@@ -107,6 +149,74 @@ declare function one_of<C extends string>(...choices: C[]): Check$4<C>;
  * @param {() => void} fn
  */
 declare function on_cleanup(fn: () => void): void;
+
+type Signal$2<T = any> = Signal$3<T>;
+type SourceOptions<T = any> = {
+    /**
+     * the value before the first `set`; without it, pending until then
+     */
+    init?: T;
+    /**
+     * runs under the source's own owner
+     * while anything subscribes; may be a generator
+     */
+    start: (set: (value: T) => void) => unknown;
+    /**
+     * how long it keeps running after the last subscriber goes
+     */
+    linger?: number | string;
+    /**
+     * called when it stops, for `family`
+     */
+    on_stop?: () => void;
+};
+/**
+ * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
+ *
+ * @template [T=any]
+ * @extends {Cell<T>}
+ */
+declare class Source$1<T = any> extends Cell<T> {
+    get(): T;
+    /** Resolves with a fresh value: at once while running with one, else after starting. */
+    ready(): Promise<any>;
+}
+/**
+ * `bar.source(start, { init, linger })`.
+ *
+ * @template T
+ * @param {SourceOptions<T>['start']} start
+ * @param {{ init?: T, linger?: number | string }} [opts]
+ * @returns {Source<T>}
+ */
+declare function source<T>(start: SourceOptions<T>['start'], opts?: {
+    init?: T;
+    linger?: number | string;
+}): Source$1<T>;
+/**
+ * `bar.family(make, { linger })`: a function of a key that returns one shared signal per key. The
+ * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
+ * signal is forgotten `linger` after its last subscriber goes.
+ *
+ * @template {unknown[]} K
+ * @template R
+ * @param {(...key: K) => Signal<R>} make
+ * @param {{ linger?: number | string }} [opts]
+ * @returns {(...key: K) => Source<R>}
+ */
+declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>, opts?: {
+    linger?: number | string;
+}): (...key: K) => Source$1<R>;
+/**
+ * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
+ * into a derive, or a value), oldest first, gathered while it is read.
+ *
+ * @template T
+ * @param {import('./signal.js').Signal<T> | (() => T) | T} value
+ * @param {number} n
+ * @returns {Source<T[]>}
+ */
+declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
 
 /** The rejection of work cancelled because its owner was disposed; never logged. */
 declare class AbortError extends Error {
@@ -135,7 +245,7 @@ type Context$1 = {
 };
 
 type Check$3<T = unknown> = Check$4<T>;
-type Prop$1<T = unknown, R extends boolean = boolean> = {
+type Prop<T = unknown, R extends boolean = boolean> = {
     check: Check$3<T>;
     /**
      * whether a signal or function is read for the value; otherwise a function
@@ -143,7 +253,7 @@ type Prop$1<T = unknown, R extends boolean = boolean> = {
      */
     reactive: R;
 };
-type Given$1<P> = P extends Prop$1<infer T, true> ? T | Signal$3<T> | (() => T) : P extends Prop$1<infer T, false> ? T : never;
+type Given$1<P> = P extends Prop<infer T, true> ? T | Signal$3<T> | (() => T) : P extends Prop<infer T, false> ? T : never;
 
 declare const CODEPOINTS: Readonly<{
     alert: 983080;
@@ -327,7 +437,7 @@ type Icons = {
 /** `bar.icon`: `bar.icon.cpu`, `bar.icon.battery(54)`, `bar.icon.app('firefox')`, ... */
 declare const icon: Icons;
 
-type AnyProp = Prop$1<any, boolean>;
+type AnyProp = Prop<any, boolean>;
 type Child$1 = Blueprint | string | number | Signal$3 | IconRef | ((ctx: Context$1) => unknown);
 type Children = Child$1 | null | undefined | boolean | readonly Children[];
 /**
@@ -449,74 +559,6 @@ type ConfigOverride$1 = {
 } & {
     bars?: Record<string, { [K in keyof BarConfig$1]?: BarConfig$1[K] | null; } | null> | null;
 };
-
-type Signal$2<T = any> = Signal$3<T>;
-type SourceOptions<T = any> = {
-    /**
-     * the value before the first `set`; without it, pending until then
-     */
-    init?: T;
-    /**
-     * runs under the source's own owner
-     * while anything subscribes; may be a generator
-     */
-    start: (set: (value: T) => void) => unknown;
-    /**
-     * how long it keeps running after the last subscriber goes
-     */
-    linger?: number | string;
-    /**
-     * called when it stops, for `family`
-     */
-    on_stop?: () => void;
-};
-/**
- * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
- *
- * @template [T=any]
- * @extends {Cell<T>}
- */
-declare class Source$1<T = any> extends Cell<T> {
-    get(): T;
-    /** Resolves with a fresh value: at once while running with one, else after starting. */
-    ready(): Promise<any>;
-}
-/**
- * `bar.source(start, { init, linger })`.
- *
- * @template T
- * @param {SourceOptions<T>['start']} start
- * @param {{ init?: T, linger?: number | string }} [opts]
- * @returns {Source<T>}
- */
-declare function source<T>(start: SourceOptions<T>['start'], opts?: {
-    init?: T;
-    linger?: number | string;
-}): Source$1<T>;
-/**
- * `bar.family(make, { linger })`: a function of a key that returns one shared signal per key. The
- * first read of a key's signal runs `make(...key)` under the owner `family` was called in; the
- * signal is forgotten `linger` after its last subscriber goes.
- *
- * @template {unknown[]} K
- * @template R
- * @param {(...key: K) => Signal<R>} make
- * @param {{ linger?: number | string }} [opts]
- * @returns {(...key: K) => Source<R>}
- */
-declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>, opts?: {
-    linger?: number | string;
-}): (...key: K) => Source$1<R>;
-/**
- * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
- * into a derive, or a value), oldest first, gathered while it is read.
- *
- * @template T
- * @param {import('./signal.js').Signal<T> | (() => T) | T} value
- * @param {number} n
- * @returns {Source<T[]>}
- */
-declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
 
 /**
  * A signal of what a generator last returned, re-run while read: `bar.derive(function* ...)`.
@@ -789,6 +831,21 @@ declare function all<L extends readonly Item[] | []>(list: L): Promise<{ -readon
  */
 declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[number]>>;
 
+/**
+ * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
+ * gives it `init` if the feed hasn't set it by then. Reading it counts as reading the feed.
+ *
+ * @template [T=any]
+ * @extends {State<T>}
+ */
+declare class FeedState<T = any> extends State$2<T> {
+    #private;
+    get(): T;
+    peek(): T;
+    /** @param {(value: T) => T} fn */
+    update(fn: (value: T) => T): void;
+    toggle(): void;
+}
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
 declare class Feed {
     #private;
@@ -797,9 +854,9 @@ declare class Feed {
      *
      * @template T
      * @param {T} init its value once `ready()` is called without it being set
-     * @returns {State<T>}
+     * @returns {FeedState<T>}
      */
-    state<T>(init: T): State$2<T>;
+    state<T>(init: T): FeedState<T>;
     /**
      * Runs the feed for one linger period, resolving at its `ready()`: for a method that needs
      * the connection.
@@ -808,6 +865,15 @@ declare class Feed {
      */
     use(): Promise<void>;
 }
+type ReadOnlyFeedStates<T> = {
+    [K in keyof T]: T[K] extends FeedState<infer U> ? Signal$3<U> : T[K];
+};
+/**
+ * `T` with each `feed.state` field a read-only signal, as readers see it.
+ *
+ * @template T
+ * @typedef {{ [K in keyof T]: T[K] extends FeedState<infer U> ? import('./signal.js').Signal<U> : T[K] }} ReadOnlyFeedStates
+ */
 /**
  * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
  *
@@ -815,7 +881,7 @@ declare class Feed {
  * @param {string} name unique, `snake_case`
  * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
- * @returns {Readonly<T & { available: State<boolean> }>}
+ * @returns {Readonly<ReadOnlyFeedStates<T> & { available: State<boolean> }>}
  */
 declare function service<T extends Record<string, unknown>>(name: string, setup: (tools: {
     available: State$2<boolean>;
@@ -826,20 +892,10 @@ declare function service<T extends Record<string, unknown>>(name: string, setup:
         linger?: number | string;
     }) => Feed;
     family: typeof family;
-}) => T): Readonly<T & {
+}) => T): Readonly<ReadOnlyFeedStates<T> & {
     available: State$2<boolean>;
 }>;
 
-/** `p.prop(name)`: the property's value, kept current; `null` while it has none. */
-declare class Prop extends Derive$1 {
-    /**
-     * Sets a writable property; the new value shows once the daemon announces it.
-     *
-     * @param {unknown} value
-     * @returns {Promise<void>}
-     */
-    set(value: unknown): Promise<void>;
-}
 /** What `bus.proxy` resolves with. */
 declare class DBusProxy {
     /**
@@ -849,7 +905,7 @@ declare class DBusProxy {
      */
     properties: State$2<Record<string, unknown>>;
     /** @param {string} name */
-    prop(name: string): Prop;
+    prop(name: string): WritableView<any, Promise<void>>;
     /**
      * Calls `method`: its value, a list when it answers several, `undefined` for none.
      *
@@ -1544,7 +1600,7 @@ type Entry = {
 };
 
 type Signal<T = any> = Signal$3<T>;
-type Writable<T = any> = State$2<T>;
+type Writable<T = any> = Writable$1<T>;
 type Workspace = {
     /**
      * the compositor's id
@@ -2562,6 +2618,7 @@ declare namespace watch_d {
   };
 }
 
+/** @typedef {import('../signal.js').Signal} Signal */
 /**
  * A record whose every field is a cached signal of that field of `item`'s current value, or for
  * a method, a function calling it on the current value.
@@ -2620,32 +2677,32 @@ declare function dropdown(content: Content | Blueprint, options?: Partial<Option
 
 /** The props every primitive takes, by name. */
 declare const COMMON_PROPS: {
-    name: Prop$1<string, false>;
-    class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-    id: Prop$1<string, false>;
-    tone: Prop$1<string | null, true>;
-    emphasis: Prop$1<string | null, true>;
-    variant: Prop$1<string | null, true>;
-    size: Prop$1<string | null, true>;
-    surface: Prop$1<string | null, true>;
-    visible: Prop$1<boolean, true>;
-    tooltip: Prop$1<string | number | object | null, true>;
-    tooltip_markup: Prop$1<string | number | null, true>;
-    sensitive: Prop$1<boolean, true>;
-    hexpand: Prop$1<boolean, true>;
-    vexpand: Prop$1<boolean, true>;
-    halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-    valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-    span: Prop$1<number, true>;
-    min_width: Prop$1<number, true>;
-    min_height: Prop$1<number, true>;
-    on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-    on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-    on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-    on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-    on_hover: Prop$1<(...args: any[]) => unknown, false>;
-    dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-    status: Prop$1<Action | Source$1<any>, false>;
+    name: Prop<string, false>;
+    class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+    id: Prop<string, false>;
+    tone: Prop<string | null, true>;
+    emphasis: Prop<string | null, true>;
+    variant: Prop<string | null, true>;
+    size: Prop<string | null, true>;
+    surface: Prop<string | null, true>;
+    visible: Prop<boolean, true>;
+    tooltip: Prop<string | number | object | null, true>;
+    tooltip_markup: Prop<string | number | null, true>;
+    sensitive: Prop<boolean, true>;
+    hexpand: Prop<boolean, true>;
+    vexpand: Prop<boolean, true>;
+    halign: Prop<"center" | "end" | "fill" | "start", true>;
+    valign: Prop<"center" | "end" | "fill" | "start", true>;
+    span: Prop<number, true>;
+    min_width: Prop<number, true>;
+    min_height: Prop<number, true>;
+    on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+    on_scroll: Prop<(...args: any[]) => unknown, false>;
+    on_hover: Prop<(...args: any[]) => unknown, false>;
+    dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+    status: Prop<Action | Source$1<any>, false>;
 };
 
 type Check$1 = Check$4<any>;
@@ -3035,871 +3092,871 @@ type Confirm = true | string | {
 
 declare const primitives: {
     row: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
-        homogeneous: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
+        homogeneous: Prop<boolean, true>;
     }>;
     column: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
-        homogeneous: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
+        homogeneous: Prop<boolean, true>;
     }>;
     group: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
     }>;
     grid: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        columns: Prop$1<number, true>;
-        gap: Prop$1<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
-        homogeneous: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        columns: Prop<number, true>;
+        gap: Prop<"lg" | "md" | "none" | "sm" | "xs" | null, true>;
+        homogeneous: Prop<boolean, true>;
     }>;
     flow: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        max_per_line: Prop$1<number, true>;
-        spacing: Prop$1<number, true>;
-        homogeneous: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        max_per_line: Prop<number, true>;
+        spacing: Prop<number, true>;
+        homogeneous: Prop<boolean, true>;
     }>;
     scroll: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        max_height: Prop$1<number, true>;
-        max_width: Prop$1<number, true>;
-        horizontal: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        max_height: Prop<number, true>;
+        max_width: Prop<number, true>;
+        horizontal: Prop<boolean, true>;
     }>;
     overlay: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
     }>;
     stack: WidgetFunction<readonly ["page", "pages"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        page: Prop$1<unknown, true>;
-        pages: Prop$1<unknown, false>;
-        transition: Prop$1<string, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        page: Prop<unknown, true>;
+        pages: Prop<unknown, false>;
+        transition: Prop<string, true>;
     }>;
     revealer: WidgetFunction<readonly ["reveal", "children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        reveal: Prop$1<boolean, true>;
-        transition: Prop$1<string, true>;
-        duration: Prop$1<string | number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        reveal: Prop<boolean, true>;
+        transition: Prop<string, true>;
+        duration: Prop<string | number, true>;
     }>;
     separator: WidgetFunction<readonly [], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        orientation: Prop$1<"horizontal" | "vertical", true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        orientation: Prop<"horizontal" | "vertical", true>;
     }>;
     label: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
     }>;
     text: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
-        role: Prop$1<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
+        role: Prop<"body" | "caption" | "detail" | "display" | "note" | "title", false>;
     }>;
     title: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
     }>;
     caption: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
     }>;
     detail: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
     }>;
     note: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
     }>;
     display: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        markup: Prop$1<boolean, false>;
-        max_chars: Prop$1<number, true>;
-        min_chars: Prop$1<number, true>;
-        wrap: Prop$1<boolean, true>;
-        xalign: Prop$1<number, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        markup: Prop<boolean, false>;
+        max_chars: Prop<number, true>;
+        min_chars: Prop<number, true>;
+        wrap: Prop<boolean, true>;
+        xalign: Prop<number, true>;
     }>;
     icon: WidgetFunction<readonly ["icon"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        icon: Prop$1<string | IconRef | null, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        icon: Prop<string | IconRef | null, true>;
     }>;
     image: WidgetFunction<readonly ["src"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        src: Prop$1<unknown, true>;
-        fit: Prop$1<string, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        src: Prop<unknown, true>;
+        fit: Prop<string, true>;
     }>;
     progress: WidgetFunction<readonly ["value"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        value: Prop$1<number, true>;
-        min: Prop$1<number, true>;
-        max: Prop$1<number, true>;
-        marks: Prop$1<unknown, true>;
-        orientation: Prop$1<"horizontal" | "vertical", true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        value: Prop<number, true>;
+        min: Prop<number, true>;
+        max: Prop<number, true>;
+        marks: Prop<unknown, true>;
+        orientation: Prop<"horizontal" | "vertical", true>;
     }>;
     spinner: WidgetFunction<readonly ["spinning"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        spinning: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        spinning: Prop<boolean, true>;
     }>;
     graph: WidgetFunction<readonly ["values"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        values: Prop$1<(number | null | undefined)[], true>;
-        kind: Prop$1<"area" | "bars" | "line", true>;
-        min: Prop$1<number | null, true>;
-        max: Prop$1<number | null, true>;
-        reference: Prop$1<number | null, true>;
-        smooth: Prop$1<boolean, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        values: Prop<(number | null | undefined)[], true>;
+        kind: Prop<"area" | "bars" | "line", true>;
+        min: Prop<number | null, true>;
+        max: Prop<number | null, true>;
+        reference: Prop<number | null, true>;
+        smooth: Prop<boolean, true>;
     }>;
     button: WidgetFunction<readonly ["children"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        confirm: Prop$1<Confirm, false>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        confirm: Prop<Confirm, false>;
     }>;
     icon_button: WidgetFunction<readonly ["icon"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        confirm: Prop$1<Confirm, false>;
-        icon: Prop$1<string | IconRef | null, true>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        confirm: Prop<Confirm, false>;
+        icon: Prop<string | IconRef | null, true>;
     }>;
     slider: WidgetFunction<readonly ["value"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        value: Prop$1<number | null, true>;
-        min: Prop$1<number, true>;
-        max: Prop$1<number, true>;
-        step: Prop$1<number, true>;
-        orientation: Prop$1<"horizontal" | "vertical", true>;
-        live: Prop$1<boolean, false>;
-        on_change: Prop$1<(...args: any[]) => unknown, false>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        value: Prop<number | null, true>;
+        min: Prop<number, true>;
+        max: Prop<number, true>;
+        step: Prop<number, true>;
+        orientation: Prop<"horizontal" | "vertical", true>;
+        live: Prop<boolean, false>;
+        on_change: Prop<(...args: any[]) => unknown, false>;
     }>;
     switch: WidgetFunction<readonly ["active"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        active: Prop$1<boolean, true>;
-        on_toggle: Prop$1<(...args: any[]) => unknown, false>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        active: Prop<boolean, true>;
+        on_toggle: Prop<(...args: any[]) => unknown, false>;
     }>;
     entry: WidgetFunction<readonly ["text"], {
-        name: Prop$1<string, false>;
-        class: Prop$1<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
-        id: Prop$1<string, false>;
-        tone: Prop$1<string | null, true>;
-        emphasis: Prop$1<string | null, true>;
-        variant: Prop$1<string | null, true>;
-        size: Prop$1<string | null, true>;
-        surface: Prop$1<string | null, true>;
-        visible: Prop$1<boolean, true>;
-        tooltip: Prop$1<string | number | object | null, true>;
-        tooltip_markup: Prop$1<string | number | null, true>;
-        sensitive: Prop$1<boolean, true>;
-        hexpand: Prop$1<boolean, true>;
-        vexpand: Prop$1<boolean, true>;
-        halign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        valign: Prop$1<"center" | "end" | "fill" | "start", true>;
-        span: Prop$1<number, true>;
-        min_width: Prop$1<number, true>;
-        min_height: Prop$1<number, true>;
-        on_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_right_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_middle_click: Prop$1<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
-        on_scroll: Prop$1<(...args: any[]) => unknown, false>;
-        on_hover: Prop$1<(...args: any[]) => unknown, false>;
-        dropdown: Prop$1<false | Blueprint | Content | DropdownSpec, false>;
-        status: Prop$1<Action | Source$1<any>, false>;
-        text: Prop$1<string | number | null, true>;
-        placeholder: Prop$1<string, true>;
-        password: Prop$1<boolean, false>;
-        on_change: Prop$1<(...args: any[]) => unknown, false>;
-        on_submit: Prop$1<(...args: any[]) => unknown, false>;
+        name: Prop<string, false>;
+        class: Prop<string | (Signal$3<any> | (() => unknown) | ClassNames)[] | Record<string, unknown> | null, true>;
+        id: Prop<string, false>;
+        tone: Prop<string | null, true>;
+        emphasis: Prop<string | null, true>;
+        variant: Prop<string | null, true>;
+        size: Prop<string | null, true>;
+        surface: Prop<string | null, true>;
+        visible: Prop<boolean, true>;
+        tooltip: Prop<string | number | object | null, true>;
+        tooltip_markup: Prop<string | number | null, true>;
+        sensitive: Prop<boolean, true>;
+        hexpand: Prop<boolean, true>;
+        vexpand: Prop<boolean, true>;
+        halign: Prop<"center" | "end" | "fill" | "start", true>;
+        valign: Prop<"center" | "end" | "fill" | "start", true>;
+        span: Prop<number, true>;
+        min_width: Prop<number, true>;
+        min_height: Prop<number, true>;
+        on_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_right_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_middle_click: Prop<(string | Signal$3<any> | (() => unknown))[] | ((...args: any[]) => unknown), false>;
+        on_scroll: Prop<(...args: any[]) => unknown, false>;
+        on_hover: Prop<(...args: any[]) => unknown, false>;
+        dropdown: Prop<false | Blueprint | Content | DropdownSpec, false>;
+        status: Prop<Action | Source$1<any>, false>;
+        text: Prop<string | number | null, true>;
+        placeholder: Prop<string, true>;
+        password: Prop<boolean, false>;
+        on_change: Prop<(...args: any[]) => unknown, false>;
+        on_submit: Prop<(...args: any[]) => unknown, false>;
     }>;
     each: WidgetFunction<readonly ["items", "row"], {
-        items: Prop$1<unknown, true>;
-        key: Prop$1<unknown, false>;
-        row: Prop$1<(...args: any[]) => unknown, false>;
+        items: Prop<unknown, true>;
+        key: Prop<unknown, false>;
+        row: Prop<(...args: any[]) => unknown, false>;
     }>;
     show: WidgetFunction<readonly ["when", "child", "fallback"], {
-        when: Prop$1<unknown, true>;
-        child: Prop$1<unknown, false>;
-        fallback: Prop$1<unknown, false>;
+        when: Prop<unknown, true>;
+        child: Prop<unknown, false>;
+        fallback: Prop<unknown, false>;
     }>;
     match: WidgetFunction<readonly ["value", "cases", "fallback"], {
-        value: Prop$1<unknown, true>;
-        cases: Prop$1<unknown, false>;
-        fallback: Prop$1<unknown, false>;
+        value: Prop<unknown, true>;
+        cases: Prop<unknown, false>;
+        fallback: Prop<unknown, false>;
     }>;
     dropdown: typeof dropdown;
     counter: DefinedWidget<readonly [Check$3<string | IconRef | null>, Check$4<unknown>], {

@@ -2,7 +2,9 @@
 // `n.map(x => x.title)`. A field that holds a signal (a service's live item) is read through, and
 // set through when that signal is writable; one that holds a function (a method) stays a
 // function, calling the current item's.
-import { as_signal, Derive, Signal, value_of } from '../signal.js';
+import { as_signal, Derive, is_writable, value_of, WritableView } from '../signal.js';
+
+/** @typedef {import('../signal.js').Signal} Signal */
 
 /**
  * A record whose every field is a cached signal of that field of `item`'s current value, or for
@@ -14,7 +16,7 @@ import { as_signal, Derive, Signal, value_of } from '../signal.js';
  */
 export function fields(item) {
     const signal = as_signal(item);
-    /** @type {Map<string, Field | ((...args: unknown[]) => unknown)>} */
+    /** @type {Map<string, Field | WritableView | ((...args: unknown[]) => unknown)>} */
     const cache = new Map();
     return new Proxy(Object.create(null), {
         get(_, key) {
@@ -24,7 +26,7 @@ export function fields(item) {
                 field =
                     typeof signal.peek()?.[key] === 'function'
                         ? method(signal, key)
-                        : new Field(signal, key);
+                        : field_of(signal, key);
                 cache.set(key, field);
             }
             return field;
@@ -32,7 +34,7 @@ export function fields(item) {
     });
 }
 
-/** One field of an item's signal: pending while the item is. */
+/** One field of an item's signal: pending while the item is. Read-only. */
 export class Field extends Derive {
     /**
      * @param {Signal} item
@@ -40,27 +42,40 @@ export class Field extends Derive {
      */
     constructor(item, key) {
         super(() => value_of(item.get()?.[key]));
-        this.item = item;
-        this.key = key;
     }
+}
 
-    /**
-     * Sets the current item's field, when it holds a writable signal; nothing while the item is
-     * pending or `null`.
-     *
-     * @param {unknown} value
-     */
-    set(value) {
-        const item = this.item.peek();
-        if (item == null) return;
-        const field = item[this.key];
-        // Writable signals (a State, a service's writable field) have `set`; a Derive hasn't.
-        const set = field instanceof Signal && /** @type {{ set?: unknown }} */ (field).set;
-        if (typeof set !== 'function') {
-            throw new Error(`bar.fields: '${this.key}' isn't a writable signal`);
-        }
-        set.call(field, value);
-    }
+/**
+ * A field of an item whose field holds a writable signal, as that signal is writable: `set`
+ * sets the current item's, and does nothing while the item is pending or `null`.
+ *
+ * @param {Signal} item
+ * @param {string} key
+ * @returns {WritableView}
+ */
+function writable_field(item, key) {
+    return new WritableView(new Field(item, key), (value) => {
+        const current = item.peek();
+        if (current == null) return;
+        const field = current[key];
+        if (!is_writable(field)) throw new Error(`bar.fields: '${key}' isn't a writable signal`);
+        field.set(value);
+    });
+}
+
+/**
+ * The signal of `key` of the item `item` holds now: writable when that is a writable signal. With
+ * no item yet (pending, or `null` as a service's monitor is while there is none) it can't be told,
+ * so it is writable, and `set` throws if the item that comes has no writable signal there.
+ *
+ * @param {Signal} item
+ * @param {string} key
+ * @returns {Field | WritableView}
+ */
+function field_of(item, key) {
+    const current = item.peek();
+    const writable = current == null || is_writable(current[key]);
+    return writable ? writable_field(item, key) : new Field(item, key);
 }
 
 /**

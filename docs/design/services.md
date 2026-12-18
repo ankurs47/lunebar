@@ -11,7 +11,7 @@ through the bridge; config code sees them as `svc.<name>`, each field a signal
   the interpreter. JS can replace any of them (`source` option).
 - **Work follows demand**: a feed runs while any of its fields is read, lingers 10 s, then
   stops. Only intents (Bluetooth discovery, fast DDC/CI) are held explicitly.
-- **State is fields; actions are methods.** Setters are writable fields, not `set_x()` methods.
+- **State is fields; actions are methods.** Setters are writable fields, not `set_x()` methods. A writable signal is marked `WRITABLE` and has `set`, `update` and `toggle` (`State`, `WritableView`); `is_writable()` checks the mark, so a read-only `Field` or a custom feed's state never passes.
 - **Data, not presentation:** no icons from thresholds, colors or formatted strings.
 - **Missing is `available: false`** with neutral values, never an error per update.
 - D-Bus proxies never auto-start a daemon and time out after 5 s. GeoClue is the one exception

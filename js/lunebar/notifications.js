@@ -13,7 +13,7 @@ import { effect } from './effect.js';
 import { host } from './host.js';
 import { mako } from './mako.js';
 import { Owner, on_cleanup } from './owner.js';
-import { Derive, PENDING, State } from './signal.js';
+import { PENDING, State, WritableView } from './signal.js';
 import { source } from './source.js';
 import { swaync } from './swaync.js';
 
@@ -72,21 +72,15 @@ const logged = new Set();
 /**
  * `svc.notifications.dnd`: the daemon's DND; `set(on)` asks the daemon, and the value moves when
  * it confirms.
+ *
+ * @param {import('./signal.js').Signal<boolean>} dnd
+ * @param {(on: boolean) => void} write
+ * @returns {WritableView<boolean>}
  */
-class Dnd extends Derive {
-    /**
-     * @param {() => boolean} fn
-     * @param {(on: boolean) => void} write
-     */
-    constructor(fn, write) {
-        super(fn);
-        this.write = write;
-    }
-
-    /** @param {boolean} on */
-    set(on) {
-        if (on !== this.peek()) this.write(on);
-    }
+function writable_dnd(dnd, write) {
+    return new WritableView(dnd, (on) => {
+        if (on !== dnd.peek()) write(on);
+    });
 }
 
 /**
@@ -204,10 +198,7 @@ function methods(fields, live, centre) {
     const now = () => live.adapter;
     return {
         ...fields,
-        dnd: new Dnd(
-            () => fields.dnd.get(),
-            (on) => usable(now(), 'dnd').set_dnd(on),
-        ),
+        dnd: writable_dnd(fields.dnd, (on) => usable(now(), 'dnd').set_dnd(on)),
         toggle_panel: () => (usable(now(), 'panel').toggle_panel ?? centre)(),
         dismiss: (/** @type {number} */ id) => usable(now(), 'dismiss').dismiss?.(id),
         clear: () => usable(now(), 'dismiss').clear?.(),

@@ -2,6 +2,7 @@
 
 import { flush } from 'lunebar:/lunebar/effect.js';
 import { host } from 'lunebar:/lunebar/host.js';
+import { is_writable, read_only, WritableView } from 'lunebar:/lunebar/signal.js';
 import { derive, effect, history, on_cleanup, source, state } from 'lunebar';
 import { assert_eq, run, settle, test } from './harness.js';
 
@@ -11,6 +12,25 @@ test('set changes the value at once', () => {
     assert_eq(s.get(), 2);
     s.update((x) => x + 1);
     assert_eq(s.peek(), 3);
+});
+
+test('a writable view sets through its write; only writable signals pass is_writable', async () => {
+    const source_state = state(false);
+    /** @type {boolean[]} */
+    const asked = [];
+    const view = new WritableView(source_state, (v) => asked.push(v));
+    view.set(true);
+    view.toggle();
+    view.update((v) => !v);
+    assert_eq(asked, [true, true, true], 'the value moves only when the source does');
+    source_state.set(true);
+    assert_eq(view.peek(), true);
+    assert_eq([state(1), view].map(is_writable), [true, true]);
+    assert_eq(
+        [derive(() => 1), read_only(source_state), source_state.map((v) => v)].map(is_writable),
+        [false, false, false],
+    );
+    assert_eq(read_only(source_state).peek(), true);
 });
 
 test('effects run now, then once per flush however many sets', async () => {
@@ -208,6 +228,27 @@ test('unread derives and stopped effects are freed', async () => {
         const stop = effect(() => read.get());
         stop();
         refs.push(new WeakRef(d), new WeakRef(read));
+    })();
+    await settle();
+    host.gc();
+    assert_eq(
+        refs.map((r) => r.deref() === undefined),
+        [true, true],
+    );
+});
+
+test('writable and read-only views are freed with their last reference', async () => {
+    const s = state(1);
+    /** @type {WeakRef<object>[]} */
+    const refs = [];
+    (() => {
+        const view = new WritableView(s, () => {});
+        const read = read_only(s);
+        view.get();
+        read.get();
+        const stop = effect(() => view.get() + read.get());
+        stop();
+        refs.push(new WeakRef(view), new WeakRef(read));
     })();
     await settle();
     host.gc();
