@@ -94,11 +94,9 @@ export const group = define({
         const modules = new Modules();
         groups.set(widget, modules);
         const shown = new ChildVisibility(mount.owner);
-        // `visible` combines with whether any child is: applied here, not by apply_common.
-        const { visible: _, ...rest } = bp.props;
-        apply_common(widget, bp.with_props(rest), mount);
+        shown.gate(widget);
+        const root = apply_common(widget, bp, mount);
         fill(new Range(shown.host(group_host(widget, modules))), bp.children, mount);
-        shown.show_while(widget, bp, mount);
-        return widget;
+        return root;
     },
 });

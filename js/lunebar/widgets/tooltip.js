@@ -2,8 +2,10 @@
 // way every widget shares: `Title · detail` on the first line, then what the clicks do,
 // `Click to open mixer · middle-click to mute · scroll to adjust volume`. A plain string still works.
 
+import { mismatch } from '../arguments.js';
 import { a, is_plain_object } from '../config.js';
-import { Signal } from '../signal.js';
+import { PENDING, Signal } from '../signal.js';
+import { report_at } from './site.js';
 
 /** The hints, in the order they show, and how each is written. */
 const HINTS = Object.freeze({
@@ -108,4 +110,44 @@ function hint_line(hints) {
 function read(part) {
     const v = part instanceof Signal ? part.get() : typeof part === 'function' ? part() : part;
     return v == null || v === '' ? null : String(v);
+}
+
+/**
+ * The tooltip prop `key` of `bp` as a function to read in an effect: its text, null when the prop
+ * is absent, empty or pending. A value of the wrong shape is reported at the blueprint's site and
+ * the last valid text kept.
+ *
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {'tooltip' | 'tooltip_markup'} key
+ * @returns {() => string | null}
+ */
+export function tooltip_reader(bp, key) {
+    if (!(key in bp.props)) return () => null;
+    // Only `tooltip` takes the structured form; the markup's own check is text.
+    const given = key === 'tooltip' ? as_tooltip(bp.props[key]) : bp.props[key];
+    const { check } = bp.primitive.props[key];
+    /** @type {string | null} the last valid text, kept while a value fails the check */
+    let last = null;
+    return () => {
+        let v;
+        try {
+            v =
+                given instanceof Signal
+                    ? given.get()
+                    : typeof given === 'function'
+                      ? given()
+                      : given;
+        } catch (e) {
+            if (e === PENDING) return null;
+            throw e;
+        }
+        const expected = check(v);
+        if (!expected) {
+            last = v == null || v === '' ? null : String(v);
+            return last;
+        }
+        const what = `w.${bp.primitive.type}: ${mismatch(`'${key}'`, expected, v)}`;
+        report_at(bp.site, what, 'a prop');
+        return last;
+    };
 }

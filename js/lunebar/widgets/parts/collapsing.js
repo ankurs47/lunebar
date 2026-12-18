@@ -35,10 +35,9 @@ export const collapsing = define({
         const shown =
             /** @type {ChildVisibility | undefined} checked by the prop */ (bp.props.tracker) ??
             new ChildVisibility(mount.owner);
-        // `visible` combines with whether any child is: applied here, not by apply_common.
-        const { visible: _, caption, horizontal: __, tracker: ___, ...rest } = bp.props;
-        apply_common(widget, bp.with_props(rest), mount);
-        const first = caption_widget(caption, mount);
+        shown.gate(widget);
+        const root = apply_common(widget, bp, mount);
+        const first = caption_widget(bp.props.caption, mount);
         if (first) widget.place(first, null);
         const host = box_host(widget);
         const after_caption = {
@@ -47,8 +46,7 @@ export const collapsing = define({
             remove: host.remove,
         };
         fill(new Range(shown.host(after_caption)), bp.children, mount);
-        shown.show_while(widget, bp, mount);
-        return widget;
+        return root;
     },
 });
 

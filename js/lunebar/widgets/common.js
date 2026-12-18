@@ -8,22 +8,16 @@ import { report } from '../report.js';
 import { is_writable, peek_of } from '../signal.js';
 import { spawn } from '../streams.js';
 import { call } from '../task.js';
-import { Anchor } from './anchor.js';
+import { Anchor, anchor_host } from './anchor.js';
 import { bind, bind_prop, bind_props } from './bind.js';
 import { as_spec } from './dropdown.js';
 import { class_list } from './props.js';
 import { report_at } from './site.js';
 import { set_span } from './span.js';
 import { apply_status } from './status.js';
-import { as_tooltip, tooltip_check } from './tooltip.js';
+import { tooltip_reader } from './tooltip.js';
 import { gtk_limit, Widget } from './widget.js';
 
-/**
- * The widgets whose GTK widget lays its children out with a layout manager. GTK presents a
- * popover again, at its content's new size, only as such an anchor is allocated: on any other
- * (an image, a label) a dropdown keeps the size it opened at and clips what unfolds in it.
- */
-const PRESENTS_POPOVERS = new Set(['box', 'button', 'grid', 'overlay']);
 const CLICKS = /** @type {const} */ ([
     ['on_click', 1],
     ['on_middle_click', 2],
@@ -32,7 +26,6 @@ const CLICKS = /** @type {const} */ ([
 
 /** The common props that are GTK properties of the same name (alignments are its enum nicks). */
 const SAME_NAMED = Object.freeze({
-    visible: 'visible',
     sensitive: 'sensitive',
     hexpand: 'hexpand',
     vexpand: 'vexpand',
@@ -46,7 +39,7 @@ const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 
 /**
  * Applies the common props of `bp` to `widget`, binding the reactive ones under the mount's owner;
  * returns what goes in the parent: `widget`, or a box holding it when it has a dropdown but
- * can't anchor one (`PRESENTS_POPOVERS`), which then takes the common props.
+ * can't anchor one (`anchor_host`), which then takes the common props.
  *
  * @param {Widget} leaf
  * @param {import('./blueprint.js').Blueprint} bp
@@ -55,17 +48,17 @@ const NAMED_CLASS_PROPS = /** @type {const} */ (['tone', 'emphasis', 'variant', 
  * @returns {Widget}
  */
 export function apply_common(leaf, bp, mount, confirm = null) {
-    const widget = anchor_for(leaf, bp, mount);
+    const widget = anchor_host(leaf, bp, mount);
     apply_names(widget, bp, mount);
     apply_class_props(widget, bp, mount);
     const spec = as_spec(bp.props.dropdown);
     const anchor = spec ? new Anchor(widget, bp, spec, mount) : null;
-    const { visible, ...packing } = SAME_NAMED;
-    bind_props(widget, bp, mount, packing);
+    bind_props(widget, bp, mount, SAME_NAMED);
     bind_prop(bp, 'min_width', mount, (v) => widget.set('width_request', gtk_limit(v)));
     bind_prop(bp, 'min_height', mount, (v) => widget.set('height_request', gtk_limit(v)));
-    // An anchor stays shown while its own dropdown is open (dropdowns.md, "Behaviour").
-    bind_prop(bp, 'visible', mount, (v) => (anchor ? anchor.show(v) : widget.set(visible, v)));
+    // One gate of the widget's visibility: a container's children and an open dropdown's hold
+    // compose with it, not through the prop.
+    bind_prop(bp, 'visible', mount, (v) => widget.gate('prop', v));
     apply_tooltips(widget, bp, mount, confirm?.prompt ?? null);
     bind_prop(bp, 'span', mount, (v) => set_span(widget, v));
     connect_handlers(widget, bp, mount, anchor, confirm?.guard ?? ((run) => run));
@@ -95,49 +88,19 @@ function apply_tooltips(widget, bp, mount, prompt) {
             p === null ? widget.set(...last) : widget.set('tooltip_text', p);
         bind(mount.owner, prompt, show, "the 'confirm' prompt");
     }
-    if ('status' in bp.props) apply_status(widget, bp, mount, set);
-    else {
-        bind_prop(bp, 'tooltip_markup', mount, (v) => set('tooltip_markup', v ? String(v) : null));
-        if ('tooltip' in bp.props) bind_tooltip(bp, mount, (v) => set('tooltip_text', v));
+    if ('status' in bp.props) {
+        apply_status(widget, bp, mount, set);
+        return;
     }
-}
-
-/**
- * Binds the `tooltip` prop, text or structured (`as_tooltip`), as `bind_prop` binds a prop:
- * a value of the wrong shape is reported, a pending one clears it.
- *
- * @param {import('./blueprint.js').Blueprint} bp
- * @param {import('./mount.js').Mount} mount
- * @param {(v: string | null) => void} apply
- */
-function bind_tooltip(bp, mount, apply) {
-    const what = `w.${bp.primitive.type} 'tooltip'`;
-    const show = (/** @type {unknown} */ v) => {
-        const expected = tooltip_check(v);
-        if (expected)
-            report_at(
-                bp.site,
-                `w.${bp.primitive.type}: ${mismatch("'tooltip'", expected, v)}`,
-                'a prop',
-            );
-        else apply(v == null || v === '' ? null : String(v));
-    };
-    bind(mount.owner, as_tooltip(bp.props.tooltip), show, what, () => apply(null));
-}
-
-/**
- * `leaf`, or a box holding it when it has a dropdown and can't anchor one.
- *
- * @param {Widget} leaf
- * @param {import('./blueprint.js').Blueprint} bp
- * @param {import('./mount.js').Mount} mount
- */
-function anchor_for(leaf, bp, mount) {
-    if (!as_spec(bp.props.dropdown) || PRESENTS_POPOVERS.has(leaf.type)) return leaf;
-    const box = mount.widget('box');
-    box.add_class('anchor');
-    box.place(leaf, null);
-    return box;
+    /** @type {['tooltip' | 'tooltip_markup', string][]} */
+    const keys = [
+        ['tooltip_markup', 'tooltip_markup'],
+        ['tooltip', 'tooltip_text'],
+    ];
+    for (const [key, property] of keys.filter(([key]) => key in bp.props)) {
+        const what = `w.${bp.primitive.type} '${key}'`;
+        bind(mount.owner, tooltip_reader(bp, key), (v) => set(property, v), what);
+    }
 }
 
 /**
