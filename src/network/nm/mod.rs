@@ -7,7 +7,6 @@
 // every proxy and keeps the snapshot.
 mod feeds;
 mod kinds;
-mod objects;
 mod reconcile;
 mod requests;
 mod waits;

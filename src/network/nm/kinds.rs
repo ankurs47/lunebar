@@ -1,29 +1,32 @@
-// The NetworkManager objects the backend follows, one `Objects` per interface.
+// The NetworkManager objects the backend follows, one `ProxySet` per interface.
 use std::rc::Rc;
 
-use super::objects::{Hook, Objects};
+use super::NAME;
+use crate::dbus::{Bus, Hook, ProxySet};
 
 /// One kind of object per interface.
 pub(super) struct Kinds {
-    pub(super) devices: Rc<Objects>,
-    pub(super) wireless: Rc<Objects>,
-    pub(super) active: Rc<Objects>,
-    pub(super) ip4: Rc<Objects>,
-    pub(super) access_points: Rc<Objects>,
-    pub(super) profiles: Rc<Objects>,
+    pub(super) devices: Rc<ProxySet>,
+    pub(super) wireless: Rc<ProxySet>,
+    pub(super) active: Rc<ProxySet>,
+    pub(super) ip4: Rc<ProxySet>,
+    pub(super) access_points: Rc<ProxySet>,
+    pub(super) profiles: Rc<ProxySet>,
 }
 
 impl Kinds {
     /// Each kind calls `refresh` when its objects change; a new profile also calls `on_profile`.
     pub(super) fn new(refresh: &Rc<dyn Fn()>, on_profile: Hook) -> Self {
-        let objects = |iface| Objects::new(iface, refresh.clone());
+        let objects = |iface| ProxySet::new(Bus::System, NAME, iface, refresh.clone());
         Self {
             devices: objects("org.freedesktop.NetworkManager.Device"),
             wireless: objects("org.freedesktop.NetworkManager.Device.Wireless"),
             active: objects("org.freedesktop.NetworkManager.Connection.Active"),
             ip4: objects("org.freedesktop.NetworkManager.IP4Config"),
             access_points: objects("org.freedesktop.NetworkManager.AccessPoint"),
-            profiles: Objects::with_hook(
+            profiles: ProxySet::with_hook(
+                Bus::System,
+                NAME,
                 "org.freedesktop.NetworkManager.Settings.Connection",
                 refresh.clone(),
                 Some(on_profile),
@@ -31,7 +34,7 @@ impl Kinds {
         }
     }
 
-    pub(super) fn all(&self) -> [&Rc<Objects>; 6] {
+    pub(super) fn all(&self) -> [&Rc<ProxySet>; 6] {
         [
             &self.devices,
             &self.wireless,
