@@ -831,6 +831,20 @@ declare function all<L extends readonly Item[] | []>(list: L): Promise<{ -readon
  */
 declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[number]>>;
 
+/**
+ * A signal of one feed, made by `feed.state(init)`: pending until the feed's `ready()`, which
+ * gives it `init` if the feed hasn't set it by then. Reading it counts as reading the feed.
+ *
+ * @template [T=any]
+ * @extends {State<T>}
+ */
+declare class FeedState<T = any> extends State$2<T> {
+    get(): T;
+    peek(): T;
+    /** @param {(value: any) => any} fn */
+    update(fn: (value: any) => any): void;
+    toggle(): void;
+}
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
 declare class Feed {
     #private;
@@ -839,9 +853,9 @@ declare class Feed {
      *
      * @template T
      * @param {T} init its value once `ready()` is called without it being set
-     * @returns {State<T>}
+     * @returns {FeedState<T>}
      */
-    state<T>(init: T): State$2<T>;
+    state<T>(init: T): FeedState<T>;
     /**
      * Runs the feed for one linger period, resolving at its `ready()`: for a method that needs
      * the connection.
@@ -850,6 +864,15 @@ declare class Feed {
      */
     use(): Promise<void>;
 }
+type ReadOnlyFeedStates<T> = {
+    [K in keyof T]: T[K] extends FeedState<infer U> ? Signal$3<U> : T[K];
+};
+/**
+ * `T` with each `feed.state` field a read-only signal, as readers see it.
+ *
+ * @template T
+ * @typedef {{ [K in keyof T]: T[K] extends FeedState<infer U> ? import('./signal.js').Signal<U> : T[K] }} ReadOnlyFeedStates
+ */
 /**
  * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
  *
@@ -857,7 +880,7 @@ declare class Feed {
  * @param {string} name unique, `snake_case`
  * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
- * @returns {Readonly<T & { available: State<boolean> }>} each `feed.state` shows as a read-only signal
+ * @returns {Readonly<ReadOnlyFeedStates<T> & { available: State<boolean> }>}
  */
 declare function service<T extends Record<string, unknown>>(name: string, setup: (tools: {
     available: State$2<boolean>;
@@ -868,7 +891,7 @@ declare function service<T extends Record<string, unknown>>(name: string, setup:
         linger?: number | string;
     }) => Feed;
     family: typeof family;
-}) => T): Readonly<T & {
+}) => T): Readonly<ReadOnlyFeedStates<T> & {
     available: State$2<boolean>;
 }>;
 

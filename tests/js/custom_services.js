@@ -41,7 +41,7 @@ test('feed signals are read-only to a reader; a state the service returns stays 
         return { fed: f.state(1), own: state(2) };
     });
     assert_eq([is_writable(made.fed), is_writable(made.own)], [false, true]);
-    assert_eq(made.fed.set, undefined);
+    assert_eq(/** @type {{ set?: unknown }} */ (made.fed).set, undefined);
 });
 
 test('a feed runs while one of its signals is read, and stops after the linger', async () => {

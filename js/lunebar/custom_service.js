@@ -162,7 +162,7 @@ class Feed {
      *
      * @template T
      * @param {T} init its value once `ready()` is called without it being set
-     * @returns {State<T>}
+     * @returns {FeedState<T>}
      */
     state(init) {
         return new FeedState(init, this);
@@ -206,13 +206,20 @@ function feed(feeds, name, start, opts = {}) {
 }
 
 /**
+ * `T` with each `feed.state` field a read-only signal, as readers see it.
+ *
+ * @template T
+ * @typedef {{ [K in keyof T]: T[K] extends FeedState<infer U> ? import('./signal.js').Signal<U> : T[K] }} ReadOnlyFeedStates
+ */
+
+/**
  * `bar.service(name, setup)`: the service `setup` returns, plus `available`.
  *
  * @template {Record<string, unknown>} T
  * @param {string} name unique, `snake_case`
  * @param {(tools: { available: State<boolean>, options: import('./signal.js').Signal<Record<string, unknown>>, feed: (name: string, start: (feed: { ready: () => void }) => unknown, opts?: { linger?: number | string }) => Feed, family: typeof family }) => T} setup
  * `options` holds the config's `services.<name>`, `{}` until it's loaded
- * @returns {Readonly<T & { available: State<boolean> }>} each `feed.state` shows as a read-only signal
+ * @returns {Readonly<ReadOnlyFeedStates<T> & { available: State<boolean> }>}
  */
 export function service(name, setup) {
     check_name(name);
@@ -241,7 +248,10 @@ export function service(name, setup) {
         // Named only now: a setup that failed leaves the name free for the fix on reload.
         made.set(name, feeds);
         options_of.set(name, options);
-        return Object.freeze({ ...gated(name, declared, available), available });
+        // gated() swaps each FeedState for its read-only view, which the return type states.
+        return /** @type {any} */ (
+            Object.freeze({ ...gated(name, declared, available), available })
+        );
     } catch (e) {
         owner.dispose();
         throw e;
