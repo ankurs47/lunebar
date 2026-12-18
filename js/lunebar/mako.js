@@ -180,11 +180,10 @@ class Seen {
     /**
      * @param {Raw} raw
      * @param {boolean} live
-     * @param {number} [time] when it was first seen, else as noted (a past one never seen shown
-     *   was there before Lunebar: null)
-     * @returns {Entry}
+     * @returns {Entry} its time is when it was first seen (a past one never seen shown was there
+     *   before Lunebar: null)
      */
-    entry(raw, live, time) {
+    entry(raw, live) {
         /** @type {Entry} */
         const e = {
             id: Number(raw.id),
@@ -197,7 +196,7 @@ class Seen {
             actions: Object.entries(raw.actions ?? {}).map(([key, label]) => ({ key, label })),
             live,
         };
-        e.time = time ?? this.times.get(this.raw_key(raw)) ?? null;
+        e.time = this.times.get(this.raw_key(raw)) ?? null;
         return Object.freeze(e);
     }
 }

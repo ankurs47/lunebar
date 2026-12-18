@@ -119,14 +119,18 @@ test('bad arguments throw at the call, and bar.dbus is frozen', async () => {
     const p = await owner.run(() => bus.proxy(service.name));
     for (const bad of [
         () => bus.watch_name(/** @type {any} wrong on purpose */ (7)),
+        () => bus.proxy(/** @type {any} */ (7)),
+        () => bus.objects(/** @type {any} */ (7), '/'),
         () => bus.objects(service.name, /** @type {any} */ (5)),
+        () => p.on(/** @type {any} */ (7), () => {}),
         () => p.prop(/** @type {any} */ (1)),
         () => p.call(/** @type {any} */ (null)),
         () => p.on('Ping', /** @type {any} */ ('not a function')),
     ]) {
         assert_eq(thrown(bad).message.includes('expected'), true, 'a message naming the argument');
     }
-    assert_eq(Object.isFrozen(dbus) && Object.isFrozen(dbus.session), true, 'frozen');
+    const frozen = [dbus, dbus.system, dbus.session].map((b) => Object.isFrozen(b));
+    assert_eq(frozen, [true, true, true], 'frozen');
     owner.dispose();
 });
 
