@@ -60,7 +60,7 @@ function visible_with_text(bp, has_text) {
     if ('visible' in bp.props) return bp;
     if (!has_text && bp.props.text != null) return bp;
     const visible = has_text ?? false;
-    return new Blueprint(bp.primitive, { ...bp.props, visible }, bp.children, bp.site);
+    return bp.with_props({ ...bp.props, visible });
 }
 
 /** `w.label(text, { markup, max_chars, wrap, xalign })`; `markup: true` reads text as Pango markup. */

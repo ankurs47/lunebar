@@ -3,7 +3,7 @@
 // itself; anywhere else (in a module, in a dropdown) it is a plain row. It hides while none of its
 // children is visible.
 
-import { Blueprint, define } from './blueprint.js';
+import { define } from './blueprint.js';
 import { ChildVisibility } from './child_visibility.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
@@ -96,7 +96,7 @@ export const group = define({
         const shown = new ChildVisibility(mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, ...rest } = bp.props;
-        apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
+        apply_common(widget, bp.with_props(rest), mount);
         fill(new Range(shown.host(group_host(widget, modules))), bp.children, mount);
         shown.show_while(widget, bp, mount);
         return widget;

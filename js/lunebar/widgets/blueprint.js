@@ -6,7 +6,7 @@ import { check_options } from '../arguments.js';
 import { a, is_plain_object } from '../config.js';
 import { IconRef } from '../icons/icon.js';
 import { Signal } from '../signal.js';
-import { is_dynamic } from './props.js';
+import { passes } from './props.js';
 import { call_site, error_at } from './site.js';
 
 /**
@@ -59,6 +59,10 @@ export class Blueprint {
     children;
     /** @internal @type {import('./site.js').Site | null} */
     site;
+    /** @internal @type {readonly unknown[]} a `w.define` widget's content arguments */
+    content;
+    /** @internal @type {unknown} what a `w.define` widget's `setup` returned */
+    shared;
 
     /**
      * @internal
@@ -66,13 +70,27 @@ export class Blueprint {
      * @param {Record<string, unknown>} props
      * @param {readonly Child[]} children
      * @param {import('./site.js').Site | null} site
+     * @param {{ content?: readonly unknown[], shared?: unknown }} [made] what `w.define` keeps
      */
-    constructor(primitive, props, children, site) {
+    constructor(primitive, props, children, site, { content = [], shared } = {}) {
         this.primitive = primitive;
         this.props = Object.freeze(props);
         this.children = Object.freeze(children);
         this.site = site;
+        this.content = Object.freeze(content);
+        this.shared = shared;
         Object.freeze(this);
+    }
+
+    /**
+     * This blueprint with other props: the same primitive, children and what `w.define` kept.
+     *
+     * @internal
+     * @param {Record<string, unknown>} props
+     */
+    with_props(props) {
+        const { primitive, children, site, content, shared } = this;
+        return new Blueprint(primitive, props, children, site, { content, shared });
     }
 }
 
@@ -111,21 +129,51 @@ export class Blueprint {
  */
 export function define(primitive) {
     const api = `w.${primitive.type}`;
-    const checks = prop_checks(primitive);
+    const checks = prop_checks(primitive.props);
     return (...args) => {
         const site = call_site();
         const [options, children] = split_arguments(primitive, args, site);
-        const props = check_options(api, checks, options, site);
-        if ('tooltip' in props && 'tooltip_markup' in props) {
-            throw error_at(
-                site,
-                `${api}: 'tooltip' is plain text, 'tooltip_markup' markup: give one`,
-            );
-        }
-        const wrong = primitive.check?.(props);
-        if (wrong) throw error_at(site, `${api}: ${wrong}`);
+        const props = check_call(api, checks, options, site, primitive.check);
         return new Blueprint(primitive, props, flatten(primitive, children, site), site);
     };
+}
+
+/**
+ * The options of one call checked against `props`, as every widget function does it, throwing at
+ * the caller's line: each prop's check (a reactive prop's signal or function passes, its values
+ * are checked as they come), then that `tooltip` and `tooltip_markup` aren't both given, then what
+ * `together` says of the props as a whole.
+ *
+ * @param {string} api `'w.label'`
+ * @param {Record<string, import('../checks.js').Check>} checks from `prop_checks`, made once
+ * @param {unknown} options
+ * @param {import('./site.js').Site | null} site
+ * @param {(props: Record<string, unknown>) => string | null} [together]
+ * @returns {Record<string, unknown>}
+ */
+export function check_call(api, checks, options, site, together) {
+    const given = check_options(api, checks, options, site);
+    if ('tooltip' in given && 'tooltip_markup' in given) {
+        throw error_at(site, `${api}: 'tooltip' is plain text, 'tooltip_markup' markup: give one`);
+    }
+    const wrong = together?.(given);
+    if (wrong) throw error_at(site, `${api}: ${wrong}`);
+    return given;
+}
+
+/**
+ * What each of `props` takes at a call, for `check_call`.
+ *
+ * @param {Record<string, import('./props.js').Prop>} props
+ * @returns {Record<string, import('../checks.js').Check>}
+ */
+export function prop_checks(props) {
+    return Object.fromEntries(
+        Object.entries(props).map(([key, prop]) => [
+            key,
+            (/** @type {unknown} */ v) => passes(prop, v),
+        ]),
+    );
 }
 
 /**
@@ -157,22 +205,6 @@ function split_arguments(primitive, args, site) {
         else if (args[i] !== undefined) props[name] = args[i];
     });
     return [props, children];
-}
-
-/**
- * Each prop's check as `define` applies it: a reactive prop's signal or function passes, its
- * values are checked as they come.
- *
- * @param {Primitive} primitive
- * @returns {Record<string, import('../checks.js').Check>}
- */
-function prop_checks(primitive) {
-    return Object.fromEntries(
-        Object.entries(primitive.props).map(([key, prop]) => [
-            key,
-            (/** @type {unknown} */ v) => (prop.reactive && is_dynamic(v) ? null : prop.check(v)),
-        ]),
-    );
 }
 
 /**

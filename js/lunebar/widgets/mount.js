@@ -9,7 +9,7 @@ import { call } from '../task.js';
 import { Blueprint, flat_children } from './blueprint.js';
 import { icon } from './icon.js';
 import { label } from './label.js';
-import { is_empty } from './parts/text.js';
+import { is_empty } from './props.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
 

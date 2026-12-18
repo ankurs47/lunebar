@@ -4,7 +4,7 @@
 import { as_signal, Signal } from '../../signal.js';
 import { is_child } from '../blueprint.js';
 import { label } from '../label.js';
-import { is_dynamic } from '../props.js';
+import { is_dynamic, is_empty } from '../props.js';
 
 /** @type {import('../../checks.js').Check} */
 export const child = (v) =>
@@ -60,13 +60,4 @@ export function text_label(v, cls, options = {}) {
 export function current(v) {
     if (v instanceof Signal) return v.get();
     return typeof v === 'function' ? v() : v;
-}
-
-/**
- * Whether `v` shows nothing as text: `null`, `false` or `''`; `0` shows.
- *
- * @param {unknown} v
- */
-export function is_empty(v) {
-    return v == null || v === false || v === '';
 }

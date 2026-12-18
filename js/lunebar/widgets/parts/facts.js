@@ -9,8 +9,9 @@ import { each, key_check, list as list_check } from '../each.js';
 import { GAPS } from '../gap.js';
 import { grid } from '../grid.js';
 import { label } from '../label.js';
+import { is_empty } from '../props.js';
 import { field_text } from './table.js';
-import { current, is_empty } from './text.js';
+import { current } from './text.js';
 
 /**
  * `w.facts(entries, { key, gap, wrap, max_chars })`: a value takes the width left by the keys and
