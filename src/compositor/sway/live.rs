@@ -1,9 +1,9 @@
 // Keeps the lists up to date from Sway's events: mode and title changes apply in place, the rest
-// fetch a new snapshot. One fetch runs at a time; events during it fetch once more after it, so
-// the last snapshot is never older than the last event.
-use std::cell::{Cell, RefCell};
+// fetch a new snapshot (refetch.rs).
+use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use futures_util::future::LocalBoxFuture;
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
@@ -11,13 +11,13 @@ use super::ipc::{Connection, Message, SUBSCRIBE, ask};
 use super::messages::{EVENTS, QUERIES, Snapshot, event};
 use super::state::State;
 use crate::compositor::items::Items;
+use crate::compositor::refetch::{self, Refetch, Refetcher};
 
 pub struct Live {
     socket: String,
     items: Weak<Items>,
     pub state: RefCell<State>,
-    fetching: Cell<bool>,
-    stale: Cell<bool>,
+    refetcher: Refetcher,
 }
 
 /// The event connection; dropping it closes it.
@@ -31,14 +31,7 @@ impl Drop for Subscription {
 
 impl Live {
     pub fn new(socket: String, items: Weak<Items>) -> Rc<Self> {
-        Rc::new(Self {
-            socket,
-            items,
-            state: RefCell::default(),
-            // Until the first snapshot: events before it only make it stale.
-            fetching: Cell::new(true),
-            stale: Cell::new(false),
-        })
+        Rc::new(Self { socket, items, state: RefCell::default(), refetcher: Refetcher::default() })
     }
 
     /// Subscribes to the events, applying each batch of them from then on.
@@ -60,18 +53,6 @@ impl Live {
         Ok(Subscription(cancel))
     }
 
-    /// Fetches and publishes the first snapshot, then whatever events made stale meanwhile.
-    pub async fn first_snapshot(self: &Rc<Self>) -> Result<(), String> {
-        let snapshot = fetch(&self.socket).await;
-        self.fetching.set(false);
-        self.state.borrow_mut().set(snapshot?);
-        self.publish();
-        if self.stale.take() {
-            self.refresh();
-        }
-        Ok(())
-    }
-
     fn apply(self: &Rc<Self>, messages: &[Message]) {
         let (mut changed, mut stale) = (false, false);
         for event in messages.iter().filter_map(event) {
@@ -79,20 +60,27 @@ impl Live {
             changed |= in_place;
             stale |= !in_place;
         }
-        if changed {
-            self.publish();
-        }
-        if stale {
-            self.refresh();
-        }
+        refetch::events_applied(self, changed, stale);
+    }
+}
+
+impl Refetch for Live {
+    const BACKEND: &'static str = "sway";
+    type Snapshot = Snapshot;
+
+    fn refetcher(&self) -> &Refetcher {
+        &self.refetcher
     }
 
-    // Fetches a snapshot, or another after the one running.
-    fn refresh(self: &Rc<Self>) {
-        if self.fetching.replace(true) {
-            return self.stale.set(true);
-        }
-        glib::spawn_future_local(refetch(Rc::downgrade(self)));
+    fn fetch(&self) -> LocalBoxFuture<'static, Result<Snapshot, String>> {
+        let socket = self.socket.clone();
+        Box::pin(
+            async move { Snapshot::parse(&ask(&socket, &QUERIES.map(|query| (query, ""))).await?) },
+        )
+    }
+
+    fn set(&self, snapshot: Snapshot) {
+        self.state.borrow_mut().set(snapshot);
     }
 
     fn publish(&self) {
@@ -126,33 +114,4 @@ async fn read(mut connection: Connection, live: Weak<Live>) -> String {
         let Some(live) = live.upgrade() else { return "the backend stopped".to_owned() };
         live.apply(&messages);
     }
-}
-
-// Fetches until no event came during the last fetch, failed or not. A failure with no event since
-// waits for the next one, so a Sway that keeps failing isn't asked in a loop.
-async fn refetch(live: Weak<Live>) {
-    loop {
-        let Some(socket) = live.upgrade().map(|l| {
-            l.stale.set(false);
-            l.socket.clone()
-        }) else {
-            return;
-        };
-        let snapshot = fetch(&socket).await;
-        let Some(live) = live.upgrade() else { return };
-        match snapshot {
-            Ok(snapshot) => {
-                live.state.borrow_mut().set(snapshot);
-                live.publish();
-            }
-            Err(e) => log::warn!(target: "compositor", "sway: {e}"),
-        }
-        if !live.stale.get() {
-            return live.fetching.set(false);
-        }
-    }
-}
-
-async fn fetch(socket: &str) -> Result<Snapshot, String> {
-    Snapshot::parse(&ask(socket, &QUERIES.map(|query| (query, ""))).await?)
 }

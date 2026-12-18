@@ -19,6 +19,7 @@ use super::backend::Backend;
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
+use super::refetch;
 use crate::wayland::{Globals, Registry};
 use live::{Live, Subscription};
 
@@ -68,7 +69,7 @@ impl Sway {
         let live = Live::new(socket, Rc::downgrade(items));
         // Events from here on aren't missed: the snapshot comes after the subscription.
         let events = live.listen().await?;
-        live.first_snapshot().await?;
+        refetch::first_snapshot(&live).await?;
         *self.live.borrow_mut() = Some(live);
         Ok(events)
     }

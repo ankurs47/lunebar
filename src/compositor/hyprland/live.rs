@@ -1,25 +1,24 @@
 // Keeps the lists up to date from the event stream: in-place events publish at once, the rest
-// fetch a new snapshot. One fetch runs at a time; events during it fetch once more after it, so
-// the last snapshot is never older than the last event.
-use std::cell::{Cell, RefCell};
+// fetch a new snapshot (refetch.rs).
+use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
-use futures_util::future::try_join_all;
-use gtk::{gio, glib};
+use futures_util::future::{LocalBoxFuture, try_join_all};
+use gtk::gio;
 
 use super::ask;
 use super::events;
 use super::messages::{QUERIES, Snapshot};
 use super::state::State;
 use crate::compositor::items::Items;
+use crate::compositor::refetch::{self, Refetch, Refetcher};
 use crate::host::streams::{Ended, Stream};
 
 pub struct Live {
     requests: String,
     items: Weak<Items>,
     state: RefCell<State>,
-    fetching: Cell<bool>,
-    stale: Cell<bool>,
+    refetcher: Refetcher,
 }
 
 impl Live {
@@ -28,9 +27,7 @@ impl Live {
             requests,
             items,
             state: RefCell::default(),
-            // Until the first snapshot: events before it only make it stale.
-            fetching: Cell::new(true),
-            stale: Cell::new(false),
+            refetcher: Refetcher::default(),
         })
     }
 
@@ -51,18 +48,6 @@ impl Live {
             .map_err(|e| format!("can't connect to {path}: {e}"))
     }
 
-    /// Fetches and publishes the first snapshot, then whatever events made stale meanwhile.
-    pub async fn first_snapshot(self: &Rc<Self>) -> Result<(), String> {
-        let snapshot = fetch(&self.requests).await;
-        self.fetching.set(false);
-        self.state.borrow_mut().set(snapshot?);
-        self.publish();
-        if self.stale.take() {
-            self.refresh();
-        }
-        Ok(())
-    }
-
     fn apply(self: &Rc<Self>, lines: &str) {
         let (mut changed, mut stale) = (false, false);
         for event in lines.split('\n').filter_map(events::parse) {
@@ -70,20 +55,28 @@ impl Live {
             changed |= in_place;
             stale |= !in_place;
         }
-        if changed && self.state.borrow().ready() {
-            self.publish();
-        }
-        if stale {
-            self.refresh();
-        }
+        refetch::events_applied(self, changed, stale);
+    }
+}
+
+impl Refetch for Live {
+    const BACKEND: &'static str = "hyprland";
+    type Snapshot = Snapshot;
+
+    fn refetcher(&self) -> &Refetcher {
+        &self.refetcher
     }
 
-    // Fetches a snapshot, or another after the one running.
-    pub fn refresh(self: &Rc<Self>) {
-        if self.fetching.replace(true) {
-            return self.stale.set(true);
-        }
-        glib::spawn_future_local(refetch(Rc::downgrade(self)));
+    fn fetch(&self) -> LocalBoxFuture<'static, Result<Snapshot, String>> {
+        let path = self.requests.clone();
+        Box::pin(async move {
+            let replies = try_join_all(QUERIES.map(|query| ask(&path, query))).await?;
+            Snapshot::parse(&replies)
+        })
+    }
+
+    fn set(&self, snapshot: Snapshot) {
+        self.state.borrow_mut().set(snapshot);
     }
 
     fn publish(&self) {
@@ -95,34 +88,4 @@ impl Live {
         items.set_mode(state.submap());
         items.changed();
     }
-}
-
-// Fetches until no event came during the last fetch, failed or not. A failure with no event since
-// waits for the next one, so a Hyprland that keeps failing isn't asked in a loop.
-async fn refetch(live: Weak<Live>) {
-    loop {
-        let Some(path) = live.upgrade().map(|l| {
-            l.stale.set(false);
-            l.requests.clone()
-        }) else {
-            return;
-        };
-        let snapshot = fetch(&path).await;
-        let Some(live) = live.upgrade() else { return };
-        match snapshot {
-            Ok(snapshot) => {
-                live.state.borrow_mut().set(snapshot);
-                live.publish();
-            }
-            Err(e) => log::warn!(target: "compositor", "hyprland: {e}"),
-        }
-        if !live.stale.get() {
-            return live.fetching.set(false);
-        }
-    }
-}
-
-async fn fetch(path: &str) -> Result<Snapshot, String> {
-    let replies = try_join_all(QUERIES.map(|query| ask(path, query))).await?;
-    Snapshot::parse(&replies)
 }

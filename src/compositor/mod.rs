@@ -9,6 +9,7 @@ mod generic;
 mod hyprland;
 pub mod items;
 mod niri;
+mod refetch;
 mod sway;
 
 use std::cell::{Cell, RefCell};

@@ -44,7 +44,8 @@ impl State {
             Event::Submap(name) => self.snapshot.iter_mut().for_each(|s| s.submap = name.clone()),
             Event::Stale => return false,
         }
-        true
+        // Without a snapshot there's nothing to apply it to: it makes the first one stale.
+        self.ready()
     }
 
     /// By output, then index; special workspaces left out. A workspace's index is its place among
@@ -146,7 +147,7 @@ mod tests {
     #[test]
     fn nothing_before_the_first_snapshot() {
         let mut state = State::default();
-        assert!(state.apply(Event::Title { id: "1".into(), title: "t".into() }));
+        assert!(!state.apply(Event::Title { id: "1".into(), title: "t".into() }));
         assert!(!state.ready() && state.windows().is_empty() && state.workspaces().is_empty());
         assert_eq!(state.keyboard_layouts(), KeyboardLayouts::default());
     }

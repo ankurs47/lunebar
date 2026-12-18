@@ -22,6 +22,7 @@ use super::backend::Backend;
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
+use super::refetch;
 use super::within;
 use crate::host::streams::Stream;
 use crate::wayland::{Globals, Registry};
@@ -94,7 +95,7 @@ impl Hyprland {
         let live = Live::new(sockets.requests, Rc::downgrade(items));
         // Events from here on aren't missed: the snapshot comes after the stream is open.
         let events = live.listen(&sockets.events).await?;
-        live.first_snapshot().await?;
+        refetch::first_snapshot(&live).await?;
         Ok((events, live))
     }
 }
