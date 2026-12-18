@@ -51,7 +51,9 @@ class Cells {
 
     /** @param {number} n */
     set_columns(n) {
-        this.columns = Math.max(1, Math.round(n));
+        const columns = Math.max(1, Math.round(n));
+        if (columns === this.columns) return;
+        this.columns = columns;
         this.layout();
     }
 
@@ -80,7 +82,9 @@ class Cells {
     layout() {
         if (this.#pending || this.#closed) return;
         this.#pending = true;
-        queueMicrotask(() => this.flush());
+        queueMicrotask(() => {
+            if (this.#pending) this.flush();
+        });
     }
 
     /** Lays out now what changed since the last layout; only moved or resized cells are attached. */
