@@ -65,6 +65,9 @@ impl Service for TrayService {
     }
 
     fn call_async(&self, method: &str, args: &[Value]) -> AsyncResult {
+        if !matches!(method, "activate_item" | "menu_of") {
+            return failed(HostError::invalid(format!("tray: no method '{method}'")));
+        }
         let id = match item_id(method, args) {
             Ok(id) => id,
             Err(e) => return failed(e),
@@ -101,6 +104,9 @@ impl Service for TrayService {
 
 // The request a sync item method makes.
 fn request(method: &str, args: &[Value]) -> Result<Request, HostError> {
+    if !matches!(method, "secondary_activate_item" | "scroll_item" | "click_menu") {
+        return Err(HostError::invalid(format!("tray: no method '{method}'")));
+    }
     let item = item_id(method, args)?;
     Ok(match method {
         "secondary_activate_item" => Request::SecondaryActivate(item),
@@ -134,7 +140,10 @@ fn item_id(method: &str, args: &[Value]) -> Result<String, HostError> {
 
 // What a message names the method as.
 fn action(method: &str) -> &str {
-    method.strip_suffix("_item").unwrap_or(method)
+    match method {
+        "menu_of" => "menu",
+        _ => method.strip_suffix("_item").unwrap_or(method),
+    }
 }
 
 // The fields' values in the table's order.
@@ -234,6 +243,19 @@ mod tests {
         assert_eq!(*sub[0].get("label"), Value::from("Quit"));
         assert!(settled(service.call_async("menu_of", &["b/x".into()])).is_err());
         assert!(settled(service.call_async("menu_of", &["a/x".into(), "1".into()])).is_err());
+    }
+
+    #[test]
+    fn errors_name_the_method_before_the_argument_and_the_action_by_its_message_name() {
+        let (service, _) = faked();
+        let unknown = settled(service.call_async("nope", &[])).expect_err("no such method");
+        assert!(unknown.to_string().contains("no method 'nope'"), "{unknown}");
+        let missing = settled(service.call_async("menu_of", &[])).expect_err("no id");
+        assert!(missing.to_string().contains("menu:"), "{missing}");
+        let unknown = service.call("nope", &[]).expect_err("no such method");
+        assert!(unknown.to_string().contains("no method 'nope'"), "{unknown}");
+        assert_eq!(action("menu_of"), "menu");
+        assert_eq!(action("activate_item"), "activate");
     }
 
     #[test]
