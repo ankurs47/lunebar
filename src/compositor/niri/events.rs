@@ -92,7 +92,11 @@ pub enum Event {
 /// What one line of the socket says: an event Lunebar reads, `None` for anything else (other
 /// events, `{"Ok": ...}` replies), or an error for `{"Err": ...}` and malformed lines.
 pub fn parse(line: &str) -> Result<Option<Event>, String> {
-    match serde_json::from_str(line).map_err(|e| format!("bad message: {e}"))? {
+    // A line that is JSON but not an event says what is wrong with it; others are just bad.
+    let bad = |e: serde_json::Error| {
+        if e.is_data() { e.to_string() } else { format!("bad message: {e}") }
+    };
+    match serde_json::from_str(line).map_err(bad)? {
         Line::Event(event) => Ok(Some(event)),
         Line::Error(message) => Err(message),
         Line::Ignored => Ok(None),
@@ -122,14 +126,11 @@ mod tests {
     fn a_malformed_event_names_itself_and_an_unknown_ones_content_is_skipped() {
         for name in ["WorkspacesChanged", "WindowClosed", "OverviewOpenedOrClosed"] {
             let error = parse(&format!(r#"{{"{name}":{{"bad":1}}}}"#)).unwrap_err();
-            assert!(error.contains(&format!("bad {name}: ")), "{error}");
+            assert!(error.starts_with(&format!("bad {name}: ")), "{error}");
         }
         let unknown = r#"{"ConfigLoaded":{"failed":false,"list":[1,{"a":null}]},"Extra":3}"#;
         assert_eq!(parse(unknown), Ok(None));
-        assert_eq!(
-            parse("{}").unwrap_err(),
-            "bad message: an object with no key at line 1 column 2"
-        );
+        assert_eq!(parse("{}").unwrap_err(), "an object with no key at line 1 column 2");
         assert!(parse(r#"{"Err":3}"#).is_err());
     }
 
