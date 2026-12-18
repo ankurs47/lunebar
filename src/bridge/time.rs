@@ -3,7 +3,7 @@
 use std::rc::Weak;
 use std::time::Duration;
 
-use gtk::glib;
+use gtk::{gio, glib};
 
 use super::guards::Timer;
 use super::{Bridge, Events, Handle, add_subscription};
@@ -43,8 +43,9 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // resumes(): `resumed` each time the machine wakes from suspend, from logind on the system bus.
     add_subscription(host, weak, "resumes", |b, _, events| {
         let resumed = events.to("resumed");
-        let resumes = Resumes::on(b.buses.connection("system")?, move || resumed(Value::Null));
-        Ok(Handle::new(resumes))
+        // A subscription has no token: freeing its handle drops the connecting.
+        let connecting = b.buses.connection("system", &gio::Cancellable::new())?;
+        Ok(Handle::new(Resumes::on(connecting, move || resumed(Value::Null))))
     });
     // format_time(format, unix_us, timezone): `GLib.DateTime.format` of that instant, in the IANA
     // `timezone`, or local time when it's null.

@@ -58,17 +58,18 @@ pub fn add_async<F>(
     host: &Host,
     weak: &Weak<Bridge>,
     name: &'static str,
-    f: impl Fn(&Rc<Bridge>, Args) -> Result<F, HostError> + 'static,
+    f: impl Fn(&Rc<Bridge>, Args, &gio::Cancellable) -> Result<F, HostError> + 'static,
 ) where
     F: Future<Output = Result<Value, HostError>> + 'static,
 {
     add(host, weak, name, move |b, mut args| {
         let (callback, token) = (args.pop_u32()?, args.pop_u32()?);
-        let work = f(b, args)?;
+        let cancel = b.handles.cancellable(token);
+        let work = f(b, args, &cancel)?;
         spawn_call(
             b,
             callback,
-            token,
+            cancel,
             async move { work.await.map_err(|e| e.from_function(name)) },
         );
         Ok(Value::Null)
@@ -82,7 +83,7 @@ pub fn add_opening<F>(
     host: &Host,
     weak: &Weak<Bridge>,
     name: &'static str,
-    f: impl Fn(&Rc<Bridge>, Args, Events) -> Result<F, HostError> + 'static,
+    f: impl Fn(&Rc<Bridge>, Args, Events, &gio::Cancellable) -> Result<F, HostError> + 'static,
 ) where
     F: Future<Output = Result<Handle, HostError>> + 'static,
 {
@@ -90,12 +91,14 @@ pub fn add_opening<F>(
         let (callback, token) = (args.pop_u32()?, args.pop_u32()?);
         let events = Events { weak: Rc::downgrade(b), callback, id: b.handles.reserve() };
         let (weak, id) = (events.weak.clone(), events.id);
-        let opening = f(b, args, events)?;
-        spawn_call(b, callback, token, async move {
+        let cancel = b.handles.cancellable(token);
+        let opening = f(b, args, events, &cancel)?;
+        let owner = cancel.clone();
+        spawn_call(b, callback, cancel, async move {
             let handle = opening.await.map_err(|e| e.from_function(name))?;
             // The owner may have gone as it opened: the handle drops, and stops what it holds.
             let Some(bridge) = weak.upgrade() else { return Err(HostError::cancelled()) };
-            if bridge.handles.cancellable(token).is_cancelled() {
+            if owner.is_cancelled() {
                 return Err(HostError::cancelled());
             }
             bridge.handles.put(id, handle);
@@ -122,14 +125,13 @@ pub fn add_subscription(
     });
 }
 
-// Runs `call`: its result reaches `callback` as `ok` or `err`. Cancelling `token` (its owner went)
+// Runs `call`: its result reaches `callback` as `ok` or `err`. Cancelling `cancellable` (its owner went)
 // drops the call; so does shutdown.
-fn spawn_call<F>(b: &Rc<Bridge>, callback: u32, token: u32, call: F)
+fn spawn_call<F>(b: &Rc<Bridge>, callback: u32, cancellable: gio::Cancellable, call: F)
 where
     F: Future<Output = Result<Value, HostError>> + 'static,
 {
     let id = b.handles.reserve();
-    let cancellable = b.handles.cancellable(token);
     let weak = Rc::downgrade(b);
     let task = glib::spawn_future_local(async move {
         let result = gio::CancellableFuture::new(call, cancellable)

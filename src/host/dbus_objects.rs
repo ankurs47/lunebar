@@ -35,6 +35,7 @@ impl Objects {
     /// Opens the manager at `path` of `name`, then calls `on_tree` with the tree after changes.
     pub async fn open(
         connection: gio::DBusConnection,
+        cancel: &gio::Cancellable,
         name: String,
         path: String,
         on_tree: impl Fn(Json) + 'static,
@@ -49,7 +50,8 @@ impl Objects {
             crate::dbus::proxy_type,
         );
         let client =
-            super::within(OPEN_TIMEOUT, making, || format!("no answer from {name}")).await?;
+            super::within(OPEN_TIMEOUT, cancel, making, || format!("no answer from {name}"))
+                .await?;
         let alive = Rc::new(Cell::new(true));
         let _handlers = Handlers::new(&client, watch(&client, &alive, on_tree));
         Ok(Self { client, _handlers, alive })

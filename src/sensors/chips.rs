@@ -9,7 +9,7 @@ use gtk::glib;
 
 use super::{Backend, DEFAULT_INTERVAL, Snapshot, hwmon};
 use crate::guard::Timer;
-use crate::host::pool;
+use crate::io::pool;
 use crate::source::{Notifier, Source};
 
 const ROOT: &str = "/sys/class/hwmon";

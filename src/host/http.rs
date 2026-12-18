@@ -7,8 +7,8 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use gtk::glib;
 use gtk::glib::translate::IntoGlib;
+use gtk::{gio, glib};
 use soup::prelude::*;
 
 use super::pick;
@@ -79,14 +79,19 @@ impl Http {
     }
 
     /// Sends `request`, failing after its timeout; any status is a response.
-    pub async fn send(self: Rc<Self>, request: Request) -> Result<Response, HostError> {
+    pub async fn send(
+        self: Rc<Self>,
+        request: Request,
+        cancel: &gio::Cancellable,
+    ) -> Result<Response, HostError> {
         let message = message(&request)?;
         let host = host_of(&message);
         self.check_held(&host)?;
         let sent = self.session.send_and_read_future(&message, glib::Priority::DEFAULT);
         let after = request.timeout.as_secs_f64();
         let body =
-            super::within(request.timeout, sent, || format!("timed out after {after} s")).await?;
+            super::within(request.timeout, cancel, sent, || format!("timed out after {after} s"))
+                .await?;
         let response = response(&message, &body);
         log::debug!(target: "http", "{} {host}: {}", request.method, response.status);
         self.hold(&host, &response);

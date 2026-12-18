@@ -11,7 +11,7 @@ use gtk::gio::prelude::*;
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 
-use super::inhibitor::Inhibitor;
+use super::StayAwake;
 use super::{Action, Backend, Outcome, Snapshot, logind, profiles};
 use crate::dbus::{self, NameWatch};
 use crate::guard::Timer;
@@ -31,18 +31,19 @@ pub struct Daemons {
     /// The profile asked for while connecting, until `wait_timeout`.
     waiting: RefCell<Option<(String, Done)>>,
     wait_timeout: Timer,
-    inhibitor: Rc<Inhibitor>,
+    inhibitor: Rc<dyn StayAwake>,
     notifier: Rc<Notifier>,
     weak: Weak<Daemons>,
 }
 
 impl Daemons {
-    pub fn new() -> Rc<Self> {
+    /// `awake` makes what holds the session awake, given what to call when it changes by itself.
+    pub fn new(awake: impl FnOnce(Box<dyn Fn()>) -> Rc<dyn StayAwake>) -> Rc<Self> {
         let notifier = Rc::new(Notifier::default());
-        let inhibitor = Inhibitor::new({
+        let inhibitor = awake(Box::new({
             let notifier = Rc::downgrade(&notifier);
             move || notifier.upgrade().iter().for_each(|n| n.notify())
-        });
+        }));
         let daemons = Rc::new_cyclic(|weak| Self {
             watch: RefCell::default(),
             generation: Cell::default(),
@@ -206,5 +207,63 @@ impl Backend for Daemons {
 
     fn act(&self, action: Action) -> Outcome {
         Box::pin(logind::act(action))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct FakeAwake {
+        on: Cell<bool>,
+        changed: RefCell<Option<Box<dyn Fn()>>>,
+    }
+
+    impl StayAwake for FakeAwake {
+        fn wanted(&self) -> bool {
+            self.on.get()
+        }
+
+        fn set(&self, on: bool) {
+            self.on.set(on);
+        }
+    }
+
+    // `Daemons` over a fake that keeps the callback it was given.
+    fn with_fake() -> (Rc<Daemons>, Rc<FakeAwake>) {
+        let fake = Rc::new(FakeAwake::default());
+        let given = fake.clone();
+        let daemons = Daemons::new(move |changed| {
+            *given.changed.borrow_mut() = Some(changed);
+            given
+        });
+        (daemons, fake)
+    }
+
+    #[test]
+    fn staying_awake_is_held_by_what_was_injected() {
+        crate::testing::on_main_context(|| {
+            let (daemons, fake) = with_fake();
+            assert!(!daemons.snapshot().stay_awake);
+            daemons.stay_awake(true);
+            assert!(fake.on.get());
+            assert!(daemons.snapshot().stay_awake);
+            fake.set(false);
+            assert!(!daemons.snapshot().stay_awake, "the snapshot reads the holder");
+        });
+    }
+
+    #[test]
+    fn the_holder_can_tell_the_backend_it_changed() {
+        crate::testing::on_main_context(|| {
+            let (daemons, fake) = with_fake();
+            let notified = Rc::new(Cell::new(0));
+            let counted = notified.clone();
+            daemons.listen(Rc::new(move || counted.set(counted.get() + 1)));
+            let before = notified.get();
+            fake.changed.borrow().as_ref().expect("given a callback")();
+            assert_eq!(notified.get(), before + 1);
+        });
     }
 }

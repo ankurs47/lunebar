@@ -53,7 +53,7 @@ use crate::icons::apps::Apps;
 use crate::location::{Locator, Settings as LocationSettings};
 use crate::media::Mpris;
 use crate::network::NetworkManager;
-use crate::power::Daemons;
+use crate::power::{Daemons, Inhibitor};
 use crate::sensors::Chips;
 use crate::system::Monitor;
 use crate::tray::Sni;
@@ -142,7 +142,9 @@ impl Services {
                 LocationService::new(Locator::new(LocationSettings::system()))
             }),
             Slot::new("media", &[], no_options, true, || MediaService::new(Mpris::new())),
-            Slot::new("power", &[], no_options, true, || PowerService::new(Daemons::new())),
+            Slot::new("power", &[], no_options, true, || {
+                PowerService::new(Daemons::new(|changed| Inhibitor::new(changed)))
+            }),
             Slot::new("sensors", &["interval", "temperature"], sensors::check_option, true, || {
                 SensorsService::new(Chips::new())
             }),

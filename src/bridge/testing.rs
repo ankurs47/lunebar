@@ -20,11 +20,11 @@ use crate::compositor::caps::{Cap, Caps};
 use crate::compositor::fake::Fake;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{Host, HostError, Value};
-use crate::host::fake_bus::{self, FakeService, PrivateBus};
-use crate::host::fake_object::FakeObject;
-use crate::host::fake_server::{FakeServer, Hit, Route};
-use crate::host::lines::pump;
+use crate::fakes::bus::{self as fake_bus, FakeService, PrivateBus};
+use crate::fakes::object::FakeObject;
+use crate::fakes::server::{FakeServer, Hit, Route};
 use crate::icons::apps::AppEntry;
+use crate::io::lines::pump;
 use crate::location::fake::{Fake as LocationFake, snapshot_of as location_snapshot};
 use crate::media::fake::{Fake as MediaFake, snapshot_of as media_snapshot};
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
@@ -60,7 +60,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // handler's answer or `err` with the message. ipc_run(command, args): the same for
     // `lunebar msg <command> ...args`.
     for (name, kind) in [("ipc_call", IpcKind::Handler), ("ipc_run", IpcKind::Command)] {
-        add_async(host, weak, name, move |b, args| {
+        add_async(host, weak, name, move |b, args, _| {
             let call = b.ipc_call(kind, &args.string(0)?, args.list(1)?.to_vec());
             Ok(async move { call.await.map_err(HostError::failed) })
         });
@@ -403,7 +403,7 @@ fn register_http_server(host: &Host) {
     });
 }
 
-// dbus_service(): starts a private bus with host::fake_bus's service on it and points
+// dbus_service(): starts a private bus with fakes::bus's service on it and points
 // `bar.dbus`'s system and session buses at it; `ok` with `{ name, path, manager }`. The name isn't
 // owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would;
 // dbus_server(name) sets the server name its `GetServerInformation` answers. The objects of
@@ -422,7 +422,7 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
         }
     };
     let (for_own, for_count, for_server) = (service.clone(), service.clone(), service);
-    add_async(host, weak, "dbus_service", move |b, _| {
+    add_async(host, weak, "dbus_service", move |b, _, _| {
         let bus = PrivateBus::start().ok_or_else(|| HostError::failed("can't run dbus-daemon"))?;
         let (weak, running) = (Rc::downgrade(b), running.clone());
         Ok(async move {
@@ -463,7 +463,7 @@ struct Running {
 }
 
 // On dbus_service's bus, under its name: dbus_object(path, xml) registers a scripted object
-// (host::fake_object), replacing one at `path`; dbus_reply(path, method, text) sets what a method
+// (fakes::object), replacing one at `path`; dbus_reply(path, method, text) sets what a method
 // answers, dbus_property(path, name, text, invalidate) sets and announces a property, both as
 // GVariant text; dbus_calls(path) is every call so far.
 fn register_dbus_objects(host: &Host, running: &Rc<RefCell<Option<Running>>>) {

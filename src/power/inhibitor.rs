@@ -14,6 +14,7 @@ use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1;
 
+use super::StayAwake;
 use super::reopen::Reopen;
 use crate::wayland::{self, Pump};
 
@@ -67,26 +68,6 @@ impl Inhibitor {
             on_change: Box::new(on_change),
             weak: weak.clone(),
         })
-    }
-
-    pub fn wanted(&self) -> bool {
-        self.wanted.get()
-    }
-
-    pub fn set(&self, on: bool) {
-        self.wanted.set(on);
-        if !on {
-            return self.release();
-        }
-        let (unbound, missing) = {
-            let binding = self.binding.borrow();
-            (matches!(*binding, Binding::Unbound), matches!(*binding, Binding::Missing))
-        };
-        if missing {
-            self.wanted.set(false);
-            return (self.on_change)();
-        }
-        if unbound { self.bind() } else { self.hold() }
     }
 
     fn bind(&self) {
@@ -196,6 +177,28 @@ impl Inhibitor {
             }
         });
         self.reopen.replace(Some(reopen));
+    }
+}
+
+impl StayAwake for Inhibitor {
+    fn wanted(&self) -> bool {
+        self.wanted.get()
+    }
+
+    fn set(&self, on: bool) {
+        self.wanted.set(on);
+        if !on {
+            return self.release();
+        }
+        let (unbound, missing) = {
+            let binding = self.binding.borrow();
+            (matches!(*binding, Binding::Unbound), matches!(*binding, Binding::Missing))
+        };
+        if missing {
+            self.wanted.set(false);
+            return (self.on_change)();
+        }
+        if unbound { self.bind() } else { self.hold() }
     }
 }
 

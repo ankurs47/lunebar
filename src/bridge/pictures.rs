@@ -10,7 +10,7 @@ use gtk::{gdk, gio, glib};
 
 use super::Bridge;
 use crate::engine::{HostError, Value};
-use crate::host::pool::{self, Failed};
+use crate::io::pool::{self, Failed};
 
 /// The newest load asked of each picture, by widget id; an older one that finishes later is dropped.
 #[derive(Default)]

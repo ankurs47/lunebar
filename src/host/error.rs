@@ -12,3 +12,9 @@ impl From<glib::Error> for HostError {
         HostError::failed(e.message())
     }
 }
+
+impl From<crate::dbus::UnknownBus> for HostError {
+    fn from(e: crate::dbus::UnknownBus) -> Self {
+        HostError::invalid(e.to_string())
+    }
+}

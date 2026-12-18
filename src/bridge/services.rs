@@ -31,7 +31,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     // service_call_async(name, method, args): an async method, answered once the operation
     // finishes.
-    add_async(host, weak, "service_call_async", |b, args| {
+    add_async(host, weak, "service_call_async", |b, args, _| {
         let call = service(b, &args.string(0)?)?.call_async(&args.string(1)?, args.list(2)?);
         Ok(async move { call.await.map_err(crate::services::for_config) })
     });

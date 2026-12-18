@@ -204,7 +204,7 @@ impl ItemProxy {
         let source = convert::icon_source(&get);
         let in_theme = source.name.as_deref().is_some_and(in_theme);
         let folder = self.folder.clone();
-        let icon = crate::host::pool::run(move || icon::resolve(&source, in_theme, &folder))
+        let icon = crate::io::pool::run(move || icon::resolve(&source, in_theme, &folder))
             .await
             .unwrap_or(None);
         if self.generation.get() != generation {

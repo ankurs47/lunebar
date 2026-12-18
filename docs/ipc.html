@@ -163,6 +163,10 @@ bar.ipc.on('vpn', async () =&gt; {
 </ul>
 <h3 id="socket-protocol">The protocol</h3>
 <p>One request per connection; one JSON line each way.</p>
+
+<p>Every wait on the socket has a limit. The bar waits 1 s for a request (at most 64 KiB) and 10 s
+for a handler to answer; a handler that doesn't settle gets an error reply. <code>lunebar msg</code>
+waits up to 15 s for the reply.</p>
 <pre><code>{"command": "toggle", "args": ["clock"], "options": {"output": "DP-1"}}
 {"ok": true, "result": null}</code></pre>
 

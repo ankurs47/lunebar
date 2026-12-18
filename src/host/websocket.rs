@@ -58,13 +58,15 @@ impl WebSocket {
     pub async fn connect(
         session: &soup::Session,
         to: Connect,
+        cancel: &gio::Cancellable,
         on_message: impl Fn(Message) + 'static,
         on_end: impl FnOnce(Option<String>) + 'static,
     ) -> Result<Self, HostError> {
         let message = handshake(&to)?;
         let opening = open(session.clone(), message, to.protocols);
         let connection =
-            super::within(CONNECT_TIMEOUT, opening, || "timed out connecting".into()).await?;
+            super::within(CONNECT_TIMEOUT, cancel, opening, || "timed out connecting".into())
+                .await?;
         connection.set_max_incoming_payload_size(u64::from(to.max_message_bytes));
         connection.set_keepalive_interval(KEEPALIVE_S);
         connection.set_keepalive_pong_timeout(PONG_TIMEOUT_S);

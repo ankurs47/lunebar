@@ -27,7 +27,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
   handlers and timers are `u32` handles in the bridge's one table, freed by their owner with
   `free(id)`. GTK closures capture ids and a `Weak`, never JS values or an `Rc` of their owner.
 - Threads: JS and JS-visible objects on the main thread only; blocking work goes to
-  `host::pool::run()`. No waiting on workers, no synchronous D-Bus, no nested main loops, no second
+  `io::pool::run()`. No waiting on workers, no synchronous D-Bus, no nested main loops, no second
   async executor; everything that waits has a timeout.
 - Code that waits more than once is a generator yielding Promises (`async` loses the owner after
   the first `await`).
@@ -45,8 +45,9 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
   calls named after the steps.
 - No `Manager`, `Helper`, `Utils`, `do_`/`handle_`, or non-domain abbreviations.
 - Logic is given its globals (display, clock, singletons) or a trait; only `app` wires real ones.
-  Fakes and shared test helpers go in `src/testing/`; tests touching GLib's main context run
-  through `testing::on_main_context`.
+  Fakes that `lunebar --test` also uses (a private D-Bus, a local HTTP server) go in
+  `src/fakes/`; shared test helpers and shared fakes in `src/testing/`; tests touching GLib's main
+  context run through `testing::on_main_context`.
 - Every change comes with tests; a bug fix starts with a failing test. Tests check freeing with a
   weak reference and the bridge's live counts.
 

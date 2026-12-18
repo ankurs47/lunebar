@@ -1,5 +1,5 @@
 use super::*;
-use crate::host::fake_server::{FakeServer, WEBSOCKET_PATH};
+use crate::fakes::server::{FakeServer, WEBSOCKET_PATH};
 use crate::host::frame_id::FrameId;
 use crate::host::http::Http;
 use crate::testing::{on_main_context, run_until, spin};
@@ -17,9 +17,11 @@ fn connect(server: &FakeServer, received: &Received, end: &End) -> Result<WebSoc
     };
     let (received, end) = (received.clone(), end.clone());
     let http = Http::new(None);
+    let cancel = gio::Cancellable::new();
     glib::MainContext::default().block_on(WebSocket::connect(
         http.session(),
         to,
+        &cancel,
         move |message| received.borrow_mut().push(message.text),
         move |reason| *end.borrow_mut() = Some(reason),
     ))
@@ -80,7 +82,8 @@ fn a_refused_connection_fails() {
             request_id: "id".into(),
         };
         let http = Http::new(None);
-        let connecting = WebSocket::connect(http.session(), to, |_| {}, |_| {});
+        let cancel = gio::Cancellable::new();
+        let connecting = WebSocket::connect(http.session(), to, &cancel, |_| {}, |_| {});
         assert!(glib::MainContext::default().block_on(connecting).is_err());
     });
 }
@@ -99,9 +102,11 @@ fn a_message_arrives_with_the_id_found_in_it() {
             request_id: "seq".into(),
         };
         let http = Http::new(None);
+        let cancel = gio::Cancellable::new();
         let connecting = WebSocket::connect(
             http.session(),
             to,
+            &cancel,
             move |message| seen.borrow_mut().push(message.id),
             |_| {},
         );

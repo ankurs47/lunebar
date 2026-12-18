@@ -7,7 +7,7 @@ use gtk::glib;
 
 use super::{Bridge, add};
 use crate::engine::{Host, HostError, Value};
-use crate::host::streams::USER_GTK_THEME;
+use crate::io::streams::USER_GTK_THEME;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "info", |b, _| Ok(info(b)));

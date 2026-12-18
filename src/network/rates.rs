@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use crate::host::pool;
+use crate::io::pool;
 
 /// One reading of an interface's counters.
 #[derive(Clone, Copy, Debug, PartialEq)]

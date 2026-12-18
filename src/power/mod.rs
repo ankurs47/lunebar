@@ -11,6 +11,7 @@ mod reopen;
 mod resumes;
 
 pub use daemons::Daemons;
+pub use inhibitor::Inhibitor;
 pub use profiles::KNOWN_PROFILES;
 pub use resumes::Resumes;
 
@@ -67,4 +68,14 @@ pub trait Backend: Source<Snapshot = Snapshot, Follow = bool> {
     fn stay_awake(&self, on: bool);
 
     fn act(&self, action: Action) -> Outcome;
+}
+
+/// What keeps the session from idling: the Wayland `Inhibitor` for the bar, a fake in tests. Where
+/// it is made, it is given a callback to run when `wanted()` changes other than through `set`.
+pub trait StayAwake {
+    /// Whether the session is to be kept awake (`set(true)` and the holder is there).
+    fn wanted(&self) -> bool;
+
+    /// Holds the session awake, or lets it idle.
+    fn set(&self, on: bool);
 }

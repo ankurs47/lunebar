@@ -47,6 +47,12 @@ a timeout, not pool jobs. Rules:
 - No nested main loops.
 - Everything that waits has a timeout (`bar.http`, D-Bus, WebSocket requests, the Wayland registry
   probe: 5 s, then the backend counts as missing).
+- Waits end with their owner, too: a host call passes the owner's `gio::Cancellable` to
+  `io::within(limit, cancel, operation, message)`, which ends the wait at the limit or when the
+  owner's token is cancelled. Dropping the operation cancels the GIO call; the token itself is
+  never cancelled by a timeout. `Stream::connect` and a WebSocket (`websocket::CONNECT_TIMEOUT`)
+  each wait 10 s. Service methods (`Service::call_async`) take no token: the bridge drops their
+  future with the owner, which cancels the D-Bus call.
 - A promise only helps if the work is really off the main loop.
 
 ## Keeping the main loop responsive
@@ -139,7 +145,8 @@ src/
   log/          The `log` logger, filter and GLib writer
   engine/       JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
   bridge/       One runtime: handle table, deliveries, host functions behind bar.* and w.*
-  host/         Work behind them, testable without a runtime: pool, pick, files, streams, processes
+  io/           Engine-free runtime I/O: the worker pool, line streams and child processes, `within`
+  host/         Work behind the host functions, testable without a runtime: pick, files, http, D-Bus
   services/     Service core, Backed, Feeds, Setter; one module per service
   source.rs     Source, what every service backend is
   audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
@@ -151,6 +158,7 @@ src/
   ipc/          Socket, protocol, server, lock and --replace, `lunebar msg` client
   watchdog.rs   Stall logging and the interrupt deadline
   testing/      Fakes and shared test helpers (test builds only)
+  fakes/        Fakes `lunebar --test` also uses: a private D-Bus, a local HTTP server
 js/             Embedded; imported as lunebar:/<path>
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns
@@ -350,7 +358,7 @@ On the Rust side a GLib id an object holds is a guard field, so dropping the obj
 
 | Layer | How |
 | --- | --- |
-| Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/`, a fake clock for timing |
+| Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/` and `src/fakes/`, a fake clock for timing |
 | Compositor backends | Recorded IPC replayed by a fake socket server |
 | D-Bus services | `python-dbusmock` on a private bus; the tray against a fake app on `testing::PrivateBus` |
 | JS layer | `tests/js/` through `lunebar --test <file>`, which boots the runtime without bars |

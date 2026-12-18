@@ -11,9 +11,9 @@ use super::guards::Token;
 use super::{Bridge, Events, Handle, add, add_async, add_opening, add_subscription};
 use crate::engine::{Args, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
-use crate::host::streams::{Ended, Stdin, Stream};
 use crate::host::websocket::{self, WebSocket};
 use crate::host::{http, pick, secrets};
+use crate::io::streams::{Ended, Stdin, Stream};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.
@@ -21,12 +21,12 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(b.handles.insert(Handle::new(Token(gio::Cancellable::new()))).into())
     });
     // pick(program, json): `json` reduced on the pool, as JSON text.
-    add_async(host, weak, "pick", |_, args| {
+    add_async(host, weak, "pick", |_, args, _| {
         let (program, json) = (args.string(0)?, args.string(1)?);
         Ok(async move { pick::apply_on_pool(program, json).await.map(Value::from) })
     });
     // read_file(path, pick): the text, or null when missing.
-    add_async(host, weak, "read_file", |_, args| {
+    add_async(host, weak, "read_file", |_, args, _| {
         let (path, program) = (PathBuf::from(args.string(0)?), args.opt_string(1)?);
         Ok(async move { files::read(path, program).await.map(Value::from) })
     });
@@ -38,7 +38,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(Handle::new(watch))
     });
     // secret(name): the keyring's secret, else the secrets folder's.
-    add_async(host, weak, "secret", |b, args| {
+    add_async(host, weak, "secret", |b, args, _| {
         let (keyring, dir) = (b.options.keyring.clone(), b.options.config_dir.clone());
         let name = args.string(0)?;
         Ok(async move { secrets::lookup(keyring, dir, name).await.map(Value::from) })
@@ -80,6 +80,7 @@ fn connect_websocket(
     b: &Rc<Bridge>,
     args: Args,
     events: Events,
+    cancel: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
     let headers = args.string_map(1)?;
     let to = websocket::Connect {
@@ -89,12 +90,12 @@ fn connect_websocket(
         max_message_bytes: args.u32(3)?,
         request_id: args.string(4)?,
     };
-    let session = b.options.http.session().clone();
+    let (session, cancel) = (b.options.http.session().clone(), cancel.clone());
     let deliver = events.to::<Value>("message");
     let on_message = move |message: websocket::Message| deliver(message.into_value());
     let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));
     Ok(async move {
-        let socket = WebSocket::connect(&session, to, on_message, on_end).await?;
+        let socket = WebSocket::connect(&session, to, &cancel, on_message, on_end).await?;
         Ok(Handle::new(socket))
     })
 }
@@ -105,11 +106,12 @@ fn connect_websocket(
 fn send_http(
     b: &Rc<Bridge>,
     args: Args,
+    cancel: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Value, HostError>> + use<>, HostError> {
     let request = http_request(args.get(0))?;
-    let session = b.options.http.clone();
+    let (session, cancel) = (b.options.http.clone(), cancel.clone());
     Ok(async move {
-        let response = session.send(request).await?;
+        let response = session.send(request, &cancel).await?;
         Ok(Value::object([
             ("status", response.status.into()),
             ("reason", response.reason.into()),
@@ -157,12 +159,12 @@ fn connect_socket(
     _: &Rc<Bridge>,
     args: Args,
     events: Events,
+    cancel: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
-    let path = args.string(0)?;
+    let (path, cancel) = (args.string(0)?, cancel.clone());
     let (on_lines, on_end) = stream_events(events);
-    // The token cancels the connecting, as it drops this future.
     Ok(async move {
-        let stream = Stream::connect(&path, &gio::Cancellable::new(), on_lines, on_end).await?;
+        let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
         Ok(Handle::new(stream))
     })
 }

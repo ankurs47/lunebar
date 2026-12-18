@@ -45,7 +45,7 @@ pub fn on_main_context<R: Send + 'static>(test: impl FnOnce() -> R + Send + 'sta
     }
 }
 
-pub use crate::host::fake_bus::PrivateBus;
+pub use crate::fakes::bus::PrivateBus;
 
 /// A new client connection to `bus`.
 pub fn connect(bus: &PrivateBus) -> gtk::gio::DBusConnection {

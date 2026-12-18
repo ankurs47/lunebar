@@ -11,7 +11,7 @@ use gtk::glib;
 use super::reading::{self, Reading, Units, Wanted};
 use super::{Backend, DEFAULT_INTERVAL, Follow, Snapshot};
 use crate::guard::Timer;
-use crate::host::pool;
+use crate::io::pool;
 use crate::source::{Notifier, Source};
 
 const SECOND_READ: Duration = Duration::from_millis(250);

@@ -30,7 +30,9 @@ pub fn claim(paths: &Paths, replace: bool, wait: Duration) -> Result<InstanceLoc
     loop {
         // A bar that took the lock but isn't listening yet is asked again; the lock decides.
         if !asked {
-            asked = !matches!(client::send(&paths.socket, &quit), Err(client::Failure::NoBar(_)));
+            let left = deadline.saturating_duration_since(Instant::now());
+            let sent = client::send_within(&paths.socket, &quit, left);
+            asked = !matches!(sent, Err(client::Failure::NoBar(_)));
         }
         if let Some(lock) = take()? {
             return Ok(lock);
@@ -58,6 +60,18 @@ mod tests {
         let _first = claim(&paths(&dir), false, Duration::ZERO).unwrap();
         let err = claim(&paths(&dir), false, Duration::ZERO).unwrap_err();
         assert!(err.contains(&format!("pid {}", std::process::id())), "{err}");
+    }
+
+    #[test]
+    fn replace_does_not_wait_on_a_silent_bar_past_its_deadline() {
+        let dir = temp_dir();
+        let paths = paths(&dir);
+        let _first = claim(&paths, false, Duration::ZERO).unwrap();
+        let _silent = std::os::unix::net::UnixListener::bind(&paths.socket).unwrap();
+        let started = Instant::now();
+        let err = claim(&paths, true, Duration::from_millis(200)).unwrap_err();
+        assert!(err.contains("didn't quit"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
     }
 
     #[test]

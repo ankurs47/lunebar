@@ -5,12 +5,14 @@
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
+mod buses;
 pub mod introspection;
 mod name_owner;
 mod name_watch;
 pub(crate) mod notifier;
 mod properties;
 
+pub use buses::{Buses, UnknownBus};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
@@ -152,7 +154,7 @@ mod tests {
     use super::*;
     use glib::variant::ToVariant;
 
-    use crate::host::fake_bus::{FakeService, NAME, PATH, PrivateBus};
+    use crate::fakes::bus::{FakeService, NAME, PATH, PrivateBus};
     use crate::testing::{connect, on_main_context};
 
     #[test]

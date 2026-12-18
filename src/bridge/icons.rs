@@ -36,7 +36,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok((gtk::is_initialized() && glyph_covered(codepoint)).into())
     });
     // app_lookup(app_id): the app's entry, or null.
-    add_async(host, weak, "app_lookup", |b, args| {
+    add_async(host, weak, "app_lookup", |b, args, _| {
         let app_id = args.string(0)?;
         let apps = b.options.services.apps().clone();
         Ok(async move { Ok(apps.lookup(&app_id).await.as_ref().map_or(Value::Null, entry_value)) })

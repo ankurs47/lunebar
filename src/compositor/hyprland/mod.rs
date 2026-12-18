@@ -22,7 +22,7 @@ use super::command::Command;
 use super::items::Items;
 use super::refetch;
 use super::within;
-use crate::host::streams::Stream;
+use crate::io::streams::Stream;
 use live::Live;
 use requests::Syntax;
 

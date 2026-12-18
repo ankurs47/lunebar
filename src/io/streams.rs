@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::rc::Rc;
+use std::time::Duration;
 
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -24,6 +25,9 @@ pub enum Stdin {
     Pipe,
     Empty,
 }
+
+/// How long `Stream::connect` waits for the socket to accept.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How much of a child's stderr `Ended` keeps, in bytes: the end, where the error usually is.
 const STDERR_KEPT: usize = 4096;
@@ -55,11 +59,7 @@ impl Stream {
         on_lines: impl FnMut(String) + 'static,
         on_end: impl FnOnce(Ended) + 'static,
     ) -> Result<Self, glib::Error> {
-        let address = gio::UnixSocketAddress::new(std::path::Path::new(path));
-        let connect = gio::SocketClient::new().connect_future(&address);
-        let connection = gio::CancellableFuture::new(connect, cancel.clone())
-            .await
-            .map_err(|_| glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled"))??;
+        let connection = open_connection(path, cancel, CONNECT_TIMEOUT).await?;
         let stream = Self::open(Some(connection.output_stream()), None);
         let (ended, read_cancel) = (stream.ended.clone(), stream.cancel.clone());
         glib::spawn_future_local(async move {
@@ -98,9 +98,10 @@ impl Stream {
             let errors = process.stderr_pipe().expect("spawned with STDERR_PIPE");
             let read = gio::CancellableFuture::new(pump(output, on_lines), cancel.clone());
             let keep = |batch: String| keep_stderr(&program, &mut stderr, &batch);
-            let read_errors = gio::CancellableFuture::new(pump(errors, keep), cancel);
-            let (result, _, waited) = futures_util::join!(read, read_errors, process.wait_future());
-            let status = waited.is_ok().then(|| exit_status(&process));
+            let read_errors = gio::CancellableFuture::new(pump(errors, keep), cancel.clone());
+            let wait = gio::CancellableFuture::new(process.wait_future(), cancel.clone());
+            let (result, _, waited) = futures_util::join!(read, read_errors, wait);
+            let status = matches!(waited, Ok(Ok(_))).then(|| exit_status(&process));
             finish(&ended, result, status, stderr, on_end);
         });
         Ok(stream)
@@ -158,6 +159,16 @@ impl Drop for Stream {
     }
 }
 
+// The connection to the socket at `path`, within `limit` and until `cancel`.
+async fn open_connection(
+    path: &str,
+    cancel: &gio::Cancellable,
+    limit: Duration,
+) -> Result<gio::SocketConnection, glib::Error> {
+    let address = gio::UnixSocketAddress::new(std::path::Path::new(path));
+    let connect = gio::SocketClient::new().connect_future(&address);
+    super::within(limit, cancel, connect, || "connecting timed out".into()).await
+}
 // G_SPAWN_ERROR_NOENT, which glib-rs doesn't bind.
 fn is_not_found(e: &glib::Error) -> bool {
     const SPAWN_ERROR_NOENT: i32 = 8;
@@ -355,6 +366,24 @@ mod tests {
             drop(stream);
             crate::testing::spin(50);
             assert!(!called.get());
+        });
+    }
+
+    #[test]
+    fn closing_frees_the_stream_even_when_the_child_ignores_sigterm() {
+        on_main_context(|| {
+            let held = Rc::new(());
+            let weak = Rc::downgrade(&held);
+            // It says when its trap is set; the sleep is short so nothing lingers after the test.
+            let argv = ["sh", "-c", "trap '' TERM; echo ready; sleep 1"].map(String::from);
+            let ready = Rc::new(Cell::new(false));
+            let said = ready.clone();
+            let on_end = move |_| drop(held);
+            let on_lines = move |_| said.set(true);
+            let stream = Stream::spawn(&argv, &[], Stdin::Empty, on_lines, on_end).unwrap();
+            assert!(run_until(|| ready.get()), "the trap is set");
+            drop(stream);
+            assert!(run_until(|| weak.upgrade().is_none()), "the waiting task was dropped");
         });
     }
 }

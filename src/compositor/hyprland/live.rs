@@ -12,7 +12,7 @@ use super::messages::{QUERIES, Snapshot};
 use super::state::State;
 use crate::compositor::items::{Items, Lists};
 use crate::compositor::refetch::{self, Refetch, Refetcher};
-use crate::host::streams::{Ended, Stream};
+use crate::io::streams::{Ended, Stream};
 
 pub struct Live {
     requests: String,

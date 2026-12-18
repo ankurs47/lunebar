@@ -1,9 +1,9 @@
 // The client side of `lunebar msg`: send one request, wait for the reply (ipc.md, "Socket and
 // protocol"), and print it as text. It touches neither GTK nor the JS engine.
-use std::io::{BufRead, BufReader, Write};
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value as Json;
 
@@ -23,9 +23,16 @@ pub enum Failure {
 
 /// Sends `request` to the bar listening on `socket` and returns its reply.
 pub fn send(socket: &Path, request: &Request) -> Result<Reply, Failure> {
+    send_within(socket, request, WRITE_TIMEOUT + REPLY_TIMEOUT)
+}
+
+/// Like `send`, but the whole exchange, from the write to the end of the reply line, ends by
+/// `limit` from now (to the millisecond).
+pub fn send_within(socket: &Path, request: &Request, limit: Duration) -> Result<Reply, Failure> {
     let stream = UnixStream::connect(socket)
         .map_err(|e| Failure::NoBar(format!("no bar is running ({}: {e})", socket.display())))?;
-    exchange(stream, request).map_err(|e| Failure::Broken(format!("talking to the bar: {e}")))
+    exchange(stream, request, Instant::now() + limit)
+        .map_err(|e| Failure::Broken(format!("talking to the bar: {e}")))
 }
 
 /// Asks the bar listening on `socket`, if any, to reload: after `lunebar secret` changes a secret
@@ -38,16 +45,42 @@ pub fn reload_if_running(socket: &Path) -> Result<bool, String> {
     }
 }
 
-fn exchange(mut stream: UnixStream, request: &Request) -> std::io::Result<Reply> {
-    stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
-    stream.set_read_timeout(Some(REPLY_TIMEOUT))?;
+// Waits at most `cap` and not past `deadline`; a zero timeout is an error for a socket, so the
+// shortest wait is a millisecond.
+fn wait_for(cap: Duration, deadline: Instant) -> Option<Duration> {
+    Some(cap.min(deadline.saturating_duration_since(Instant::now())).max(Duration::from_millis(1)))
+}
+
+fn exchange(
+    mut stream: UnixStream,
+    request: &Request,
+    deadline: Instant,
+) -> std::io::Result<Reply> {
+    stream.set_write_timeout(wait_for(WRITE_TIMEOUT, deadline))?;
     stream.write_all(request.to_line().as_bytes())?;
-    let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line)?;
+    let line = read_line(&mut stream, deadline)?;
     if line.is_empty() {
         return Err(std::io::Error::other("it closed the connection without replying"));
     }
     parse_reply(&line).map_err(std::io::Error::other)
+}
+
+// Reads up to the first newline, resetting the read timeout to what's left before each read, so
+// a reply that arrives in pieces still ends by `deadline`.
+fn read_line(stream: &mut UnixStream, deadline: Instant) -> std::io::Result<String> {
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        stream.set_read_timeout(wait_for(REPLY_TIMEOUT, deadline))?;
+        let n = stream.read(&mut chunk)?;
+        bytes.extend_from_slice(&chunk[..n]);
+        if n == 0 || chunk[..n].contains(&b'\n') {
+            return String::from_utf8(bytes).map_err(std::io::Error::other);
+        }
+        if Instant::now() > deadline {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+    }
 }
 
 /// A successful reply's result as `lunebar msg` prints it for `request`, without `--json`.
@@ -165,9 +198,21 @@ mod tests {
     use super::*;
     use crate::ipc::protocol::reply_line;
     use serde_json::json;
+    use std::io::{BufRead, BufReader};
 
     fn request(command: &str, args: &[&str]) -> Request {
         Request::new(command, args.iter().map(|a| Json::from(*a)).collect())
+    }
+
+    #[test]
+    fn a_silent_bar_is_given_up_on_at_the_limit() {
+        let dir = crate::testing::temp_dir();
+        let path = dir.path().join("silent.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let started = std::time::Instant::now();
+        let result = send_within(&path, &request("info", &[]), Duration::from_millis(100));
+        assert!(matches!(result, Err(Failure::Broken(_))));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     fn text(command: &str, result: &Json) -> String {

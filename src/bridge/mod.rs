@@ -26,12 +26,12 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
+use crate::dbus::Buses;
 use crate::embedded;
 use crate::engine::{
     Args, Delivery, Engine, Host, HostError, JsEngine, JsError, MemoryUsage, ModuleLoader,
     Uncaught, Value,
 };
-use crate::host::buses::Buses;
 use crate::host::http::Http;
 use crate::host::keyring::Keyring;
 use crate::services::Services;
@@ -302,7 +302,7 @@ mod tests {
             let (opened, owner) = (gio::Cancellable::new(), gio::Cancellable::new());
             let (handle, token) = (opened.clone(), owner.clone());
             let register: Register = Box::new(move |host, weak| {
-                add_opening(host, weak, "open", move |_, _, _| {
+                add_opening(host, weak, "open", move |_, _, _, _| {
                     let (handle, token) = (Handle::new(Token(handle.clone())), token.clone());
                     // The owner goes as the opening finishes.
                     Ok(async move {
@@ -319,6 +319,41 @@ mod tests {
             while context.iteration(false) {}
             assert!(opened.is_cancelled(), "released, not just dropped");
             assert_eq!(bridge.handles.len(), 1, "only the owner's token is left");
+        });
+    }
+
+    #[test]
+    fn a_request_gets_its_owners_token_and_ends_when_it_is_cancelled() {
+        testing::on_main_context(|| {
+            let (owner, seen) = (gio::Cancellable::new(), Rc::new(RefCell::new(None)));
+            let captured = Rc::new(RefCell::new(None));
+            let guard_slot = captured.clone();
+            let slot = seen.clone();
+            let register: Register = Box::new(move |host, weak| {
+                add_async(host, weak, "wait", move |_, _, cancel| {
+                    *slot.borrow_mut() = Some(cancel.clone());
+                    let guard = Rc::new(());
+                    *guard_slot.borrow_mut() = Some(Rc::downgrade(&guard));
+                    Ok(async move {
+                        let _held = guard;
+                        std::future::pending::<Result<Value, HostError>>().await
+                    })
+                });
+            });
+            let (bridge, dir) = start(Some(register));
+            let token = bridge.handles.insert(Handle::new(Token(owner.clone())));
+            let file = module(&dir, &format!("__host.wait({token}, 1);"));
+            bridge.import(&file).expect("the module runs");
+            assert_eq!(bridge.handles.len(), 2, "the token and the call");
+            let given = seen.borrow().clone().expect("the handler ran");
+            assert!(!given.is_cancelled());
+            owner.cancel();
+            assert!(given.is_cancelled(), "it is the owner's token");
+            let context = glib::MainContext::default();
+            while context.iteration(false) {}
+            assert_eq!(bridge.handles.len(), 1, "the call ended, only the token is left");
+            let weak = captured.borrow().clone().expect("the handler ran");
+            assert!(weak.upgrade().is_none(), "what the call held was freed");
         });
     }
 }
