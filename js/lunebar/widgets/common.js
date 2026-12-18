@@ -334,6 +334,20 @@ export function input_of(bp, key, handler, mount) {
 }
 
 /**
+ * A `w.define` input's `check` (define.js): it needs the option `handler`, or a writable signal as
+ * the first content argument.
+ *
+ * @param {string} handler
+ * @returns {(content: unknown[], options: Record<string, unknown>) => string | null}
+ */
+export function needs_setter(handler) {
+    return ([value], options) =>
+        handler in options || is_writable(value)
+            ? null
+            : `give ${handler}, or a writable signal to set`;
+}
+
+/**
  * An input's `check` (blueprint.js): it needs `handler`, or a writable value as the prop `key`.
  *
  * @param {string} key

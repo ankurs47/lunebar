@@ -87,6 +87,19 @@ test('an action that waits outlives the dropdown it was clicked in', async () =>
     anchor.dispose();
 });
 
+test('w.toggle and w.cycle need on_toggle or on_change, or a writable signal, at the call', () => {
+    assert_eq(
+        thrown(() => w.toggle(() => true)).message,
+        'w.toggle: give on_toggle, or a writable signal to set',
+    );
+    assert_eq(
+        thrown(() => w.cycle(() => 'a', ['a', 'b'])).message,
+        'w.cycle: give on_change, or a writable signal to set',
+    );
+    assert_eq(w.toggle(() => true, { on_toggle: () => {} }) instanceof Object, true);
+    assert_eq(w.cycle(state('a'), ['a', 'b']) instanceof Object, true);
+});
+
 test('options are checked where the widget is made', () => {
     assert_eq(
         thrown(() => w.meter(null, 1, { format: /** @type {any} */ ('kb') })).message,
