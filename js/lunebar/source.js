@@ -10,6 +10,7 @@
 import { argument, check_options } from './arguments.js';
 import { any, callback, duration } from './checks.js';
 import { effect } from './effect.js';
+import { AbortError } from './host.js';
 import { current_owner, Owner } from './owner.js';
 import { as_signal, Cell, PENDING, untracked } from './signal.js';
 
@@ -170,7 +171,8 @@ export class Source extends Cell {
 
     /** @internal */
     unobserved() {
-        if (this.linger === 0) this.stop();
+        // A timer set after the parent's cleanup ran would never be cleared.
+        if (this.linger === 0 || this.parent.disposed) this.stop();
         else this.linger_timer = setTimeout(() => this.stop(), this.linger * 1000);
     }
 
@@ -186,6 +188,9 @@ export class Source extends Cell {
     /** Resolves with a fresh value: at once while running with one, else after starting. */
     ready() {
         if (this.running && this.fresh) return Promise.resolve(this.value);
+        const owner = current_owner();
+        // Not woken for a caller that is gone.
+        if (owner.disposed) return Promise.reject(new AbortError());
         const release = this.readers.add();
         if (this.fresh) {
             release();
@@ -197,7 +202,7 @@ export class Source extends Cell {
             this.waiters.add(done);
         });
         const late = new Error(`no value within ${READY_TIMEOUT_S} s`);
-        return within(current_owner().race(set), READY_TIMEOUT_S, late).finally(() => {
+        return within(set, READY_TIMEOUT_S, late, owner).finally(() => {
             this.waiters.delete(done);
             release();
         });

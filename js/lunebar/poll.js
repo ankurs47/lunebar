@@ -191,6 +191,7 @@ export function resumed() {
  * @param {number} interval
  */
 export function stretch_poll(owner, interval) {
+    /** @type {Poll | undefined} */
     const poll = owner.context(POLL);
     if (poll) poll.server_interval = Math.max(poll.server_interval, interval);
 }

@@ -148,6 +148,9 @@ class Connection extends Session {
         this.url = url;
         this.request_id = request_id;
         this.unsubscribe_message = unsubscribe;
+        // A stream closed with the owner never reports its end, so whatever closes the connection
+        // (`ws.close()`, or its own owner going) ends the requests still waiting.
+        this.owner.on_cleanup(() => this.reject_waiting());
         /** @type {WebSocket} */
         this.handle = {
             connected: this.up,
@@ -222,12 +225,6 @@ class Connection extends Session {
             this.owner.run(() => log_config('error', null, 0, `ws ${this.url}: ${error}`));
         this.reject_waiting();
         if (on_close) call(this.owner, 'on_close', on_close, this.handle);
-    }
-
-    /** Ends `ws.close()`: the stream closed with the owner never reports its end. */
-    close() {
-        this.reject_waiting();
-        super.close();
     }
 
     /** Rejects the requests and waits still waiting for a reply this connection will not give. */
@@ -318,6 +315,8 @@ class Connection extends Session {
      * @returns {Promise<any>}
      */
     wait(match, timeout) {
+        const owner = current_owner();
+        if (owner.disposed) return Promise.reject(new AbortError());
         const limit = seconds(timeout ?? REQUEST_TIMEOUT_S);
         /** @type {Waiter | null} */
         let waiter = null;
@@ -326,7 +325,7 @@ class Connection extends Session {
             this.waiters.add(waiter);
         });
         const late = new Error(`ws ${this.url}: no matching message in ${limit} s`);
-        return within(current_owner().race(got), limit, late).finally(() => {
+        return within(got, limit, late, owner).finally(() => {
             if (waiter) this.waiters.delete(waiter);
         });
     }
@@ -362,7 +361,7 @@ class Connection extends Session {
             }),
         );
         const late = new Error(`ws ${this.url}: no reply in ${limit} s`);
-        return within(owner.race(reply), limit, late).finally(() => this.pending.delete(id));
+        return within(reply, limit, late, owner).finally(() => this.pending.delete(id));
     }
 
     /**

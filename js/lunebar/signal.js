@@ -135,7 +135,7 @@ export class Signal {
             );
         });
         const late = new Error(`no value within ${READY_TIMEOUT_S} s`);
-        return within(current_owner().race(set), READY_TIMEOUT_S, late).finally(() => stop());
+        return within(set, READY_TIMEOUT_S, late, current_owner()).finally(() => stop());
     }
 }
 
