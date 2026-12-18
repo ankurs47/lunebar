@@ -16,11 +16,11 @@ pub fn proxy(
     cancel: &gio::Cancellable,
 ) -> impl Future<Output = Result<gio::DBusProxy, glib::Error>> + use<> {
     let (connecting, cancel) = (bus.connect_until(cancel), cancel.clone());
-    let at = Owned::from(at);
+    let at = Target::from(at);
     async move {
         let connection = connecting.await?;
         let flags = gio::DBusProxyFlags::NONE;
-        proxy_on(&connection, at.borrowed(), flags, TIMEOUT, &cancel).await
+        proxy_on(&connection, at.object(), flags, TIMEOUT, &cancel).await
     }
 }
 
@@ -57,19 +57,21 @@ pub fn system_proxy(
     glib::spawn_future_local(async move { done(making.await) });
 }
 
-/// An `Object` kept across the connecting.
-struct Owned {
+/// An `Object` that outlives the borrow it came from, while the bus connects.
+struct Target {
     name: String,
     path: String,
     iface: String,
 }
 
-impl Owned {
+impl From<Object<'_>> for Target {
     fn from(at: Object<'_>) -> Self {
         Self { name: at.name.to_owned(), path: at.path.to_owned(), iface: at.iface.to_owned() }
     }
+}
 
-    fn borrowed(&self) -> Object<'_> {
+impl Target {
+    fn object(&self) -> Object<'_> {
         Object { name: &self.name, path: &self.path, iface: &self.iface }
     }
 }

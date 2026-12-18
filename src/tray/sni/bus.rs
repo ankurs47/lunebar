@@ -131,6 +131,8 @@ async fn one_by_one(
                     props.insert(property.to_owned(), dbus::unboxed(value));
                 }
             }
+            // Deliberately gone even for an app that only lacks `Id`: the first property, and
+            // one the spec requires.
             Err(e) if ends_reading(&e) && props.is_empty() => return Err(ReadError::new(&e)),
             // Once one was read the object is there: only the app going ends it.
             Err(e) if app_gone(&e) => break,

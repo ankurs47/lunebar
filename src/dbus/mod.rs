@@ -14,6 +14,7 @@ mod name_watch;
 pub(crate) mod notifier;
 mod properties;
 mod proxy;
+mod watched_proxy;
 
 pub use bus::Bus;
 pub use buses::{Buses, UnknownBus};
@@ -22,6 +23,7 @@ pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
 pub use proxy::{proxy, proxy_on, system_proxy};
+pub use watched_proxy::WatchedProxy;
 
 /// How long a call waits for its answer, as gio takes it.
 pub const TIMEOUT_MS: i32 = 5000;

@@ -16,6 +16,11 @@ impl<O: IsA<glib::Object>> Handlers<O> {
         &self.object
     }
 
+    /// Takes these handlers too, connected on the same object.
+    pub fn add(&mut self, ids: impl IntoIterator<Item = glib::SignalHandlerId>) {
+        self.ids.extend(ids);
+    }
+
     /// Disconnects them now: before closing the object, so its own signals reach no one.
     pub fn disconnect(&mut self) {
         for id in self.ids.drain(..) {

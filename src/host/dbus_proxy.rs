@@ -11,9 +11,8 @@ use serde_json::Value as Json;
 
 use super::variant;
 use crate::dbus::introspection::Interface;
-use crate::dbus::{self, TIMEOUT_MS};
+use crate::dbus::{self, TIMEOUT_MS, WatchedProxy};
 use crate::engine::HostError;
-use crate::guard::Handlers;
 
 /// A proxy also fetches the properties, which a busy daemon may take a while to send.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -27,9 +26,8 @@ pub struct Address {
 
 /// An open proxy. Dropping it stops its callbacks.
 pub struct Proxy {
-    proxy: gio::DBusProxy,
+    watched: WatchedProxy,
     interface: Rc<RefCell<Option<Rc<Interface>>>>,
-    _handlers: Handlers<gio::DBusProxy>,
 }
 
 impl Proxy {
@@ -46,12 +44,12 @@ impl Proxy {
         let at = dbus::Object { name: &to.name, path: &to.path, iface: &to.iface };
         let flags = gio::DBusProxyFlags::GET_INVALIDATED_PROPERTIES;
         let proxy = dbus::proxy_on(&connection, at, flags, OPEN_TIMEOUT, cancel).await?;
-        let _handlers = Handlers::new(&proxy, watch(&proxy, on_properties, on_signal));
-        Ok(Self { proxy, interface: Rc::default(), _handlers })
+        let watched = watch(proxy, on_properties, on_signal);
+        Ok(Self { watched, interface: Rc::default() })
     }
 
     pub fn properties(&self) -> Json {
-        properties(&self.proxy)
+        properties(self.watched.proxy())
     }
 
     /// Calls `method` with `args`; each value it answered.
@@ -60,7 +58,7 @@ impl Proxy {
         method: String,
         args: Vec<Json>,
     ) -> impl Future<Output = Result<Vec<Json>, HostError>> + use<> {
-        let (proxy, known) = (self.proxy.clone(), self.interface.clone());
+        let (proxy, known) = (self.watched.proxy().clone(), self.interface.clone());
         async move {
             let interface = introspected(&proxy, &known).await?;
             let inputs = interface.inputs(&method).ok_or_else(|| {
@@ -79,7 +77,7 @@ impl Proxy {
         property: String,
         value: Json,
     ) -> impl Future<Output = Result<(), HostError>> + use<> {
-        let (proxy, known) = (self.proxy.clone(), self.interface.clone());
+        let (proxy, known) = (self.watched.proxy().clone(), self.interface.clone());
         async move {
             let interface = introspected(&proxy, &known).await?;
             let declared = interface.property(&property).filter(|p| p.writable);
@@ -102,20 +100,20 @@ pub(super) fn properties(proxy: &gio::DBusProxy) -> Json {
 
 // Weakly: the proxy holds these handlers.
 fn watch(
-    proxy: &gio::DBusProxy,
+    proxy: gio::DBusProxy,
     on_properties: impl Fn(Json) + 'static,
     on_signal: impl Fn(String, Json) + 'static,
-) -> Vec<glib::SignalHandlerId> {
+) -> WatchedProxy {
     let weak = proxy.downgrade();
-    let mut handlers = dbus::on_properties_changed(proxy, move || {
-        if let Some(proxy) = weak.upgrade() {
-            on_properties(properties(&proxy));
-        }
-    });
-    handlers.push(dbus::on_signal(proxy, move |name, params| {
-        on_signal(name.to_owned(), Json::Array(variant::results(params)));
-    }));
-    handlers
+    WatchedProxy::new(proxy)
+        .on_properties_changed(move || {
+            if let Some(proxy) = weak.upgrade() {
+                on_properties(properties(&proxy));
+            }
+        })
+        .on_signal(move |name, params| {
+            on_signal(name.to_owned(), Json::Array(variant::results(params)));
+        })
 }
 
 /// The proxy's interface, introspected on first use.
