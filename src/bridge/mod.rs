@@ -302,7 +302,7 @@ mod tests {
             let (opened, owner) = (gio::Cancellable::new(), gio::Cancellable::new());
             let (handle, token) = (opened.clone(), owner.clone());
             let register: Register = Box::new(move |host, weak| {
-                add_opening(host, weak, "open", move |_, _, _| {
+                add_opening(host, weak, "open", move |_, _, _, _| {
                     let (handle, token) = (Handle::new(Token(handle.clone())), token.clone());
                     // The owner goes as the opening finishes.
                     Ok(async move {

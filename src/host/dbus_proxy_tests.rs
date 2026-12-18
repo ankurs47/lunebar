@@ -32,6 +32,7 @@ fn open(client: &gio::DBusConnection) -> (Proxy, Seen, Seen) {
     let (p, s) = (properties.clone(), signals.clone());
     let proxy = block_on(Proxy::open(
         client.clone(),
+        &gio::Cancellable::new(),
         address(),
         move |all| p.borrow_mut().push(all),
         move |name, args| s.borrow_mut().push(json!([name, args])),
@@ -113,11 +114,13 @@ fn dropping_the_proxy_stops_its_callbacks() {
 fn objects_follow_the_tree() {
     on_main_context(|| {
         let Some((_bus, service, client)) = service() else { return };
+        let cancel = gio::Cancellable::new();
         let trees: Seen = Seen::default();
         let seen = trees.clone();
-        let objects = Objects::open(client, NAME.into(), MANAGER_PATH.into(), move |tree| {
-            seen.borrow_mut().push(tree);
-        });
+        let objects =
+            Objects::open(client, &cancel, NAME.into(), MANAGER_PATH.into(), move |tree| {
+                seen.borrow_mut().push(tree);
+            });
         let objects = block_on(objects).unwrap();
         assert_eq!(objects.tree(), json!({ PATH: { NAME: { "Count": 0, "Name": "test" } } }));
         service.set_count(2);
@@ -129,11 +132,13 @@ fn objects_follow_the_tree() {
 fn a_tree_queued_when_objects_are_dropped_isnt_sent() {
     on_main_context(|| {
         let Some((_bus, service, client)) = service() else { return };
+        let cancel = gio::Cancellable::new();
         let trees: Seen = Seen::default();
         let seen = trees.clone();
-        let objects = Objects::open(client, NAME.into(), MANAGER_PATH.into(), move |tree| {
-            seen.borrow_mut().push(tree);
-        });
+        let objects =
+            Objects::open(client, &cancel, NAME.into(), MANAGER_PATH.into(), move |tree| {
+                seen.borrow_mut().push(tree);
+            });
         let objects = block_on(objects).unwrap();
         let client = objects.client().clone();
         service.set_count(3);

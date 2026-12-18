@@ -60,7 +60,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // handler's answer or `err` with the message. ipc_run(command, args): the same for
     // `lunebar msg <command> ...args`.
     for (name, kind) in [("ipc_call", IpcKind::Handler), ("ipc_run", IpcKind::Command)] {
-        add_async(host, weak, name, move |b, args| {
+        add_async(host, weak, name, move |b, args, _| {
             let call = b.ipc_call(kind, &args.string(0)?, args.list(1)?.to_vec());
             Ok(async move { call.await.map_err(HostError::failed) })
         });
@@ -422,7 +422,7 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
         }
     };
     let (for_own, for_count, for_server) = (service.clone(), service.clone(), service);
-    add_async(host, weak, "dbus_service", move |b, _| {
+    add_async(host, weak, "dbus_service", move |b, _, _| {
         let bus = PrivateBus::start().ok_or_else(|| HostError::failed("can't run dbus-daemon"))?;
         let (weak, running) = (Rc::downgrade(b), running.clone());
         Ok(async move {

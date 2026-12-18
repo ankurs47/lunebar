@@ -19,7 +19,7 @@ fn route(status: u32, headers: &[(&str, &str)], body: &str) -> Route {
 }
 
 fn send(http: &Rc<Http>, request: Request) -> Result<Response, HostError> {
-    glib::MainContext::default().block_on(http.clone().send(request))
+    glib::MainContext::default().block_on(http.clone().send(request, &gio::Cancellable::new()))
 }
 
 #[test]

@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::future::Future;
 use std::rc::{Rc, Weak};
 
-use gtk::glib;
+use gtk::{gio, glib};
 use serde_json::{Value as Json, json};
 
 use super::{Bridge, Events, Handle, add_async, add_opening};
@@ -29,15 +29,17 @@ fn open_proxy(
     b: &Rc<Bridge>,
     args: Args,
     events: Events,
+    cancel: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
-    let connecting = b.buses.connection(&args.string(0)?)?;
+    let connecting = b.buses.connection(&args.string(0)?, cancel)?;
     let to = Address { name: args.string(1)?, path: args.string(2)?, iface: args.string(3)? };
+    let cancel = cancel.clone();
     Ok(async move {
         let properties_to = events.to("properties");
         let on_properties = move |all: Json| properties_to(all.to_string());
         let signal_to = events.to("signal");
         let on_signal = move |name, args| signal_to(json!([name, args]).to_string());
-        let proxy = Proxy::open(connecting.await?, to, on_properties, on_signal).await?;
+        let proxy = Proxy::open(connecting.await?, &cancel, to, on_properties, on_signal).await?;
         events.to("properties")(proxy.properties().to_string());
         Ok(Handle::new(proxy))
     })
@@ -47,6 +49,7 @@ fn open_proxy(
 fn call(
     b: &Rc<Bridge>,
     args: Args,
+    _: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Value, HostError>> + use<>, HostError> {
     let (id, method) = (args.u32(0)?, args.string(1)?);
     let Json::Array(values) = parsed(&args.string(2)?)? else {
@@ -61,6 +64,7 @@ fn call(
 fn set(
     b: &Rc<Bridge>,
     args: Args,
+    _: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Value, HostError>> + use<>, HostError> {
     let (id, property, value) = (args.u32(0)?, args.string(1)?, parsed(&args.string(2)?)?);
     let setting =
@@ -77,8 +81,9 @@ fn watch_name(
     b: &Rc<Bridge>,
     args: Args,
     events: Events,
+    cancel: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
-    let (connecting, name) = (b.buses.connection(&args.string(0)?)?, args.string(1)?);
+    let (connecting, name) = (b.buses.connection(&args.string(0)?, cancel)?, args.string(1)?);
     let bus = args.string(0)?;
     Ok(async move {
         let owner_to = events.to("owner");
@@ -101,13 +106,16 @@ fn open_objects(
     b: &Rc<Bridge>,
     args: Args,
     events: Events,
+    cancel: &gio::Cancellable,
 ) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
-    let connecting = b.buses.connection(&args.string(0)?)?;
+    let connecting = b.buses.connection(&args.string(0)?, cancel)?;
     let (name, path, program) = (args.string(1)?, args.string(2)?, args.opt_string(3)?);
+    let cancel = cancel.clone();
     Ok(async move {
         let on_tree = Rc::new(tree_events(events, program));
         let sends = on_tree.clone();
-        let objects = Objects::open(connecting.await?, name, path, move |t| sends(t)).await?;
+        let objects =
+            Objects::open(connecting.await?, &cancel, name, path, move |t| sends(t)).await?;
         on_tree(objects.tree());
         Ok(Handle::new(objects))
     })

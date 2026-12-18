@@ -24,6 +24,7 @@ impl Buses {
     pub fn connection(
         &self,
         bus: &str,
+        cancel: &gio::Cancellable,
     ) -> Result<impl Future<Output = Result<gio::DBusConnection, HostError>> + use<>, HostError>
     {
         let kind = match bus {
@@ -31,14 +32,17 @@ impl Buses {
             "session" => gio::BusType::Session,
             _ => return Err(HostError::invalid(format!("no bus named {bus}"))),
         };
-        let (private, bus) = (self.private.borrow().clone(), bus.to_owned());
+        let (private, bus, cancel) =
+            (self.private.borrow().clone(), bus.to_owned(), cancel.clone());
         Ok(async move {
             if let Some(connection) = private {
                 return Ok(connection);
             }
             let connecting = gio::bus_get_future(kind);
-            super::within(CONNECT_TIMEOUT, connecting, || format!("no answer from the {bus} bus"))
-                .await
+            super::within(CONNECT_TIMEOUT, &cancel, connecting, || {
+                format!("no answer from the {bus} bus")
+            })
+            .await
         })
     }
 }

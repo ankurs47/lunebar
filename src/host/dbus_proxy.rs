@@ -38,6 +38,7 @@ impl Proxy {
     /// arguments.
     pub async fn open(
         connection: gio::DBusConnection,
+        cancel: &gio::Cancellable,
         to: Address,
         on_properties: impl Fn(Json) + 'static,
         on_signal: impl Fn(String, Json) + 'static,
@@ -53,7 +54,8 @@ impl Proxy {
             &to.iface,
         );
         let proxy =
-            super::within(OPEN_TIMEOUT, making, || format!("no answer from {}", to.name)).await?;
+            super::within(OPEN_TIMEOUT, cancel, making, || format!("no answer from {}", to.name))
+                .await?;
         proxy.set_default_timeout(TIMEOUT_MS);
         let _handlers = Handlers::new(&proxy, watch(&proxy, on_properties, on_signal));
         Ok(Self { proxy, interface: Rc::default(), _handlers })
