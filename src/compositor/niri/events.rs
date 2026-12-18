@@ -128,6 +128,11 @@ mod tests {
             let error = parse(&format!(r#"{{"{name}":{{"bad":1}}}}"#)).unwrap_err();
             assert!(error.starts_with(&format!("bad {name}: ")), "{error}");
         }
+        // One name and one position, whatever the nesting.
+        assert_eq!(
+            parse(r#"{"WindowClosed":{}}"#).unwrap_err(),
+            "bad WindowClosed: missing field `id` at line 1 column 18"
+        );
         let unknown = r#"{"ConfigLoaded":{"failed":false,"list":[1,{"a":null}]},"Extra":3}"#;
         assert_eq!(parse(unknown), Ok(None));
         assert_eq!(parse("{}").unwrap_err(), "an object with no key at line 1 column 2");
