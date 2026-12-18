@@ -64,6 +64,27 @@ fn a_new_proxy_is_hooked_before_the_change() {
     });
 }
 
+// Whoever waits for the set to settle hears of it when a proxy can't be made.
+#[test]
+fn a_proxy_that_cannot_be_made_settles_the_set_with_a_change() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let changes = Rc::new(Cell::new(0));
+        let count = changes.clone();
+        let on_change = Rc::new(move || count.set(count.get() + 1));
+        // GIO logs a critical for the match rule it can't add on a closed connection.
+        let closed = connect(&bus);
+        crate::testing::block_on(closed.close_future()).expect("closed");
+        let set = ProxySet::new(Bus::Given(closed), NAME, NAME, on_change);
+        set.sync(&paths(&[PATH]));
+        assert!(run_until(|| set.settled()), "settled");
+        assert_eq!((changes.get(), set.paths().len()), (1, 0));
+    });
+}
+
 #[test]
 fn proxies_being_made_are_abandoned_when_unwanted_cleared_or_dropped() {
     on_main_context(|| {

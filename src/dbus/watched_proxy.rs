@@ -52,7 +52,7 @@ impl WatchedProxy {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
     use gtk::gio::prelude::*;
@@ -60,7 +60,7 @@ mod tests {
 
     use super::*;
     use crate::fakes::bus::{FakeService, NAME, PATH, PrivateBus};
-    use crate::testing::{connect, on_main_context, run_until, spin};
+    use crate::testing::{connect, on_main_context, run_until};
 
     const AT: Object<'static> = Object { name: NAME, path: PATH, iface: NAME };
 
@@ -75,10 +75,16 @@ mod tests {
             let service = FakeService::start(&connect(&bus)).expect("the service");
             service.own_name(true);
             let seen = Rc::new(RefCell::new(Vec::new()));
-            let opening =
-                WatchedProxy::open(&Bus::Given(connect(&bus)), AT, &gio::Cancellable::new());
-            let watched = context.block_on(opening).expect("a proxy");
-            let watched = watch(watched, &seen);
+            let client = Bus::Given(connect(&bus));
+            let open =
+                || context.block_on(WatchedProxy::open(&client, AT, &gio::Cancellable::new()));
+            let watched = watch(open().expect("a proxy"), &seen);
+            // On the same connection, so it hears each owner change when the watched one would.
+            let witnessed = Rc::new(Cell::new(0));
+            let count = witnessed.clone();
+            let _witness = open()
+                .expect("a second proxy")
+                .on_owner_changed(move |_| count.set(count.get() + 1));
             service.set_count(1);
             let ping = ("hi",).to_variant();
             let emitting =
@@ -90,9 +96,9 @@ mod tests {
 
             let proxy = watched.proxy().downgrade();
             drop(watched);
-            let calls = seen.borrow().len();
+            let (calls, owner_changes) = (seen.borrow().len(), witnessed.get());
             service.own_name(true);
-            spin(50);
+            assert!(run_until(|| witnessed.get() > owner_changes), "the new owner was announced");
             assert_eq!(seen.borrow().len(), calls, "nothing after the drop");
             assert!(proxy.upgrade().is_none(), "the proxy is freed");
         });

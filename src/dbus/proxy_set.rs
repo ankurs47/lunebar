@@ -1,7 +1,8 @@
 // One kind of object a daemon has many of (NetworkManager's devices, UPower's batteries, ...): a
 // proxy per path, for one interface. `sync` makes the proxies a wanted set lacks and drops the
-// rest; each new proxy, and each change to one, calls the owner back. A proxy still being made
-// when its path stops being wanted, or the set is cleared or dropped, is abandoned with its task.
+// rest; each new proxy, each one that couldn't be made and each change to one, calls the owner
+// back. A proxy still being made when its path stops being wanted, or the set is cleared or
+// dropped, is abandoned with its task.
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::{Rc, Weak};
@@ -25,8 +26,8 @@ pub struct ProxySet {
 }
 
 impl ProxySet {
-    /// Proxies for `iface` of `name`'s objects on `bus`; `on_change()` after each new proxy and
-    /// each change to one.
+    /// Proxies for `iface` of `name`'s objects on `bus`; `on_change()` after each new proxy, each
+    /// that couldn't be made, and each change to one.
     pub fn new(
         bus: Bus,
         name: &'static str,
@@ -84,7 +85,11 @@ impl ProxySet {
             }
             match made {
                 Ok(proxy) => set.adopt(made_path, proxy),
-                Err(e) => log::debug!(target: "dbus", "no proxy for {made_path}: {e}"),
+                // Still a change: whoever waits for the set to settle hears that it has.
+                Err(e) => {
+                    log::debug!(target: "dbus", "no proxy for {made_path}: {e}");
+                    (set.on_change)();
+                }
             }
         });
         self.making.borrow_mut().insert(path, task);
