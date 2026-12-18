@@ -139,7 +139,10 @@ export class Schedule {
     #arm(due) {
         this.#cancel_timer();
         // A run can end after the derive stopped (its owner went before its last reader).
-        if (!this.#pace?.live()) return;
+        if (!this.#pace?.live()) {
+            this.#ticking = false;
+            return;
+        }
         const refresh = () => this.#pace?.refresh();
         this.#cancel_timer = start_timer(due, this.#align || this.#every < 1, refresh);
         this.#ticking = true;

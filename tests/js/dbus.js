@@ -4,7 +4,7 @@ import { callback_count, host, request } from 'lunebar:/lunebar/host.js';
 import { Owner, root } from 'lunebar:/lunebar/owner.js';
 import { is_writable } from 'lunebar:/lunebar/signal.js';
 import { dbus } from 'lunebar';
-import { assert_eq, live, rejection, run, test, until, wait } from './harness.js';
+import { assert_eq, live, rejection, run, test, thrown, until, wait } from './harness.js';
 
 /** @type {{ name: string, path: string, manager: string }} */
 const service = await request(root, 'dbus_service');
@@ -112,6 +112,22 @@ test('everything closes with its owner', async () => {
     owner.dispose();
     assert_eq(live_handles(), before.handles, 'freed');
     assert_eq(callback_count(), before.callbacks, 'callbacks forgotten');
+});
+
+test('bad arguments throw at the call, and bar.dbus is frozen', async () => {
+    const owner = new Owner();
+    const p = await owner.run(() => bus.proxy(service.name));
+    for (const bad of [
+        () => bus.watch_name(/** @type {any} wrong on purpose */ (7)),
+        () => bus.objects(service.name, /** @type {any} */ (5)),
+        () => p.prop(/** @type {any} */ (1)),
+        () => p.call(/** @type {any} */ (null)),
+        () => p.on('Ping', /** @type {any} */ ('not a function')),
+    ]) {
+        assert_eq(thrown(bad).message.includes('expected'), true, 'a message naming the argument');
+    }
+    assert_eq(Object.isFrozen(dbus) && Object.isFrozen(dbus.session), true, 'frozen');
+    owner.dispose();
 });
 
 await run();

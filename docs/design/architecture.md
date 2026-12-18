@@ -326,6 +326,10 @@ that aren't host calls, without allocating a token. An owner made under a dispos
 disposed. `owner.provide(key, value)` and `owner.context(key)` pass values down the owner tree
 (`bar.all` makes child owners), as `X-Poll-Interval` reaches its poll.
 
+A poll is an `AsyncDerive` (itself a `Source`) holding a `Schedule` (js/lunebar/schedule.js), not
+a subclass: the schedule owns the interval, the timer and the catch-up after suspend, and the
+derive calls its hooks (`start`, `begin_run`, `end_run`, `stop`) around the runs it already has.
+
 On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
 `guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::NameWatch` and
 `dbus::NameOwner` (bus names). The bridge's handle table releases its own entries.

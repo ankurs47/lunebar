@@ -999,10 +999,10 @@ declare class Bus {
     }): State$2;
 }
 /** `bar.dbus.system` and `bar.dbus.session`. */
-declare const dbus: {
-    system: Bus;
-    session: Bus;
-};
+declare const dbus: Readonly<{
+    system: Readonly<Bus>;
+    session: Readonly<Bus>;
+}>;
 
 type Target = {
     output?: string;
