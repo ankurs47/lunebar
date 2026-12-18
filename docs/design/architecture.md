@@ -158,7 +158,7 @@ src/
   ipc/          Socket, protocol, server, lock and --replace, `lunebar msg` client
   watchdog.rs   Stall logging and the interrupt deadline
   testing/      Fakes and shared test helpers (test builds only)
-  fakes/        Fakes `lunebar --test` also uses: private D-Bus and its services, local HTTP/WebSocket server
+  fakes/        Fakes `lunebar --test` also uses: a private D-Bus, a local HTTP server
 js/             Embedded; imported as lunebar:/<path>
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns

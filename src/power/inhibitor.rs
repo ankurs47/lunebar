@@ -14,6 +14,7 @@ use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1;
 
+use super::StayAwake;
 use super::reopen::Reopen;
 use crate::wayland::{self, Pump};
 
@@ -56,16 +57,6 @@ pub struct Inhibitor {
     weak: Weak<Inhibitor>,
 }
 
-impl super::StayAwake for Inhibitor {
-    fn wanted(&self) -> bool {
-        Inhibitor::wanted(self)
-    }
-
-    fn set(&self, on: bool) {
-        Inhibitor::set(self, on);
-    }
-}
-
 impl Inhibitor {
     /// `on_change` runs when `wanted()` changes other than by `set` (the manager is missing).
     pub fn new(on_change: impl Fn() + 'static) -> Rc<Self> {
@@ -78,12 +69,14 @@ impl Inhibitor {
             weak: weak.clone(),
         })
     }
+}
 
-    pub fn wanted(&self) -> bool {
+impl StayAwake for Inhibitor {
+    fn wanted(&self) -> bool {
         self.wanted.get()
     }
 
-    pub fn set(&self, on: bool) {
+    fn set(&self, on: bool) {
         self.wanted.set(on);
         if !on {
             return self.release();
@@ -98,7 +91,9 @@ impl Inhibitor {
         }
         if unbound { self.bind() } else { self.hold() }
     }
+}
 
+impl Inhibitor {
     fn bind(&self) {
         let Some(connection) = gtk::gdk::Display::default().and_then(|d| wayland::connection(&d))
         else {
