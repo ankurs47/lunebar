@@ -1,19 +1,22 @@
 // One built-in service of `Services` (architecture.md, "Service base"): made on its first access,
-// with the options the config last gave it. A config read before the service exists is kept and
-// applied when it's made, so a service nothing reads is never made for its options; one that
-// exists takes them at once, the omitted ones back to their defaults.
+// with the options the config last gave it. The options are checked when the config is read, with
+// no service; they're applied when the service is made, so one nothing reads is never made for its
+// options, and at once to one that exists, where those the config omits go back to their defaults.
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
 
 use super::feeds::DEFAULT_LINGER;
 use super::{Service, linger};
 use crate::engine::Value;
 
+/// Checks the value of a service's option, `Err` saying what it should be.
+pub(super) type Check = fn(&str, &Value) -> Result<(), String>;
+
 pub(super) struct Slot {
     name: &'static str,
-    /// The options besides `linger` that `set_option` takes.
+    /// The options besides `linger` that `check` and `set_option` take.
     options: &'static [&'static str],
+    check: Check,
     /// Whether it has feeds, and so `linger`.
     lingers: bool,
     make: Box<dyn Fn() -> Rc<dyn Service>>,
@@ -26,12 +29,14 @@ impl Slot {
     pub fn new<S: Service>(
         name: &'static str,
         options: &'static [&'static str],
+        check: Check,
         lingers: bool,
         make: impl Fn() -> Rc<S> + 'static,
     ) -> Self {
         Self {
             name,
             options,
+            check,
             lingers,
             make: Box::new(move || make()),
             service: OnceCell::new(),
@@ -50,58 +55,69 @@ impl Slot {
 
     /// The service, made with the config's options on the first call.
     pub fn service(&self) -> &Rc<dyn Service> {
-        self.service.get_or_init(|| self.started_with((self.make)()))
+        self.service.get_or_init(|| self.fresh((self.make)()))
     }
 
     /// Makes `service` the slot's, if it has none yet; whether it did. Tests fake the backend
     /// with it, so the real one is never started.
     pub fn adopt(&self, service: Rc<dyn Service>) -> bool {
-        let adopted = self.service.set(self.started_with(service.clone())).is_ok();
-        adopted && self.service.get().is_some_and(|s| Rc::ptr_eq(s, &service))
+        if self.service.get().is_some() {
+            return false;
+        }
+        self.service.set(self.fresh(service)).is_ok()
     }
 
-    /// Takes `options` as `services.<name>`: the keys are checked now, the values when they're
-    /// applied, which is now if the service exists.
-    pub fn configure(&self, options: &Value) -> Result<(), String> {
+    /// Checks `options` as `services.<name>`, keys and values, changing nothing.
+    pub fn check(&self, options: &Value) -> Result<Vec<(String, Value)>, String> {
         let name = self.name;
         let Value::Object(entries) = options else {
             return Err(format!("services.{name}: an object of options"));
         };
-        if let Some((key, _)) = entries.iter().find(|(key, _)| !self.is_option(key)) {
-            return Err(format!("services.{name}.{key}: {}", self.unknown_option()));
+        for (key, value) in entries {
+            let checked = match key.as_str() {
+                "linger" if self.lingers => linger(value).map(drop),
+                key if self.options.contains(&key) => (self.check)(key, value),
+                _ => Err(self.unknown_option()),
+            };
+            checked.map_err(|e| format!("services.{name}.{key}: {e}"))?;
         }
-        self.config.replace(entries.clone());
-        match self.service.get() {
-            Some(service) => self.apply(service),
-            None => Ok(()),
+        Ok(entries.clone())
+    }
+
+    /// Takes the checked `entries` as the config, and applies them to the service if it's made.
+    pub fn configure(&self, entries: Vec<(String, Value)>) {
+        self.config.replace(entries);
+        if let Some(service) = self.service.get() {
+            self.apply(service, false);
         }
     }
 
-    fn started_with(&self, service: Rc<dyn Service>) -> Rc<dyn Service> {
-        if let Err(e) = self.apply(&service) {
-            log::warn!(target: self.name, "{e}");
-        }
+    // A service just made is at its defaults already: only the config's options are set.
+    fn fresh(&self, service: Rc<dyn Service>) -> Rc<dyn Service> {
+        self.apply(&service, true);
         service
     }
 
-    fn is_option(&self, key: &str) -> bool {
-        (self.lingers && key == "linger") || self.options.contains(&key)
-    }
-
-    // Defaults first, so an option the config dropped on a reload doesn't stay as it was.
-    fn apply(&self, service: &Rc<dyn Service>) -> Result<(), String> {
-        service.reset_options();
-        if let Some(feeds) = service.feeds() {
-            feeds.set_linger(DEFAULT_LINGER);
+    fn apply(&self, service: &Rc<dyn Service>, fresh: bool) {
+        let config = self.config.borrow();
+        let given = |key: &str| config.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+        for &key in self.options {
+            match given(key) {
+                Some(value) => {
+                    if let Err(e) = service.set_option(key, value) {
+                        log::warn!(target: self.name, "services.{}.{key}: {e}", self.name);
+                    }
+                }
+                None if !fresh => service.reset_option(key),
+                None => {}
+            }
         }
-        for (key, value) in self.config.borrow().iter() {
-            let result = match (key.as_str(), service.feeds()) {
-                ("linger", Some(feeds)) => linger(value).map(|l: Duration| feeds.set_linger(l)),
-                _ => service.set_option(key, value),
-            };
-            result.map_err(|e| format!("services.{}.{key}: {e}", self.name))?;
+        let Some(feeds) = service.feeds() else { return };
+        match given("linger").map(linger) {
+            Some(Ok(linger)) => feeds.set_linger(linger),
+            _ if !fresh => feeds.set_linger(DEFAULT_LINGER),
+            _ => {}
         }
-        Ok(())
     }
 
     fn unknown_option(&self) -> String {

@@ -9,6 +9,7 @@ mod battery;
 mod bluetooth;
 mod brightness;
 mod compositor;
+mod error;
 pub mod feeds;
 mod list;
 mod location;
@@ -32,6 +33,7 @@ pub use battery::BatteryService;
 pub use bluetooth::BluetoothService;
 pub use brightness::BrightnessService;
 pub use compositor::CompositorService;
+pub use error::{action_failed, for_config};
 pub use location::LocationService;
 pub use media::MediaService;
 pub use network::NetworkService;
@@ -71,7 +73,7 @@ pub trait Service: Any {
     }
 
     /// Runs one of the table's async methods (or async item methods' targets): its result once
-    /// the operation finishes. Errors are `HostError::action_failed`.
+    /// the operation finishes. Errors are `error::action_failed`.
     fn call_async(&self, method: &str, _: &[Value]) -> AsyncResult {
         let name = self.published().table().name;
         failed(HostError::invalid(format!("{name}: no async method '{method}'")))
@@ -93,8 +95,8 @@ pub trait Service: Any {
         Err("not an option".into())
     }
 
-    /// Takes each option back to its default, before a config's options are set.
-    fn reset_options(&self) {}
+    /// Takes the option `name` back to its default, when a reload's config leaves it out.
+    fn reset_option(&self, _: &str) {}
 }
 
 /// An async method's result when it fails before starting.
@@ -128,23 +130,29 @@ impl Services {
         // run, UPower followed likewise; MPRIS, logind and NetworkManager's name are watched from
         // the first access, and the bar becomes a StatusNotifierHost on the first access of tray.
         let slots = vec![
-            Slot::new("audio", &["max_volume"], true, || AudioService::new(Pulse::new())),
-            Slot::new("battery", &[], true, || BatteryService::new(UPower::new())),
-            Slot::new("bluetooth", &[], true, || BluetoothService::new(Bluez::new())),
-            Slot::new("brightness", &["ddc", "min"], true, || {
+            Slot::new("audio", &["max_volume"], audio::check_option, true, || {
+                AudioService::new(Pulse::new())
+            }),
+            Slot::new("battery", &[], no_options, true, || BatteryService::new(UPower::new())),
+            Slot::new("bluetooth", &[], no_options, true, || BluetoothService::new(Bluez::new())),
+            Slot::new("brightness", &["ddc", "min"], brightness::check_option, true, || {
                 BrightnessService::new(Displays::new())
             }),
-            Slot::new("location", &[], true, || {
+            Slot::new("location", &[], no_options, true, || {
                 LocationService::new(Locator::new(LocationSettings::system()))
             }),
-            Slot::new("media", &[], true, || MediaService::new(Mpris::new())),
-            Slot::new("power", &[], true, || PowerService::new(Daemons::new())),
-            Slot::new("sensors", &["interval", "temperature"], true, || {
+            Slot::new("media", &[], no_options, true, || MediaService::new(Mpris::new())),
+            Slot::new("power", &[], no_options, true, || PowerService::new(Daemons::new())),
+            Slot::new("sensors", &["interval", "temperature"], sensors::check_option, true, || {
                 SensorsService::new(Chips::new())
             }),
-            Slot::new("system", &["interval"], true, || SystemService::new(Monitor::new())),
-            Slot::new("network", &[], true, || NetworkService::new(NetworkManager::new())),
-            Slot::new("tray", &[], false, || TrayService::new(Sni::new())),
+            Slot::new("system", &["interval"], system::check_option, true, || {
+                SystemService::new(Monitor::new())
+            }),
+            Slot::new("network", &[], no_options, true, || {
+                NetworkService::new(NetworkManager::new())
+            }),
+            Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new())),
         ];
         Rc::new(Self { compositor: CompositorService::new(compositor), slots, apps: Apps::new() })
     }
@@ -222,14 +230,15 @@ impl Services {
     /// not made yet takes its options when it is; a made one takes them now.
     pub fn configure(&self, name: &str, options: &Value) -> Result<(), String> {
         if name == "compositor" {
-            return configure_compositor(options);
+            return check_compositor(options);
         }
         let slot = self.slot(name).ok_or_else(|| format!("services.{name}: no such service"))?;
-        slot.configure(options)
+        slot.configure(slot.check(options)?);
+        Ok(())
     }
 
     /// Applies the config's whole `services`: a service it omits goes back to its defaults, as
-    /// after a reload that dropped its options.
+    /// after a reload that dropped its options. Nothing changes unless all of it is right.
     pub fn configure_all(&self, services: &Value) -> Result<(), String> {
         let Value::Object(entries) = services else {
             return Err("services: an object of services".into());
@@ -238,12 +247,15 @@ impl Services {
             return Err(format!("services.{name}: no such service"));
         }
         let none = Value::Object(Vec::new());
-        for slot in &self.slots {
-            let options = entries.iter().find(|(name, _)| name == slot.name()).map(|(_, o)| o);
-            slot.configure(options.unwrap_or(&none))?;
+        let given = |name: &str| entries.iter().find(|(n, _)| n == name).map_or(&none, |(_, o)| o);
+        check_compositor(given("compositor"))?;
+        let checked = (self.slots.iter())
+            .map(|slot| slot.check(given(slot.name())).map(|options| (slot, options)))
+            .collect::<Result<Vec<_>, _>>()?;
+        for (slot, options) in checked {
+            slot.configure(options);
         }
-        let compositor = entries.iter().find(|(name, _)| name == "compositor");
-        configure_compositor(compositor.map_or(&none, |(_, options)| options))
+        Ok(())
     }
 
     fn is_unknown(&self, name: &str) -> bool {
@@ -252,7 +264,7 @@ impl Services {
 }
 
 // The compositor is always on and takes no options.
-fn configure_compositor(options: &Value) -> Result<(), String> {
+fn check_compositor(options: &Value) -> Result<(), String> {
     match options {
         Value::Object(entries) => match entries.first() {
             Some((key, _)) => Err(format!("services.compositor.{key}: {}", unknown_option(&[]))),
@@ -260,6 +272,19 @@ fn configure_compositor(options: &Value) -> Result<(), String> {
         },
         _ => Err("services.compositor: an object of options".into()),
     }
+}
+
+// The check of a service with no options: its keys never get past the slot's.
+fn no_options(_: &str, _: &Value) -> Result<(), String> {
+    Err("not an option".into())
+}
+
+/// `services.<name>.interval`: how often to read, at least a second.
+fn interval(value: &Value) -> Result<Duration, String> {
+    let seconds = value.as_f64().filter(|s| *s >= 1.0);
+    seconds
+        .and_then(|s| Duration::try_from_secs_f64(s).ok())
+        .ok_or_else(|| "seconds, at least 1".into())
 }
 
 fn linger(value: &Value) -> Result<Duration, String> {
@@ -305,16 +330,35 @@ mod tests {
     }
 
     #[test]
-    fn values_are_checked_when_the_service_exists() {
+    fn values_are_checked_before_the_service_is_made() {
         let services = services();
-        services.configure("audio", &options([("linger", (-1i64).into())])).expect("kept");
-        services.typed::<AudioService>("audio");
         let audio = |options: Value| services.configure("audio", &options);
         assert!(audio(options([("linger", (-1i64).into())])).is_err());
         assert!(audio(options([("linger", 1e300.into())])).is_err(), "too long, no panic");
         assert!(audio(options([("linger", f64::NAN.into())])).is_err());
         assert!(audio(options([("linger", 5e6.into())])).is_err(), "over u32 ms");
         assert!(audio(options([("max_volume", "x".into())])).is_err());
+        assert!(!started(&services, "audio"), "checking made nothing");
+    }
+
+    #[test]
+    fn a_config_with_a_bad_entry_changes_nothing() {
+        let services = services();
+        let max_volume = || {
+            services.typed::<AudioService>("audio").published().values().get("max_volume").clone()
+        };
+        let good = options([("audio", options([("max_volume", 150i64.into())]))]);
+        services.configure_all(&good).expect("a config");
+        assert_eq!(max_volume(), Value::from(150.0));
+        let bad = options([
+            ("audio", options([("max_volume", 120i64.into())])),
+            ("compositor", options([("linger", 1i64.into())])),
+        ]);
+        assert!(services.configure_all(&bad).is_err());
+        assert_eq!(max_volume(), Value::from(150.0), "the reload left it alone");
+        let bad = options([("audio", options([("max_volume", "x".into())]))]);
+        assert!(services.configure_all(&bad).is_err());
+        assert_eq!(max_volume(), Value::from(150.0));
     }
 
     #[test]

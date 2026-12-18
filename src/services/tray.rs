@@ -81,7 +81,7 @@ impl TrayService {
             outcome
                 .await
                 .map(Value::from)
-                .map_err(|e| HostError::action_failed("tray", "activate", e))
+                .map_err(|e| crate::services::action_failed("tray", "activate", e))
         })
     }
 
@@ -95,7 +95,8 @@ impl TrayService {
             parent.ok_or_else(|| HostError::invalid("tray: menu: an entry's id, or nothing"))?;
         let outcome = self.backed.backend().menu(id, parent);
         Ok(Box::pin(async move {
-            let entries = outcome.await.map_err(|e| HostError::action_failed("tray", "menu", e))?;
+            let entries =
+                outcome.await.map_err(|e| crate::services::action_failed("tray", "menu", e))?;
             Ok(Value::Array(entries.iter().map(entry).collect()))
         }))
     }

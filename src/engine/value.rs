@@ -282,12 +282,13 @@ impl HostError {
         Self::new(ErrorKind::Usage, message)
     }
 
-    /// A service's own wrong-argument errors, which speak to the config (`Usage`).
-    pub fn from_service(self) -> Self {
-        match self.kind {
-            ErrorKind::Invalid => Self::usage(self.message),
-            _ => self,
-        }
+    pub fn is_invalid(&self) -> bool {
+        self.kind == ErrorKind::Invalid
+    }
+
+    /// Shows `reason`, capitalised, in place of the message (api.md, "Errors").
+    pub fn with_reason(self, reason: &str) -> Self {
+        Self { reason: Some(capitalised(reason)), ..self }
     }
 
     pub fn failed(message: impl Into<String>) -> Self {
@@ -300,16 +301,6 @@ impl HostError {
 
     pub fn pick(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::Pick, message)
-    }
-
-    /// A service operation that failed (architecture.md, "Calls that end with their owner"):
-    /// `"<service>: <action>: <reason>"`, its reason alone to show.
-    pub fn action_failed(service: &str, action: &str, reason: impl std::fmt::Display) -> Self {
-        let reason = reason.to_string();
-        Self {
-            reason: Some(capitalised(&reason)),
-            ..Self::failed(format!("{service}: {action}: {reason}"))
-        }
     }
 
     /// As thrown by the host function `function`: a wrong argument names the function it was
@@ -350,15 +341,6 @@ fn capitalised(text: &str) -> String {
 impl fmt::Display for HostError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
-    }
-}
-
-impl From<gtk::glib::Error> for HostError {
-    fn from(e: gtk::glib::Error) -> Self {
-        if e.matches(gtk::gio::IOErrorEnum::Cancelled) {
-            return HostError::cancelled();
-        }
-        HostError::failed(e.message())
     }
 }
 
@@ -404,17 +386,12 @@ mod tests {
             "http: argument 1: expected a string, got null"
         );
         assert_eq!(HostError::failed("refused").from_function("http").message, "refused");
-        let service = HostError::invalid("audio: no method 'x'").from_service();
-        assert_eq!(service.name(), "TypeError");
-        assert_eq!(service.from_function("service_call").message, "audio: no method 'x'");
     }
 
     #[test]
     fn failures_carry_a_short_reason() {
-        let action = HostError::action_failed("network", "join", "secrets were required");
-        let value = action.to_value();
-        assert_eq!(value.string("message").unwrap(), "network: join: secrets were required");
-        assert_eq!(value.string("reason").unwrap(), "Secrets were required");
+        let action = HostError::failed("join: secrets were required").with_reason("secrets");
+        assert_eq!(action.to_value().string("reason").unwrap(), "Secrets");
         let other = HostError::failed("connection refused").to_value();
         assert_eq!(other.string("reason").unwrap(), "Connection refused");
         assert_eq!(HostError::cancelled().to_value().string("reason").unwrap(), "Cancelled");

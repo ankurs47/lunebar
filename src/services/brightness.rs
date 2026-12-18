@@ -50,6 +50,11 @@ impl BrightnessService {
         self.backed.use_backend(backend);
     }
 
+    fn use_ddc(&self, on: bool) {
+        self.ddc.set(on);
+        self.backed.backend().use_ddc(on);
+    }
+
     // The display a write goes to: the item's, or the first for `level`.
     fn target(&self, list: Option<&str>, id: &Value) -> Option<Display> {
         let displays = self.backed.backend().snapshot().displays;
@@ -93,26 +98,41 @@ impl Service for BrightnessService {
         Ok(())
     }
 
-    fn reset_options(&self) {
-        self.min.set(DEFAULT_MIN);
-        self.ddc.set(true);
-        self.backed.backend().use_ddc(true);
+    fn reset_option(&self, name: &str) {
+        match name {
+            "ddc" => self.use_ddc(true),
+            _ => self.min.set(DEFAULT_MIN),
+        }
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
-        match name {
-            "ddc" => {
-                let on = value.as_bool().ok_or("true or false")?;
-                self.ddc.set(on);
-                self.backed.backend().use_ddc(on);
-            }
-            "min" => {
-                let min = value.as_f64().filter(|m| (0.0..=100.0).contains(m));
-                self.min.set(min.ok_or("a level from 0 to 100")?.round() as u32);
-            }
-            _ => return Err("not an option".into()),
+        match setting(name, value)? {
+            Setting::Ddc(on) => self.use_ddc(on),
+            Setting::Min(min) => self.min.set(min),
         }
         Ok(())
+    }
+}
+
+enum Setting {
+    Ddc(bool),
+    Min(u32),
+}
+
+/// Checks `services.brightness.<name>` without a service.
+pub(super) fn check_option(name: &str, value: &Value) -> Result<(), String> {
+    setting(name, value).map(drop)
+}
+
+fn setting(name: &str, value: &Value) -> Result<Setting, String> {
+    match name {
+        "ddc" => value.as_bool().map(Setting::Ddc).ok_or_else(|| "true or false".into()),
+        "min" => {
+            let min = value.as_f64().filter(|m| (0.0..=100.0).contains(m));
+            min.map(|m| Setting::Min(m.round() as u32))
+                .ok_or_else(|| "a level from 0 to 100".into())
+        }
+        _ => Err("not an option".into()),
     }
 }
 
@@ -237,6 +257,20 @@ mod tests {
         let swapped = Rc::new(Fake::default());
         service.use_backend(swapped.clone());
         assert_eq!(swapped.take_requests(), [("ddc".to_owned(), 0)], "a new backend is told");
+    }
+
+    #[test]
+    fn an_omitted_option_goes_back_to_its_default() {
+        let (service, fake) = faked();
+        service.set_option("ddc", &false.into()).expect("ddc");
+        service.set_option("min", &20i64.into()).expect("min");
+        fake.take_requests();
+        service.reset_option("min");
+        assert!(fake.take_requests().is_empty(), "min is the service's own");
+        service.reset_option("ddc");
+        assert_eq!(fake.take_requests(), [("ddc".to_owned(), 1)]);
+        assert!(check_option("ddc", &"yes".into()).is_err());
+        assert!(check_option("min", &50i64.into()).is_ok());
     }
 
     #[test]

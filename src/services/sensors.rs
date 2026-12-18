@@ -59,22 +59,37 @@ impl SensorsService {
         self.backed.use_backend(backend);
     }
 
-    fn set_interval(&self, value: &Value) -> Result<(), String> {
-        let seconds = value.as_f64().filter(|s| *s >= 1.0);
-        let every = seconds.and_then(|s| Duration::try_from_secs_f64(s).ok());
-        let every = every.ok_or("seconds, at least 1")?;
-        self.interval.set(Some(every));
-        self.backed.backend().set_interval(every);
-        Ok(())
+    fn set_interval(&self, every: Option<Duration>) {
+        self.interval.set(every);
+        self.backed.backend().set_interval(every.unwrap_or(DEFAULT_INTERVAL));
     }
 
-    fn set_temperature(&self, value: &Value) -> Result<(), String> {
-        let wanted = "{ chip, label }, such as { chip: 'k10temp', label: 'Tctl' }";
-        let chip = value.get("chip").as_str().ok_or(wanted)?;
-        let label = value.get("label").as_str().ok_or(wanted)?;
-        self.choice.replace(Some((chip.to_owned(), label.to_owned())));
+    fn set_choice(&self, choice: Option<(String, String)>) {
+        self.choice.replace(choice);
         self.backed.refresh();
-        Ok(())
+    }
+}
+
+enum Setting {
+    Interval(Duration),
+    Temperature(String, String),
+}
+
+/// Checks `services.sensors.<name>` without a service.
+pub(super) fn check_option(name: &str, value: &Value) -> Result<(), String> {
+    setting(name, value).map(drop)
+}
+
+fn setting(name: &str, value: &Value) -> Result<Setting, String> {
+    match name {
+        "interval" => super::interval(value).map(Setting::Interval),
+        "temperature" => {
+            let wanted = "{ chip, label }, such as { chip: 'k10temp', label: 'Tctl' }";
+            let chip = value.get("chip").as_str().ok_or(wanted)?;
+            let label = value.get("label").as_str().ok_or(wanted)?;
+            Ok(Setting::Temperature(chip.to_owned(), label.to_owned()))
+        }
+        _ => Err("not an option".into()),
     }
 }
 
@@ -87,19 +102,19 @@ impl Service for SensorsService {
         Some(self.backed.feeds())
     }
 
-    fn reset_options(&self) {
-        self.interval.set(None);
-        self.backed.backend().set_interval(DEFAULT_INTERVAL);
-        self.choice.replace(None);
-        self.backed.refresh();
+    fn reset_option(&self, name: &str) {
+        match name {
+            "interval" => self.set_interval(None),
+            _ => self.set_choice(None),
+        }
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
-        match name {
-            "interval" => self.set_interval(value),
-            "temperature" => self.set_temperature(value),
-            _ => Err("not an option".into()),
+        match setting(name, value)? {
+            Setting::Interval(every) => self.set_interval(Some(every)),
+            Setting::Temperature(chip, label) => self.set_choice(Some((chip, label))),
         }
+        Ok(())
     }
 }
 

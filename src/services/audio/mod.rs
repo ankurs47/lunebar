@@ -141,20 +141,28 @@ impl Service for AudioService {
         Ok(())
     }
 
-    fn reset_options(&self) {
+    fn reset_option(&self, _: &str) {
         self.max_volume.set(DEFAULT_MAX_VOLUME);
         self.backed.refresh();
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
-        match (name, value.as_f64()) {
-            ("max_volume", Some(v)) if v.is_finite() && v >= 0.0 => {
-                self.max_volume.set(v);
-                self.backed.refresh();
-                Ok(())
-            }
-            _ => Err("a percentage, such as 150".into()),
-        }
+        self.max_volume.set(max_volume(name, value)?);
+        self.backed.refresh();
+        Ok(())
+    }
+}
+
+/// Checks `services.audio.<name>` without a service.
+pub(super) fn check_option(name: &str, value: &Value) -> Result<(), String> {
+    max_volume(name, value).map(drop)
+}
+
+fn max_volume(name: &str, value: &Value) -> Result<f64, String> {
+    match (name, value.as_f64()) {
+        ("max_volume", Some(v)) if v.is_finite() && v >= 0.0 => Ok(v),
+        ("max_volume", _) => Err("a percentage, such as 150".into()),
+        _ => Err("not an option".into()),
     }
 }
 

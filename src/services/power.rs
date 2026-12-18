@@ -68,7 +68,9 @@ impl Service for PowerService {
         Box::pin(async move {
             let result = outcome.await;
             drop(lease);
-            result.map(|()| Value::Null).map_err(|e| HostError::action_failed("power", &method, e))
+            result
+                .map(|()| Value::Null)
+                .map_err(|e| crate::services::action_failed("power", &method, e))
         })
     }
 

@@ -112,7 +112,7 @@ impl Service for BluetoothService {
             drop(lease);
             result
                 .map(|()| Value::Null)
-                .map_err(|e| HostError::action_failed("bluetooth", action, e))
+                .map_err(|e| crate::services::action_failed("bluetooth", action, e))
         })
     }
 
