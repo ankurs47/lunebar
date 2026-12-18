@@ -1,6 +1,6 @@
 // The MPRIS backend against scripted players on a private bus: a player appearing with its
 // properties, changing, being asked something, and going.
-use gtk::glib;
+use gtk::glib::{self, prelude::*};
 
 use super::player::PATH;
 use super::*;
