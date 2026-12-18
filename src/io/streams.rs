@@ -13,7 +13,6 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::lines::pump;
-use crate::engine::HostError;
 
 /// `GTK_THEME` as the bar was started with: the bar drops it for itself (theming.md) and gives it
 /// back to the processes it starts.
@@ -59,7 +58,7 @@ impl Stream {
         cancel: &gio::Cancellable,
         on_lines: impl FnMut(String) + 'static,
         on_end: impl FnOnce(Ended) + 'static,
-    ) -> Result<Self, HostError> {
+    ) -> Result<Self, glib::Error> {
         let connection = open_connection(path, cancel, CONNECT_TIMEOUT).await?;
         let stream = Self::open(Some(connection.output_stream()), None);
         let (ended, read_cancel) = (stream.ended.clone(), stream.cancel.clone());
@@ -165,7 +164,7 @@ async fn open_connection(
     path: &str,
     cancel: &gio::Cancellable,
     limit: Duration,
-) -> Result<gio::SocketConnection, HostError> {
+) -> Result<gio::SocketConnection, glib::Error> {
     let address = gio::UnixSocketAddress::new(std::path::Path::new(path));
     let connect = gio::SocketClient::new().connect_future(&address);
     super::within(limit, cancel, connect, || "connecting timed out".into()).await
@@ -367,6 +366,20 @@ mod tests {
             drop(stream);
             crate::testing::spin(50);
             assert!(!called.get());
+        });
+    }
+
+    #[test]
+    fn closing_frees_the_stream_even_when_the_child_ignores_sigterm() {
+        on_main_context(|| {
+            let held = Rc::new(());
+            let weak = Rc::downgrade(&held);
+            let argv = ["sh", "-c", "trap '' TERM; sleep 10"].map(String::from);
+            let on_end = move |_| drop(held);
+            let stream = Stream::spawn(&argv, &[], Stdin::Empty, |_| {}, on_end).unwrap();
+            crate::testing::spin(50);
+            drop(stream);
+            assert!(run_until(|| weak.upgrade().is_none()), "the waiting task was dropped");
         });
     }
 }

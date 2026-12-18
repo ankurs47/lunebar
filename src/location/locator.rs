@@ -14,7 +14,7 @@ use gtk::{gio, glib};
 use super::time_zone::{self, Watch};
 use super::{Fix, Origin, Snapshot, geoclue};
 use crate::guard::Timer;
-use crate::host::pool;
+use crate::io::pool;
 use crate::source::{Notifier, Source};
 
 /// The bus GeoClue is on.

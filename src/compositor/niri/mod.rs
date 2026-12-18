@@ -19,7 +19,7 @@ use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::{Items, Lists};
 use super::within;
-use crate::host::streams::{Ended, Stream};
+use crate::io::streams::{Ended, Stream};
 use state::State;
 
 /// What Niri offers over IPC. Its IPC reports no fullscreen state. A dropdown's entry gets keys

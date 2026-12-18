@@ -11,9 +11,9 @@ use super::guards::Token;
 use super::{Bridge, Events, Handle, add, add_async, add_opening, add_subscription};
 use crate::engine::{Args, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
-use crate::host::streams::{Ended, Stdin, Stream};
 use crate::host::websocket::{self, WebSocket};
 use crate::host::{http, pick, secrets};
+use crate::io::streams::{Ended, Stdin, Stream};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.

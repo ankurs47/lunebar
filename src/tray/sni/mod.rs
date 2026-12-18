@@ -50,7 +50,7 @@ impl Sni {
             if weak.upgrade().is_none() {
                 return;
             }
-            let _ = crate::host::pool::run(move || icon::clear_stale(&root, icon::running)).await;
+            let _ = crate::io::pool::run(move || icon::clear_stale(&root, icon::running)).await;
             match gio::bus_get_future(gio::BusType::Session).await {
                 Ok(connection) => {
                     if let Some(sni) = weak.upgrade() {

@@ -10,7 +10,7 @@ use gio_unix::prelude::*;
 use gtk::gio;
 use gtk::glib;
 
-use crate::host::pool;
+use crate::io::pool;
 
 /// What Lunebar uses of a desktop entry, as plain data.
 #[derive(Clone, Debug, Default, PartialEq)]

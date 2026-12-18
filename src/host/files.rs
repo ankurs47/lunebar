@@ -9,9 +9,10 @@ use std::time::{Duration, Instant};
 use gtk::gio;
 use gtk::gio::prelude::*;
 
-use super::{pick, pool};
+use super::pick;
 use crate::engine::HostError;
 use crate::guard::Timer;
+use crate::io::pool;
 
 /// Long enough to cover one save (a write in parts, or a rename over the file), short enough to
 /// feel immediate.

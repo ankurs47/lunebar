@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use super::keyring::Keyring;
-use super::pool;
 use crate::engine::HostError;
+use crate::io::pool;
 
 /// `name`'s secret, from `keyring` (when there is one) or `dir/secrets/name`; `None` when neither
 /// has it. A keyring that failed, with no file to fall back on, is an error: the secret may be

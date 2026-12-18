@@ -321,4 +321,30 @@ mod tests {
             assert_eq!(bridge.handles.len(), 1, "only the owner's token is left");
         });
     }
+
+    #[test]
+    fn a_request_gets_its_owners_token_and_ends_when_it_is_cancelled() {
+        testing::on_main_context(|| {
+            let (owner, seen) = (gio::Cancellable::new(), Rc::new(RefCell::new(None)));
+            let slot = seen.clone();
+            let register: Register = Box::new(move |host, weak| {
+                add_async(host, weak, "wait", move |_, _, cancel| {
+                    *slot.borrow_mut() = Some(cancel.clone());
+                    Ok(std::future::pending::<Result<Value, HostError>>())
+                });
+            });
+            let (bridge, dir) = start(Some(register));
+            let token = bridge.handles.insert(Handle::new(Token(owner.clone())));
+            let file = module(&dir, &format!("__host.wait({token}, 1);"));
+            bridge.import(&file).expect("the module runs");
+            assert_eq!(bridge.handles.len(), 2, "the token and the call");
+            let given = seen.borrow().clone().expect("the handler ran");
+            assert!(!given.is_cancelled());
+            owner.cancel();
+            assert!(given.is_cancelled(), "it is the owner's token");
+            let context = glib::MainContext::default();
+            while context.iteration(false) {}
+            assert_eq!(bridge.handles.len(), 1, "the call ended, only the token is left");
+        });
+    }
 }

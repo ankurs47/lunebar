@@ -10,8 +10,8 @@ use gtk::prelude::*;
 
 use super::guards::{Token, Widget};
 use crate::host::dbus_proxy::Proxy;
-use crate::host::streams::Stream;
 use crate::host::websocket::WebSocket;
+use crate::io::streams::Stream;
 
 /// What a handle can own: it stops when dropped, and `KIND` is how counts name it.
 pub trait Resource: Any {

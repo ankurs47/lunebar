@@ -37,7 +37,7 @@ impl Menu {
         let args = (parent, -1i32, Vec::<String>::new()).to_variant();
         let reply = bus::call(&self.connection, self.at(), "GetLayout", Some(args)).await?;
         let node = reply.try_child_value(1).ok_or("a malformed layout")?;
-        crate::host::pool::run(move || layout::children(&node, &folder))
+        crate::io::pool::run(move || layout::children(&node, &folder))
             .await
             .map_err(|_| "the layout couldn't be read".to_owned())
     }
