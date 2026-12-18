@@ -20,9 +20,7 @@ pub fn parse(sender: &str, arg: &str) -> Option<(String, String)> {
         None => (arg, DEFAULT_PATH),
     };
     // Both reach D-Bus calls and proxies, which assert on a malformed name or path.
-    let valid = gtk::gio::dbus_is_name(name)
-        && path.len() > 1
-        && glib::variant::ObjectPath::try_from(path.to_owned()).is_ok();
+    let valid = gtk::gio::dbus_is_name(name) && path.len() > 1 && crate::dbus::is_object_path(path);
     valid.then(|| (name.to_owned(), path.to_owned()))
 }
 

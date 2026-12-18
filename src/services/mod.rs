@@ -310,9 +310,9 @@ impl Services {
 fn linger(value: &Value) -> Result<Duration, String> {
     let seconds = value.as_f64();
     seconds
-        // GLib timers take a u32 of milliseconds.
-        .filter(|s| *s <= f64::from(u32::MAX) / 1000.0)
         .and_then(|s| Duration::try_from_secs_f64(s).ok())
+        // GLib timers take a u32 of milliseconds.
+        .filter(|d| u32::try_from(d.as_millis()).is_ok())
         .ok_or_else(|| "seconds, such as 10".into())
 }
 

@@ -19,8 +19,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // timeout(ms): after `ms` milliseconds.
     add_subscription(host, weak, "timeout", |_, args, events| {
         // GLib takes a u32 of milliseconds; a longer delay would wrap to a short one.
-        let ms = u32::try_from(args.i64(0)?.max(0)).unwrap_or(u32::MAX);
-        let ms = u64::from(ms);
+        let ms = u64::from(u32::try_from(args.i64(0)?.max(0)).unwrap_or(u32::MAX));
         Ok(Handle::Timer(glib::timeout_add_local_once(Duration::from_millis(ms), fire(events))))
     });
     // timeout_seconds(s): on a whole second, woken together with the process's other second timers.

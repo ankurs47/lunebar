@@ -18,6 +18,11 @@ pub use properties::Properties;
 /// How long a call waits for its answer.
 pub const TIMEOUT_MS: i32 = 5000;
 
+/// Whether `path` is a valid D-Bus object path; proxies and calls assert on one that isn't.
+pub fn is_object_path(path: &str) -> bool {
+    glib::Variant::is_object_path(path)
+}
+
 /// Properties by name, as `GetAll` and `a{sv}` arguments carry them.
 pub type Props = std::collections::HashMap<String, glib::Variant>;
 

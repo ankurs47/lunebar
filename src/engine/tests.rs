@@ -22,6 +22,10 @@ static FILES: &[(&str, &str)] = &[
         "t/reject.js",
         "Promise.reject(new Error('lost'));\nconst caught = Promise.reject(new Error('kept'));\ncaught.catch(() => {});\n",
     ),
+    (
+        "t/reject_getter.js",
+        "Promise.reject({ get message() { Promise.reject(new Error('inner')); return 'outer'; } });\n",
+    ),
     ("t/spin.js", "__host.set_dispatch(() => { for (;;) {} });\n"),
     (
         "t/values.js",
@@ -108,6 +112,13 @@ fn only_rejections_left_unhandled_are_reported() {
     let uncaught = f.uncaught.borrow();
     assert_eq!(uncaught.len(), 1, "{uncaught:?}");
     assert_eq!((uncaught[0].0, uncaught[0].1.message.as_str()), (Uncaught::Rejection, "lost"));
+}
+
+#[test]
+fn a_reason_that_rejects_another_promise_is_no_borrow_panic() {
+    let f = fixture();
+    f.engine.import("lunebar:/t/reject_getter.js").unwrap();
+    assert!(!f.uncaught.borrow().is_empty());
 }
 
 #[test]

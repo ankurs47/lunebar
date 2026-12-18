@@ -81,7 +81,7 @@ impl Http {
     /// Sends `request`, failing after its timeout; any status is a response.
     pub async fn send(self: Rc<Self>, request: Request) -> Result<Response, HostError> {
         let message = message(&request)?;
-        let host = message.uri().and_then(|uri| uri.host()).map(|h| h.to_lowercase());
+        let host = message.uri().and_then(|uri| uri.host()).map(|h| h.to_ascii_lowercase());
         let host = host.unwrap_or_default();
         self.check_held(&host)?;
         let sent = self.session.send_and_read_future(&message, glib::Priority::DEFAULT);
@@ -130,14 +130,7 @@ pub(super) fn build_message(
     url: &str,
     headers: &[(String, String)],
 ) -> Result<soup::Message, HostError> {
-    ::http::Method::from_bytes(method.as_bytes())
-        .map_err(|_| HostError::invalid(format!("not an HTTP method: {method}")))?;
-    for (name, value) in headers {
-        ::http::HeaderName::from_bytes(name.as_bytes())
-            .map_err(|_| HostError::invalid(format!("not a header name: {name}")))?;
-        ::http::HeaderValue::from_str(value)
-            .map_err(|_| HostError::invalid(format!("not a value for header {name}")))?;
-    }
+    check_syntax(method, headers)?;
     let message = soup::Message::new(method, url)
         .map_err(|_| HostError::failed(format!("not a URL: {url}")))?;
     if let Some(request_headers) = message.request_headers() {
@@ -146,6 +139,18 @@ pub(super) fn build_message(
         }
     }
     Ok(message)
+}
+
+fn check_syntax(method: &str, headers: &[(String, String)]) -> Result<(), HostError> {
+    ::http::Method::from_bytes(method.as_bytes())
+        .map_err(|_| HostError::invalid(format!("not an HTTP method: {method}")))?;
+    for (name, value) in headers {
+        ::http::HeaderName::from_bytes(name.as_bytes())
+            .map_err(|_| HostError::invalid(format!("not a header name: {name}")))?;
+        ::http::HeaderValue::from_str(value)
+            .map_err(|_| HostError::invalid(format!("not a value for header {name}")))?;
+    }
+    Ok(())
 }
 
 fn message(request: &Request) -> Result<soup::Message, HostError> {

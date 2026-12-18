@@ -37,7 +37,7 @@ impl LineSplitter {
     /// What is left at the end of the input, as a last line.
     pub fn finish(&mut self) -> Option<String> {
         let rest = std::mem::take(&mut self.partial);
-        (!rest.is_empty()).then(|| line_text(&rest))
+        (!rest.is_empty()).then(|| line_text(&rest).into_owned())
     }
 }
 
@@ -47,13 +47,13 @@ fn append(batch: &mut Option<String>, line: &[u8]) {
             text.push('\n');
             text.push_str(&line_text(line));
         }
-        None => *batch = Some(line_text(line)),
+        None => *batch = Some(line_text(line).into_owned()),
     }
 }
 
-fn line_text(bytes: &[u8]) -> String {
+fn line_text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
-    String::from_utf8_lossy(bytes).into_owned()
+    String::from_utf8_lossy(bytes)
 }
 
 /// Reads `input` to its end, calling `on_lines` with each read's complete lines joined by `\n`.

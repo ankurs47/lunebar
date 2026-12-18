@@ -27,7 +27,7 @@ pub fn menu_path(p: &impl Properties) -> Option<String> {
     // Some apps send the path as a plain string.
     let path = path.or_else(|| p.text("Menu"))?;
     let usable = !matches!(path.as_str(), "" | "/" | "/NO_DBUSMENU");
-    (usable && glib::variant::ObjectPath::try_from(path.clone()).is_ok()).then_some(path)
+    (usable && crate::dbus::is_object_path(&path)).then_some(path)
 }
 
 /// SNI's `Status` (`Active`, `Passive`, `NeedsAttention`); an unknown or missing one is active.

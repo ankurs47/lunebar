@@ -103,6 +103,8 @@ mod tests {
         assert!(Filter::from_spec("", None).is_err());
         assert!(Filter::from_spec(" ", None).is_err());
         assert!(Filter::from_spec(",", None).is_err());
+        assert!(Filter::from_spec("warn,", None).is_err(), "a stray comma is an error");
+        assert!(Filter::from_spec("warn,,network=debug", None).is_err());
         assert!(Filter::from_spec(" , ", None).is_err());
     }
 }

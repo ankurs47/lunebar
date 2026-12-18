@@ -85,6 +85,21 @@ fn retry_after_holds_back_the_host() {
 }
 
 #[test]
+fn a_hold_is_keyed_by_the_lowercase_host() {
+    let http = Http::new(None);
+    let response = Response {
+        status: 429,
+        reason: String::new(),
+        headers: vec![("retry-after".into(), "30".into())],
+        text: String::new(),
+        picked: None,
+    };
+    http.hold("example.com", &response);
+    assert!(http.check_held("example.com").is_err());
+    assert!(http.check_held("Example.COM".to_ascii_lowercase().as_str()).is_err());
+}
+
+#[test]
 fn picks_from_the_body() {
     on_main_context(|| {
         let server = FakeServer::start().unwrap();
