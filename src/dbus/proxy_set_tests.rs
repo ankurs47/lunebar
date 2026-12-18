@@ -64,21 +64,27 @@ fn a_new_proxy_is_hooked_before_the_change() {
     });
 }
 
-// Whoever waits for the set to settle hears of it when a proxy can't be made.
+// Whoever waits for the set to settle hears of it when a proxy can't be made. The bus is per
+// process, so the set runs in a child test with the system bus pointing nowhere.
 #[test]
 fn a_proxy_that_cannot_be_made_settles_the_set_with_a_change() {
+    let test = "dbus::proxy_set::tests::reports_a_proxy_without_a_system_bus";
+    let status = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["--exact", test, "--ignored", "--test-threads=1"])
+        .env("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus")
+        .status()
+        .expect("the child test runs");
+    assert!(status.success(), "the child test: {status}");
+}
+
+#[test]
+#[ignore = "run by a_proxy_that_cannot_be_made_settles_the_set_with_a_change"]
+fn reports_a_proxy_without_a_system_bus() {
     on_main_context(|| {
-        let Some(bus) = PrivateBus::start() else {
-            println!("skipped: no dbus-daemon");
-            return;
-        };
         let changes = Rc::new(Cell::new(0));
         let count = changes.clone();
         let on_change = Rc::new(move || count.set(count.get() + 1));
-        // GIO logs a critical for the match rule it can't add on a closed connection.
-        let closed = connect(&bus);
-        crate::testing::block_on(closed.close_future()).expect("closed");
-        let set = ProxySet::new(Bus::Given(closed), NAME, NAME, on_change);
+        let set = ProxySet::new(Bus::System, NAME, NAME, on_change);
         set.sync(&paths(&[PATH]));
         assert!(run_until(|| set.settled()), "settled");
         assert_eq!((changes.get(), set.paths().len()), (1, 0));
