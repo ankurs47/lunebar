@@ -265,17 +265,38 @@ function lazily_checked(bp, content_checks, own) {
  */
 function checked_on_read(bp, what, v, prop) {
     if (!prop.reactive || !is_dynamic(v) || prop.check === any) return v;
+    // A bad value is reported and passed on, for the widget it reaches to apply or reject as before.
     const verify = (/** @type {unknown} */ got) => {
         const expected = prop.check(got);
-        if (!expected) return got;
-        report_at(bp.site, `w.${bp.primitive.type}: ${mismatch(what, expected, got)}`, 'a prop');
-        return undefined;
+        if (expected)
+            report_at(
+                bp.site,
+                `w.${bp.primitive.type}: ${mismatch(what, expected, got)}`,
+                'a prop',
+            );
+        return got;
     };
-    if (!(v instanceof Signal)) return () => verify(v());
-    const view = new Derive(() => verify(v.get()));
-    // A part reads whether a reactive option is writable (`w.level`'s `muted`), so the view is too.
-    if (is_writable(v)) Object.assign(view, { set: (/** @type {unknown} */ x) => v.set(x) });
+    // A derive, so a value is checked once per change however many parts read it.
+    const view = new Derive(v instanceof Signal ? () => verify(v.get()) : () => verify(v()));
+    if (is_writable(v)) forward_writes(view, v);
     return view;
+}
+
+/**
+ * Gives `view` the writes of `source`, as a part reads whether a reactive option is writable
+ * (`w.level`'s `muted`).
+ *
+ * @param {Signal} view
+ * @param {Signal & { set: (value: unknown) => unknown, update?: Function, toggle?: Function }} source
+ */
+function forward_writes(view, source) {
+    const { set, update, toggle } = source;
+    const writes = { set, update, toggle };
+    for (const [method, write] of Object.entries(writes)) {
+        if (typeof write === 'function') {
+            Object.defineProperty(view, method, { value: write.bind(source) });
+        }
+    }
 }
 
 /**

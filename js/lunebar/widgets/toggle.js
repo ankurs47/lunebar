@@ -32,7 +32,6 @@ export const toggle = define_widget(
         fixed: ['icons', 'label', 'on_toggle'],
         render([active], { icons, label, note, on_toggle }) {
             const on = as_signal(active);
-            setter(on, on_toggle, 'w.toggle', 'on_toggle');
             const name = label != null && label_widget(label, { xalign: 0 });
             const parts = [
                 icons &&

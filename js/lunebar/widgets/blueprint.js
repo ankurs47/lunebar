@@ -139,7 +139,7 @@ export function define(primitive) {
 }
 
 /**
- * The options of one call checked against `props`, as every widget function does it, throwing at
+ * The options of one call checked against `checks`, as every widget function does it, throwing at
  * the caller's line: each prop's check (a reactive prop's signal or function passes, its values
  * are checked as they come), then that `tooltip` and `tooltip_markup` aren't both given, then what
  * `together` says of the props as a whole.
