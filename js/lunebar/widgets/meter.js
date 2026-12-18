@@ -69,26 +69,7 @@ export const meter = define_widget(
             });
             const format = options.format ?? 'percent';
             const shown = format === false ? null : formatted(v, percent, format);
-            // The icon takes the meter's tone; the value stays its own colour unless the caller
-            // tints the whole meter (a variant).
-            const parts = [
-                icon != null && icon_widget(icon, { tone: options.tone }),
-                label != null &&
-                    label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
-                progress &&
-                    progress_widget(v, {
-                        max,
-                        marks: () => marks(options, max.get()),
-                        hexpand: true,
-                    }),
-                graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
-                shown &&
-                    label_widget(shown, {
-                        class: 'value',
-                        xalign: 0,
-                        min_chars: options.value_chars ?? VALUE_CHARS[String(format)],
-                    }),
-            ];
+            const parts = meter_parts(icon, { v, max, shown, format }, options);
             const classes = options.levels
                 ? level_classes(percent, options.levels, { below: options.below })
                 : {};
@@ -109,6 +90,32 @@ export const meter = define_widget(
                 : null,
     },
 );
+
+/**
+ * The meter's icon, label, bar, graph and value text, in that order; what the options leave out
+ * is `false`. The icon takes the meter's tone; the value stays its own colour unless the caller
+ * tints the whole meter (a variant).
+ *
+ * @param {any} icon
+ * @param {{ v: any, max: any, shown: any, format: unknown }} read
+ * @param {any} options
+ */
+function meter_parts(icon, { v, max, shown, format }, options) {
+    const { label, graph, progress } = options;
+    return [
+        icon != null && icon_widget(icon, { tone: options.tone }),
+        label != null && label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
+        progress &&
+            progress_widget(v, { max, marks: () => marks(options, max.get()), hexpand: true }),
+        graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
+        shown &&
+            label_widget(shown, {
+                class: 'value',
+                xalign: 0,
+                min_chars: options.value_chars ?? VALUE_CHARS[String(format)],
+            }),
+    ];
+}
 
 /**
  * A scroll handler stepping `value` within `0..max()`.
