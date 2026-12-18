@@ -5,6 +5,7 @@
 import { argument, argument_error, check_options } from './arguments.js';
 import { callback, duration, string } from './checks.js';
 import { is_plain_object } from './config.js';
+import { DemandFeed } from './demand_feed.js';
 import { current_owner, Owner, root } from './owner.js';
 import { last_service_error } from './service_errors.js';
 import { PENDING, read_only, State } from './signal.js';
@@ -71,7 +72,7 @@ class FeedState extends State {
     }
 
     get() {
-        if (!this.#feed.source.readers.read()) this.#feed.touch();
+        this.#feed.read();
         return super.get();
     }
 
@@ -98,7 +99,7 @@ class FeedState extends State {
 }
 
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
-class Feed {
+class Feed extends DemandFeed {
     /** @internal @type {FeedState[]} */
     states = [];
     /** @internal @type {Source<boolean>} running while any of the feed's signals is read */
@@ -113,27 +114,19 @@ class Feed {
      * @param {number | string} linger
      */
     constructor(name, start, linger) {
+        super();
         this.name = name;
         this.source = new Source({ linger, start: () => start({ ready: this.#ready_for_run() }) });
+        this.readers = this.source.readers;
     }
 
     /**
-     * @internal Runs the feed for one linger period, as a built-in's `.peek()` does; asked in a
-     * microtask, since the feed may set signals as it starts, which the reader can't take.
+     * @internal Runs the feed for one linger period, as a built-in's `.peek()` does. A feed that
+     * is never ready within the wait is its own problem, which it logs.
      */
-    touch() {
-        if (this.#touching) return;
-        this.#touching = true;
-        queueMicrotask(() => {
-            this.use().then(
-                () => (this.#touching = false),
-                // Never ready within the wait: the feed's own problem, logged by it.
-                () => (this.#touching = false),
-            );
-        });
+    demand() {
+        this.use().catch(() => {});
     }
-
-    #touching = false;
 
     /** @internal `running`, `lingering` with no reader left, or `stopped`. */
     get status() {

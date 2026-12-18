@@ -171,6 +171,34 @@ type SourceOptions<T = any> = {
     on_stop?: () => void;
 };
 /**
+ * @template [T=any]
+ * @typedef {object} SourceOptions
+ * @property {T} [init] the value before the first `set`; without it, pending until then
+ * @property {(set: (value: T) => void) => unknown} start runs under the source's own owner
+ *   while anything subscribes; may be a generator
+ * @property {number | string} [linger] how long it keeps running after the last subscriber goes
+ * @property {() => void} [on_stop] called when it stops, for `family`
+ */
+/**
+ * The derives, effects and other holders reading something: `on_first` runs as the count leaves
+ * zero, `on_last` once it is back at zero after the callback going on; they alternate.
+ */
+declare class Readers {
+    #private;
+    on_first: () => void;
+    on_last: () => void;
+    count: number;
+    /**
+     * @param {() => void} on_first
+     * @param {() => void} on_last
+     */
+    constructor(on_first: () => void, on_last: () => void);
+    /** Counts the computation running now as a reader; false outside one. */
+    read(): boolean;
+    /** One more reader; returns what counts it out. */
+    add(): () => void;
+}
+/**
  * A read-only signal whose `start(set)` runs while anything subscribes: `bar.source(opts)`.
  *
  * @template [T=any]
@@ -217,6 +245,28 @@ declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>
  * @returns {Source<T[]>}
  */
 declare function history<T>(value: Signal$3<T> | (() => T) | T, n: number): Source$1<T[]>;
+
+/** @abstract */
+declare class DemandFeed {
+    #private;
+    /**
+     * The computations reading what the feed fills, and the holds on it: the feed type's own,
+     * which it sets as it is made.
+     *
+     * @type {Readers}
+     */
+    readers: Readers;
+    /** Counts the computation running now as a reader, or touches the feed outside one. */
+    read(): void;
+    /** Runs the feed for one linger period, in a microtask; touches before it runs are one. */
+    touch(): void;
+    /**
+     * Runs the feed for one linger period.
+     *
+     * @abstract
+     */
+    demand(): void;
+}
 
 /** The rejection of work cancelled because its owner was disposed; never logged. */
 declare class AbortError extends Error {
@@ -847,7 +897,7 @@ declare class FeedState<T = any> extends State$2<T> {
     toggle(): void;
 }
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
-declare class Feed {
+declare class Feed extends DemandFeed {
     #private;
     /**
      * A signal the feed fills: `start` sets it, readers keep the feed running.
