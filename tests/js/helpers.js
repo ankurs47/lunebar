@@ -93,6 +93,19 @@ test("a fields() field is writable only when the item's field is", () => {
     assert_eq(thrown(() => swapped.set(true)).message, "bar.fields: 'on' isn't a writable signal");
 });
 
+test('a fields() field of a null item is writable, and writes once an item arrives', () => {
+    const item = state(/** @type {Record<string, unknown> | null} */ (null));
+    const on = fields(item).on;
+    assert_eq(is_writable(on), true);
+    on.set(true);
+    const target = state(false);
+    item.set({ on: target });
+    on.set(true);
+    assert_eq(target.peek(), true);
+    item.set({ on: 1 });
+    assert_eq(thrown(() => on.set(false)).message, "bar.fields: 'on' isn't a writable signal");
+});
+
 test('levels are exclusive; the most severe reached wins', () => {
     const cpu = state(50);
     const classes = levels(cpu, { warning: 70, critical: 90 });
