@@ -26,7 +26,7 @@ use workspaces::Workspaces;
 const WORKSPACES: &str = "ext_workspace_manager_v1";
 const TOPLEVELS: &str = "zwlr_foreign_toplevel_manager_v1";
 
-/// What the lists the globals `globals` list give. The backend runs no commands, so no capability
+/// What the generic backend's lists give, from the globals `globals` lists. It runs no commands, so no capability
 /// that is only a command (`power_off_monitors`) is among them.
 fn caps_from(globals: &Globals) -> Caps {
     let pairs = [
@@ -121,13 +121,13 @@ impl Backend for Generic {
         *self.items.borrow_mut() = items.clone();
         Box::pin(async move {
             let state = State::new(wayland.display.clone());
-            let pump = Pump::new(wayland.connection, state, State::take_changes, {
+            let pump = Pump::new(wayland.registry.connection(), state, State::take_changes, {
                 move |(workspaces, windows)| publish(&items, workspaces, windows)
             });
             let Registry { globals, proxy, .. } = wayland.registry;
             let synced = pump.with(|_, handle| {
                 bind(proxy, globals, handle);
-                Synced::request(wayland.connection, handle)
+                Synced::request(wayland.registry.connection(), handle)
             });
             synced.await.map_err(|_| "the first snapshot was dropped".to_owned())?;
             *self.pump.borrow_mut() = Some(pump);

@@ -3,7 +3,6 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use gtk::glib;
-use wayland_client::Connection;
 
 use super::caps::Caps;
 use super::command::Command;
@@ -12,8 +11,6 @@ use crate::wayland::Registry;
 
 /// What the compositor probed once, for the backend that starts.
 pub struct Wayland<'a> {
-    /// GDK's connection.
-    pub connection: &'a Connection,
     /// The globals the compositor announced, and the registry to bind them from.
     pub registry: &'a Registry,
     pub display: &'a gtk::gdk::Display,

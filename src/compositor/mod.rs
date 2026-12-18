@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use gtk::glib;
 
-use crate::wayland::{self, Registry};
+use crate::wayland::{self, Globals, Registry};
 use backend::{Backend, Wayland};
 use caps::{Cap, Caps};
 use command::Command;
@@ -78,19 +78,19 @@ impl Compositor {
     /// the globals give, less `restrictions` (`LUNEBAR_CAPS`). Logs the backend and what's
     /// missing, once.
     pub async fn start(&self, display: &gtk::gdk::Display, restrictions: &str) {
-        let caps = match self.probe(display).await {
+        let (caps, problems) = match self.probe(display).await {
             Ok(registry) => {
-                let caps = self.start_probed(display, &registry).await;
+                let own = self.start_probed(display, &registry).await;
+                let available = caps::available(own, &registry.globals, restrictions);
                 // It can't be destroyed, so it lives as long as the compositor.
                 *self.registry.borrow_mut() = Some(registry);
-                caps
+                available
             }
             Err(e) => {
                 log::warn!(target: "compositor", "{e}");
-                None
+                caps::available(None, &Globals::default(), restrictions)
             }
         };
-        let (caps, problems) = caps.unwrap_or_default().restricted_by(restrictions);
         problems.iter().for_each(|p| log::warn!(target: "compositor", "{p}"));
         self.caps.set(caps);
         log::info!(target: "compositor", "{}", self.summary());
@@ -132,7 +132,7 @@ impl Compositor {
             *self.backend.borrow_mut() = Rc::new(generic::Generic::default());
             caps = self.start_backend(display, registry).await;
         }
-        caps.map(|caps| caps.union(caps::from_wayland_globals(&registry.globals)))
+        caps
     }
 
     // The current backend's own caps, or `None` after logging why it didn't start.
@@ -142,7 +142,7 @@ impl Compositor {
         registry: &Registry,
     ) -> Option<Caps> {
         let backend = self.backend();
-        let wayland = Wayland { connection: registry.connection(), registry, display };
+        let wayland = Wayland { registry, display };
         within(START_TIMEOUT, backend.start(&wayland, &self.items))
             .await
             .inspect_err(|e| log::warn!(target: "compositor", "{} backend: {e}", backend.name()))

@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use crate::compositor::refetch::refresh;
 use crate::testing::{TempDir, block_on, on_main_context, run_until, temp_dir};
 
 pub const SNAPSHOT: [(&str, &str); 6] = [
@@ -192,10 +193,10 @@ fn an_event_during_a_failed_fetch_fetches_again() {
         let (_hyprland, (_events, live), _stream) = connected(&fake, &Rc::default());
         fake.asked("j/clients", 1);
         fake.reply("j/clients", "slow:unknown request");
-        crate::compositor::refetch::refresh(&live);
+        refresh(&live);
         // The second comes while the first fetch, bound to fail, awaits its answer.
         fake.asked("j/clients", 1);
-        crate::compositor::refetch::refresh(&live);
+        refresh(&live);
         assert_eq!(fake.asked("j/clients", 1), 1, "fetched again");
     });
 }
@@ -207,7 +208,7 @@ fn an_in_place_event_during_a_fetch_fetches_again() {
         let (_hyprland, (_events, live), mut events) = connected(&fake, &Rc::default());
         fake.asked("j/clients", 1);
         fake.reply("j/clients", "slow:[]");
-        crate::compositor::refetch::refresh(&live);
+        refresh(&live);
         // The fetch under way began before this event, so its snapshot may not show it.
         events.write_all(b"submap>>resize\n").expect("an event");
         assert_eq!(fake.asked("j/clients", 2), 2, "fetched again");

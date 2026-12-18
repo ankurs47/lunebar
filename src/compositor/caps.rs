@@ -91,6 +91,14 @@ pub fn from_wayland_globals(globals: &Globals) -> Caps {
     pairs.into_iter().filter(|(_, has)| *has).fold(Caps::default(), |caps, (c, _)| caps.with(c))
 }
 
+/// The capabilities that hold: the started backend's `own` and what the globals give, less
+/// `restrictions` (`LUNEBAR_CAPS`); none if no backend started. Problems in `restrictions` come
+/// back to be logged.
+pub fn available(own: Option<Caps>, globals: &Globals, restrictions: &str) -> (Caps, Vec<String>) {
+    let caps = own.map(|own| own.union(from_wayland_globals(globals))).unwrap_or_default();
+    caps.restricted_by(restrictions)
+}
+
 /// A set of capabilities.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Caps(u32);
@@ -184,6 +192,21 @@ mod tests {
         // Capture needs both globals.
         let half = from_wayland_globals(&globals(&["ext_image_copy_capture_manager_v1"]));
         assert!(!half.has(Cap::WindowCapture));
+    }
+
+    #[test]
+    fn available_is_the_backends_and_the_globals_less_the_restrictions() {
+        let present = globals(&["ext_background_effect_manager_v1", "zwp_idle_inhibit_manager_v1"]);
+        let own = Some(Caps::of(&[Cap::Workspaces, Cap::Windows]));
+        let (caps, problems) = available(own, &present, "-windows,-stay_awake");
+        assert_eq!(caps, Caps::of(&[Cap::Workspaces, Cap::Blur]));
+        assert!(problems.is_empty());
+        // No backend: nothing holds, whatever the globals say.
+        assert_eq!(available(None, &present, "").0, Caps::default());
+        assert_eq!(
+            available(own, &Globals::default(), "-blur").0,
+            Caps::of(&[Cap::Workspaces, Cap::Windows])
+        );
     }
 
     #[test]
