@@ -251,6 +251,32 @@ test('two feeds are listed; a restarted history follows the daemon found this ru
     await settle();
 });
 
+test('the feeds linger after the last reader, then stop', async () => {
+    const n = notifications({
+        service: 'notifications_linger',
+        bus: dbus.session,
+        name: service.name,
+        path: service.path,
+        iface: service.name,
+        adapters: { swaync: fake_adapter(SWAYNC) },
+        linger: '150ms',
+    });
+    const daemon = () =>
+        describe_services()
+            .find((s) => s.name === 'notifications_linger')
+            ?.feeds.find((f) => f.name === 'daemon')?.state;
+    host.dbus_server('SwayNotificationCenter');
+    host.dbus_own(true);
+    const count = reading([n.count]);
+    await until(() => n.daemon.peek() === 'swaync');
+    count.dispose();
+    await settle();
+    assert_eq(daemon(), 'lingering');
+    await until(() => daemon() === 'stopped');
+    host.dbus_own(false);
+    await settle();
+});
+
 test('an app icon: a file:// path decoded, as it is when malformed, else the bell', () => {
     assert_eq(app_icon('file:///icons/my%20app.png'), '/icons/my app.png');
     assert_eq(app_icon('file:///icons/100%.png'), '/icons/100%.png', 'a bad escape is kept');
