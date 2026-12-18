@@ -61,8 +61,12 @@ export function app_menu(app, entry, menu) {
         body: [
             w.section('Windows', [w.each(windows, window_row)]),
             w.section(null, [
-                w.show(entry, (/** @type {unknown} */ _, /** @type {Signal} */ s) =>
-                    launchers(s.peek()),
+                // Keyed on the entry's id, so another app's entry (the window's app_id changed)
+                // rebuilds the launchers; `show` would keep the first one's.
+                w.match(
+                    () => entry.get()?.id ?? null,
+                    {},
+                    () => launchers(entry.peek()),
                 ),
                 ...close_all(windows, several),
             ]),
@@ -138,6 +142,7 @@ function window_item(win, { compositor, here, can_move }, several) {
  * @param {Entry} entry
  */
 function launchers(entry) {
+    if (!entry) return w.column([]);
     const own_new_window = entry.actions.some((a) => NEW_WINDOW.test(a.name));
     /** @param {string} title @param {() => void} run */
     const action = (title, run) =>

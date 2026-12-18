@@ -40,13 +40,14 @@ export const cycle = define_widget('cycle', {
         const key = () => String(current.get() ?? '');
         const icon_of = lookup(icons);
         const tone_of = lookup(tones);
+        const name_of = lookup(names);
         const parts = [
             icons &&
                 icon_widget(() => icon_of(current.get()) ?? null, {
                     tone: () => tone_of(current.get()) ?? null,
                 }),
             labelled &&
-                label(() => names[key()] ?? key(), {
+                label(() => name_of(key()) ?? key(), {
                     class: 'name',
                     xalign: 0,
                     min_chars: label_chars,
@@ -71,7 +72,7 @@ export const cycle = define_widget('cycle', {
  */
 function lookup(table) {
     if (typeof table === 'function') return table;
-    return (choice) => table?.[choice];
+    return (choice) => (table && Object.hasOwn(table, choice) ? table[choice] : undefined);
 }
 
 /**

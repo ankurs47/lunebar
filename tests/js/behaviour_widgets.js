@@ -4,7 +4,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { scroll_by } from 'lunebar:/lunebar/widgets/meter.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
-import { state, w } from 'lunebar';
+import { icon, state, w } from 'lunebar';
 import { assert_eq, needs_display, run, settle, test, thrown } from './harness.js';
 
 needs_display();
@@ -156,6 +156,15 @@ test('a cycle shows the name of its value, as a class too; hidden while null', a
     mode.set(null);
     await settle();
     assert_eq(tree().visible, false);
+});
+
+test('a cycle with icons and no tones, or with a name from Object.prototype, still mounts', async () => {
+    const mode = state(/** @type {string | null} */ ('constructor'));
+    const tree = mount(w.cycle(mode, ['constructor', 'b'], { icons: { b: icon.cpu } }));
+    assert_eq(texts(tree()), ['constructor']);
+    mode.set('b');
+    await settle();
+    assert_eq(texts(tree()), ['b']);
 });
 
 test('actions list their labels and details; a signal of items updates them', async () => {

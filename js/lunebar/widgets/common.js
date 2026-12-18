@@ -355,12 +355,24 @@ export function needs_input(key, handler) {
  * @param {import('./mount.js').Mount} mount
  */
 export function run_command(cmd, mount) {
+    try {
+        spawn_items(cmd);
+    } catch (e) {
+        report(e, 'a command');
+    }
+    mount.dropdown?.close();
+}
+
+/**
+ * Spawns `cmd` with its parts read now; throws when a part throws or isn't text.
+ *
+ * @param {unknown[]} cmd
+ */
+function spawn_items(cmd) {
     const argv = cmd.map((p) => (typeof p === 'function' ? p() : peek_of(p)));
     const bad = argv.findIndex((a) => typeof a !== 'string' && typeof a !== 'number');
-    if (bad >= 0) {
-        report(new Error(`a command's item ${bad} is ${a(argv[bad])}, not text`), 'a command');
-    } else spawn(argv.map(String));
-    mount.dropdown?.close();
+    if (bad >= 0) throw new Error(`a command's item ${bad} is ${a(argv[bad])}, not text`);
+    spawn(argv.map(String));
 }
 
 /**

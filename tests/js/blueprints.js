@@ -174,6 +174,18 @@ test('a command handler spawns it, then closes the dropdown it is in', () => {
     owner.dispose();
 });
 
+test('a command part that throws is reported, and the dropdown still closes', () => {
+    let closed = 0;
+    const owner = new Owner(current_owner());
+    const dropdown = { close: () => closed++, anchor_owner: owner, max_height: null };
+    const boom = () => {
+        throw new Error('no part');
+    };
+    run_command(['true', boom], new Mount({ owner, dropdown }));
+    assert_eq(closed, 1);
+    owner.dispose();
+});
+
 test('an icon reference is a child', () => {
     assert_eq(w.row([icon.cpu]).children[0], icon.cpu);
 });
