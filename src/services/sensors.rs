@@ -104,8 +104,9 @@ impl Service for SensorsService {
 
     fn reset_option(&self, name: &str) {
         match name {
-            "interval" => self.set_interval(None),
-            _ => self.set_choice(None),
+            "interval" if self.interval.get().is_some() => self.set_interval(None),
+            "temperature" if self.choice.borrow().is_some() => self.set_choice(None),
+            _ => {}
         }
     }
 
