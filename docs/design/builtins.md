@@ -40,7 +40,7 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   (thresholds through `bar.tone`), `emphasis` and the one `selected` state, never a color class;
   its state classes stay as hooks for a user's own CSS.
 - **`format` options are functions**; the clock alone uses strftime.
-- **Scrolling** moves one `scroll_step` per notch; `up`/`right` raise.
+- **Scrolling** moves one `scroll_step` (above 0) per notch; `up`/`right` raise.
 - **Dropdowns are exported** as `bar.dropdowns.<name>(options)` for reuse. Costly data runs only
   while an open dropdown reads it.
 - **Subscriptions follow being built, not shown.**
@@ -79,7 +79,7 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   what it's on for (the network, the devices) or "Off". The tiles are a two-column grid, an odd
   last tile across both; the radios' line comes first and a drawer opens right under it, over the
   other switches, so it reads as the tile's. A drawer slides (`w.revealer`), built as it opens and
-  freed once shut; a divider sets a tile's chevron apart from its switch. `mixer({ flat })` makes its
+  freed once shut, and shut for good when its radio goes off; a divider sets a tile's chevron apart from its switch. `mixer({ flat })` makes its
   inner sections flat, as quick settings embeds it in its Sound section; its devices are
   `w.item`s with a radio mark, their ports in the item's body under the name.
 - **The Bluetooth dropdown scans only on request:** discovery drains power and floods the list,
