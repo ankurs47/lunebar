@@ -1,7 +1,8 @@
 // One `locale` query, shared by the builtins that read the user's locale (`w.calendar`'s first
-// weekday, `w.weather`'s units): asked once, its answer kept, and asked again at once when
-// the caller that asked went away (an AbortError) before it answered.
+// weekday, `w.weather`'s units): asked once, under the root so no caller's owner can cancel it, and its
+// answer kept; a reload or shutdown that aborts it lets the next run ask again.
 import { exec, state } from '../index.js';
+import { root } from '../owner.js';
 import { is_abort } from '../report.js';
 
 /**
@@ -49,15 +50,17 @@ export function locale_query({ args, parse, what, init, fallback }) {
  * @param {T | undefined} fallback
  */
 function ask(query, args, parse, what, fallback) {
-    exec(['locale', ...args], { timeout: 5 }).then(
+    // Under the root, not the caller: the answer is shared, so a dropdown closing mustn't cancel it.
+    if (root.disposed) return;
+    root.run(() => exec(['locale', ...args], { timeout: 5 })).then(
         (r) => {
             const answer = parse(r.stdout);
             if (answer !== undefined) query.value.set(answer);
             else fail(query, what, 'unrecognized output', fallback);
         },
         (e) => {
-            // The caller that asked went away: ask again for whoever else shares the answer.
-            if (is_abort(e)) ask(query, args, parse, what, fallback);
+            // Only a reload or shutdown aborts it; the next run asks again.
+            if (is_abort(e)) query.asked = false;
             else fail(query, what, e?.reason ?? e, fallback);
         },
     );
