@@ -1,0 +1,66 @@
+// One `locale` query, shared by the builtins that read the user's locale (`w.calendar`'s first
+// weekday, `w.weather`'s units): asked once, its answer kept, and asked again by the next caller
+// when the one that asked went away (an AbortError) before it answered.
+import { exec, state } from '../index.js';
+import { is_abort } from '../report.js';
+
+/**
+ * @template T
+ * @typedef {object} Query
+ * @property {import('../signal.js').State<T>} value
+ * @property {boolean} asked
+ */
+
+/** @type {Map<string, Query<any>>} */
+const queries = new Map();
+
+/**
+ * The answer of `locale <args>` as a signal, from `parse` of its output (`undefined` keeps `init`),
+ * `fallback` if it fails (nothing, to keep `init`). Pending while it has neither, when `init` is
+ * left out.
+ *
+ * @template T
+ * @param {object} query
+ * @param {string[]} query.args
+ * @param {(stdout: string) => T | undefined} query.parse
+ * @param {string} query.what for the log when it fails: `calendar: the first weekday`
+ * @param {T} [query.init]
+ * @param {T} [query.fallback]
+ * @returns {import('../signal.js').Signal<T>}
+ */
+export function locale_query({ args, parse, what, init, fallback }) {
+    const key = args.join(' ');
+    /** @type {Query<T>} */
+    const query = queries.get(key) ?? { value: state(init), asked: false };
+    queries.set(key, query);
+    if (!query.asked) {
+        query.asked = true;
+        ask(query, args, parse, what, fallback);
+    }
+    return query.value;
+}
+
+/**
+ * @template T
+ * @param {Query<T>} query
+ * @param {string[]} args
+ * @param {(stdout: string) => T | undefined} parse
+ * @param {string} what
+ * @param {T | undefined} fallback
+ */
+function ask(query, args, parse, what, fallback) {
+    exec(['locale', ...args], { timeout: 5 }).then(
+        (r) => {
+            const answer = parse(r.stdout);
+            if (answer !== undefined) query.value.set(answer);
+        },
+        (e) => {
+            if (is_abort(e)) {
+                query.asked = false;
+                return;
+            }
+            console.warn(`${what} is unknown (${e?.reason ?? e})`);
+            if (fallback !== undefined) query.value.set(fallback);
+        },
+    );
+}

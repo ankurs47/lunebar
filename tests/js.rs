@@ -94,6 +94,7 @@ fn every_module_runs() {
 }
 
 js_tests!(
+    locale,
     signals,
     async_derives,
     actions,

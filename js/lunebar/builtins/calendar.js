@@ -3,7 +3,8 @@
 // moving between months only changes their text and classes. Dates are day numbers (days since
 // 1970-01-01), so no time zone or DST shift moves a day; names come from GLib, as QuickJS has no
 // `Intl`. Built per open, so it ticks only while it shows.
-import { check, exec, format, icon, poll, state, w } from '../index.js';
+import { check, format, icon, poll, state, w } from '../index.js';
+import { locale_query } from './locale.js';
 
 /** A plain object, of any values: `null` when it is one. */
 const is_object = check.record_of(check.any);
@@ -270,21 +271,14 @@ export function iso_week(start) {
  * @returns {() => number}
  */
 function locale_weekday() {
-    if (!asked) {
-        asked = true;
-        exec(['locale', 'week-1stday', 'first_weekday'], { timeout: 5 }).then(
-            (r) => {
-                const day = first_weekday_of(r.stdout);
-                if (day !== null) from_locale.set(day);
-            },
-            (e) => console.warn(`calendar: the locale's first weekday is unknown (${e}); Monday`),
-        );
-    }
-    return () => from_locale.get();
+    const day = locale_query({
+        args: ['week-1stday', 'first_weekday'],
+        parse: (stdout) => first_weekday_of(stdout) ?? undefined,
+        what: "calendar: the locale's first weekday",
+        init: 1,
+    });
+    return () => day.get();
 }
-
-const from_locale = state(1);
-let asked = false;
 
 /**
  * The first weekday (1 Monday ... 7 Sunday) in `locale week-1stday first_weekday`'s output: a
