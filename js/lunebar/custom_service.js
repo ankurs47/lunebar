@@ -54,10 +54,9 @@ export function configure_custom_service(name, options) {
  * @extends {State<T>}
  */
 class FeedState extends State {
-    /** @internal */
-    init;
-    /** @internal */
-    feed;
+    // Private, so the generated types keep FeedState distinct from State (ReadOnlyFeedStates).
+    #init;
+    #feed;
 
     /**
      * @internal
@@ -66,24 +65,24 @@ class FeedState extends State {
      */
     constructor(init, feed) {
         super(/** @type {T} */ (/** @type {unknown} */ (PENDING)));
-        this.init = init;
-        this.feed = feed;
+        this.#init = init;
+        this.#feed = feed;
         feed.states.push(this);
     }
 
     get() {
-        if (!this.feed.source.readers.read()) this.feed.touch();
+        if (!this.#feed.source.readers.read()) this.#feed.touch();
         return super.get();
     }
 
     peek() {
-        this.feed.touch();
+        this.#feed.touch();
         return super.peek();
     }
 
     // Not through `peek`: a feed updating its own signal (a message arriving) must not count as a
     // read, or it would hold itself running.
-    /** @param {(value: any) => any} fn */
+    /** @param {(value: T) => T} fn */
     update(fn) {
         this.set(fn(super.peek()));
     }
@@ -94,7 +93,7 @@ class FeedState extends State {
 
     /** @internal Ends the pending, if nothing has been set. */
     settle() {
-        super.settle(this.init);
+        super.settle(this.#init);
     }
 }
 

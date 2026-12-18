@@ -839,10 +839,11 @@ declare function race<L extends readonly Item[] | []>(list: L): Promise<Given<L[
  * @extends {State<T>}
  */
 declare class FeedState<T = any> extends State$2<T> {
+    #private;
     get(): T;
     peek(): T;
-    /** @param {(value: any) => any} fn */
-    update(fn: (value: any) => any): void;
+    /** @param {(value: T) => T} fn */
+    update(fn: (value: T) => T): void;
     toggle(): void;
 }
 /** What `feed(name, start)` returns: the work, and the signals it fills. */
