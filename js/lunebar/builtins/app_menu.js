@@ -83,47 +83,13 @@ export function app_menu(app, entry, menu) {
  * @param {Menu} menu
  * @param {() => boolean} several
  */
-function window_item(win, { compositor, here, can_move }, several) {
-    const workspace = derive(() => {
-        const list = /** @type {Workspace[]} */ (compositor.workspaces?.get() ?? []);
-        return list.find((ws) => ws.id === win.workspace.get()) ?? null;
-    });
-    const is_here = () => win.workspace.get() !== null && win.workspace.get() === here.get();
-    const chip = () => {
-        const ws = workspace.get();
-        return ws ? (ws.name.get() ?? String(ws.index.get())) : null;
-    };
-    const bring = () => {
-        const target = here.peek();
-        if (target !== null) win.move_to(target);
-        dropdown.close();
-    };
+function window_item(win, menu, several) {
+    const { chip, is_here } = window_place(win, menu);
     // The icon buttons are the item's siblings: a button inside its button would take its clicks.
     return w.row(
         [
-            w.item({
-                title: () => title_of(win),
-                trailing: w.chip(chip, {
-                    class: { workspace: true, here: is_here },
-                    size: 'sm',
-                    tone: () => (is_here() ? 'accent' : null),
-                    emphasis: () => (is_here() ? null : 'muted'),
-                }),
-                selected: win.focused,
-                emphasis: () => (win.focused.get() ? 'strong' : 'dim'),
-                hexpand: true,
-                on_click: () => {
-                    win.focus();
-                    dropdown.close();
-                },
-            }),
-            w.icon_button(icon.bring_here, {
-                class: 'bring_here',
-                emphasis: 'muted',
-                tooltip: 'Bring to this workspace',
-                visible: () => can_move && here.get() !== null && !is_here(),
-                on_click: bring,
-            }),
+            window_button(win, chip, is_here),
+            bring_button(win, menu, is_here),
             w.icon_button(icon.close, {
                 class: 'close',
                 emphasis: 'muted',
@@ -134,6 +100,72 @@ function window_item(win, { compositor, here, can_move }, several) {
         ],
         { class: { window: true, focused: win.focused }, gap: 'xs' },
     );
+}
+
+/**
+ * Where `win` is: the name of its workspace, and whether that's the one the menu is on.
+ *
+ * @param {Window} win
+ * @param {Menu} menu
+ */
+function window_place(win, { compositor, here }) {
+    const workspace = derive(() => {
+        const list = /** @type {Workspace[]} */ (compositor.workspaces?.get() ?? []);
+        return list.find((ws) => ws.id === win.workspace.get()) ?? null;
+    });
+    const is_here = () => win.workspace.get() !== null && win.workspace.get() === here.get();
+    const chip = () => {
+        const ws = workspace.get();
+        return ws ? (ws.name.get() ?? String(ws.index.get())) : null;
+    };
+    return { chip, is_here };
+}
+
+/**
+ * The window's title and workspace chip, which focuses it.
+ *
+ * @param {Window} win
+ * @param {() => string | null} chip
+ * @param {() => boolean} is_here
+ */
+function window_button(win, chip, is_here) {
+    return w.item({
+        title: () => title_of(win),
+        trailing: w.chip(chip, {
+            class: { workspace: true, here: is_here },
+            size: 'sm',
+            tone: () => (is_here() ? 'accent' : null),
+            emphasis: () => (is_here() ? null : 'muted'),
+        }),
+        selected: win.focused,
+        emphasis: () => (win.focused.get() ? 'strong' : 'dim'),
+        hexpand: true,
+        on_click: () => {
+            win.focus();
+            dropdown.close();
+        },
+    });
+}
+
+/**
+ * Moves `win` to the workspace the menu is on, shown while it's elsewhere.
+ *
+ * @param {Window} win
+ * @param {Menu} menu
+ * @param {() => boolean} is_here
+ */
+function bring_button(win, { here, can_move }, is_here) {
+    return w.icon_button(icon.bring_here, {
+        class: 'bring_here',
+        emphasis: 'muted',
+        tooltip: 'Bring to this workspace',
+        visible: () => can_move && here.get() !== null && !is_here(),
+        on_click: () => {
+            const target = here.peek();
+            if (target !== null) win.move_to(target);
+            dropdown.close();
+        },
+    });
 }
 
 /**

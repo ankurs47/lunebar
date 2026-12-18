@@ -7,7 +7,12 @@ import { assert_eq, reading, run, settle, test, thrown, until } from './harness.
 
 host.fake_location({ latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
 const { dropdowns, format, read, w } = await import('lunebar');
-const wx = await import('lunebar:/lunebar/builtins/weather.js');
+// The weather's three modules, as one namespace.
+const wx = {
+    ...(await import('lunebar:/lunebar/builtins/weather_data.js')),
+    ...(await import('lunebar:/lunebar/builtins/weather_forecast.js')),
+    ...(await import('lunebar:/lunebar/builtins/weather.js')),
+};
 host.service_configure('location', { linger: 0 });
 
 /** @type {Record<string, string>} */
@@ -108,8 +113,11 @@ test('the rain outlook: when it starts or stops, within six hours', () => {
     });
     const dry = Array(24).fill(0);
     assert_eq(wx.rain_outlook(with_quarters(dry), start), 'Dry for the next 6 h');
+    assert_eq(wx.rain_outlook(with_quarters([0]), start), 'Dry for the next 15 min');
+    assert_eq(wx.rain_outlook(with_quarters([0, 0, 0, 0]), start + 20_000), 'Dry for the next 1 h');
+    assert_eq(wx.rain_outlook(with_quarters([0, 0]), start + 1_000_000), 'Dry for the next 13 min');
     assert_eq(wx.rain_outlook(with_quarters([0, 0, 0.3, 0.5]), start), 'Rain from 17:00');
-    assert_eq(wx.rain_outlook(with_quarters([0.2, 0.2], 71), start), 'Snow for the next 1 h');
+    assert_eq(wx.rain_outlook(with_quarters([0.2, 0.2], 71), start), 'Snow for the next 30 min');
     assert_eq(wx.rain_outlook(with_quarters([]), start), null);
     assert_eq(wx.rain_outlook(with_quarters(dry), start + 7 * 3_600_000), null, 'past the data');
 });
@@ -178,7 +186,7 @@ const api = {
 /** @param {string} path */
 const hits = (path) => host.http_hits().filter((h) => h.path === path);
 
-/** @param {import('lunebar:/lunebar/builtins/weather.js').Weather} w */
+/** @param {import('lunebar:/lunebar/builtins/weather_data.js').Weather} w */
 async function loaded(w) {
     const stop = reading(() => w.forecast.get());
     await until(() => !w.forecast.pending.peek());
@@ -190,7 +198,7 @@ test('a place name is geocoded once; a failed refresh keeps the last forecast', 
     host.http_route('/forecast', { body: fixture('forecast_berlin') });
     const w = wx.forecast({ location: 'Berlin', units: 'metric', api });
     const stop = await loaded(w);
-    const f = /** @type {import('lunebar:/lunebar/builtins/weather.js').Forecast} */ (
+    const f = /** @type {import('lunebar:/lunebar/builtins/weather_data.js').Forecast} */ (
         w.forecast.peek()
     );
     assert_eq([f.place, f.now.temp], ['Berlin, State of Berlin', 8]);
@@ -209,7 +217,7 @@ test('without a location: the time zone, then a GeoClue fix named by Nominatim',
     const w = wx.forecast({ units: 'metric', api });
     const stop = await loaded(w);
     const place = () => {
-        const f = /** @type {import('lunebar:/lunebar/builtins/weather.js').Forecast} */ (
+        const f = /** @type {import('lunebar:/lunebar/builtins/weather_data.js').Forecast} */ (
             w.forecast.peek()
         );
         return [f.place, f.origin];

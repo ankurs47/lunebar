@@ -2,7 +2,7 @@
 // compare the value's percent of `max` and become exclusive classes; `graph: n` adds a graph of
 // the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
 // The tooltip says the label and the value.
-import { any, boolean, number, one_of, record_of, text } from '../checks.js';
+import { any, boolean, number, one_of, positive, record_of, text } from '../checks.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
 import { as_signal, Derive, is_writable } from '../signal.js';
@@ -36,9 +36,6 @@ const levels_check = record_of(
 const graph_check = (v) =>
     Number.isInteger(v) && /** @type {number} */ (v) > 1 ? null : 'a number of values above 1';
 
-/** @type {import('./props.js').Check} */
-const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
-
 /**
  * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress,
  * value_chars })`; `max` may change (a volume's highest level).
@@ -52,7 +49,7 @@ export const meter = define_widget(
             levels: levels_check,
             below: boolean,
             max: number,
-            step: step_check,
+            step: positive,
             format: format_check,
             graph: graph_check,
             progress: boolean,
@@ -62,7 +59,7 @@ export const meter = define_widget(
         },
         fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress', 'value_chars'],
         render([icon, value], options) {
-            const { label, step, graph, progress } = options;
+            const { label, step } = options;
             const v = as_signal(value);
             const max = new Derive(() => current(options.max ?? 100));
             // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
@@ -72,26 +69,7 @@ export const meter = define_widget(
             });
             const format = options.format ?? 'percent';
             const shown = format === false ? null : formatted(v, percent, format);
-            // The icon takes the meter's tone; the value stays its own colour unless the caller
-            // tints the whole meter (a variant).
-            const parts = [
-                icon != null && icon_widget(icon, { tone: options.tone }),
-                label != null &&
-                    label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
-                progress &&
-                    progress_widget(v, {
-                        max,
-                        marks: () => marks(options, max.get()),
-                        hexpand: true,
-                    }),
-                graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
-                shown &&
-                    label_widget(shown, {
-                        class: 'value',
-                        xalign: 0,
-                        min_chars: options.value_chars ?? VALUE_CHARS[String(format)],
-                    }),
-            ];
+            const parts = meter_parts(icon, { v, max, shown, format }, options);
             const classes = options.levels
                 ? level_classes(percent, options.levels, { below: options.below })
                 : {};
@@ -112,6 +90,32 @@ export const meter = define_widget(
                 : null,
     },
 );
+
+/**
+ * The meter's icon, label, bar, graph and value text, in that order; what the options leave out
+ * is `false`. The icon takes the meter's tone; the value stays its own colour unless the caller
+ * tints the whole meter (a variant).
+ *
+ * @param {any} icon
+ * @param {{ v: any, max: any, shown: any, format: unknown }} read
+ * @param {any} options
+ */
+function meter_parts(icon, { v, max, shown, format }, options) {
+    const { label, graph, progress } = options;
+    return [
+        icon != null && icon_widget(icon, { tone: options.tone }),
+        label != null && label_widget(label, { class: 'label', xalign: 0, hexpand: progress }),
+        progress &&
+            progress_widget(v, { max, marks: () => marks(options, max.get()), hexpand: true }),
+        graph && graph_widget(history(v, graph), { kind: 'area', min: 0, max }),
+        shown &&
+            label_widget(shown, {
+                class: 'value',
+                xalign: 0,
+                min_chars: options.value_chars ?? VALUE_CHARS[String(format)],
+            }),
+    ];
+}
 
 /**
  * A scroll handler stepping `value` within `0..max()`.

@@ -66,6 +66,8 @@ function optional(check) {
 export const check = Object.freeze({
     any: checks.any,
     number: checks.number,
+    positive: checks.positive,
+    positive_duration: checks.positive_duration,
     boolean: checks.boolean,
     string: checks.string,
     callback: checks.callback,

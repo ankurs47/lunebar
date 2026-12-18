@@ -33,8 +33,7 @@ export const network = w.define('network', {
         const link = () => carrier(n);
         // Connecting with no link yet: not offline or off, and said apart from them.
         const connecting = () => link() === null && n.state.get() === 'connecting';
-        const off = () =>
-            n.has_wifi.get() && !n.wifi_enabled.get() && link() === null && !connecting();
+        const off = () => wifi_off(n) && link() === null && !connecting();
         const name = () => {
             const l = link();
             if (l) return text_of ? String(text_of(l)) : l.name.get();
@@ -77,6 +76,24 @@ export const network = w.define('network', {
 });
 
 /**
+ * Whether there's a Wi-Fi radio, and it's on.
+ *
+ * @param {NetworkService} n
+ */
+export function wifi_on(n) {
+    return n.has_wifi.get() && n.wifi_enabled.get();
+}
+
+/**
+ * Whether there's a Wi-Fi radio, and it's off.
+ *
+ * @param {NetworkService} n
+ */
+export function wifi_off(n) {
+    return n.has_wifi.get() && !n.wifi_enabled.get();
+}
+
+/**
  * The link the traffic goes over: the first that isn't a VPN (a VPN rides on it), or null.
  *
  * @param {NetworkService} n
@@ -94,7 +111,7 @@ export function carrier(n) {
  */
 function unlinked(n) {
     if (n.state.get() === 'connecting') return 'Connecting…';
-    return n.has_wifi.get() && !n.wifi_enabled.get() ? 'Wi-Fi off' : 'Offline';
+    return wifi_off(n) ? 'Wi-Fi off' : 'Offline';
 }
 
 /** @param {NetworkService} n */

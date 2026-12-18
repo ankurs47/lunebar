@@ -83,7 +83,11 @@ function controls(n, count) {
 export function grouped(entries) {
     /** @type {Map<string, Entry[]>} */
     const by_app = new Map();
-    for (const e of entries) by_app.set(e.app, [...(by_app.get(e.app) ?? []), e]);
+    for (const e of entries) {
+        const mine = by_app.get(e.app) ?? [];
+        mine.push(e);
+        by_app.set(e.app, mine);
+    }
     return [...by_app].flatMap(([app, list]) => {
         const several = list.length > 1;
         /** @type {(AppRow | NoteRow)[]} */

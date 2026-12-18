@@ -200,43 +200,67 @@ function controls(m, p) {
     const can = (/** @type {string} */ what) => () => p.can.get()?.[what] === true;
     return w.row(
         [
-            w.button(w.icon(icon.shuffle), {
-                class: { selected: () => p.shuffle.get() === true },
-                visible: () => p.shuffle.get() != null,
-                tooltip: 'Shuffle',
-                on_click: () => p.shuffle.set(p.shuffle.get() !== true),
-            }),
-            w.button(w.icon(icon.skip_previous), {
-                sensitive: can('previous'),
-                tooltip: 'Previous',
-                on_click: () => act(m, 'previous'),
-            }),
-            w.button(
-                w.icon(() => (p.status.get() === 'playing' ? icon.pause : icon.play)),
-                {
-                    sensitive: () =>
-                        p.status.get() === 'playing' ? can('pause')() : can('play')(),
-                    class: 'play',
-                    tooltip: () => (p.status.get() === 'playing' ? 'Pause' : 'Play'),
-                    on_click: () => act(m, 'play_pause'),
-                },
-            ),
-            w.button(w.icon(icon.skip_next), {
-                sensitive: can('next'),
-                tooltip: 'Next',
-                on_click: () => act(m, 'next'),
-            }),
-            w.button(
-                w.icon(() => (p.repeat.get() === 'track' ? icon.repeat_once : icon.repeat)),
-                {
-                    class: { selected: () => (p.repeat.get() ?? 'none') !== 'none' },
-                    visible: () => p.repeat.get() != null,
-                    tooltip: () => `Repeat: ${p.repeat.get() ?? 'none'}`,
-                    on_click: () => p.repeat.set(next_repeat(p.repeat.get())),
-                },
-            ),
+            shuffle_button(p),
+            step_button(m, icon.skip_previous, 'previous', 'Previous', can('previous')),
+            play_button(m, p, can),
+            step_button(m, icon.skip_next, 'next', 'Next', can('next')),
+            repeat_button(p),
         ],
         { halign: 'center', gap: 'md', class: 'controls' },
+    );
+}
+
+/**
+ * A button that calls one of the player's methods.
+ *
+ * @param {MediaService} m
+ * @param {import('../icons/icon.js').IconRef} image
+ * @param {'previous' | 'next' | 'play_pause'} method
+ * @param {string} tooltip
+ * @param {() => boolean} sensitive
+ */
+function step_button(m, image, method, tooltip, sensitive) {
+    return w.button(w.icon(image), { sensitive, tooltip, on_click: () => act(m, method) });
+}
+
+/** @param {Record<string, any>} p */
+function shuffle_button(p) {
+    return w.button(w.icon(icon.shuffle), {
+        class: { selected: () => p.shuffle.get() === true },
+        visible: () => p.shuffle.get() != null,
+        tooltip: 'Shuffle',
+        on_click: () => p.shuffle.set(p.shuffle.get() !== true),
+    });
+}
+
+/**
+ * @param {MediaService} m
+ * @param {Record<string, any>} p
+ * @param {(what: string) => () => boolean} can
+ */
+function play_button(m, p, can) {
+    const playing = () => p.status.get() === 'playing';
+    return w.button(
+        w.icon(() => (playing() ? icon.pause : icon.play)),
+        {
+            sensitive: () => (playing() ? can('pause')() : can('play')()),
+            class: 'play',
+            tooltip: () => (playing() ? 'Pause' : 'Play'),
+            on_click: () => act(m, 'play_pause'),
+        },
+    );
+}
+
+/** @param {Record<string, any>} p */
+function repeat_button(p) {
+    return w.button(
+        w.icon(() => (p.repeat.get() === 'track' ? icon.repeat_once : icon.repeat)),
+        {
+            class: { selected: () => (p.repeat.get() ?? 'none') !== 'none' },
+            visible: () => p.repeat.get() != null,
+            tooltip: () => `Repeat: ${p.repeat.get() ?? 'none'}`,
+            on_click: () => p.repeat.set(next_repeat(p.repeat.get())),
+        },
     );
 }
 

@@ -54,7 +54,12 @@ export function is_shown(item, hidden, passive) {
     if (!passive && item.status.get() === 'passive') return false;
     const names = [item.id, item.sni_id.get(), item.title.get()].filter((n) => n !== null);
     const matches = (/** @type {string | RegExp} */ h) =>
-        names.some((n) => (typeof h === 'string' ? n === h : h.test(n)));
+        names.some((n) => {
+            if (typeof h === 'string') return n === h;
+            // A `g` or `y` RegExp remembers where it matched last.
+            h.lastIndex = 0;
+            return h.test(n);
+        });
     return !hidden.some(matches);
 }
 

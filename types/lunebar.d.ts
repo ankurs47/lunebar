@@ -838,6 +838,8 @@ declare function optional<T>(check: Check$2<T>): Check$2<T | null | undefined>;
 declare const check: Readonly<{
     any: Check$4<unknown>;
     number: Check$4<number>;
+    positive: Check$4<number>;
+    positive_duration: Check$4<string | number>;
     boolean: Check$4<boolean>;
     string: Check$4<string>;
     callback: Check$4<(...args: any[]) => unknown>;
@@ -3024,6 +3026,9 @@ type Api = {
     geocoding: string;
     reverse: string;
 };
+
+/** @typedef {import('./weather_data.js').Forecast} Forecast */
+/** @typedef {import('./weather_data.js').Weather} Weather */
 /**
  * `w.weather({ location, units, refresh, api })`. Its forecast is made once per call, so every
  * bar shares one.
@@ -3990,7 +3995,7 @@ declare const primitives: {
         levels: Check$3<unknown>;
         below: Check$4<boolean>;
         max: Check$4<number>;
-        step: Check$3<unknown>;
+        step: Check$4<number>;
         format: Check$3<unknown>;
         graph: Check$3<unknown>;
         progress: Check$4<boolean>;

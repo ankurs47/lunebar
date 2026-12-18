@@ -128,7 +128,7 @@ function device_row(d, warning, critical) {
     return w.row(
         [
             w.icon(() => device_icon(d), {
-                // A low device still shows low while it charges.
+                // A charging device has no low level (draining), so it reads success; else the low tone.
                 tone: () => low.get() ?? (charging(d) ? 'success' : null),
             }),
             w.label(() => device_name(d), {

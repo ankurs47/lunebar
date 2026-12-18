@@ -41,10 +41,11 @@ export const slider = define({
             'adjustment.page_increment': 10,
         });
         const bounds = new Bounds(widget, 'adjustment.lower', 'adjustment.upper', 100);
-        let wanted = 0;
-        let held = false;
+        const grip = { wanted: 0, held: false };
         const show = () => {
-            if (!held && !settle.waiting()) widget.set('adjustment.value', bounds.clamp(wanted));
+            if (!grip.held && !settle.waiting()) {
+                widget.set('adjustment.value', bounds.clamp(grip.wanted));
+            }
         };
         const settle = settling(show);
         // The step is kept here too, so a move snaps without reading GTK back.
@@ -52,26 +53,42 @@ export const slider = define({
         bind_range(bounds, step, bp, mount, show);
         bind_prop(bp, 'value', mount, (v) => {
             // A level that doesn't apply (`null`) shows as the lower end.
-            wanted = v ?? -Infinity;
+            grip.wanted = v ?? -Infinity;
             settle.arrived();
             show();
         });
         bind_props(widget, bp, mount, { orientation: 'orientation' });
         const set = input_of(bp, 'value', 'on_change', mount);
         const changes = bp.props.live === false ? on_release(set) : live(set);
-        mount.on(widget, 'hold', (down) => {
-            held = down;
-            changes.hold(down);
-            settle.hold(down);
-            show();
-        });
-        mount.on(widget, 'change', (v) => {
-            if (held) settle.moved();
-            changes.move(snapped(v, bounds.min, Math.max(bounds.min, bounds.max), step.size), held);
-        });
+        bind_gestures(widget, mount, { grip, changes, settle, bounds, step, show });
         return apply_common(widget, bp, mount);
     },
 });
+
+/**
+ * Holding the slider and moving it: what the user's moves set, and when the value the service
+ * reports may show again.
+ *
+ * @param {import('./widget.js').Widget} widget
+ * @param {import('./mount.js').Mount} mount
+ * @param {{ grip: { held: boolean }, changes: Changes, settle: ReturnType<typeof settling>,
+ *   bounds: Bounds, step: { size: number }, show: () => void }} state
+ */
+function bind_gestures(widget, mount, { grip, changes, settle, bounds, step, show }) {
+    mount.on(widget, 'hold', (down) => {
+        grip.held = down;
+        changes.hold(down);
+        settle.hold(down);
+        show();
+    });
+    mount.on(widget, 'change', (v) => {
+        if (grip.held) settle.moved();
+        changes.move(
+            snapped(v, bounds.min, Math.max(bounds.min, bounds.max), step.size),
+            grip.held,
+        );
+    });
+}
 
 /**
  * What the user's moves set.

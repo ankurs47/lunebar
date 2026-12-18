@@ -9,7 +9,12 @@ needs_display();
 host.fake_location({ latitude: 52.52, longitude: 13.41, source: 'time_zone' });
 const bar = await import('lunebar');
 const { read } = bar;
-const wx = await import('lunebar:/lunebar/builtins/weather.js');
+// The weather's three modules, as one namespace.
+const wx = {
+    ...(await import('lunebar:/lunebar/builtins/weather_data.js')),
+    ...(await import('lunebar:/lunebar/builtins/weather_forecast.js')),
+    ...(await import('lunebar:/lunebar/builtins/weather.js')),
+};
 const { has, on_bar, opened, texts, with_class } = await import('./tree.js');
 host.service_configure('location', { linger: 0 });
 

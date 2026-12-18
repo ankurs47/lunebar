@@ -35,8 +35,6 @@ export function tray_menu(item) {
     const key = (/** @type {Entry} */ e) =>
         [top.peek()?.id ?? 0, e.id, e.separator, e.toggle ?? '', e.submenu].join('/');
     const entry = (/** @type {unknown} */ _, /** @type {Signal} */ e) => entry_row(e, choose);
-    const status = () => status_of(entries.get(), read.error.get());
-    const failed = () => entries.get() === null && read.error.get() !== null;
     const back = () => path.set(path.peek().slice(0, -1));
     return w.panel({
         class: 'tray_menu',
@@ -46,17 +44,29 @@ export function tray_menu(item) {
         width: 'sm',
         body: [
             w.show(() => path.get().length > 0, back_row(back)),
-            w.label(status, {
-                class: { status: true, failed },
-                xalign: 0,
-                wrap: true,
-                // A failed read is an error, not a quiet "Empty" or "Loading…".
-                tone: () => (failed() ? 'danger' : null),
-                emphasis: () => (failed() ? null : 'muted'),
-                visible: () => status() !== '',
-            }),
+            status_label(entries, read),
             w.each(() => entries.get() ?? [], entry, { key }),
         ],
+    });
+}
+
+/**
+ * The line over the entries saying why there are none: loading, empty, or why the read failed.
+ *
+ * @param {Signal} entries
+ * @param {Signal & { error: Signal }} read
+ */
+function status_label(entries, read) {
+    const status = () => status_of(entries.get(), read.error.get());
+    const failed = () => entries.get() === null && read.error.get() !== null;
+    return w.label(status, {
+        class: { status: true, failed },
+        xalign: 0,
+        wrap: true,
+        // A failed read is an error, not a quiet "Empty" or "Loading…".
+        tone: () => (failed() ? 'danger' : null),
+        emphasis: () => (failed() ? null : 'muted'),
+        visible: () => status() !== '',
     });
 }
 
