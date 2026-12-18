@@ -28,6 +28,7 @@ impl Published {
     /// `values` has one value per field of `table`, in order: neutral ones, until the first
     /// `publish`.
     pub fn new(table: &'static Table, values: Vec<Value>) -> Rc<Self> {
+        check_len(table, &values);
         Rc::new(Self {
             table,
             current: RefCell::new(values),
@@ -64,6 +65,7 @@ impl Published {
     /// Takes `values` as current and sends each subscriber what changed. The first is always
     /// sent, empty if nothing changed, since it ends the fields' pending.
     pub fn publish(&self, values: Vec<Value>) {
+        check_len(self.table, &values);
         let first = !self.ready.replace(true);
         let old = self.current.replace(values);
         let all = first && self.refreshed.take();
@@ -80,6 +82,7 @@ impl Published {
     /// As `publish`, except that before the first snapshot it only replaces the neutral values, so
     /// the fields stay pending: for what an option changes before the backend has answered.
     pub fn refresh(&self, values: Vec<Value>) {
+        check_len(self.table, &values);
         if self.ready.get() {
             self.publish(values);
         } else {
@@ -140,6 +143,17 @@ fn update(table: &Table, old: &[Value], new: &[Value], all: bool) -> Option<Valu
         return None;
     }
     Some(Value::object([("lists", Value::Array(lists)), ("values", Value::object(values))]))
+}
+
+// A service's values function and its table list the same fields; a short one would silently
+// drop the rest in the diff.
+fn check_len(table: &Table, values: &[Value]) {
+    debug_assert_eq!(
+        values.len(),
+        table.fields.len(),
+        "{}: values don't match its table",
+        table.name
+    );
 }
 
 fn empty_update() -> Value {

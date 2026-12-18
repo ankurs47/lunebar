@@ -3,6 +3,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::AsyncResult;
+use super::action_failed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::table::Table;
@@ -91,6 +93,25 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
     pub fn refresh(&self) {
         self.published.refresh((self.values)(&self.backend().snapshot()));
         self.updated();
+    }
+
+    /// An async method's result: `outcome` once it's done, as `service`'s `action` failing or
+    /// `null`. The feed is held for the call's whole life (a pairing or join waits up to a minute),
+    /// then lingers as after any reader; a cancelled call drops the lease with the future.
+    pub fn run_async<E: std::fmt::Display + 'static>(
+        &self,
+        service: &'static str,
+        action: impl Into<String>,
+        feed: &str,
+        outcome: impl Future<Output = Result<(), E>> + 'static,
+    ) -> AsyncResult {
+        let lease = self.feeds.acquire(feed);
+        let action = action.into();
+        Box::pin(async move {
+            let result = outcome.await;
+            drop(lease);
+            result.map(|()| Value::Null).map_err(|e| action_failed(service, &action, e))
+        })
     }
 
     /// Calls `f` after each republish and each follow, replacing what was set.

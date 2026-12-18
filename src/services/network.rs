@@ -87,18 +87,8 @@ impl Service for NetworkService {
             Ok(r) => r,
             Err(e) => return failed(e),
         };
-        // Held for the call's whole life (a join waits up to a minute), then the feed lingers as
-        // after any reader; a cancelled call drops it with the future.
-        let lease = self.backed.feeds().acquire(feed);
         let outcome = self.backed.backend().send(request);
-        let action = action(method);
-        Box::pin(async move {
-            let result = outcome.await;
-            drop(lease);
-            result
-                .map(|()| Value::Null)
-                .map_err(|e| crate::services::action_failed("network", action, e))
-        })
+        self.backed.run_async("network", action(method), feed, outcome)
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {
