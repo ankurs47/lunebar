@@ -10,7 +10,7 @@ use gtk::glib::variant::{ObjectPath, ToVariant};
 use gtk::{gio, glib};
 
 use super::{Fix, Origin};
-use crate::dbus;
+use crate::dbus::{self, Object};
 
 const NAME: &str = "org.freedesktop.GeoClue2";
 const MANAGER_PATH: &str = "/org/freedesktop/GeoClue2/Manager";
@@ -59,24 +59,13 @@ impl Session {
     /// Stops locating, without waiting for the answer. GeoClue may still be deciding whether to
     /// allow a `Start`, and a `Stop` meanwhile doesn't cancel it: stop again once it answers.
     pub fn stop(&self) {
-        let flags = gio::DBusCallFlags::NO_AUTO_START;
-        let (none, cancel) = (None::<&glib::VariantTy>, gio::Cancellable::NONE);
-        self.connection.call(
-            Some(NAME),
-            &self.path,
-            CLIENT,
-            "Stop",
-            None,
-            none,
-            flags,
-            dbus::TIMEOUT_MS,
-            cancel,
-            |result| {
-                if let Err(e) = result {
-                    log::debug!(target: "location", "GeoClue didn't stop: {}", dbus::readable(&e));
-                }
-            },
-        );
+        let (connection, path) = (self.connection.clone(), self.path.clone());
+        glib::spawn_future_local(async move {
+            let at = Object { name: NAME, path: &path, iface: CLIENT };
+            if let Err(e) = dbus::call(&connection, at, "Stop", None).await {
+                log::debug!(target: "location", "GeoClue didn't stop: {}", dbus::readable(&e));
+            }
+        });
     }
 }
 
@@ -145,7 +134,7 @@ async fn set(
     call(connection, path, "org.freedesktop.DBus.Properties", "Set", Some(&args)).await.map(drop)
 }
 
-// Without NO_AUTO_START: GeoClue starts on demand.
+// May start GeoClue: it starts on demand.
 async fn call(
     connection: &gio::DBusConnection,
     path: &str,
@@ -153,16 +142,6 @@ async fn call(
     method: &str,
     args: Option<&glib::Variant>,
 ) -> Result<glib::Variant, String> {
-    let flags = gio::DBusCallFlags::NONE;
-    let reply = connection.call_future(
-        Some(NAME),
-        path,
-        iface,
-        method,
-        args,
-        None,
-        flags,
-        dbus::TIMEOUT_MS,
-    );
+    let reply = dbus::call_starting(connection, Object { name: NAME, path, iface }, method, args);
     reply.await.map_err(|e| dbus::readable(&e))
 }

@@ -7,7 +7,7 @@ mod locator;
 mod time_zone;
 mod zones;
 
-pub use locator::{Bus, Locator, Settings};
+pub use locator::{Locator, Settings};
 
 use crate::source::Source;
 

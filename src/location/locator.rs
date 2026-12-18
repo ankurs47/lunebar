@@ -9,20 +9,14 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
-use gtk::{gio, glib};
+use gtk::glib;
 
 use super::time_zone::{self, Watch};
 use super::{Fix, Origin, Snapshot, geoclue};
+use crate::dbus::Bus;
 use crate::guard::Timer;
 use crate::io::pool;
 use crate::source::{Notifier, Source};
-
-/// The bus GeoClue is on.
-pub enum Bus {
-    System,
-    /// A test's private bus.
-    Connection(gio::DBusConnection),
-}
 
 /// What the locator reads; tests point it at a bus and files of their own.
 pub struct Settings {
@@ -133,10 +127,7 @@ impl Locator {
     }
 
     fn start_geoclue(&self, generation: u64) {
-        let bus = match &self.settings.bus {
-            Bus::System => None,
-            Bus::Connection(c) => Some(c.clone()),
-        };
+        let connecting = self.settings.bus.connect();
         let (weak, on_fix) = (self.weak.clone(), self.weak.clone());
         let on_fix = move |fix| {
             if let Some(l) = Self::current(&on_fix, generation) {
@@ -145,9 +136,9 @@ impl Locator {
         };
         // `stop()` aborts this while the client is made, cancelling the call in flight.
         let startup = glib::spawn_future_local(async move {
-            let client = match connect(bus).await {
+            let client = match connecting.await {
                 Ok(c) => geoclue::client(&c, on_fix).await,
-                Err(e) => Err(e),
+                Err(e) => Err(e.to_string()),
             };
             let Some(l) = Self::current(&weak, generation) else { return };
             match client {
@@ -233,13 +224,6 @@ impl Locator {
             self.snapshot.replace(snapshot);
             self.notifier.notify();
         }
-    }
-}
-
-async fn connect(bus: Option<gio::DBusConnection>) -> Result<gio::DBusConnection, String> {
-    match bus {
-        Some(c) => Ok(c),
-        None => gio::bus_get_future(gio::BusType::System).await.map_err(|e| e.to_string()),
     }
 }
 

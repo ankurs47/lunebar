@@ -14,6 +14,17 @@ pub async fn call(
     call_with(connection, at, method, args, gio::DBusCallFlags::NO_AUTO_START).await
 }
 
+/// As `call`, but the daemon is started if it isn't running: only for the one service the bar may
+/// start (GeoClue).
+pub async fn call_starting(
+    connection: &gio::DBusConnection,
+    at: Object<'_>,
+    method: &str,
+    args: Option<&glib::Variant>,
+) -> Result<glib::Variant, glib::Error> {
+    call_with(connection, at, method, args, gio::DBusCallFlags::NONE).await
+}
+
 /// As `call`, to the object `proxy` stands for: for the objects a `ProxySet` follows, whose paths
 /// aren't known to the caller.
 pub async fn call_on(
@@ -95,6 +106,19 @@ mod tests {
             let args = (4i32, 5i32).to_variant();
             let sum = context.block_on(call_on(&proxy, "Add", Some(&args))).expect("a reply");
             assert_eq!(sum.get::<(i32,)>(), Some((9,)));
+        });
+    }
+
+    #[test]
+    fn a_starting_call_tries_to_start_the_name() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let calling = call_starting(&connect(&bus), AT, "Add", None);
+            let e = glib::MainContext::default().block_on(calling).expect_err("no service");
+            assert!(e.matches(gio::DBusError::ServiceUnknown), "{e}");
         });
     }
 
