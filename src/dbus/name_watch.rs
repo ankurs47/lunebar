@@ -95,7 +95,7 @@ mod tests {
     use gtk::glib;
 
     use super::*;
-    use crate::host::fake_bus::{FakeService, NAME, PrivateBus};
+    use crate::fakes::bus::{FakeService, NAME, PrivateBus};
     use crate::testing::{connect, on_main_context, run_until, spin};
 
     #[test]

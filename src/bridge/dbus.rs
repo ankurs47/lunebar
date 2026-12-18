@@ -90,7 +90,7 @@ fn watch_name(
         let watch = match connecting.await {
             Ok(connection) => NameWatch::new(&connection, &name, move |o| owner_to(o.is_some())),
             Err(e) => {
-                log::warn!(target: "dbus", "can't watch {name}: no {bus} bus: {}", e.message);
+                log::warn!(target: "dbus", "can't watch {name}: no {bus} bus: {}", e.message());
                 owner_to(false);
                 NameWatch::none()
             }

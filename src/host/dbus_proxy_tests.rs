@@ -4,8 +4,8 @@ use serde_json::json;
 
 use super::*;
 use crate::dbus::NameWatch;
+use crate::fakes::bus::{FakeService, MANAGER_PATH, NAME, PATH, PrivateBus};
 use crate::host::dbus_objects::Objects;
-use crate::host::fake_bus::{FakeService, MANAGER_PATH, NAME, PATH, PrivateBus};
 use crate::testing::{block_on, connect, on_main_context, run_until, spin};
 
 /// A bus with the fake service on it, owning its name, and a client connection.

@@ -26,12 +26,12 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
+use crate::dbus::Buses;
 use crate::embedded;
 use crate::engine::{
     Args, Delivery, Engine, Host, HostError, JsEngine, JsError, MemoryUsage, ModuleLoader,
     Uncaught, Value,
 };
-use crate::host::buses::Buses;
 use crate::host::http::Http;
 use crate::host::keyring::Keyring;
 use crate::services::Services;

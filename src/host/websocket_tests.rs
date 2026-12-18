@@ -1,5 +1,5 @@
 use super::*;
-use crate::host::fake_server::{FakeServer, WEBSOCKET_PATH};
+use crate::fakes::server::{FakeServer, WEBSOCKET_PATH};
 use crate::host::frame_id::FrameId;
 use crate::host::http::Http;
 use crate::testing::{on_main_context, run_until, spin};

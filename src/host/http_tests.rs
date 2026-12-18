@@ -1,5 +1,5 @@
 use super::*;
-use crate::host::fake_server::{FakeServer, Route};
+use crate::fakes::server::{FakeServer, Route};
 use crate::testing::{on_main_context, temp_dir};
 
 fn get(url: String) -> Request {

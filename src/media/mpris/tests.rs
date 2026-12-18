@@ -5,7 +5,7 @@ use gtk::glib;
 use super::player::PATH;
 use super::*;
 use crate::dbus::NameOwner;
-use crate::host::fake_object::FakeObject;
+use crate::fakes::object::FakeObject;
 use crate::media::Command;
 use crate::testing::{PrivateBus, connect, on_main_context, run_until};
 

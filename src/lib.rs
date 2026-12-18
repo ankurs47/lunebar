@@ -9,6 +9,7 @@ pub mod cli;
 pub mod compositor;
 pub mod dbus;
 pub mod engine;
+pub mod fakes;
 pub mod guard;
 pub mod host;
 pub mod icons;

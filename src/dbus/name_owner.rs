@@ -37,7 +37,7 @@ mod tests {
     use gtk::glib;
 
     use super::*;
-    use crate::host::fake_bus::PrivateBus;
+    use crate::fakes::bus::PrivateBus;
     use crate::testing::{connect, on_main_context, run_until};
 
     const NAME: &str = "org.lunebar.Owned";

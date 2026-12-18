@@ -158,6 +158,7 @@ src/
   ipc/          Socket, protocol, server, lock and --replace, `lunebar msg` client
   watchdog.rs   Stall logging and the interrupt deadline
   testing/      Fakes and shared test helpers (test builds only)
+  fakes/        Fakes `lunebar --test` also uses: private D-Bus and its services, local HTTP/WebSocket server
 js/             Embedded; imported as lunebar:/<path>
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns
@@ -357,7 +358,7 @@ On the Rust side a GLib id an object holds is a guard field, so dropping the obj
 
 | Layer | How |
 | --- | --- |
-| Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/`, a fake clock for timing |
+| Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/` and `src/fakes/`, a fake clock for timing |
 | Compositor backends | Recorded IPC replayed by a fake socket server |
 | D-Bus services | `python-dbusmock` on a private bus; the tray against a fake app on `testing::PrivateBus` |
 | JS layer | `tests/js/` through `lunebar --test <file>`, which boots the runtime without bars |

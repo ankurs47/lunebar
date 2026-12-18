@@ -56,6 +56,16 @@ pub struct Inhibitor {
     weak: Weak<Inhibitor>,
 }
 
+impl super::StayAwake for Inhibitor {
+    fn wanted(&self) -> bool {
+        Inhibitor::wanted(self)
+    }
+
+    fn set(&self, on: bool) {
+        Inhibitor::set(self, on);
+    }
+}
+
 impl Inhibitor {
     /// `on_change` runs when `wanted()` changes other than by `set` (the manager is missing).
     pub fn new(on_change: impl Fn() + 'static) -> Rc<Self> {

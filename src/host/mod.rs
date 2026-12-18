@@ -1,11 +1,7 @@
 // Host functions and the Rust work behind `bar.*` (architecture.md, "The bridge").
-pub mod buses;
 pub mod dbus_objects;
 pub mod dbus_proxy;
 mod error;
-pub mod fake_bus;
-pub mod fake_object;
-pub mod fake_server;
 pub mod files;
 pub mod frame_id;
 pub mod http;
