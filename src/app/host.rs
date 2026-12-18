@@ -15,19 +15,15 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
         }
         Ok(Value::Null)
     });
-    on(host, bridge, app, "set_bars", |app, (role, _), args| {
+    on_active(host, bridge, app, "set_bars", |app, _, args| {
         let placements =
             args.list(0)?.iter().map(Placement::from_value).collect::<Result<Vec<_>, _>>()?;
-        if role == Role::Active {
-            app.place(&placements);
-        }
+        app.place(&placements);
         Ok(Value::Null)
     });
-    on(host, bridge, app, "set_content", |app, (role, runtime), args| {
+    on_active(host, bridge, app, "set_content", |app, runtime, args| {
         let widget = runtime.bridge.widget(args.u32(1)?)?;
-        if role == Role::Active {
-            app.set_content(&args.string(0)?, &widget);
-        }
+        app.set_content(&args.string(0)?, &widget);
         Ok(Value::Null)
     });
     on(host, bridge, app, "set_styles", |app, (role, runtime), args| {
@@ -48,6 +44,8 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
             Role::Active => {
                 app.watch_config(&runtime);
                 app.config_ran(notify_errors, options.get("error").as_str());
+                // The bars it placed are up: a `msg reload` that came during startup is done.
+                app.reloaded(&Ok(()));
             }
         }
         Ok(Value::Null)
@@ -58,7 +56,9 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
             // Even the default didn't load: watch init.js, so fixing it brings the bars.
             Role::Active => {
                 app.watch_config(&runtime);
-                app.config_failed(&args.string(0)?);
+                let error = args.string(0)?;
+                app.config_failed(&error);
+                app.reloaded(&Err(error));
             }
         }
         Ok(Value::Null)
@@ -67,6 +67,26 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
 }
 
 type Handler = fn(&Rc<App>, (Role, Rc<Runtime>), Args) -> Result<Value, HostError>;
+type ActiveHandler = fn(&Rc<App>, Rc<Runtime>, Args) -> Result<Value, HostError>;
+
+// A host function only the active runtime reaches the app through: a pending runtime's (a reload
+// being tried) answers null, and it touches the bars only once accepted.
+fn on_active(
+    host: &Host,
+    bridge: &Weak<Bridge>,
+    app: &Weak<App>,
+    name: &'static str,
+    f: ActiveHandler,
+) {
+    let app = app.clone();
+    add(host, bridge, name, move |bridge, args| {
+        let Some(app) = app.upgrade() else { return Ok(Value::Null) };
+        match app.role_of(bridge) {
+            Some((Role::Active, runtime)) => f(&app, runtime, args),
+            _ => Ok(Value::Null),
+        }
+    });
+}
 
 // A host function for the runtime calling it, if the app still knows it; shut down ones get null.
 fn on(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>, name: &'static str, f: Handler) {
@@ -95,7 +115,8 @@ mod tests {
         let host = Host::new(ModuleLoader::new(&[]), |_, _| {});
         crate::bridge::register_functions(&host, &Weak::new(), true);
         register(&host, &Weak::new(), &Weak::new());
-        let mut registered: Vec<&str> = host.functions().iter().map(|(name, _)| *name).collect();
+        let mut registered: Vec<&str> =
+            host.take_functions().iter().map(|(name, _)| *name).collect();
         registered.extend(ENGINE_FUNCTIONS);
         registered.sort_unstable();
         let mut declared = declared();

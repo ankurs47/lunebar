@@ -278,6 +278,6 @@ fn run_module(config_dir: PathBuf, test_file: Option<PathBuf>, entry: &str) -> i
     if status.get().is_none() {
         main_loop.run();
     }
-    bridge.shutdown();
+    // The bridge shuts down as it drops, on the failed import's return too.
     status.get().unwrap_or(1)
 }

@@ -69,7 +69,7 @@ impl Handle {
     }
 
     // Stops what the handle runs; watches and streams stop when dropped.
-    fn release(self) {
+    pub(super) fn release(self) {
         match self {
             Handle::Timer(source) => source.remove(),
             Handle::Token(cancellable) => cancellable.cancel(),

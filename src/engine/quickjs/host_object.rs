@@ -17,7 +17,7 @@ pub(super) fn install_host<'js>(
     dispatch: &Rc<RefCell<Option<Saved>>>,
 ) -> rquickjs::Result<()> {
     let object = Object::new(ctx.clone())?;
-    for (name, f) in host.functions() {
+    for (name, f) in host.take_functions() {
         let function = host_function(ctx, name, f, host.clone(), dispatch.clone())?;
         object.set(name, function)?;
     }
@@ -46,6 +46,7 @@ fn host_function<'js>(
                 Ok(args) => {
                     let result = f(Args(args));
                     // GTK may have emitted signals during the call; they run before it returns.
+                    // Not `settle`: promise jobs wait for the entry's end, as in any JS turn.
                     run_queued(&ctx, &host, &dispatch);
                     result
                 }

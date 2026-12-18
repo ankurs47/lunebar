@@ -107,7 +107,7 @@
 <tr><td><code>open|close|toggle &lt;name&gt; [--output &lt;o&gt;]</code></td><td>A dropdown by its widget's <code>name</code></td></tr>
 <tr><td><code>bar show|hide|toggle [&lt;bar&gt;] [--output &lt;o&gt;]</code></td><td>Bar visibility (<a href="#visibility">below</a>); every bar on every output by default</td></tr>
 <tr><td><code>call &lt;name&gt; [&lt;arg&gt;...]</code></td><td>Runs a <code>bar.ipc.on</code> handler and prints its reply; no name lists handlers</td></tr>
-<tr><td><code>reload</code></td><td>Reloads the config; prints load errors</td></tr>
+<tr><td><code>reload</code></td><td>Reloads the config; prints load errors. Asked during startup, it answers once the first config has loaded</td></tr>
 <tr><td><code>outputs</code></td><td>Each output's match fields and its bars</td></tr>
 <tr><td><code>services [--verbose]</code></td><td>Started services, feeds and subscribers</td></tr>
 <tr><td><code>info</code></td><td>Version, pid, config folder, socket, backend, capabilities</td></tr>

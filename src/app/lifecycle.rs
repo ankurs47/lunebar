@@ -7,7 +7,6 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use libc::{SIGHUP, SIGINT, SIGTERM};
 
-use super::runtime::Role;
 use super::styles::Styles;
 use super::{App, Settings};
 use crate::guard::Handlers;
@@ -107,7 +106,7 @@ impl App {
         let start = glib::spawn_future_local(async move {
             compositor.start(&display).await;
             if let Some(app) = weak.upgrade() {
-                app.start_runtime(Role::Active);
+                app.start_first_runtime();
             }
         });
         *self.compositor_start.borrow_mut() = Some(start);
@@ -138,6 +137,7 @@ impl App {
         let weak = Rc::downgrade(self);
         let id = monitors.connect_items_changed(move |list, position, _, added| {
             let Some(app) = weak.upgrade() else { return };
+            app.forget_removed_monitors(list);
             (position..position + added)
                 .filter_map(|i| list.item(i).and_downcast())
                 .for_each(|m| app.follow_connector(&m));
@@ -161,12 +161,22 @@ impl App {
     }
 
     fn follow_connector(self: &Rc<Self>, monitor: &gtk::gdk::Monitor) {
+        if self.connector_handlers.borrow().iter().any(|h| h.object() == monitor) {
+            return;
+        }
         let weak = Rc::downgrade(self);
-        monitor.connect_connector_notify(move |_| {
+        let id = monitor.connect_connector_notify(move |_| {
             if let Some(app) = weak.upgrade() {
                 app.outputs_changed();
             }
         });
+        self.connector_handlers.borrow_mut().push(Handlers::new(monitor, vec![id]));
+    }
+
+    // A monitor that left the list is no longer followed, nor kept alive by its handler.
+    fn forget_removed_monitors(&self, list: &gio::ListModel) {
+        let present: Vec<gtk::gdk::Monitor> = list.iter().filter_map(Result::ok).collect();
+        self.connector_handlers.borrow_mut().retain(|h| present.contains(h.object()));
     }
 
     fn outputs_changed(&self) {
@@ -182,6 +192,7 @@ impl App {
             id.remove();
         }
         self.monitors_handler.borrow_mut().take();
+        self.connector_handlers.borrow_mut().clear();
         self.config_watch.borrow_mut().take();
         self.discard_windows();
         self.shutdown_runtimes();

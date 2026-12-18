@@ -19,7 +19,7 @@ impl App {
 
     /// Sends `kind` to the active runtime's `BarProvider`, once it has placed its bars.
     fn tell_bars(&self, kind: &'static str, payload: Value) {
-        let Some(runtime) = self.active.borrow().clone() else { return };
+        let Some(runtime) = self.active() else { return };
         let callback = runtime.bars.get();
         if callback != 0 {
             runtime.bridge.deliver(Delivery::new(callback, kind, payload));
@@ -69,7 +69,7 @@ impl App {
     // Tells the active runtime which bars are hidden, when that changed, so it closes their
     // dropdowns and refuses to open them.
     fn tell_hidden(&self, hidden: Vec<String>) {
-        let Some(runtime) = self.active.borrow().clone() else { return };
+        let Some(runtime) = self.active() else { return };
         if runtime.bars.get() == 0 || *runtime.hidden.borrow() == hidden {
             return;
         }
@@ -89,7 +89,10 @@ impl App {
             }
             glib::Propagation::Stop
         });
-        self.windows.borrow_mut().insert(placement.key.clone(), window);
+        let replaced = self.windows.borrow_mut().insert(placement.key.clone(), window);
+        if let Some(replaced) = replaced {
+            replaced.discard();
+        }
     }
 
     // The compositor closed a bar's surface (its output went, or it was disabled): drop it, and on
