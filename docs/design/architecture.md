@@ -50,7 +50,7 @@ a timeout, not pool jobs. Rules:
 - Waits end with their owner, too: a host call passes the owner's `gio::Cancellable` to
   `io::within(limit, cancel, operation, message)`, which ends the wait at the limit or when the
   owner's token is cancelled. Dropping the operation cancels the GIO call; the token itself is
-  never cancelled by a timeout. `Stream::connect` waits 10 s, a WebSocket 10 s (its own limit).
+  never cancelled by a timeout. `Stream::connect` waits 10 s, a WebSocket `websocket::CONNECT_TIMEOUT`, also 10 s.
   Service methods (`Service::call_async`) take no token: the bridge drops their future with the
   owner, which cancels the D-Bus call.
 - A promise only helps if the work is really off the main loop.

@@ -326,11 +326,18 @@ mod tests {
     fn a_request_gets_its_owners_token_and_ends_when_it_is_cancelled() {
         testing::on_main_context(|| {
             let (owner, seen) = (gio::Cancellable::new(), Rc::new(RefCell::new(None)));
+            let captured = Rc::new(RefCell::new(None));
+            let guard_slot = captured.clone();
             let slot = seen.clone();
             let register: Register = Box::new(move |host, weak| {
                 add_async(host, weak, "wait", move |_, _, cancel| {
                     *slot.borrow_mut() = Some(cancel.clone());
-                    Ok(std::future::pending::<Result<Value, HostError>>())
+                    let guard = Rc::new(());
+                    *guard_slot.borrow_mut() = Some(Rc::downgrade(&guard));
+                    Ok(async move {
+                        let _held = guard;
+                        std::future::pending::<Result<Value, HostError>>().await
+                    })
                 });
             });
             let (bridge, dir) = start(Some(register));
@@ -345,6 +352,8 @@ mod tests {
             let context = glib::MainContext::default();
             while context.iteration(false) {}
             assert_eq!(bridge.handles.len(), 1, "the call ended, only the token is left");
+            let weak = captured.borrow().clone().expect("the handler ran");
+            assert!(weak.upgrade().is_none(), "what the call held was freed");
         });
     }
 }
