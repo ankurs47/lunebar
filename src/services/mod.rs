@@ -134,7 +134,9 @@ impl Services {
             Slot::new("audio", &["max_volume"], audio::check_option, true, || {
                 AudioService::new(Pulse::new())
             }),
-            Slot::new("battery", &[], no_options, true, || BatteryService::new(UPower::new())),
+            Slot::new("battery", &[], no_options, true, || {
+                BatteryService::new(UPower::new(Bus::System))
+            }),
             Slot::new("bluetooth", &[], no_options, true, || BluetoothService::new(Bluez::new())),
             Slot::new("brightness", &["ddc", "min"], brightness::check_option, true, || {
                 BrightnessService::new(Displays::new(Bus::System))
