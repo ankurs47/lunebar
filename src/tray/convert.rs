@@ -26,7 +26,8 @@ pub fn menu_path(p: &impl Properties) -> Option<String> {
     let path = p.value::<glib::variant::ObjectPath>("Menu").map(|o| o.as_str().to_owned());
     // Some apps send the path as a plain string.
     let path = path.or_else(|| p.text("Menu"))?;
-    (!matches!(path.as_str(), "" | "/" | "/NO_DBUSMENU")).then_some(path)
+    let usable = !matches!(path.as_str(), "" | "/" | "/NO_DBUSMENU");
+    (usable && glib::variant::ObjectPath::try_from(path.clone()).is_ok()).then_some(path)
 }
 
 /// SNI's `Status` (`Active`, `Passive`, `NeedsAttention`); an unknown or missing one is active.
@@ -124,6 +125,7 @@ mod tests {
         }
         assert_eq!(menu_path(&props(&[("Menu", path("/MenuBar"))])).as_deref(), Some("/MenuBar"));
         assert_eq!(menu_path(&props(&[("Menu", "/m".to_variant())])).as_deref(), Some("/m"));
+        assert_eq!(menu_path(&props(&[("Menu", "not a path".to_variant())])), None);
     }
 
     #[test]
