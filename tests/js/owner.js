@@ -28,13 +28,32 @@ test('a race on a disposed owner rejects', async () => {
     assert_eq((await rejection(owner.race(Promise.resolve()))) instanceof AbortError, true);
 });
 
+/**
+ * Counts the cleanups registered on `owner` and not yet forgotten.
+ *
+ * @param {Owner} owner
+ */
+function count_registrations(owner) {
+    const counter = { active: 0 };
+    const register = owner.on_cleanup.bind(owner);
+    owner.on_cleanup = (fn) => {
+        counter.active++;
+        const forget = register(fn);
+        return () => {
+            counter.active--;
+            forget();
+        };
+    };
+    return counter;
+}
+
 test('a finished race leaves nothing registered on its owner', async () => {
     const owner = new Owner(current_owner());
-    await owner.race(Promise.resolve());
-    let ran = false;
-    owner.on_cleanup(() => (ran = true));
-    owner.dispose();
-    assert_eq(ran, true);
+    const registered = count_registrations(owner);
+    const pending = owner.race(Promise.resolve());
+    assert_eq(registered.active, 1, 'registered while it waits');
+    await pending;
+    assert_eq(registered.active, 0);
 });
 
 test("an effect's next run aborts the races of the last one", async () => {
@@ -127,15 +146,13 @@ test('clearing an owner forgets what it provided', async () => {
 
 test('race and within make no cancel token, and a timeout releases the owner cleanup', async () => {
     const owner = new Owner(current_owner());
+    const registered = count_registrations(owner);
     const tokens = live('tokens');
     await owner.race(Promise.resolve());
     const late = new Error('late');
     assert_eq(await rejection(within(new Promise(() => {}), 0.01, late, owner)), late);
     assert_eq(live('tokens'), tokens);
-    let cleanups = 0;
-    owner.on_cleanup(() => cleanups++);
-    owner.dispose();
-    assert_eq(cleanups, 1, 'only the one registered here is left');
+    assert_eq(registered.active, 0, 'neither a finished race nor a timeout leaves a cleanup');
 });
 
 test('ready on a source refuses a disposed owner without starting it', async () => {

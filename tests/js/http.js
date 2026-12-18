@@ -146,11 +146,16 @@ test('an X-Poll-Interval that is not a finite number is ignored', async () => {
 test('X-Poll-Interval reaches its poll from inside bar.all', async () => {
     host.http_route('/events', { headers: { 'X-Poll-Interval': '60' }, body: '1' });
     const before = host.http_hits().length;
+    /** @returns {Generator<Promise<unknown>, unknown, unknown>} */
+    function* get() {
+        return yield http.get(`${base}/events`);
+    }
     const p = poll(
         '20ms',
         /** @returns {Generator<Promise<unknown>, unknown, unknown>} */
         function* () {
-            return yield all([http.get(`${base}/events`)]);
+            // A generator, so `all` runs it under a child owner of the run's.
+            return yield all([get()]);
         },
     );
     const stop = effect(() => p.get());

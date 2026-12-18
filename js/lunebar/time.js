@@ -36,6 +36,11 @@ export function seconds(duration) {
  * @returns {Promise<T>}
  */
 export function within(promise, limit, error, owner) {
+    if (owner?.disposed) {
+        // No timer for a caller that is gone; a late rejection of `promise` is not left unhandled.
+        Promise.resolve(promise).catch(() => {});
+        return Promise.reject(new AbortError());
+    }
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer;
     let forget = () => {};
