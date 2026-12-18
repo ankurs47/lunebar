@@ -3,13 +3,14 @@
 // container's range host, so the children a `w.each` or `w.show` adds are tracked as they come.
 
 import { State } from '../signal.js';
-import { bind, bind_prop } from './bind.js';
 
 export class ChildVisibility {
     /** True while at least one tracked child is visible. */
     has_visible = new State(false);
     /** @type {Map<import('./widget.js').Widget, () => void>} each child's listener, by child */
     #listeners = new Map();
+    /** @type {import('./widget.js').Widget[]} the widgets whose `children` gate it sets */
+    #gated = [];
 
     /**
      * @param {import('../owner.js').Owner} owner the container's mount owner: listeners live as
@@ -56,21 +57,21 @@ export class ChildVisibility {
     }
 
     /**
-     * Shows `widget` while `bp`'s `visible` prop holds, when given, and a child is visible. Call
-     * it once the children are placed, so the first build shows at once.
+     * Opens `widget`'s `children` gate while a child is visible, and closes it at once, so the
+     * widget stays hidden until one is. It composes with the `visible` prop's own gate. Call it
+     * before `apply_common`, which would otherwise show the widget.
      *
      * @param {import('./widget.js').Widget} widget
-     * @param {import('./blueprint.js').Blueprint} bp
-     * @param {import('./mount.js').Mount} mount
      */
-    show_while(widget, bp, mount) {
-        const wanted = new State(true);
-        bind_prop(bp, 'visible', mount, (v) => wanted.set(v === true));
-        const shown = () => wanted.get() && this.has_visible.get();
-        bind(mount.owner, shown, (v) => widget.set('visible', v), `w.${bp.primitive.type}`);
+    gate(widget) {
+        widget.gate('children', this.has_visible.peek());
+        this.#gated.push(widget);
     }
 
+    // Gates are set at once, not by an effect, so the container is right as its children are placed.
     #update() {
-        this.has_visible.set([...this.#listeners.keys()].some((c) => c.get('visible')));
+        const any = [...this.#listeners.keys()].some((c) => c.get('visible'));
+        this.has_visible.set(any);
+        for (const widget of this.#gated) widget.gate('children', any);
     }
 }

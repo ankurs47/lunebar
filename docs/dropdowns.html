@@ -144,7 +144,7 @@ replaces it, and <code>bar.dropdowns.&lt;name&gt;(opts)</code> reuses one elsewh
   arrive; the anchor disposed; its output removed; a reload.</li>
   <li><strong>An anchor hidden by its own dropdown stays until it closes.</strong> Turning Bluetooth
   off from its dropdown, with the widget hidden while off, would otherwise close the dropdown under
-  the pointer: the anchor's <code>visible</code> going false waits for the close, then applies.</li>
+  the pointer: the anchor's <code>visible</code> going false waits for the close, then applies. This holds for a <code>w.group</code> too, whether it is hidden by <code>visible</code> or by having no visible child.</li>
   <li><strong>Opening from a handler:</strong>
   <code>on_click: (self) =&gt; item.menu_only.get() ? self.dropdown.open() : item.activate()</code>,
   for a dropdown opened on a condition or from another button.</li>

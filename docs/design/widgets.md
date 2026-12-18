@@ -15,6 +15,12 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - **Visibility tracking is one class, `ChildVisibility`:** `w.group`, `collapsing` (so
   `w.section`) and `w.panel`'s body wrap their range host with it; it listens to `notify::visible`
   on the direct children under `mount.owner` and exposes `has_visible` as a signal.
+- **A widget's visibility is named gates on `Widget`:** `widget.gate(name, open)` and
+  `widget.hold(name, on)`; it shows while `(every gate is open) || any hold`. The `visible` prop is
+  the `prop` gate, a container's `ChildVisibility.gate` the `children` gate, and an open dropdown
+  holds its anchor as `dropdown`, so `visible`, children and dropdown compose with no controller
+  stripping a prop from the blueprint. Tooltip text, with `status`'s line after it, is read by one
+  `tooltip_reader`; `anchor_host` (anchor.js) wraps a widget that can't anchor a popover.
 - **`w.section(title, children, { flat })`:** a card (`.card`) by default; `flat` drops the card
   for a section inside another surface. Explicit, never inferred from nesting.
 - State is expressed as classes; looks are CSS.

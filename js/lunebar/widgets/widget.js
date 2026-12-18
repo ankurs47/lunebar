@@ -35,6 +35,10 @@ export function gtk_limit(n) {
 export class Widget {
     /** @type {Set<string>} the CSS classes JS added */
     #classes = new Set();
+    /** @type {Map<string, boolean>} the visibility gates, by name */
+    #gates = new Map();
+    /** @type {Set<string>} the names holding it shown */
+    #holds = new Set();
 
     /**
      * @param {Owner} owner what frees it
@@ -67,6 +71,36 @@ export class Widget {
      */
     get(name) {
         return host.get(this.id, name);
+    }
+
+    /**
+     * Sets the named visibility gate: the widget is visible while every gate it has is open, so
+     * each concern (the `visible` prop, a container's visible children) owns its own and none
+     * overwrites another's.
+     *
+     * @param {string} name
+     * @param {boolean} open
+     */
+    gate(name, open) {
+        this.#gates.set(name, open);
+        this.#show();
+    }
+
+    /**
+     * Holds the widget visible, whatever the gates, while any hold is on: `(gates) || holds`.
+     *
+     * @param {string} name
+     * @param {boolean} on
+     */
+    hold(name, on) {
+        if (on) this.#holds.add(name);
+        else this.#holds.delete(name);
+        this.#show();
+    }
+
+    #show() {
+        const open = this.#holds.size > 0 || [...this.#gates.values()].every((g) => g);
+        this.set('visible', open);
     }
 
     /** @param {...string} names */

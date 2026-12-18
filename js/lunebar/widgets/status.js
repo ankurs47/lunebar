@@ -4,12 +4,11 @@
 
 import { AsyncDerive } from '../async_derive.js';
 import { ago } from '../format.js';
-import { Derive, PENDING, Signal, State } from '../signal.js';
+import { Derive, Signal, State } from '../signal.js';
 import { Source } from '../source.js';
 import { every } from '../time.js';
 import { bind } from './bind.js';
-import { report_at } from './site.js';
-import { as_tooltip } from './tooltip.js';
+import { tooltip_reader } from './tooltip.js';
 
 /** @typedef {'pending' | 'failed' | 'stale'} Phase */
 
@@ -61,10 +60,11 @@ export function apply_status(widget, bp, mount, set_tooltip) {
     bind(mount.owner, phase, apply_phase, what);
     const markup = 'tooltip_markup' in bp.props;
     const key = markup ? 'tooltip_markup' : 'tooltip';
+    const own = tooltip_reader(bp, key);
     const tooltip = () => {
         minutes.get();
         const failure = failure_line(status, phase.get());
-        const lines = [own_tooltip(bp, key), markup && failure ? escape_markup(failure) : failure];
+        const lines = [own(), markup && failure ? escape_markup(failure) : failure];
         return lines.filter((l) => l).join('\n') || null;
     };
     const property = markup ? 'tooltip_markup' : 'tooltip_text';
@@ -101,28 +101,6 @@ export function phase_of(status) {
 export function error_of(status) {
     if (status instanceof AsyncDerive) return status.error.get();
     return status instanceof Source ? null : status.error.get();
-}
-
-/**
- * The tooltip prop's text, null while pending; a value that isn't text is reported.
- *
- * @param {import('./blueprint.js').Blueprint} bp
- * @param {'tooltip' | 'tooltip_markup'} key
- * @returns {string | null}
- */
-function own_tooltip(bp, key) {
-    const given = as_tooltip(bp.props[key]);
-    let v;
-    try {
-        v = given instanceof Signal ? given.get() : typeof given === 'function' ? given() : given;
-    } catch (e) {
-        if (e === PENDING) return null;
-        throw e;
-    }
-    const expected = bp.primitive.props[key].check(v);
-    if (expected)
-        report_at(bp.site, `w.${bp.primitive.type}: '${key}': expected ${expected}`, 'a prop');
-    return v == null || expected ? null : String(v);
 }
 
 /**

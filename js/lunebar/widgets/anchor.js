@@ -5,16 +5,37 @@ import { dropdowns } from '../dropdowns.js';
 import { Owner } from '../owner.js';
 import { call } from '../task.js';
 import { Blueprint } from './blueprint.js';
-import { auto_align, BUTTONS, height_cap } from './dropdown.js';
+import { as_spec, auto_align, BUTTONS, height_cap } from './dropdown.js';
 import { as_children, box_of, build, DROPDOWN } from './mount.js';
 import { class_list } from './props.js';
 import { SCROLLS_PAST_LIMIT, Widget } from './widget.js';
 
+/**
+ * The widgets whose GTK widget lays its children out with a layout manager. GTK presents a
+ * popover again, at its content's new size, only as such an anchor is allocated: on any other
+ * (an image, a label) a dropdown keeps the size it opened at and clips what unfolds in it.
+ */
+const PRESENTS_POPOVERS = new Set(['box', 'button', 'grid', 'overlay']);
+
+/**
+ * What takes the common props and goes in the parent: `leaf`, or a box holding it when `bp` has
+ * a dropdown and `leaf` can't anchor one.
+ *
+ * @param {Widget} leaf
+ * @param {import('./blueprint.js').Blueprint} bp
+ * @param {import('./mount.js').Mount} mount
+ */
+export function anchor_host(leaf, bp, mount) {
+    if (!as_spec(bp.props.dropdown) || PRESENTS_POPOVERS.has(leaf.type)) return leaf;
+    const box = mount.widget('box');
+    box.add_class('anchor');
+    box.place(leaf, null);
+    return box;
+}
+
 export class Anchor {
     /** @type {Owner | null} the open dropdown's, null while closed */
     #open = null;
-    /** The `visible` prop's value, applied once the dropdown closes. */
-    #wanted = true;
 
     /**
      * @param {Widget} widget
@@ -47,17 +68,6 @@ export class Anchor {
         return BUTTONS[this.spec.options.button];
     }
 
-    /**
-     * The `visible` prop: hiding waits while the dropdown is open, so turning something off from
-     * its own dropdown doesn't close it under the pointer.
-     *
-     * @param {boolean} visible
-     */
-    show(visible) {
-        this.#wanted = visible;
-        this.widget.set('visible', visible || this.#open !== null);
-    }
-
     toggle() {
         if (this.#open) this.close();
         else this.open();
@@ -71,6 +81,9 @@ export class Anchor {
         dropdowns.opened(this.entry);
         const owner = new Owner(this.mount.owner);
         this.#open = owner;
+        // Hiding waits while the dropdown is open, so turning something off from its own dropdown
+        // doesn't close it under the pointer (dropdowns.md, "Behaviour").
+        this.widget.hold('dropdown', true);
         this.widget.add_class('open');
         const max_height = height_cap(geometry, this.spec.options.max_height);
         const content = owner.run(() => this.#content(owner, max_height));
@@ -87,7 +100,7 @@ export class Anchor {
         owner.dispose();
         this.widget.remove_class('open');
         dropdowns.closed(this.entry);
-        if (!this.#wanted && !this.mount.owner.disposed) this.widget.set('visible', false);
+        if (!this.mount.owner.disposed) this.widget.hold('dropdown', false);
     }
 
     /**
