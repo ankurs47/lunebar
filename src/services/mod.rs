@@ -144,7 +144,9 @@ impl Services {
             Slot::new("location", &[], no_options, true, || {
                 LocationService::new(Locator::new(LocationSettings::system()))
             }),
-            Slot::new("media", &[], no_options, true, || MediaService::new(Mpris::new())),
+            Slot::new("media", &[], no_options, true, || {
+                MediaService::new(Mpris::new(Bus::Session))
+            }),
             Slot::new("power", &[], no_options, true, || {
                 PowerService::new(Daemons::new(Bus::System, |changed| Inhibitor::new(changed)))
             }),

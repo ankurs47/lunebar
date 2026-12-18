@@ -69,13 +69,26 @@ pub fn on_properties_changed(
     proxy: &gio::DBusProxy,
     f: impl Fn() + 'static,
 ) -> Vec<glib::SignalHandlerId> {
+    on_properties_changed_with(proxy, move |_| f())
+}
+
+/// As `on_properties_changed`, with `f(changed)` given the `a{sv}` of the properties that changed
+/// (empty when the owner came or went).
+pub fn on_properties_changed_with(
+    proxy: &gio::DBusProxy,
+    f: impl Fn(&glib::Variant) + 'static,
+) -> Vec<glib::SignalHandlerId> {
     let f = std::rc::Rc::new(f);
     let on_owner = f.clone();
-    let changed = proxy.connect_local("g-properties-changed", false, move |_| {
-        f();
+    let changed = proxy.connect_local("g-properties-changed", false, move |args| {
+        let changed = args.get(1).and_then(|v| v.get::<glib::Variant>().ok());
+        changed.iter().for_each(|changed| f(changed));
         None
     });
-    vec![changed, proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner())]
+    let on_owner_change = move |_: &gio::DBusProxy, _: &glib::ParamSpec| {
+        on_owner(&glib::VariantDict::new(None).end());
+    };
+    vec![changed, proxy.connect_notify_local(Some("g-name-owner"), on_owner_change)]
 }
 
 /// `f(owned)` when the name gains or loses its owner. The handler, for `guard::Handlers`.
@@ -131,6 +144,22 @@ pub async fn set_property(
     let set = format!("{PROPERTIES}.Set");
     let flags = gio::DBusCallFlags::NO_AUTO_START;
     proxy.call_future(&set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
+}
+
+/// The value of `property` of the proxy's interface, unboxed, read from the daemon rather than the
+/// cache (MPRIS's `Position` is never announced).
+pub async fn get_property(
+    proxy: &gio::DBusProxy,
+    property: &str,
+) -> Result<glib::Variant, glib::Error> {
+    let params = (proxy.interface_name().as_str(), property).to_variant();
+    let get = format!("{PROPERTIES}.Get");
+    let flags = gio::DBusCallFlags::NO_AUTO_START;
+    let reply = proxy.call_future(&get, Some(&params), flags, TIMEOUT_MS).await?;
+    let (value,) = reply.get::<(glib::Variant,)>().ok_or_else(|| {
+        glib::Error::new(gio::IOErrorEnum::InvalidData, "Get answered with another type")
+    })?;
+    Ok(unboxed(value))
 }
 
 /// An error's message without the `GDBus.Error:<name>: ` gio puts in front of a remote one.

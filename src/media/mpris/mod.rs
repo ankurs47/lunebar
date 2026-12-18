@@ -2,8 +2,8 @@
 // `org.mpris.MediaPlayer2`, and two proxies per player (its root and its player interface) on
 // gio's cached properties. Each change rebuilds the snapshot. While positions are followed, a
 // player's is read when it starts, seeks, changes status, track or rate; the service counts on
-// from there. Stopping drops every proxy and keeps the snapshot. Replies for an older start are
-// ignored.
+// from there. Stopping drops every proxy and abandons what is being made or read, and keeps the
+// snapshot.
 mod player;
 mod requests;
 
@@ -13,34 +13,32 @@ mod tests;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
-use std::time::Duration;
 
 use gtk::{gio, glib};
 
 use super::{Backend, Current, Follow, Request, Snapshot, convert};
+use crate::dbus::{self, Bus, Object};
 use crate::source::{Notifier, Source};
 use player::Entry;
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Where the bus comes from: the session bus, or a connection a test made.
-enum Bus {
-    Session,
-    Given(gio::DBusConnection),
-}
+const BUS_DAEMON: Object<'static> = Object {
+    name: "org.freedesktop.DBus",
+    path: "/org/freedesktop/DBus",
+    iface: "org.freedesktop.DBus",
+};
 
 pub struct Mpris {
     bus: Bus,
-    generation: Cell<u64>,
+    running: Cell<bool>,
     follow: Cell<Follow>,
     connection: RefCell<Option<gio::DBusConnection>>,
     subscription: RefCell<Option<gio::SignalSubscription>>,
     players: RefCell<BTreeMap<String, Entry>>,
-    /// Players whose proxies are being made.
-    arriving: RefCell<BTreeMap<String, u64>>,
-    /// Numbers each arrival, so a stale one's proxies are dropped.
-    tickets: Cell<u64>,
+    /// Connecting, then asking for the names; stopping abandons them.
+    starting: RefCell<Option<glib::JoinHandle<()>>>,
+    /// Players whose proxies are being made; a player gone or replaced abandons its task.
+    arriving: RefCell<BTreeMap<String, glib::JoinHandle<()>>>,
     current: RefCell<Current>,
     snapshot: RefCell<Snapshot>,
     notifier: Notifier,
@@ -48,25 +46,17 @@ pub struct Mpris {
 }
 
 impl Mpris {
-    pub fn new() -> Rc<Self> {
-        Self::on(Bus::Session)
-    }
-
-    /// For tests: on `connection` rather than the session bus.
-    pub fn on_connection(connection: gio::DBusConnection) -> Rc<Self> {
-        Self::on(Bus::Given(connection))
-    }
-
-    fn on(bus: Bus) -> Rc<Self> {
+    /// On `bus`: the session bus, or in tests the connection they made.
+    pub fn new(bus: Bus) -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             bus,
-            generation: Cell::default(),
+            running: Cell::default(),
             follow: Cell::default(),
             connection: RefCell::default(),
             subscription: RefCell::default(),
             players: RefCell::default(),
+            starting: RefCell::default(),
             arriving: RefCell::default(),
-            tickets: Cell::default(),
             current: RefCell::default(),
             snapshot: RefCell::default(),
             notifier: Notifier::default(),
@@ -74,29 +64,19 @@ impl Mpris {
         })
     }
 
-    // Generations are odd while followed; a reply for another generation no longer counts.
     fn following(&self) -> bool {
-        self.generation.get() % 2 == 1
-    }
-
-    // This start's backend, if it's still the current one.
-    fn current_start(weak: &Weak<Self>, generation: u64) -> Option<Rc<Self>> {
-        weak.upgrade().filter(|m| m.generation.get() == generation)
+        self.running.get()
     }
 
     fn start(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
+        self.running.set(true);
+        let connecting = self.bus.connect();
         let weak = self.weak.clone();
-        let given = match &self.bus {
-            Bus::Session => None,
-            Bus::Given(connection) => Some(connection.clone()),
-        };
-        glib::spawn_future_local(async move {
-            let connected = connect(given).await;
-            let Some(m) = Self::current_start(&weak, generation) else { return };
+        let task = glib::spawn_future_local(async move {
+            let connected = connecting.await;
+            let Some(m) = weak.upgrade() else { return };
             match connected {
-                Ok(connection) => m.connected(connection, generation),
+                Ok(connection) => m.connected(connection),
                 Err(e) => {
                     log::warn!(target: "media", "can't reach the session bus: {e}");
                     // Publishes `available: false`, so the fields aren't pending for good.
@@ -104,31 +84,33 @@ impl Mpris {
                 }
             }
         });
+        self.starting.replace(Some(task));
     }
 
     fn stop(&self) {
-        self.generation.set(self.generation.get() + 1);
+        self.running.set(false);
+        self.starting.take().iter().for_each(|task| task.abort());
         self.connection.take();
         self.subscription.take();
         self.players.borrow_mut().clear();
-        self.arriving.borrow_mut().clear();
+        self.arriving.take().values().for_each(|task| task.abort());
     }
 
-    fn connected(&self, connection: gio::DBusConnection, generation: u64) {
-        self.subscribe(&connection, generation);
+    fn connected(&self, connection: gio::DBusConnection) {
+        self.subscribe(&connection);
         self.connection.replace(Some(connection.clone()));
         self.snapshot.borrow_mut().available = true;
-        self.list_names(&connection, generation);
+        self.list_names(connection);
         self.refresh();
     }
 
-    fn subscribe(&self, connection: &gio::DBusConnection, generation: u64) {
+    fn subscribe(&self, connection: &gio::DBusConnection) {
         let weak = self.weak.clone();
         let id = connection.subscribe_to_signal(
-            Some("org.freedesktop.DBus"),
-            Some("org.freedesktop.DBus"),
+            Some(BUS_DAEMON.name),
+            Some(BUS_DAEMON.iface),
             Some("NameOwnerChanged"),
-            Some("/org/freedesktop/DBus"),
+            Some(BUS_DAEMON.path),
             Some("org.mpris.MediaPlayer2"),
             gio::DBusSignalFlags::MATCH_ARG0_NAMESPACE,
             move |signal| {
@@ -136,77 +118,64 @@ impl Mpris {
                 else {
                     return;
                 };
-                if let Some(m) = Self::current_start(&weak, generation) {
-                    m.owner_changed(&name, !old.is_empty(), !new.is_empty(), generation);
+                if let Some(m) = weak.upgrade() {
+                    m.owner_changed(&name, !old.is_empty(), !new.is_empty());
                 }
             },
         );
         self.subscription.replace(Some(id));
     }
 
-    fn list_names(&self, connection: &gio::DBusConnection, generation: u64) {
+    // Replaces the connecting task, which is done by now.
+    fn list_names(&self, connection: gio::DBusConnection) {
         let weak = self.weak.clone();
-        connection.call(
-            Some("org.freedesktop.DBus"),
-            "/org/freedesktop/DBus",
-            "org.freedesktop.DBus",
-            "ListNames",
-            None,
-            None,
-            gio::DBusCallFlags::NONE,
-            crate::dbus::TIMEOUT_MS,
-            gio::Cancellable::NONE,
-            move |result| {
-                let Some(m) = Self::current_start(&weak, generation) else { return };
-                let names = result.ok().and_then(|v| v.get::<(Vec<String>,)>());
-                for name in names.map(|(names,)| names).unwrap_or_default() {
-                    m.owner_changed(&name, false, true, generation);
-                }
-            },
-        );
+        let task = glib::spawn_future_local(async move {
+            let reply = dbus::call(&connection, BUS_DAEMON, "ListNames", None).await;
+            let Some(m) = weak.upgrade() else { return };
+            let names = reply.ok().and_then(|v| v.get::<(Vec<String>,)>());
+            for name in names.map(|(names,)| names).unwrap_or_default() {
+                m.owner_changed(&name, false, true);
+            }
+        });
+        self.starting.replace(Some(task));
     }
 
     // A name appeared, went, or changed hands.
-    fn owner_changed(&self, name: &str, had_owner: bool, has_owner: bool, generation: u64) {
+    fn owner_changed(&self, name: &str, had_owner: bool, has_owner: bool) {
         if !is_player(name) {
             return;
         }
         if had_owner {
             self.players.borrow_mut().remove(name);
-            self.arriving.borrow_mut().remove(name);
+            self.arriving.borrow_mut().remove(name).iter().for_each(|task| task.abort());
         }
         if has_owner {
-            self.add_player(name, generation);
+            self.add_player(name);
         }
         self.refresh();
     }
 
-    fn add_player(&self, name: &str, generation: u64) {
+    fn add_player(&self, name: &str) {
         let Some(connection) = self.connection.borrow().clone() else { return };
         // Already here, or on its way: `ListNames` and `NameOwnerChanged` may both say so.
         if self.players.borrow().contains_key(name) || self.arriving.borrow().contains_key(name) {
             return;
         }
-        let ticket = self.tickets.get() + 1;
-        self.tickets.set(ticket);
-        self.arriving.borrow_mut().insert(name.to_owned(), ticket);
         let weak = self.weak.clone();
         let name = name.to_owned();
-        glib::spawn_future_local(async move {
-            let entry = Entry::connect(&connection, &name).await;
-            let Some(m) = Self::current_start(&weak, generation) else { return };
-            // Gone, or replaced by another owner's, while its proxies were made: only the
-            // latest ticket counts.
-            if m.arriving.borrow().get(&name) != Some(&ticket) {
-                return;
+        let task = glib::spawn_future_local({
+            let name = name.clone();
+            async move {
+                let entry = Entry::connect(&connection, &name, &weak).await;
+                let Some(m) = weak.upgrade() else { return };
+                m.arriving.borrow_mut().remove(&name);
+                let Some(entry) = entry else { return };
+                m.players.borrow_mut().insert(name.clone(), entry);
+                m.sync_position(&name);
+                m.refresh();
             }
-            m.arriving.borrow_mut().remove(&name);
-            let Some(entry) = entry else { return };
-            entry.watch(&m.weak, &name, generation);
-            m.players.borrow_mut().insert(name.clone(), entry);
-            m.sync_position(&name);
-            m.refresh();
         });
+        self.arriving.borrow_mut().insert(name, task);
     }
 
     /// Reads the player's position now, while positions are followed.
@@ -214,20 +183,23 @@ impl Mpris {
         if !self.follow.get().position {
             return;
         }
-        let Some(entry) = self.players.borrow().get(name).map(Entry::player_proxy) else { return };
-        let (weak, name, generation) = (self.weak.clone(), name.to_owned(), self.generation.get());
-        glib::spawn_future_local(async move {
-            let position = player::read_position(&entry).await;
-            let Some(m) = Self::current_start(&weak, generation) else { return };
+        let Some(proxy) = self.players.borrow().get(name).map(Entry::player_proxy) else { return };
+        let (weak, id) = (self.weak.clone(), name.to_owned());
+        let task = glib::spawn_future_local(async move {
+            let position = player::read_position(&proxy).await;
+            let Some(m) = weak.upgrade() else { return };
             // Positions may have stopped being followed while the read was out.
             if !m.follow.get().position {
                 return;
             }
-            if let Some(entry) = m.players.borrow_mut().get_mut(&name) {
+            if let Some(entry) = m.players.borrow_mut().get_mut(&id) {
                 entry.set_position(position);
             }
             m.refresh();
         });
+        if let Some(entry) = self.players.borrow_mut().get_mut(name) {
+            entry.reading(task);
+        }
     }
 
     fn follow_position(&self, on: bool) {
@@ -258,18 +230,6 @@ impl Mpris {
 // twice.
 fn is_player(name: &str) -> bool {
     name.starts_with(PREFIX) && convert::short_name(name) != "playerctld"
-}
-
-async fn connect(given: Option<gio::DBusConnection>) -> Result<gio::DBusConnection, String> {
-    if let Some(connection) = given {
-        return Ok(connection);
-    }
-    match glib::future_with_timeout(CONNECT_TIMEOUT, gio::bus_get_future(gio::BusType::Session))
-        .await
-    {
-        Ok(connected) => connected.map_err(|e| e.to_string()),
-        Err(_) => Err("no answer".into()),
-    }
 }
 
 impl Source for Mpris {
