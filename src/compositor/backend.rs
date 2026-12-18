@@ -2,6 +2,7 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use gtk::glib;
 use wayland_client::Connection;
 
 use super::caps::Caps;
@@ -24,11 +25,19 @@ pub trait Backend {
     /// GDK's outputs or their connector names changed.
     fn outputs_changed(&self);
 
-    /// Runs `command`, which the backend's capabilities cover; failures are logged.
-    fn run(&self, command: Command) {
-        log::warn!(target: "compositor", "{}: {} isn't supported", self.name(), command.name());
-    }
+    /// Starts `command`, which the backend's capabilities cover, and returns at once. An error
+    /// means it can't be started (no request for it, no socket); one that comes later is logged.
+    fn run(&self, command: Command) -> Result<(), String>;
 
     /// Disconnects; the lists stay as they were.
     fn stop(&self);
+}
+
+/// Sends a command's request in the background; `name` is the command's, for the log.
+pub fn spawn_logged(name: &'static str, send: impl Future<Output = Result<(), String>> + 'static) {
+    glib::spawn_future_local(async move {
+        if let Err(e) = send.await {
+            log::warn!(target: "compositor", "{name}: {e}");
+        }
+    });
 }

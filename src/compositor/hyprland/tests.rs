@@ -219,8 +219,8 @@ fn commands_use_the_configs_syntax_and_a_connection_each() {
     on_main_context(|| {
         let fake = FakeHyprland::start(r#"{"configProvider": "hyprlang"}"#);
         let (hyprland, _running, _events) = connected(&fake, &Rc::default());
-        hyprland.run(Command::FocusWorkspace("3".into()));
-        hyprland.run(Command::NextKeyboardLayout);
+        hyprland.run(Command::FocusWorkspace("3".into())).expect("a request");
+        hyprland.run(Command::NextKeyboardLayout).expect("a request");
         let mut commands = fake.commands(2);
         commands.sort();
         assert_eq!(commands, ["dispatch workspace 3", "switchxkblayout current next"]);

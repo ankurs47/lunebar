@@ -38,8 +38,9 @@ impl Backend for Fake {
 
     fn outputs_changed(&self) {}
 
-    fn run(&self, command: Command) {
+    fn run(&self, command: Command) -> Result<(), String> {
         self.commands.borrow_mut().push(command);
+        Ok(())
     }
 
     fn stop(&self) {}

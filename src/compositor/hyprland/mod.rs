@@ -18,7 +18,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 use wayland_client::Connection;
 
-use super::backend::Backend;
+use super::backend::{Backend, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
@@ -124,19 +124,11 @@ impl Backend for Hyprland {
     // Hyprland names monitors by connector already.
     fn outputs_changed(&self) {}
 
-    fn run(&self, command: Command) {
-        let name = command.name();
-        let request = requests::request(&command, self.syntax.get());
-        let (Some(sockets), Ok(line)) = (self.sockets.clone(), request.as_ref()) else {
-            let e = request.err().unwrap_or_else(|| "HYPRLAND_INSTANCE_SIGNATURE isn't set".into());
-            return log::warn!(target: "compositor", "{name}: {e}");
-        };
-        let line = line.clone();
-        glib::spawn_future_local(async move {
-            if let Err(e) = dispatch(&sockets.requests, &line).await {
-                log::warn!(target: "compositor", "{name}: {e}");
-            }
-        });
+    fn run(&self, command: Command) -> Result<(), String> {
+        let line = requests::request(&command, self.syntax.get())?;
+        let sockets = self.sockets.clone().ok_or("HYPRLAND_INSTANCE_SIGNATURE isn't set")?;
+        spawn_logged(command.name(), async move { dispatch(&sockets.requests, &line).await });
+        Ok(())
     }
 
     fn stop(&self) {

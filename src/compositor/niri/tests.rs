@@ -73,8 +73,8 @@ fn each_command_goes_on_a_connection_of_its_own() {
         let niri = Rc::new(Niri::new(Some(path.clone())));
         let n = niri.clone();
         let _events = block_on(async move { n.connect(&Rc::default()).await });
-        niri.run(Command::ToggleOverview);
-        niri.run(Command::NextKeyboardLayout);
+        niri.run(Command::ToggleOverview).expect("a request");
+        niri.run(Command::NextKeyboardLayout).expect("a request");
         let mut lines = Vec::new();
         assert!(run_until(|| {
             lines.extend(requests.try_recv());

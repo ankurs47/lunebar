@@ -11,10 +11,10 @@ use std::time::Duration;
 
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
-use gtk::{gio, glib};
+use gtk::gio;
 use wayland_client::Connection;
 
-use super::backend::Backend;
+use super::backend::{Backend, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
@@ -103,19 +103,11 @@ impl Backend for Niri {
     // Niri names outputs by connector already.
     fn outputs_changed(&self) {}
 
-    fn run(&self, command: Command) {
-        let name = command.name();
-        let request = requests::request(&command);
-        let (Some(path), Ok(line)) = (self.socket.clone(), request.as_ref()) else {
-            let e = request.err().unwrap_or_else(|| "NIRI_SOCKET isn't set".to_owned());
-            return log::warn!(target: "compositor", "{name}: {e}");
-        };
-        let line = line.clone();
-        glib::spawn_future_local(async move {
-            if let Err(e) = send(&path, &line).await {
-                log::warn!(target: "compositor", "{name}: {e}");
-            }
-        });
+    fn run(&self, command: Command) -> Result<(), String> {
+        let line = requests::request(&command)?;
+        let path = self.socket.clone().ok_or("NIRI_SOCKET isn't set")?;
+        spawn_logged(command.name(), async move { send(&path, &line).await });
+        Ok(())
     }
 
     fn stop(&self) {

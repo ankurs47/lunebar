@@ -197,7 +197,7 @@ fn commands_name_workspaces() {
     on_main_context(|| {
         let fake = FakeSway::start("[{\"success\":true}]");
         let (sway, _items, _events) = connected(&fake);
-        sway.run(Command::FocusWorkspace("9".into()));
+        sway.run(Command::FocusWorkspace("9".into())).expect("a request");
         let mut sent = Vec::new();
         assert!(run_until(|| {
             sent.extend(fake.commands.try_recv());

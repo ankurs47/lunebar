@@ -12,10 +12,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use gtk::glib;
 use wayland_client::Connection;
 
-use super::backend::Backend;
+use super::backend::{Backend, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
@@ -104,19 +103,11 @@ impl Backend for Sway {
     // Sway names outputs by connector already.
     fn outputs_changed(&self) {}
 
-    fn run(&self, command: Command) {
-        let name = command.name();
-        let request = requests::request(&command, |id| self.workspace_name(id));
-        let (Some(socket), Ok(line)) = (self.socket.clone(), request.as_ref()) else {
-            let e = request.err().unwrap_or_else(|| "SWAYSOCK isn't set".to_owned());
-            return log::warn!(target: "compositor", "{name}: {e}");
-        };
-        let line = line.clone();
-        glib::spawn_future_local(async move {
-            if let Err(e) = run_command(&socket, &line).await {
-                log::warn!(target: "compositor", "{name}: {e}");
-            }
-        });
+    fn run(&self, command: Command) -> Result<(), String> {
+        let line = requests::request(&command, |id| self.workspace_name(id))?;
+        let socket = self.socket.clone().ok_or("SWAYSOCK isn't set")?;
+        spawn_logged(command.name(), async move { run_command(&socket, &line).await });
+        Ok(())
     }
 
     fn stop(&self) {

@@ -16,6 +16,7 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_m
 
 use super::backend::Backend;
 use super::caps::{Cap, Caps};
+use super::command::Command;
 use super::items::{Items, Window, Workspace};
 use crate::wayland::{Globals, Pump, Synced, probe};
 use toplevels::Toplevels;
@@ -24,13 +25,13 @@ use workspaces::Workspaces;
 const WORKSPACES: &str = "ext_workspace_manager_v1";
 const TOPLEVELS: &str = "zwlr_foreign_toplevel_manager_v1";
 
-/// What the generic backend can do with the globals `globals` lists.
+/// What the generic backend reports from the globals `globals` lists. It runs no commands, so none
+/// of the capabilities that are only commands (`power_off_monitors`) are among them.
 fn caps_from(globals: &Globals) -> Caps {
     let pairs = [
         (Cap::Workspaces, globals.has(WORKSPACES)),
         (Cap::Windows, globals.has(TOPLEVELS)),
         (Cap::Fullscreen, globals.has(TOPLEVELS)),
-        (Cap::PowerOffMonitors, globals.has("zwlr_output_power_manager_v1")),
         (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
         (
             Cap::WindowCapture,
@@ -76,7 +77,6 @@ fn mark_focused(workspaces: &mut [Workspace], windows: &[Window]) {
     }
 }
 
-/// The connector name of the `wl_output` with this protocol id, from GDK's monitors.
 /// `item` in `list` (last) when `present`, else not in it.
 fn toggle(list: &mut Vec<u32>, item: u32, present: bool) {
     list.retain(|&i| i != item);
@@ -85,6 +85,7 @@ fn toggle(list: &mut Vec<u32>, item: u32, present: bool) {
     }
 }
 
+/// The connector name of the `wl_output` with this protocol id, from GDK's monitors.
 fn connector(output: u32) -> Option<String> {
     let monitors = gtk::gdk::Display::default()?.monitors();
     monitors
@@ -139,6 +140,11 @@ impl Backend for Generic {
         if let Some((workspaces, windows)) = lists {
             publish(&self.items.borrow(), workspaces, windows);
         }
+    }
+
+    // The protocols it binds only report: it has no way to act on the compositor.
+    fn run(&self, command: Command) -> Result<(), String> {
+        Err(format!("{} isn't supported without a compositor backend", command.name()))
     }
 
     fn stop(&self) {
@@ -196,16 +202,17 @@ mod tests {
             "ext_image_copy_capture_manager_v1",
             "ext_foreign_toplevel_image_capture_source_manager_v1",
         ]));
-        let expected = [
-            Cap::Workspaces,
-            Cap::Windows,
-            Cap::Fullscreen,
-            Cap::PowerOffMonitors,
-            Cap::WindowCapture,
-        ];
+        let expected = [Cap::Workspaces, Cap::Windows, Cap::Fullscreen, Cap::WindowCapture];
+        // The output-power global alone gives nothing: generic can't send the command.
         assert_eq!(sway, Caps::of(&expected));
         let capture_alone = caps_from(&globals(&["ext_image_copy_capture_manager_v1"]));
         assert!(!capture_alone.has(Cap::WindowCapture));
+    }
+
+    #[test]
+    fn commands_are_errors_not_silent() {
+        let error = Generic::default().run(Command::FocusWindow("1".into()));
+        assert_eq!(error, Err("focus isn't supported without a compositor backend".to_owned()));
     }
 
     fn workspace(output: &str, active: bool) -> Workspace {

@@ -134,8 +134,7 @@ impl Compositor {
         if !self.caps().has(needs) {
             return Err(format!("compositor: {} needs caps.{}", command.name(), needs.name()));
         }
-        self.backend().run(command);
-        Ok(())
+        self.backend().run(command).map_err(|e| format!("compositor: {e}"))
     }
 
     /// Disconnects the backend, for shutdown.
