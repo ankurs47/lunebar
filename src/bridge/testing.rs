@@ -10,6 +10,7 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, LayerShell};
 
+use super::guards::Widget;
 use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
@@ -96,7 +97,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         window.set_anchor(Edge::Top, true);
         window.set_child(Some(&b.widget(args.u32(0)?)?));
         window.present();
-        Ok(b.handles.insert(Handle::Widget(window.upcast())).into())
+        Ok(b.handles.insert(Handle::new(Widget(window.upcast()))).into())
     });
     // keyboard_mode(widget): the keyboard mode of the layer-shell window `widget` is in, or of the
     // one its popover hangs from: `none`, `on_demand` or `exclusive`; null outside one.
@@ -133,7 +134,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // serve(path): a server; each line a client sends is a `line`.
     add_subscription(host, weak, "serve", |_, args, events| {
         let server = TestServer::listen(&args.string(0)?, events.to("line"))?;
-        Ok(Handle::Test(Box::new(server)))
+        Ok(Handle::new(server))
     });
     add(host, weak, "server_send", |b, args| {
         let text = args.string(1)?;
@@ -577,7 +578,7 @@ fn icon_shown(image: &gtk::Image) -> Value {
 }
 
 fn with_server(b: &Bridge, id: u32, f: impl FnOnce(&TestServer)) -> Result<Value, HostError> {
-    b.handles.with_test(id, f).ok_or_else(|| HostError::invalid("no such server"))?;
+    b.handles.with(id, f).ok_or_else(|| HostError::invalid("no such server"))?;
     Ok(Value::Null)
 }
 
@@ -636,4 +637,8 @@ impl Drop for TestServer {
         self.service.stop();
         self.service.close();
     }
+}
+
+impl super::handles::Resource for TestServer {
+    const KIND: &'static str = "test";
 }

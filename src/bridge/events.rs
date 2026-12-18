@@ -6,6 +6,7 @@ use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
 
+use super::guards::{Controller, Signal};
 use super::properties::property_spec;
 use super::{Bridge, Events, Handle};
 use crate::engine::{Args, HostError, Value};
@@ -30,14 +31,14 @@ pub(super) fn connect(
     if let Some(prop) = event.strip_prefix("notify::") {
         let (object, spec) = property_spec(widget.upcast_ref(), prop)?;
         let id = object.connect_notify_local(Some(spec.name()), move |_, _| send(Value::Null));
-        return Ok(Handle::Signal(object, id));
+        return Ok(Handle::new(Signal::new(object, id)));
     }
     if let Some(handle) = connect_signal(widget, event, &send)? {
         return Ok(handle);
     }
     let controller = controller(event, send)?;
     widget.add_controller(controller.clone());
-    Ok(Handle::Controller(widget.clone(), controller))
+    Ok(Handle::new(Controller(widget.clone(), controller)))
 }
 
 type Send = Rc<dyn Fn(Value)>;
@@ -88,7 +89,7 @@ fn connect_signal(
             .connect_activate(move |e| send(e.text().as_str().into())),
         _ => return Ok(None),
     };
-    Ok(Some(Handle::Signal(widget.clone().upcast(), id)))
+    Ok(Some(Handle::new(Signal::new(widget.clone().upcast(), id))))
 }
 
 fn controller(event: &str, send: Send) -> Result<gtk::EventController, HostError> {

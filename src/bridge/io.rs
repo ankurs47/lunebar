@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use gtk::gio;
 
+use super::guards::Token;
 use super::{Bridge, Events, Handle, add, add_async, add_opening, add_subscription};
 use crate::engine::{Args, Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
@@ -17,7 +18,7 @@ use crate::host::{http, pick, secrets};
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // token(): a cancel token for an owner; freeing it cancels the calls that took it.
     add(host, weak, "token", |b, _| {
-        Ok(b.handles.insert(Handle::Token(gio::Cancellable::new())).into())
+        Ok(b.handles.insert(Handle::new(Token(gio::Cancellable::new()))).into())
     });
     // pick(program, json): `json` reduced on the pool, as JSON text.
     add_async(host, weak, "pick", |_, args| {
@@ -34,7 +35,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let changed = events.to("changed");
         let watch = FileWatch::new(move |_| changed(Value::Null));
         watch.watch([args.string(0)?]);
-        Ok(Handle::Watch(watch))
+        Ok(Handle::new(watch))
     });
     // secret(name): the keyring's secret, else the secrets folder's.
     add_async(host, weak, "secret", |b, args| {
@@ -94,7 +95,7 @@ fn connect_websocket(
     let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));
     Ok(async move {
         let socket = WebSocket::connect(&session, to, on_message, on_end).await?;
-        Ok(Handle::WebSocket(socket))
+        Ok(Handle::new(socket))
     })
 }
 
@@ -162,7 +163,7 @@ fn connect_socket(
     // The token cancels the connecting, as it drops this future.
     Ok(async move {
         let stream = Stream::connect(&path, &gio::Cancellable::new(), on_lines, on_end).await?;
-        Ok(Handle::Stream(stream))
+        Ok(Handle::new(stream))
     })
 }
 
@@ -177,7 +178,7 @@ fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, H
     let env = args.string_map(1)?;
     let stdin = if args.bool(2)? { Stdin::Pipe } else { Stdin::Empty };
     let (on_lines, on_end) = stream_events(events);
-    Ok(Handle::Stream(Stream::spawn(&argv, &env, stdin, on_lines, on_end)?))
+    Ok(Handle::new(Stream::spawn(&argv, &env, stdin, on_lines, on_end)?))
 }
 
 // A stream's lines and end as reports.

@@ -108,11 +108,11 @@ fn is_name(name: &str) -> bool {
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // ipc_on(name): holds `name` until it's freed; each request is a `call`.
     add_subscription(host, weak, "ipc_on", |b, args, events| {
-        Ok(Handle::Ipc(b.ipc.register(&args.string(0)?, events.callback())?))
+        Ok(Handle::new(b.ipc.register(&args.string(0)?, events.callback())?))
     });
     // ipc_command(command): as ipc_on, for one of lunebar's own commands.
     add_subscription(host, weak, "ipc_command", |b, args, events| {
-        Ok(Handle::Ipc(b.ipc.insert(Kind::Command, &args.string(0)?, events.callback())?))
+        Ok(Handle::new(b.ipc.insert(Kind::Command, &args.string(0)?, events.callback())?))
     });
     // ipc_reply(request, ok, value): the handler's answer; `value` is the error message when not ok.
     add(host, weak, "ipc_reply", |b, args| {

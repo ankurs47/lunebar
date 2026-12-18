@@ -22,7 +22,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // service_open(name): each snapshot's changes from now on, as one `update`, `{ lists, values }`.
     add_subscription(host, weak, "service_open", |b, args, events| {
         let service = service(b, &args.string(0)?)?;
-        Ok(Handle::Subscription(service.published().subscribe(events.to("update"))))
+        Ok(Handle::new(service.published().subscribe(events.to("update"))))
     });
     // service_call(name, method, args)
     add(host, weak, "service_call", |b, args| {
@@ -41,7 +41,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let lease = feeds(b, &args.string(0)?)?
             .acquire(&feed)
             .ok_or_else(|| HostError::invalid(format!("no feed '{feed}'")))?;
-        Ok(b.handles.insert(Handle::Lease(lease)).into())
+        Ok(b.handles.insert(Handle::new(lease)).into())
     });
     // service_touch(name, feed): runs the feed for one linger period, for a read outside any
     // computation.
