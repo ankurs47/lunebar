@@ -116,7 +116,7 @@ export const OPTIONS = {
 };
 
 /**
- * @typedef {{ location?: string | { latitude: number, longitude: number, name?: string },
+ * @typedef {{ location?: string | { latitude: number, longitude: number, name?: string } | null,
  *   units?: Units, refresh?: number | string, api?: Partial<Api> }} WeatherOptions
  */
 
@@ -343,7 +343,7 @@ function locale_units() {
     return locale_query({
         args: ['measurement'],
         parse: units_of,
-        what: "weather: the locale's units",
+        what: "weather: the locale's measurement system",
         fallback: 'metric',
     });
 }

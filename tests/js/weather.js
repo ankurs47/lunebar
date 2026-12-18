@@ -251,7 +251,6 @@ test('no location: the forecast waits, with no error, and fetches once there is 
 
 test('a null location follows svc.location, as an absent one does', async () => {
     host.http_route('/forecast', { body: fixture('forecast_berlin') });
-    // @ts-expect-error null is accepted by the option's check
     const w = wx.forecast({ location: null, units: 'metric', api });
     const stop = reading(() => w.forecast.get());
     await until(() => !w.forecast.pending.peek());

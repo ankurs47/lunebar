@@ -1,6 +1,6 @@
 // One `locale` query, shared by the builtins that read the user's locale (`w.calendar`'s first
-// weekday, `w.weather`'s units): asked once, its answer kept, and asked again by the next caller
-// when the one that asked went away (an AbortError) before it answered.
+// weekday, `w.weather`'s units): asked once, its answer kept, and asked again at once when
+// the caller that asked went away (an AbortError) before it answered.
 import { exec, state } from '../index.js';
 import { is_abort } from '../report.js';
 
@@ -53,14 +53,24 @@ function ask(query, args, parse, what, fallback) {
         (r) => {
             const answer = parse(r.stdout);
             if (answer !== undefined) query.value.set(answer);
+            else fail(query, what, 'unrecognized output', fallback);
         },
         (e) => {
-            if (is_abort(e)) {
-                query.asked = false;
-                return;
-            }
-            console.warn(`${what} is unknown (${e?.reason ?? e})`);
-            if (fallback !== undefined) query.value.set(fallback);
+            // The caller that asked went away: ask again for whoever else shares the answer.
+            if (is_abort(e)) ask(query, args, parse, what, fallback);
+            else fail(query, what, e?.reason ?? e, fallback);
         },
     );
+}
+
+/**
+ * @template T
+ * @param {Query<T>} query
+ * @param {string} what
+ * @param {unknown} why
+ * @param {T | undefined} fallback
+ */
+function fail(query, what, why, fallback) {
+    console.warn(`${what}: unknown (${why})`);
+    if (fallback !== undefined) query.value.set(fallback);
 }
