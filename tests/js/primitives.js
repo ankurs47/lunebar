@@ -529,10 +529,9 @@ test('widget: add_class and remove_class with no names make no host call', () =>
     };
     try {
         const label = mount(w.label('x'));
-        const before = calls;
         label.add_class();
         label.remove_class();
-        assert_eq(calls, before);
+        assert_eq(calls, 0, 'no class prop, no names: no host call at all');
     } finally {
         host.classes = real;
     }
