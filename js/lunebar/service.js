@@ -53,6 +53,8 @@ export function plain(item) {
     );
 }
 
+/** @typedef {Cell | WritableCell} Field a service field's signal, as the daemon's updates write it */
+
 /**
  * What building a service needs: its name and table, its feeds by name, and the cells that its
  * pushed changes write.
@@ -66,7 +68,7 @@ class Wrapper {
     feeds = new Map();
     /** @type {Map<string, ListSpecs>} */
     lists_specs = new Map();
-    /** @type {[Cell, unknown][]} the cells made pending, with their neutral values */
+    /** @type {[Field, unknown][]} the cells made pending, with their neutral values */
     unsettled = [];
 
     /**
@@ -87,7 +89,7 @@ class Wrapper {
     settle() {
         this.ready = true;
         for (const [cell, neutral] of this.unsettled) {
-            if (cell.value === PENDING) cell.write(neutral);
+            cell.settle(neutral);
         }
         this.unsettled = [];
     }
@@ -119,7 +121,7 @@ class Wrapper {
      * @param {unknown} init
      * @param {string | null} feed
      * @param {((value: unknown) => void) | null} write
-     * @returns {Cell}
+     * @returns {Field}
      */
     signal(init, feed, write) {
         const value = this.ready ? init : PENDING;
@@ -132,7 +134,7 @@ class Wrapper {
      * @param {unknown} value
      * @param {string | null} feed
      * @param {((value: unknown) => void) | null} write
-     * @returns {Cell}
+     * @returns {Field}
      */
     cell(value, feed, write) {
         if (feed === null && !write) return new Cell(value);
@@ -183,7 +185,7 @@ class List {
     /**
      * @param {Record<string, unknown>[]} values
      * @param {(values: Record<string, unknown>) => Item} make
-     * @param {(init: Item[]) => Cell} signal
+     * @param {(init: Item[]) => Field} signal
      */
     constructor(values, make, signal) {
         this.make = make;

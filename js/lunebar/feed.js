@@ -6,7 +6,7 @@
 // The host is asked after the reader that read, in a microtask: a service may publish as its feed
 // starts (backlights are read then), and that update can't be written inside the reader.
 import { host } from './host.js';
-import { Cell, WRITABLE } from './signal.js';
+import { Cell, WritableView } from './signal.js';
 import { Readers } from './source.js';
 
 export class Feed {
@@ -85,11 +85,13 @@ export class FeedCell extends Cell {
  * A writable service field: `set(v)` asks the service, and the signal moves when the daemon
  * confirms (services.md, "Conventions"). A set to the value it has is ignored unless a write is
  * outstanding, which the service coalesces (a slider dragged back while one is in flight).
- * `update` and `toggle` as a State's.
+ * `update` and `toggle` are a WritableView's.
+ *
+ * @extends {WritableView<any>}
  */
-export class WritableCell extends FeedCell {
-    /** @type {true} */
-    [WRITABLE] = true;
+export class WritableCell extends WritableView {
+    /** The field as the daemon sets it. */
+    #cell;
     /** Whether a value was asked for since the daemon's latest change. */
     #asked = false;
 
@@ -99,29 +101,23 @@ export class WritableCell extends FeedCell {
      * @param {(value: unknown) => void} write
      */
     constructor(init, feed, write) {
-        super(init, feed);
-        this.write_to_service = write;
-    }
-
-    /** @param {unknown} value */
-    set(value) {
-        if (!this.#asked && Object.is(value, this.peek())) return;
-        this.#asked = true;
-        this.write_to_service(value);
+        const cell = new FeedCell(init, feed);
+        super(cell, (value) => {
+            if (!this.#asked && Object.is(value, cell.peek())) return;
+            this.#asked = true;
+            write(value);
+        });
+        this.#cell = cell;
     }
 
     /** @param {unknown} value the daemon's */
     write(value) {
         this.#asked = false;
-        super.write(value);
+        this.#cell.write(value);
     }
 
-    /** @param {(value: any) => unknown} fn */
-    update(fn) {
-        this.set(fn(this.peek()));
-    }
-
-    toggle() {
-        this.set(!this.peek());
+    /** @param {unknown} neutral what a field still pending takes */
+    settle(neutral) {
+        this.#cell.settle(neutral);
     }
 }

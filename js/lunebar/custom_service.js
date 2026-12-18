@@ -94,7 +94,7 @@ class FeedState extends State {
 
     /** @internal Ends the pending, if nothing has been set. */
     settle() {
-        if (this.value === PENDING) this.write(this.init);
+        super.settle(this.init);
     }
 }
 

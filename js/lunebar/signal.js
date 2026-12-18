@@ -200,6 +200,16 @@ export class Cell extends Signal {
         open_batch();
         this.cell(value);
     }
+
+    /**
+     * Ends the pending, if nothing has been set.
+     *
+     * @internal
+     * @param {T} neutral
+     */
+    settle(neutral) {
+        if (this.value === PENDING) this.write(neutral);
+    }
 }
 
 /**
