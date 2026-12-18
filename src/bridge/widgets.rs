@@ -9,6 +9,7 @@ use gtk::prelude::*;
 use super::containers::{place, unparent};
 use super::entries;
 use super::events::{connect, emit};
+use super::guards::Widget;
 use super::pictures::set_file;
 use super::properties::{get_property, set_property};
 use super::{Bridge, Handle, add, add_subscription};
@@ -18,7 +19,7 @@ use crate::widgets::graph::Graph;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     add(host, weak, "widget", |b, args| {
-        Ok(b.handles.insert(Handle::Widget(make(b, &args.string(0)?)?)).into())
+        Ok(b.handles.insert(Handle::new(Widget(make(b, &args.string(0)?)?))).into())
     });
     add(host, weak, "set", |b, args| {
         let id = args.u32(0)?;

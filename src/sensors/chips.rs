@@ -7,12 +7,11 @@ use std::time::Duration;
 
 use gtk::glib;
 
-use super::{Backend, Snapshot, hwmon};
+use super::{Backend, DEFAULT_INTERVAL, Snapshot, hwmon};
 use crate::guard::Timer;
 use crate::host::pool;
 use crate::source::{Notifier, Source};
 
-const DEFAULT_INTERVAL: Duration = Duration::from_secs(2);
 const ROOT: &str = "/sys/class/hwmon";
 
 pub struct Chips {

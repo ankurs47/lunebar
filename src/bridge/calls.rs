@@ -11,6 +11,8 @@ use std::rc::{Rc, Weak};
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
+use super::guards::{Task, Timer};
+use super::handles::Resource;
 use super::{Bridge, Handle, add};
 use crate::engine::{Args, Delivery, Host, HostError, Value};
 
@@ -41,9 +43,9 @@ impl Events {
     /// stream closed, a timer fired).
     pub fn end(&self, payload: Value) {
         let Some(bridge) = self.weak.upgrade() else { return };
-        let handle = bridge.handles.forget(self.id);
+        let handle = bridge.handles.finish(self.id);
         // A stream's handle is still running the call that ended it: dropped later.
-        if handle.as_ref().is_some_and(|h| !matches!(h, Handle::Timer(_))) {
+        if handle.as_ref().is_some_and(|h| h.kind() != Timer::KIND) {
             glib::idle_add_local_once(move || drop(handle));
         }
         bridge.deliver(Delivery::new(self.callback, "ended", payload));
@@ -91,14 +93,9 @@ pub fn add_opening<F>(
         let opening = f(b, args, events)?;
         spawn_call(b, callback, token, async move {
             let handle = opening.await.map_err(|e| e.from_function(name))?;
-            // The owner may have gone as it opened: the handle is released, not just dropped, which
-            // would leave a widget parented or a timer scheduled.
-            let Some(bridge) = weak.upgrade() else {
-                handle.release();
-                return Err(HostError::cancelled());
-            };
+            // The owner may have gone as it opened: the handle drops, and stops what it holds.
+            let Some(bridge) = weak.upgrade() else { return Err(HostError::cancelled()) };
             if bridge.handles.cancellable(token).is_cancelled() {
-                handle.release();
                 return Err(HostError::cancelled());
             }
             bridge.handles.put(id, handle);
@@ -139,11 +136,11 @@ where
             .await
             .unwrap_or_else(|_| Err(HostError::cancelled()));
         let Some(bridge) = weak.upgrade() else { return };
-        bridge.handles.forget(id);
+        bridge.handles.finish(id);
         bridge.deliver(match result {
             Ok(value) => Delivery::new(callback, "ok", value),
             Err(e) => Delivery::new(callback, "err", e.to_value()),
         });
     });
-    b.handles.put(id, Handle::Task(task));
+    b.handles.put(id, Handle::new(Task::new(task)));
 }

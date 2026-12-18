@@ -142,7 +142,7 @@ and the values come back.</p>
     brightness: { ddc: true, min: 1 },
 },</code></pre>
 <p><code>linger</code> applies to any service with feeds (how long it stays connected after the
-last reader, seconds; default 10, at most about 49 days). Unknown keys fail the config. Per-service options are in each
+last reader, seconds; default 10, at most about 49 days). Unknown keys and wrong values fail the config. On a reload, an option you removed goes back to its default. Per-service options are in each
 section below.</p>
 
 <h2 id="the-services">The services</h2>

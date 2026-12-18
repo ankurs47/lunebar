@@ -72,19 +72,34 @@ impl Service for SystemService {
         Some(self.backed.feeds())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["interval"]
+    fn reset_option(&self, _: &str) {
+        if self.set.take().is_none() {
+            return;
+        }
+        self.interval.set(DEFAULT_INTERVAL);
+        self.backed.backend().set_interval(DEFAULT_INTERVAL);
+        self.backed.refresh();
     }
 
-    fn set_option(&self, _: &str, value: &Value) -> Result<(), String> {
-        let seconds = value.as_f64().filter(|s| *s >= 1.0);
-        let every = seconds.and_then(|s| Duration::try_from_secs_f64(s).ok());
-        let every = every.ok_or("seconds, at least 1")?;
+    fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
+        let every = check_option_value(name, value)?;
         self.set.set(Some(every));
         self.interval.set(every);
         self.backed.backend().set_interval(every);
-        self.backed.republish();
+        self.backed.refresh();
         Ok(())
+    }
+}
+
+/// Checks `services.system.<name>` without a service.
+pub(super) fn check_option(name: &str, value: &Value) -> Result<(), String> {
+    check_option_value(name, value).map(drop)
+}
+
+fn check_option_value(name: &str, value: &Value) -> Result<Duration, String> {
+    match name {
+        "interval" => super::interval(value),
+        _ => Err("not an option".into()),
     }
 }
 

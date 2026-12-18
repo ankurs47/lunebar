@@ -4,27 +4,27 @@ use crate::engine::Value;
 
 // The fields' values in the table's order.
 pub(super) fn values(s: &Snapshot, max_volume: f64) -> Vec<Value> {
-    let find = |list: &[Device], id: &Option<String>| {
-        id.as_ref().and_then(|id| list.iter().find(|d| &d.id == id)).cloned()
-    };
+    fn find<'a>(list: &'a [Device], id: &Option<String>) -> Option<&'a Device> {
+        id.as_ref().and_then(|id| list.iter().find(|d| &d.id == id))
+    }
     let (sink, source) = (find(&s.sinks, &s.default_sink), find(&s.sources, &s.default_source));
-    let level = |d: &Option<Device>| d.as_ref().and_then(|d| d.volume);
-    let muted = |d: &Option<Device>| d.as_ref().is_some_and(|d| d.muted);
-    let id = |d: &Option<Device>| Value::from(d.as_ref().map(|d| d.id.as_str()));
-    let devices = |list: &[Device], default: &Option<Device>| {
-        let is_default = |d: &Device| default.as_ref().is_some_and(|x| x.id == d.id);
+    let level = |d: Option<&Device>| d.and_then(|d| d.volume);
+    let muted = |d: Option<&Device>| d.is_some_and(|d| d.muted);
+    let id = |d: Option<&Device>| Value::from(d.map(|d| d.id.as_str()));
+    let devices = |list: &[Device], default: Option<&Device>| {
+        let is_default = |d: &Device| default.is_some_and(|x| x.id == d.id);
         Value::Array(list.iter().map(|d| device(d, is_default(d))).collect())
     };
     vec![
         s.available.into(),
-        devices(&s.sinks, &sink),
-        devices(&s.sources, &source),
-        id(&sink),
-        id(&source),
-        level(&sink).into(),
-        muted(&sink).into(),
-        level(&source).into(),
-        muted(&source).into(),
+        devices(&s.sinks, sink),
+        devices(&s.sources, source),
+        id(sink),
+        id(source),
+        level(sink).into(),
+        muted(sink).into(),
+        level(source).into(),
+        muted(source).into(),
         Value::Array(s.streams.iter().map(stream).collect()),
         Value::Array(s.recordings.iter().map(stream).collect()),
         max_volume.into(),

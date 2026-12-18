@@ -22,18 +22,18 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // service_open(name): each snapshot's changes from now on, as one `update`, `{ lists, values }`.
     add_subscription(host, weak, "service_open", |b, args, events| {
         let service = service(b, &args.string(0)?)?;
-        Ok(Handle::Subscription(service.published().subscribe(events.to("update"))))
+        Ok(Handle::new(service.published().subscribe(events.to("update"))))
     });
     // service_call(name, method, args)
     add(host, weak, "service_call", |b, args| {
         let service = service(b, &args.string(0)?)?;
-        service.call(&args.string(1)?, args.list(2)?).map_err(HostError::from_service)
+        service.call(&args.string(1)?, args.list(2)?).map_err(crate::services::for_config)
     });
     // service_call_async(name, method, args): an async method, answered once the operation
     // finishes.
     add_async(host, weak, "service_call_async", |b, args| {
         let call = service(b, &args.string(0)?)?.call_async(&args.string(1)?, args.list(2)?);
-        Ok(async move { call.await.map_err(HostError::from_service) })
+        Ok(async move { call.await.map_err(crate::services::for_config) })
     });
     // service_acquire(name, feed): a handle holding the feed running until it's freed.
     add(host, weak, "service_acquire", |b, args| {
@@ -41,7 +41,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let lease = feeds(b, &args.string(0)?)?
             .acquire(&feed)
             .ok_or_else(|| HostError::invalid(format!("no feed '{feed}'")))?;
-        Ok(b.handles.insert(Handle::Lease(lease)).into())
+        Ok(b.handles.insert(Handle::new(lease)).into())
     });
     // service_touch(name, feed): runs the feed for one linger period, for a read outside any
     // computation.
@@ -55,12 +55,18 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let list = args.opt_string(1)?;
         service(b, &args.string(0)?)?
             .write(list.as_deref(), args.get(2), &args.string(3)?, args.get(4))
-            .map_err(HostError::from_service)?;
+            .map_err(crate::services::for_config)?;
         Ok(Value::Null)
     });
     // service_configure(name, options): `services.<name>` from the config.
     add(host, weak, "service_configure", |b, args| {
         b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::usage)?;
+        Ok(Value::Null)
+    });
+    // service_configure_all(services): the config's `services` for the built-in ones; those it
+    // omits go back to their defaults.
+    add(host, weak, "service_configure_all", |b, args| {
+        b.options.services.configure_all(args.get(0)).map_err(HostError::usage)?;
         Ok(Value::Null)
     });
     add(host, weak, "caps", |b, _| Ok(b.options.services.compositor().caps().to_value()));

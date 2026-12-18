@@ -3,6 +3,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::AsyncResult;
+use super::action_failed;
 use super::feeds::Feeds;
 use super::published::Published;
 use super::table::Table;
@@ -54,6 +56,7 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
     pub fn use_backend(self: &Rc<Self>, backend: Rc<B>) {
         let old = self.backend.replace(backend.clone());
         old.follow(B::Follow::default());
+        old.listen(Rc::new(|| {}));
         self.attach(&backend);
         self.republish();
     }
@@ -83,6 +86,32 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
     pub fn republish(&self) {
         self.published.publish((self.values)(&self.backend().snapshot()));
         self.updated();
+    }
+
+    /// As `republish`, but the fields stay pending until the backend's first snapshot: for an
+    /// option that changes what the table publishes.
+    pub fn refresh(&self) {
+        self.published.refresh((self.values)(&self.backend().snapshot()));
+        self.updated();
+    }
+
+    /// An async method's result: `outcome` once it's done, as the service's `action` failing or
+    /// `null`. The feed is held for the call's whole life (a pairing or join waits up to a minute),
+    /// then lingers as after any reader; a cancelled call drops the lease with the future.
+    pub fn run_async<E: std::fmt::Display + 'static>(
+        &self,
+        action: impl Into<String>,
+        feed: &str,
+        outcome: impl Future<Output = Result<(), E>> + 'static,
+    ) -> AsyncResult {
+        let service = self.published.table().name;
+        let lease = self.feeds.acquire(feed);
+        let action = action.into();
+        Box::pin(async move {
+            let result = outcome.await;
+            drop(lease);
+            result.map(|()| Value::Null).map_err(|e| action_failed(service, &action, e))
+        })
     }
 
     /// Calls `f` after each republish and each follow, replacing what was set.
@@ -142,6 +171,37 @@ mod tests {
         assert_eq!(*backed.published().values().get("on_battery"), Value::from(true));
         old.set(on_battery(false));
         assert_eq!(*backed.published().values().get("on_battery"), Value::from(true));
+    }
+
+    #[test]
+    fn a_swapped_out_backend_no_longer_republishes() {
+        let (old, new) = (Rc::new(Fake::default()), Rc::new(Fake::default()));
+        let backed = backed(&old);
+        backed.use_backend(new);
+        let log = Rc::new(std::cell::Cell::new(0));
+        let count = log.clone();
+        let _subscription = backed.published().subscribe(move |_| count.set(count.get() + 1));
+        old.set(on_battery(true));
+        assert_eq!(log.get(), 0, "the old backend's change is ignored");
+    }
+
+    #[test]
+    fn an_async_call_holds_its_feed_until_it_ends_or_is_dropped() {
+        use futures_util::FutureExt;
+        let fake = Rc::new(Fake::default());
+        let backed = backed(&fake);
+        let pending =
+            backed.run_async("join", "battery", std::future::pending::<Result<(), String>>());
+        assert!(fake.following(), "held while the call waits");
+        drop(pending);
+        assert!(!fake.following(), "released with a dropped call");
+        let done = backed.run_async("join", "battery", std::future::ready(Ok::<(), String>(())));
+        assert_eq!(done.now_or_never().expect("done"), Ok(Value::Null));
+        assert!(!fake.following());
+        let failed = backed.run_async("join", "battery", std::future::ready(Err("no secrets")));
+        let error = failed.now_or_never().expect("done").expect_err("failed");
+        assert_eq!(error.message, "test: join: no secrets");
+        assert_eq!(error.to_value().string("reason").as_deref(), Some("No secrets"));
     }
 
     #[test]

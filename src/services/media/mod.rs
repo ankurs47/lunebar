@@ -20,7 +20,7 @@ use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{Service, id_arg};
 use crate::engine::{HostError, Value};
 use crate::guard::Timer;
-use crate::media::{Backend, Command, Follow, Request};
+use crate::media::{Backend, Command, Follow, Request, Snapshot};
 use values::{position, values};
 use writes::{Key, checked, current_value, request_of};
 
@@ -131,12 +131,12 @@ impl MediaService {
     }
 
     fn current_id(&self) -> Result<String, HostError> {
-        self.backed
-            .backend()
-            .snapshot()
-            .current
-            .ok_or_else(|| HostError::invalid("media: no player"))
+        current_of(&self.backed.backend().snapshot())
     }
+}
+
+fn current_of(snapshot: &Snapshot) -> Result<String, HostError> {
+    snapshot.current.clone().ok_or_else(|| HostError::invalid("media: no player"))
 }
 
 fn follow(feeds: &Feeds) -> Follow {
@@ -187,7 +187,8 @@ impl Service for MediaService {
         field: &str,
         value: &Value,
     ) -> Result<(), HostError> {
-        let key = writes::key_of(list, id, field, self.current_id())?;
+        let snapshot = self.backed.backend().snapshot();
+        let key = writes::key_of(list, id, field, current_of(&snapshot))?;
         let value = checked(&key, value).ok_or_else(|| {
             HostError::invalid(format!("media: {field}: {}", writes::expected(&key)))
         })?;
@@ -196,7 +197,6 @@ impl Service for MediaService {
         } else {
             "players"
         });
-        let snapshot = self.backed.backend().snapshot();
         let current = current_value(&snapshot, &key, (self.clock.borrow())());
         self.setter.write(key, value, &current);
         Ok(())

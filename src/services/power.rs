@@ -62,14 +62,8 @@ impl Service for PowerService {
         if !self.backed.backend().snapshot().logind {
             return failed(HostError::invalid("power: unavailable"));
         }
-        let lease = self.backed.feeds().acquire("power");
         let outcome = self.backed.backend().act(action);
-        let method = method.to_owned();
-        Box::pin(async move {
-            let result = outcome.await;
-            drop(lease);
-            result.map(|()| Value::Null).map_err(|e| HostError::action_failed("power", &method, e))
-        })
+        self.backed.run_async(method, "power", outcome)
     }
 
     fn write(

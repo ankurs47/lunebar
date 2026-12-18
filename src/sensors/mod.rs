@@ -9,6 +9,9 @@ use std::time::Duration;
 
 pub use chips::Chips;
 
+/// How often to read, until `services.sensors.interval` says.
+pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(2);
+
 use crate::source::Source;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

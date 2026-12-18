@@ -141,19 +141,29 @@ impl Service for AudioService {
         Ok(())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["max_volume"]
+    fn reset_option(&self, _: &str) {
+        if self.max_volume.replace(DEFAULT_MAX_VOLUME) != DEFAULT_MAX_VOLUME {
+            self.backed.refresh();
+        }
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
-        match (name, value.as_f64()) {
-            ("max_volume", Some(v)) if v.is_finite() && v >= 0.0 => {
-                self.max_volume.set(v);
-                self.backed.republish();
-                Ok(())
-            }
-            _ => Err("a percentage, such as 150".into()),
-        }
+        self.max_volume.set(max_volume(name, value)?);
+        self.backed.refresh();
+        Ok(())
+    }
+}
+
+/// Checks `services.audio.<name>` without a service.
+pub(super) fn check_option(name: &str, value: &Value) -> Result<(), String> {
+    max_volume(name, value).map(drop)
+}
+
+fn max_volume(name: &str, value: &Value) -> Result<f64, String> {
+    match (name, value.as_f64()) {
+        ("max_volume", Some(v)) if v.is_finite() && v >= 0.0 => Ok(v),
+        ("max_volume", _) => Err("a percentage, such as 150".into()),
+        _ => Err("not an option".into()),
     }
 }
 
@@ -287,6 +297,15 @@ mod tests {
         assert_eq!(fake.take_requests(), [Request::Volume(Target::Sink("speakers".into()), 140.0)]);
         assert_eq!(*service.backed.published().values().get("max_volume"), Value::from(150.0));
         assert!(service.set_option("max_volume", &"x".into()).is_err());
+    }
+
+    #[test]
+    fn max_volume_before_the_first_snapshot_keeps_the_fields_pending() {
+        let service = AudioService::new(Rc::new(Fake::default()));
+        service.set_option("max_volume", &150i64.into()).expect("an option");
+        let published = service.backed.published();
+        assert!(!published.is_ready());
+        assert_eq!(*published.values().get("max_volume"), Value::from(150.0));
     }
 
     #[test]

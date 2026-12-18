@@ -124,7 +124,11 @@ services: {
 },
 ```
 
-`linger` applies to any service with feeds. Unknown keys fail the config.
+`linger` applies to any service with feeds. Unknown keys and wrong values fail the config, checked
+without making the service. `Services` keeps one `Slot` per built-in service: it holds the options
+the config last gave, applies them when the service is made (an unread service is never made for
+its options), and on a reload applies them at once, taking each option the config left out back to
+its default. A reload that fails any check changes nothing.
 
 ## Per service
 

@@ -103,17 +103,8 @@ impl Service for BluetoothService {
             Ok(r) => r,
             Err(e) => return failed(e),
         };
-        // Held for the call's whole life (a pairing waits up to a minute), then the feed lingers.
-        let lease = self.backed.feeds().acquire(DEVICES);
         let outcome = self.backed.backend().send(request);
-        let action = action(method);
-        Box::pin(async move {
-            let result = outcome.await;
-            drop(lease);
-            result
-                .map(|()| Value::Null)
-                .map_err(|e| HostError::action_failed("bluetooth", action, e))
-        })
+        self.backed.run_async(action(method), DEVICES, outcome)
     }
 
     fn feeds(&self) -> Option<&Rc<Feeds>> {

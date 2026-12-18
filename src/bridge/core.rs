@@ -57,8 +57,6 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         Ok(Value::Null)
     });
     host.add("file_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
-    // read_text(path): a small file's text, or null; for benchmarks reading /proc.
-    host.add("read_text", |args| Ok(std::fs::read_to_string(args.string(0)?).ok().into()));
     host.add("monotonic_us", |_| Ok(glib::monotonic_time().into()));
     host.add("real_us", |_| Ok(glib::real_time().into()));
 }

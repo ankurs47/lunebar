@@ -240,8 +240,11 @@ only be an unfreed handle, which `handle_counts` shows.
   free every handle, then drop the runtime. `Drop for Bridge` does the same, so a bridge dropped
   without it (a failed start, an early return) still frees its handles. The engine owns the host
   functions once it has installed them (`Host::take_functions`), so what they capture drops with
-  the engine, not with the bridge. An opening whose owner is canceled as it opens releases its handle (closing a widget, timer or
-  stream), rather than just dropping it.
+  the engine, not with the bridge. A handle owns its resource (`Handle { kind, resource }`), and
+  each resource stops when dropped (`bridge/guards.rs`: a timer removes its source, a widget leaves
+  its parent, a token cancels), so freeing a handle, shutting down, and an opening whose owner is
+  canceled as it opens are all just dropping it. Engine errors (`HostError`) know nothing of GLib
+  or services; their constructors live in `host/error.rs` and `services/error.rs`.
 - **Owners:** `free(id)` stops any kind of handle. The JS owner tree frees what it made when
   disposed ([api.md](api.md#ownership)).
 

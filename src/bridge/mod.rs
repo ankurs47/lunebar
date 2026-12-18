@@ -9,6 +9,7 @@ mod dbus;
 mod entries;
 mod events;
 mod geometry;
+mod guards;
 mod handles;
 mod icons;
 mod io;
@@ -216,6 +217,7 @@ mod tests {
     use gtk::prelude::*;
     use gtk::{gio, glib};
 
+    use super::guards::Token;
     use super::*;
     use crate::compositor::Compositor;
     use crate::testing::{self, TempDir};
@@ -273,7 +275,7 @@ mod tests {
         testing::on_main_context(|| {
             let (bridge, _dir) = start(None);
             let token = gio::Cancellable::new();
-            bridge.handles.insert(Handle::Token(token.clone()));
+            bridge.handles.insert(Handle::new(Token(token.clone())));
             drop(bridge);
             assert!(token.is_cancelled());
         });
@@ -301,7 +303,7 @@ mod tests {
             let (handle, token) = (opened.clone(), owner.clone());
             let register: Register = Box::new(move |host, weak| {
                 add_opening(host, weak, "open", move |_, _, _| {
-                    let (handle, token) = (Handle::Token(handle.clone()), token.clone());
+                    let (handle, token) = (Handle::new(Token(handle.clone())), token.clone());
                     // The owner goes as the opening finishes.
                     Ok(async move {
                         token.cancel();
@@ -310,7 +312,7 @@ mod tests {
                 });
             });
             let (bridge, dir) = start(Some(register));
-            let token = bridge.handles.insert(Handle::Token(owner));
+            let token = bridge.handles.insert(Handle::new(Token(owner)));
             let file = module(&dir, &format!("__host.open({token}, 1);"));
             bridge.import(&file).expect("the module runs");
             let context = glib::MainContext::default();

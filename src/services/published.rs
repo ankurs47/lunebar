@@ -19,18 +19,23 @@ pub struct Published {
     /// Whether a snapshot was published: until then the values are neutral, and JS holds the
     /// fields pending (api.md, "Pending").
     ready: Cell<bool>,
+    /// Whether `refresh` replaced values before the first snapshot. A runtime may have read any
+    /// of them in between, so that snapshot sends every field instead of what changed.
+    refreshed: Cell<bool>,
 }
 
 impl Published {
     /// `values` has one value per field of `table`, in order: neutral ones, until the first
     /// `publish`.
     pub fn new(table: &'static Table, values: Vec<Value>) -> Rc<Self> {
+        check_len(table, &values);
         Rc::new(Self {
             table,
             current: RefCell::new(values),
             subscribers: RefCell::default(),
             next_id: Cell::new(0),
             ready: Cell::new(false),
+            refreshed: Cell::new(false),
         })
     }
 
@@ -60,15 +65,29 @@ impl Published {
     /// Takes `values` as current and sends each subscriber what changed. The first is always
     /// sent, empty if nothing changed, since it ends the fields' pending.
     pub fn publish(&self, values: Vec<Value>) {
+        check_len(self.table, &values);
         let first = !self.ready.replace(true);
         let old = self.current.replace(values);
-        let changed = update(self.table, &old, &self.current.borrow());
+        let all = first && self.refreshed.take();
+        let changed = update(self.table, &old, &self.current.borrow(), all);
         let Some(update) = changed.or_else(|| first.then(empty_update)) else { return };
         // Called outside the borrow: a subscriber's runtime may unsubscribe while it handles one.
         let subscribers: Vec<Subscriber> =
             self.subscribers.borrow().iter().map(|(_, s)| s.clone()).collect();
         for subscriber in subscribers {
             subscriber(update.clone());
+        }
+    }
+
+    /// As `publish`, except that before the first snapshot it only replaces the neutral values, so
+    /// the fields stay pending: for what an option changes before the backend has answered.
+    pub fn refresh(&self, values: Vec<Value>) {
+        check_len(self.table, &values);
+        if self.ready.get() {
+            self.publish(values);
+        } else {
+            self.current.replace(values);
+            self.refreshed.set(true);
         }
     }
 
@@ -102,8 +121,9 @@ impl Drop for Subscription {
 /// One delivery that turns `old` into `new`, so JS applies a snapshot at once: `{ lists, values }`,
 /// `lists` a change per changed list (`{ field, add, update, remove, order }`), `values` the
 /// changed plain and item fields by name. JS applies the lists first, so an item field naming an
-/// item added in the same snapshot finds it. `None` when nothing changed.
-fn update(table: &Table, old: &[Value], new: &[Value]) -> Option<Value> {
+/// item added in the same snapshot finds it. `None` when nothing changed; with `all`, every plain
+/// and item field counts as changed.
+fn update(table: &Table, old: &[Value], new: &[Value], all: bool) -> Option<Value> {
     let mut values = Vec::new();
     let mut lists = Vec::new();
     for ((field, before), after) in table.fields.iter().zip(old).zip(new) {
@@ -115,7 +135,7 @@ fn update(table: &Table, old: &[Value], new: &[Value]) -> Option<Value> {
                     lists.push(Value::Object(change));
                 }
             }
-            _ if !list::same(before, after) => values.push((field.name, after.clone())),
+            _ if all || !list::same(before, after) => values.push((field.name, after.clone())),
             _ => {}
         }
     }
@@ -123,6 +143,17 @@ fn update(table: &Table, old: &[Value], new: &[Value]) -> Option<Value> {
         return None;
     }
     Some(Value::object([("lists", Value::Array(lists)), ("values", Value::object(values))]))
+}
+
+// A service's values function and its table list the same fields; a short one would silently
+// drop the rest in the diff.
+fn check_len(table: &Table, values: &[Value]) {
+    debug_assert_eq!(
+        values.len(),
+        table.fields.len(),
+        "{}: values don't match its table",
+        table.name
+    );
 }
 
 fn empty_update() -> Value {
@@ -187,6 +218,29 @@ mod tests {
         assert_eq!(log.len(), 1, "only the first");
         assert_eq!(*log[0].get("lists"), Value::Array(Vec::new()));
         assert_eq!(*log[0].get("values"), Value::Object(Vec::new()));
+    }
+
+    #[test]
+    fn the_first_snapshot_sends_what_a_refresh_changed_for_early_readers() {
+        let published = Published::new(&TABLE, values("a", 1, &[], Value::Null));
+        let (_subscription, log) = recorded(&published);
+        published.refresh(values("a", 5, &[], Value::Null));
+        assert!(!published.is_ready());
+        assert!(log.borrow().is_empty(), "a refresh sends nothing");
+        published.publish(values("a", 5, &[], Value::Null));
+        let log = log.borrow();
+        assert_eq!(log.len(), 1);
+        assert_eq!(*log[0].get("values").get("level"), Value::from(5i64));
+    }
+
+    #[test]
+    fn a_refresh_back_to_the_neutral_value_is_still_sent_to_early_readers() {
+        let published = Published::new(&TABLE, values("a", 1, &[], Value::Null));
+        let (_subscription, log) = recorded(&published);
+        published.refresh(values("a", 5, &[], Value::Null));
+        published.refresh(values("a", 1, &[], Value::Null));
+        published.publish(values("a", 1, &[], Value::Null));
+        assert_eq!(*log.borrow()[0].get("values").get("level"), Value::from(1i64));
     }
 
     #[test]

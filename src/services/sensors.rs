@@ -10,7 +10,7 @@ use super::feeds::Feeds;
 use super::published::Published;
 use super::table::{Field, Kind, Table};
 use crate::engine::Value;
-use crate::sensors::{Backend, Kind as ReadingKind, Reading, Snapshot};
+use crate::sensors::{Backend, DEFAULT_INTERVAL, Kind as ReadingKind, Reading, Snapshot};
 
 static TABLE: Table = Table {
     name: "sensors",
@@ -59,22 +59,37 @@ impl SensorsService {
         self.backed.use_backend(backend);
     }
 
-    fn set_interval(&self, value: &Value) -> Result<(), String> {
-        let seconds = value.as_f64().filter(|s| *s >= 1.0);
-        let every = seconds.and_then(|s| Duration::try_from_secs_f64(s).ok());
-        let every = every.ok_or("seconds, at least 1")?;
-        self.interval.set(Some(every));
-        self.backed.backend().set_interval(every);
-        Ok(())
+    fn set_interval(&self, every: Option<Duration>) {
+        self.interval.set(every);
+        self.backed.backend().set_interval(every.unwrap_or(DEFAULT_INTERVAL));
     }
 
-    fn set_temperature(&self, value: &Value) -> Result<(), String> {
-        let wanted = "{ chip, label }, such as { chip: 'k10temp', label: 'Tctl' }";
-        let chip = value.get("chip").as_str().ok_or(wanted)?;
-        let label = value.get("label").as_str().ok_or(wanted)?;
-        self.choice.replace(Some((chip.to_owned(), label.to_owned())));
-        self.backed.republish();
-        Ok(())
+    fn set_choice(&self, choice: Option<(String, String)>) {
+        self.choice.replace(choice);
+        self.backed.refresh();
+    }
+}
+
+enum Setting {
+    Interval(Duration),
+    Temperature(String, String),
+}
+
+/// Checks `services.sensors.<name>` without a service.
+pub(super) fn check_option(name: &str, value: &Value) -> Result<(), String> {
+    setting(name, value).map(drop)
+}
+
+fn setting(name: &str, value: &Value) -> Result<Setting, String> {
+    match name {
+        "interval" => super::interval(value).map(Setting::Interval),
+        "temperature" => {
+            let wanted = "{ chip, label }, such as { chip: 'k10temp', label: 'Tctl' }";
+            let chip = value.get("chip").as_str().ok_or(wanted)?;
+            let label = value.get("label").as_str().ok_or(wanted)?;
+            Ok(Setting::Temperature(chip.to_owned(), label.to_owned()))
+        }
+        _ => Err("not an option".into()),
     }
 }
 
@@ -87,15 +102,20 @@ impl Service for SensorsService {
         Some(self.backed.feeds())
     }
 
-    fn option_names(&self) -> &'static [&'static str] {
-        &["interval", "temperature"]
+    fn reset_option(&self, name: &str) {
+        match name {
+            "interval" if self.interval.get().is_some() => self.set_interval(None),
+            "temperature" if self.choice.borrow().is_some() => self.set_choice(None),
+            _ => {}
+        }
     }
 
     fn set_option(&self, name: &str, value: &Value) -> Result<(), String> {
-        match name {
-            "interval" => self.set_interval(value),
-            _ => self.set_temperature(value),
+        match setting(name, value)? {
+            Setting::Interval(every) => self.set_interval(Some(every)),
+            Setting::Temperature(chip, label) => self.set_choice(Some((chip, label))),
         }
+        Ok(())
     }
 }
 

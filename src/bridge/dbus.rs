@@ -39,7 +39,7 @@ fn open_proxy(
         let on_signal = move |name, args| signal_to(json!([name, args]).to_string());
         let proxy = Proxy::open(connecting.await?, to, on_properties, on_signal).await?;
         events.to("properties")(proxy.properties().to_string());
-        Ok(Handle::DBusProxy(proxy))
+        Ok(Handle::new(proxy))
     })
 }
 
@@ -90,7 +90,7 @@ fn watch_name(
                 NameWatch::none()
             }
         };
-        Ok(Handle::NameWatch(watch))
+        Ok(Handle::new(watch))
     })
 }
 
@@ -109,7 +109,7 @@ fn open_objects(
         let sends = on_tree.clone();
         let objects = Objects::open(connecting.await?, name, path, move |t| sends(t)).await?;
         on_tree(objects.tree());
-        Ok(Handle::DBusObjects(objects))
+        Ok(Handle::new(objects))
     })
 }
 
