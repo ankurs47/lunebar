@@ -198,6 +198,7 @@ mod tests {
     use super::*;
     use crate::ipc::protocol::reply_line;
     use serde_json::json;
+    use std::io::{BufRead, BufReader};
 
     fn request(command: &str, args: &[&str]) -> Request {
         Request::new(command, args.iter().map(|a| Json::from(*a)).collect())
