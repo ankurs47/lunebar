@@ -118,7 +118,7 @@ fn only_rejections_left_unhandled_are_reported() {
 fn a_reason_that_rejects_another_promise_is_no_borrow_panic() {
     let f = fixture();
     f.engine.import("lunebar:/t/reject_getter.js").unwrap();
-    assert!(!f.uncaught.borrow().is_empty());
+    assert_eq!(f.uncaught.borrow().len(), 2, "neither rejection is dropped");
 }
 
 #[test]

@@ -80,17 +80,18 @@ impl Stream {
         on_lines: impl FnMut(String) + 'static,
         on_end: impl FnOnce(Ended) + 'static,
     ) -> Result<Self, glib::Error> {
+        let Some(program) = argv.first() else {
+            return Err(glib::Error::new(gio::IOErrorEnum::InvalidArgument, "argv is empty"));
+        };
         let argv_os = argv.iter().map(OsStr::new).collect::<Vec<_>>();
         let process = match launcher(env, stdin).spawn(&argv_os) {
             Ok(process) => process,
-            Err(e) if is_not_found(&e) => {
-                return Ok(Self::not_found(&argv[0], on_end));
-            }
+            Err(e) if is_not_found(&e) => return Ok(Self::not_found(program, on_end)),
             Err(e) => return Err(e),
         };
         let stream = Self::open(process.stdin_pipe(), Some(process.clone()));
         let (ended, cancel) = (stream.ended.clone(), stream.cancel.clone());
-        let program = argv[0].clone();
+        let program = program.clone();
         glib::spawn_future_local(async move {
             let mut stderr = String::new();
             let output = process.stdout_pipe().expect("spawned with STDOUT_PIPE");
@@ -257,6 +258,12 @@ mod tests {
         let _stream = Stream::spawn(&argv, &[], Stdin::Empty, |_| {}, on_end).unwrap();
         assert!(run_until(|| seen.borrow().is_some()));
         seen.take().unwrap()
+    }
+
+    #[test]
+    fn an_empty_argv_is_an_error_not_a_panic() {
+        let spawned = Stream::spawn(&[], &[], Stdin::Empty, |_| {}, |_| {});
+        assert!(spawned.is_err());
     }
 
     #[test]

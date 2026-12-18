@@ -81,8 +81,7 @@ impl Http {
     /// Sends `request`, failing after its timeout; any status is a response.
     pub async fn send(self: Rc<Self>, request: Request) -> Result<Response, HostError> {
         let message = message(&request)?;
-        let host = message.uri().and_then(|uri| uri.host()).map(|h| h.to_ascii_lowercase());
-        let host = host.unwrap_or_default();
+        let host = host_of(&message);
         self.check_held(&host)?;
         let sent = self.session.send_and_read_future(&message, glib::Priority::DEFAULT);
         let after = request.timeout.as_secs_f64();
@@ -139,6 +138,12 @@ pub(super) fn build_message(
         }
     }
     Ok(message)
+}
+
+/// The key a host's `429`/`503` hold is kept under: its name in lowercase.
+fn host_of(message: &soup::Message) -> String {
+    let host = message.uri().and_then(|uri| uri.host());
+    host.map(|h| h.to_ascii_lowercase()).unwrap_or_default()
 }
 
 fn check_syntax(method: &str, headers: &[(String, String)]) -> Result<(), HostError> {
