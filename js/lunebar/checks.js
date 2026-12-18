@@ -30,6 +30,10 @@ export const text = (v) =>
 /** @type {Check<number>} */
 export const number = (v) => (typeof v === 'number' ? null : 'a number');
 
+/** @type {Check<number>} */
+export const positive = (v) =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? null : 'a number above 0';
+
 /** @type {Check<number | null | undefined>} */
 export const optional_number = (v) => (v == null || typeof v === 'number' ? null : 'a number');
 
@@ -81,6 +85,13 @@ export const duration = (v) => {
     } catch {
         return "seconds, or a string like '200ms'";
     }
+};
+
+/** A duration that waits: `0` or `'0s'` would spin a poll. @type {Check<number | string>} */
+export const positive_duration = (v) => {
+    const wrong = duration(v);
+    if (wrong) return wrong;
+    return seconds(/** @type {number | string} */ (v)) > 0 ? null : 'a duration above 0';
 };
 
 /** @type {Check<'horizontal' | 'vertical'>} */

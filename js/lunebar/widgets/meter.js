@@ -2,7 +2,7 @@
 // compare the value's percent of `max` and become exclusive classes; `graph: n` adds a graph of
 // the last n values, `progress: true` a level bar; `format: false` leaves out the value's text.
 // The tooltip says the label and the value.
-import { any, boolean, number, one_of, record_of, text } from '../checks.js';
+import { any, boolean, number, one_of, positive, record_of, text } from '../checks.js';
 import * as formats from '../format.js';
 import { levels as level_classes } from '../levels.js';
 import { as_signal, Derive, is_writable } from '../signal.js';
@@ -37,7 +37,6 @@ const graph_check = (v) =>
     Number.isInteger(v) && /** @type {number} */ (v) > 1 ? null : 'a number of values above 1';
 
 /** @type {import('./props.js').Check} */
-const step_check = (v) => (typeof v === 'number' && v > 0 ? null : 'a number above 0');
 
 /**
  * `w.meter(icon, value, { label, levels, below, max, step, format, graph, progress,
@@ -52,7 +51,7 @@ export const meter = define_widget(
             levels: levels_check,
             below: boolean,
             max: number,
-            step: step_check,
+            step: positive,
             format: format_check,
             graph: graph_check,
             progress: boolean,

@@ -21,7 +21,7 @@ const display_option = (v) => (typeof v === 'string' ? null : "'own', 'primary' 
 export const brightness = w.define('brightness', {
     options: {
         display: display_option,
-        scroll_step: check.number,
+        scroll_step: check.positive,
         percent: check.boolean,
         source: service_with('displays'),
     },

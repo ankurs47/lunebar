@@ -26,7 +26,7 @@ const mic_option = (v) =>
 /** `w.volume({ scroll_step, mic, percent, streams, inputs, source })`. */
 export const volume = w.define('volume', {
     options: {
-        scroll_step: check.number,
+        scroll_step: check.positive,
         mic: mic_option,
         percent: check.boolean,
         streams: check.boolean,

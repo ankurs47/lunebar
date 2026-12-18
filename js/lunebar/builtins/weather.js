@@ -111,7 +111,7 @@ const round = (x) => Math.round(x) || 0;
 export const OPTIONS = {
     location: check.optional(location_check),
     units: check.optional(check.one_of('metric', 'imperial')),
-    refresh: check.optional(duration_check),
+    refresh: check.optional(check.positive_duration),
     api: check.optional(api_check),
 };
 
@@ -154,11 +154,6 @@ function location_check(v) {
         typeof p.longitude === 'number' &&
         (p.name === undefined || typeof p.name === 'string');
     return ok ? null : "a place name or { latitude, longitude, name }, such as 'Berlin'";
-}
-
-/** @param {unknown} v */
-function duration_check(v) {
-    return typeof v === 'number' || typeof v === 'string' ? null : "a duration, such as '10m'";
 }
 
 /** @param {unknown} v */
