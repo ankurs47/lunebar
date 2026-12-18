@@ -18,9 +18,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // Timers are subscriptions that report only `ended`, as they fire; freeing one before stops it.
     // timeout(ms): after `ms` milliseconds.
     add_subscription(host, weak, "timeout", |_, args, events| {
-        // GLib takes a u32 of milliseconds; a longer delay would wrap to a short one.
-        let ms = u64::from(u32::try_from(args.i64(0)?.max(0)).unwrap_or(u32::MAX));
-        Ok(Handle::Timer(glib::timeout_add_local_once(Duration::from_millis(ms), fire(events))))
+        Ok(Handle::Timer(glib::timeout_add_local_once(delay(args.i64(0)?), fire(events))))
     });
     // timeout_seconds(s): on a whole second, woken together with the process's other second timers.
     add_subscription(host, weak, "timeout_seconds", |_, args, events| {
@@ -77,9 +75,24 @@ fn fire(events: Events) -> impl Fn() {
     move || events.end(Value::Null)
 }
 
+/// `ms` as a delay GLib can keep: it takes a u32 of milliseconds, so a longer one would wrap to a
+/// short one.
+fn delay(ms: i64) -> Duration {
+    Duration::from_millis(u64::from(u32::try_from(ms.max(0)).unwrap_or(u32::MAX)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_delay_is_clamped_to_what_glib_keeps() {
+        let max = Duration::from_millis(u64::from(u32::MAX));
+        assert_eq!(delay(-5), Duration::ZERO);
+        assert_eq!(delay(1500), Duration::from_millis(1500));
+        assert_eq!(delay(i64::from(u32::MAX) + 10), max, "no wrap to 9 ms");
+        assert_eq!(delay(i64::MAX), max);
+    }
 
     #[test]
     fn formats_an_instant_in_a_zone() {

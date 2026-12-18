@@ -164,3 +164,49 @@ pub(super) fn get_property(object: &glib::Object, name: &str) -> Result<Value, H
         t => return Err(HostError::invalid(format!("can't read {name} ({t})"))),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glib::subclass::prelude::*;
+
+    mod imp {
+        use super::*;
+        use std::sync::OnceLock;
+
+        #[derive(Default)]
+        pub struct Sink;
+
+        #[glib::object_subclass]
+        impl ObjectSubclass for Sink {
+            const NAME: &'static str = "LunebarTestSink";
+            type Type = super::Sink;
+        }
+
+        impl ObjectImpl for Sink {
+            fn properties() -> &'static [glib::ParamSpec] {
+                static SPECS: OnceLock<Vec<glib::ParamSpec>> = OnceLock::new();
+                SPECS.get_or_init(|| {
+                    vec![
+                        glib::ParamSpecObject::builder::<glib::Object>("hidden")
+                            .flags(glib::ParamFlags::WRITABLE)
+                            .build(),
+                    ]
+                })
+            }
+
+            fn set_property(&self, _: usize, _: &glib::Value, _: &glib::ParamSpec) {}
+        }
+    }
+
+    glib::wrapper! {
+        pub struct Sink(ObjectSubclass<imp::Sink>);
+    }
+
+    #[test]
+    fn a_write_only_holder_is_an_error_not_a_panic() {
+        let sink: Sink = glib::Object::new();
+        let error = property_spec(sink.upcast_ref(), "hidden.anything").unwrap_err();
+        assert!(error.message.contains("isn't readable"), "{}", error.message);
+    }
+}
