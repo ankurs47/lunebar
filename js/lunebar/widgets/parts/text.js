@@ -62,7 +62,11 @@ export function current(v) {
     return typeof v === 'function' ? v() : v;
 }
 
-/** @param {unknown} v */
-function is_empty(v) {
+/**
+ * Whether `v` shows nothing as text: `null`, `false` or `''`; `0` shows.
+ *
+ * @param {unknown} v
+ */
+export function is_empty(v) {
     return v == null || v === false || v === '';
 }

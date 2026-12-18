@@ -12,7 +12,6 @@ import { Bounds } from './bounds.js';
 import { apply_common, input_of, needs_input } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
-import { Widget } from './widget.js';
 
 const THROTTLE_MS = 50;
 // Longer than a DDC/CI write's 5 s timeout.
@@ -48,7 +47,9 @@ export const slider = define({
             if (!held && !settle.waiting()) widget.set('adjustment.value', bounds.clamp(wanted));
         };
         const settle = settling(show);
-        bind_range(bounds, bp, mount, show);
+        // The step is kept here too, so a move snaps without reading GTK back.
+        const step = { size: 1 };
+        bind_range(bounds, step, bp, mount, show);
         bind_prop(bp, 'value', mount, (v) => {
             // A level that doesn't apply (`null`) shows as the lower end.
             wanted = v ?? -Infinity;
@@ -66,7 +67,7 @@ export const slider = define({
         });
         mount.on(widget, 'change', (v) => {
             if (held) settle.moved();
-            changes.move(snap(v, widget), held);
+            changes.move(snapped(v, bounds.min, Math.max(bounds.min, bounds.max), step.size), held);
         });
         return apply_common(widget, bp, mount);
     },
@@ -155,33 +156,24 @@ export function settling(show, ms = SETTLE_MS) {
  * to the range.
  *
  * @param {Bounds} bounds
+ * @param {{ size: number }} step updated with the scale's `step_increment`
  * @param {import('./blueprint.js').Blueprint} bp
  * @param {import('./mount.js').Mount} mount
  * @param {() => void} show
  */
-function bind_range(bounds, bp, mount, show) {
+function bind_range(bounds, step, bp, mount, show) {
     bounds.bind(bp, mount, show);
     bind_prop(bp, 'step', mount, (v) => {
         if (v <= 0) return;
+        step.size = v;
         bounds.widget.set('adjustment.step_increment', v);
         bounds.widget.set('adjustment.page_increment', v * 10);
     });
 }
 
 /**
- * `v` rounded to the scale's step from its lower end.
+ * `v` rounded to `step` from `low`, kept within `low` and `high`.
  *
- * @param {number} v
- * @param {Widget} scale
- */
-function snap(v, scale) {
-    const [low, high, step] = ['lower', 'upper', 'step_increment'].map((p) =>
-        scale.get(`adjustment.${p}`),
-    );
-    return snapped(v, low, high, step);
-}
-
-/**
  * @param {number} v
  * @param {number} low
  * @param {number} high
