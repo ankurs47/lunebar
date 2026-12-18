@@ -168,7 +168,6 @@ export function origin_note(f) {
 function now_tile(wx, f) {
     const code = () => ({ code: f().now.code, night: wx.night.get() });
     const outlook = derive(() => rain_outlook(f(), wx.clock.get()));
-    const dry = () => (outlook.get() ?? '').startsWith('Dry');
     return w.section(null, [
         w.row(
             [
@@ -178,23 +177,34 @@ function now_tile(wx, f) {
                         condition_tone(condition(code().code, code().night).kind, code().night),
                 }),
                 w.display(() => `${f().now.temp}°`),
-                w.column(
-                    [
-                        w.title(() => condition(f().now.code, false).text, { xalign: 0 }),
-                        w.detail(() => `Feels like ${f().now.feels_like}°`, { xalign: 0 }),
-                        w.label(() => outlook.get() ?? '', {
-                            xalign: 0,
-                            tone: () => (dry() ? null : 'info'),
-                            emphasis: () => (dry() ? 'dim' : 'strong'),
-                            visible: () => outlook.get() !== null,
-                        }),
-                    ],
-                    { gap: 'xs', valign: 'center' },
-                ),
+                now_text(f, outlook),
             ],
             { gap: 'lg' },
         ),
     ]);
+}
+
+/**
+ * The condition, what it feels like and the rain outlook, one over the other.
+ *
+ * @param {() => Forecast} f
+ * @param {{ get: () => string | null }} outlook
+ */
+function now_text(f, outlook) {
+    const dry = () => (outlook.get() ?? '').startsWith('Dry');
+    return w.column(
+        [
+            w.title(() => condition(f().now.code, false).text, { xalign: 0 }),
+            w.detail(() => `Feels like ${f().now.feels_like}°`, { xalign: 0 }),
+            w.label(() => outlook.get() ?? '', {
+                xalign: 0,
+                tone: () => (dry() ? null : 'info'),
+                emphasis: () => (dry() ? 'dim' : 'strong'),
+                visible: () => outlook.get() !== null,
+            }),
+        ],
+        { gap: 'xs', valign: 'center' },
+    );
 }
 
 /**

@@ -8,7 +8,6 @@ import { condition, condition_classes, condition_tone, forecast, OPTIONS } from 
 import { forecast_view, rain_outlook } from './weather_forecast.js';
 
 /** @typedef {import('./weather_data.js').Forecast} Forecast */
-/** @typedef {import('./weather_data.js').Kind} Kind */
 /** @typedef {import('./weather_data.js').Weather} Weather */
 
 // The bar

@@ -85,21 +85,26 @@ function bar_spec(name, options) {
         height: option(pixels, 'height', 0),
         exclusive: option(boolean, 'exclusive', true),
         namespace: option(namespace, 'namespace', 'lunebar'),
-        // `position-<edge>`, so base.css turns edge-aware variables (theming.md) the right way; not
-        // a bare `top`, which a bar's name may already be.
-        classes: [
-            ...new Set([
-                'bar',
-                name,
-                options.position === 'bottom' ? 'position-bottom' : 'position-top',
-                ...(errors.check(() => class_names(options.class, `${path}.class`)) ?? []),
-            ]),
-        ],
+        classes: bar_classes(name, options, errors),
         margin: errors.check(() => margins(options.margin ?? 0, `${path}.margin`)) ?? zero,
         hide_on_fullscreen: option(boolean, 'hide_on_fullscreen', false),
     };
     errors.throw_any();
     return /** @type {BarSpec} */ (spec);
+}
+
+/**
+ * A bar's CSS classes: `bar`, its name, `position-<edge>` (so base.css turns edge-aware variables
+ * (theming.md) the right way; not a bare `top`, which a bar's name may already be) and its own.
+ *
+ * @param {string} name
+ * @param {import('./config.js').BarConfig} options
+ * @param {Errors} errors
+ */
+function bar_classes(name, options, errors) {
+    const own = errors.check(() => class_names(options.class, `bars.${name}.class`)) ?? [];
+    const edge = options.position === 'bottom' ? 'position-bottom' : 'position-top';
+    return [...new Set(['bar', name, edge, ...own])];
 }
 
 /** ConfigErrors collected, so one pass reports every bad value. */

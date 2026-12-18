@@ -3028,7 +3028,6 @@ type Api = {
 };
 
 /** @typedef {import('./weather_data.js').Forecast} Forecast */
-/** @typedef {import('./weather_data.js').Kind} Kind */
 /** @typedef {import('./weather_data.js').Weather} Weather */
 /**
  * `w.weather({ location, units, refresh, api })`. Its forecast is made once per call, so every
