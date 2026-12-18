@@ -1,6 +1,7 @@
 // The capability set (capabilities.md): what the running backend can provide, fixed once it has
 // started, and handed to JS as `bar.caps`.
 use crate::engine::Value;
+use crate::wayland::Globals;
 
 /// One capability, named after the feature, not the protocol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +78,19 @@ impl Cap {
     }
 }
 
+/// What the compositor's Wayland globals give whatever the backend: blur, window capture and idle
+/// inhibit. Probed once, for every backend.
+pub fn from_wayland_globals(globals: &Globals) -> Caps {
+    let capture = globals.has("ext_image_copy_capture_manager_v1")
+        && globals.has("ext_foreign_toplevel_image_capture_source_manager_v1");
+    let pairs = [
+        (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
+        (Cap::WindowCapture, capture),
+        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
+    ];
+    pairs.into_iter().filter(|(_, has)| *has).fold(Caps::default(), |caps, (c, _)| caps.with(c))
+}
+
 /// A set of capabilities.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Caps(u32);
@@ -96,6 +110,10 @@ impl Caps {
 
     pub fn without(self, cap: Cap) -> Self {
         Self(self.0 & !cap.bit())
+    }
+
+    pub fn union(self, other: Caps) -> Self {
+        Self(self.0 | other.0)
     }
 
     /// The capabilities not in the set, in the table's order.
@@ -142,6 +160,30 @@ mod tests {
             assert_eq!(Cap::from_name(cap.name()), Some(cap));
         }
         assert_eq!(Cap::from_name("window"), None);
+    }
+
+    fn globals(interfaces: &[&str]) -> Globals {
+        let global = |(name, interface): (u32, &&str)| crate::wayland::Global {
+            name,
+            interface: (*interface).to_owned(),
+            version: 1,
+        };
+        Globals(interfaces.iter().zip(1..).map(|(i, n)| global((n, i))).collect())
+    }
+
+    #[test]
+    fn the_globals_give_blur_capture_and_stay_awake() {
+        assert_eq!(from_wayland_globals(&globals(&["wl_compositor"])), Caps::default());
+        let all = from_wayland_globals(&globals(&[
+            "ext_background_effect_manager_v1",
+            "ext_image_copy_capture_manager_v1",
+            "ext_foreign_toplevel_image_capture_source_manager_v1",
+            "zwp_idle_inhibit_manager_v1",
+        ]));
+        assert_eq!(all, Caps::of(&[Cap::Blur, Cap::WindowCapture, Cap::StayAwake]));
+        // Capture needs both globals.
+        let half = from_wayland_globals(&globals(&["ext_image_copy_capture_manager_v1"]));
+        assert!(!half.has(Cap::WindowCapture));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 // The Niri backend (capabilities.md): Niri's JSON IPC on `$NIRI_SOCKET`. One connection is given
 // over to the event stream, which sends the full state on connecting and then each change; each
-// command opens one of its own. Blur comes from the Wayland globals.
+// command opens one of its own.
 mod events;
 mod requests;
 mod state;
@@ -12,22 +12,19 @@ use std::time::Duration;
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
 use gtk::gio;
-use wayland_client::Connection;
 
-use super::backend::{Backend, spawn_logged};
+use super::backend::{Backend, Wayland, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
 use super::within;
 use crate::host::streams::{Ended, Stream};
-use crate::wayland::{Globals, Registry};
 use state::State;
 
-/// What Niri offers over IPC, plus blur and idle inhibit if the compositor has their globals.
-/// Niri's IPC reports no fullscreen state, and it has no per-window capture. A dropdown's entry
-/// gets keys once the bar asks for them (measured, #70).
-fn caps_from(globals: &Globals) -> Caps {
-    let ipc = Caps::of(&[
+/// What Niri offers over IPC. Its IPC reports no fullscreen state. A dropdown's entry gets keys
+/// once the bar asks for them (measured, #70).
+fn ipc_caps() -> Caps {
+    Caps::of(&[
         Cap::EntryKeys,
         Cap::Workspaces,
         Cap::Windows,
@@ -39,12 +36,7 @@ fn caps_from(globals: &Globals) -> Caps {
         Cap::Overview,
         Cap::PowerOffMonitors,
         Cap::Quit,
-    ]);
-    let pairs = [
-        (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
-        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
-    ];
-    pairs.into_iter().filter(|(_, has)| *has).fold(ipc, |caps, (c, _)| caps.with(c))
+    ])
 }
 
 // How long a command waits for Niri's answer.
@@ -52,8 +44,8 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub struct Niri {
     socket: Option<String>,
-    /// While running: the event stream, and the probe's queue, which takes the registry's events.
-    running: RefCell<Option<(Stream, Registry)>>,
+    /// While running: the event stream.
+    running: RefCell<Option<Stream>>,
 }
 
 impl Niri {
@@ -86,17 +78,13 @@ impl Backend for Niri {
 
     fn start<'a>(
         &'a self,
-        wayland: &'a Connection,
+        _: &'a Wayland<'a>,
         items: &Rc<Items>,
     ) -> LocalBoxFuture<'a, Result<Caps, String>> {
         let items = items.clone();
         Box::pin(async move {
-            // Niri first: without it, generic takes over and probes for itself.
-            let events = self.connect(&items).await?;
-            let registry = Registry::probe(wayland).await?;
-            let caps = caps_from(&registry.globals);
-            *self.running.borrow_mut() = Some((events, registry));
-            Ok(caps)
+            *self.running.borrow_mut() = Some(self.connect(&items).await?);
+            Ok(ipc_caps())
         })
     }
 

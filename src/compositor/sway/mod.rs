@@ -1,7 +1,7 @@
 // The Sway backend (capabilities.md): Sway's i3 IPC on `$SWAYSOCK` (sway-ipc(7)). One connection
 // is subscribed to the events; mode and title changes apply in place, the rest fetch a new
 // snapshot (`GET_WORKSPACES`, `GET_TREE`, `GET_INPUTS`, `GET_BINDING_STATE`), each request and
-// command on a connection of its own. Blur and window capture come from the Wayland globals.
+// command on a connection of its own.
 mod ipc;
 mod live;
 mod messages;
@@ -12,21 +12,18 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use wayland_client::Connection;
 
-use super::backend::{Backend, spawn_logged};
+use super::backend::{Backend, Wayland, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
 use super::refetch;
-use crate::wayland::{Globals, Registry};
 use live::{Live, Subscription};
 
-/// What Sway offers over IPC, plus blur, window capture and idle inhibit if the compositor has
-/// their globals.
-/// It has no scrolling layout or overview, and a dropdown gets no keys (measured).
-fn caps_from(globals: &Globals) -> Caps {
-    let ipc = Caps::of(&[
+/// What Sway offers over IPC. It has no scrolling layout or overview, and a dropdown gets no keys
+/// (measured).
+fn ipc_caps() -> Caps {
+    Caps::of(&[
         Cap::Workspaces,
         Cap::Windows,
         Cap::WindowWorkspaces,
@@ -37,23 +34,15 @@ fn caps_from(globals: &Globals) -> Caps {
         Cap::Modes,
         Cap::PowerOffMonitors,
         Cap::Quit,
-    ]);
-    let capture = globals.has("ext_image_copy_capture_manager_v1")
-        && globals.has("ext_foreign_toplevel_image_capture_source_manager_v1");
-    let pairs = [
-        (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
-        (Cap::WindowCapture, capture),
-        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
-    ];
-    pairs.into_iter().filter(|(_, has)| *has).fold(ipc, |caps, (c, _)| caps.with(c))
+    ])
 }
 
 pub struct Sway {
     socket: Option<String>,
     /// Once connected: the state the events keep.
     live: RefCell<Option<Rc<Live>>>,
-    /// While running: the event subscription and the probe's queue.
-    running: RefCell<Option<(Subscription, Registry)>>,
+    /// While running: the event subscription.
+    running: RefCell<Option<Subscription>>,
 }
 
 impl Sway {
@@ -86,17 +75,13 @@ impl Backend for Sway {
 
     fn start<'a>(
         &'a self,
-        wayland: &'a Connection,
+        _: &'a Wayland<'a>,
         items: &Rc<Items>,
     ) -> LocalBoxFuture<'a, Result<Caps, String>> {
         let items = items.clone();
         Box::pin(async move {
-            // Sway first: without it, generic takes over and probes for itself.
-            let events = self.connect(&items).await?;
-            let registry = Registry::probe(wayland).await?;
-            let caps = caps_from(&registry.globals);
-            *self.running.borrow_mut() = Some((events, registry));
-            Ok(caps)
+            *self.running.borrow_mut() = Some(self.connect(&items).await?);
+            Ok(ipc_caps())
         })
     }
 

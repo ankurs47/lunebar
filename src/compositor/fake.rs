@@ -3,13 +3,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use futures_util::future::LocalBoxFuture;
-use wayland_client::Connection;
-
-use super::backend::Backend;
+use super::backend::{Backend, Wayland};
 use super::caps::Caps;
 use super::command::Command;
 use super::items::Items;
+use futures_util::future::LocalBoxFuture;
 
 #[derive(Default)]
 pub struct Fake {
@@ -30,7 +28,7 @@ impl Backend for Fake {
 
     fn start<'a>(
         &'a self,
-        _: &'a Connection,
+        _: &'a Wayland<'a>,
         _: &Rc<Items>,
     ) -> LocalBoxFuture<'a, Result<Caps, String>> {
         Box::pin(async { Ok(Caps::default()) })

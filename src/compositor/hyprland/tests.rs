@@ -250,20 +250,9 @@ fn without_an_instance_it_fails() {
 }
 
 #[test]
-fn caps_are_hyprlands_with_blur_and_capture_from_the_globals() {
-    let caps = caps_from(&Globals::default());
+fn caps_are_hyprlands() {
+    let caps = ipc_caps();
     assert!(caps.has(Cap::Modes) && caps.has(Cap::Fullscreen) && caps.has(Cap::PopupKeys));
     assert!(caps.has(Cap::EntryKeys));
     assert!(!caps.has(Cap::Overview) && !caps.has(Cap::Columns) && !caps.has(Cap::Blur));
-    let global = |interface: &str| crate::wayland::Global {
-        name: 1,
-        interface: interface.into(),
-        version: 1,
-    };
-    let all = Globals(vec![
-        global("ext_background_effect_manager_v1"),
-        global("ext_image_copy_capture_manager_v1"),
-        global("ext_foreign_toplevel_image_capture_source_manager_v1"),
-    ]);
-    assert!(caps_from(&all).has(Cap::Blur) && caps_from(&all).has(Cap::WindowCapture));
 }

@@ -112,15 +112,9 @@ fn without_a_socket_it_fails() {
 }
 
 #[test]
-fn caps_are_niris_with_blur_from_the_globals() {
-    let caps = caps_from(&Globals::default());
+fn caps_are_niris() {
+    let caps = ipc_caps();
     assert!(caps.has(Cap::Overview) && caps.has(Cap::Columns) && !caps.has(Cap::Blur));
     assert!(caps.has(Cap::WindowWorkspaces) && caps.has(Cap::EntryKeys));
     assert!(!caps.has(Cap::Fullscreen) && !caps.has(Cap::WindowCapture));
-    let blur = crate::wayland::Global {
-        name: 1,
-        interface: "ext_background_effect_manager_v1".into(),
-        version: 1,
-    };
-    assert!(caps_from(&Globals(vec![blur])).has(Cap::Blur));
 }

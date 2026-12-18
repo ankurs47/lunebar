@@ -8,17 +8,27 @@ use wayland_client::Connection;
 use super::caps::Caps;
 use super::command::Command;
 use super::items::Items;
+use crate::wayland::Registry;
+
+/// What the compositor probed once, for the backend that starts.
+pub struct Wayland<'a> {
+    /// GDK's connection.
+    pub connection: &'a Connection,
+    /// The globals the compositor announced, and the registry to bind them from.
+    pub registry: &'a Registry,
+    pub display: &'a gtk::gdk::Display,
+}
 
 pub trait Backend {
     /// What `svc.compositor.name` reports.
     fn name(&self) -> &'static str;
 
-    /// Connects, probes the Wayland globals on `wayland` (GDK's connection) for the features that
-    /// come from protocols, fills `items` with the first snapshot and keeps them up to date, and
-    /// returns the capabilities.
+    /// Connects, fills `items` with the first snapshot and keeps them up to date, and returns the
+    /// capabilities of its own: what the globals give every backend (`caps::from_wayland_globals`)
+    /// is added after.
     fn start<'a>(
         &'a self,
-        wayland: &'a Connection,
+        wayland: &'a Wayland<'a>,
         items: &Rc<Items>,
     ) -> LocalBoxFuture<'a, Result<Caps, String>>;
 

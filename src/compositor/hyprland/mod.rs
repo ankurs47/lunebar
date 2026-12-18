@@ -1,8 +1,7 @@
 // The Hyprland backend (capabilities.md): Hyprland's two sockets in
 // `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/`. The event stream (`.socket2.sock`) says
 // what changed; a few events apply in place, the rest make the backend fetch a new snapshot over
-// the request socket (`.socket.sock`), which takes one request per connection. Blur and window
-// capture come from the Wayland globals.
+// the request socket (`.socket.sock`), which takes one request per connection.
 mod events;
 mod live;
 mod messages;
@@ -16,23 +15,21 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
-use wayland_client::Connection;
 
-use super::backend::{Backend, spawn_logged};
+use super::backend::{Backend, Wayland, spawn_logged};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::Items;
 use super::refetch;
 use super::within;
 use crate::host::streams::Stream;
-use crate::wayland::{Globals, Registry};
 use live::Live;
 use requests::Syntax;
 
-/// What Hyprland offers over IPC, plus blur, window capture and idle inhibit if the compositor has
-/// their globals. Its IPC reports no scrolling-layout columns. A dropdown and its entries get keys (measured).
-fn caps_from(globals: &Globals) -> Caps {
-    let ipc = Caps::of(&[
+/// What Hyprland offers over IPC. Its IPC reports no scrolling-layout columns. A dropdown and its
+/// entries get keys (measured).
+fn ipc_caps() -> Caps {
+    Caps::of(&[
         Cap::Workspaces,
         Cap::Windows,
         Cap::WindowWorkspaces,
@@ -45,15 +42,7 @@ fn caps_from(globals: &Globals) -> Caps {
         Cap::Quit,
         Cap::PopupKeys,
         Cap::EntryKeys,
-    ]);
-    let capture = globals.has("ext_image_copy_capture_manager_v1")
-        && globals.has("ext_foreign_toplevel_image_capture_source_manager_v1");
-    let pairs = [
-        (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
-        (Cap::WindowCapture, capture),
-        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
-    ];
-    pairs.into_iter().filter(|(_, has)| *has).fold(ipc, |caps, (c, _)| caps.with(c))
+    ])
 }
 
 // How long one request may take.
@@ -69,8 +58,8 @@ struct Sockets {
 pub struct Hyprland {
     sockets: Option<Sockets>,
     syntax: Cell<Syntax>,
-    /// While running: the event stream, the state it keeps, and the probe's queue.
-    running: RefCell<Option<(Stream, Rc<Live>, Registry)>>,
+    /// While running: the event stream and the state it keeps.
+    running: RefCell<Option<(Stream, Rc<Live>)>>,
 }
 
 impl Hyprland {
@@ -107,17 +96,13 @@ impl Backend for Hyprland {
 
     fn start<'a>(
         &'a self,
-        wayland: &'a Connection,
+        _: &'a Wayland<'a>,
         items: &Rc<Items>,
     ) -> LocalBoxFuture<'a, Result<Caps, String>> {
         let items = items.clone();
         Box::pin(async move {
-            // Hyprland first: without it, generic takes over and probes for itself.
-            let (events, live) = self.connect(&items).await?;
-            let registry = Registry::probe(wayland).await?;
-            let caps = caps_from(&registry.globals);
-            *self.running.borrow_mut() = Some((events, live, registry));
-            Ok(caps)
+            *self.running.borrow_mut() = Some(self.connect(&items).await?);
+            Ok(ipc_caps())
         })
     }
 

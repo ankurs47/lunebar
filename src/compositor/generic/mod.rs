@@ -11,54 +11,57 @@ use std::rc::{Rc, Weak};
 use futures_util::future::LocalBoxFuture;
 use gtk::prelude::*;
 use wayland_client::protocol::wl_registry::WlRegistry;
-use wayland_client::{Connection, Proxy, QueueHandle};
+use wayland_client::{Proxy, QueueHandle};
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 
-use super::backend::Backend;
+use super::backend::{Backend, Wayland};
 use super::caps::{Cap, Caps};
 use super::command::Command;
 use super::items::{Items, Window, Workspace};
-use crate::wayland::{Globals, Pump, Synced, probe};
+use crate::wayland::{Globals, Pump, Registry, Synced};
 use toplevels::Toplevels;
 use workspaces::Workspaces;
 
 const WORKSPACES: &str = "ext_workspace_manager_v1";
 const TOPLEVELS: &str = "zwlr_foreign_toplevel_manager_v1";
 
-/// What the generic backend reports from the globals `globals` lists. It runs no commands, so none
-/// of the capabilities that are only commands (`power_off_monitors`) are among them.
+/// What the lists the globals `globals` list give. The backend runs no commands, so no capability
+/// that is only a command (`power_off_monitors`) is among them.
 fn caps_from(globals: &Globals) -> Caps {
     let pairs = [
         (Cap::Workspaces, globals.has(WORKSPACES)),
         (Cap::Windows, globals.has(TOPLEVELS)),
         (Cap::Fullscreen, globals.has(TOPLEVELS)),
-        (Cap::Blur, globals.has("ext_background_effect_manager_v1")),
-        (
-            Cap::WindowCapture,
-            globals.has("ext_image_copy_capture_manager_v1")
-                && globals.has("ext_foreign_toplevel_image_capture_source_manager_v1"),
-        ),
-        (Cap::StayAwake, globals.has("zwp_idle_inhibit_manager_v1")),
     ];
     pairs.into_iter().filter(|(_, has)| *has).fold(Caps::default(), |caps, (c, _)| caps.with(c))
 }
 
 /// The state the generic queue's events are dispatched to.
-#[derive(Default)]
 pub struct State {
     workspaces: Workspaces,
     toplevels: Toplevels,
     /// A `done` committed changes since the lists were last taken.
     changed: bool,
+    /// Names the outputs by connector.
+    display: gtk::gdk::Display,
 }
 
 impl State {
+    fn new(display: gtk::gdk::Display) -> Self {
+        Self {
+            workspaces: Workspaces::default(),
+            toplevels: Toplevels::default(),
+            changed: false,
+            display,
+        }
+    }
+
     fn take_changes(&mut self) -> Option<(Vec<Workspace>, Vec<Window>)> {
         if !std::mem::take(&mut self.changed) {
             return None;
         }
-        let connectors = connectors();
+        let connectors = connectors(&self.display);
         let by_output = |output| connectors.get(&output).cloned();
         let windows = self.toplevels.list(by_output);
         let mut workspaces = self.workspaces.list(by_output);
@@ -89,10 +92,9 @@ fn toggle(list: &mut Vec<u32>, item: u32, present: bool) {
 }
 
 /// The connector name of each `wl_output`, by protocol id, from GDK's monitors.
-fn connectors() -> HashMap<u32, String> {
-    let Some(display) = gtk::gdk::Display::default() else { return HashMap::new() };
-    let monitors = display.monitors();
-    monitors
+fn connectors(display: &gtk::gdk::Display) -> HashMap<u32, String> {
+    display
+        .monitors()
         .iter::<gtk::gdk::Monitor>()
         .filter_map(|m| m.ok().and_downcast::<gdk_wayland::WaylandMonitor>())
         .filter_map(|m| Some((m.wl_output()?.id().protocol_id(), m.connector()?.into())))
@@ -112,23 +114,24 @@ impl Backend for Generic {
 
     fn start<'a>(
         &'a self,
-        wayland: &'a Connection,
+        wayland: &'a Wayland<'a>,
         items: &Rc<Items>,
     ) -> LocalBoxFuture<'a, Result<Caps, String>> {
         let items = Rc::downgrade(items);
         *self.items.borrow_mut() = items.clone();
         Box::pin(async move {
-            let pump = Pump::new(wayland, State::default(), State::take_changes, {
+            let state = State::new(wayland.display.clone());
+            let pump = Pump::new(wayland.connection, state, State::take_changes, {
                 move |(workspaces, windows)| publish(&items, workspaces, windows)
             });
-            let (registry, globals) = probe(&pump).await?;
+            let Registry { globals, proxy, .. } = wayland.registry;
             let synced = pump.with(|_, handle| {
-                bind(&registry, &globals, handle);
-                Synced::request(wayland, handle)
+                bind(proxy, globals, handle);
+                Synced::request(wayland.connection, handle)
             });
             synced.await.map_err(|_| "the first snapshot was dropped".to_owned())?;
             *self.pump.borrow_mut() = Some(pump);
-            Ok(caps_from(&globals))
+            Ok(caps_from(globals))
         })
     }
 
@@ -198,18 +201,9 @@ mod tests {
     #[test]
     fn caps_follow_the_globals() {
         assert_eq!(caps_from(&globals(&["wl_compositor"])), Caps::default());
-        let sway = caps_from(&globals(&[
-            WORKSPACES,
-            TOPLEVELS,
-            "zwlr_output_power_manager_v1",
-            "ext_image_copy_capture_manager_v1",
-            "ext_foreign_toplevel_image_capture_source_manager_v1",
-        ]));
-        let expected = [Cap::Workspaces, Cap::Windows, Cap::Fullscreen, Cap::WindowCapture];
-        // The output-power global alone gives nothing: generic can't send the command.
-        assert_eq!(sway, Caps::of(&expected));
-        let capture_alone = caps_from(&globals(&["ext_image_copy_capture_manager_v1"]));
-        assert!(!capture_alone.has(Cap::WindowCapture));
+        let all = caps_from(&globals(&[WORKSPACES, TOPLEVELS, "zwlr_output_power_manager_v1"]));
+        // The output-power global gives nothing: generic can't send the command.
+        assert_eq!(all, Caps::of(&[Cap::Workspaces, Cap::Windows, Cap::Fullscreen]));
     }
 
     #[test]
