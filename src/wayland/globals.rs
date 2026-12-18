@@ -1,12 +1,18 @@
 // The registry probe (capabilities.md, "Static"): the globals the compositor announces in the
 // first round trip. Later globals are ignored until the next restart.
 use std::sync::Mutex;
+use std::time::Duration;
 
+use futures_channel::oneshot;
+use gtk::glib;
 use wayland_client::protocol::wl_callback::WlCallback;
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::{Connection, Dispatch, Proxy};
 
 use super::{Pump, Synced};
+
+/// How long the first round trip may take before the probe gives up.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A global the compositor announced: its registry name, interface and version.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,9 +67,18 @@ where
         let registry = connection.display().get_registry(handle, Probe::default());
         (registry, Synced::request(connection, handle))
     });
-    synced.await.map_err(|_| "the registry probe was dropped".to_owned())?;
+    answered_within(PROBE_TIMEOUT, synced).await?;
     let globals = registry.data::<Probe>().map(Probe::finish).unwrap_or_default();
     Ok((registry, globals))
+}
+
+/// Waits for the compositor's sync answer, so a stalled compositor can't hang the caller.
+async fn answered_within(timeout: Duration, synced: oneshot::Receiver<()>) -> Result<(), String> {
+    match glib::future_with_timeout(timeout, synced).await {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(_)) => Err("the registry probe was dropped".to_owned()),
+        Err(_) => Err(format!("the compositor didn't answer the registry probe in {timeout:?}")),
+    }
 }
 
 /// The globals on `connection`, for a backend that binds none of them, probed on a queue of its
@@ -127,4 +142,40 @@ macro_rules! delegate_probe {
             }
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{block_on, on_main_context};
+
+    const SHORT: Duration = Duration::from_millis(30);
+
+    #[test]
+    fn a_sync_that_never_answers_times_out() {
+        on_main_context(|| {
+            let (_sender, receiver) = oneshot::channel();
+            let result = block_on(answered_within(SHORT, receiver));
+            assert!(result.is_err_and(|e| e.contains("didn't answer")));
+        });
+    }
+
+    #[test]
+    fn an_answered_sync_passes() {
+        on_main_context(|| {
+            let (sender, receiver) = oneshot::channel();
+            sender.send(()).ok();
+            assert_eq!(block_on(answered_within(SHORT, receiver)), Ok(()));
+        });
+    }
+
+    #[test]
+    fn a_dropped_sync_is_an_error() {
+        on_main_context(|| {
+            let (sender, receiver) = oneshot::channel::<()>();
+            drop(sender);
+            let result = block_on(answered_within(SHORT, receiver));
+            assert!(result.is_err_and(|e| e.contains("dropped")));
+        });
+    }
 }

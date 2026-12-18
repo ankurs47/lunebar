@@ -1,9 +1,10 @@
 // `svc.power.stay_awake` (services.md): a 1×1 click-through overlay surface of its own holding a
 // `zwp_idle_inhibit_v1` while wanted, so the session doesn't idle whatever covers the bars. The
 // manager is bound on first use, on a queue of its own on GDK's connection. A surface the
-// compositor closes (its output went) is replaced on the next idle.
+// compositor closes (its output went) is replaced once an output is back, after a pause.
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use std::time::Duration;
 
 use gdk_wayland::prelude::WaylandSurfaceExtManual;
 use gtk::glib;
@@ -13,9 +14,13 @@ use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1;
 use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1;
 
+use super::reopen::Reopen;
 use crate::wayland::{self, Pump};
 
 const MANAGER: &str = "zwp_idle_inhibit_manager_v1";
+
+/// The pause before a closed surface is replaced.
+const REOPEN_AFTER: Duration = Duration::from_secs(1);
 
 /// The state the inhibitor's queue dispatches to; neither object has events.
 struct Inhibiting;
@@ -46,6 +51,7 @@ pub struct Inhibitor {
     wanted: Cell<bool>,
     binding: RefCell<Binding>,
     held: RefCell<Option<Held>>,
+    reopen: RefCell<Option<Reopen>>,
     on_change: Box<dyn Fn()>,
     weak: Weak<Inhibitor>,
 }
@@ -57,6 +63,7 @@ impl Inhibitor {
             wanted: Cell::new(false),
             binding: RefCell::new(Binding::Unbound),
             held: RefCell::default(),
+            reopen: RefCell::default(),
             on_change: Box::new(on_change),
             weak: weak.clone(),
         })
@@ -124,6 +131,7 @@ impl Inhibitor {
         if !bound || !self.wanted.get() || self.held.borrow().is_some() {
             return;
         }
+        self.reopen.take();
         let window = self.surface();
         let Some(surface) = wl_surface(&window) else {
             window.destroy();
@@ -136,6 +144,7 @@ impl Inhibitor {
     }
 
     fn release(&self) {
+        self.reopen.take();
         if let Some(Held { window, inhibitor }) = self.held.take() {
             inhibitor.destroy();
             window.destroy();
@@ -162,21 +171,31 @@ impl Inhibitor {
         window
     }
 
-    // The compositor closed the surface: drop it, and put up another on the next idle.
+    // The compositor closed the surface: drop it, and put up another once an output is there and
+    // after a pause, so a surface that is closed at once can't spin the main loop.
     fn on_closed(&self) -> impl Fn(&gtk::Window) -> glib::Propagation + 'static {
         let weak = self.weak.clone();
         move |_| {
             if let Some(inhibitor) = weak.upgrade() {
                 inhibitor.release();
-                let weak = inhibitor.weak.clone();
-                glib::idle_add_local_once(move || {
-                    if let Some(inhibitor) = weak.upgrade() {
-                        inhibitor.hold();
-                    }
-                });
+                inhibitor.hold_again();
             }
             glib::Propagation::Stop
         }
+    }
+
+    fn hold_again(&self) {
+        let Some(display) = gtk::gdk::Display::default() else { return };
+        if !self.wanted.get() {
+            return;
+        }
+        let weak = self.weak.clone();
+        let reopen = Reopen::after_output(&display.monitors(), REOPEN_AFTER, move || {
+            if let Some(inhibitor) = weak.upgrade() {
+                inhibitor.hold();
+            }
+        });
+        self.reopen.replace(Some(reopen));
     }
 }
 

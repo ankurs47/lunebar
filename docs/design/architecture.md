@@ -45,7 +45,8 @@ a timeout, not pool jobs. Rules:
 - No synchronous D-Bus: a call needing the bar itself to answer (its own StatusNotifierWatcher)
   would block until GIO's 25 s timeout.
 - No nested main loops.
-- Everything that waits has a timeout (`bar.http`, D-Bus, WebSocket requests).
+- Everything that waits has a timeout (`bar.http`, D-Bus, WebSocket requests, the Wayland registry
+  probe: 5 s, then the backend counts as missing).
 - A promise only helps if the work is really off the main loop.
 
 ## Keeping the main loop responsive

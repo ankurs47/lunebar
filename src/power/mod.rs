@@ -7,6 +7,7 @@ pub mod fake;
 mod inhibitor;
 mod logind;
 mod profiles;
+mod reopen;
 mod resumes;
 
 pub use daemons::Daemons;
