@@ -28,7 +28,7 @@ export const entry = define({
             ? null
             : 'give on_change or on_submit, or a writable signal to set',
     build(bp, mount) {
-        const widget = new Widget('entry');
+        const widget = mount.widget('entry');
         if (bp.props.password === true) {
             widget.set('visibility', false);
             widget.set('input_purpose', 'password');
@@ -42,10 +42,10 @@ export const entry = define({
             if (widget.get('text') !== shown) widget.set('text', shown);
         });
         const typed = typing(bp, mount);
-        widget.on('input', (/** @type {string} */ t) => {
+        mount.on(widget, 'input', (/** @type {string} */ t) => {
             if (t !== shown) typed(t);
         });
-        if ('on_submit' in bp.props) widget.on('submit', handler_of(bp, 'on_submit', mount));
+        if ('on_submit' in bp.props) mount.on(widget, 'submit', handler_of(bp, 'on_submit', mount));
         return apply_common(widget, bp, mount);
     },
 });

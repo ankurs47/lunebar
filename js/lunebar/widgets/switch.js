@@ -17,7 +17,7 @@ export const toggle_switch = define({
     props: { ...COMMON_PROPS, active: value(boolean), on_toggle: fixed(callback) },
     check: needs_input('active', 'on_toggle'),
     build(bp, mount) {
-        const widget = new Widget('switch');
+        const widget = mount.widget('switch');
         /** The signal's last value, as shown. */
         let shown = false;
         // `state` first: the switch then asks for the state it has, which isn't a toggle.
@@ -38,7 +38,7 @@ export const toggle_switch = define({
         const show_signal = () => {
             if (alive) show(shown);
         };
-        widget.on('toggle', (active) => {
+        mount.on(widget, 'toggle', (active) => {
             const result = set(active);
             if (result instanceof Promise) result.then(show_signal, show_signal);
         });

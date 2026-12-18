@@ -1,8 +1,9 @@
 // A GTK widget as JS holds it (architecture.md, "Components are gtk::Widgets"): a handle and the
-// generic widget host functions. A widget belongs to the owner current when it was made, and
-// freeing it with that owner takes it out of the bar.
+// generic widget host functions. A widget belongs to the owner it is made with, and freeing it with
+// that owner takes it out of the bar.
 import { host, subscribe } from '../host.js';
-import { current_owner } from '../owner.js';
+
+/** @typedef {import('../owner.js').Owner} Owner */
 
 /** The primitives' GTK widgets, by the names the host knows. */
 /**
@@ -36,14 +37,17 @@ export class Widget {
     #classes = new Set();
 
     /**
+     * @param {Owner} owner what frees it
      * @param {WidgetType} type
      * @param {Record<string, unknown>} [props] GObject properties by name, enums by nick
      */
-    constructor(type, props = {}) {
+    constructor(owner, type, props = {}) {
         this.type = type;
         /** @type {number} */
         this.id = host.widget(type);
-        current_owner().on_cleanup(() => host.free(this.id));
+        owner.on_cleanup(() => host.free(this.id));
+        // An already disposed owner has freed it by now: nothing to set.
+        if (owner.disposed) return;
         for (const [name, value] of Object.entries(props)) this.set(name, value);
     }
 
@@ -125,16 +129,15 @@ export class Widget {
 
     /**
      * Listens to `event` (`clicked`, `click`, `scroll`, `hover`, `hold`, `change`, `toggle`,
-     * `select`, `notify::<prop>`) until the current owner goes; returns a function that stops
-     * listening sooner.
+     * `select`, `notify::<prop>`) until `owner` goes; returns a function that stops listening
+     * sooner.
      *
+     * @param {Owner} owner what ends the listening
      * @param {string} event
      * @param {Listener} fn gets the event's payload
      */
-    on(event, fn) {
-        const handle = subscribe(current_owner(), 'connect', [this.id, event], (_, payload) =>
-            fn(payload),
-        );
+    on(owner, event, fn) {
+        const handle = subscribe(owner, 'connect', [this.id, event], (_, payload) => fn(payload));
         return () => handle.close();
     }
 

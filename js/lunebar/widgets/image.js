@@ -32,7 +32,7 @@ export const image = define({
     },
     build(bp, mount) {
         // Clipped to the CSS border-radius, since GTK CSS has no `overflow`.
-        const widget = new Widget('picture', { overflow: 'hidden' });
+        const widget = mount.widget('picture', { overflow: 'hidden' });
         bind_prop(bp, 'src', mount, (v) => {
             widget.set('file', v == null || v === '' ? null : file_of(v));
         });

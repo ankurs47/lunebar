@@ -21,7 +21,7 @@ export const scroll = define({
         horizontal: value(boolean),
     },
     build(bp, mount) {
-        const widget = new Widget('scroll', SCROLLS_PAST_LIMIT);
+        const widget = mount.widget('scroll', SCROLLS_PAST_LIMIT);
         bind_prop(bp, 'horizontal', mount, (v) => {
             widget.set('hscrollbar_policy', v ? 'automatic' : 'never');
             widget.set('vscrollbar_policy', v ? 'never' : 'automatic');

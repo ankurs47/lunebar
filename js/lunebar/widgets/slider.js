@@ -37,7 +37,7 @@ export const slider = define({
     },
     check: needs_input('value', 'on_change'),
     build(bp, mount) {
-        const widget = new Widget('scale', {
+        const widget = mount.widget('scale', {
             'adjustment.step_increment': 1,
             'adjustment.page_increment': 10,
         });
@@ -58,13 +58,13 @@ export const slider = define({
         bind_props(widget, bp, mount, { orientation: 'orientation' });
         const set = input_of(bp, 'value', 'on_change', mount);
         const changes = bp.props.live === false ? on_release(set) : live(set);
-        widget.on('hold', (down) => {
+        mount.on(widget, 'hold', (down) => {
             held = down;
             changes.hold(down);
             settle.hold(down);
             show();
         });
-        widget.on('change', (v) => {
+        mount.on(widget, 'change', (v) => {
             if (held) settle.moved();
             changes.move(snap(v, widget), held);
         });

@@ -20,7 +20,7 @@ function box(type, orientation) {
         content: ['children'],
         props: { ...COMMON_PROPS, gap: gap_prop, homogeneous: value(boolean) },
         build(bp, mount) {
-            const widget = new Widget('box', { orientation });
+            const widget = mount.widget('box', { orientation });
             widget.add_class(type);
             bind_gap(widget, bp, mount);
             bind_props(widget, bp, mount, { homogeneous: 'homogeneous' });

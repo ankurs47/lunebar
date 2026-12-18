@@ -430,6 +430,20 @@ test('w.each keeps rows by key, moves them and drops the rest', async () => {
     assert_eq([made, dropped], [3, 1], 'the row with id 1 is kept, not rebuilt');
 });
 
+test('w.group over a w.each follows its rows, whose listeners outlive each update', async () => {
+    const items = state(['a']);
+    const group = mount(w.group([w.each(items, (/** @type {string} */ t) => w.label(t))]));
+    assert_eq(group.get('visible'), true);
+    items.set(['b', 'c']);
+    await settle();
+    items.set([]);
+    await settle();
+    assert_eq(group.get('visible'), false, 'no rows left');
+    items.set(['d']);
+    await settle();
+    assert_eq(group.get('visible'), true);
+});
+
 test('w.each: strings are their own keys; a key function', async () => {
     const names = state(['x', 'y']);
     const box = mount(w.column([w.each(names, (/** @type {string} */ n) => n)]));

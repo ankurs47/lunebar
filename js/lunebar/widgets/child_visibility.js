@@ -42,7 +42,7 @@ export class ChildVisibility {
     /** @param {import('./widget.js').Widget} child */
     #track(child) {
         if (!this.#listeners.has(child)) {
-            const stop = this.owner.run(() => child.on('notify::visible', () => this.#update()));
+            const stop = child.on(this.owner, 'notify::visible', () => this.#update());
             this.#listeners.set(child, stop);
         }
         this.#update();

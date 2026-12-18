@@ -43,7 +43,7 @@ export function check_control(props) {
  * @param {string[]} [classes]
  */
 export function control(content, bp, mount, classes = []) {
-    const widget = new Widget('button');
+    const widget = mount.widget('button');
     // The stable component class, alongside GTK's `button` node name: a rule targeting
     // `.button` survives however a button is made.
     widget.add_class('button', ...classes);

@@ -24,7 +24,7 @@ export const graph = define({
         smooth: value(boolean),
     },
     build(bp, mount) {
-        const widget = new Widget('graph');
+        const widget = mount.widget('graph');
         bind_prop(bp, 'values', mount, (v) =>
             widget.set(
                 'values',

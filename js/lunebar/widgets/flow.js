@@ -21,7 +21,7 @@ export const flow = define({
         homogeneous: value(boolean),
     },
     build(bp, mount) {
-        const widget = new Widget('flow', { selection_mode: 'none' });
+        const widget = mount.widget('flow', { selection_mode: 'none' });
         bind_prop(bp, 'homogeneous', mount, (v) => widget.set('homogeneous', v));
         bind_prop(bp, 'max_per_line', mount, (v) =>
             widget.set('max_children_per_line', Math.max(1, Math.round(v))),

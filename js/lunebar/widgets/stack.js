@@ -60,7 +60,7 @@ export const stack = define({
         transition: value(one_of(...TRANSITIONS)),
     },
     build(bp, mount) {
-        const widget = new Widget('stack', {
+        const widget = mount.widget('stack', {
             hhomogeneous: false,
             vhomogeneous: false,
             interpolate_size: true,

@@ -30,7 +30,7 @@ export const progress = define({
         orientation: value(orientation),
     },
     build(bp, mount) {
-        const widget = new Widget('level_bar');
+        const widget = mount.widget('level_bar');
         const bounds = new Bounds(widget, 'min_value', 'max_value', 100);
         let level = 0;
         /** @type {Record<string, number>} */

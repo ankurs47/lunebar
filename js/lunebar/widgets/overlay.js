@@ -13,7 +13,7 @@ export const overlay = define({
     content: ['children'],
     props: { ...COMMON_PROPS },
     build(bp, mount) {
-        const widget = new Widget('overlay');
+        const widget = mount.widget('overlay');
         const [base, ...overlays] = bp.children;
         if (base !== undefined) widget.set('child', build(base, mount));
         fill_box(widget, overlays, mount);

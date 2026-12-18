@@ -14,7 +14,7 @@ export const spinner = define({
     content: ['spinning'],
     props: { ...COMMON_PROPS, spinning: value(boolean) },
     build(bp, mount) {
-        const widget = new Widget('spinner', { spinning: true });
+        const widget = mount.widget('spinner', { spinning: true });
         bind_props(widget, bp, mount, { spinning: 'spinning' });
         return apply_common(widget, bp, mount);
     },

@@ -15,7 +15,7 @@ export const separator = define({
     content: [],
     props: { ...COMMON_PROPS, orientation: value(orientation) },
     build(bp, mount) {
-        const widget = new Widget('separator');
+        const widget = mount.widget('separator');
         bind_props(widget, bp, mount, { orientation: 'orientation' });
         return apply_common(widget, bp, mount);
     },

@@ -24,7 +24,7 @@ export const revealer = define({
         duration: value(duration),
     },
     build(bp, mount) {
-        const widget = new Widget('revealer');
+        const widget = mount.widget('revealer');
         bind_props(widget, bp, mount, { transition: 'transition_type' });
         bind_prop(bp, 'duration', mount, (v) =>
             widget.set('transition_duration', Math.round(seconds(v) * 1000)),
