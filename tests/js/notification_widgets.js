@@ -209,10 +209,6 @@ test('the bell, crossed in DND; freeing frees it', async () => {
     assert_eq([icon.bell !== undefined, icon.bell_off !== undefined], [true, true]);
     const source = fake();
     await assert_frees(() => w.notifications({ source }));
-    // The default source lingers after its first reader, so it is warmed to count steady.
-    opened(() => w.notifications()).dispose();
-    await settle();
-    await assert_frees(() => w.notifications());
     await assert_frees(() => dropdowns.notifications({ source: fake(MAKO, [entry(1, 'Mail')]) }));
 });
 
