@@ -131,8 +131,11 @@ owner's cancel, never auto-starting (`proxy_on` takes a connection, more flags a
 interface on a changing set of paths, abandoning proxies still being made when a path goes, so
 no backend needs a generation counter for late callbacks. Calls without a proxy are
 `dbus::call` and `dbus::call_interactive` (polkit may ask first), on a `dbus::Object` (name,
-path, interface). Until #369 moves them, some backends still connect and call through `gio`
-directly.
+path, interface); `dbus::call_on` calls the object a proxy stands for, and `dbus::call_starting`
+may start the daemon (GeoClue, the one service the bar may start). `ProxySet`'s `Hook` gets each new
+`WatchedProxy` and returns it with its own handlers added. Each backend takes its `Bus` in its
+constructor (`app` wires `Bus::System` or `Bus::Session`); what it is still making or reading is a
+task it owns and aborts, so none keeps a generation counter for replies.
 
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
 canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,

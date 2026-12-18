@@ -23,7 +23,7 @@ pub use call::{call, call_interactive, call_on, call_starting};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
-pub use proxy::{proxy, proxy_on, system_proxy};
+pub use proxy::{proxy, proxy_on};
 pub use proxy_set::{Hook, ProxySet};
 pub use watched_proxy::WatchedProxy;
 
