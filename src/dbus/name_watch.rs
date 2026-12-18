@@ -82,7 +82,6 @@ impl Drop for NameWatch {
 
 #[cfg(test)]
 mod tests {
-    use std::process::Command;
 
     use gtk::glib;
 
@@ -124,12 +123,7 @@ mod tests {
     #[test]
     fn a_bus_that_cannot_be_reached_has_no_owner() {
         let test = "dbus::name_watch::tests::reports_none_without_a_system_bus";
-        let status = Command::new(std::env::current_exe().expect("the test binary"))
-            .args(["--exact", test, "--ignored", "--test-threads=1"])
-            .env("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus")
-            .status()
-            .expect("the child test runs");
-        assert!(status.success(), "the child test: {status}");
+        crate::testing::run_child_test(test, &[crate::testing::NO_SYSTEM_BUS]);
     }
 
     #[test]

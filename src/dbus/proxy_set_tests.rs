@@ -69,12 +69,7 @@ fn a_new_proxy_is_hooked_before_the_change() {
 #[test]
 fn a_proxy_that_cannot_be_made_settles_the_set_with_a_change() {
     let test = "dbus::proxy_set::tests::reports_a_proxy_without_a_system_bus";
-    let status = std::process::Command::new(std::env::current_exe().expect("the test binary"))
-        .args(["--exact", test, "--ignored", "--test-threads=1"])
-        .env("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus")
-        .status()
-        .expect("the child test runs");
-    assert!(status.success(), "the child test: {status}");
+    crate::testing::run_child_test(test, &[crate::testing::NO_SYSTEM_BUS]);
 }
 
 #[test]
