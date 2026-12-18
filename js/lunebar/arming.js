@@ -3,8 +3,8 @@
 // within the timeout runs it. One key is armed at a time, so a list arms one row and a lone button
 // uses any key. Its timers belong to the owner it was made in: made in a dropdown's function, it's
 // freed, and so disarmed, when the dropdown closes.
-import { argument, check_options } from './arguments.js';
-import { callback, duration, string } from './checks.js';
+import { argument, check_options, interval } from './arguments.js';
+import { callback, string } from './checks.js';
 import { current_owner } from './owner.js';
 import { State } from './signal.js';
 import { seconds } from './time.js';
@@ -30,7 +30,7 @@ const TICK = 30;
  * @returns {Arming}
  */
 export function arming(options = {}) {
-    const { timeout = 3 } = check_options('bar.arming', { timeout: duration }, options);
+    const { timeout = 3 } = check_options('bar.arming', { timeout: interval }, options);
     const ms = seconds(timeout) * 1000;
     const armed = /** @type {State<string | null>} */ (new State(null));
     const left = new State(1);

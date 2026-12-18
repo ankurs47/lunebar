@@ -126,4 +126,21 @@ test('X-Poll-Interval stretches the poll that made the request', async () => {
     assert_eq(host.http_hits().length - before, 2, 'one run in 100 ms');
 });
 
+test('an X-Poll-Interval that is not a finite number is ignored', async () => {
+    host.http_route('/forever', { headers: { 'X-Poll-Interval': 'Infinity' }, body: '1' });
+    const before = host.http_hits().length;
+    const p = poll(
+        '20ms',
+        /** @returns {Generator<Promise<unknown>, unknown, unknown>} */
+        function* () {
+            return yield http.get(`${base}/forever`);
+        },
+    );
+    const stop = effect(() => p.get());
+    await settle();
+    await wait(100);
+    stop();
+    assert_eq(host.http_hits().length - before > 1, true, 'the poll keeps its own interval');
+});
+
 await run();

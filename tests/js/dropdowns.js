@@ -209,4 +209,13 @@ test('height cap: the output less the bar and some room, or max_height when smal
     );
 });
 
+test('bar.dropdown refuses a name that is not a string', () => {
+    const calls = /** @type {const} */ (['open', 'close', 'toggle']);
+    for (const call of calls) {
+        const message = thrown(() => dropdown[call](/** @type {*} */ (42))).message;
+        assert_eq(message.startsWith(`bar.dropdown.${call}: expected a string`), true, message);
+    }
+    dropdown.close();
+});
+
 await run();

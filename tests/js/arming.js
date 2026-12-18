@@ -56,4 +56,14 @@ test('options and arguments are checked', () => {
     assert_eq(message.includes('what to run'), true, message);
 });
 
+test('a timeout of 0 or less is refused', () => {
+    for (const timeout of [0, -1, '0s']) {
+        assert_eq(
+            thrown(() => arming({ timeout })).message.startsWith('bar.arming'),
+            true,
+            `${timeout}`,
+        );
+    }
+});
+
 await run();
