@@ -54,7 +54,7 @@ impl KeyboardLayouts {
 /// sees the workspaces of one snapshot with the windows of another. What a backend can't fill
 /// stays at its default.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Lists {
+pub(crate) struct Lists {
     pub workspaces: Vec<Workspace>,
     pub windows: Vec<Window>,
     pub keyboard_layouts: KeyboardLayouts,
@@ -79,14 +79,15 @@ impl Items {
         self.notifier.listen(Rc::new(f));
     }
 
-    /// Replaces the lists with a complete snapshot and tells the listener.
-    pub fn publish(&self, lists: Lists) {
+    /// Replaces the lists with a complete snapshot and tells the listener. Nothing may hold a
+    /// borrow of a list across this.
+    pub(crate) fn publish(&self, lists: Lists) {
         *self.lists.borrow_mut() = lists;
         self.changed();
     }
 
     /// Tells the listener the lists, or what gates them, may have changed.
-    pub fn changed(&self) {
+    pub(super) fn changed(&self) {
         self.notifier.notify();
     }
 
