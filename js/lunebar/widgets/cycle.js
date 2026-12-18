@@ -38,8 +38,8 @@ export const cycle = define_widget('cycle', {
         const list = as_signal(choices);
         const choose = chooser(current, on_change);
         const key = () => String(current.get() ?? '');
-        const icon_of = typeof icons === 'function' ? icons : (/** @type {string} */ k) => icons[k];
-        const tone_of = typeof tones === 'function' ? tones : (/** @type {string} */ k) => tones[k];
+        const icon_of = lookup(icons);
+        const tone_of = lookup(tones);
         const parts = [
             icons &&
                 icon_widget(() => icon_of(current.get()) ?? null, {
@@ -63,6 +63,18 @@ export const cycle = define_widget('cycle', {
 });
 
 /**
+ * A choice's entry in `table`, an object by choice or a function; none when `table` is absent.
+ *
+ * @template T
+ * @param {Record<string, T> | ((choice: string) => T) | undefined} table
+ * @returns {(choice: string) => T | undefined}
+ */
+function lookup(table) {
+    if (typeof table === 'function') return table;
+    return (choice) => table?.[choice];
+}
+
+/**
  * What picks a choice: `on_change`, else setting `current`; a choice it already has is skipped.
  *
  * @param {Signal} current
@@ -75,22 +87,23 @@ function chooser(current, on_change) {
 /**
  * The choice after `current`, round from the last to the first.
  *
- * @param {unknown[]} choices
+ * @param {unknown} choices
  * @param {unknown} current
  */
 export function next(choices, current) {
-    if (choices.length === 0) return null;
+    if (!Array.isArray(choices) || choices.length === 0) return null;
     return choices[(choices.indexOf(current) + 1) % choices.length];
 }
 
 /**
  * The choice one scroll step from `current`: up and right toward the last, stopping at the ends.
  *
- * @param {unknown[]} choices
+ * @param {unknown} choices
  * @param {unknown} current
  * @param {string} dir
  */
 export function stepped(choices, current, dir) {
+    if (!Array.isArray(choices)) return null;
     const at = choices.indexOf(current);
     if (at < 0) return null;
     return choices[Math.min(Math.max(at + scroll_sign(dir), 0), choices.length - 1)];
