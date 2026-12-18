@@ -2,6 +2,7 @@
 // over to the event stream, which sends the full state on connecting and then each change; each
 // command opens one of its own.
 mod events;
+mod line;
 mod requests;
 mod state;
 

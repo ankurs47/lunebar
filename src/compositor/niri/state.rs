@@ -53,6 +53,7 @@ impl State {
                 self.keyboard_layouts.iter_mut().for_each(|k| k.current = Some(idx as usize));
             }
             Event::OverviewOpenedOrClosed { is_open } => self.overview = Some(is_open),
+            Event::Ignored => {}
         }
     }
 
