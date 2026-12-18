@@ -64,7 +64,7 @@ export class ChildVisibility {
      * @param {import('./widget.js').Widget} widget
      */
     gate(widget) {
-        widget.gate('children', false);
+        widget.gate('children', this.has_visible.peek());
         this.#gated.push(widget);
     }
 

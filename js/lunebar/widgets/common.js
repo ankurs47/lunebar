@@ -98,6 +98,12 @@ function apply_tooltips(widget, bp, mount, prompt) {
         ['tooltip', 'tooltip_text'],
     ];
     for (const [key, property] of keys.filter(([key]) => key in bp.props)) {
+        const given = bp.props[key];
+        // Text needs no effect.
+        if (typeof given === 'string') {
+            set(property, given === '' ? null : given);
+            continue;
+        }
         const what = `w.${bp.primitive.type} '${key}'`;
         bind(mount.owner, tooltip_reader(bp, key), (v) => set(property, v), what);
     }
