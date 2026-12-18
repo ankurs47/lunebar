@@ -46,18 +46,9 @@ async fn call(
     method: &str,
     params: Option<glib::Variant>,
 ) -> Result<glib::Variant, String> {
-    let flags = gio::DBusCallFlags::NO_AUTO_START;
-    let call = connection.call_future(
-        Some(NAME),
-        PATH,
-        NAME,
-        method,
-        params.as_ref(),
-        None,
-        flags,
-        super::TIMEOUT_MS,
-    );
-    call.await.map_err(|e| super::readable(&e))
+    let at = super::Object { name: NAME, path: PATH, iface: NAME };
+    let reply = super::call(connection, at, method, params.as_ref()).await;
+    reply.map_err(|e| super::readable(&e))
 }
 
 // `Notify`'s answer, the new id. A daemon announcing `body-markup` parses the body as Pango

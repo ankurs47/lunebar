@@ -3,7 +3,7 @@
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
-use crate::dbus::{Props, TIMEOUT_MS, readable};
+use crate::dbus::{self, Object, PROPERTIES, Props, readable};
 
 pub const ITEM_IFACES: [&str; 2] =
     ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"];
@@ -30,52 +30,39 @@ pub struct ReadError {
     pub timed_out: bool,
 }
 
-/// Calls `method` of `iface` at `name`'s `path`; its reply.
+impl ReadError {
+    fn new(e: &glib::Error) -> Self {
+        Self { message: readable(e), timed_out: e.matches(gio::IOErrorEnum::TimedOut) }
+    }
+}
+
+/// Calls `method` of `at`; its reply.
 pub async fn call(
     connection: &gio::DBusConnection,
-    at: (&str, &str, &str),
+    at: Object<'_>,
     method: &str,
     args: Option<glib::Variant>,
 ) -> Result<glib::Variant, String> {
-    call_raw(connection, at, method, args).await.map_err(|e| readable(&e))
+    dbus::call(connection, at, method, args.as_ref()).await.map_err(|e| readable(&e))
 }
 
 /// Calls `method` as `call` does; `Ok(false)` when the object hasn't it.
 pub async fn call_if_known(
     connection: &gio::DBusConnection,
-    at: (&str, &str, &str),
+    at: Object<'_>,
     method: &str,
     args: Option<glib::Variant>,
 ) -> Result<bool, String> {
-    match call_raw(connection, at, method, args).await {
+    match dbus::call(connection, at, method, args.as_ref()).await {
         Ok(_) => Ok(true),
         Err(e) if e.matches(gio::DBusError::UnknownMethod) => Ok(false),
         Err(e) => Err(readable(&e)),
     }
 }
 
-async fn call_raw(
-    connection: &gio::DBusConnection,
-    (name, path, iface): (&str, &str, &str),
-    method: &str,
-    args: Option<glib::Variant>,
-) -> Result<glib::Variant, glib::Error> {
-    connection
-        .call_future(
-            Some(name),
-            path,
-            iface,
-            method,
-            args.as_ref(),
-            None,
-            gio::DBusCallFlags::NO_AUTO_START,
-            TIMEOUT_MS,
-        )
-        .await
-}
-
 /// An item's properties and the interface that has them. Apps implement either interface name,
-/// and some fail `GetAll` as a whole for one bad property: then they're read one at a time.
+/// and some fail `GetAll` as a whole for one bad property: then they're read one at a time. An
+/// item that is gone or doesn't answer in time isn't asked again.
 pub async fn item_properties(
     connection: &gio::DBusConnection,
     name: &str,
@@ -84,22 +71,18 @@ pub async fn item_properties(
 ) -> Result<(&'static str, Props), ReadError> {
     let order: Vec<&'static str> =
         known.into_iter().chain(ITEM_IFACES.into_iter().filter(|i| Some(*i) != known)).collect();
+    let at = |iface| Object { name, path, iface };
     let mut last_error = ReadError { message: String::new(), timed_out: false };
     for &iface in &order {
-        match get_all(connection, name, path, iface).await {
+        match get_all(connection, at(PROPERTIES), iface).await {
             Ok(props) if !props.is_empty() => return Ok((iface, props)),
             Ok(_) => last_error.message = format!("no {iface}"),
-            Err(e) => {
-                let timed_out = e.matches(gio::IOErrorEnum::TimedOut);
-                last_error = ReadError { message: readable(&e), timed_out };
-            }
-        }
-        if last_error.timed_out {
-            return Err(last_error);
+            Err(e) if ends_reading(&e) => return Err(ReadError::new(&e)),
+            Err(e) => last_error = ReadError::new(&e),
         }
     }
     for &iface in &order {
-        let props = one_by_one(connection, name, path, iface).await;
+        let props = one_by_one(connection, at(PROPERTIES), iface).await?;
         if !props.is_empty() {
             return Ok((iface, props));
         }
@@ -107,32 +90,45 @@ pub async fn item_properties(
     Err(last_error)
 }
 
+/// Asking further can't help: the item didn't answer in time, or its app or object is gone. GDBus
+/// apps answer `UnknownMethod` for an object they no longer have; an object without the
+/// Properties interface has nothing to read either.
+fn ends_reading(e: &glib::Error) -> bool {
+    e.matches(gio::IOErrorEnum::TimedOut)
+        || e.matches(gio::DBusError::UnknownObject)
+        || e.matches(gio::DBusError::UnknownMethod)
+        || e.matches(gio::DBusError::ServiceUnknown)
+        || e.matches(gio::DBusError::NameHasNoOwner)
+}
+
 async fn get_all(
     connection: &gio::DBusConnection,
-    name: &str,
-    path: &str,
+    properties: Object<'_>,
     iface: &str,
 ) -> Result<Props, glib::Error> {
-    let at = (name, path, "org.freedesktop.DBus.Properties");
-    let reply = call_raw(connection, at, "GetAll", Some((iface,).to_variant())).await?;
+    let reply = dbus::call(connection, properties, "GetAll", Some(&(iface,).to_variant())).await?;
     // A malformed reply is as good as none.
     let props = reply.get::<(Props,)>().map(|(p,)| p).unwrap_or_default();
-    Ok(props.into_iter().map(|(k, v)| (k, crate::dbus::unboxed(v))).collect())
+    Ok(props.into_iter().map(|(k, v)| (k, dbus::unboxed(v))).collect())
 }
 
 async fn one_by_one(
     connection: &gio::DBusConnection,
-    name: &str,
-    path: &str,
+    properties: Object<'_>,
     iface: &str,
-) -> Props {
-    let at = (name, path, "org.freedesktop.DBus.Properties");
+) -> Result<Props, ReadError> {
     let mut props = Props::new();
     for property in ITEM_PROPERTIES {
-        let reply = call(connection, at, "Get", Some((iface, property).to_variant())).await;
-        if let Some((value,)) = reply.ok().and_then(|r| r.get::<(glib::Variant,)>()) {
-            props.insert(property.to_owned(), crate::dbus::unboxed(value));
+        let args = (iface, property).to_variant();
+        match dbus::call(connection, properties, "Get", Some(&args)).await {
+            Ok(reply) => {
+                if let Some((value,)) = reply.get::<(glib::Variant,)>() {
+                    props.insert(property.to_owned(), dbus::unboxed(value));
+                }
+            }
+            Err(e) if ends_reading(&e) => return Err(ReadError::new(&e)),
+            Err(_) => {}
         }
     }
-    props
+    Ok(props)
 }

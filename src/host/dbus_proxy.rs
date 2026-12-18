@@ -149,20 +149,11 @@ async fn introspected(
 
 /// The XML describing the proxy's object.
 async fn introspect(proxy: &gio::DBusProxy) -> Result<String, HostError> {
-    let reply = proxy
-        .connection()
-        .call_future(
-            proxy.name().as_deref(),
-            &proxy.object_path(),
-            "org.freedesktop.DBus.Introspectable",
-            "Introspect",
-            None,
-            None,
-            NO_AUTO_START,
-            TIMEOUT_MS,
-        )
-        .await
-        .map_err(remote)?;
+    let name = proxy.name().ok_or_else(|| HostError::failed("the proxy has no bus name"))?;
+    let path = proxy.object_path();
+    let at =
+        dbus::Object { name: &name, path: &path, iface: "org.freedesktop.DBus.Introspectable" };
+    let reply = dbus::call(&proxy.connection(), at, "Introspect", None).await.map_err(remote)?;
     let (xml,) = reply
         .get::<(String,)>()
         .ok_or_else(|| HostError::failed("Introspect answered something else"))?;

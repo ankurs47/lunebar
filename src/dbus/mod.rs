@@ -7,6 +7,7 @@ use gtk::{gio, glib};
 
 mod bus;
 mod buses;
+mod call;
 pub mod introspection;
 mod name_owner;
 mod name_watch;
@@ -15,6 +16,7 @@ mod properties;
 
 pub use bus::Bus;
 pub use buses::{Buses, UnknownBus};
+pub use call::{call, call_interactive};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
@@ -24,6 +26,9 @@ pub const TIMEOUT_MS: i32 = 5000;
 /// How long anything on a bus is waited for: connecting, making a proxy, a call.
 pub const TIMEOUT: std::time::Duration =
     std::time::Duration::from_millis(TIMEOUT_MS.unsigned_abs() as u64);
+
+/// The interface every object has for reading and writing its properties.
+pub const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 /// Whether `path` is a valid D-Bus object path; proxies and calls assert on one that isn't.
 pub fn is_object_path(path: &str) -> bool {
@@ -57,15 +62,14 @@ pub fn proxy(
         let making =
             gio::DBusProxy::new_future(&connection, flags, None, Some(&name), &path, &iface);
         let timed_out = || format!("no answer from {name}");
-        let proxy: gio::DBusProxy =
-            crate::io::within::<_, _, glib::Error>(TIMEOUT, &cancel, making, timed_out).await?;
-        proxy.set_default_timeout(TIMEOUT_MS);
-        Ok(proxy)
+        let made = crate::io::within(TIMEOUT, &cancel, making, timed_out).await;
+        made.inspect(|proxy| proxy.set_default_timeout(TIMEOUT_MS))
     }
 }
 
 /// Makes a proxy for `iface` at `path` of `name` on the system bus, as `proxy` does; `done` gets
-/// it, or the error, within 10 s.
+/// it, or the error, within 10 s. Not cancellable: its callers move to `ProxySet` and
+/// `WatchedProxy` (#369), and it goes.
 pub fn system_proxy(
     name: &str,
     path: &str,
@@ -152,9 +156,9 @@ pub async fn set_property(
     value: glib::Variant,
 ) -> Result<(), glib::Error> {
     let params = (proxy.interface_name().as_str(), property, value).to_variant();
-    let set = "org.freedesktop.DBus.Properties.Set";
+    let set = format!("{PROPERTIES}.Set");
     let flags = gio::DBusCallFlags::NO_AUTO_START;
-    proxy.call_future(set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
+    proxy.call_future(&set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
 }
 
 /// An error's message without the `GDBus.Error:<name>: ` gio puts in front of a remote one.
