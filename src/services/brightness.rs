@@ -104,10 +104,11 @@ impl Service for BrightnessService {
                 self.ddc.set(on);
                 self.backed.backend().use_ddc(on);
             }
-            _ => {
+            "min" => {
                 let min = value.as_f64().filter(|m| (0.0..=100.0).contains(m));
                 self.min.set(min.ok_or("a level from 0 to 100")?.round() as u32);
             }
+            _ => return Err("not an option".into()),
         }
         Ok(())
     }

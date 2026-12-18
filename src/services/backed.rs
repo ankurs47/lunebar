@@ -54,6 +54,7 @@ impl<B: ?Sized + Source + 'static> Backed<B> {
     pub fn use_backend(self: &Rc<Self>, backend: Rc<B>) {
         let old = self.backend.replace(backend.clone());
         old.follow(B::Follow::default());
+        old.listen(Rc::new(|| {}));
         self.attach(&backend);
         self.republish();
     }
@@ -149,6 +150,18 @@ mod tests {
         assert_eq!(*backed.published().values().get("on_battery"), Value::from(true));
         old.set(on_battery(false));
         assert_eq!(*backed.published().values().get("on_battery"), Value::from(true));
+    }
+
+    #[test]
+    fn a_swapped_out_backend_no_longer_republishes() {
+        let (old, new) = (Rc::new(Fake::default()), Rc::new(Fake::default()));
+        let backed = backed(&old);
+        backed.use_backend(new);
+        let log = Rc::new(std::cell::Cell::new(0));
+        let count = log.clone();
+        let _subscription = backed.published().subscribe(move |_| count.set(count.get() + 1));
+        old.set(on_battery(true));
+        assert_eq!(log.get(), 0, "the old backend's change is ignored");
     }
 
     #[test]

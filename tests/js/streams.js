@@ -47,7 +47,7 @@ test('process: killed with its owner', async () => {
     });
     await until(() => pid > 0);
     p.close();
-    await until(() => !host.path_exists(`/proc/${pid}`));
+    await until(() => !host.file_exists(`/proc/${pid}`));
 });
 
 test('process: restart starts it again with backoff', async () => {

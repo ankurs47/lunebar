@@ -149,7 +149,6 @@ export interface Functions {
     ): void;
     print(text: string, stderr?: boolean): void;
     file_exists(path: string): boolean;
-    read_text(path: string): string | null;
     monotonic_us(): number;
     real_us(): number;
     // Time (time.rs).
@@ -199,7 +198,7 @@ export interface Functions {
     temp_dir(): string;
     write_file(path: string, text: string): void;
     remove_file(path: string): void;
-    path_exists(path: string): boolean;
+    read_text(path: string): string | null;
     ipc_names(): string[];
     fake_compositor(state: unknown): void;
     compositor_commands(): string[];

@@ -128,7 +128,8 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
             gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
         Ok(gtk::IconTheme::for_display(&display).has_icon(&args.string(0)?).into())
     });
-    host.add("path_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
+    // read_text(path): a small file's text, or null.
+    host.add("read_text", |args| Ok(std::fs::read_to_string(args.string(0)?).ok().into()));
     // serve(path): a server; each line a client sends is a `line`.
     add_subscription(host, weak, "serve", |_, args, events| {
         let server = TestServer::listen(&args.string(0)?, events.to("line"))?;
