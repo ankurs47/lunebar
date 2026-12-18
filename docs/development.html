@@ -133,7 +133,8 @@ A release is one executable plus GTK4, GLib and gtk4-layer-shell.</p>
   down: handles freed, then <code>dispatch</code>, then the runtime.</li>
 </ol>
 <p>Services outlive runtimes: their feeds linger and the new runtime acquires them again without
-reconnecting. JS state doesn't cross a reload. At startup an invalid config runs the built-in
+reconnecting. JS state doesn't cross a reload. A reload while another is loading replaces it, and
+one asked before the first config has run is the first load. At startup an invalid config runs the built-in
 default and shows the error. The process restarts only on <code>lunebar --replace</code>.</p>
 
 <h2 id="dependencies">Dependencies</h2>

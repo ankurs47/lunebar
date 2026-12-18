@@ -71,6 +71,21 @@ Config files are watched (debounced 150 ms; editors save by rename). On a change
 Services outlive runtimes: their feeds linger and the new runtime acquires them again without
 reconnecting. JS state doesn't cross a reload; `bar.persist` values do ([api.md](api.md#saved-state)).
 
+**Reload state.** `app/reload.rs`'s `ReloadState` holds the runtimes, with no GTK so its
+transitions are unit-tested: `Starting` (the compositor is starting; none yet), `Running { active }`
+and `Reloading { active, pending }`. `Starting` becomes `Running` as the first runtime starts, once
+the compositor's capabilities are known. A reload requested while `Starting` is a no-op, as the
+first runtime reads the config as it is by then; a `msg reload` waiting then is answered when that
+runtime has loaded (or failed) and placed its bars. A reload while one is `Reloading` shuts the
+stale pending runtime down and starts a new one: there is never more than one. Accepting shuts the
+old active runtime down before the new one fills the windows; rejecting shuts the failed one down
+once its own JS has returned. A runtime that can't start at all (no engine) at startup quits the
+bar. Waiters (`msg reload`, and `bar`/dropdown commands that must see the new bars) all use
+`App::after_reload`/`reload_done`. Host functions that change the bars (`set_bars`, `set_content`)
+are registered with `on_active`: a pending runtime's calls are ignored until it's accepted.
+Placements are keyed: a key wanted twice gets one window (the first), and a window replacing
+another under its key discards it.
+
 | Case | Behavior |
 | --- | --- |
 | Config error at startup | Run the built-in default config and show the error |
@@ -214,8 +229,19 @@ only be an unfreed handle, which `handle_counts` shows.
 - **Re-entry:** GTK emits some signals synchronously inside a call (`set_text`, `emit_clicked`).
   A delivery that arrives while JS runs is queued, and the host-call wrapper runs the queue before
   every host call returns.
-- **Entry** (`enter`): run the call, drain jobs, run queued deliveries, repeat until both are empty.
+- **Entry** (`enter`): run the call, drain jobs, run queued deliveries, repeat until both are empty
+  (`settle`). An `EnterGuard` marks the host as running and starts the 5 s clock, and undoes both
+  when dropped, so a panic can't leave the next entry queueing its deliveries for ever.
+- **Engine access:** the bridge keeps its engine as `Option<Rc<Engine>>` and clones the `Rc` out
+  to import or dispatch, so no `RefCell` borrow is held while JS runs: JS may call `shutdown`
+  (a config that exits) or trigger a delivery from inside a host call. The engine is dropped when
+  the last entry on it returns.
 - **Shutdown:** free every handle, queued deliveries, then `dispatch`, before dropping the runtime.
+  `Drop for Bridge` does the same, so a bridge dropped without it (a failed start, an early
+  return) still frees its handles. The engine owns the host functions once it has installed them
+  (`Host::take_functions`), so what they capture drops with the engine, not with the bridge.
+  An opening whose owner is cancelled as it opens releases its handle (closing a widget, timer or
+  stream), rather than just dropping it.
 - **Owners:** `free(id)` stops any kind of handle. The JS owner tree frees what it made when
   disposed ([api.md](api.md#ownership)).
 
