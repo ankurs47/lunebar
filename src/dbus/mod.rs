@@ -5,6 +5,7 @@
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
+mod bus;
 mod buses;
 pub mod introspection;
 mod name_owner;
@@ -12,13 +13,17 @@ mod name_watch;
 pub(crate) mod notifier;
 mod properties;
 
+pub use bus::Bus;
 pub use buses::{Buses, UnknownBus};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
 
-/// How long a call waits for its answer.
+/// How long a call waits for its answer, as gio takes it.
 pub const TIMEOUT_MS: i32 = 5000;
+/// How long anything on a bus is waited for: connecting, making a proxy, a call.
+pub const TIMEOUT: std::time::Duration =
+    std::time::Duration::from_millis(TIMEOUT_MS.unsigned_abs() as u64);
 
 /// Whether `path` is a valid D-Bus object path; proxies and calls assert on one that isn't.
 pub fn is_object_path(path: &str) -> bool {
@@ -28,29 +33,47 @@ pub fn is_object_path(path: &str) -> bool {
 /// Properties by name, as `GetAll` and `a{sv}` arguments carry them.
 pub type Props = std::collections::HashMap<String, glib::Variant>;
 
-/// Makes a proxy for `iface` at `path` of `name` on the system bus; `done` gets it, or the error
-/// when there is no bus.
+/// One interface of an object a name owns: where a proxy points and a call goes.
+#[derive(Clone, Copy, Debug)]
+pub struct Object<'a> {
+    pub name: &'a str,
+    pub path: &'a str,
+    pub iface: &'a str,
+}
+
+/// A proxy for `at` on `bus` that has fetched its properties, made within 5 s for the connection
+/// and 5 s for the proxy, and until `cancel`. It never starts the daemon (a name without an owner
+/// gives a proxy with no properties) and its calls time out after 5 s.
+pub fn proxy(
+    bus: &Bus,
+    at: Object<'_>,
+    cancel: &gio::Cancellable,
+) -> impl Future<Output = Result<gio::DBusProxy, glib::Error>> + use<> {
+    let (connecting, cancel) = (bus.connect_until(cancel), cancel.clone());
+    let (name, path, iface) = (at.name.to_owned(), at.path.to_owned(), at.iface.to_owned());
+    async move {
+        let connection = connecting.await?;
+        let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START;
+        let making =
+            gio::DBusProxy::new_future(&connection, flags, None, Some(&name), &path, &iface);
+        let timed_out = || format!("no answer from {name}");
+        let proxy: gio::DBusProxy =
+            crate::io::within::<_, _, glib::Error>(TIMEOUT, &cancel, making, timed_out).await?;
+        proxy.set_default_timeout(TIMEOUT_MS);
+        Ok(proxy)
+    }
+}
+
+/// Makes a proxy for `iface` at `path` of `name` on the system bus, as `proxy` does; `done` gets
+/// it, or the error, within 10 s.
 pub fn system_proxy(
     name: &str,
     path: &str,
     iface: &str,
     done: impl FnOnce(Result<gio::DBusProxy, glib::Error>) + 'static,
 ) {
-    gio::DBusProxy::for_bus(
-        gio::BusType::System,
-        gio::DBusProxyFlags::DO_NOT_AUTO_START,
-        None,
-        name,
-        path,
-        iface,
-        gio::Cancellable::NONE,
-        move |result| {
-            if let Ok(proxy) = &result {
-                proxy.set_default_timeout(TIMEOUT_MS);
-            }
-            done(result);
-        },
-    );
+    let making = proxy(&Bus::System, Object { name, path, iface }, &gio::Cancellable::new());
+    glib::spawn_future_local(async move { done(making.await) });
 }
 
 /// For an ObjectManager client, the types GLib uses when given no function: an object proxy, and a
@@ -79,11 +102,14 @@ pub fn on_properties_changed(
     vec![changed, proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner())]
 }
 
-/// `f(owned)` when the name gains or loses its owner.
-pub fn on_owner_changed(proxy: &gio::DBusProxy, f: impl Fn(bool) + 'static) {
+/// `f(owned)` when the name gains or loses its owner. The handler, for `guard::Handlers`.
+pub fn on_owner_changed(
+    proxy: &gio::DBusProxy,
+    f: impl Fn(bool) + 'static,
+) -> glib::SignalHandlerId {
     proxy.connect_notify_local(Some("g-name-owner"), move |proxy, _| {
         f(proxy.name_owner().is_some());
-    });
+    })
 }
 
 /// `f(signal, parameters)` for each signal the object emits on the proxy's interface.
@@ -157,6 +183,8 @@ mod tests {
     use crate::fakes::bus::{FakeService, NAME, PATH, PrivateBus};
     use crate::testing::{connect, on_main_context};
 
+    const AT: Object<'static> = Object { name: NAME, path: PATH, iface: NAME };
+
     #[test]
     fn set_property_sends_the_value_once_boxed() {
         on_main_context(|| {
@@ -177,6 +205,53 @@ mod tests {
             let e = context.block_on(set_property(&proxy, "Count", twice)).expect_err("rejected");
             assert!(readable(&e).contains("Expected type"), "{}", readable(&e));
             assert!(!readable(&e).starts_with("GDBus.Error"));
+        });
+    }
+
+    #[test]
+    fn a_proxy_has_the_properties_and_the_call_timeout() {
+        on_main_context(|| {
+            let context = glib::MainContext::default();
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let service = FakeService::start(&connect(&bus)).expect("the service");
+            service.own_name(true);
+            service.set_count(3);
+            let making = proxy(&Bus::Given(connect(&bus)), AT, &gio::Cancellable::new());
+            let proxy = context.block_on(making).expect("a proxy");
+            assert_eq!(property::<u32>(&proxy, "Count"), Some(3));
+            assert_eq!(proxy.default_timeout(), TIMEOUT_MS);
+        });
+    }
+
+    #[test]
+    fn a_name_without_an_owner_gives_an_empty_proxy() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let making = proxy(&Bus::Given(connect(&bus)), AT, &gio::Cancellable::new());
+            let proxy = glib::MainContext::default().block_on(making).expect("a proxy");
+            assert_eq!(proxy.name_owner(), None);
+            assert!(cached_all(&proxy).is_empty());
+        });
+    }
+
+    #[test]
+    fn a_cancelled_owner_ends_the_making() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let cancel = gio::Cancellable::new();
+            cancel.cancel();
+            let making = proxy(&Bus::Given(connect(&bus)), AT, &cancel);
+            let result = glib::MainContext::default().block_on(making);
+            assert!(result.is_err_and(|e| e.matches(gio::IOErrorEnum::Cancelled)));
         });
     }
 

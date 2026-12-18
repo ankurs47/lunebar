@@ -13,7 +13,7 @@ use gtk::{gio, glib};
 
 use super::StayAwake;
 use super::{Action, Backend, Outcome, Snapshot, logind, profiles};
-use crate::dbus::{self, NameWatch};
+use crate::dbus::{self, Bus, NameWatch};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 
@@ -61,7 +61,7 @@ impl Daemons {
 
     fn watch_logind(&self) {
         let weak = self.weak.clone();
-        let watch = NameWatch::on_bus(gio::BusType::System, LOGIND, move |owner| {
+        let watch = NameWatch::on_bus(&Bus::System, LOGIND, move |owner| {
             if let Some(d) = weak.upgrade() {
                 d.snapshot.borrow_mut().logind = owner.is_some();
                 d.notifier.notify();

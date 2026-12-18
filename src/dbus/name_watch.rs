@@ -1,11 +1,10 @@
 // Following a bus name's owner, until dropped.
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 
 use gtk::{gio, glib};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+use super::Bus;
 
 /// Calls its function with the name's owner (`None` without one): once when known, then on each
 /// change.
@@ -29,15 +28,15 @@ impl NameWatch {
         Self { id: Rc::default(), connecting: None }
     }
 
-    /// As `new`, on the `bus` connection GIO shares; a bus that can't be reached has no owner.
+    /// As `new`, on `bus` once connected; a bus that can't be reached has no owner.
     // Not `gio::bus_watch_name`: gio-rs unwraps the NULL connection GLib passes to "vanished"
     // when it can't connect, which aborts inside a C callback (#253).
-    pub fn on_bus(bus: gio::BusType, name: &str, f: impl Fn(Option<&str>) + 'static) -> Self {
+    pub fn on_bus(bus: &Bus, name: &str, f: impl Fn(Option<&str>) + 'static) -> Self {
         let id = Rc::new(RefCell::new(None));
         let weak = Rc::downgrade(&id);
-        let name = name.to_owned();
+        let (connecting, name, bus) = (bus.connect(), name.to_owned(), bus.clone());
         let connecting = glib::spawn_future_local(async move {
-            let connected = connect(bus).await;
+            let connected = connecting.await;
             let Some(id) = weak.upgrade() else { return };
             match connected {
                 Ok(connection) => _ = id.replace(Some(watch_on(&connection, &name, f))),
@@ -48,13 +47,6 @@ impl NameWatch {
             }
         });
         Self { id, connecting: Some(connecting) }
-    }
-}
-
-async fn connect(bus: gio::BusType) -> Result<gio::DBusConnection, String> {
-    match glib::future_with_timeout(CONNECT_TIMEOUT, gio::bus_get_future(bus)).await {
-        Ok(connected) => connected.map_err(|e| e.to_string()),
-        Err(_) => Err("no answer".into()),
     }
 }
 
@@ -146,7 +138,7 @@ mod tests {
         on_main_context(|| {
             let seen = Rc::new(RefCell::new(Vec::new()));
             let log = seen.clone();
-            let _watch = NameWatch::on_bus(gio::BusType::System, NAME, move |owner| {
+            let _watch = NameWatch::on_bus(&Bus::System, NAME, move |owner| {
                 log.borrow_mut().push(owner.map(str::to_owned));
             });
             assert!(run_until(|| !seen.borrow().is_empty()), "a report");
@@ -159,7 +151,7 @@ mod tests {
         on_main_context(|| {
             let calls = Rc::new(RefCell::new(0));
             let count = calls.clone();
-            let watch = NameWatch::on_bus(gio::BusType::System, NAME, move |_| {
+            let watch = NameWatch::on_bus(&Bus::System, NAME, move |_| {
                 *count.borrow_mut() += 1;
             });
             let id = Rc::downgrade(&watch.id);

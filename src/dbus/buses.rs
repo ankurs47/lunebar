@@ -2,11 +2,10 @@
 // one private bus standing in for both.
 use std::cell::RefCell;
 use std::fmt;
-use std::time::Duration;
 
 use gtk::{gio, glib};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+use super::Bus;
 
 /// A bus name that is neither `"system"` nor `"session"`.
 #[derive(Debug, PartialEq)]
@@ -37,22 +36,17 @@ impl Buses {
         cancel: &gio::Cancellable,
     ) -> Result<impl Future<Output = Result<gio::DBusConnection, glib::Error>> + use<>, UnknownBus>
     {
-        let kind = match bus {
-            "system" => gio::BusType::System,
-            "session" => gio::BusType::Session,
-            _ => return Err(UnknownBus(bus.to_owned())),
-        };
-        let (private, bus, cancel) =
-            (self.private.borrow().clone(), bus.to_owned(), cancel.clone());
-        Ok(async move {
-            if let Some(connection) = private {
-                return Ok(connection);
-            }
-            let connecting = gio::bus_get_future(kind);
-            crate::io::within(CONNECT_TIMEOUT, &cancel, connecting, || {
-                format!("no answer from the {bus} bus")
-            })
-            .await
+        Ok(self.bus(bus)?.connect_until(cancel))
+    }
+
+    fn bus(&self, name: &str) -> Result<Bus, UnknownBus> {
+        if !matches!(name, "system" | "session") {
+            return Err(UnknownBus(name.to_owned()));
+        }
+        Ok(match (self.private.borrow().clone(), name) {
+            (Some(connection), _) => Bus::Given(connection),
+            (None, "system") => Bus::System,
+            (None, _) => Bus::Session,
         })
     }
 }
@@ -60,7 +54,6 @@ impl Buses {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gtk::gio::prelude::*;
 
     #[test]
     fn only_the_system_and_session_buses_exist() {
@@ -71,13 +64,19 @@ mod tests {
     }
 
     #[test]
-    fn a_cancelled_owner_ends_the_connecting() {
+    fn the_private_bus_stands_in_for_both() {
         crate::testing::on_main_context(|| {
-            let cancel = gio::Cancellable::new();
-            cancel.cancel();
-            let connecting = Buses::default().connection("session", &cancel).unwrap();
-            let result = glib::MainContext::default().block_on(connecting);
-            assert!(result.is_err_and(|e| e.matches(gio::IOErrorEnum::Cancelled)));
+            let Some(bus) = crate::fakes::bus::PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let (buses, private) = (Buses::default(), crate::testing::connect(&bus));
+            buses.use_private(private.clone());
+            for name in ["system", "session"] {
+                let connecting = buses.connection(name, &gio::Cancellable::new()).unwrap();
+                let connected = glib::MainContext::default().block_on(connecting);
+                assert_eq!(connected.ok().as_ref(), Some(&private), "{name}");
+            }
         });
     }
 }
