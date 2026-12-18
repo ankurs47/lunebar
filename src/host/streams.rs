@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::rc::Rc;
+use std::time::Duration;
 
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -24,6 +25,9 @@ pub enum Stdin {
     Pipe,
     Empty,
 }
+
+/// How long `Stream::connect` waits for the socket to accept.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How much of a child's stderr `Ended` keeps, in bytes: the end, where the error usually is.
 const STDERR_KEPT: usize = 4096;
@@ -55,11 +59,7 @@ impl Stream {
         on_lines: impl FnMut(String) + 'static,
         on_end: impl FnOnce(Ended) + 'static,
     ) -> Result<Self, glib::Error> {
-        let address = gio::UnixSocketAddress::new(std::path::Path::new(path));
-        let connect = gio::SocketClient::new().connect_future(&address);
-        let connection = gio::CancellableFuture::new(connect, cancel.clone())
-            .await
-            .map_err(|_| glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled"))??;
+        let connection = open_connection(path, cancel, CONNECT_TIMEOUT).await?;
         let stream = Self::open(Some(connection.output_stream()), None);
         let (ended, read_cancel) = (stream.ended.clone(), stream.cancel.clone());
         glib::spawn_future_local(async move {
@@ -98,9 +98,10 @@ impl Stream {
             let errors = process.stderr_pipe().expect("spawned with STDERR_PIPE");
             let read = gio::CancellableFuture::new(pump(output, on_lines), cancel.clone());
             let keep = |batch: String| keep_stderr(&program, &mut stderr, &batch);
-            let read_errors = gio::CancellableFuture::new(pump(errors, keep), cancel);
-            let (result, _, waited) = futures_util::join!(read, read_errors, process.wait_future());
-            let status = waited.is_ok().then(|| exit_status(&process));
+            let read_errors = gio::CancellableFuture::new(pump(errors, keep), cancel.clone());
+            let wait = gio::CancellableFuture::new(process.wait_future(), cancel.clone());
+            let (result, _, waited) = futures_util::join!(read, read_errors, wait);
+            let status = matches!(waited, Ok(Ok(_))).then(|| exit_status(&process));
             finish(&ended, result, status, stderr, on_end);
         });
         Ok(stream)
@@ -145,6 +146,22 @@ impl Stream {
             let _ = writer.unbounded_send(text.as_bytes().to_vec());
         }
     }
+}
+
+// The connection to the socket at `path`, within `limit` and until `cancel`.
+async fn open_connection(
+    path: &str,
+    cancel: &gio::Cancellable,
+    limit: Duration,
+) -> Result<gio::SocketConnection, glib::Error> {
+    let address = gio::UnixSocketAddress::new(std::path::Path::new(path));
+    let client = gio::SocketClient::new();
+    let connect = gio::CancellableFuture::new(client.connect_future(&address), cancel.clone());
+    // Timing out drops `connect`, which cancels the GIO operation, not the caller's token.
+    glib::future_with_timeout(limit, connect)
+        .await
+        .map_err(|_| glib::Error::new(gio::IOErrorEnum::TimedOut, "connecting timed out"))?
+        .map_err(|_| glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled"))?
 }
 
 impl Drop for Stream {
@@ -258,6 +275,49 @@ mod tests {
         let _stream = Stream::spawn(&argv, &[], Stdin::Empty, |_| {}, on_end).unwrap();
         assert!(run_until(|| seen.borrow().is_some()));
         seen.take().unwrap()
+    }
+
+    #[test]
+    fn connecting_gives_up_at_the_limit_and_leaves_the_callers_token_alone() {
+        on_main_context(|| {
+            let dir = crate::testing::temp_dir();
+            let path = dir.path().join("s.sock");
+            let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+            let path = path.to_str().unwrap().to_owned();
+            let cancel = gio::Cancellable::new();
+            let result = Rc::new(RefCell::new(None));
+            let slot = result.clone();
+            let token = cancel.clone();
+            glib::spawn_future_local(async move {
+                let connected = open_connection(&path, &token, Duration::ZERO).await;
+                *slot.borrow_mut() =
+                    Some(connected.err().map(|e| e.matches(gio::IOErrorEnum::TimedOut)));
+            });
+            assert!(run_until(|| result.borrow().is_some()));
+            assert_eq!(*result.borrow(), Some(Some(true)));
+            assert!(!cancel.is_cancelled());
+        });
+    }
+
+    #[test]
+    fn connecting_stops_when_its_token_is_cancelled() {
+        on_main_context(|| {
+            let dir = crate::testing::temp_dir();
+            let path = dir.path().join("s.sock");
+            let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+            let path = path.to_str().unwrap().to_owned();
+            let cancel = gio::Cancellable::new();
+            cancel.cancel();
+            let result = Rc::new(RefCell::new(None));
+            let slot = result.clone();
+            glib::spawn_future_local(async move {
+                let connected = open_connection(&path, &cancel, Duration::from_secs(10)).await;
+                *slot.borrow_mut() =
+                    Some(connected.err().map(|e| e.matches(gio::IOErrorEnum::Cancelled)));
+            });
+            assert!(run_until(|| result.borrow().is_some()));
+            assert_eq!(*result.borrow(), Some(Some(true)));
+        });
     }
 
     #[test]

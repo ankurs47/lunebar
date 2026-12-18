@@ -70,17 +70,17 @@ fn exchange(
 fn read_line(stream: &mut UnixStream, deadline: Instant) -> std::io::Result<String> {
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 4096];
-    while !bytes.contains(&b'\n') {
+    loop {
         stream.set_read_timeout(wait_for(REPLY_TIMEOUT, deadline))?;
-        match stream.read(&mut chunk)? {
-            0 => break,
-            n => bytes.extend_from_slice(&chunk[..n]),
+        let n = stream.read(&mut chunk)?;
+        bytes.extend_from_slice(&chunk[..n]);
+        if n == 0 || chunk[..n].contains(&b'\n') {
+            return String::from_utf8(bytes).map_err(std::io::Error::other);
         }
         if Instant::now() > deadline {
             return Err(std::io::ErrorKind::TimedOut.into());
         }
     }
-    String::from_utf8(bytes).map_err(std::io::Error::other)
 }
 
 /// A successful reply's result as `lunebar msg` prints it for `request`, without `--json`.
