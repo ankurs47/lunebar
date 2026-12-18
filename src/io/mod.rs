@@ -47,6 +47,7 @@ impl From<Interrupt> for glib::Error {
         }
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

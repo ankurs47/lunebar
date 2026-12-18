@@ -374,10 +374,14 @@ mod tests {
         on_main_context(|| {
             let held = Rc::new(());
             let weak = Rc::downgrade(&held);
-            let argv = ["sh", "-c", "trap '' TERM; sleep 10"].map(String::from);
+            // It says when its trap is set; the sleep is short so nothing lingers after the test.
+            let argv = ["sh", "-c", "trap '' TERM; echo ready; sleep 1"].map(String::from);
+            let ready = Rc::new(Cell::new(false));
+            let said = ready.clone();
             let on_end = move |_| drop(held);
-            let stream = Stream::spawn(&argv, &[], Stdin::Empty, |_| {}, on_end).unwrap();
-            crate::testing::spin(50);
+            let on_lines = move |_| said.set(true);
+            let stream = Stream::spawn(&argv, &[], Stdin::Empty, on_lines, on_end).unwrap();
+            assert!(run_until(|| ready.get()), "the trap is set");
             drop(stream);
             assert!(run_until(|| weak.upgrade().is_none()), "the waiting task was dropped");
         });
