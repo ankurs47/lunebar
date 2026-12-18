@@ -30,7 +30,9 @@ pub fn claim(paths: &Paths, replace: bool, wait: Duration) -> Result<InstanceLoc
     loop {
         // A bar that took the lock but isn't listening yet is asked again; the lock decides.
         if !asked {
-            asked = !matches!(client::send(&paths.socket, &quit), Err(client::Failure::NoBar(_)));
+            let left = deadline.saturating_duration_since(Instant::now());
+            let sent = client::send_within(&paths.socket, &quit, left);
+            asked = !matches!(sent, Err(client::Failure::NoBar(_)));
         }
         if let Some(lock) = take()? {
             return Ok(lock);

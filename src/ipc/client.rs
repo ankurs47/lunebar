@@ -23,9 +23,16 @@ pub enum Failure {
 
 /// Sends `request` to the bar listening on `socket` and returns its reply.
 pub fn send(socket: &Path, request: &Request) -> Result<Reply, Failure> {
+    send_within(socket, request, WRITE_TIMEOUT + REPLY_TIMEOUT)
+}
+
+/// Like `send`, but neither the write nor the wait for the reply outlasts `limit`.
+pub fn send_within(socket: &Path, request: &Request, limit: Duration) -> Result<Reply, Failure> {
     let stream = UnixStream::connect(socket)
         .map_err(|e| Failure::NoBar(format!("no bar is running ({}: {e})", socket.display())))?;
-    exchange(stream, request).map_err(|e| Failure::Broken(format!("talking to the bar: {e}")))
+    let (write, read) = (WRITE_TIMEOUT.min(limit), REPLY_TIMEOUT.min(limit));
+    exchange(stream, request, write, read)
+        .map_err(|e| Failure::Broken(format!("talking to the bar: {e}")))
 }
 
 /// Asks the bar listening on `socket`, if any, to reload: after `lunebar secret` changes a secret
@@ -38,9 +45,16 @@ pub fn reload_if_running(socket: &Path) -> Result<bool, String> {
     }
 }
 
-fn exchange(mut stream: UnixStream, request: &Request) -> std::io::Result<Reply> {
-    stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
-    stream.set_read_timeout(Some(REPLY_TIMEOUT))?;
+// A zero timeout is an error for a socket, so the shortest wait is a millisecond.
+fn exchange(
+    mut stream: UnixStream,
+    request: &Request,
+    write: Duration,
+    read: Duration,
+) -> std::io::Result<Reply> {
+    let at_least_a_millisecond = |d: Duration| Some(d.max(Duration::from_millis(1)));
+    stream.set_write_timeout(at_least_a_millisecond(write))?;
+    stream.set_read_timeout(at_least_a_millisecond(read))?;
     stream.write_all(request.to_line().as_bytes())?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line)?;
@@ -168,6 +182,17 @@ mod tests {
 
     fn request(command: &str, args: &[&str]) -> Request {
         Request::new(command, args.iter().map(|a| Json::from(*a)).collect())
+    }
+
+    #[test]
+    fn a_silent_bar_is_given_up_on_at_the_limit() {
+        let dir = crate::testing::temp_dir();
+        let path = dir.path().join("silent.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let started = std::time::Instant::now();
+        let result = send_within(&path, &request("info", &[]), Duration::from_millis(100));
+        assert!(matches!(result, Err(Failure::Broken(_))));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     fn text(command: &str, result: &Json) -> String {

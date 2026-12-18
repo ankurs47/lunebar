@@ -13,6 +13,8 @@ use super::protocol::{Reply, Request, reply_line};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(1);
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+// Under the client's own 15 s wait for the reply.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_REQUEST: usize = 64 * 1024;
 
 pub type Answer = Rc<dyn Fn(Request) -> Pin<Box<dyn Future<Output = Reply>>>>;
@@ -38,7 +40,11 @@ impl Server {
             None::<&glib::Object>,
         )?;
         // Only the user may connect, even when LUNEBAR_SOCKET puts it in a shared folder.
-        restrict_to_user(path)?;
+        if let Err(e) = restrict_to_user(path) {
+            service.stop();
+            let _ = std::fs::remove_file(path);
+            return Err(e);
+        }
         service.connect_incoming(move |_, connection, _| {
             let (answer, replied, connection) =
                 (answer.clone(), replied.clone(), connection.clone());
@@ -71,7 +77,7 @@ impl Drop for Server {
 async fn serve(connection: gio::SocketConnection, answer: Answer) {
     let read = read_request(&connection);
     let reply = match glib::future_with_timeout(REQUEST_TIMEOUT, read).await {
-        Ok(Ok(request)) => answer(request).await,
+        Ok(Ok(request)) => within(ANSWER_TIMEOUT, answer(request)).await,
         Ok(Err(e)) => Err(e),
         Err(_) => Err("no request within 1 s".into()),
     };
@@ -84,22 +90,31 @@ async fn serve(connection: gio::SocketConnection, answer: Answer) {
     let _ = glib::future_with_timeout(REPLY_TIMEOUT, close).await;
 }
 
+// A handler that never settles is cut off, so its client gets an error before its own timeout.
+async fn within(limit: Duration, answer: impl Future<Output = Reply>) -> Reply {
+    glib::future_with_timeout(limit, answer)
+        .await
+        .unwrap_or_else(|_| Err(format!("no answer within {limit:?}")))
+}
+
 // Reads up to the first newline, refusing more than MAX_REQUEST bytes.
 async fn read_request(connection: &gio::SocketConnection) -> Result<Request, String> {
     let input = connection.input_stream();
     let mut bytes = Vec::new();
+    let mut buffer = vec![0u8; 4096];
     while !bytes.contains(&b'\n') {
-        if bytes.len() > MAX_REQUEST {
-            return Err(format!("the request is over {MAX_REQUEST} bytes"));
-        }
-        let (buffer, n) = input
-            .read_future(vec![0u8; 4096], glib::Priority::DEFAULT)
+        let n;
+        (buffer, n) = input
+            .read_future(buffer, glib::Priority::DEFAULT)
             .await
             .map_err(|(_, e)| format!("couldn't read the request: {e}"))?;
         if n == 0 {
             break;
         }
         bytes.extend_from_slice(&buffer[..n]);
+        if bytes.len() > MAX_REQUEST && !bytes.contains(&b'\n') {
+            return Err(format!("the request is over {MAX_REQUEST} bytes"));
+        }
     }
     let line = bytes.split(|b| *b == b'\n').next().unwrap_or_default();
     if line.is_empty() {
@@ -182,6 +197,20 @@ mod tests {
             assert!(raw(&path, vec![b'x'; MAX_REQUEST + 8192]).contains("is over"));
             assert!(raw(&path, b"\n".to_vec()).contains("empty request"));
             assert!(raw(&path, Vec::new()).contains("no request within 1 s"));
+        });
+    }
+
+    #[test]
+    fn a_handler_that_never_settles_is_cut_off() {
+        on_main_context(|| {
+            let done = Rc::new(std::cell::RefCell::new(None));
+            let slot = done.clone();
+            glib::spawn_future_local(async move {
+                let never = std::future::pending::<Reply>();
+                *slot.borrow_mut() = Some(within(Duration::from_millis(20), never).await);
+            });
+            assert!(run_until(|| done.borrow().is_some()));
+            assert!(done.borrow().as_ref().unwrap().as_ref().unwrap_err().contains("no answer"));
         });
     }
 
