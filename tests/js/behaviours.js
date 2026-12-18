@@ -33,10 +33,15 @@ test('a toggle waits for on_toggle, then refreshes a poll', async () => {
 test('a toggle refreshes a poll when on_toggle fails too', () => {
     let refreshed = 0;
     const on = Object.assign(state(false), { refresh: () => refreshed++ });
-    const run_flip = flip(on, () => Promise.reject(new Error('refused')));
+    const run_flip = flip(on, () => Promise.resolve());
     run_flip.next();
     assert_eq(thrown(() => run_flip.throw(new Error('refused'))).message, 'refused');
-    assert_eq(refreshed, 1);
+    assert_eq(refreshed, 1, 'an async failure');
+    const sync = flip(on, () => {
+        throw new Error('refused');
+    });
+    assert_eq(thrown(() => sync.next()).message, 'refused');
+    assert_eq(refreshed, 2, 'a synchronous one');
 });
 
 test('an action runs a function or a command, then closes its dropdown', () => {

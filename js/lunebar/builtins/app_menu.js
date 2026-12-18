@@ -66,7 +66,7 @@ export function app_menu(app, entry, menu) {
                 w.match(
                     () => entry.get()?.id ?? null,
                     {},
-                    () => launchers(entry.peek()),
+                    () => (entry.peek() ? launchers(entry.peek()) : null),
                 ),
                 ...close_all(windows, several),
             ]),
@@ -142,7 +142,6 @@ function window_item(win, { compositor, here, can_move }, several) {
  * @param {Entry} entry
  */
 function launchers(entry) {
-    if (!entry) return w.column([]);
     const own_new_window = entry.actions.some((a) => NEW_WINDOW.test(a.name));
     /** @param {string} title @param {() => void} run */
     const action = (title, run) =>
