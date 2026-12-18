@@ -102,8 +102,10 @@ impl Host {
         self.functions.borrow_mut().push((name, Rc::new(Box::new(f))));
     }
 
-    pub fn functions(&self) -> Vec<(&'static str, Rc<HostFn>)> {
-        self.functions.borrow().clone()
+    /// Hands the host functions to the engine, which installs them and so owns what they capture:
+    /// they drop with the engine, not with the host. Empty after the first call.
+    pub fn take_functions(&self) -> Vec<(&'static str, Rc<HostFn>)> {
+        std::mem::take(&mut *self.functions.borrow_mut())
     }
 
     /// Whether JS is running now: a delivery must then be queued, not dispatched.

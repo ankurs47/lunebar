@@ -100,20 +100,14 @@ impl QuickJs {
     // One entry into JS: `f`, then jobs and queued deliveries until both are empty, then the
     // rejections still unhandled. Nested entries can't happen: deliveries during JS are queued.
     fn enter<R>(&self, f: impl FnOnce(&Ctx) -> R) -> R {
-        self.host.set_running(true);
-        self.deadline.set(Some(Instant::now() + ENTRY_LIMIT));
-        let result = self.context.with(|ctx| {
-            let result = f(&ctx);
-            loop {
-                drain_jobs(&ctx, &self.host);
-                if !run_queued(&ctx, &self.host, &self.dispatch) {
-                    break;
-                }
-            }
-            result
-        });
-        self.deadline.set(None);
-        self.host.set_running(false);
+        let result = {
+            let _entered = EnterGuard::new(&self.host, &self.deadline);
+            self.context.with(|ctx| {
+                let result = f(&ctx);
+                settle(&ctx, &self.host, &self.dispatch);
+                result
+            })
+        };
         self.report_unhandled();
         result
     }
@@ -146,6 +140,38 @@ fn track_rejections(unhandled: Unhandled) -> rquickjs::runtime::RejectionTracker
             None => list.retain(|(p, _)| p.clone().restore(&ctx).is_ok_and(|p| p != promise)),
         }
     })
+}
+
+// Marks the host as running JS and starts the entry's clock; undone when dropped, so a panic out of
+// a host function leaves neither set (the next entry would queue its deliveries for ever).
+struct EnterGuard<'a> {
+    host: &'a Host,
+    deadline: &'a Cell<Option<Instant>>,
+}
+
+impl<'a> EnterGuard<'a> {
+    fn new(host: &'a Host, deadline: &'a Cell<Option<Instant>>) -> Self {
+        host.set_running(true);
+        deadline.set(Some(Instant::now() + ENTRY_LIMIT));
+        Self { host, deadline }
+    }
+}
+
+impl Drop for EnterGuard<'_> {
+    fn drop(&mut self) {
+        self.deadline.set(None);
+        self.host.set_running(false);
+    }
+}
+
+// Runs promise jobs and queued deliveries until both are empty.
+fn settle(ctx: &Ctx, host: &Host, dispatch: &RefCell<Option<Saved>>) {
+    loop {
+        drain_jobs(ctx, host);
+        if !run_queued(ctx, host, dispatch) {
+            break;
+        }
+    }
 }
 
 fn drain_jobs(ctx: &Ctx, host: &Host) {

@@ -95,7 +95,8 @@ mod tests {
         let host = Host::new(ModuleLoader::new(&[]), |_, _| {});
         crate::bridge::register_functions(&host, &Weak::new(), true);
         register(&host, &Weak::new(), &Weak::new());
-        let mut registered: Vec<&str> = host.functions().iter().map(|(name, _)| *name).collect();
+        let mut registered: Vec<&str> =
+            host.take_functions().iter().map(|(name, _)| *name).collect();
         registered.extend(ENGINE_FUNCTIONS);
         registered.sort_unstable();
         let mut declared = declared();

@@ -17,7 +17,7 @@ pub(super) fn install_host<'js>(
     dispatch: &Rc<RefCell<Option<Saved>>>,
 ) -> rquickjs::Result<()> {
     let object = Object::new(ctx.clone())?;
-    for (name, f) in host.functions() {
+    for (name, f) in host.take_functions() {
         let function = host_function(ctx, name, f, host.clone(), dispatch.clone())?;
         object.set(name, function)?;
     }

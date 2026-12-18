@@ -62,7 +62,7 @@ pub struct Options {
 
 pub struct Bridge {
     host: Rc<Host>,
-    engine: RefCell<Option<Engine>>,
+    engine: RefCell<Option<Rc<Engine>>>,
     handles: Handles,
     /// `bar.dbus`'s buses; a test points them at a private one.
     buses: Buses,
@@ -96,12 +96,18 @@ impl Bridge {
             }
         });
         let engine = Engine::new(bridge.host.clone())?;
-        *bridge.engine.borrow_mut() = Some(engine);
+        *bridge.engine.borrow_mut() = Some(Rc::new(engine));
         Ok(bridge)
     }
 
+    // The engine, cloned out so no borrow of the cell is held while JS runs: JS may call back into
+    // `deliver` or `shutdown`.
+    fn engine(&self) -> Option<Rc<Engine>> {
+        self.engine.borrow().clone()
+    }
+
     pub fn import(&self, specifier: &str) -> Result<(), JsError> {
-        match &*self.engine.borrow() {
+        match self.engine() {
             Some(engine) => engine.import(specifier),
             None => Err(JsError::plain("the runtime has shut down")),
         }
@@ -112,22 +118,24 @@ impl Bridge {
     pub fn deliver(&self, delivery: Delivery) {
         if self.host.is_running() {
             self.host.queue(delivery);
-        } else if let Some(engine) = &*self.engine.borrow() {
+        } else if let Some(engine) = self.engine() {
             engine.dispatch(delivery);
         }
     }
 
-    /// Frees every handle, then the dispatch function, then the runtime (architecture.md).
+    /// Frees every handle, then the dispatch function, then the runtime (architecture.md). Safe to
+    /// call again, and from JS the runtime is running: the engine goes once that entry returns.
     pub fn shutdown(&self) {
         self.handles.free_all();
         self.ipc.abandon();
-        if let Some(engine) = self.engine.borrow_mut().take() {
+        let engine = self.engine.borrow_mut().take();
+        if let Some(engine) = engine {
             engine.shutdown();
         }
     }
 
     pub fn memory(&self) -> Option<MemoryUsage> {
-        self.engine.borrow().as_ref().map(JsEngine::memory)
+        self.engine().map(|engine| engine.memory())
     }
 
     /// The files to watch for reload: `init.js` (even when missing), every config module the
@@ -191,4 +199,96 @@ pub fn add(
             weak.upgrade().ok_or_else(|| HostError::failed("the runtime has shut down"))?;
         f(&bridge, args)
     });
+}
+
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use gtk::gio;
+    use gtk::prelude::*;
+
+    use super::*;
+    use crate::compositor::Compositor;
+    use crate::testing::{self, TempDir};
+
+    fn start(register: Option<Register>) -> (Rc<Bridge>, TempDir) {
+        let dir = testing::temp_dir();
+        let bridge = Bridge::start(Options {
+            config_dir: dir.path().to_owned(),
+            test_file: None,
+            on_exit: Box::new(|_| {}),
+            register,
+            services: Services::new(Compositor::new("generic", |_| None)),
+            http: Http::new(None),
+            keyring: None,
+        })
+        .expect("a runtime");
+        (bridge, dir)
+    }
+
+    fn module(dir: &TempDir, source: &str) -> String {
+        let path = dir.path().join("m.js");
+        std::fs::write(&path, source).expect("a module");
+        format!("file://{}", path.display())
+    }
+
+    #[test]
+    fn js_may_shut_its_own_runtime_down() {
+        testing::on_main_context(|| {
+            let register: Register = Box::new(|host, weak| {
+                add(host, weak, "stop", |bridge, _| {
+                    bridge.shutdown();
+                    Ok(Value::Null)
+                });
+            });
+            let (bridge, dir) = start(Some(register));
+            let file = module(&dir, "__host.stop();");
+            assert!(bridge.import(&file).is_ok());
+            assert!(bridge.memory().is_none(), "the engine went when the entry returned");
+            assert!(bridge.import(&file).is_err());
+        });
+    }
+
+    #[test]
+    fn shutting_down_twice_is_harmless() {
+        testing::on_main_context(|| {
+            let (bridge, _dir) = start(None);
+            bridge.shutdown();
+            bridge.shutdown();
+            bridge.deliver(Delivery::new(1, "event", Value::Null));
+        });
+    }
+
+    #[test]
+    fn dropping_the_bridge_frees_its_handles() {
+        testing::on_main_context(|| {
+            let (bridge, _dir) = start(None);
+            let token = gio::Cancellable::new();
+            bridge.handles.insert(Handle::Token(token.clone()));
+            drop(bridge);
+            assert!(token.is_cancelled());
+        });
+    }
+
+    #[test]
+    fn host_functions_drop_with_the_runtime() {
+        testing::on_main_context(|| {
+            let held = Rc::new(Cell::new(0));
+            let weak = Rc::downgrade(&held);
+            let register: Register = Box::new(move |host, _| {
+                host.add("hold", move |_| Ok(Value::from(held.get())));
+            });
+            let (bridge, _dir) = start(Some(register));
+            assert!(weak.upgrade().is_some());
+            bridge.shutdown();
+            assert!(weak.upgrade().is_none(), "freed with the engine, not with the bridge");
+        });
+    }
 }

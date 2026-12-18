@@ -91,9 +91,14 @@ pub fn add_opening<F>(
         let opening = f(b, args, events)?;
         spawn_call(b, callback, token, async move {
             let handle = opening.await.map_err(|e| e.from_function(name))?;
-            // The owner may have gone as it opened; dropping the handle closes it.
-            let bridge = weak.upgrade().ok_or_else(HostError::cancelled)?;
+            // The owner may have gone as it opened: the handle is released, not just dropped, which
+            // would leave a widget parented or a timer scheduled.
+            let Some(bridge) = weak.upgrade() else {
+                handle.release();
+                return Err(HostError::cancelled());
+            };
             if bridge.handles.cancellable(token).is_cancelled() {
+                handle.release();
                 return Err(HostError::cancelled());
             }
             bridge.handles.put(id, handle);
