@@ -59,7 +59,7 @@ export const meter = define_widget(
         },
         fixed: ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress', 'value_chars'],
         render([icon, value], options) {
-            const { label, step, graph, progress } = options;
+            const { label, step } = options;
             const v = as_signal(value);
             const max = new Derive(() => current(options.max ?? 100));
             // Unknown stays unknown: `100 * null` would show '0%' and reach `below` levels.
