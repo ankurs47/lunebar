@@ -432,14 +432,19 @@ test('w.each keeps rows by key, moves them and drops the rest', async () => {
 
 test('w.group over a w.each follows its rows, whose listeners outlive each update', async () => {
     const items = state(['a']);
-    const group = mount(w.group([w.each(items, (/** @type {string} */ t) => w.label(t))]));
+    const a_shown = state(true);
+    const row = (/** @type {string} */ t) => w.label(t, { visible: t === 'a' ? a_shown : true });
+    const group = mount(w.group([w.each(items, row)]));
     assert_eq(group.get('visible'), true);
-    items.set(['b', 'c']);
+    // 'a' is kept across both updates, so its notify::visible listener must outlive them.
+    items.set(['a', 'b']);
     await settle();
-    items.set([]);
+    items.set(['a']);
     await settle();
-    assert_eq(group.get('visible'), false, 'no rows left');
-    items.set(['d']);
+    a_shown.set(false);
+    await settle();
+    assert_eq(group.get('visible'), false, "the kept row's own visibility is followed");
+    a_shown.set(true);
     await settle();
     assert_eq(group.get('visible'), true);
 });
