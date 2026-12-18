@@ -94,9 +94,14 @@ pub async fn item_properties(
 /// apps answer `UnknownMethod` for an object they no longer have; an object without the
 /// Properties interface has nothing to read either.
 fn ends_reading(e: &glib::Error) -> bool {
-    e.matches(gio::IOErrorEnum::TimedOut)
+    app_gone(e)
         || e.matches(gio::DBusError::UnknownObject)
         || e.matches(gio::DBusError::UnknownMethod)
+}
+
+/// The app didn't answer in time or has left the bus.
+fn app_gone(e: &glib::Error) -> bool {
+    e.matches(gio::IOErrorEnum::TimedOut)
         || e.matches(gio::DBusError::ServiceUnknown)
         || e.matches(gio::DBusError::NameHasNoOwner)
 }
@@ -126,7 +131,9 @@ async fn one_by_one(
                     props.insert(property.to_owned(), dbus::unboxed(value));
                 }
             }
-            Err(e) if ends_reading(&e) => return Err(ReadError::new(&e)),
+            Err(e) if ends_reading(&e) && props.is_empty() => return Err(ReadError::new(&e)),
+            // Once one was read the object is there: only the app going ends it.
+            Err(e) if app_gone(&e) => break,
             Err(_) => {}
         }
     }

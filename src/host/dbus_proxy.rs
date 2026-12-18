@@ -43,20 +43,9 @@ impl Proxy {
         on_properties: impl Fn(Json) + 'static,
         on_signal: impl Fn(String, Json) + 'static,
     ) -> Result<Self, HostError> {
-        let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START
-            | gio::DBusProxyFlags::GET_INVALIDATED_PROPERTIES;
-        let making = gio::DBusProxy::new_future(
-            &connection,
-            flags,
-            None,
-            Some(&to.name),
-            &to.path,
-            &to.iface,
-        );
-        let proxy =
-            super::within(OPEN_TIMEOUT, cancel, making, || format!("no answer from {}", to.name))
-                .await?;
-        proxy.set_default_timeout(TIMEOUT_MS);
+        let at = dbus::Object { name: &to.name, path: &to.path, iface: &to.iface };
+        let flags = gio::DBusProxyFlags::GET_INVALIDATED_PROPERTIES;
+        let proxy = dbus::proxy_on(&connection, at, flags, OPEN_TIMEOUT, cancel).await?;
         let _handlers = Handlers::new(&proxy, watch(&proxy, on_properties, on_signal));
         Ok(Self { proxy, interface: Rc::default(), _handlers })
     }

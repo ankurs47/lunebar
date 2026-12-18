@@ -243,6 +243,49 @@ fn an_item_whose_app_is_gone_is_given_up_on_the_first_answer() {
     });
 }
 
+/// Answers `connection`'s Properties calls as an app with a broken `GetAll` might: `GetAll` fails,
+/// `Get` has only `Id` and `Menu` and answers `UnknownMethod` for the rest.
+fn answer_as_a_broken_app(connection: &gio::DBusConnection) {
+    connection.add_filter(|connection, message, incoming| {
+        let properties = message.interface().as_deref() == Some(crate::dbus::PROPERTIES);
+        if !incoming || message.message_type() != gio::DBusMessageType::MethodCall || !properties {
+            return Some(message.clone());
+        }
+        let wanted = message.body().and_then(|b| b.get::<(String, String)>()).map(|(_, p)| p);
+        let reply = match (message.member().as_deref(), wanted.as_deref()) {
+            (Some("Get"), Some(property @ ("Id" | "Menu"))) => {
+                let reply = message.new_method_reply();
+                let value = glib::Variant::from_variant(&property.to_variant());
+                reply.set_body(&(value,).to_variant());
+                reply
+            }
+            (Some("GetAll"), _) => message.new_method_error_literal("org.x.Failed", "broken"),
+            _ => message
+                .new_method_error_literal("org.freedesktop.DBus.Error.UnknownMethod", "no such"),
+        };
+        let _ = connection.send_message(&reply, gio::DBusSendMessageFlags::NONE);
+        None
+    });
+}
+
+#[test]
+fn an_item_read_one_by_one_keeps_what_it_read() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (host, app) = (connect(&bus), connect(&bus));
+        answer_as_a_broken_app(&app);
+        let app_name = app.unique_name().expect("a unique name").to_string();
+        let read = block_on(bus::item_properties(&host, &app_name, ITEM_PATH, None));
+        let props = read.map(|(_, props)| props).map_err(|e| e.message).expect("read");
+        let read = |name| props.get(name).and_then(|v: &glib::Variant| v.get::<String>());
+        assert_eq!(read("Id").as_deref(), Some("Id"));
+        assert_eq!(read("Menu").as_deref(), Some("Menu"), "read past the ones it hasn't");
+    });
+}
+
 // Asking an item for the interface name it lacks isn't taken for its object being gone.
 #[test]
 fn an_item_with_only_the_other_interface_name_is_read() {
