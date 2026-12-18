@@ -23,25 +23,31 @@ pub(super) fn write_target(
         device.clone().ok_or_else(|| HostError::invalid(format!("audio: no default {what}")))
     };
     let device_id = || id.as_str().map(str::to_owned).ok_or_else(unknown);
+    // The field is checked first: a bad one is never about a missing default device.
+    let (part, mic) = writable(list, field).ok_or_else(unknown)?;
     let target = match list {
-        None if field.starts_with("mic_") => Target::Source(default(&s.default_source, "source")?),
+        None if mic => Target::Source(default(&s.default_source, "source")?),
         None => Target::Sink(default(&s.default_sink, "sink")?),
         Some("sinks") => Target::Sink(device_id()?),
         Some("sources") => Target::Source(device_id()?),
-        Some(list @ ("streams" | "recordings")) => {
-            stream_target(list == "streams", Some(id), field)?
-        }
-        Some(_) => return Err(unknown()),
-    };
-    let part = match field.trim_start_matches("mic_") {
-        "volume" => Part::Volume,
-        "muted" => Part::Muted,
-        "port" if list.is_some() && matches!(target, Target::Sink(_) | Target::Source(_)) => {
-            Part::Port
-        }
-        _ => return Err(unknown()),
+        Some(list) => stream_target(list == "streams", Some(id), field)?,
     };
     Ok((target, part))
+}
+
+// The part a write to `field` of an item in `list` (the service itself without one) changes, and
+// whether it's of the default microphone.
+fn writable(list: Option<&str>, field: &str) -> Option<(Part, bool)> {
+    Some(match (list, field) {
+        (None, "volume") => (Part::Volume, false),
+        (None, "muted") => (Part::Muted, false),
+        (None, "mic_volume") => (Part::Volume, true),
+        (None, "mic_muted") => (Part::Muted, true),
+        (Some("sinks" | "sources"), "port") => (Part::Port, false),
+        (Some("sinks" | "sources" | "streams" | "recordings"), "volume") => (Part::Volume, false),
+        (Some("sinks" | "sources" | "streams" | "recordings"), "muted") => (Part::Muted, false),
+        _ => return None,
+    })
 }
 
 pub(super) fn stream_target(
@@ -75,13 +81,13 @@ pub(super) fn expected(part: Part) -> &'static str {
 }
 
 pub(super) fn current(s: &Snapshot, target: &Target, part: Part) -> Value {
-    let device = |list: &[Device], id: &str| list.iter().find(|d| d.id == id).cloned();
-    let stream = |list: &[Stream], id: u32| list.iter().find(|st| st.id == id).cloned();
+    let device = |list: &[Device], id: &str| from_device(list.iter().find(|d| d.id == id));
+    let stream = |list: &[Stream], id: u32| from_stream(list.iter().find(|st| st.id == id));
     let (volume, muted, port) = match target {
-        Target::Sink(id) => from_device(device(&s.sinks, id)),
-        Target::Source(id) => from_device(device(&s.sources, id)),
-        Target::Stream(id) => from_stream(stream(&s.streams, *id)),
-        Target::Recording(id) => from_stream(stream(&s.recordings, *id)),
+        Target::Sink(id) => device(&s.sinks, id),
+        Target::Source(id) => device(&s.sources, id),
+        Target::Stream(id) => stream(&s.streams, *id),
+        Target::Recording(id) => stream(&s.recordings, *id),
     };
     match part {
         Part::Volume => volume,
@@ -90,13 +96,13 @@ pub(super) fn current(s: &Snapshot, target: &Target, part: Part) -> Value {
     }
 }
 
-fn from_device(d: Option<Device>) -> (Value, Value, Value) {
+fn from_device(d: Option<&Device>) -> (Value, Value, Value) {
     d.map_or((Value::Null, Value::Null, Value::Null), |d| {
         (d.volume.into(), d.muted.into(), d.port.as_deref().into())
     })
 }
 
-fn from_stream(st: Option<Stream>) -> (Value, Value, Value) {
+fn from_stream(st: Option<&Stream>) -> (Value, Value, Value) {
     st.map_or((Value::Null, Value::Null, Value::Null), |st| {
         (st.volume.into(), st.muted.into(), Value::Null)
     })
@@ -127,6 +133,20 @@ mod tests {
             Some((Target::Recording(3), Part::Muted))
         );
         assert!(write_target(&s, Some("recordings"), &(-1i64).into(), "muted").is_err());
+    }
+
+    #[test]
+    fn fields_are_matched_by_list_and_a_bad_one_never_asks_for_a_default() {
+        let none = Snapshot::default();
+        let message = |list, field| write_target(&none, list, &Value::Null, field).map(|_| ());
+        for (list, field) in [(None, "port"), (None, "mic_port"), (None, "mic_mic_volume")] {
+            let e = message(list, field).expect_err("not writable").to_string();
+            assert!(e.contains("isn't writable"), "{field}: {e}");
+        }
+        assert!(message(Some("streams"), "port").is_err());
+        assert!(message(Some("sinks"), "mic_volume").is_err());
+        let e = message(None, "mic_volume").expect_err("no default").to_string();
+        assert!(e.contains("no default source"), "{e}");
     }
 
     #[test]
