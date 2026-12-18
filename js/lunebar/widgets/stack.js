@@ -11,7 +11,6 @@ import { COMMON_PROPS } from './common_props.js';
 import { build } from './mount.js';
 import { fixed, value } from './props.js';
 import { report_at } from './site.js';
-import { Widget } from './widget.js';
 
 const TRANSITIONS = [
     'none',

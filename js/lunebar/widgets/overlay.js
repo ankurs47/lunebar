@@ -5,7 +5,6 @@ import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { build, fill_box } from './mount.js';
-import { Widget } from './widget.js';
 
 /** `w.overlay([base, ...overlays])`. */
 export const overlay = define({

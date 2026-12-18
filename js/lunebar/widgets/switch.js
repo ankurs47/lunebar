@@ -8,7 +8,6 @@ import { define } from './blueprint.js';
 import { apply_common, input_of, needs_input } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.switch(active, { on_toggle })`. */
 export const toggle_switch = define({

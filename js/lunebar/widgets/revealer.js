@@ -9,7 +9,6 @@ import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { set_child } from './mount.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 const TRANSITIONS = ['none', 'crossfade', 'slide_down', 'slide_up', 'slide_left', 'slide_right'];
 

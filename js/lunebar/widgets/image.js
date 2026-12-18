@@ -8,7 +8,6 @@ import { define } from './blueprint.js';
 import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 const FITS = ['contain', 'cover', 'fill', 'scale_down'];
 

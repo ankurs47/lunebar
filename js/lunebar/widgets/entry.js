@@ -9,7 +9,6 @@ import { define } from './blueprint.js';
 import { apply_common, handler_of, input_of } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fixed, value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.entry(text, { placeholder, password, on_change, on_submit })`. */
 export const entry = define({

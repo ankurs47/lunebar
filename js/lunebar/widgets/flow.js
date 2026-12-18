@@ -8,7 +8,6 @@ import { apply_common } from './common.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fill_box } from './mount.js';
 import { value } from './props.js';
-import { Widget } from './widget.js';
 
 /** `w.flow(children, { max_per_line, spacing, homogeneous })`; `homogeneous`: equal widths. */
 export const flow = define({
