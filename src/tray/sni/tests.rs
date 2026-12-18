@@ -4,11 +4,13 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::{Sni, bus};
+use crate::dbus::Object;
 use crate::source::Source;
 use crate::testing::{PrivateBus, block_on, connect, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
@@ -166,7 +168,7 @@ fn an_app_on_the_bus_is_hosted_followed_and_driven() {
         block_on(sni.send(Request::ClickMenu { item: item.id.clone(), entry: 2 }))
             .expect("a click");
         assert_eq!(block_on(sni.activate(&item.id)), Ok(true), "activated");
-        let at = (unique.as_str(), ITEM_PATH, "org.kde.StatusNotifierItem");
+        let at = Object { name: &unique, path: ITEM_PATH, iface: "org.kde.StatusNotifierItem" };
         let missing = block_on(bus::call_if_known(&connect(&bus), at, "Missing", None));
         assert_eq!(missing, Ok(false), "a method the item hasn't");
         let error = block_on(sni.send(Request::SecondaryActivate(item.id.clone())));
@@ -208,5 +210,111 @@ fn a_running_watcher_is_used_and_taken_over_when_it_goes() {
         assert!(run_until(|| second.snapshot().available), "the second runs the watcher now");
         register(&app);
         assert!(run_until(|| second.snapshot().items.len() == 1), "listed by the new watcher");
+    });
+}
+
+/// The method calls `connection` sends from now on, counted.
+fn count_calls(connection: &gio::DBusConnection) -> std::sync::Arc<AtomicUsize> {
+    let calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    connection.add_filter(move |_, message, incoming| {
+        if !incoming && message.message_type() == gio::DBusMessageType::MethodCall {
+            counted.fetch_add(1, Ordering::Relaxed);
+        }
+        Some(message.clone())
+    });
+    calls
+}
+
+#[test]
+fn an_item_whose_app_is_gone_is_given_up_on_the_first_answer() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (host, app) = (connect(&bus), connect(&bus));
+        let calls = count_calls(&host);
+        let app_name = app.unique_name().expect("a unique name").to_string();
+        drop(app);
+        let read = block_on(bus::item_properties(&host, &app_name, ITEM_PATH, None));
+        assert!(read.is_err_and(|e| !e.timed_out), "gone, not slow");
+        assert_eq!(calls.load(Ordering::Relaxed), 1, "one call");
+    });
+}
+
+/// Answers `connection`'s Properties calls as an app with a broken `GetAll` might: `GetAll` fails,
+/// `Get` has only `Id` and `Menu` and answers `UnknownMethod` for the rest.
+fn answer_as_a_broken_app(connection: &gio::DBusConnection) {
+    connection.add_filter(|connection, message, incoming| {
+        let properties = message.interface().as_deref() == Some(crate::dbus::PROPERTIES);
+        if !incoming || message.message_type() != gio::DBusMessageType::MethodCall || !properties {
+            return Some(message.clone());
+        }
+        let wanted = message.body().and_then(|b| b.get::<(String, String)>()).map(|(_, p)| p);
+        let reply = match (message.member().as_deref(), wanted.as_deref()) {
+            (Some("Get"), Some(property @ ("Id" | "Menu"))) => {
+                let reply = message.new_method_reply();
+                let value = glib::Variant::from_variant(&property.to_variant());
+                reply.set_body(&(value,).to_variant());
+                reply
+            }
+            (Some("GetAll"), _) => message.new_method_error_literal("org.x.Failed", "broken"),
+            _ => message
+                .new_method_error_literal("org.freedesktop.DBus.Error.UnknownMethod", "no such"),
+        };
+        let _ = connection.send_message(&reply, gio::DBusSendMessageFlags::NONE);
+        None
+    });
+}
+
+#[test]
+fn an_item_read_one_by_one_keeps_what_it_read() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (host, app) = (connect(&bus), connect(&bus));
+        answer_as_a_broken_app(&app);
+        let app_name = app.unique_name().expect("a unique name").to_string();
+        let read = block_on(bus::item_properties(&host, &app_name, ITEM_PATH, None));
+        let props = read.map(|(_, props)| props).map_err(|e| e.message).expect("read");
+        let read = |name| props.get(name).and_then(|v: &glib::Variant| v.get::<String>());
+        assert_eq!(read("Id").as_deref(), Some("Id"));
+        assert_eq!(read("Menu").as_deref(), Some("Menu"), "read past the ones it hasn't");
+    });
+}
+
+// Asking an item for the interface name it lacks isn't taken for its object being gone.
+#[test]
+fn an_item_with_only_the_other_interface_name_is_read() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (host, app) = (connect(&bus), connect(&bus));
+        let _objects = export_app(&app, &Rc::default());
+        let app_name = app.unique_name().expect("a unique name").to_string();
+        let other = Some(bus::ITEM_IFACES[1]);
+        let read = block_on(bus::item_properties(&host, &app_name, ITEM_PATH, other));
+        assert_eq!(read.ok().map(|(iface, _)| iface), Some(bus::ITEM_IFACES[0]));
+    });
+}
+
+#[test]
+fn an_item_whose_object_is_gone_is_given_up_on_the_first_answer() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (host, app) = (connect(&bus), connect(&bus));
+        let calls = count_calls(&host);
+        let app_name = app.unique_name().expect("a unique name").to_string();
+        let read = block_on(bus::item_properties(&host, &app_name, ITEM_PATH, None));
+        assert!(read.is_err_and(|e| !e.timed_out), "gone, not slow");
+        assert_eq!(calls.load(Ordering::Relaxed), 1, "one call");
     });
 }

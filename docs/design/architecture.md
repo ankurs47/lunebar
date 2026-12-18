@@ -123,6 +123,17 @@ read. The gtk-rs crates and `gtk4-layer-shell` move in lockstep: pin one gtk-rs 
 | HTTP, WebSocket | libsoup 3 (`soup3`) on the main context, with its cache |
 | Secrets | libsecret (`libsecret`), over the same GLib D-Bus |
 
+**One way to D-Bus.** Everything on a bus is to go through `src/dbus/`. A backend names its bus as a
+`dbus::Bus` (`System`, `Session`, or `Given(connection)` for a private bus in tests and
+`lunebar --test`), connected within 5 s. `dbus::proxy` makes a proxy within 5 s and until the
+owner's cancel, never auto-starting (`proxy_on` takes a connection, more flags and a limit, for
+`bar.dbus`). A `dbus::WatchedProxy` owns its signal handlers and a `dbus::ProxySet` follows one
+interface on a changing set of paths, abandoning proxies still being made when a path goes, so
+no backend needs a generation counter for late callbacks. Calls without a proxy are
+`dbus::call` and `dbus::call_interactive` (polkit may ask first), on a `dbus::Object` (name,
+path, interface). Until #369 moves them, some backends still connect and call through `gio`
+directly.
+
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
 canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
 tokio-tungstenite and a cache layer, plus channels back to the main context. oo7 for secrets was
@@ -150,7 +161,7 @@ src/
   services/     Service core, Backed, Feeds, Setter; one module per service
   source.rs     Source, what every service backend is
   audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
-  dbus.rs       gio proxies: never auto-start, follow the name owner, 5 s call timeout
+  dbus/         Bus, proxies (WatchedProxy, ProxySet), calls, name watches: never auto-start, 5 s
   compositor/   The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
   wayland/      Protocols GTK doesn't bind, on GDK's connection
   widgets/      Lunebar's own GTK widgets (w.graph)
@@ -351,7 +362,8 @@ a subclass: the schedule owns the interval, the timer and the catch-up after sus
 derive calls its hooks (`start`, `begin_run`, `end_run`, `stop`) around the runs it already has.
 
 On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
-`guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::NameWatch` and
+`guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::WatchedProxy` (a proxy's
+handlers), `dbus::ProxySet` (proxies and the tasks still making them), `dbus::NameWatch` and
 `dbus::NameOwner` (bus names). The bridge's handle table releases its own entries.
 
 ## Tests
@@ -360,7 +372,7 @@ On the Rust side a GLib id an object holds is a guard field, so dropping the obj
 | --- | --- |
 | Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/` and `src/fakes/`, a fake clock for timing |
 | Compositor backends | Recorded IPC replayed by a fake socket server |
-| D-Bus services | `python-dbusmock` on a private bus; the tray against a fake app on `testing::PrivateBus` |
+| D-Bus services | `python-dbusmock` on a private bus; the `dbus` primitives and the tray against `fakes::bus::PrivateBus`, passed as `dbus::Bus::Given` |
 | JS layer | `tests/js/` through `lunebar --test <file>`, which boots the runtime without bars |
 | Whole bar | `tests/smoke/` in headless Sway: exclusive zone, hotplug, reload, IPC |
 | CSS | `tests/smoke/screenshots.sh`: each config in `tests/smoke/screenshots/` captured with `grim` and compared with its reference image (below) |

@@ -5,20 +5,36 @@
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
+mod bus;
 mod buses;
+mod call;
 pub mod introspection;
 mod name_owner;
 mod name_watch;
 pub(crate) mod notifier;
 mod properties;
+mod proxy;
+mod proxy_set;
+mod watched_proxy;
 
+pub use bus::Bus;
 pub use buses::{Buses, UnknownBus};
+pub use call::{call, call_interactive};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
+pub use proxy::{proxy, proxy_on, system_proxy};
+pub use proxy_set::{Hook, ProxySet};
+pub use watched_proxy::WatchedProxy;
 
-/// How long a call waits for its answer.
+/// How long a call waits for its answer, as gio takes it.
 pub const TIMEOUT_MS: i32 = 5000;
+/// How long anything on a bus is waited for: connecting, making a proxy, a call.
+pub const TIMEOUT: std::time::Duration =
+    std::time::Duration::from_millis(TIMEOUT_MS.unsigned_abs() as u64);
+
+/// The interface every object has for reading and writing its properties.
+pub const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 /// Whether `path` is a valid D-Bus object path; proxies and calls assert on one that isn't.
 pub fn is_object_path(path: &str) -> bool {
@@ -28,29 +44,12 @@ pub fn is_object_path(path: &str) -> bool {
 /// Properties by name, as `GetAll` and `a{sv}` arguments carry them.
 pub type Props = std::collections::HashMap<String, glib::Variant>;
 
-/// Makes a proxy for `iface` at `path` of `name` on the system bus; `done` gets it, or the error
-/// when there is no bus.
-pub fn system_proxy(
-    name: &str,
-    path: &str,
-    iface: &str,
-    done: impl FnOnce(Result<gio::DBusProxy, glib::Error>) + 'static,
-) {
-    gio::DBusProxy::for_bus(
-        gio::BusType::System,
-        gio::DBusProxyFlags::DO_NOT_AUTO_START,
-        None,
-        name,
-        path,
-        iface,
-        gio::Cancellable::NONE,
-        move |result| {
-            if let Ok(proxy) = &result {
-                proxy.set_default_timeout(TIMEOUT_MS);
-            }
-            done(result);
-        },
-    );
+/// One interface of an object a name owns: where a proxy points and a call goes.
+#[derive(Clone, Copy, Debug)]
+pub struct Object<'a> {
+    pub name: &'a str,
+    pub path: &'a str,
+    pub iface: &'a str,
 }
 
 /// For an ObjectManager client, the types GLib uses when given no function: an object proxy, and a
@@ -79,11 +78,14 @@ pub fn on_properties_changed(
     vec![changed, proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner())]
 }
 
-/// `f(owned)` when the name gains or loses its owner.
-pub fn on_owner_changed(proxy: &gio::DBusProxy, f: impl Fn(bool) + 'static) {
+/// `f(owned)` when the name gains or loses its owner. The handler, for `guard::Handlers`.
+pub fn on_owner_changed(
+    proxy: &gio::DBusProxy,
+    f: impl Fn(bool) + 'static,
+) -> glib::SignalHandlerId {
     proxy.connect_notify_local(Some("g-name-owner"), move |proxy, _| {
         f(proxy.name_owner().is_some());
-    });
+    })
 }
 
 /// `f(signal, parameters)` for each signal the object emits on the proxy's interface.
@@ -126,9 +128,9 @@ pub async fn set_property(
     value: glib::Variant,
 ) -> Result<(), glib::Error> {
     let params = (proxy.interface_name().as_str(), property, value).to_variant();
-    let set = "org.freedesktop.DBus.Properties.Set";
+    let set = format!("{PROPERTIES}.Set");
     let flags = gio::DBusCallFlags::NO_AUTO_START;
-    proxy.call_future(set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
+    proxy.call_future(&set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
 }
 
 /// An error's message without the `GDBus.Error:<name>: ` gio puts in front of a remote one.

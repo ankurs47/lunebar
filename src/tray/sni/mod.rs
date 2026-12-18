@@ -18,7 +18,7 @@ use gtk::{gio, glib};
 
 use super::watcher::{self, Watcher};
 use super::{ActivateOutcome, Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
-use crate::dbus::{NameOwner, NameWatch};
+use crate::dbus::{NameOwner, NameWatch, Object};
 use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
@@ -156,15 +156,11 @@ impl Sni {
         let (Some(connection), Some(host)) = (self.connection(), self.host()) else { return };
         let weak = self.weak.clone();
         glib::spawn_future_local(async move {
-            let at = (watcher::NAME, watcher::PATH, watcher::NAME);
-            let registered = bus::call(
-                &connection,
-                at,
-                "RegisterStatusNotifierHost",
-                Some((host,).to_variant()),
-            )
-            .await;
-            let properties = (watcher::NAME, watcher::PATH, "org.freedesktop.DBus.Properties");
+            let at = |iface| Object { name: watcher::NAME, path: watcher::PATH, iface };
+            let register = "RegisterStatusNotifierHost";
+            let args = Some((host,).to_variant());
+            let registered = bus::call(&connection, at(watcher::NAME), register, args).await;
+            let properties = at(crate::dbus::PROPERTIES);
             let args = (watcher::NAME, "RegisteredStatusNotifierItems").to_variant();
             let listed = bus::call(&connection, properties, "Get", Some(args)).await;
             let Some(sni) = weak.upgrade().filter(|s| s.epoch.get() == epoch) else { return };

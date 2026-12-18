@@ -101,6 +101,23 @@ pub fn env<'a>(pairs: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<String> + '
     |name| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| (*v).to_owned())
 }
 
+/// Runs the ignored test at `path` (`module::tests::name`) in a child process with `env` added,
+/// for what is per process (the system bus); asserts that it ran and passed.
+pub fn run_child_test(path: &str, env: &[(&str, &str)]) {
+    let output = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["--exact", path, "--ignored", "--test-threads=1"])
+        .envs(env.iter().copied())
+        .output()
+        .expect("the child test runs");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "the child test: {}\n{stdout}", output.status);
+    assert!(stdout.contains("test result: ok. 1 passed"), "{path} didn't run:\n{stdout}");
+}
+
+/// A system bus address that leads nowhere, for `run_child_test`.
+pub const NO_SYSTEM_BUS: (&str, &str) =
+    ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus");
+
 /// A property map, as D-Bus carries one.
 pub fn props(entries: &[(&str, glib::Variant)]) -> crate::dbus::Props {
     entries.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect()

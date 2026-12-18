@@ -1,10 +1,11 @@
 // Desktop notifications from the bar itself (diagnostics.md, "Failed-edit notification"): async
 // calls to the session's notification daemon, which is never started for them.
 use std::collections::HashMap;
-use std::time::Duration;
 
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
+
+use super::Bus;
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -21,33 +22,22 @@ pub(crate) trait Notifier {
 
 /// `org.freedesktop.Notifications` on a bus.
 pub(crate) struct DesktopNotifier {
-    /// `None`: the session bus, which gio keeps once it's connected.
-    connection: Option<gio::DBusConnection>,
+    bus: Bus,
 }
 
 impl DesktopNotifier {
     pub(crate) fn session() -> Self {
-        Self { connection: None }
+        Self { bus: Bus::Session }
     }
 
     #[cfg(test)]
     pub(crate) fn on(connection: &gio::DBusConnection) -> Self {
-        Self { connection: Some(connection.clone()) }
+        Self { bus: Bus::Given(connection.clone()) }
     }
 
     fn connection(&self) -> impl Future<Output = Result<gio::DBusConnection, String>> + 'static {
-        let connection = self.connection.clone();
-        async move {
-            if let Some(connection) = connection {
-                return Ok(connection);
-            }
-            let timeout = Duration::from_millis(super::TIMEOUT_MS.unsigned_abs().into());
-            let bus = gio::bus_get_future(gio::BusType::Session);
-            match glib::future_with_timeout(timeout, bus).await {
-                Ok(connected) => connected.map_err(|e| super::readable(&e)),
-                Err(_) => Err("the session bus didn't answer".into()),
-            }
-        }
+        let connecting = self.bus.connect();
+        async move { connecting.await.map_err(|e| super::readable(&e)) }
     }
 }
 
@@ -56,18 +46,9 @@ async fn call(
     method: &str,
     params: Option<glib::Variant>,
 ) -> Result<glib::Variant, String> {
-    let flags = gio::DBusCallFlags::NO_AUTO_START;
-    let call = connection.call_future(
-        Some(NAME),
-        PATH,
-        NAME,
-        method,
-        params.as_ref(),
-        None,
-        flags,
-        super::TIMEOUT_MS,
-    );
-    call.await.map_err(|e| super::readable(&e))
+    let at = super::Object { name: NAME, path: PATH, iface: NAME };
+    let reply = super::call(connection, at, method, params.as_ref()).await;
+    reply.map_err(|e| super::readable(&e))
 }
 
 // `Notify`'s answer, the new id. A daemon announcing `body-markup` parses the body as Pango

@@ -7,7 +7,6 @@
 // every proxy and keeps the snapshot.
 mod feeds;
 mod kinds;
-mod objects;
 mod reconcile;
 mod requests;
 mod waits;
@@ -21,7 +20,7 @@ use gtk::{gio, glib};
 use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
-use crate::dbus::{self, NameWatch};
+use crate::dbus::{self, Bus, NameWatch};
 use crate::guard::Timer;
 use crate::source::{Notifier, Source};
 use kinds::Kinds;
@@ -86,7 +85,7 @@ impl NetworkManager {
     // `available` is NetworkManager owning its name, watched for the backend's life.
     fn watch_name(&self) {
         let weak = self.weak.clone();
-        let watch = NameWatch::on_bus(gio::BusType::System, NAME, move |owner| {
+        let watch = NameWatch::on_bus(&Bus::System, NAME, move |owner| {
             if let Some(nm) = weak.upgrade() {
                 nm.snapshot.borrow_mut().available = owner.is_some();
                 nm.notifier.notify();

@@ -11,6 +11,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::bus;
+use crate::dbus::Object;
 use crate::tray::{MenuEntry, layout};
 
 const IFACE: &str = "com.canonical.dbusmenu";
@@ -26,8 +27,8 @@ pub struct Menu {
 }
 
 impl Menu {
-    fn at(&self) -> (&str, &str, &str) {
-        (&self.name, &self.path, IFACE)
+    fn at(&self) -> Object<'_> {
+        Object { name: &self.name, path: &self.path, iface: IFACE }
     }
 
     /// The entries under `parent`, after letting the app fill them.

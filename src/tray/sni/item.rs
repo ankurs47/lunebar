@@ -10,7 +10,7 @@ use std::time::Duration;
 use gtk::{gio, glib};
 
 use super::bus;
-use crate::dbus::{NameWatch, Props};
+use crate::dbus::{NameWatch, Object, Props};
 use crate::guard::Timer;
 use crate::tray::convert;
 use crate::tray::{Item, icon};
@@ -96,16 +96,18 @@ impl ItemProxy {
 
     /// Calls one of the item's own methods.
     pub async fn call(&self, method: &str, args: glib::Variant) -> Result<(), String> {
-        let iface = self.iface.get().unwrap_or(bus::ITEM_IFACES[0]);
-        let at = (self.name.as_str(), self.path.as_str(), iface);
-        bus::call(&self.connection, at, method, Some(args)).await.map(drop)
+        bus::call(&self.connection, self.at(), method, Some(args)).await.map(drop)
     }
 
     /// Calls one of the item's own methods; `Ok(false)` when it hasn't that method.
     pub async fn call_if_known(&self, method: &str, args: glib::Variant) -> Result<bool, String> {
+        bus::call_if_known(&self.connection, self.at(), method, Some(args)).await
+    }
+
+    /// The item's interface, the first name until its properties have been read.
+    fn at(&self) -> Object<'_> {
         let iface = self.iface.get().unwrap_or(bus::ITEM_IFACES[0]);
-        let at = (self.name.as_str(), self.path.as_str(), iface);
-        bus::call_if_known(&self.connection, at, method, Some(args)).await
+        Object { name: &self.name, path: &self.path, iface }
     }
 
     // Any signal from the item's object, whichever interface: re-read soon.
