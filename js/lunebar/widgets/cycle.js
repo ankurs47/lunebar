@@ -6,7 +6,7 @@ import { any, boolean, callback, number, record_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
 import { as_signal, changing, Signal, setter } from '../signal.js';
 import { row } from './box.js';
-import { scroll_sign } from './common.js';
+import { needs_setter, scroll_sign } from './common.js';
 import { define_widget } from './define.js';
 import { icon as icon_widget } from './icon.js';
 import { label } from './label.js';
@@ -19,49 +19,53 @@ const icons_check = (v) =>
     is_plain_object(v) || typeof v === 'function' ? null : 'an object by choice, or a function';
 
 /** `w.cycle(value, choices, { names, icons, tones, label, label_chars, on_change })`. */
-export const cycle = define_widget('cycle', {
-    content: [any, any],
-    options: {
-        names: by_choice,
-        icons: icons_check,
-        tones: icons_check,
-        label: boolean,
-        label_chars: number,
-        on_change: callback,
+export const cycle = define_widget(
+    'cycle',
+    {
+        content: [any, any],
+        options: {
+            names: by_choice,
+            icons: icons_check,
+            tones: icons_check,
+            label: boolean,
+            label_chars: number,
+            on_change: callback,
+        },
+        fixed: ['names', 'icons', 'tones', 'label', 'label_chars', 'on_change'],
+        render(
+            [given, choices],
+            { names = {}, icons, tones, label: labelled = true, label_chars, on_change },
+        ) {
+            const current = as_signal(given);
+            const list = as_signal(choices);
+            const choose = chooser(current, on_change);
+            const key = () => String(current.get() ?? '');
+            const icon_of = lookup(icons);
+            const tone_of = lookup(tones);
+            const name_of = lookup(names);
+            const parts = [
+                icons &&
+                    icon_widget(() => icon_of(current.get()) ?? null, {
+                        tone: () => tone_of(current.get()) ?? null,
+                    }),
+                labelled &&
+                    label(() => name_of(key()) ?? key(), {
+                        class: 'name',
+                        xalign: 0,
+                        min_chars: label_chars,
+                    }),
+            ];
+            return row(parts, {
+                class: key,
+                visible: () => current.get() != null,
+                on_click: () => choose(next(list.peek(), current.peek())),
+                on_scroll: (/** @type {string} */ dir) =>
+                    choose(stepped(list.peek(), current.peek(), dir)),
+            });
+        },
     },
-    fixed: ['names', 'icons', 'tones', 'label', 'label_chars', 'on_change'],
-    render(
-        [given, choices],
-        { names = {}, icons, tones, label: labelled = true, label_chars, on_change },
-    ) {
-        const current = as_signal(given);
-        const list = as_signal(choices);
-        const choose = chooser(current, on_change);
-        const key = () => String(current.get() ?? '');
-        const icon_of = lookup(icons);
-        const tone_of = lookup(tones);
-        const name_of = lookup(names);
-        const parts = [
-            icons &&
-                icon_widget(() => icon_of(current.get()) ?? null, {
-                    tone: () => tone_of(current.get()) ?? null,
-                }),
-            labelled &&
-                label(() => name_of(key()) ?? key(), {
-                    class: 'name',
-                    xalign: 0,
-                    min_chars: label_chars,
-                }),
-        ];
-        return row(parts, {
-            class: key,
-            visible: () => current.get() != null,
-            on_click: () => choose(next(list.peek(), current.peek())),
-            on_scroll: (/** @type {string} */ dir) =>
-                choose(stepped(list.peek(), current.peek(), dir)),
-        });
-    },
-});
+    { check: needs_setter('on_change') },
+);
 
 /**
  * A choice's entry in `table`, an object by choice or a function; none when `table` is absent.

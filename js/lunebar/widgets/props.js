@@ -76,3 +76,23 @@ export function class_list(v) {
         .split(/\s+/)
         .filter((c) => c !== '');
 }
+
+/**
+ * What `prop` expects of `v` at a call, or null: a reactive prop's signal or function passes, its
+ * values checked as they come.
+ *
+ * @param {Prop} prop
+ * @param {unknown} v
+ */
+export function passes(prop, v) {
+    return prop.reactive && is_dynamic(v) ? null : prop.check(v);
+}
+
+/**
+ * Whether `v` shows nothing as text: `null`, `false` or `''`; `0` shows.
+ *
+ * @param {unknown} v
+ */
+export function is_empty(v) {
+    return v == null || v === false || v === '';
+}

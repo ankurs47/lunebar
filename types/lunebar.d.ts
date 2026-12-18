@@ -108,6 +108,20 @@ declare function one_of<C extends string>(...choices: C[]): Check$4<C>;
  */
 declare function on_cleanup(fn: () => void): void;
 
+/** The rejection of work cancelled because its owner was disposed; never logged. */
+declare class AbortError extends Error {
+    /** A short text to show (api.md, "Errors"). */
+    reason: string;
+    constructor(message?: string);
+}
+/** A `pick` program that failed to compile or run (pick.js). */
+declare class PickError extends Error {
+    /** A short text to show (api.md, "Errors"). */
+    reason: string;
+    /** @param {string} message */
+    constructor(message: string);
+}
+
 type Output = {
     connector: string;
     make: string;
@@ -1082,20 +1096,6 @@ declare namespace format_d {
     format_d_time as time,
     time_zone$1 as time_zone,
   };
-}
-
-/** The rejection of work cancelled because its owner was disposed; never logged. */
-declare class AbortError extends Error {
-    /** A short text to show (api.md, "Errors"). */
-    reason: string;
-    constructor(message?: string);
-}
-/** A `pick` program that failed to compile or run (pick.js). */
-declare class PickError extends Error {
-    /** A short text to show (api.md, "Errors"). */
-    reason: string;
-    /** @param {string} message */
-    constructor(message: string);
 }
 
 type RequestOptions = {

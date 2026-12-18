@@ -4,7 +4,7 @@
 // laid out as a row, `w.item`'s trailing slot.
 
 import { any, boolean } from '../../checks.js';
-import { Blueprint, define } from '../blueprint.js';
+import { define } from '../blueprint.js';
 import { ChildVisibility } from '../child_visibility.js';
 import { apply_common } from '../common.js';
 import { COMMON_PROPS } from '../common_props.js';
@@ -37,7 +37,7 @@ export const collapsing = define({
             new ChildVisibility(mount.owner);
         // `visible` combines with whether any child is: applied here, not by apply_common.
         const { visible: _, caption, horizontal: __, tracker: ___, ...rest } = bp.props;
-        apply_common(widget, new Blueprint(bp.primitive, rest, bp.children, bp.site), mount);
+        apply_common(widget, bp.with_props(rest), mount);
         const first = caption_widget(caption, mount);
         if (first) widget.place(first, null);
         const host = box_host(widget);

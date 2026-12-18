@@ -4,7 +4,7 @@
 import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
-import { action, check, derive, on_cleanup, state, w } from 'lunebar';
+import { action, check, derive, effect, on_cleanup, state, w } from 'lunebar';
 import { assert_eq, live, needs_display, run, settle, test, thrown } from './harness.js';
 
 needs_display();
@@ -88,6 +88,80 @@ test('a reactive option is checked as it produces values', async () => {
     tone.set('loud');
     await settle();
     assert_eq(has(tree(), 'good'), false, 'what the root shows still applies the value');
+});
+
+test('a checked reactive option is read when used, once per change, and a function stays one', async () => {
+    let reads = 0;
+    let unused_reads = 0;
+    /** @type {Record<string, any>} */
+    let seen = {};
+    const probe = w.define('probe', {
+        options: { level: check.number, spare: check.number },
+        render(_content, options) {
+            seen = options;
+            return w.label('x');
+        },
+    });
+    const level = state(1);
+    mount(
+        probe({
+            level: () => {
+                reads++;
+                return level.get();
+            },
+            spare: () => {
+                unused_reads++;
+                return 0;
+            },
+        }),
+    );
+    assert_eq([typeof seen.level, reads, unused_reads], ['function', 0, 0], 'nothing read yet');
+    /** @type {number[]} */
+    const sums = [];
+    const stop = effect(() => sums.push(seen.level() + seen.level()));
+    assert_eq([sums, reads], [[2], 1], 'two reads in one effect check once');
+    level.set(2);
+    await settle();
+    assert_eq([sums, reads, unused_reads], [[2, 4], 2, 0], 'once per change; spare untouched');
+    stop();
+});
+
+test('a checked reactive option that is a writable signal still writes', () => {
+    /** @type {Record<string, any>} */
+    let seen = {};
+    const probe = w.define('probe_writes', {
+        options: { flag: check.boolean, count: check.number, readonly: check.number },
+        render(_content, options) {
+            seen = options;
+            return w.label('x');
+        },
+    });
+    const flag = state(false);
+    const count = state(1);
+    mount(probe({ flag, count, readonly: derive(() => 1) }));
+    seen.flag.set(true);
+    assert_eq(flag.peek(), true, 'set');
+    seen.flag.toggle();
+    assert_eq(flag.peek(), false, 'toggle');
+    seen.count.update((/** @type {number} */ n) => n + 1);
+    assert_eq([count.peek(), seen.count.get()], [2, 2], 'update; the view reads through');
+    assert_eq(typeof seen.readonly.set, 'undefined', 'a read-only signal stays read-only');
+});
+
+test('a copy of a blueprint with other props keeps its content and what setup made', () => {
+    const shared = { made: true };
+    const kept = w.define('kept', {
+        content: [check.string],
+        options: {},
+        setup: () => shared,
+        render: () => w.label('x'),
+    });
+    const bp = kept('a');
+    const copy = bp.with_props({ class: 'other' });
+    assert_eq(
+        [copy.content, copy.shared === shared, copy.props],
+        [['a'], true, { class: 'other' }],
+    );
 });
 
 test('render runs once per mount, under it; freeing the mount drops what it made', () => {

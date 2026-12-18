@@ -4,6 +4,7 @@
 // the list.
 import { handler, is_live_command, list_of } from '../checks.js';
 import { is_plain_object } from '../config.js';
+import { current_owner, Owner } from '../owner.js';
 import { peek_of } from '../signal.js';
 import { call } from '../task.js';
 import { column } from './box.js';
@@ -11,6 +12,7 @@ import { run_command } from './common.js';
 import { define_widget } from './define.js';
 import { each } from './each.js';
 import { icon_check, icon as icon_widget } from './icon.js';
+import { dropdown_of } from './mount.js';
 import { item } from './parts/item.js';
 import { text_label } from './parts/text.js';
 
@@ -31,36 +33,33 @@ const items_check = list_of(
 );
 
 /** `w.actions(items)`. */
-export const actions = define_widget(
-    'actions',
-    {
-        content: [items_check],
-        options: {},
-        render([items], _options, _context, _shared, mount) {
-            const activate = activator(/** @type {import('./mount.js').Mount} mounted */ (mount));
-            return column([
-                each(items, (/** @type {Record<string, any>} */ f) => action_row(f, activate), {
-                    key: (/** @type {Action} */ i) => i.id ?? i.label,
-                }),
-            ]);
-        },
+export const actions = define_widget('actions', {
+    content: [items_check],
+    options: {},
+    render([items]) {
+        const activate = activator(current_owner());
+        return column([
+            each(items, (/** @type {Record<string, any>} */ f) => action_row(f, activate), {
+                key: (/** @type {Action} */ i) => i.id ?? i.label,
+            }),
+        ]);
     },
-    { mounted: true },
-);
+});
 
 /**
  * What a click on an item does: runs it, then closes the dropdown the list is in. A function runs
  * under the owner of the widget the dropdown hangs from, so one that waits isn't cancelled by the
  * close.
  *
- * @param {import('./mount.js').Mount} mount
+ * @param {Owner} owner the one the list is built under
  */
-export function activator(mount) {
-    const owner = mount.dropdown?.anchor_owner ?? mount.owner;
+export function activator(owner) {
+    const dropdown = dropdown_of(owner);
+    const waits_under = dropdown?.anchor_owner ?? owner;
     return (/** @type {Action} */ item) => {
-        if (is_live_command(item.run)) return run_command(item.run, mount);
-        call(owner, `w.actions '${item.label}'`, item.run);
-        mount.dropdown?.close();
+        if (is_live_command(item.run)) return run_command(item.run, dropdown);
+        call(waits_under, `w.actions '${item.label}'`, item.run);
+        dropdown?.close();
     };
 }
 

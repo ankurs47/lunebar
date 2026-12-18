@@ -307,7 +307,7 @@ function self_of(anchor) {
  */
 export function handler_of(bp, key, mount, self) {
     const given = bp.props[key];
-    if (is_live_command(given)) return () => run_command(given, mount);
+    if (is_live_command(given)) return () => run_command(given, mount.dropdown);
     const fn = /** @type {Function} checked by the prop */ (given);
     const what = `w.${bp.primitive.type} ${key}`;
     const last = self ? [self] : [];
@@ -334,6 +334,20 @@ export function input_of(bp, key, handler, mount) {
 }
 
 /**
+ * A `w.define` input's `check` (define.js): it needs the option `handler`, or a writable signal as
+ * the first content argument.
+ *
+ * @param {string} handler
+ * @returns {(content: unknown[], options: Record<string, unknown>) => string | null}
+ */
+export function needs_setter(handler) {
+    return ([value], options) =>
+        handler in options || is_writable(value)
+            ? null
+            : `give ${handler}, or a writable signal to set`;
+}
+
+/**
  * An input's `check` (blueprint.js): it needs `handler`, or a writable value as the prop `key`.
  *
  * @param {string} key
@@ -353,15 +367,15 @@ export function needs_input(key, handler) {
  * reported, and nothing runs.
  *
  * @param {unknown[]} cmd checked by `is_live_command`
- * @param {import('./mount.js').Mount} mount
+ * @param {import('./mount.js').InDropdown | null} dropdown the one the widget is in
  */
-export function run_command(cmd, mount) {
+export function run_command(cmd, dropdown) {
     try {
         spawn_items(cmd);
     } catch (e) {
         report(e, 'a command');
     }
-    mount.dropdown?.close();
+    dropdown?.close();
 }
 
 /**

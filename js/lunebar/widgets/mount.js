@@ -9,6 +9,7 @@ import { call } from '../task.js';
 import { Blueprint, flat_children } from './blueprint.js';
 import { icon } from './icon.js';
 import { label } from './label.js';
+import { is_empty } from './props.js';
 import { Range } from './range.js';
 import { Widget } from './widget.js';
 
@@ -24,19 +25,39 @@ import { Widget } from './widget.js';
  * @typedef {{ close: () => void, anchor_owner: Owner, max_height: number | null }} InDropdown
  */
 
+/** What an owner provides (`owner.provide`) for the dropdown everything under it is built in. */
+export const DROPDOWN = Symbol('dropdown');
+
+/**
+ * The dropdown `owner` is built in, if any.
+ *
+ * @param {Owner} owner
+ * @returns {InDropdown | null}
+ */
+export function dropdown_of(owner) {
+    return owner.context(DROPDOWN) ?? null;
+}
+
 export class Mount {
     /**
      * @param {{ output?: import('../outputs.js').Output | null, bar?: string | null,
-     *   position?: 'top' | 'bottom' | null, owner: Owner,
-     *   dropdown?: InDropdown | null }} opts `position` is the bar's edge, which dropdowns
-     *   open away from
+     *   position?: 'top' | 'bottom' | null, owner: Owner }} opts `position` is the bar's edge,
+     *   which dropdowns open away from
      */
-    constructor({ output = null, bar = null, position = null, owner, dropdown = null }) {
+    constructor({ output = null, bar = null, position = null, owner }) {
         this.output = output;
         this.bar = bar;
         this.position = position;
         this.owner = owner;
-        this.dropdown = dropdown;
+    }
+
+    /**
+     * The dropdown this mount is built in, if any: what its owner or one above it provided.
+     *
+     * @returns {InDropdown | null}
+     */
+    get dropdown() {
+        return dropdown_of(this.owner);
     }
 
     /**
@@ -70,14 +91,13 @@ export class Mount {
     }
 
     /**
-     * The same place under `owner`, in `dropdown` if given.
+     * The same place under `owner`.
      *
      * @param {Owner} owner
-     * @param {InDropdown | null} [dropdown]
      */
-    with_owner(owner, dropdown = this.dropdown) {
+    with_owner(owner) {
         const { output, bar, position } = this;
-        return new Mount({ output, bar, position, owner, dropdown });
+        return new Mount({ output, bar, position, owner });
     }
 }
 
@@ -109,13 +129,12 @@ export function build(child, mount) {
  * @param {Signal} signal
  */
 function signal_label(signal) {
-    const empty = (/** @type {unknown} */ v) => v == null || v === false || v === '';
     return label(
         () => {
             const v = signal.get();
             return v === false ? null : v;
         },
-        { visible: () => !signal.pending.get() && !empty(signal.get()) },
+        { visible: () => !signal.pending.get() && !is_empty(signal.get()) },
     );
 }
 

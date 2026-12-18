@@ -3,13 +3,15 @@
 // value is empty, as `w.fact` did, and the whole grid while every row is; in a longer table,
 // leave missing rows out of the list instead.
 import { boolean, number, one_of } from '../../checks.js';
-import { as_signal, Derive, Signal } from '../../signal.js';
+import { as_signal, Derive } from '../../signal.js';
 import { define_widget } from '../define.js';
 import { each, key_check, list as list_check } from '../each.js';
 import { GAPS } from '../gap.js';
 import { grid } from '../grid.js';
 import { label } from '../label.js';
+import { is_empty } from '../props.js';
 import { field_text } from './table.js';
+import { current } from './text.js';
 
 /**
  * `w.facts(entries, { key, gap, wrap, max_chars })`: a value takes the width left by the keys and
@@ -22,11 +24,11 @@ export const facts = define_widget('facts', {
     render([entries], { key, gap, wrap, max_chars }) {
         const shown_rows = new Derive(() => {
             const list = as_signal(entries).get();
-            return list.filter((/** @type {unknown[]} */ [, value]) => !is_empty(row_value(value)))
+            return list.filter((/** @type {unknown[]} */ [, value]) => !is_empty(current(value)))
                 .length;
         });
         const cells = (/** @type {unknown[]} */ [caption, value]) => {
-            const shown = () => !is_empty(row_value(value));
+            const shown = () => !is_empty(current(value));
             return [
                 label(field_text(caption), { class: 'key', xalign: 0, visible: shown }),
                 label(field_text(value), {
@@ -46,18 +48,3 @@ export const facts = define_widget('facts', {
         });
     },
 });
-
-/**
- * A value as it reads now: a function's result, a signal's, else itself.
- *
- * @param {unknown} v
- */
-function row_value(v) {
-    if (typeof v === 'function') return v();
-    return v instanceof Signal ? v.get() : v;
-}
-
-/** @param {unknown} v */
-function is_empty(v) {
-    return v == null || v === false || v === '';
-}

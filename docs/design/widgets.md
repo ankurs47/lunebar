@@ -89,6 +89,18 @@ site's reference: [docs/widgets.html](../widgets.html). The internals worth keep
 - A reactive prop's signal or function passes at the call, and each value it produces is checked,
   a bad one logged at the call. `fixed` names the ones that aren't reactive (options by name,
   content by index): callbacks, children and the writable signals an input sets.
+- **One call pipeline:** `blueprint.define` and `w.define` check a call through the same
+  `check_call` (each prop's check, the `tooltip`/`tooltip_markup` conflict, then the widget's own
+  `check`), with the checks made once per widget, not per call. A `w.define` blueprint keeps its
+  content and `setup`'s result on the `Blueprint` itself (`content`, `shared`; `with_props` carries
+  them to a copy), not in side tables.
+- **Reactive values are checked when read:** `render` gets each reactive content argument and
+  option that can fail its check (not `any`) as a derive (or, for a function, a function over one)
+  that checks what it produces, once per change, and logs a bad one at the call. It adds no effect
+  of its own. A writable signal's wrapper forwards `set`, `update` and `toggle`.
+- Lunebar's own widgets give `w.define` a `check` over the content and options together
+  (`needs_setter('on_toggle')` for `w.toggle`, `needs_setter('on_change')` for `w.cycle`), so a
+  read-only signal with no handler throws at the call and `lunebar check` catches it.
 - `w.define`'s `setup` runs once per call, after the checks, under the caller's owner; what it
   returns is shared by every mount of that call (one poll for every bar). `render` runs once per
   mount under its owner, and may return `null` to build nothing at all.

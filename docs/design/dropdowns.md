@@ -22,14 +22,14 @@ A dropdown is a popover anchored to a bar widget.
   GTK presents a popover again at its content's new size only as an anchor with a layout manager
   is allocated, so on a bare image or label a dropdown keeps its opening size and clips what
   unfolds in it. Boxes, buttons, grids and overlays anchor as they are.
-- **The dropdown context is on `Mount`, not `Owner`:** `mount.dropdown` is
-  `{ close, anchor_owner, max_height }` (`max_height` is the cap the anchor computes from the
-  output and the `max_height` option). Parts that need it (`w.actions` closes its dropdown,
-  `w.panel` caps its body) are written with `define_widget(..., { mounted: true })`, whose
-  `render` gets the mount last; a user's `w.define` never does. The argument stays: a `render`
-  has no other way to reach the mount.
+- **The dropdown context is on the `Owner`:** the anchor provides `{ close, anchor_owner,
+  max_height }` (`max_height` is the cap it computes from the output and the `max_height` option)
+  on the open dropdown's owner, and `dropdown_of(owner)` (`mount.dropdown`) reads it from
+  there, so everything built under it sees it. Parts that need it (`w.actions` closes its
+  dropdown, `w.panel` caps its body) read it with `dropdown_of(current_owner())` in `render`;
+  `render` has no extra argument for it.
 - **`w.panel` is the dropdown shell:** header (with `actions`), the `status` line under it, the
-  body in a `ScrolledWindow` of its own capped at `mount.dropdown.max_height`, then a pinned
+  body in a `ScrolledWindow` of its own capped at the dropdown's `max_height`, then a pinned
   footer; `width` is a tier (`--dropdown-width-sm/md/lg`). When a dropdown's content is one
   `w.panel` blueprint the anchor skips its own `.dropdown_scroll`, so only the body scrolls. A
   panel wrapped in a component isn't seen and sits in the outer scroll. While no body item is

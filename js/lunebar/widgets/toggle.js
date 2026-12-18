@@ -6,6 +6,7 @@ import { any, callback, list_of, text } from '../checks.js';
 import { as_signal, is_thenable, Signal, setter } from '../signal.js';
 import { is_generator } from '../task.js';
 import { column, row } from './box.js';
+import { needs_setter } from './common.js';
 import { define_widget } from './define.js';
 import { icon_check, icon as icon_widget } from './icon.js';
 import { label as label_widget } from './label.js';
@@ -23,33 +24,36 @@ const icons_check = (v) =>
     Array.isArray(v) && v.length === 2 ? icon_list(v) : 'two icons, [off, on]';
 
 /** `w.toggle(active, { icons, label, note, on_toggle })`; `note`: a second line under the label. */
-export const toggle = define_widget('toggle', {
-    content: [any],
-    options: { icons: icons_check, label: text, note: text, on_toggle: callback },
-    fixed: ['icons', 'label', 'on_toggle'],
-    render([active], { icons, label, note, on_toggle }) {
-        const on = as_signal(active);
-        setter(on, on_toggle, 'w.toggle', 'on_toggle');
-        const name = label != null && label_widget(label, { xalign: 0 });
-        const parts = [
-            icons &&
-                icon_widget(() => {
-                    const shown = icons[on.get() ? 1 : 0];
-                    return typeof shown === 'function' ? shown() : shown;
-                }),
-            note != null
-                ? column([name, note_widget(note, { xalign: 0, max_chars: 24 })], {
-                      class: 'titles',
-                      valign: 'center',
-                  })
-                : name,
-        ];
-        return row(parts, {
-            class: { selected: () => Boolean(on.get()) },
-            on_click: () => flip(on, on_toggle),
-        });
+export const toggle = define_widget(
+    'toggle',
+    {
+        content: [any],
+        options: { icons: icons_check, label: text, note: text, on_toggle: callback },
+        fixed: ['icons', 'label', 'on_toggle'],
+        render([active], { icons, label, note, on_toggle }) {
+            const on = as_signal(active);
+            const name = label != null && label_widget(label, { xalign: 0 });
+            const parts = [
+                icons &&
+                    icon_widget(() => {
+                        const shown = icons[on.get() ? 1 : 0];
+                        return typeof shown === 'function' ? shown() : shown;
+                    }),
+                note != null
+                    ? column([name, note_widget(note, { xalign: 0, max_chars: 24 })], {
+                          class: 'titles',
+                          valign: 'center',
+                      })
+                    : name,
+            ];
+            return row(parts, {
+                class: { selected: () => Boolean(on.get()) },
+                on_click: () => flip(on, on_toggle),
+            });
+        },
     },
-});
+    { check: needs_setter('on_toggle') },
+);
 
 /**
  * Asks for the state after `on`'s through `on_toggle`, waiting for it, else sets `on`.

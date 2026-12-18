@@ -3,14 +3,13 @@
 // The parts (`w.header`, `w.facts`, ...) are written with it, and users share widgets with it.
 
 import { argument_error, check_options, mismatch } from '../arguments.js';
-import { callback, describe, list_of, name, record_of } from '../checks.js';
-import { Signal } from '../signal.js';
-import { bind } from './bind.js';
-import { Blueprint } from './blueprint.js';
+import { any, callback, describe, list_of, name, record_of } from '../checks.js';
+import { Derive, is_writable, Signal } from '../signal.js';
+import { Blueprint, check_call, prop_checks } from './blueprint.js';
 import { COMMON_PROPS } from './common_props.js';
 import { fill } from './mount.js';
 import { collapsing } from './parts/collapsing.js';
-import { fixed, is_dynamic, value } from './props.js';
+import { fixed, is_dynamic, passes, value } from './props.js';
 import { call_site, error_at, report_at } from './site.js';
 
 /**
@@ -38,19 +37,6 @@ import { call_site, error_at, report_at } from './site.js';
  * @property {(content: any[], options: Record<string, any>, context: Context, shared: any)
  *   => Child | null} render called once per mount, under its owner, with what `setup` returned;
  *   returns the widget's one root, or null to build nothing (a capability it needs is missing)
- */
-
-/**
- * A spec of Lunebar's own widgets, whose `render` also gets the mount when `Internal.mounted` asks
- * for it, to read `mount.dropdown`: `w.actions` closes its dropdown, `w.panel` caps its body at
- * its height. A user's `w.define` never gets it.
- *
- * @template {readonly Check[]} [C=readonly Check[]]
- * @template {Record<string, Check>} [O=Record<string, Check>]
- * @template {Fixed} [F=Fixed]
- * @typedef {Omit<Spec<C, O, F>, 'render'> & { render: (content: any[],
- *   options: Record<string, any>, context: Context, shared: any,
- *   mount?: import('./mount.js').Mount) => Child | null }} OwnSpec
  */
 
 /**
@@ -92,14 +78,7 @@ import { call_site, error_at, report_at } from './site.js';
  * @typedef {object} Internal what only Lunebar's own widgets give
  * @property {(content: unknown[], options: Record<string, unknown>) => string | null} [check]
  *   what the content and options together must be, else what's wrong; thrown at the call
- * @property {boolean} [mounted] `render` gets the mount last, for the dropdown it's built in
  */
-
-/** What each blueprint's content arguments are. */
-const contents = /** @type {WeakMap<Blueprint, unknown[]>} */ (new WeakMap());
-
-/** What each blueprint's `setup` returned. */
-const shared_of = /** @type {WeakMap<Blueprint, unknown>} */ (new WeakMap());
 
 const COMMON_KEYS = Object.keys(COMMON_PROPS);
 
@@ -128,11 +107,11 @@ const SPEC = {
  * @template {Record<string, Check>} [O=Record<string, Check>]
  * @template {Fixed} [const F=[]]
  * @param {string} type `'facts'`, as in `w.facts`: its class and default `name`
- * @param {OwnSpec<C, O, F>} spec
+ * @param {Spec<C, O, F>} spec
  * @param {Internal} [internal]
  * @returns {DefinedWidget<C, O, F>}
  */
-export function define_widget(type, spec, { check, mounted = false } = {}) {
+export function define_widget(type, spec, { check } = {}) {
     const { content = [], options, fixed: kept = [], setup, render } = checked(type, spec);
     const own = Object.keys(options);
     const content_checks = content.map((check, i) => as_prop(check, kept.includes(i)));
@@ -144,18 +123,24 @@ export function define_widget(type, spec, { check, mounted = false } = {}) {
         props: { ...COMMON_PROPS, ...props_of(options, kept) },
         build(bp, mount, range) {
             if (!range) return;
-            const given = contents.get(bp) ?? [];
-            const opts = pick(bp.props, own);
-            watch_values(bp, given, content_checks, own, mount);
-            const shared = shared_of.get(bp);
-            const root = render(given, opts, mount.context, shared, mounted ? mount : undefined);
+            const { given, opts } = lazily_checked(bp, content_checks, own);
+            const root = render(given, opts, mount.context, bp.shared);
             if (root !== null) fill(range, [rooted(type, root, bp, own)], mount);
         },
     };
+    const checks = prop_checks(primitive.props);
     return (/** @type {unknown[]} */ ...args) => {
-        const bp = blueprint(primitive, content_checks, args, check);
-        if (setup) shared_of.set(bp, setup(contents.get(bp) ?? [], pick(bp.props, own)));
-        return bp;
+        const site = call_site();
+        const [given, props] = check_arguments(
+            primitive,
+            checks,
+            content_checks,
+            args,
+            check,
+            site,
+        );
+        const shared = setup?.(given, pick(props, own));
+        return new Blueprint(primitive, props, [], site, { content: given, shared });
     };
 }
 
@@ -164,12 +149,12 @@ export function define_widget(type, spec, { check, mounted = false } = {}) {
  *
  * @param {unknown} type
  * @param {unknown} spec
- * @returns {OwnSpec}
+ * @returns {Spec}
  */
 function checked(type, spec) {
     const t = name(type);
     if (t) throw argument_error('w.define', mismatch('the type', t, type));
-    const s = /** @type {OwnSpec} checked here */ (check_options('w.define', SPEC, spec));
+    const s = /** @type {Spec} checked here */ (check_options('w.define', SPEC, spec));
     if (!s.options || !s.render) throw argument_error('w.define', 'give options and render');
     const bad = (s.fixed ?? []).find((k) =>
         typeof k === 'number' ? !(k in (s.content ?? [])) : !(k in s.options),
@@ -202,15 +187,17 @@ function as_prop(check, is_fixed) {
 }
 
 /**
- * The blueprint of one call: its content and options checked at the caller's line.
+ * One call's content and options checked at the caller's line.
  *
  * @param {import('./blueprint.js').Primitive} primitive
+ * @param {Record<string, import('../checks.js').Check>} checks
  * @param {import('./props.js').Prop[]} content_checks
  * @param {unknown[]} args
  * @param {Internal['check']} together
+ * @param {import('./site.js').Site | null} site
+ * @returns {[unknown[], Record<string, unknown>]} the content, and the options
  */
-function blueprint(primitive, content_checks, args, together) {
-    const site = call_site();
+function check_arguments(primitive, checks, content_checks, args, together, site) {
     const api = `w.${primitive.type}`;
     const n = content_checks.length;
     if (args.length > n + 1) throw error_at(site, `${api}: too many arguments`);
@@ -219,71 +206,84 @@ function blueprint(primitive, content_checks, args, together) {
         const expected = passes(content_checks[i], v);
         if (expected) throw error_at(site, `${api}: ${mismatch(`argument ${i + 1}`, expected, v)}`);
     });
-    const checks = Object.fromEntries(
-        Object.entries(primitive.props).map(([key, prop]) => [
-            key,
-            (/** @type {unknown} */ v) => passes(prop, v),
-        ]),
+    const props = check_call(
+        api,
+        checks,
+        args[n] ?? {},
+        site,
+        (checked) => together?.(given, checked) ?? null,
     );
-    const props = check_options(api, checks, args[n] ?? {}, site);
-    if ('tooltip' in props && 'tooltip_markup' in props) {
-        throw error_at(site, `${api}: 'tooltip' is plain text, 'tooltip_markup' markup: give one`);
-    }
-    const wrong = together?.(given, props);
-    if (wrong) throw error_at(site, `${api}: ${wrong}`);
-    const bp = new Blueprint(primitive, props, [], site);
-    contents.set(bp, given);
-    return bp;
+    return [given, props];
 }
 
 /**
- * What `prop` expects of `v` at the call, or null: a reactive one's signal or function passes,
- * its values checked as they come.
- *
- * @param {import('./props.js').Prop} prop
- * @param {unknown} v
- */
-function passes(prop, v) {
-    return prop.reactive && is_dynamic(v) ? null : prop.check(v);
-}
-
-/**
- * Checks each value the reactive content and options produce, reporting a bad one at the call.
+ * The content and the own options for `render`, with each reactive one that can fail its check
+ * wrapped to check the values it produces as they're read, reporting a bad one at the call: no
+ * effect of its own, and none for a check that passes anything.
  *
  * @param {Blueprint} bp
- * @param {unknown[]} given
  * @param {import('./props.js').Prop[]} content_checks
  * @param {string[]} own
- * @param {import('./mount.js').Mount} mount
+ * @returns {{ given: unknown[], opts: Record<string, any> }}
  */
-function watch_values(bp, given, content_checks, own, mount) {
-    const api = `w.${bp.primitive.type}`;
-    /** @type {[string, unknown, import('./props.js').Prop][]} */
-    const watched = [
-        ...given.map(
-            (v, i) =>
-                /** @type {[string, unknown, import('./props.js').Prop]} */ ([
-                    `argument ${i + 1}`,
-                    v,
-                    content_checks[i],
-                ]),
-        ),
-        ...own.map(
-            (key) =>
-                /** @type {[string, unknown, import('./props.js').Prop]} */ ([
-                    `'${key}'`,
-                    bp.props[key],
-                    bp.primitive.props[key],
-                ]),
-        ),
-    ];
-    for (const [what, v, prop] of watched) {
-        if (!prop.reactive || !is_dynamic(v)) continue;
-        const report = (/** @type {unknown} */ got) => {
-            const expected = prop.check(got);
-            if (expected) report_at(bp.site, `${api}: ${mismatch(what, expected, got)}`, 'a prop');
-        };
-        bind(mount.owner, v, report, `${api} ${what}`);
+function lazily_checked(bp, content_checks, own) {
+    const given = bp.content.map((v, i) =>
+        checked_on_read(bp, `argument ${i + 1}`, v, content_checks[i]),
+    );
+    const opts = Object.fromEntries(
+        own
+            .filter((key) => key in bp.props)
+            .map((key) => [
+                key,
+                checked_on_read(bp, `'${key}'`, bp.props[key], bp.primitive.props[key]),
+            ]),
+    );
+    return { given, opts };
+}
+
+/**
+ * `v`, a signal or function, as one that checks what it produces; anything else as it is.
+ *
+ * @param {Blueprint} bp
+ * @param {string} what `argument 1`, `'title'`
+ * @param {unknown} v
+ * @param {import('./props.js').Prop} prop
+ */
+function checked_on_read(bp, what, v, prop) {
+    if (!prop.reactive || !is_dynamic(v) || prop.check === any) return v;
+    // A bad value is reported and passed on, for the widget it reaches to apply or reject as before.
+    const verify = (/** @type {unknown} */ got) => {
+        const expected = prop.check(got);
+        if (expected)
+            report_at(
+                bp.site,
+                `w.${bp.primitive.type}: ${mismatch(what, expected, got)}`,
+                'a prop',
+            );
+        return got;
+    };
+    // A derive, so a value is checked once per change however many parts read it; a function stays
+    // one, as a part may tell it from a signal.
+    const view = new Derive(v instanceof Signal ? () => verify(v.get()) : () => verify(v()));
+    if (!(v instanceof Signal)) return () => view.get();
+    if (is_writable(v)) forward_writes(view, v);
+    return view;
+}
+
+/**
+ * Gives `view` the writes of `source`, as a part reads whether a reactive option is writable
+ * (`w.level`'s `muted`).
+ *
+ * @param {Signal} view
+ * @param {Signal & { set: (value: unknown) => unknown, update?: Function, toggle?: Function }} source
+ */
+function forward_writes(view, source) {
+    const { set, update, toggle } = source;
+    const writes = { set, update, toggle };
+    for (const [method, write] of Object.entries(writes)) {
+        if (typeof write === 'function') {
+            Object.defineProperty(view, method, { value: write.bind(source) });
+        }
     }
 }
 
@@ -319,11 +319,7 @@ function rooted(type, root, bp, own) {
         name: given.name ?? type,
         class: [type, ...class_parts(base.props.class), ...class_parts(given.class)],
     });
-    const merged = new Blueprint(base.primitive, props, base.children, base.site);
-    const content = contents.get(base);
-    if (content) contents.set(merged, content);
-    if (shared_of.has(base)) shared_of.set(merged, shared_of.get(base));
-    return merged;
+    return base.with_props(props);
 }
 
 /**
