@@ -99,8 +99,8 @@ site's reference: [docs/widgets.html](../widgets.html). The internals worth keep
   that checks what it produces, once per change, and logs a bad one at the call. It adds no effect
   of its own. A writable signal's wrapper forwards `set`, `update` and `toggle`.
 - Lunebar's own widgets give `w.define` a `check` over the content and options together
-  (`needs_setter('on_toggle')` for `w.toggle`, `needs_setter('on_change')` for `w.cycle`), so a read-only signal with no handler
-  throws at the call and `lunebar check` catches it.
+  (`needs_setter('on_toggle')` for `w.toggle`, `needs_setter('on_change')` for `w.cycle`), so a
+  read-only signal with no handler throws at the call and `lunebar check` catches it.
 - `w.define`'s `setup` runs once per call, after the checks, under the caller's owner; what it
   returns is shared by every mount of that call (one poll for every bar). `render` runs once per
   mount under its owner, and may return `null` to build nothing at all.

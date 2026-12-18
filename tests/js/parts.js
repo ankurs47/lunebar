@@ -130,7 +130,7 @@ test('a checked reactive option that is a writable signal still writes', () => {
     /** @type {Record<string, any>} */
     let seen = {};
     const probe = w.define('probe_writes', {
-        options: { flag: check.boolean, count: check.number },
+        options: { flag: check.boolean, count: check.number, readonly: check.number },
         render(_content, options) {
             seen = options;
             return w.label('x');
@@ -138,13 +138,14 @@ test('a checked reactive option that is a writable signal still writes', () => {
     });
     const flag = state(false);
     const count = state(1);
-    mount(probe({ flag, count }));
+    mount(probe({ flag, count, readonly: derive(() => 1) }));
     seen.flag.set(true);
     assert_eq(flag.peek(), true, 'set');
     seen.flag.toggle();
     assert_eq(flag.peek(), false, 'toggle');
     seen.count.update((/** @type {number} */ n) => n + 1);
     assert_eq([count.peek(), seen.count.get()], [2, 2], 'update; the view reads through');
+    assert_eq(typeof seen.readonly.set, 'undefined', 'a read-only signal stays read-only');
 });
 
 test('a copy of a blueprint with other props keeps its content and what setup made', () => {
