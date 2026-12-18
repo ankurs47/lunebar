@@ -7,7 +7,12 @@ import { assert_eq, reading, run, settle, test, thrown, until } from './harness.
 
 host.fake_location({ latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
 const { dropdowns, format, read, w } = await import('lunebar');
-const wx = await import('lunebar:/lunebar/builtins/weather.js');
+// The weather's three modules, as one namespace.
+const wx = {
+    ...(await import('lunebar:/lunebar/builtins/weather_data.js')),
+    ...(await import('lunebar:/lunebar/builtins/weather_forecast.js')),
+    ...(await import('lunebar:/lunebar/builtins/weather.js')),
+};
 host.service_configure('location', { linger: 0 });
 
 /** @type {Record<string, string>} */
@@ -181,7 +186,7 @@ const api = {
 /** @param {string} path */
 const hits = (path) => host.http_hits().filter((h) => h.path === path);
 
-/** @param {import('lunebar:/lunebar/builtins/weather.js').Weather} w */
+/** @param {import('lunebar:/lunebar/builtins/weather_data.js').Weather} w */
 async function loaded(w) {
     const stop = reading(() => w.forecast.get());
     await until(() => !w.forecast.pending.peek());
@@ -193,7 +198,7 @@ test('a place name is geocoded once; a failed refresh keeps the last forecast', 
     host.http_route('/forecast', { body: fixture('forecast_berlin') });
     const w = wx.forecast({ location: 'Berlin', units: 'metric', api });
     const stop = await loaded(w);
-    const f = /** @type {import('lunebar:/lunebar/builtins/weather.js').Forecast} */ (
+    const f = /** @type {import('lunebar:/lunebar/builtins/weather_data.js').Forecast} */ (
         w.forecast.peek()
     );
     assert_eq([f.place, f.now.temp], ['Berlin, State of Berlin', 8]);
@@ -212,7 +217,7 @@ test('without a location: the time zone, then a GeoClue fix named by Nominatim',
     const w = wx.forecast({ units: 'metric', api });
     const stop = await loaded(w);
     const place = () => {
-        const f = /** @type {import('lunebar:/lunebar/builtins/weather.js').Forecast} */ (
+        const f = /** @type {import('lunebar:/lunebar/builtins/weather_data.js').Forecast} */ (
             w.forecast.peek()
         );
         return [f.place, f.origin];

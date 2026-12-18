@@ -2,7 +2,7 @@
 // the profile picker it gathers, each hidden while its service can't fill it. Needs a display, so
 // it skips (exit 77) without one; run it in headless Sway.
 import { host } from 'lunebar:/lunebar/host.js';
-import { assert_eq, needs_display, run, settle, test, wait } from './harness.js';
+import { assert_eq, needs_display, run, settle, test, thrown, wait } from './harness.js';
 
 needs_display();
 
@@ -47,6 +47,10 @@ test('the gear builds on a bar', async () => {
     await settle();
     const widget = on_bar(w.quick_settings({ name: 'q' }));
     assert_eq(widget().visible, true);
+});
+
+test('source is an object of services, not a list', () => {
+    assert_eq(thrown(() => w.quick_settings({ source: [] })).message.includes('source'), true);
 });
 
 test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follow', async () => {
