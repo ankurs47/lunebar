@@ -1,6 +1,7 @@
 // `w.grid`: children in rows and columns, as a GtkGrid (widgets.md). Children fill cells left to
 // right and wrap after `columns`; a child's `span` takes that many cells. `w.each` and `w.show`
-// inside insert children in order, and the cells are laid out again.
+// inside insert children in order, and the cells are laid out again: once per batch of changes (a
+// microtask), attaching only the children whose cell changed.
 
 import { boolean, number } from '../checks.js';
 import { bind_prop } from './bind.js';
@@ -22,11 +23,13 @@ export const grid = define({
     build(bp, mount) {
         const widget = mount.widget('grid');
         const cells = new Cells(widget);
+        mount.owner.on_cleanup(() => cells.close());
         bind_prop(bp, 'columns', mount, (v) => cells.set_columns(v));
         bind_prop(bp, 'homogeneous', mount, (v) => widget.set('column_homogeneous', v));
         bind_gap(widget, bp, mount);
         const placed = apply_common(widget, bp, mount);
         fill(new Range(cells), bp.children, mount);
+        cells.flush();
         return placed;
     },
 });
@@ -36,6 +39,10 @@ class Cells {
     /** @type {Widget[]} */
     children = [];
     columns = 2;
+    /** @type {WeakMap<Widget, string>} the cell each child was last attached at */
+    #attached = new WeakMap();
+    #pending = false;
+    #closed = false;
 
     /** @param {Widget} grid */
     constructor(grid) {
@@ -44,7 +51,9 @@ class Cells {
 
     /** @param {number} n */
     set_columns(n) {
-        this.columns = Math.max(1, Math.round(n));
+        const columns = Math.max(1, Math.round(n));
+        if (columns === this.columns) return;
+        this.columns = columns;
         this.layout();
     }
 
@@ -64,15 +73,37 @@ class Cells {
     remove(widget) {
         this.children = this.children.filter((c) => c !== widget);
         unwatch_span(widget);
+        this.#attached.delete(widget);
         this.grid.remove(widget);
         this.layout();
     }
 
+    /** Lays out once however many changes come before the microtask runs. */
     layout() {
-        const cells = cell_positions(this.children.map(span_of), this.columns);
-        cells.forEach(([column, row, width], i) => {
-            this.grid.invoke('attach', this.children[i], column, row, width);
+        if (this.#pending || this.#closed) return;
+        this.#pending = true;
+        queueMicrotask(() => {
+            if (this.#pending) this.flush();
         });
+    }
+
+    /** Lays out now what changed since the last layout; only moved or resized cells are attached. */
+    flush() {
+        this.#pending = false;
+        if (this.#closed) return;
+        const cells = cell_positions(this.children.map(span_of), this.columns);
+        cells.forEach((cell, i) => {
+            const child = this.children[i];
+            const key = cell.join(',');
+            if (this.#attached.get(child) === key) return;
+            this.#attached.set(child, key);
+            this.grid.invoke('attach', child, ...cell);
+        });
+    }
+
+    /** Stops laying out: the grid is freed. */
+    close() {
+        this.#closed = true;
     }
 }
 
