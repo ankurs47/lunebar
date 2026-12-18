@@ -135,11 +135,13 @@ async fn send(path: &str, line: &str) -> Result<(), String> {
             let _ = answered.send(answer_in(&lines));
         }
     };
-    // Open until the answer comes.
-    let connection = open(path, on_lines, |_| {}).await?;
-    connection.write(line);
     within(ANSWER_TIMEOUT, async {
-        answer.await.unwrap_or_else(|_| Err("niri closed the connection unanswered".to_owned()))
+        // Open until the answer comes.
+        let connection = open(path, on_lines, |_| {}).await?;
+        connection.write(line);
+        let answer = answer.await;
+        drop(connection);
+        answer.unwrap_or_else(|_| Err("niri closed the connection unanswered".to_owned()))
     })
     .await
 }

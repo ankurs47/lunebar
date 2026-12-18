@@ -356,8 +356,11 @@ mod tests {
             Err("compositor: toggle_overview needs caps.overview".to_owned())
         );
         compositor.caps.set(Caps::of(&[Cap::Overview]));
-        // Not connected: the backend logs it, the call itself succeeds.
-        assert_eq!(compositor.run(Command::ToggleOverview), Ok(()));
+        // Not connected: the call says so.
+        assert_eq!(
+            compositor.run(Command::ToggleOverview),
+            Err("compositor: NIRI_SOCKET isn't set".to_owned())
+        );
     }
 
     #[test]

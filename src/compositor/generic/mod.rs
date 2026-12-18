@@ -5,6 +5,7 @@ mod toplevels;
 mod workspaces;
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use futures_util::future::LocalBoxFuture;
@@ -57,8 +58,10 @@ impl State {
         if !std::mem::take(&mut self.changed) {
             return None;
         }
-        let windows = self.toplevels.list(connector);
-        let mut workspaces = self.workspaces.list(connector);
+        let connectors = connectors();
+        let by_output = |output| connectors.get(&output).cloned();
+        let windows = self.toplevels.list(by_output);
+        let mut workspaces = self.workspaces.list(by_output);
         mark_focused(&mut workspaces, &windows);
         Some((workspaces, windows))
     }
@@ -85,15 +88,15 @@ fn toggle(list: &mut Vec<u32>, item: u32, present: bool) {
     }
 }
 
-/// The connector name of the `wl_output` with this protocol id, from GDK's monitors.
-fn connector(output: u32) -> Option<String> {
-    let monitors = gtk::gdk::Display::default()?.monitors();
+/// The connector name of each `wl_output`, by protocol id, from GDK's monitors.
+fn connectors() -> HashMap<u32, String> {
+    let Some(display) = gtk::gdk::Display::default() else { return HashMap::new() };
+    let monitors = display.monitors();
     monitors
         .iter::<gtk::gdk::Monitor>()
         .filter_map(|m| m.ok().and_downcast::<gdk_wayland::WaylandMonitor>())
-        .find(|m| m.wl_output().is_some_and(|o| o.id().protocol_id() == output))
-        .and_then(|m| m.connector())
-        .map(Into::into)
+        .filter_map(|m| Some((m.wl_output()?.id().protocol_id(), m.connector()?.into())))
+        .collect()
 }
 
 #[derive(Default)]

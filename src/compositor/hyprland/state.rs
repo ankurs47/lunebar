@@ -53,7 +53,7 @@ impl State {
     pub fn workspaces(&self) -> Vec<Workspace> {
         let Some(s) = &self.snapshot else { return Vec::new() };
         let mut list: Vec<_> = s.workspaces.iter().filter(|w| !w.special()).collect();
-        list.sort_by_key(|w| (w.monitor.clone(), w.id < 0, w.id.abs()));
+        list.sort_by_key(|w| (w.monitor.clone(), w.id < 0, w.id.unsigned_abs()));
         let mut items: Vec<Workspace> = Vec::with_capacity(list.len());
         for w in list {
             let previous = items.last().filter(|p| p.output.as_deref() == Some(&w.monitor));
@@ -105,9 +105,9 @@ impl State {
     fn window_item(&self, s: &Snapshot, c: &messages::Client) -> Window {
         let id = id(&c.address);
         Window {
-            focused: s.active.as_ref() == Some(&id),
+            focused: s.active.as_deref() == Some(id),
             urgent: self.urgent(c),
-            id,
+            id: id.to_owned(),
             title: c.title.clone(),
             app_id: c.class.clone(),
             workspace: Some(c.workspace.id.to_string()),
@@ -119,7 +119,7 @@ impl State {
     }
 
     fn urgent(&self, c: &messages::Client) -> bool {
-        self.urgent.contains(&id(&c.address))
+        self.urgent.contains(id(&c.address))
     }
 
     fn client(&mut self, window: &str) -> Option<&mut messages::Client> {

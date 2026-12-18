@@ -120,7 +120,9 @@ impl Snapshot {
             workspaces: json(workspaces, "j/workspaces")?,
             clients: json(clients, "j/clients")?,
             keyboard: keyboards.iter().find(|k| k.main).or(keyboards.first()).cloned(),
-            active: json::<ActiveWindow>(active, "j/activewindow")?.address.map(|a| id(&a)),
+            active: json::<ActiveWindow>(active, "j/activewindow")?
+                .address
+                .map(|a| id(&a).to_owned()),
             submap: submap_name(json(submap, "j/submap")?),
         })
     }
@@ -134,8 +136,8 @@ pub fn lua_config(status: &str) -> bool {
 }
 
 /// A window's id: its address without `0x`, as events write it.
-pub fn id(address: &str) -> String {
-    address.trim_start_matches("0x").to_owned()
+pub fn id(address: &str) -> &str {
+    address.trim_start_matches("0x")
 }
 
 /// `submap>>` names it, empty for the default; `j/submap` says `default`.
