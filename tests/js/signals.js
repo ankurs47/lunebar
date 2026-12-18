@@ -237,6 +237,27 @@ test('unread derives and stopped effects are freed', async () => {
     );
 });
 
+test('writable and read-only views are freed with their last reference', async () => {
+    const s = state(1);
+    /** @type {WeakRef<object>[]} */
+    const refs = [];
+    (() => {
+        const view = new WritableView(s, () => {});
+        const read = read_only(s);
+        view.get();
+        read.get();
+        const stop = effect(() => view.get() + read.get());
+        stop();
+        refs.push(new WeakRef(view), new WeakRef(read));
+    })();
+    await settle();
+    host.gc();
+    assert_eq(
+        refs.map((r) => r.deref() === undefined),
+        [true, true],
+    );
+});
+
 // Checked by tsc: the value type flows through state, derive, map and choose.
 test('signals carry their value type', () => {
     const count = state(1);

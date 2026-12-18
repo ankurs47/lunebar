@@ -87,7 +87,7 @@ export class FeedCell extends Cell {
  * outstanding, which the service coalesces (a slider dragged back while one is in flight).
  * `update` and `toggle` are a WritableView's.
  *
- * @extends {WritableView<any>}
+ * @extends {WritableView<any, void>}
  */
 export class WritableCell extends WritableView {
     /** The field as the daemon sets it. */
