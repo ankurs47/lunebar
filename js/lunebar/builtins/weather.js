@@ -4,20 +4,9 @@
 // OpenStreetMap's Nominatim (once per move) and a time-zone guess by the zone's city; hidden
 // without a location.
 
-import {
-    AbortError,
-    check,
-    derive,
-    exec,
-    format,
-    http,
-    icon,
-    poll,
-    state,
-    svc,
-    w,
-} from '../index.js';
+import { AbortError, check, derive, format, http, icon, poll, state, svc, w } from '../index.js';
 import { TIME_FORMAT } from './calendar.js';
+import { locale_query } from './locale.js';
 
 /**
  * @template T @typedef {import('../signal.js').Signal<T>} Signal
@@ -127,7 +116,7 @@ export const OPTIONS = {
 };
 
 /**
- * @typedef {{ location?: string | { latitude: number, longitude: number, name?: string },
+ * @typedef {{ location?: string | { latitude: number, longitude: number, name?: string } | null,
  *   units?: Units, refresh?: number | string, api?: Partial<Api> }} WeatherOptions
  */
 
@@ -188,12 +177,12 @@ function api_check(v) {
  * The place as a signal: pinned coordinates as they are, a name geocoded once, else
  * `svc.location` (`null` without one).
  *
- * @param {string | { latitude: number, longitude: number, name?: string } | undefined} location
+ * @param {string | { latitude: number, longitude: number, name?: string } | null | undefined} location
  * @param {Api} api
  * @returns {Signal<Place | null>}
  */
 function place_of(location, api) {
-    if (location === undefined) return automatic_place(api);
+    if (location == null) return automatic_place(api);
     if (typeof location === 'string') return geocoded(location, api);
     const { latitude, longitude, name = null } = location;
     return state({ latitude, longitude, name, origin: /** @type {Origin} */ ('pinned') });
@@ -351,16 +340,12 @@ function describe(e) {
  * @returns {Signal<Units>}
  */
 function locale_units() {
-    /** @type {import('../signal.js').State<Units>} */
-    const units = state();
-    exec(['locale', 'measurement'], { timeout: 5 }).then(
-        (r) => units.set(units_of(r.stdout)),
-        (e) => {
-            console.warn(`weather: the locale's units are unknown (${describe(e)}); metric`);
-            units.set('metric');
-        },
-    );
-    return units;
+    return locale_query({
+        args: ['measurement'],
+        parse: units_of,
+        what: "weather: the locale's measurement system",
+        fallback: 'metric',
+    });
 }
 
 /**

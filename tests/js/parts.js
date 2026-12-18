@@ -5,7 +5,7 @@ import { host } from 'lunebar:/lunebar/host.js';
 import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
 import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
 import { action, check, derive, on_cleanup, state, w } from 'lunebar';
-import { assert_eq, live, needs_display, run, settle, test } from './harness.js';
+import { assert_eq, live, needs_display, run, settle, test, thrown } from './harness.js';
 
 needs_display();
 
@@ -230,6 +230,11 @@ test("table: rows of cells in aligned columns, its key column's text cells marke
     rows.set([['MAC', 'aa:bb']]);
     await settle();
     assert_eq(cells(tree()), ['MAC', 'aa:bb'], 'rows follow the list under their key');
+});
+
+test('table: keys is read once, so a reactive one is refused', () => {
+    // @ts-expect-error on purpose: a function is not a boolean
+    assert_eq(thrown(() => w.table([], { keys: () => true })).message.startsWith('w.table'), true);
 });
 
 test('table: a widget or icon cell is the widget, not its text', async () => {

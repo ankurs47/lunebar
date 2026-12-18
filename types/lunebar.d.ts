@@ -3967,7 +3967,7 @@ declare const primitives: {
         keys: Check$4<boolean>;
         key: Check$3<unknown>;
         gap: Check$4<"lg" | "md" | "none" | "sm" | "xs">;
-    }, readonly ["key", "gap"]>;
+    }, readonly ["keys", "key", "gap"]>;
     message: DefinedWidget<[], {
         icon: Check$3<string | IconRef | null>;
         title: Check$4<string | number | null>;

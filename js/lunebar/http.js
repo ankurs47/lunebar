@@ -161,7 +161,7 @@ function send(url, opts) {
             const response = new HttpResponse(r);
             if (r.picked !== null) response.picked = parse_json(r.picked);
             const interval = Number(response.headers['x-poll-interval']);
-            if (interval > 0) stretch_poll(owner, interval);
+            if (Number.isFinite(interval) && interval > 0) stretch_poll(owner, interval);
             if (check && !response.ok) throw new HttpError(method, fields.url, response);
             return response;
         },

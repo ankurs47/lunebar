@@ -14,7 +14,7 @@ import { label } from '../label.js';
 export const table = define_widget('table', {
     content: [list_check],
     options: { columns: number, keys: boolean, key: key_check, gap: one_of(...GAPS) },
-    fixed: ['key', 'gap'],
+    fixed: ['keys', 'key', 'gap'],
     render([rows], { columns = 2, keys = false, key, gap }) {
         const cells = (
             /** @type {unknown[]} the cell fields, as `w.each` gives them */ fields,

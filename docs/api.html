@@ -267,7 +267,7 @@ bar.poll('5s', ['cat', '/proc/loadavg'], { parse: 'lines' })  // a command</code
   <li><strong>Suspend:</strong> on wake, waiting polls reschedule from the clocks; relative
   timers (<code>bar.after</code>, <code>bar.every</code>, <code>sleep</code>) resume where they
   were.</li>
-  <li>An HTTP <code>X-Poll-Interval</code> header stretches the interval.</li>
+  <li>An HTTP <code>X-Poll-Interval</code> header stretches the interval (a number of seconds above 0; anything else is ignored).</li>
 </ul>
 
 <h2 id="actions">Actions</h2>
@@ -286,7 +286,7 @@ w.item({ title: net.ssid, busy: join.running, error: join.error, on_click: join 
 </ul>
 
 <h2 id="arming">Arming</h2>
-<p>Confirm destructive actions by a second press within <code>timeout</code> (3 s):</p>
+<p>Confirm destructive actions by a second press within <code>timeout</code> (3 s; above 0, else it throws):</p>
 <pre><code>const confirm = bar.arming();
 w.column(['reboot', 'power_off'].map(key => w.column([
     w.item({ title: key, subtitle: () => confirm.armed.get() === key ? 'Click again' : '',

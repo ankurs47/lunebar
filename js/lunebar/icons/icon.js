@@ -74,14 +74,14 @@ export function resolve(icon) {
  */
 function resolve_named(name) {
     const { style, names } = icon_settings();
-    const override = names[name];
+    const override = Object.hasOwn(names, name) ? names[name] : undefined;
     if (typeof override === 'string') return theme_or_file(override);
     if (override) {
         // Without a fallback, a built-in name falls back to its SVG; an added name to nothing.
-        const svg = name in CODEPOINTS ? embedded(name).value : null;
+        const svg = Object.hasOwn(CODEPOINTS, name) ? embedded(name).value : null;
         return resolve_glyph(override.glyph, override.fallback ?? svg);
     }
-    if (!(name in CODEPOINTS)) {
+    if (!Object.hasOwn(CODEPOINTS, name)) {
         const known = [...Object.keys(CODEPOINTS), ...Object.keys(names)];
         throw new Error(`bar.icon.${name}: unknown icon${did_you_mean(name, known)}`);
     }

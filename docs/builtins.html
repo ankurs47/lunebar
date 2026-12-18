@@ -252,13 +252,13 @@ rain starts or stops, humidity, wind, UV index, the next sunrise or sunset, six 
 three days.</p>
 <table>
 <tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>location</code></td><td>your location</td><td>Pin it: a place name (geocoded once) or <code>{ latitude, longitude, name }</code></td></tr>
+<tr><td><code>location</code></td><td>your location</td><td>Pin it (<code>null</code> follows your location): a place name (geocoded once) or <code>{ latitude, longitude, name }</code></td></tr>
 <tr><td><code>units</code></td><td>locale's</td><td><code>'metric'</code> (°C) or <code>'imperial'</code> (°F)</td></tr>
 <tr><td><code>refresh</code></td><td><code>'10m'</code></td><td>How often to fetch</td></tr>
 <tr><td><code>api</code></td><td>Open-Meteo</td><td>The endpoints, for a self-hosted Open-Meteo</td></tr>
 </table>
 <p>Data comes from Open-Meteo, which is free for non-commercial use (CC BY 4.0; the dropdown credits
-it). The forecast only follows your location when you move more than 3 km.</p>
+it). The locale's units (here) and first weekday (the calendar) are each read once. The forecast only follows your location when you move more than 3 km.</p>
 
 <h2 id="volume">Audio and network</h2>
 <h3 id="volume-widget">Volume</h3>

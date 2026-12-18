@@ -60,10 +60,18 @@ export const toggle = define_widget('toggle', {
  */
 export function* flip(on, on_toggle) {
     const next = !on.peek();
-    const result = setter(on, on_toggle, 'w.toggle', 'on_toggle')(next);
-    if (!on_toggle) return;
-    if (is_generator(result)) yield* result;
-    else if (is_thenable(result)) yield result;
-    // A poll's signal has `refresh`, to show the outcome without waiting for its next tick.
-    /** @type {{ refresh?: () => void }} */ (on).refresh?.();
+    const set = setter(on, on_toggle, 'w.toggle', 'on_toggle');
+    if (!on_toggle) {
+        set(next);
+        return;
+    }
+    try {
+        const result = set(next);
+        if (is_generator(result)) yield* result;
+        else if (is_thenable(result)) yield result;
+    } finally {
+        // A poll's signal has `refresh`, to show the outcome (a failure too) without waiting for
+        // its next tick.
+        /** @type {{ refresh?: () => void }} */ (on).refresh?.();
+    }
 }

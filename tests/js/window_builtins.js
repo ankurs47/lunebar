@@ -276,6 +276,31 @@ test('app menu: a desktop action other than a new window gets a neutral icon', (
     ]);
 });
 
+test('app menu: the launchers follow the entry when the window changes app_id', async () => {
+    send(FOCUSED);
+    await settle();
+    const app_id = state('firefox');
+    const open = opened(() => {
+        const app = new Derive(() => ({ ...group_windows(svc.compositor.windows.get(), true)[0] }));
+        const f = { ...fields(app), app_id };
+        return app_menu(
+            f,
+            app_entry(() => app_id.get()),
+            {
+                compositor: svc.compositor,
+                here: new Derive(() => '1'),
+                can_move: true,
+            },
+        );
+    });
+    await settle();
+    assert_eq(shown_texts(open.tree()).includes('New Private Window'), true);
+    app_id.set('foot');
+    await settle();
+    const after = shown_texts(open.tree());
+    assert_eq([after.includes('New Private Window'), after.includes('Foot')], [false, true]);
+});
+
 test('app menu: closing all of several windows needs a second click', async () => {
     send(FOCUSED);
     await settle();

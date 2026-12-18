@@ -61,8 +61,12 @@ export function app_menu(app, entry, menu) {
         body: [
             w.section('Windows', [w.each(windows, window_row)]),
             w.section(null, [
-                w.show(entry, (/** @type {unknown} */ _, /** @type {Signal} */ s) =>
-                    launchers(s.peek()),
+                // Keyed on the entry's id, so another app's entry (the window's app_id changed)
+                // rebuilds the launchers; `show` would keep the first one's.
+                w.match(
+                    () => entry.get()?.id ?? null,
+                    {},
+                    () => (entry.peek() ? launchers(entry.peek()) : null),
                 ),
                 ...close_all(windows, several),
             ]),

@@ -169,4 +169,12 @@ test('a click cycles round; scrolling stops at the ends', () => {
     );
 });
 
+test('cycle steps tolerate choices that are not a list', () => {
+    assert_eq(
+        [next(null, 'a'), next(undefined, null), stepped('abc', 'a', 'up')],
+        [null, null, null],
+    );
+    assert_eq(stepped([], 'a', 'up'), null);
+});
+
 await run();
