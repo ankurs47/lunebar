@@ -46,6 +46,7 @@ fn host_function<'js>(
                 Ok(args) => {
                     let result = f(Args(args));
                     // GTK may have emitted signals during the call; they run before it returns.
+                    // Not `settle`: promise jobs wait for the entry's end, as in any JS turn.
                     run_queued(&ctx, &host, &dispatch);
                     result
                 }

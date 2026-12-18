@@ -143,7 +143,7 @@ fn track_rejections(unhandled: Unhandled) -> rquickjs::runtime::RejectionTracker
 }
 
 // Marks the host as running JS and starts the entry's clock; undone when dropped, so a panic out of
-// a host function leaves neither set (the next entry would queue its deliveries for ever).
+// a host function leaves neither set (the next entry would queue its deliveries forever).
 struct EnterGuard<'a> {
     host: &'a Host,
     deadline: &'a Cell<Option<Instant>>,

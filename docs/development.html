@@ -130,7 +130,7 @@ A release is one executable plus GTK4, GLib and gtk4-layer-shell.</p>
   running bar stays, with the error shown. Loading is the check.</li>
   <li>Otherwise the bars swap content. A bar whose window options (output, layer, position, size)
   are unchanged keeps its window, so its exclusive zone never drops. Then the old runtime shuts
-  down: handles freed, then <code>dispatch</code>, then the runtime.</li>
+  down: <code>dispatch</code> dropped, handles freed, then the runtime.</li>
 </ol>
 <p>Services outlive runtimes: their feeds linger and the new runtime acquires them again without
 reconnecting. JS state doesn't cross a reload. A reload while another is loading replaces it, and

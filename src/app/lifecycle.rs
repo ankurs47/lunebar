@@ -161,6 +161,9 @@ impl App {
     }
 
     fn follow_connector(self: &Rc<Self>, monitor: &gtk::gdk::Monitor) {
+        if self.connector_handlers.borrow().iter().any(|h| h.object() == monitor) {
+            return;
+        }
         let weak = Rc::downgrade(self);
         let id = monitor.connect_connector_notify(move |_| {
             if let Some(app) = weak.upgrade() {

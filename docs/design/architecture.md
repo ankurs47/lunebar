@@ -66,7 +66,7 @@ Config files are watched (debounced 150 ms; editors save by rename). On a change
    the new runtime is dropped and the running bar stays, with the error shown. Loading is the check.
 3. Otherwise the bars swap content. A bar whose window options (output, layer, position, size) are
    unchanged keeps its window, so its exclusive zone never drops. Then the old runtime shuts down:
-   handles freed, then `dispatch`, then the runtime.
+   `dispatch` dropped, handles freed, then the runtime.
 
 Services outlive runtimes: their feeds linger and the new runtime acquires them again without
 reconnecting. JS state doesn't cross a reload; `bar.persist` values do ([api.md](api.md#saved-state)).
@@ -231,16 +231,16 @@ only be an unfreed handle, which `handle_counts` shows.
   every host call returns.
 - **Entry** (`enter`): run the call, drain jobs, run queued deliveries, repeat until both are empty
   (`settle`). An `EnterGuard` marks the host as running and starts the 5 s clock, and undoes both
-  when dropped, so a panic can't leave the next entry queueing its deliveries for ever.
+  when dropped, so a panic can't leave the next entry queueing its deliveries forever.
 - **Engine access:** the bridge keeps its engine as `Option<Rc<Engine>>` and clones the `Rc` out
   to import or dispatch, so no `RefCell` borrow is held while JS runs: JS may call `shutdown`
   (a config that exits) or trigger a delivery from inside a host call. The engine is dropped when
   the last entry on it returns.
-- **Shutdown:** free every handle, queued deliveries, then `dispatch`, before dropping the runtime.
-  `Drop for Bridge` does the same, so a bridge dropped without it (a failed start, an early
-  return) still frees its handles. The engine owns the host functions once it has installed them
-  (`Host::take_functions`), so what they capture drops with the engine, not with the bridge.
-  An opening whose owner is cancelled as it opens releases its handle (closing a widget, timer or
+- **Shutdown:** drop `dispatch` and the queued deliveries, so freeing widgets reaches no JS, then
+  free every handle, then drop the runtime. `Drop for Bridge` does the same, so a bridge dropped
+  without it (a failed start, an early return) still frees its handles. The engine owns the host
+  functions once it has installed them (`Host::take_functions`), so what they capture drops with
+  the engine, not with the bridge. An opening whose owner is canceled as it opens releases its handle (closing a widget, timer or
   stream), rather than just dropping it.
 - **Owners:** `free(id)` stops any kind of handle. The JS owner tree frees what it made when
   disposed ([api.md](api.md#ownership)).

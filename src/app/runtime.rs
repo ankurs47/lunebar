@@ -3,7 +3,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gtk::glib;
 use gtk::prelude::*;
 
 use super::{App, host};
@@ -36,6 +35,7 @@ impl App {
             Ok(runtime) => runtime,
             Err(e) => {
                 // Nothing can fill the bars without a runtime.
+                log::error!("{e}");
                 self.reloaded(&Err(e));
                 return self.gtk_app.quit();
             }
@@ -64,7 +64,11 @@ impl App {
             log::error!("boot.js failed: {e}");
             match role {
                 Role::Pending => self.reject(format!("boot.js failed: {e}")),
-                Role::Active => self.config_failed(&format!("boot.js failed: {e}")),
+                Role::Active => {
+                    let error = format!("boot.js failed: {e}");
+                    self.config_failed(&error);
+                    self.reloaded(&Err(error));
+                }
             }
         }
     }
@@ -149,11 +153,12 @@ impl App {
         self.reloaded(&Ok(()));
     }
 
-    // Called from the failed runtime's own JS, so it's shut down once that returns.
     pub(super) fn reject(&self, error: String) {
         let failed = self.runtimes.borrow_mut().reject();
+        // From the failed runtime's own JS: shutdown is safe there, its engine goes once the entry
+        // returns.
         if let Some(failed) = failed {
-            glib::idle_add_local_once(move || failed.bridge.shutdown());
+            failed.bridge.shutdown();
         }
         self.config_failed(&error);
         self.reloaded(&Err(error));

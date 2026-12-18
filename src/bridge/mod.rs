@@ -123,15 +123,17 @@ impl Bridge {
         }
     }
 
-    /// Frees every handle, then the dispatch function, then the runtime (architecture.md). Safe to
-    /// call again, and from JS the runtime is running: the engine goes once that entry returns.
+    /// Drops the dispatch function, frees every handle, then drops the runtime (architecture.md).
+    /// Safe to call again, and from JS: the engine goes once that entry returns.
     pub fn shutdown(&self) {
-        self.handles.free_all();
-        self.ipc.abandon();
+        // The dispatch function goes first, so a signal fired by a widget being freed reaches no
+        // JS; the runtime itself is dropped last, as `engine` goes out of scope.
         let engine = self.engine.borrow_mut().take();
-        if let Some(engine) = engine {
+        if let Some(engine) = &engine {
             engine.shutdown();
         }
+        self.handles.free_all();
+        self.ipc.abandon();
     }
 
     pub fn memory(&self) -> Option<MemoryUsage> {
@@ -293,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn an_opening_cancelled_as_it_opens_is_released() {
+    fn an_opening_canceled_as_it_opens_is_released() {
         testing::on_main_context(|| {
             let (opened, owner) = (gio::Cancellable::new(), gio::Cancellable::new());
             let (handle, token) = (opened.clone(), owner.clone());
