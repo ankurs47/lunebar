@@ -9,22 +9,22 @@ mod feeds;
 mod kinds;
 mod reconcile;
 mod requests;
+mod session;
 mod waits;
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
-use gtk::glib;
+use gtk::{gio, glib};
 
 use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
 use crate::dbus::{Bus, NameWatch, Object, WatchedProxy};
-use crate::guard::{Task, Timer};
-use crate::source::{Notifier, ReadyGate, Source};
+use crate::source::{Notifier, Source};
 use kinds::Kinds;
-use waits::Waits;
+use session::Session;
 
 // How long a request waits for the model to load.
 const READY_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
@@ -40,26 +40,13 @@ const SETTINGS: Object<'static> = Object {
 pub struct NetworkManager {
     bus: Bus,
     watch: RefCell<Option<NameWatch>>,
-    running: Cell<bool>,
-    generation: Cell<u64>,
     follow: Cell<Follow>,
-    root: RefCell<Option<WatchedProxy>>,
-    settings_root: RefCell<Option<WatchedProxy>>,
-    /// Making the two roots; stopping abandons them.
-    opening: RefCell<Vec<Task>>,
+    active: RefCell<Option<Session>>,
     kinds: Kinds,
     /// Each profile's settings, by path, from `GetSettings`.
     settings: RefCell<BTreeMap<String, Option<Settings>>>,
-    /// The first round has loaded (`loaded`); requests wait for it.
-    /// Open once the model is loaded: requests wait for it.
-    ready: ReadyGate,
     snapshot: RefCell<Snapshot>,
     rates: RefCell<Rates>,
-    scan_timer: Timer,
-    /// The networks feed started and hasn't scanned yet.
-    first_scan: Cell<bool>,
-    rates_timer: Timer,
-    waits: Waits,
     notifier: Notifier,
     weak: Weak<NetworkManager>,
 }
@@ -72,20 +59,11 @@ impl NetworkManager {
                 kinds: Kinds::new(&bus, &refresh, Rc::new(profile_hook(weak.clone()))),
                 bus,
                 watch: RefCell::default(),
-                running: Cell::default(),
-                generation: Cell::default(),
                 follow: Cell::default(),
-                root: RefCell::default(),
-                settings_root: RefCell::default(),
-                opening: RefCell::default(),
+                active: RefCell::default(),
                 settings: RefCell::default(),
-                ready: ReadyGate::new(READY_WITHIN, "NetworkManager isn't running"),
                 snapshot: RefCell::default(),
                 rates: RefCell::default(),
-                scan_timer: Timer::default(),
-                first_scan: Cell::default(),
-                rates_timer: Timer::default(),
-                waits: Waits::default(),
                 notifier: Notifier::default(),
                 weak: weak.clone(),
             }
@@ -106,42 +84,57 @@ impl NetworkManager {
         self.watch.replace(Some(watch));
     }
 
-    fn start(&self) {
-        self.running.set(true);
-        let tasks = [(ROOT, true), (SETTINGS, false)].map(|(at, is_root)| self.open(at, is_root));
-        self.opening.replace(tasks.into());
+    fn following(&self) -> bool {
+        self.active.borrow().is_some()
     }
 
-    fn open(&self, at: Object<'static>, is_root: bool) -> Task {
+    /// Runs `f` on the session, if followed.
+    fn session<R>(&self, f: impl FnOnce(&Session) -> R) -> Option<R> {
+        self.active.borrow().as_ref().map(f)
+    }
+
+    /// NetworkManager's root proxy, once made.
+    fn root_proxy(&self) -> Option<gio::DBusProxy> {
+        self.session(|s| s.root.borrow().as_ref().map(|r| r.proxy().clone())).flatten()
+    }
+
+    fn start(&self) {
+        self.active.replace(Some(Session::new()));
+        for (at, is_root) in [(ROOT, true), (SETTINGS, false)] {
+            self.open(at, is_root);
+        }
+    }
+
+    fn open(&self, at: Object<'static>, is_root: bool) {
         let (bus, weak) = (self.bus.clone(), self.weak.clone());
-        Task::spawn(|cancel| async move {
-            let result = WatchedProxy::open(&bus, at, &cancel).await;
-            let Some(nm) = weak.upgrade() else { return };
-            match result {
-                Ok(proxy) => nm.connected(proxy, is_root),
-                Err(e) => log::warn!(target: "network", "can't reach NetworkManager: {e}"),
-            }
-        })
+        self.session(|s| {
+            s.opening.spawn(move |cancel| async move {
+                let result = WatchedProxy::open(&bus, at, &cancel).await;
+                let Some(nm) = weak.upgrade() else { return };
+                match result {
+                    Ok(proxy) => nm.connected(proxy, is_root),
+                    Err(e) => log::warn!(target: "network", "can't reach NetworkManager: {e}"),
+                }
+            })
+        });
     }
 
     fn connected(&self, proxy: WatchedProxy, is_root: bool) {
         let proxy = proxy.on_properties_changed(refresher(self.weak.clone()));
-        let slot = if is_root { &self.root } else { &self.settings_root };
-        slot.replace(Some(proxy));
+        self.session(|s| {
+            let slot = if is_root { &s.root } else { &s.settings_root };
+            slot.replace(Some(proxy));
+        });
         self.refresh();
     }
 
     fn stop(&self) {
-        self.running.set(false);
-        self.generation.set(self.generation.get() + 1);
-        self.opening.take();
-        self.root.replace(None);
-        self.settings_root.replace(None);
+        // Dropping the session frees the roots, ends the feeds' timers and readings, and fails
+        // the requests waiting at its gate or for an outcome.
+        self.active.take();
         self.kinds.all().iter().for_each(|k| k.clear());
         self.settings.borrow_mut().clear();
         self.rates.borrow_mut().reset();
-        self.ready.close("stopped following NetworkManager");
-        self.waits.fail_all("stopped following NetworkManager");
     }
 }
 
@@ -179,7 +172,7 @@ impl Source for NetworkManager {
 
     fn follow(&self, follow: Follow) {
         let was = self.follow.replace(follow);
-        match (follow.any(), self.running.get()) {
+        match (follow.any(), self.following()) {
             (true, false) => self.start(),
             (false, true) => self.stop(),
             _ => {}
@@ -215,6 +208,7 @@ mod tests {
 
     use super::*;
     use crate::fakes::bus::PrivateBus;
+    use crate::guard::Task;
     use crate::testing::{connect, on_main_context, run_until};
 
     #[test]
@@ -226,15 +220,59 @@ mod tests {
             };
             let nm = NetworkManager::new(Bus::Given(connect(&bus)));
             nm.follow(Follow { state: true, ..Follow::default() });
-            let ready = || nm.root.borrow().is_some() && nm.settings_root.borrow().is_some();
+            let ready = || {
+                nm.session(|s| s.root.borrow().is_some() && s.settings_root.borrow().is_some())
+                    == Some(true)
+            };
             assert!(run_until(ready), "roots for a NetworkManager that isn't running");
-            let root = nm.root.borrow().as_ref().map(|r| r.proxy().downgrade());
-            let settings = nm.settings_root.borrow().as_ref().map(|r| r.proxy().downgrade());
+            let root = nm.root_proxy().map(|p| p.downgrade());
+            let settings = nm
+                .session(|s| s.settings_root.borrow().as_ref().map(|r| r.proxy().downgrade()))
+                .flatten();
 
             nm.follow(Follow::default());
             assert!(root.is_some_and(|p| p.upgrade().is_none()), "the root is freed");
             assert!(settings.is_some_and(|p| p.upgrade().is_none()), "the settings root is freed");
-            assert!(nm.opening.borrow().is_empty());
+            assert!(!nm.following(), "the session is gone");
+        });
+    }
+
+    #[test]
+    fn a_request_fails_when_not_followed_and_when_followed_no_more() {
+        on_main_context(|| {
+            use futures_util::FutureExt;
+
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let nm = NetworkManager::new(Bus::Given(connect(&bus)));
+            assert!(matches!(nm.send(Request::Scan).now_or_never(), Some(Err(_))));
+            nm.follow(Follow { state: true, ..Follow::default() });
+            let waiting = nm.send(Request::Scan);
+            nm.follow(Follow::default());
+            assert!(matches!(waiting.now_or_never(), Some(Err(_))), "failed, not left waiting");
+        });
+    }
+
+    #[test]
+    fn stopping_the_rates_feed_abandons_the_reading_in_flight() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let nm = NetworkManager::new(Bus::Given(connect(&bus)));
+            nm.follow(Follow { state: true, ..Follow::default() });
+            let held = Rc::new(());
+            let alive = Rc::downgrade(&held);
+            let reading = Task::spawn(|_| async move {
+                let _held = held;
+                std::future::pending::<()>().await;
+            });
+            nm.session(|s| s.rates_read.replace(Some(reading)));
+            nm.follow_rates(false);
+            assert!(alive.upgrade().is_none(), "the reading in flight is dropped, so can't land");
         });
     }
 }

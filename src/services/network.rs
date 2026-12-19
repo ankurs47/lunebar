@@ -8,11 +8,12 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Sent, Setter, nothing_sent};
+use super::setter::{Setter, nothing_sent};
 use super::table::{Field, ItemMethod, Kind, MethodOptions, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::network::{Backend, Follow, Link, Network, Profile, Request, Snapshot};
+use crate::source::Write;
 
 static TABLE: Table = Table {
     name: "network",
@@ -137,7 +138,7 @@ fn action(method: &str) -> &'static str {
 }
 
 // The setter's sender: the radio, through the current backend.
-fn sender(weak: Weak<NetworkService>) -> impl Fn(&(), &Value) -> Sent {
+fn sender(weak: Weak<NetworkService>) -> impl Fn(&(), &Value) -> Write {
     move |_, value| {
         let Some(service) = weak.upgrade() else { return nothing_sent() };
         service.backed.backend().send(Request::SetWifi(value.as_bool().unwrap_or(true)))

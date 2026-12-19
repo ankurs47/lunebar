@@ -7,11 +7,12 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Sent, Setter, nothing_sent};
+use super::setter::{Setter, nothing_sent};
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::bluetooth::{Backend, Device, Follow, Request, Snapshot};
 use crate::engine::{HostError, Value};
+use crate::source::Write;
 
 const DEVICES: &str = "devices";
 
@@ -143,7 +144,7 @@ fn action(method: &str) -> &'static str {
 }
 
 // The setter's sender: power or trust, through the current backend.
-fn sender(weak: Weak<BluetoothService>) -> impl Fn(&Target, &Value) -> Sent {
+fn sender(weak: Weak<BluetoothService>) -> impl Fn(&Target, &Value) -> Write {
     move |target, value| {
         let Some(service) = weak.upgrade() else { return nothing_sent() };
         let on = value.as_bool().unwrap_or(true);

@@ -7,11 +7,12 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
+use super::setter::{Setter, nothing_sent};
 use super::table::{Field, Kind, Table};
 use super::{AsyncResult, Service, failed};
 use crate::engine::{HostError, Value};
 use crate::power::{Action, Backend, KNOWN_PROFILES, Snapshot};
+use crate::source::Write;
 
 static TABLE: Table = Table {
     name: "power",
@@ -111,11 +112,11 @@ impl PowerService {
 }
 
 // The setter's sender: each coalesced write asks the current backend for the profile.
-fn sender(weak: Weak<PowerService>) -> impl Fn(&(), &Value) -> Sent {
+fn sender(weak: Weak<PowerService>) -> impl Fn(&(), &Value) -> Write {
     move |_, value| {
         let Some(service) = weak.upgrade() else { return nothing_sent() };
         let backend = service.backed.backend();
-        sent_when_done(|done| backend.set_profile(value.as_str().unwrap_or(""), done))
+        backend.set_profile(value.as_str().unwrap_or(""))
     }
 }
 

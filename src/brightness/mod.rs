@@ -9,7 +9,7 @@ mod logind;
 
 pub use displays::Displays;
 
-use crate::source::Source;
+use crate::source::{Source, Write};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
@@ -53,8 +53,8 @@ pub struct Follow {
 }
 
 pub trait Backend: Source<Snapshot = Snapshot, Follow = Follow> {
-    /// Sets display `id` to `level` (0–100); `done(ok)` once it's applied or refused.
-    fn set_level(&self, id: &str, level: u32, done: Box<dyn FnOnce(bool)>);
+    /// Sets display `id` to `level` (0–100), the write ending once it is applied or refused.
+    fn set_level(&self, id: &str, level: u32) -> Write;
 
     /// Whether to look for DDC/CI monitors (`services.brightness.ddc`).
     fn use_ddc(&self, on: bool);

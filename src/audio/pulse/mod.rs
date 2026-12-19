@@ -24,21 +24,28 @@ use libpulse_glib_binding::Mainloop;
 use super::tables::Tables;
 use super::{Backend, Follow, Request, Snapshot, Target};
 use crate::guard::Timer;
-use crate::source::{Notifier, Source};
-use requests::Waiting;
+use crate::source::{Notifier, ReadyGate, Source, Write};
+use requests::{InFlight, REQUEST_TIMEOUT};
 
 const RETRY: Duration = Duration::from_secs(2);
 
-type Done = Box<dyn FnOnce(bool)>;
+/// Identifies the connection that made a callback: only its identity is used, to tell the current
+/// connection from an older one whose late callbacks are ignored.
+type Link = Weak<()>;
 
 struct Connection {
-    generation: u64,
+    token: Rc<()>,
     // Declared before the main loop, so it's freed first.
     context: RefCell<Context>,
     _mainloop: Mainloop,
 }
 
 impl Connection {
+    /// Whether `link` was handed out for this connection.
+    fn is(&self, link: &Link) -> bool {
+        std::ptr::eq(Rc::as_ptr(&self.token), link.as_ptr())
+    }
+
     fn close(&self) {
         let mut context = self.context.borrow_mut();
         context.set_state_callback(None);
@@ -55,7 +62,6 @@ impl Connection {
 
 pub struct Pulse {
     connection: RefCell<Option<Rc<Connection>>>,
-    generation: Cell<u64>,
     ready: Cell<bool>,
     available: Cell<bool>,
     /// List fetches started since the connection became ready, not yet ended.
@@ -66,7 +72,9 @@ pub struct Pulse {
     tables: RefCell<Tables>,
     volumes: RefCell<HashMap<Target, ChannelVolumes>>,
     notifier: Notifier,
-    waiting: Waiting,
+    in_flight: InFlight,
+    /// Open once the connection is ready and its first fetches are done.
+    gate: ReadyGate,
     retry: Timer,
     weak: Weak<Pulse>,
 }
@@ -75,7 +83,6 @@ impl Pulse {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             connection: RefCell::default(),
-            generation: Cell::default(),
             ready: Cell::default(),
             available: Cell::default(),
             loading: Cell::default(),
@@ -84,7 +91,8 @@ impl Pulse {
             tables: RefCell::default(),
             volumes: RefCell::default(),
             notifier: Notifier::default(),
-            waiting: Waiting::default(),
+            in_flight: InFlight::new(REQUEST_TIMEOUT),
+            gate: ReadyGate::new(REQUEST_TIMEOUT, "the audio server isn't available"),
             retry: Timer::default(),
             weak: weak.clone(),
         })
@@ -94,15 +102,13 @@ impl Pulse {
         self.connection.borrow().clone()
     }
 
-    /// Whether `generation` is the connection now; callbacks of an older one are ignored.
-    fn is_current(&self, generation: u64) -> bool {
-        self.connection().is_some_and(|c| c.generation == generation)
+    /// Whether `link` is the connection now; callbacks of an older one are ignored.
+    fn is_current(&self, link: &Link) -> bool {
+        self.connection().is_some_and(|c| c.is(link))
     }
 
     fn connect(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
-        match self.new_context(generation) {
+        match self.new_context() {
             Ok(connection) => *self.connection.borrow_mut() = Some(Rc::new(connection)),
             Err(e) => {
                 self.log_loss(&format!("can't connect to the audio server: {e}"));
@@ -111,22 +117,25 @@ impl Pulse {
         }
     }
 
-    fn new_context(&self, generation: u64) -> Result<Connection, String> {
+    fn new_context(&self) -> Result<Connection, String> {
+        let token = Rc::new(());
+        let link = Rc::downgrade(&token);
         let mainloop = Mainloop::new(None).ok_or("no main loop")?;
         let mut props = Proplist::new().ok_or("no property list")?;
         let _ = props.set_str(properties::APPLICATION_NAME, "Lunebar");
         let _ = props.set_str(properties::APPLICATION_ID, "dev.lunebar.Lunebar");
         let mut context =
             Context::new_with_proplist(&mainloop, "Lunebar", &props).ok_or("no context")?;
+        let state_link = link.clone();
         let weak = self.weak.clone();
         context.set_state_callback(Some(Box::new(move || {
             if let Some(p) = weak.upgrade() {
-                p.state_changed(generation);
+                p.state_changed(&state_link);
             }
         })));
         let weak = self.weak.clone();
         context.set_subscribe_callback(Some(Box::new(move |facility, operation, index| {
-            if let Some(p) = weak.upgrade().filter(|p| p.is_current(generation)) {
+            if let Some(p) = weak.upgrade().filter(|p| p.is_current(&link)) {
                 p.event(facility, operation, index);
             }
         })));
@@ -134,13 +143,14 @@ impl Pulse {
             // Wait for a server to appear, but never start one: a bar mustn't spawn daemons.
             .connect(None, FlagSet::NOFAIL | FlagSet::NOAUTOSPAWN, None)
             .map_err(|e| e.to_string().unwrap_or_else(|| format!("error {}", e.0)))?;
-        Ok(Connection { generation, context: RefCell::new(context), _mainloop: mainloop })
+        Ok(Connection { token, context: RefCell::new(context), _mainloop: mainloop })
     }
 
     fn disconnect(&self) {
         self.retry.stop();
         self.ready.set(false);
-        self.waiting.fail_all();
+        self.gate.close("lost the audio server");
+        self.in_flight.fail_all("lost the audio server");
         if let Some(connection) = self.connection.borrow_mut().take() {
             connection.close_later();
         }
@@ -161,8 +171,8 @@ impl Pulse {
         follow.devices || follow.streams
     }
 
-    fn state_changed(&self, generation: u64) {
-        let Some(connection) = self.connection().filter(|c| c.generation == generation) else {
+    fn state_changed(&self, link: &Link) {
+        let Some(connection) = self.connection().filter(|c| c.is(link)) else {
             return;
         };
         // Busy: connecting or disconnecting, whose states need nothing done.
@@ -214,11 +224,11 @@ impl Pulse {
         connection.context.borrow_mut().subscribe(mask, |_| {});
     }
 
-    /// The current connection's generation and introspection API.
-    fn introspect(&self) -> Option<(u64, Introspector)> {
+    /// The current connection's link and introspection API.
+    fn introspect(&self) -> Option<(Link, Introspector)> {
         let connection = self.connection()?;
         let introspect = connection.context.borrow().introspect();
-        Some((connection.generation, introspect))
+        Some((Rc::downgrade(&connection.token), introspect))
     }
 }
 
@@ -252,16 +262,12 @@ impl Source for Pulse {
 }
 
 impl Backend for Pulse {
-    fn send(&self, request: Request, done: Done) {
+    fn send(&self, request: Request) -> Write {
         // Stopped on purpose: a write that waited behind a failed one has nowhere to go.
         if !self.wanted() {
-            return done(false);
+            return Box::pin(std::future::ready(Err("the audio server isn't followed".into())));
         }
-        if self.ready.get() && self.loading.get() == 0 {
-            self.run(request, done);
-        } else {
-            self.wait(request, done);
-        }
+        self.write(request)
     }
 }
 
@@ -271,5 +277,26 @@ impl Drop for Pulse {
         if let Some(connection) = self.connection.get_mut().take() {
             connection.close();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::on_main_context;
+
+    #[test]
+    fn a_callback_of_a_replaced_connection_is_not_current() {
+        on_main_context(|| {
+            let pulse = Pulse::new();
+            pulse.connect();
+            let (first, _) = pulse.introspect().expect("a connection");
+            assert!(pulse.is_current(&first));
+            pulse.disconnect();
+            pulse.connect();
+            let (second, _) = pulse.introspect().expect("a new connection");
+            assert!(!pulse.is_current(&first), "the old one's callbacks are ignored");
+            assert!(pulse.is_current(&second));
+        });
     }
 }

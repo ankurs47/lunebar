@@ -13,7 +13,9 @@ impl NetworkManager {
     /// Whether the first round has loaded: both roots, every object asked for, and every
     /// profile's settings, so a request sees the devices and profiles there are.
     pub(super) fn loaded(&self) -> bool {
-        let roots = self.root.borrow().is_some() && self.settings_root.borrow().is_some();
+        let roots = self
+            .session(|s| s.root.borrow().is_some() && s.settings_root.borrow().is_some())
+            == Some(true);
         let profiles = self.kinds.profiles.paths();
         let settings = self.settings.borrow();
         roots
@@ -23,16 +25,12 @@ impl NetworkManager {
 
     /// The model the cached properties make.
     pub(super) fn model(&self) -> Model {
-        let root =
-            self.root.borrow().as_ref().map(|r| dbus::cached_all(r.proxy())).unwrap_or_default();
+        let root_proxy = self.root_proxy();
+        let root = root_proxy.as_ref().map(dbus::cached_all).unwrap_or_default();
         let profiles = self.kinds.profiles.paths();
         let settings = self.settings.borrow();
         Model {
-            available: self
-                .root
-                .borrow()
-                .as_ref()
-                .is_some_and(|r| r.proxy().name_owner().is_some()),
+            available: root_proxy.is_some_and(|r| r.name_owner().is_some()),
             root,
             devices: self.kinds.devices.props(),
             wireless: self.kinds.wireless.props(),
@@ -49,17 +47,17 @@ impl NetworkManager {
 
     // Follows what the model names, then publishes what it makes. New proxies call back here.
     pub(super) fn refresh(&self) {
-        if self.root.borrow().is_none() {
+        if self.root_proxy().is_none() {
             return;
         }
         let model = self.model();
         self.sync(&model);
         self.scan_if_due();
         self.publish(&model);
-        if !self.ready.is_open() && self.loaded() {
-            self.ready.open();
+        if self.loaded() {
+            self.session(|s| s.ready.open());
         }
-        self.waits.check(&model);
+        self.session(|s| s.waits.check(&model));
         self.notifier.notify();
     }
 
@@ -92,8 +90,10 @@ impl NetworkManager {
 
     /// The profiles NetworkManager's settings list.
     fn profile_paths(&self) -> BTreeSet<String> {
-        let Some(settings) = &*self.settings_root.borrow() else { return BTreeSet::new() };
-        dbus::cached_all(settings.proxy())
+        let settings = self
+            .session(|s| s.settings_root.borrow().as_ref().map(|r| dbus::cached_all(r.proxy())));
+        let Some(settings) = settings.flatten() else { return BTreeSet::new() };
+        settings
             .value::<Vec<glib::variant::ObjectPath>>("Connections")
             .unwrap_or_default()
             .into_iter()

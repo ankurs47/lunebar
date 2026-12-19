@@ -8,7 +8,7 @@ mod tables;
 
 pub use pulse::Pulse;
 
-use crate::source::Source;
+use crate::source::{Source, Write};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Port {
@@ -106,6 +106,6 @@ pub struct Follow {
 
 /// Connects and follows what its `Follow` says; disconnects when it says nothing.
 pub trait Backend: Source<Snapshot = Snapshot, Follow = Follow> {
-    /// Sends `request`; `done(ok)` once the server answered, or the request was given up.
-    fn send(&self, request: Request, done: Box<dyn FnOnce(bool)>);
+    /// Sends `request`, the write ending once the server has answered.
+    fn send(&self, request: Request) -> Write;
 }

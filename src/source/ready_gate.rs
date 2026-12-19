@@ -20,6 +20,8 @@ type Waiting = Rc<RefCell<Vec<Waiter>>>;
 
 pub struct ReadyGate {
     open: Cell<bool>,
+    /// Why every request fails at once, until the gate opens: set by `fail`.
+    failed: RefCell<Option<String>>,
     waiting: Waiting,
     next: Cell<u64>,
     within: Duration,
@@ -32,6 +34,7 @@ impl ReadyGate {
     pub fn new(within: Duration, unavailable: &'static str) -> Self {
         Self {
             open: Cell::new(false),
+            failed: RefCell::default(),
             waiting: Waiting::default(),
             next: Cell::new(0),
             within,
@@ -46,6 +49,7 @@ impl ReadyGate {
     /// Lets the waiting requests through, and those after them until `close`.
     pub fn open(&self) {
         self.open.set(true);
+        self.failed.take();
         // Outside the borrow: a sent request may wake a task that waits again.
         let waiting = std::mem::take(&mut *self.waiting.borrow_mut());
         for waiter in waiting {
@@ -53,20 +57,37 @@ impl ReadyGate {
         }
     }
 
-    /// Shuts the gate: the waiting requests fail with `reason`, and later ones wait again.
+    /// Shuts the gate: the waiting requests fail with `reason`, and later ones wait again (even
+    /// after a `fail`).
     pub fn close(&self, reason: &str) {
         self.open.set(false);
+        self.failed.take();
         let waiting = std::mem::take(&mut *self.waiting.borrow_mut());
         for waiter in waiting {
             let _ = waiter.go.send(Err(reason.to_owned()));
         }
     }
 
+    /// Shuts the gate for good until it opens: the waiting requests fail with `reason`, and so do
+    /// later ones, at once, instead of waiting out their time for a connection that isn't coming.
+    pub fn fail(&self, reason: &str) {
+        self.close(reason);
+        self.failed.replace(Some(reason.to_owned()));
+    }
+
+    /// Why the gate was failed, until it opens or closes.
+    #[cfg(test)]
+    pub(crate) fn failure(&self) -> Option<String> {
+        self.failed.borrow().clone()
+    }
+
     /// Resolves at once when the gate is open, else when it opens, or fails after its time.
-    pub fn wait(&self) -> impl Future<Output = Result<(), String>> + 'static {
+    pub fn wait(&self) -> impl Future<Output = Result<(), String>> + use<> {
         let (go, receiver) = oneshot::channel();
         if self.open.get() {
             let _ = go.send(Ok(()));
+        } else if let Some(reason) = self.failed.borrow().as_ref() {
+            let _ = go.send(Err(reason.clone()));
         } else {
             self.enqueue(go);
         }
@@ -158,6 +179,18 @@ mod tests {
         });
     }
 
+    #[test]
+    fn a_failed_gate_fails_later_requests_at_once_until_it_opens() {
+        on_main_context(|| {
+            let gate = gate();
+            let waiting = gate.wait();
+            gate.fail("no daemon");
+            assert_eq!(waiting.now_or_never(), Some(Err("no daemon".to_owned())));
+            assert_eq!(gate.wait().now_or_never(), Some(Err("no daemon".to_owned())));
+            gate.open();
+            assert_eq!(gate.wait().now_or_never(), Some(Ok(())));
+        });
+    }
     #[test]
     fn opening_and_dropping_free_the_waiters_and_their_timeouts() {
         on_main_context(|| {

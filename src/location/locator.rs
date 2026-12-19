@@ -2,7 +2,7 @@
 // time zone's city, read again when `/etc/localtime` changes. GeoClue's fix wins; the time zone
 // answers once GeoClue has failed, refused, or not fixed within the timeout. Until one of them
 // answers nothing is published, so the fields stay pending. Stopping stops the client and keeps
-// the snapshot; replies for an older start are ignored.
+// the snapshot; what was in flight is abandoned.
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
@@ -14,9 +14,9 @@ use gtk::glib;
 use super::time_zone::{self, Watch};
 use super::{Fix, Origin, Snapshot, geoclue};
 use crate::dbus::Bus;
-use crate::guard::Timer;
+use crate::guard::{Task, Timer};
 use crate::io::pool;
-use crate::source::{Notifier, Source};
+use crate::source::{Source, State};
 
 /// What the locator reads; tests point it at a bus and files of their own.
 pub struct Settings {
@@ -44,24 +44,39 @@ impl Settings {
     }
 }
 
-pub struct Locator {
-    settings: Settings,
-    /// Odd while followed.
-    generation: Cell<u64>,
-    session: RefCell<Option<Rc<geoclue::Session>>>,
-    /// Making the client, until it's asked to start: aborted when stopped.
-    startup: RefCell<Option<glib::JoinHandle<()>>>,
-    /// The client while its `Start` is in flight, shared with the task waiting for it.
-    starting: RefCell<Option<Rc<geoclue::Session>>>,
-    geoclue: RefCell<Option<Fix>>,
-    gave_up: Cell<bool>,
-    /// `None` until this start's first read; then the zone's city, if it has one.
-    zone: RefCell<Option<Snapshot>>,
-    zone_reads: Cell<u64>,
+/// What exists only while followed: dropping it stops the client, the zone's watch and what is
+/// being made or read. A task that outlives it holds a `Weak` to it, which no longer upgrades.
+#[derive(Default)]
+struct Session {
+    /// How long GeoClue has for its first fix.
     timeout: Timer,
     watch: RefCell<Option<Watch>>,
-    snapshot: RefCell<Snapshot>,
-    notifier: Notifier,
+    /// Making the client, until it's asked to start.
+    startup: RefCell<Option<Task>>,
+    /// The client while its `Start` is in flight, shared with the task waiting for it.
+    starting: RefCell<Option<Rc<geoclue::Client>>>,
+    /// The client, once started.
+    client: RefCell<Option<Rc<geoclue::Client>>>,
+    /// The latest read of the zone: a newer read abandons an older one.
+    zone_read: RefCell<Option<Task>>,
+    geoclue: RefCell<Option<Fix>>,
+    gave_up: Cell<bool>,
+    /// `None` until the first read; then the zone's city, if it has one.
+    zone: RefCell<Option<Snapshot>>,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        // The client whose `Start` is in flight is also held by the task waiting for it, so it is
+        // stopped now, and again by that task once GeoClue answers.
+        self.starting.take().iter().for_each(|client| client.stop());
+    }
+}
+
+pub struct Locator {
+    settings: Settings,
+    active: RefCell<Option<Rc<Session>>>,
+    snapshot: State<Snapshot>,
     weak: Weak<Locator>,
 }
 
@@ -69,160 +84,140 @@ impl Locator {
     pub fn new(settings: Settings) -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             settings,
-            generation: Cell::default(),
-            session: RefCell::default(),
-            startup: RefCell::default(),
-            starting: RefCell::default(),
-            geoclue: RefCell::default(),
-            gave_up: Cell::default(),
-            zone: RefCell::default(),
-            zone_reads: Cell::default(),
-            timeout: Timer::default(),
-            watch: RefCell::default(),
-            snapshot: RefCell::default(),
-            notifier: Notifier::default(),
+            active: RefCell::default(),
+            snapshot: State::default(),
             weak: weak.clone(),
         })
     }
 
     fn following(&self) -> bool {
-        self.generation.get() % 2 == 1
+        self.active.borrow().is_some()
     }
 
-    // This start's locator, if it's still the current one.
-    fn current(weak: &Weak<Self>, generation: u64) -> Option<Rc<Self>> {
-        weak.upgrade().filter(|l| l.generation.get() == generation)
+    // The locator and the start `active` belongs to, if that start is still going.
+    fn current(weak: &Weak<Self>, active: &Weak<Session>) -> Option<(Rc<Self>, Rc<Session>)> {
+        // A stopped or replaced start is dropped, so its `Weak` no longer upgrades.
+        Some((weak.upgrade()?, active.upgrade()?))
     }
 
     fn start(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
-        self.geoclue.replace(None);
-        self.gave_up.set(false);
-        self.zone.replace(None);
-        let weak = self.weak.clone();
-        self.timeout.once(self.settings.timeout, move || {
-            if let Some(l) = Self::current(&weak, generation) {
+        let active = Rc::new(Session::default());
+        self.active.replace(Some(active.clone()));
+        let (weak, mine) = (self.weak.clone(), Rc::downgrade(&active));
+        active.timeout.once(self.settings.timeout, move || {
+            if let Some((l, a)) = Self::current(&weak, &mine) {
                 log::info!(target: "location", "no fix from GeoClue yet; using the time zone");
-                l.give_up();
+                l.give_up(&a);
             }
         });
-        self.watch_zone(generation);
-        self.read_zone(generation);
-        self.start_geoclue(generation);
+        self.watch_zone(&active);
+        self.read_zone(&active);
+        self.start_geoclue(&active);
     }
 
     fn stop(&self) {
-        self.generation.set(self.generation.get() + 1);
-        self.timeout.stop();
-        self.watch.replace(None);
-        if let Some(startup) = self.startup.take() {
-            startup.abort();
-        }
-        // Stopped now, and again by the waiting task once GeoClue answers `Start`.
-        if let Some(starting) = self.starting.take() {
-            starting.stop();
-        }
-        self.session.replace(None);
+        // Dropping the start stops the client and abandons what was in flight.
+        self.active.take();
     }
 
-    fn start_geoclue(&self, generation: u64) {
+    fn start_geoclue(&self, active: &Rc<Session>) {
         let connecting = self.settings.bus.connect();
-        let (weak, on_fix) = (self.weak.clone(), self.weak.clone());
-        let on_fix = move |fix| {
-            if let Some(l) = Self::current(&on_fix, generation) {
-                l.fixed(fix);
+        let (weak, mine) = (self.weak.clone(), Rc::downgrade(active));
+        let on_fix = {
+            let (weak, mine) = (weak.clone(), mine.clone());
+            move |fix| {
+                if let Some((l, a)) = Self::current(&weak, &mine) {
+                    l.fixed(&a, fix);
+                }
             }
         };
-        // `stop()` aborts this while the client is made, cancelling the call in flight.
-        let startup = glib::spawn_future_local(async move {
+        // Dropping the start aborts this while the client is made, cancelling the call in flight.
+        let startup = Task::spawn(|_| async move {
             let client = match connecting.await {
                 Ok(c) => geoclue::client(&c, on_fix).await,
                 Err(e) => Err(e.to_string()),
             };
-            let Some(l) = Self::current(&weak, generation) else { return };
+            let Some((l, a)) = Self::current(&weak, &mine) else { return };
             match client {
-                Ok(session) => l.start_session(Rc::new(session), generation),
-                Err(e) => l.geoclue_failed(&e),
+                Ok(client) => l.start_client(&a, Rc::new(client)),
+                Err(e) => l.geoclue_failed(&a, &e),
             }
         });
-        self.startup.replace(Some(startup));
+        active.startup.replace(Some(startup));
     }
 
     // Not aborted: a `Start` answered after `stop()` must be followed by another `Stop`, which
-    // dropping the task's session sends when it's no longer current.
-    fn start_session(&self, session: Rc<geoclue::Session>, generation: u64) {
-        self.startup.take();
-        self.starting.replace(Some(session.clone()));
-        let weak = self.weak.clone();
+    // dropping the task's client sends when its start is no longer current.
+    fn start_client(&self, active: &Rc<Session>, client: Rc<geoclue::Client>) {
+        // Done making the client: let go of the task, which is the caller.
+        active.startup.take().into_iter().for_each(Task::detach);
+        active.starting.replace(Some(client.clone()));
+        let (weak, mine) = (self.weak.clone(), Rc::downgrade(active));
         glib::spawn_future_local(async move {
-            let started = session.start().await;
-            let Some(l) = Self::current(&weak, generation) else { return };
-            l.starting.take();
+            let started = client.start().await;
+            let Some((l, a)) = Self::current(&weak, &mine) else { return };
+            a.starting.take();
             match started {
-                Ok(()) => drop(l.session.replace(Some(session))),
-                Err(e) => l.geoclue_failed(&e),
+                Ok(()) => drop(a.client.replace(Some(client))),
+                Err(e) => l.geoclue_failed(&a, &e),
             }
         });
     }
 
-    fn geoclue_failed(&self, e: &str) {
+    fn geoclue_failed(&self, active: &Session, e: &str) {
         log::info!(target: "location", "GeoClue: {e}; using the time zone");
-        self.give_up();
+        self.give_up(active);
     }
 
-    fn fixed(&self, fix: Fix) {
-        self.timeout.stop();
-        self.geoclue.replace(Some(fix));
-        self.decide();
+    fn fixed(&self, active: &Session, fix: Fix) {
+        active.timeout.stop();
+        active.geoclue.replace(Some(fix));
+        self.decide(active);
     }
 
-    fn give_up(&self) {
-        self.timeout.stop();
-        self.gave_up.set(true);
-        self.decide();
+    fn give_up(&self, active: &Session) {
+        active.timeout.stop();
+        active.gave_up.set(true);
+        self.decide(active);
     }
 
-    fn watch_zone(&self, generation: u64) {
-        let weak = self.weak.clone();
+    fn watch_zone(&self, active: &Rc<Session>) {
+        let (weak, mine) = (self.weak.clone(), Rc::downgrade(active));
         let watch = Watch::new(&self.settings.localtime, move || {
-            if let Some(l) = Self::current(&weak, generation) {
-                l.read_zone(generation);
+            if let Some((l, a)) = Self::current(&weak, &mine) {
+                l.read_zone(&a);
             }
         });
-        self.watch.replace(watch);
+        active.watch.replace(watch);
     }
 
-    // Blocking reads on the pool; a read that finishes after a later one started is dropped.
-    fn read_zone(&self, generation: u64) {
-        let read = self.zone_reads.get() + 1;
-        self.zone_reads.set(read);
+    // A blocking read on the pool; one that a later read overtakes is abandoned.
+    fn read_zone(&self, active: &Rc<Session>) {
         let (zone, dir) = (self.settings.zone.clone(), self.settings.tzdata.clone());
-        let weak = self.weak.clone();
-        glib::spawn_future_local(async move {
+        let (weak, mine) = (self.weak.clone(), Rc::downgrade(active));
+        let read = Task::spawn(|_| async move {
             let found = pool::run(move || {
                 let (latitude, longitude) = time_zone::coordinates(&dir, &zone()?)?;
                 Some(Fix { latitude, longitude, accuracy: None, origin: Origin::TimeZone })
             });
             let found = found.await.ok().flatten();
-            let Some(l) = Self::current(&weak, generation) else { return };
-            if l.zone_reads.get() == read {
-                l.zone.replace(Some(found));
-                l.decide();
-            }
+            let Some((l, a)) = Self::current(&weak, &mine) else { return };
+            a.zone.replace(Some(found));
+            l.decide(&a);
         });
+        active.zone_read.replace(Some(read));
     }
 
-    // Publishes GeoClue's fix, else the zone's once GeoClue gave up; else nothing yet.
-    fn decide(&self) {
-        let chosen = match (self.geoclue.borrow().clone(), self.zone.borrow().clone()) {
+    // Publishes GeoClue's fix, else the zone's once GeoClue gave up; else nothing yet. Nothing is
+    // told when it is what was published.
+    fn decide(&self, active: &Session) {
+        let chosen = match (active.geoclue.borrow().clone(), active.zone.borrow().clone()) {
             (Some(fix), _) => Some(Some(fix)),
-            (None, Some(zone)) if self.gave_up.get() => Some(zone),
+            (None, Some(zone)) if active.gave_up.get() => Some(zone),
             _ => None,
         };
         if let Some(snapshot) = chosen {
-            self.snapshot.replace(snapshot);
-            self.notifier.notify();
+            self.snapshot.set(snapshot);
         }
     }
 }
@@ -232,7 +227,7 @@ impl Source for Locator {
     type Follow = bool;
 
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        self.notifier.listen(on_change);
+        self.snapshot.listen(on_change);
     }
 
     fn follow(&self, follow: bool) {
@@ -244,7 +239,7 @@ impl Source for Locator {
     }
 
     fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
+        self.snapshot.get()
     }
 }
 

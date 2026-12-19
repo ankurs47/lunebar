@@ -176,3 +176,17 @@ fn set_zone(s: &Setup, zone: &str) {
     std::os::unix::fs::symlink(Path::new("zoneinfo").join(zone), &new).expect("ln");
     std::fs::rename(new, s.dir.path().join("localtime")).expect("renamed");
 }
+
+#[test]
+fn reading_the_same_zone_again_tells_nobody() {
+    on_main_context(|| {
+        let Some(s) = setup(None, LONG) else { return };
+        s.locator.follow(true);
+        assert!(run_until(|| s.notified.get() == 1), "Berlin");
+        set_zone(&s, "Europe/Berlin");
+        spin(200);
+        assert_eq!(s.notified.get(), 1, "the same city was not told again");
+        set_zone(&s, "Asia/Tokyo");
+        assert!(run_until(|| s.notified.get() == 2), "a different one is");
+    });
+}

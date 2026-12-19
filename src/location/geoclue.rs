@@ -23,7 +23,7 @@ const CITY: u32 = 4;
 const DISTANCE_THRESHOLD: u32 = 1000;
 
 /// A client, stopped when dropped; once started, its fixes go to the callback `client` was given.
-pub struct Session {
+pub struct Client {
     connection: gio::DBusConnection,
     path: String,
     _updates: gio::SignalSubscription,
@@ -34,7 +34,7 @@ pub struct Session {
 pub async fn client(
     connection: &gio::DBusConnection,
     on_fix: impl Fn(Fix) + 'static,
-) -> Result<Session, String> {
+) -> Result<Client, String> {
     let (path,) = call(connection, MANAGER_PATH, MANAGER, "GetClient", None)
         .await?
         .get::<(ObjectPath,)>()
@@ -43,14 +43,10 @@ pub async fn client(
     set(connection, &path, "DesktopId", "lunebar".to_variant()).await?;
     set(connection, &path, "RequestedAccuracyLevel", CITY.to_variant()).await?;
     set(connection, &path, "DistanceThreshold", DISTANCE_THRESHOLD.to_variant()).await?;
-    Ok(Session {
-        _updates: follow(connection, &path, on_fix),
-        connection: connection.clone(),
-        path,
-    })
+    Ok(Client { _updates: follow(connection, &path, on_fix), connection: connection.clone(), path })
 }
 
-impl Session {
+impl Client {
     /// Starts locating; the error is GeoClue's (refused) or the bus's.
     pub async fn start(&self) -> Result<(), String> {
         call(&self.connection, &self.path, CLIENT, "Start", None).await.map(drop)
@@ -69,7 +65,7 @@ impl Session {
     }
 }
 
-impl Drop for Session {
+impl Drop for Client {
     fn drop(&mut self) {
         self.stop();
     }

@@ -4,15 +4,15 @@ use std::time::Instant;
 
 use super::{Backend, Can, Command, Current, Follow, Player, Position, Request, Snapshot};
 use crate::engine::Value;
-use crate::source::FakeSource;
+use crate::source::{FakeSource, Write};
 
 pub type Fake = FakeSource<Snapshot, Follow, Request>;
 
 impl Backend for Fake {
-    fn send(&self, request: Request, done: Box<dyn FnOnce(bool)>) {
+    fn send(&self, request: Request) -> Write {
         self.record(request.clone());
         self.update(|s| apply(s, request));
-        done(true);
+        Box::pin(std::future::ready(Ok(())))
     }
 }
 

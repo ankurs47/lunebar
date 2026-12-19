@@ -1,19 +1,19 @@
 // A power backend for tests and `lunebar --test`: the test sets the snapshot and reads back what
 // was followed and asked for. A profile asked for and staying awake are applied, as the daemon and
 // compositor would confirm them; an action is recorded and succeeds.
-use super::{Action, Backend, Can, Outcome, Snapshot};
+use super::{Action, Backend, Can, Snapshot};
 use crate::engine::Value;
-use crate::source::FakeSource;
+use crate::source::{FakeSource, Write};
 
 /// Its requests are the profiles asked for, the actions taken, by name (`power_off`), and
 /// `stay_awake on` or `off`.
 pub type Fake = FakeSource<Snapshot, bool, String>;
 
 impl Backend for Fake {
-    fn set_profile(&self, profile: &str, done: Box<dyn FnOnce(bool)>) {
+    fn set_profile(&self, profile: &str) -> Write {
         self.record(profile.to_owned());
         self.update(|s| s.profile = Some(profile.to_owned()));
-        done(true);
+        Box::pin(std::future::ready(Ok(())))
     }
 
     fn stay_awake(&self, on: bool) {
@@ -21,7 +21,7 @@ impl Backend for Fake {
         self.update(|s| s.stay_awake = on);
     }
 
-    fn act(&self, action: Action) -> Outcome {
+    fn act(&self, action: Action) -> Write {
         self.record(name(action).to_owned());
         Box::pin(std::future::ready(Ok(())))
     }
@@ -55,4 +55,17 @@ pub fn snapshot_of(v: &Value) -> Snapshot {
         },
         stay_awake: v.get("stay_awake").as_bool().unwrap_or(false),
     }
+}
+
+/// A holder that holds nothing, for tests of what doesn't touch staying awake.
+#[cfg(test)]
+pub struct NoAwake;
+
+#[cfg(test)]
+impl super::StayAwake for NoAwake {
+    fn wanted(&self) -> bool {
+        false
+    }
+
+    fn set(&self, _on: bool) {}
 }

@@ -115,9 +115,7 @@ fn moved(weak: &Weak<Mpris>, name: &str) -> impl Fn(&glib::Variant) + 'static {
         let Some(m) = weak.upgrade() else { return };
         let dict = glib::VariantDict::new(Some(changed));
         if MOVES.iter().any(|key| dict.contains(key)) {
-            if let Some(entry) = m.players.borrow_mut().get_mut(&name) {
-                entry.reanchor();
-            }
+            m.with_entry(&name, |e| e.reanchor());
             m.sync_position(&name);
         }
         m.refresh();

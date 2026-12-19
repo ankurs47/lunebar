@@ -11,7 +11,7 @@ use std::time::Instant;
 pub use current::Current;
 pub use mpris::Mpris;
 
-use crate::source::Source;
+use crate::source::{Source, Write};
 
 /// What a player lets a client do, from MPRIS's `Can*` properties.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,6 +127,6 @@ pub struct Follow {
 
 /// Connects and follows what its `Follow` says; disconnects when it says nothing.
 pub trait Backend: Source<Snapshot = Snapshot, Follow = Follow> {
-    /// Sends `request`; `done(ok)` once the player answered, or the request was given up.
-    fn send(&self, request: Request, done: Box<dyn FnOnce(bool)>);
+    /// Sends `request`, the write ending once the player has answered.
+    fn send(&self, request: Request) -> Write;
 }
