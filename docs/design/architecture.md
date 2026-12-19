@@ -346,12 +346,12 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
     `state.deferring(..)` there: the change is read at once, and the listener is told once from the
     main loop, never in the middle of the reader's computation.
   - `source::ReadyGate` is where a request made before a backend's connection is ready waits: it
-    goes through when the gate opens, and fails when its time is up or the gate closes (NetworkManager
-    closes it when it stops following). One gate type serves every backend that connects in the
+    goes through when the gate opens, and fails when its time is up or the gate closes
+    (NetworkManager closes it when it stops following). One gate type serves every backend that connects in the
     background.
-  - A service that must stay a host or a client for its apps (`svc.tray`, media's `players`) holds
-    one feed for good, so its backend follows from the first access and a `Follow` of `bool` is
-    all it needs.
+  - A service that must stay a host or a client for its apps holds a feed for good (`svc.tray`'s
+    `tray`, media's `players`), so its backend follows from the first access. The tray has no
+    other feed, so its `Follow` is a `bool`.
 - `hold(intent)` returns a `Hold` released on drop.
 - A `Setter` coalesces writes: one in flight, newest waiting, equal values dropped. A sender
   returns a `Sent` future (`Result<(), String>`); the setter logs a refusal once, under the
@@ -384,8 +384,7 @@ derive calls its hooks (`start`, `begin_run`, `end_run`, `stop`) around the runs
 On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
 `guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `guard::Task` and `guard::Tasks`
 (a task, or the set an owner runs: dropping aborts them and cancels the calls they made; an ended
-task frees its own entry), `dbus::WatchedProxy` (a proxy's
-handlers), `dbus::ProxySet` (proxies and the tasks still making them), `dbus::NameWatch` and
+task frees its own entry), `dbus::WatchedProxy` (a proxy's handlers), `dbus::ProxySet` (proxies and the tasks still making them), `dbus::NameWatch` and
 `dbus::NameOwner` (bus names). The bridge's handle table releases its own entries.
 
 ## Tests

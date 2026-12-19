@@ -245,6 +245,11 @@ mod tests {
             let refuse = sent.borrow_mut().remove(0);
             assert!(refuse.send(Err("no".into())).is_ok());
             assert!(run_until(|| sent.borrow().len() == 1), "the waiting value went out");
+            let answer = sent.borrow_mut().remove(0);
+            assert!(answer.send(Ok(())).is_ok());
+            crate::testing::turn();
+            setter.write("volume", 3i64.into(), &current);
+            assert_eq!(sent.borrow().len(), 1, "the key was idle again, so 3 went out at once");
         });
     }
 

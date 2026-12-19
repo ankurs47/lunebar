@@ -70,9 +70,9 @@ An async call holds its feed while it runs. A method whose capability is missing
 - **Touches:** `.peek()`, a `.get()` outside a computation, a write or a method runs the feed for
   the linger period (at least 5 s); writes and methods on a stopped service wait for the
   connection (5 s).
-- **Always on:** the compositor, the tray host (its `tray` feed is held from first access), `svc.power.stay_awake`, media's
-  `players` feed (held from the first access: the current player depends on what started playing
-  since, which only a connection that stays up sees).
+- **Always on:** the compositor, the tray host (its `tray` feed, held from the first access),
+  `svc.power.stay_awake`, media's `players` feed (held from the first access: the current player
+  depends on what started playing since, which only a connection that stays up sees).
 - **Holds:** `svc.bluetooth.hold('discovery')`, `svc.brightness.hold('live')`, released with
   their owner. A hold is a feed with no fields, named in the table's `holds`; an unknown intent
   throws.
