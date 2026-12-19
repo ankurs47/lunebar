@@ -103,7 +103,6 @@ impl Pulse {
                 p.in_flight.answer(id, result);
             }
         };
-        let what = format!("{request:?}");
         let Some(connection) = self.connection() else {
             self.in_flight.answer(id, Err("not connected".to_owned()));
             return ended;
@@ -119,45 +118,45 @@ impl Pulse {
             }
             _ => {
                 let introspect = connection.context.borrow().introspect();
-                self.change(introspect, request, Box::new(answered.clone()))
+                self.change(introspect, &request, Box::new(answered.clone()))
             }
         };
         if !sent {
-            self.in_flight.answer(id, Err(format!("the audio server can't apply {what}")));
+            self.in_flight.answer(id, Err(format!("the audio server can't apply {request:?}")));
         }
         ended
     }
 
     // Sends a change through the introspection API; false when the request names nothing it can
     // change, or a level for an item whose channels aren't known.
-    fn change(&self, mut i: Introspector, request: Request, cb: Box<dyn FnMut(bool)>) -> bool {
+    fn change(&self, mut i: Introspector, request: &Request, cb: Box<dyn FnMut(bool)>) -> bool {
         let cb = Some(cb);
         match request {
             Request::Volume(target, percent) => {
-                let Some(volumes) = self.volumes.borrow().get(&target).copied() else {
+                let Some(volumes) = self.volumes.borrow().get(target).copied() else {
                     return false;
                 };
-                let v = convert::scaled(volumes, percent);
+                let v = convert::scaled(volumes, *percent);
                 match target {
-                    Target::Sink(n) => drop(i.set_sink_volume_by_name(&n, &v, cb)),
-                    Target::Source(n) => drop(i.set_source_volume_by_name(&n, &v, cb)),
-                    Target::Stream(x) => drop(i.set_sink_input_volume(x, &v, cb)),
-                    Target::Recording(x) => drop(i.set_source_output_volume(x, &v, cb)),
+                    Target::Sink(n) => drop(i.set_sink_volume_by_name(n, &v, cb)),
+                    Target::Source(n) => drop(i.set_source_volume_by_name(n, &v, cb)),
+                    Target::Stream(x) => drop(i.set_sink_input_volume(*x, &v, cb)),
+                    Target::Recording(x) => drop(i.set_source_output_volume(*x, &v, cb)),
                 }
             }
             Request::Mute(target, m) => match target {
-                Target::Sink(n) => drop(i.set_sink_mute_by_name(&n, m, cb)),
-                Target::Source(n) => drop(i.set_source_mute_by_name(&n, m, cb)),
-                Target::Stream(x) => drop(i.set_sink_input_mute(x, m, cb)),
-                Target::Recording(x) => drop(i.set_source_output_mute(x, m, cb)),
+                Target::Sink(n) => drop(i.set_sink_mute_by_name(n, *m, cb)),
+                Target::Source(n) => drop(i.set_source_mute_by_name(n, *m, cb)),
+                Target::Stream(x) => drop(i.set_sink_input_mute(*x, *m, cb)),
+                Target::Recording(x) => drop(i.set_source_output_mute(*x, *m, cb)),
             },
-            Request::Port(Target::Sink(n), port) => drop(i.set_sink_port_by_name(&n, &port, cb)),
+            Request::Port(Target::Sink(n), port) => drop(i.set_sink_port_by_name(n, port, cb)),
             Request::Port(Target::Source(n), port) => {
-                drop(i.set_source_port_by_name(&n, &port, cb));
+                drop(i.set_source_port_by_name(n, port, cb));
             }
-            Request::Move(Target::Stream(x), to) => drop(i.move_sink_input_by_name(x, &to, cb)),
+            Request::Move(Target::Stream(x), to) => drop(i.move_sink_input_by_name(*x, to, cb)),
             Request::Move(Target::Recording(x), to) => {
-                drop(i.move_source_output_by_name(x, &to, cb));
+                drop(i.move_source_output_by_name(*x, to, cb));
             }
             _ => return false,
         }
