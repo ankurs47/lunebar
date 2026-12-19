@@ -103,8 +103,9 @@ function clock_time(at, timezone) {
 // The dropdown
 
 /**
- * The forecast's dropdown content: a panel of the place, when it was updated and a refresh
- * button over the error line (from `status`), then now, details, the next hours, and three days.
+ * The forecast's dropdown content: a panel of the condition's icon, the place, when it was updated
+ * and a refresh button over the error line (from `status`), then now, details, the next hours, and
+ * three days.
  *
  * @param {Weather} wx
  */
@@ -121,6 +122,7 @@ export function forecast_view(wx) {
         class: 'forecast',
         title: () => (ready() ? f().place : 'Weather'),
         subtitle: updated,
+        icon: () => (ready() ? condition(f().now.code, wx.night.get()).icon : null),
         actions: [refresh_button(data)],
         status: data,
         width: 'lg',

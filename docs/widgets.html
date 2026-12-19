@@ -302,7 +302,7 @@ a signal or a function) except children, handlers and the writable signals an in
 <h3 id="structure">Structure</h3>
 <table>
 <tr><th>Part</th><th>What it is</th></tr>
-<tr><td><code>w.header(title, { subtitle, icon, pill, trailing })</code></td><td>Icon in a tinted box, title over subtitle, optional pill and trailing widget; <code>.header</code></td></tr>
+<tr><td><code>w.header(title, { subtitle, icon, pill, trailing })</code></td><td>Icon in a tinted box (hidden while <code>null</code>), title over subtitle, optional pill and trailing widget; <code>.header</code></td></tr>
 <tr><td><code>w.panel({ title, subtitle, icon, actions, status, width, body, empty, footer })</code></td><td>A dropdown's shell: a header (<code>actions</code>, usually <code>w.icon_button</code>s, trail it), the <code>status</code> line under it, the <code>body</code> in a scrolled window of its own, then a <code>footer</code>. <code>width</code> is <code>'sm'</code>, <code>'md'</code> (the default) or <code>'lg'</code>, read from <code>--dropdown-width-*</code>. While no body item is visible it shows <code>empty</code>, a <code>w.empty</code> from <code>{ icon, title, note, action }</code>; <code>.panel</code>, <code>.width-*</code></td></tr>
 <tr><td><code>w.section(title, children, { flat })</code></td><td>A caption over its children, on a card of its own (<code>.card</code>); hides while every child is hidden. <code>flat: true</code> drops the card for a section inside another surface; <code>.section</code>, <code>.flat</code></td></tr>
 <tr><td><code>w.banner(text, { tone })</code></td><td>A raised notice on the status line, tinted by tone; hidden while the text is; <code>.banner</code></td></tr>
