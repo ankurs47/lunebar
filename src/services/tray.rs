@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use super::backed::Backed;
-use super::feeds::Lease;
+use super::feeds::{Feeds, Lease};
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
 use super::{AsyncResult, Service, failed, id_arg};
@@ -52,6 +52,10 @@ impl TrayService {
 impl Service for TrayService {
     fn published(&self) -> &Rc<Published> {
         self.backed.published()
+    }
+
+    fn feeds(&self) -> Option<&Rc<Feeds>> {
+        Some(self.backed.feeds())
     }
 
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError> {
@@ -220,6 +224,13 @@ mod tests {
         assert!(weak_fake.upgrade().is_none(), "the swapped-out backend is freed");
         drop(service);
         assert!(weak_service.upgrade().is_none());
+    }
+
+    #[test]
+    fn its_feed_can_be_acquired_by_a_reader() {
+        let (service, _fake) = faked();
+        let feeds = service.feeds().expect("the tray feed is the service's");
+        assert!(feeds.acquire("tray").is_some(), "svc.tray reads take a lease on it");
     }
 
     #[test]

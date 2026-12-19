@@ -10,6 +10,8 @@ use std::time::Duration;
 use wait_timeout::ChildExt;
 
 const SKIPPED: i32 = 77;
+/// What the bridge logs for a promise job that threw (`Uncaught::Job`).
+const UNCAUGHT_JOB: &str = "a promise job threw";
 /// Far above the slowest test, so only a hang reaches it: it then fails with its log, not blocks
 /// CI (#319).
 const DEADLINE: Duration = Duration::from_secs(60);
@@ -32,6 +34,8 @@ fn run_with(name: &str, env: &[(&str, &str)]) {
         return;
     }
     assert_eq!(code, 0, "{name} failed:\n{log}");
+    // A throw in a promise job is logged, not raised, so a test passes over it.
+    assert!(!log.contains(UNCAUGHT_JOB), "{name} logged an uncaught promise job:\n{log}");
 }
 
 /// Runs `command` with its stdout and stderr in one file, killing it at the deadline: its status
