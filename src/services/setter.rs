@@ -35,7 +35,8 @@ pub fn sent_when_done(start: impl FnOnce(Box<dyn FnOnce(bool)>)) -> Sent {
         match answered.await {
             Ok(true) => Ok(()),
             Ok(false) => Err("the daemon refused it".to_owned()),
-            Err(_) => Err("no answer".to_owned()),
+            // Dropped unanswered (stopped or swapped out): nothing to report.
+            Err(_) => Ok(()),
         }
     }
     .boxed_local()
@@ -54,7 +55,7 @@ pub struct Setter<K> {
     weak: Weak<Setter<K>>,
 }
 
-impl<K: Eq + Hash + Clone + 'static> Setter<K> {
+impl<K: Eq + Hash + Clone + std::fmt::Debug + 'static> Setter<K> {
     /// `send(key, value)` sends one write, the future it returns ending when it's answered. A
     /// write goes through once sent, even if the setter is dropped meanwhile.
     pub fn new(target: &'static str, send: impl Fn(&K, &Value) -> Sent + 'static) -> Rc<Self> {
@@ -89,7 +90,7 @@ impl<K: Eq + Hash + Clone + 'static> Setter<K> {
         let (weak, target) = (self.weak.clone(), self.target);
         gtk::glib::spawn_future_local(async move {
             if let Err(e) = sent.await {
-                log::warn!(target: target, "a write failed: {e}");
+                log::warn!(target: target, "writing {key:?} failed: {e}");
             }
             if let Some(setter) = weak.upgrade() {
                 setter.answered(key);
@@ -124,6 +125,7 @@ mod tests {
     use super::*;
     use crate::testing::{on_main_context, run_until};
 
+    type Answer = oneshot::Sender<Result<(), String>>;
     type Sends = Rc<RefCell<Vec<(i64, oneshot::Sender<()>)>>>;
 
     fn setter() -> (Rc<Setter<&'static str>>, Sends) {
@@ -224,6 +226,53 @@ mod tests {
             let (_, answer) = sent.borrow_mut().remove(0);
             assert!(!answer.is_canceled(), "the write is still waited for");
             assert!(answer.send(()).is_ok());
+        });
+    }
+
+    #[test]
+    fn a_refused_write_frees_its_key_and_sends_the_one_behind_it() {
+        on_main_context(|| {
+            let sent: Rc<RefCell<Vec<Answer>>> = Rc::default();
+            let log = sent.clone();
+            let setter = Setter::new("test", move |_: &&str, _: &Value| {
+                let (answer, answered) = oneshot::channel();
+                log.borrow_mut().push(answer);
+                async move { answered.await.unwrap_or(Ok(())) }.boxed_local()
+            });
+            let current = Value::from(0i64);
+            setter.write("volume", 1i64.into(), &current);
+            setter.write("volume", 2i64.into(), &current);
+            let refuse = sent.borrow_mut().remove(0);
+            assert!(refuse.send(Err("no".into())).is_ok());
+            assert!(run_until(|| sent.borrow().len() == 1), "the waiting value went out");
+        });
+    }
+
+    #[test]
+    fn a_callback_dropped_unanswered_is_not_a_failure() {
+        on_main_context(|| {
+            let sent = sent_when_done(drop);
+            let result = Rc::new(RefCell::new(None));
+            let slot = result.clone();
+            gtk::glib::spawn_future_local(async move {
+                *slot.borrow_mut() = Some(sent.await);
+            });
+            assert!(run_until(|| result.borrow().is_some()));
+            assert_eq!(result.take(), Some(Ok(())));
+        });
+    }
+
+    #[test]
+    fn a_callback_that_says_no_is_a_refusal() {
+        on_main_context(|| {
+            let sent = sent_when_done(|done| done(false));
+            let result = Rc::new(RefCell::new(None));
+            let slot = result.clone();
+            gtk::glib::spawn_future_local(async move {
+                *slot.borrow_mut() = Some(sent.await);
+            });
+            assert!(run_until(|| result.borrow().is_some()));
+            assert_eq!(result.take(), Some(Err("the daemon refused it".to_owned())));
         });
     }
 
