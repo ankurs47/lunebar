@@ -7,7 +7,7 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Done, Setter};
+use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
 use super::table::{Field, Kind, Table};
 use super::{AsyncResult, Service, failed};
 use crate::engine::{HostError, Value};
@@ -36,7 +36,7 @@ impl PowerService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed: Backed::new(&TABLE, backend, |feeds| feeds.running("power"), values),
-            setter: Setter::new(sender(weak.clone())),
+            setter: Setter::new("power", sender(weak.clone())),
         })
     }
 
@@ -111,11 +111,11 @@ impl PowerService {
 }
 
 // The setter's sender: each coalesced write asks the current backend for the profile.
-fn sender(weak: Weak<PowerService>) -> impl Fn(&(), &Value, Done) {
-    move |_, value, done| {
-        let Some(service) = weak.upgrade() else { return done() };
+fn sender(weak: Weak<PowerService>) -> impl Fn(&(), &Value) -> Sent {
+    move |_, value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
         let backend = service.backed.backend();
-        backend.set_profile(value.as_str().unwrap_or(""), Box::new(move |_| done()));
+        sent_when_done(|done| backend.set_profile(value.as_str().unwrap_or(""), done))
     }
 }
 
@@ -224,6 +224,7 @@ mod tests {
             let (service, fake) = faked();
             let write = |v: Value| service.write(None, &Value::Null, "profile", &v);
             write("power-saver".into()).expect("a write");
+            crate::testing::turn();
             write("balanced".into()).expect("a write");
             assert!(write("performance".into()).is_err(), "not offered");
             assert!(write(1i64.into()).is_err());

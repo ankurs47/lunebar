@@ -8,7 +8,7 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Done, Setter};
+use super::setter::{Sent, Setter, nothing_sent};
 use super::table::{Field, ItemMethod, Kind, MethodOptions, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
@@ -54,7 +54,7 @@ impl NetworkService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed: Backed::new(&TABLE, backend, follow, values),
-            setter: Setter::new(sender(weak.clone())),
+            setter: Setter::new("network", sender(weak.clone())),
         })
     }
 
@@ -137,17 +137,10 @@ fn action(method: &str) -> &'static str {
 }
 
 // The setter's sender: the radio, through the current backend.
-fn sender(weak: Weak<NetworkService>) -> impl Fn(&(), &Value, Done) {
-    move |_, value, done| {
-        let Some(service) = weak.upgrade() else { return done() };
-        let outcome =
-            service.backed.backend().send(Request::SetWifi(value.as_bool().unwrap_or(true)));
-        gtk::glib::spawn_future_local(async move {
-            if let Err(e) = outcome.await {
-                log::warn!(target: "network", "can't switch Wi-Fi: {e}");
-            }
-            done();
-        });
+fn sender(weak: Weak<NetworkService>) -> impl Fn(&(), &Value) -> Sent {
+    move |_, value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
+        service.backed.backend().send(Request::SetWifi(value.as_bool().unwrap_or(true)))
     }
 }
 

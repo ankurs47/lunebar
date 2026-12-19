@@ -379,8 +379,7 @@ fn stopping_before_the_connect_task_runs_never_joins_the_bus() {
         let sni = unstarted(&bus, folder.path());
         sni.follow(true);
         sni.follow(false);
-        let end = std::time::Instant::now() + std::time::Duration::from_millis(200);
-        run_until(|| std::time::Instant::now() > end);
+        crate::testing::run_for(std::time::Duration::from_millis(200));
         assert!(sni.connection().is_none(), "the aborted connect task never ran");
         assert!(!sni.snapshot().available);
     });

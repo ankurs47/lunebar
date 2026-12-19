@@ -7,7 +7,7 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Done, Setter};
+use super::setter::{Sent, Setter, nothing_sent};
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::bluetooth::{Backend, Device, Follow, Request, Snapshot};
@@ -51,7 +51,7 @@ impl BluetoothService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed: Backed::new(&TABLE, backend, follow, values),
-            setter: Setter::new(sender(weak.clone())),
+            setter: Setter::new("bluetooth", sender(weak.clone())),
         })
     }
 
@@ -143,21 +143,15 @@ fn action(method: &str) -> &'static str {
 }
 
 // The setter's sender: power or trust, through the current backend.
-fn sender(weak: Weak<BluetoothService>) -> impl Fn(&Target, &Value, Done) {
-    move |target, value, done| {
-        let Some(service) = weak.upgrade() else { return done() };
+fn sender(weak: Weak<BluetoothService>) -> impl Fn(&Target, &Value) -> Sent {
+    move |target, value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
         let on = value.as_bool().unwrap_or(true);
         let request = match target {
             Target::Powered => Request::SetPowered(on),
             Target::Trusted(id) => Request::SetTrusted(id.clone(), on),
         };
-        let outcome = service.backed.backend().send(request);
-        gtk::glib::spawn_future_local(async move {
-            if let Err(e) = outcome.await {
-                log::warn!(target: "bluetooth", "can't switch it: {e}");
-            }
-            done();
-        });
+        service.backed.backend().send(request)
     }
 }
 

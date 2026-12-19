@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use super::backed::Backed;
 use super::feeds::{Feeds, Lease};
 use super::published::Published;
-use super::setter::Setter;
+use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{Service, id_arg};
 use crate::engine::{HostError, Value};
@@ -68,7 +68,7 @@ impl MediaService {
         let backed = Backed::new(&TABLE, backend, follow, move |s| values(s, (now.borrow())()));
         let service = Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed: backed.clone(),
-            setter: Setter::new(sender(weak.clone())),
+            setter: Setter::new("media", sender(weak.clone())),
             clock,
             ticker: Timer::default(),
             _always_on: backed.feeds().acquire("players"),
@@ -204,13 +204,17 @@ impl Service for MediaService {
 }
 
 // The setter's sender: each coalesced write becomes one request to the current backend.
-fn sender(weak: Weak<MediaService>) -> impl Fn(&Key, &Value, super::setter::Done) {
-    move |key, value, done| {
-        let Some(service) = weak.upgrade() else { return done() };
+fn sender(weak: Weak<MediaService>) -> impl Fn(&Key, &Value) -> Sent {
+    move |key, value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
         let request = request_of(key, value, &service.backed.backend().snapshot());
-        let Some(request) = request else { return done() };
-        // The backend logs why a player refused.
-        service.backed.backend().send(request, Box::new(move |_| done()));
+        let Some(request) = request else { return nothing_sent() };
+        // The backend logs why a player refused, so the setter has nothing to add.
+        let sent = sent_when_done(|done| service.backed.backend().send(request, done));
+        Box::pin(async move {
+            let _ = sent.await;
+            Ok(())
+        })
     }
 }
 

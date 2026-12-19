@@ -56,12 +56,6 @@ mod tests {
     use super::*;
     use crate::testing::{on_main_context, run_until};
 
-    // Long enough for a 30 ms task to have ended.
-    fn settle() {
-        let end = std::time::Instant::now() + Duration::from_millis(100);
-        run_until(|| std::time::Instant::now() > end);
-    }
-
     #[test]
     fn a_task_that_ends_frees_its_entry() {
         on_main_context(|| {
@@ -85,7 +79,7 @@ mod tests {
             });
             assert!(!tasks.is_empty());
             drop(tasks);
-            settle();
+            crate::testing::run_for(Duration::from_millis(100));
             assert!(!finished.get(), "the task stopped");
         });
     }
@@ -104,7 +98,7 @@ mod tests {
             }
             tasks.abort_all();
             assert!(tasks.is_empty());
-            settle();
+            crate::testing::run_for(Duration::from_millis(100));
             assert_eq!(finished.get(), 0);
             let after = finished.clone();
             tasks.spawn(|_| async move { after.set(after.get() + 10) });

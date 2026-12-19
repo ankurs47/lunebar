@@ -89,12 +89,6 @@ mod tests {
         calls
     }
 
-    // Long enough for an idle callback that was going to run to have run.
-    fn settle() {
-        let end = std::time::Instant::now() + std::time::Duration::from_millis(50);
-        run_until(|| std::time::Instant::now() > end);
-    }
-
     #[test]
     fn an_equal_value_notifies_nothing() {
         let state = State::<i32>::default();
@@ -117,7 +111,7 @@ mod tests {
             });
             assert_eq!((state.get(), calls.get()), (2, 0), "read now, not yet told");
             assert!(run_until(|| calls.get() == 1));
-            settle();
+            crate::testing::turn();
             assert_eq!(calls.get(), 1, "told once");
             state.deferring(|| state.set(3));
             assert!(run_until(|| calls.get() == 2));
@@ -132,7 +126,7 @@ mod tests {
             state.deferring(|| state.set(1));
             state.set(2);
             assert_eq!(calls.get(), 1, "told at once, with the snapshot as it is");
-            settle();
+            crate::testing::turn();
             assert_eq!((calls.get(), state.get()), (1, 2), "the waiting one was moot");
         });
     }
@@ -154,7 +148,7 @@ mod tests {
             state.deferring(|| state.set(1));
             drop(state);
             assert!(held.upgrade().is_none(), "the listener is freed with the state");
-            settle();
+            crate::testing::turn();
             assert_eq!(calls.get(), 0);
         });
     }
