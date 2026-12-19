@@ -134,9 +134,10 @@ no backend needs a generation counter for late callbacks. Calls without a proxy 
 path, interface); `dbus::call_on` calls the object a proxy stands for, and `dbus::call_starting`
 may start the daemon (GeoClue, the one service the bar may start). `ProxySet`'s `Hook` gets each new
 `WatchedProxy` and returns it with its own handlers added. The backends take their `Bus` in their
-constructor (`app` wires `Bus::System` or `Bus::Session`). What a backend is still making or reading is a task it owns and aborts, so a
-proxy's callbacks and replies need no generation counter; a few backends keep one for other replies
-(power's logind query, location, NetworkManager's feeds, brightness's DDC detection).
+constructor (`app` wires `Bus::System` or `Bus::Session`). What a backend is still making or reading
+is a task it owns and aborts, so a proxy's callbacks and replies need no generation counter; a few
+backends keep one for other replies (power's logind query, location, NetworkManager's feeds,
+brightness's DDC detection).
 
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
 canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
