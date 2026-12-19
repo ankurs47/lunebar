@@ -14,7 +14,7 @@ use super::backlight::{self, Backlight};
 use super::{Backend, Display, Follow, Kind, Snapshot, ddc, logind};
 use crate::dbus::Bus;
 use crate::guard::Timer;
-use crate::source::{Notifier, Source};
+use crate::source::{Source, State};
 
 const BACKLIGHT_PERIOD: Duration = Duration::from_secs(1);
 const DDC_PERIOD: Duration = Duration::from_secs(30);
@@ -54,8 +54,9 @@ pub struct Displays {
     generation: Cell<u64>,
     backlight_timer: Timer,
     ddc_timer: Timer,
-    snapshot: RefCell<Snapshot>,
-    notifier: Notifier,
+    snapshot: State<Snapshot>,
+    /// Inside `follow`, where a change is told from the main loop.
+    in_follow: Cell<bool>,
     weak: Weak<Displays>,
 }
 
@@ -76,8 +77,8 @@ impl Displays {
             generation: Cell::default(),
             backlight_timer: Timer::default(),
             ddc_timer: Timer::default(),
-            snapshot: RefCell::default(),
-            notifier: Notifier::default(),
+            snapshot: State::default(),
+            in_follow: Cell::default(),
             weak: weak.clone(),
         })
     }
@@ -224,9 +225,9 @@ impl Displays {
         let displays = backlights.iter().map(Backlight::display);
         let displays = displays.chain(monitors.iter().map(Monitor::display)).collect();
         let snapshot = Snapshot { displays };
-        if *self.snapshot.borrow() != snapshot {
-            self.snapshot.replace(snapshot);
-            self.notifier.notify();
+        match self.in_follow.get() {
+            true => self.snapshot.set_later(snapshot),
+            false => drop(self.snapshot.set(snapshot)),
         }
     }
 
@@ -281,10 +282,22 @@ impl Source for Displays {
     type Follow = Follow;
 
     fn listen(&self, on_change: Rc<dyn Fn()>) {
-        self.notifier.listen(on_change);
+        self.snapshot.listen(on_change);
     }
 
     fn follow(&self, follow: Follow) {
+        self.in_follow.set(true);
+        self.follow_now(follow);
+        self.in_follow.set(false);
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        self.snapshot.get()
+    }
+}
+
+impl Displays {
+    fn follow_now(&self, follow: Follow) {
         let before = self.follow.replace(follow);
         if !follow.levels {
             self.stop();
@@ -296,10 +309,6 @@ impl Source for Displays {
         if !before.levels || before.live != follow.live {
             self.start_monitors(follow.live);
         }
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        self.snapshot.borrow().clone()
     }
 }
 
@@ -332,7 +341,7 @@ impl Backend for Displays {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{on_main_context, temp_dir};
+    use crate::testing::{on_main_context, run_until, temp_dir};
 
     #[test]
     fn backlights_are_followed_and_published_without_ddc() {
@@ -350,6 +359,8 @@ mod tests {
             displays.follow(Follow { levels: true, live: false });
             let levels = |d: &Displays| d.snapshot().displays.iter().map(|d| d.level).collect();
             assert_eq!(levels(&displays), Vec::from([Some(30)]));
+            assert_eq!(notified.get(), 0, "told from the main loop, not inside follow");
+            assert!(run_until(|| notified.get() == 1));
             std::fs::write(dir.join("brightness"), "7").expect("a file");
             displays.read_backlights();
             displays.read_backlights();

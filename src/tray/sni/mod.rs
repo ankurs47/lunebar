@@ -55,9 +55,11 @@ impl Sni {
         Self::unstarted(bus, root, folder)
     }
 
-    /// Hosts the tray on `connection` at once: tests give a private bus.
-    pub fn on(connection: &gio::DBusConnection, folder: PathBuf) -> Rc<Self> {
-        let sni = Self::unstarted(Bus::Given(connection.clone()), folder.clone(), folder);
+    /// Hosts the tray on `connection` at once, with icons under `root` as the bar lays them out:
+    /// tests give a private bus.
+    pub fn on(connection: &gio::DBusConnection, root: PathBuf) -> Rc<Self> {
+        let folder = icon::folder_of(&root, std::process::id());
+        let sni = Self::unstarted(Bus::Given(connection.clone()), root, folder);
         sni.following.set(true);
         sni.start(connection);
         sni

@@ -339,6 +339,12 @@ fn a_removed_item_is_freed() {
     });
 }
 
+// A host not yet followed, with its icons under `root` as the bar lays them out.
+fn unstarted(bus: &PrivateBus, root: &std::path::Path) -> Rc<Sni> {
+    let folder = crate::tray::icon::folder_of(root, std::process::id());
+    Sni::unstarted(Bus::Given(connect(bus)), root.to_owned(), folder)
+}
+
 #[test]
 fn following_joins_the_bus_and_stopping_leaves_it() {
     on_main_context(|| {
@@ -349,11 +355,7 @@ fn following_joins_the_bus_and_stopping_leaves_it() {
             return;
         };
         let folder = temp_dir();
-        let sni = Sni::unstarted(
-            Bus::Given(connect(&bus)),
-            folder.path().to_owned(),
-            folder.path().to_owned(),
-        );
+        let sni = unstarted(&bus, folder.path());
         assert!(!sni.snapshot().available, "not a host before it is followed");
         sni.follow(true);
         assert!(run_until(|| sni.snapshot().available), "registered as a host");
@@ -374,8 +376,7 @@ fn stopping_before_the_connect_task_runs_never_joins_the_bus() {
         };
         // What `fake_tray` does: the service follows the host, then swaps it out at once.
         let folder = temp_dir();
-        let path = folder.path().to_owned();
-        let sni = Sni::unstarted(Bus::Given(connect(&bus)), path.clone(), path);
+        let sni = unstarted(&bus, folder.path());
         sni.follow(true);
         sni.follow(false);
         let end = std::time::Instant::now() + std::time::Duration::from_millis(200);

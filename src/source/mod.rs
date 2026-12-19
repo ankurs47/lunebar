@@ -3,11 +3,13 @@
 // domain's `Backend` extends it with its requests.
 mod fake;
 mod notifier;
+mod state;
 
 use std::rc::Rc;
 
 pub use fake::FakeSource;
 pub use notifier::Notifier;
+pub use state::State;
 
 pub trait Source {
     /// Kept while stopped, so a feed that stops keeps its values.

@@ -1,8 +1,8 @@
-// `svc.tray` (services.md): the StatusNotifierItems and their menus. Always on from the first access
-// (apps registered with the host would lose their items if it stopped): its one feed is held for
-// good. That first access is what makes the bar a host, which apps take as a tray being shown, so
-// nothing touches it before a widget reads it. Activating and reading a menu are async: an app may have
-// no primary action, and a menu may have to be filled first.
+// `svc.tray` (services.md): the StatusNotifierItems and their menus. Always on from the first
+// access (apps registered with the host would lose their items if it stopped): its one feed is held
+// for good. That first access is what makes the bar a host, which apps take as a tray being shown,
+// so nothing touches it before a widget reads it. Activating and reading a menu are async: an app
+// may have no primary action, and a menu may have to be filled first.
 use std::rc::Rc;
 
 use super::backed::Backed;
