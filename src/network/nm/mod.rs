@@ -22,10 +22,12 @@ use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
 use crate::dbus::{Bus, NameWatch, Object, WatchedProxy};
 use crate::guard::{Task, Timer};
-use crate::source::{Notifier, Source};
+use crate::source::{Notifier, ReadyGate, Source};
 use kinds::Kinds;
 use waits::Waits;
 
+// How long a request waits for the model to load.
+const READY_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 const NAME: &str = "org.freedesktop.NetworkManager";
 const ROOT: Object<'static> =
     Object { name: NAME, path: "/org/freedesktop/NetworkManager", iface: NAME };
@@ -49,7 +51,8 @@ pub struct NetworkManager {
     /// Each profile's settings, by path, from `GetSettings`.
     settings: RefCell<BTreeMap<String, Option<Settings>>>,
     /// The first round has loaded (`loaded`); requests wait for it.
-    settled: Cell<bool>,
+    /// Open once the model is loaded: requests wait for it.
+    ready: ReadyGate,
     snapshot: RefCell<Snapshot>,
     rates: RefCell<Rates>,
     scan_timer: Timer,
@@ -76,7 +79,7 @@ impl NetworkManager {
                 settings_root: RefCell::default(),
                 opening: RefCell::default(),
                 settings: RefCell::default(),
-                settled: Cell::default(),
+                ready: ReadyGate::new(READY_WITHIN, "NetworkManager isn't running"),
                 snapshot: RefCell::default(),
                 rates: RefCell::default(),
                 scan_timer: Timer::default(),
@@ -130,7 +133,6 @@ impl NetworkManager {
 
     fn stop(&self) {
         self.running.set(false);
-        self.settled.set(false);
         self.generation.set(self.generation.get() + 1);
         self.opening.take();
         self.root.replace(None);
@@ -138,6 +140,7 @@ impl NetworkManager {
         self.kinds.all().iter().for_each(|k| k.clear());
         self.settings.borrow_mut().clear();
         self.rates.borrow_mut().reset();
+        self.ready.close("stopped following NetworkManager");
         self.waits.fail_all("stopped following NetworkManager");
     }
 }

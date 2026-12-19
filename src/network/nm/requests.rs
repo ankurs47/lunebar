@@ -19,13 +19,8 @@ const PROFILE_INTERFACE: &str = "org.freedesktop.NetworkManager.Settings.Connect
 
 pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
     Box::pin(async move {
-        let ready = {
-            let nm = live(&weak)?;
-            (!nm.settled.get()).then(|| nm.waits.ready())
-        };
-        if let Some(ready) = ready {
-            ready.await?;
-        }
+        let ready = live(&weak)?.ready.wait();
+        ready.await?;
         match request {
             Request::SetWifi(on) => set_wifi(&weak, on).await,
             Request::Scan => scan(&weak).await,

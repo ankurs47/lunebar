@@ -56,9 +56,8 @@ impl NetworkManager {
         self.sync(&model);
         self.scan_if_due();
         self.publish(&model);
-        if !self.settled.get() && self.loaded() {
-            self.settled.set(true);
-            self.waits.connected();
+        if !self.ready.is_open() && self.loaded() {
+            self.ready.open();
         }
         self.waits.check(&model);
         self.notifier.notify();
