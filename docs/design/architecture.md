@@ -164,7 +164,7 @@ src/
   io/           Engine-free runtime I/O: the worker pool, line streams and child processes, `within`
   host/         Work behind the host functions, testable without a runtime: pick, files, http, D-Bus
   services/     Service core, Backed, Feeds, Setter; one module per service
-  source.rs     Source, what every service backend is
+  source/       Source, what every service backend is; Notifier, State, ReadyGate, FakeSource
   audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
   dbus/         Bus, proxies (WatchedProxy, ProxySet), calls, name watches: never auto-start, 5 s
   compositor/   The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
@@ -341,8 +341,23 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
   extends with its requests. `Backed` holds one: it follows the service's feeds on it, republishes
   each snapshot, and stops the old one when a test swaps in a fake. The fakes are a `FakeSource`
   (compiled always, for `lunebar --test`) plus how each request changes the snapshot.
+  - `source::State<S>` holds a snapshot and its listener: a change equal to the snapshot notifies
+    no one. `follow` runs inside a reader's lease, so a backend changes its state inside
+    `state.deferring(..)` there: the change is read at once, and the listener is told once from the
+    main loop, never in the middle of the reader's computation.
+  - `source::ReadyGate` is where a request made before a backend's connection is ready waits: it
+    goes through when the gate opens, and fails when its time is up or the gate closes (NetworkManager
+    closes it when it stops following). One gate type serves every backend that connects in the
+    background.
+  - A service that must stay a host or a client for its apps (`svc.tray`, media's `players`) holds
+    one feed for good, so its backend follows from the first access and a `Follow` of `bool` is
+    all it needs.
 - `hold(intent)` returns a `Hold` released on drop.
-- A `Setter` coalesces writes: one in flight, newest waiting, equal values dropped.
+- A `Setter` coalesces writes: one in flight, newest waiting, equal values dropped. A sender
+  returns a `Sent` future (`Result<(), String>`); the setter logs a refusal once, under the
+  service's name with the key, and a write already sent goes through even if the service is
+  dropped. Backends that still answer by callback are adapted with `sent_when_done`, until #371
+  gives them futures.
 - Options come from `services.<name>` when the config loads; unknown keys fail the config.
 - Async methods run in `Service::call_async`; failures use `HostError::action_failed`.
 
@@ -367,7 +382,9 @@ a subclass: the schedule owns the interval, the timer and the catch-up after sus
 derive calls its hooks (`start`, `begin_run`, `end_run`, `stop`) around the runs it already has.
 
 On the Rust side a GLib id an object holds is a guard field, so dropping the object cleans it up:
-`guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `dbus::WatchedProxy` (a proxy's
+`guard::Timer` (timeouts), `guard::Handlers` (signal handlers), `guard::Task` and `guard::Tasks`
+(a task, or the set an owner runs: dropping aborts them and cancels the calls they made; an ended
+task frees its own entry), `dbus::WatchedProxy` (a proxy's
 handlers), `dbus::ProxySet` (proxies and the tasks still making them), `dbus::NameWatch` and
 `dbus::NameOwner` (bus names). The bridge's handle table releases its own entries.
 
