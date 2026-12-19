@@ -29,8 +29,8 @@ use requests::{InFlight, REQUEST_TIMEOUT};
 
 const RETRY: Duration = Duration::from_secs(2);
 
-/// Stands for a connection in the callbacks libpulse makes: it no longer upgrades once the
-/// connection is gone, and is not the current connection once another replaced it.
+/// Identifies the connection that made a callback: only its identity is used, to tell the current
+/// connection from an older one whose late callbacks are ignored.
 type Link = Weak<()>;
 
 struct Connection {
@@ -41,6 +41,11 @@ struct Connection {
 }
 
 impl Connection {
+    /// Whether `link` was handed out for this connection.
+    fn is(&self, link: &Link) -> bool {
+        std::ptr::eq(Rc::as_ptr(&self.token), link.as_ptr())
+    }
+
     fn close(&self) {
         let mut context = self.context.borrow_mut();
         context.set_state_callback(None);
@@ -99,7 +104,7 @@ impl Pulse {
 
     /// Whether `link` is the connection now; callbacks of an older one are ignored.
     fn is_current(&self, link: &Link) -> bool {
-        self.connection().is_some_and(|c| Weak::ptr_eq(&Rc::downgrade(&c.token), link))
+        self.connection().is_some_and(|c| c.is(link))
     }
 
     fn connect(&self) {
@@ -167,9 +172,7 @@ impl Pulse {
     }
 
     fn state_changed(&self, link: &Link) {
-        let Some(connection) =
-            self.connection().filter(|c| Weak::ptr_eq(&Rc::downgrade(&c.token), link))
-        else {
+        let Some(connection) = self.connection().filter(|c| c.is(link)) else {
             return;
         };
         // Busy: connecting or disconnecting, whose states need nothing done.
@@ -274,5 +277,26 @@ impl Drop for Pulse {
         if let Some(connection) = self.connection.get_mut().take() {
             connection.close();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::on_main_context;
+
+    #[test]
+    fn a_callback_of_a_replaced_connection_is_not_current() {
+        on_main_context(|| {
+            let pulse = Pulse::new();
+            pulse.connect();
+            let (first, _) = pulse.introspect().expect("a connection");
+            assert!(pulse.is_current(&first));
+            pulse.disconnect();
+            pulse.connect();
+            let (second, _) = pulse.introspect().expect("a new connection");
+            assert!(!pulse.is_current(&first), "the old one's callbacks are ignored");
+            assert!(pulse.is_current(&second));
+        });
     }
 }
