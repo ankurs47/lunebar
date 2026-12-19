@@ -76,6 +76,7 @@ impl ReadyGate {
     }
 
     /// Why the gate was failed, until it opens or closes.
+    #[cfg(test)]
     pub(crate) fn failure(&self) -> Option<String> {
         self.failed.borrow().clone()
     }
