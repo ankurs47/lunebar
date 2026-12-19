@@ -19,8 +19,8 @@ const PROFILE_INTERFACE: &str = "org.freedesktop.NetworkManager.Settings.Connect
 
 pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
     Box::pin(async move {
-        let ready = live(&weak)?.ready.wait();
-        ready.await?;
+        let ready = live(&weak)?.session(|s| s.ready.wait());
+        ready.ok_or("NetworkManager isn't followed")?.await?;
         match request {
             Request::SetWifi(on) => set_wifi(&weak, on).await,
             Request::Scan => scan(&weak).await,
@@ -43,13 +43,13 @@ async fn wait_for(weak: &Weak<NetworkManager>, until: Until) -> Result<(), Strin
     let wait = {
         let nm = live(weak)?;
         let model = nm.model();
-        nm.waits.until(until, &model)
+        nm.session(|s| s.waits.until(until, &model))
     };
-    wait.await
+    wait.ok_or("stopped following NetworkManager")?.await
 }
 
 fn root(weak: &Weak<NetworkManager>) -> Result<gio::DBusProxy, String> {
-    let root = live(weak)?.root.borrow().as_ref().map(|r| r.proxy().clone());
+    let root = live(weak)?.root_proxy();
     root.ok_or_else(|| "NetworkManager isn't running".to_owned())
 }
 

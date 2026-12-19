@@ -14,19 +14,22 @@ const RATES_EVERY: Duration = Duration::from_secs(1);
 impl NetworkManager {
     // A scan now and every 10 s while the networks feed runs.
     pub(super) fn follow_networks(&self, on: bool) {
-        self.scan_timer.stop();
-        // The first scan goes once the Wi-Fi devices are followed (refresh), which may be later.
-        self.first_scan.set(on);
+        let weak = self.weak.clone();
+        self.session(|s| {
+            s.scan_timer.stop();
+            // The first scan goes once the Wi-Fi devices are followed (refresh), which may be later.
+            s.first_scan.set(on);
+            if on {
+                s.scan_timer.every(SCAN_EVERY, move || requests::request_scans(&weak));
+            }
+        });
         self.scan_if_due();
-        if on {
-            let weak = self.weak.clone();
-            self.scan_timer.every(SCAN_EVERY, move || requests::request_scans(&weak));
-        }
     }
 
     pub(super) fn scan_if_due(&self) {
-        if self.first_scan.get() && !self.kinds.wireless.paths().is_empty() {
-            self.first_scan.set(false);
+        let due = self.session(|s| s.first_scan.get()) == Some(true);
+        if due && !self.kinds.wireless.paths().is_empty() {
+            self.session(|s| s.first_scan.set(false));
             requests::request_scans(&self.weak);
         }
     }
@@ -34,13 +37,15 @@ impl NetworkManager {
     // A reading now, for a baseline, and each second while the rates feed runs; stopped, the
     // counting starts over, so a reopened dropdown doesn't average over the time it was closed.
     pub(super) fn follow_rates(&self, on: bool) {
-        self.rates_timer.stop();
-        self.rates_read.take();
+        self.session(|s| {
+            s.rates_timer.stop();
+            s.rates_read.take();
+        });
         self.rates.borrow_mut().reset();
         if on {
             count_rates(&self.weak);
             let weak = self.weak.clone();
-            self.rates_timer.every(RATES_EVERY, move || count_rates(&weak));
+            self.session(|s| s.rates_timer.every(RATES_EVERY, move || count_rates(&weak)));
         }
     }
 }
@@ -57,7 +62,7 @@ fn count_rates(weak: &Weak<NetworkManager>) {
         return set_rates(&nm, None);
     };
     // A reading still out is let be: abandoning it each tick would starve a slow one.
-    if nm.rates_read.borrow().is_some() {
+    if nm.session(|s| s.rates_read.borrow().is_some()) != Some(false) {
         return;
     }
     let weak = weak.clone();
@@ -65,13 +70,14 @@ fn count_rates(weak: &Weak<NetworkManager>) {
         let counters = rates::read(device.clone()).await;
         let Some(nm) = weak.upgrade() else { return };
         // Done: let go of the task, which is this one.
-        nm.rates_read.take().into_iter().for_each(Task::detach);
+        let this = nm.session(|s| s.rates_read.take()).flatten();
+        this.into_iter().for_each(Task::detach);
         let next = counters.and_then(|c| nm.rates.borrow_mut().next(&device, c));
         if counters.is_none() || next.is_some() {
             set_rates(&nm, next);
         }
     });
-    nm.rates_read.replace(Some(read));
+    nm.session(|s| s.rates_read.replace(Some(read)));
 }
 
 fn set_rates(nm: &NetworkManager, rates: Option<(f64, f64)>) {

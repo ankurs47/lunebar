@@ -369,8 +369,9 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
   returns a `source::Write` (`LocalBoxFuture<Result<(), String>>`), which every backend's write
   is, with a reason a person can read; the setter logs a refusal once, under the service's name
   with the key, and a write already sent goes through even if the service is dropped. A write is
-  the future itself: it waits at the backend's gate, then makes its call, and (for the D-Bus, DDC and audio backends) ends by its own
-  timeout. Writes made outside the setter (a method call) run through `setter::spawn_logged`.
+  the future itself: it waits at the backend's gate, then makes its call, and ends by its own
+  timeout (the D-Bus call timeout, ddcutil's, or the audio request timeout). Writes made outside
+  the setter (a method call) run through `setter::spawn_logged`.
 - Options come from `services.<name>` when the config loads; unknown keys fail the config.
 - Async methods run in `Service::call_async`; failures use `HostError::action_failed`.
 

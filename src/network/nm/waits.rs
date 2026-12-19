@@ -53,7 +53,7 @@ impl Waits {
         &self,
         mut until: Until,
         model: &Model,
-    ) -> impl Future<Output = Result<(), String>> + 'static {
+    ) -> impl Future<Output = Result<(), String>> + use<> {
         let (done, receiver) = oneshot::channel();
         match outcome(&mut until, model) {
             Some(result) => {
