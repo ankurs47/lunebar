@@ -44,6 +44,22 @@ test('the refresh button: hidden while updates work, shown after a failure, and 
     open.dispose();
 });
 
+test('the header shows the condition icon beside the place once the forecast is in', async () => {
+    host.http_route('/forecast', { body: forecast_reply });
+    const w = wx.forecast({
+        location: { latitude: 52.52, longitude: 13.41, name: 'Berlin' },
+        units: 'metric',
+        api: { forecast: `${base}/forecast` },
+    });
+    const open = opened(() => wx.forecast_view(w));
+    const header = () => with_class(open.tree(), 'header')[0];
+    const icons = () => with_class(header(), 'icon').filter((i) => i.visible);
+    await until(() => !w.forecast.pending.peek());
+    assert_eq(texts(header()).includes('Berlin'), true, 'the place');
+    assert_eq(icons().length, 1, 'the condition icon');
+    open.dispose();
+});
+
 test('the details tiles center their icon, value and caption alike', async () => {
     host.http_route('/forecast', { body: forecast_reply });
     const w = wx.forecast({
