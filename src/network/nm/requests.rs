@@ -118,8 +118,10 @@ async fn join(
     password: Option<&str>,
 ) -> Result<(), String> {
     let (model, root) = (live(weak)?.model(), root(weak)?);
-    let device = model.wireless.keys().next().cloned().ok_or("no Wi-Fi device")?;
-    let (ap_path, security) = strongest(&model, ssid).unwrap_or(("/".into(), "open"));
+    let seen = strongest(&model, ssid);
+    let first = model.wireless.keys().next().cloned();
+    let device = seen.as_ref().map(|s| s.device.clone()).or(first).ok_or("no Wi-Fi device")?;
+    let (ap_path, security) = seen.map_or(("/".into(), "open"), |s| (s.access_point, s.security));
     let saved = model.profiles.iter().find(|(_, s)| s.ssid.as_deref() == Some(ssid));
     let target = match saved {
         Some((profile, _)) => Target::Saved(profile.clone()),
@@ -179,16 +181,33 @@ impl ProfileCalls for DBusProfiles {
     }
 }
 
-/// The strongest access point of `ssid` and the network's security, where the model has them.
-fn strongest(model: &Model, ssid: &str) -> Option<(String, &'static str)> {
+/// Where a join of a network goes: a Wi-Fi device that sees it, and the access point there.
+#[derive(Debug, PartialEq)]
+struct Seen {
+    device: String,
+    access_point: String,
+    security: &'static str,
+}
+
+/// The strongest access point of `ssid` among those a Wi-Fi device lists as its own, and the
+/// network's security, where the model has them.
+fn strongest(model: &Model, ssid: &str) -> Option<Seen> {
     let named = |props: &Props| {
         props.value::<Vec<u8>>("Ssid").and_then(|b| convert::ssid(&b)).as_deref() == Some(ssid)
     };
     let strength = |props: &Props| props.value::<u8>("Strength").unwrap_or(0);
-    let (path, ap) =
-        model.access_points.iter().filter(|(_, p)| named(p)).max_by_key(|(_, p)| strength(p))?;
+    let listed = model.wireless.iter().flat_map(|(device, wireless)| {
+        let paths = wireless.value::<Vec<ObjectPath>>("AccessPoints").unwrap_or_default();
+        paths.into_iter().map(move |path| (device, path.as_str().to_owned()))
+    });
+    let (device, path, ap) = listed
+        .filter_map(|(device, path)| Some((device, model.access_points.get(&path)?, path)))
+        .map(|(device, ap, path)| (device, path, ap))
+        .filter(|(_, _, ap)| named(ap))
+        .max_by_key(|(_, _, ap)| strength(ap))?;
     let flag = |name| ap.value::<u32>(name).unwrap_or(0);
-    Some((path.clone(), convert::security(flag("Flags"), flag("WpaFlags"), flag("RsnFlags"))))
+    let security = convert::security(flag("Flags"), flag("WpaFlags"), flag("RsnFlags"));
+    Some(Seen { device: device.clone(), access_point: path, security })
 }
 
 async fn deactivate(weak: &Weak<NetworkManager>, active: &str) -> Result<(), String> {
@@ -236,4 +255,43 @@ pub fn fetch_settings(weak: &Weak<NetworkManager>, path: &str, proxy: &gio::DBus
         nm.settings.borrow_mut().insert(path, settings);
         nm.refresh();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn access_point(ssid: &str, strength: u8) -> Props {
+        let mut props = Props::new();
+        props.insert("Ssid".into(), ssid.as_bytes().to_vec().to_variant());
+        props.insert("Strength".into(), strength.to_variant());
+        props
+    }
+
+    fn device(access_points: &[&str]) -> Props {
+        let paths: Vec<ObjectPath> =
+            (access_points.iter()).map(|p| ObjectPath::try_from(*p).expect("a path")).collect();
+        Props::from([("AccessPoints".to_owned(), paths.to_variant())])
+    }
+
+    #[test]
+    fn a_join_goes_to_the_device_that_lists_the_access_point() {
+        let mut model = Model::default();
+        model.wireless.insert("/dev/1".into(), device(&["/ap/1"]));
+        model.wireless.insert("/dev/2".into(), device(&["/ap/2", "/ap/3"]));
+        model.access_points.insert("/ap/1".into(), access_point("other", 99));
+        model.access_points.insert("/ap/2".into(), access_point("home", 40));
+        model.access_points.insert("/ap/3".into(), access_point("home", 70));
+        let seen = strongest(&model, "home").expect("seen");
+        assert_eq!((seen.device.as_str(), seen.access_point.as_str()), ("/dev/2", "/ap/3"));
+        assert_eq!(strongest(&model, "absent"), None);
+    }
+
+    #[test]
+    fn an_access_point_no_device_lists_is_not_joined() {
+        let mut model = Model::default();
+        model.wireless.insert("/dev/1".into(), device(&[]));
+        model.access_points.insert("/ap/9".into(), access_point("home", 80));
+        assert_eq!(strongest(&model, "home"), None);
+    }
 }

@@ -15,6 +15,10 @@ pub fn children(node: &glib::Variant, folder: &Path) -> Vec<MenuEntry> {
     let Some((_, _, children)) = node.get::<(i32, Props, Vec<glib::Variant>)>() else {
         return Vec::new();
     };
+    entries(&children, folder)
+}
+
+fn entries(children: &[glib::Variant], folder: &Path) -> Vec<MenuEntry> {
     children
         .iter()
         .filter_map(|child| entry(&crate::dbus::unboxed(child.clone()), folder))
@@ -23,12 +27,12 @@ pub fn children(node: &glib::Variant, folder: &Path) -> Vec<MenuEntry> {
 
 /// One node as an entry; `None` when it's hidden or malformed.
 fn entry(node: &glib::Variant, folder: &Path) -> Option<MenuEntry> {
-    let (id, props, _) = node.get::<(i32, Props, Vec<glib::Variant>)>()?;
+    let (id, props, nested) = node.get::<(i32, Props, Vec<glib::Variant>)>()?;
     let p = |name: &str| props.get(name).map(|v| crate::dbus::unboxed(v.clone()));
     if !p.value("visible").unwrap_or(true) {
         return None;
     }
-    let children = children(node, folder);
+    let children = entries(&nested, folder);
     let toggle = match p.value::<String>("toggle-type").as_deref() {
         Some("checkmark") => Some("check"),
         Some("radio") => Some("radio"),
