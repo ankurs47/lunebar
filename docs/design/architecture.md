@@ -135,9 +135,19 @@ path, interface); `dbus::call_on` calls the object a proxy stands for, and `dbus
 may start the daemon (GeoClue, the one service the bar may start). `ProxySet`'s `Hook` gets each new
 `WatchedProxy` and returns it with its own handlers added. The backends take their `Bus` in their
 constructor (`app` wires `Bus::System` or `Bus::Session`). What a backend is still making or reading
-is a task it owns and aborts, so a proxy's callbacks and replies need no generation counter; a few
-backends keep one for other replies (power's logind query, location, NetworkManager's feeds,
-brightness's DDC detection).
+is a task it owns and aborts, so a proxy's callbacks and replies need no generation counter.
+
+**What a backend holds while followed is a `Session`.** A backend that connects in the background
+keeps its persistent state (the snapshot, its listener, options) in the struct and everything that
+exists only while followed in `active: RefCell<Option<Session>>`: its proxies, timers, subscriptions
+and a `guard::Tasks` for what it is making or reading, and a `ReadyGate` when it has requests to
+hold back. `follow(true)` puts a new `Session` there and `follow(false)` takes it, so dropping it
+tears everything down at once: the tasks are aborted, the calls they made cancelled, the gate's
+waiting requests failed. A task that outlives its session holds a `Weak` to it, which no longer
+upgrades; a reply meant for an older start cannot land, and no backend counts starts. Power,
+MPRIS, UPower, location and brightness work this way. Audio keeps a connection id for
+libpulse's callbacks, which run on its own context and cannot be aborted, and NetworkManager keeps
+its roots and feeds as they are, abandoning the rates read with a `Task`.
 
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
 canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,
@@ -346,18 +356,21 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
     `state.deferring(..)` there: the change is read at once, and the listener is told once from the
     main loop, never in the middle of the reader's computation.
   - `source::ReadyGate` is where a request made before a backend's connection is ready waits: it
-    goes through when the gate opens, and fails when its time is up or the gate closes
-    (NetworkManager closes it when it stops following). One gate type serves every backend that connects in the
-    background.
+    goes through when the gate opens, and fails when its time is up or the gate closes (a
+    `Session`'s gate closes when it is dropped). `fail(reason)` is for a connection that is not
+    coming: the waiting requests fail, and so do later ones at once, until the gate opens, rather
+    than each waiting out its time. One gate type serves power, MPRIS (open once the players
+    present at the start are known), audio and NetworkManager.
   - A service that must stay a host or a client for its apps holds a feed for good (`svc.tray`'s
     `tray`, media's `players`), so its backend follows from the first access. The tray has no
     other feed, so its `Follow` is a `bool`.
 - `hold(intent)` returns a `Hold` released on drop.
 - A `Setter` coalesces writes: one in flight, newest waiting, equal values dropped. A sender
-  returns a `Sent` future (`Result<(), String>`); the setter logs a refusal once, under the
-  service's name with the key, and a write already sent goes through even if the service is
-  dropped. Backends that still answer by callback are adapted with `sent_when_done`, until #371
-  gives them futures.
+  returns a `source::Write` (`LocalBoxFuture<Result<(), String>>`), which every backend's write
+  is, with a reason a person can read; the setter logs a refusal once, under the service's name
+  with the key, and a write already sent goes through even if the service is dropped. A write is
+  the future itself: it waits at the backend's gate, then makes its call, and ends by its own
+  timeout. Writes made outside the setter (a method call) run through `setter::spawn_logged`.
 - Options come from `services.<name>` when the config loads; unknown keys fail the config.
 - Async methods run in `Service::call_async`; failures use `HostError::action_failed`.
 

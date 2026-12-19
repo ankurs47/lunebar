@@ -56,10 +56,16 @@ fn count_rates(weak: &Weak<NetworkManager>) {
         nm.rates.borrow_mut().reset();
         return set_rates(&nm, None);
     };
+    // A reading still out is let be: abandoning it each tick would starve a slow one.
+    if nm.rates_read.borrow().is_some() {
+        return;
+    }
     let weak = weak.clone();
     let read = Task::spawn(|_| async move {
         let counters = rates::read(device.clone()).await;
         let Some(nm) = weak.upgrade() else { return };
+        // Done: let go of the task, which is this one.
+        nm.rates_read.take().into_iter().for_each(Task::detach);
         let next = counters.and_then(|c| nm.rates.borrow_mut().next(&device, c));
         if counters.is_none() || next.is_some() {
             set_rates(&nm, next);

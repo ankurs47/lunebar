@@ -201,8 +201,7 @@ fn strongest(model: &Model, ssid: &str) -> Option<Seen> {
         paths.into_iter().map(move |path| (device, path.as_str().to_owned()))
     });
     let (device, path, ap) = listed
-        .filter_map(|(device, path)| Some((device, model.access_points.get(&path)?, path)))
-        .map(|(device, ap, path)| (device, path, ap))
+        .filter_map(|(device, path)| Some((device, path.clone(), model.access_points.get(&path)?)))
         .filter(|(_, _, ap)| named(ap))
         .max_by_key(|(_, _, ap)| strength(ap))?;
     let flag = |name| ap.value::<u32>(name).unwrap_or(0);

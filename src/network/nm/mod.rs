@@ -58,7 +58,7 @@ pub struct NetworkManager {
     /// The networks feed started and hasn't scanned yet.
     first_scan: Cell<bool>,
     rates_timer: Timer,
-    /// The counters being read; stopping the feed, or the next reading, abandons it.
+    /// The counters being read, until the reading ends; stopping the feed abandons it.
     rates_read: RefCell<Option<Task>>,
     waits: Waits,
     notifier: Notifier,
@@ -140,7 +140,7 @@ impl NetworkManager {
         self.settings_root.replace(None);
         self.kinds.all().iter().for_each(|k| k.clear());
         self.settings.borrow_mut().clear();
-        self.rates.borrow_mut().reset();
+        self.follow_rates(false);
         self.ready.close("stopped following NetworkManager");
         self.waits.fail_all("stopped following NetworkManager");
     }
@@ -243,9 +243,15 @@ mod tests {
     fn stopping_the_rates_feed_abandons_the_reading_in_flight() {
         on_main_context(|| {
             let nm = NetworkManager::new(Bus::System);
-            nm.rates_read.replace(Some(Task::spawn(|_| std::future::pending())));
+            let held = Rc::new(());
+            let alive = Rc::downgrade(&held);
+            let reading = Task::spawn(|_| async move {
+                let _held = held;
+                std::future::pending::<()>().await;
+            });
+            nm.rates_read.replace(Some(reading));
             nm.follow_rates(false);
-            assert!(nm.rates_read.borrow().is_none(), "a reading that lands later is not applied");
+            assert!(alive.upgrade().is_none(), "the reading in flight is dropped, so can't land");
         });
     }
 }
