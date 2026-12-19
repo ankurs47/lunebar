@@ -259,6 +259,21 @@ test('header: icon, title over subtitle, a pill chip, trailing', async () => {
     assert_eq(texts(tree()), ['Wi-Fi', 'home', 'x'], 'an empty pill hides');
 });
 
+test('header: a reactive icon hides its box while null, and a plain null shows none', async () => {
+    const icon = state(/** @type {string | null} */ ('bell'));
+    const tree = mount(w.header('Title', { icon }));
+    const box = () => find(tree(), 'icon');
+    assert_eq(box()?.visible, true, 'shown with an icon');
+    icon.set(null);
+    await settle();
+    assert_eq(box()?.visible, false, 'hidden while null');
+    icon.set('bell');
+    await settle();
+    assert_eq(box()?.visible, true, 'shown again');
+    const plain = mount(w.header('Title', { icon: null }));
+    assert_eq(find(plain(), 'icon')?.visible ?? false, false, 'a plain null leaves no empty box');
+});
+
 test('header: a widget pill is used as it is', async () => {
     const tree = mount(
         w.header('Wi-Fi', { subtitle: 'home', pill: w.chip('Up', { tone: 'success' }) }),
