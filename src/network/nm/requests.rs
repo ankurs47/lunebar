@@ -18,8 +18,9 @@ use crate::dbus::{self, Object, Properties, Props};
 const PROFILE_INTERFACE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 
 pub fn send(weak: Weak<NetworkManager>, request: Request) -> Outcome {
+    // Joins the gate now, not on the first poll: the request is the session's from here.
+    let ready = weak.upgrade().and_then(|nm| nm.session(|s| s.ready.wait()));
     Box::pin(async move {
-        let ready = live(&weak)?.session(|s| s.ready.wait());
         ready.ok_or("NetworkManager isn't followed")?.await?;
         match request {
             Request::SetWifi(on) => set_wifi(&weak, on).await,

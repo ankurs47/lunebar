@@ -7,7 +7,7 @@ use libpulse_binding::callbacks::ListResult;
 use libpulse_binding::context::introspect::{SinkInputInfo, SourceInfo, SourceOutputInfo};
 use libpulse_binding::context::subscribe::{Facility, Operation};
 
-use super::Pulse;
+use super::{Link, Pulse};
 use crate::audio::convert::{self, Converted};
 use crate::audio::{Device, Stream, Target};
 
@@ -30,10 +30,10 @@ impl Pulse {
     }
 
     fn fetch_server(&self) {
-        let Some((generation, i)) = self.introspect() else { return };
+        let Some((link, i)) = self.introspect() else { return };
         let weak = self.weak.clone();
         i.get_server_info(move |info| {
-            let Some(p) = weak.upgrade().filter(|p| p.is_current(generation)) else { return };
+            let Some(p) = weak.upgrade().filter(|p| p.is_current(&link)) else { return };
             let mut tables = p.tables.borrow_mut();
             tables.default_sink = info.default_sink_name.as_deref().map(str::to_owned);
             tables.default_source = info.default_source_name.as_deref().map(str::to_owned);
@@ -43,13 +43,13 @@ impl Pulse {
     }
 
     fn fetch_devices(&self) {
-        let Some((generation, i)) = self.introspect() else { return };
-        let mut batch = Batch::start(self, generation, Facility::Sink);
+        let Some((link, i)) = self.introspect() else { return };
+        let mut batch = Batch::start(self, link.clone(), Facility::Sink);
         i.get_sink_info_list(move |r| match r {
             ListResult::Item(info) => batch.add(info.index, Entry::Sink(convert::sink(info))),
             ListResult::End | ListResult::Error => batch.end(),
         });
-        let mut batch = Batch::start(self, generation, Facility::Source);
+        let mut batch = Batch::start(self, link.clone(), Facility::Source);
         i.get_source_info_list(move |r| match r {
             ListResult::Item(info) => batch.add(info.index, source_entry(info)),
             ListResult::End | ListResult::Error => batch.end(),
@@ -57,13 +57,13 @@ impl Pulse {
     }
 
     pub(super) fn fetch_streams(&self) {
-        let Some((generation, i)) = self.introspect() else { return };
-        let mut batch = Batch::start(self, generation, Facility::SinkInput);
+        let Some((link, i)) = self.introspect() else { return };
+        let mut batch = Batch::start(self, link.clone(), Facility::SinkInput);
         i.get_sink_input_info_list(move |r| match r {
             ListResult::Item(info) => batch.add(info.index, stream_entry(info)),
             ListResult::End | ListResult::Error => batch.end(),
         });
-        let mut batch = Batch::start(self, generation, Facility::SourceOutput);
+        let mut batch = Batch::start(self, link.clone(), Facility::SourceOutput);
         i.get_source_output_info_list(move |r| match r {
             ListResult::Item(info) => batch.add(info.index, recording_entry(info)),
             ListResult::End | ListResult::Error => batch.end(),
@@ -88,10 +88,10 @@ impl Pulse {
     }
 
     fn fetch_one(&self, facility: Facility, index: u32) {
-        let Some((generation, i)) = self.introspect() else { return };
+        let Some((link, i)) = self.introspect() else { return };
         let weak = self.weak.clone();
         let put = move |entry| {
-            if let Some(p) = weak.upgrade().filter(|p| p.is_current(generation)) {
+            if let Some(p) = weak.upgrade().filter(|p| p.is_current(&link)) {
                 p.put(index, entry);
                 p.notifier.notify();
             }
@@ -200,15 +200,15 @@ impl Pulse {
 /// A list fetch's items, stored together once the list ends.
 struct Batch {
     pulse: Weak<Pulse>,
-    generation: u64,
+    link: Link,
     facility: Facility,
     entries: Vec<(u32, Entry)>,
 }
 
 impl Batch {
-    fn start(pulse: &Pulse, generation: u64, facility: Facility) -> Self {
+    fn start(pulse: &Pulse, link: Link, facility: Facility) -> Self {
         pulse.loading.set(pulse.loading.get() + 1);
-        Self { pulse: pulse.weak.clone(), generation, facility, entries: Vec::new() }
+        Self { pulse: pulse.weak.clone(), link, facility, entries: Vec::new() }
     }
 
     fn add(&mut self, index: u32, entry: Entry) {
@@ -216,7 +216,7 @@ impl Batch {
     }
 
     fn end(&mut self) {
-        let Some(p) = self.pulse.upgrade().filter(|p| p.is_current(self.generation)) else {
+        let Some(p) = self.pulse.upgrade().filter(|p| p.is_current(&self.link)) else {
             return;
         };
         p.replace(self.facility, std::mem::take(&mut self.entries));

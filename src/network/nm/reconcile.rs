@@ -54,8 +54,7 @@ impl NetworkManager {
         self.sync(&model);
         self.scan_if_due();
         self.publish(&model);
-        let opened = self.loaded() && self.session(|s| s.ready.is_open()) == Some(false);
-        if opened {
+        if self.loaded() {
             self.session(|s| s.ready.open());
         }
         self.session(|s| s.waits.check(&model));

@@ -145,9 +145,9 @@ hold back. `follow(true)` puts a new `Session` there and `follow(false)` takes i
 tears everything down at once: the tasks are aborted, the calls they made cancelled, the gate's
 waiting requests failed. A task that outlives its session holds a `Weak` to it, which no longer
 upgrades; a reply meant for an older start cannot land, and no backend counts starts. Power,
-MPRIS, UPower, location and brightness work this way. Audio keeps a connection id for
-libpulse's callbacks, which run on its own context and cannot be aborted, and NetworkManager keeps
-its roots and feeds as they are, abandoning the rates read with a `Task`.
+MPRIS, UPower, location, brightness and NetworkManager work this way. Audio has no session of its
+own to drop: libpulse's callbacks cannot be aborted, so each connection hands them a `Link`, a
+`Weak` token that stops being the current connection once another replaces it.
 
 **Why libsoup over reqwest.** One library gives HTTP, a WebSocket client and an HTTP cache, all
 canceled with a `gio::Cancellable` on the main context. reqwest needs tokio on its own threads,

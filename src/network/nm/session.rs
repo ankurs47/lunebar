@@ -43,6 +43,7 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
+        self.ready.close("stopped following NetworkManager");
         self.waits.fail_all("stopped following NetworkManager");
     }
 }

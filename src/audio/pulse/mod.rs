@@ -29,8 +29,12 @@ use requests::{InFlight, REQUEST_TIMEOUT};
 
 const RETRY: Duration = Duration::from_secs(2);
 
+/// Stands for a connection in the callbacks libpulse makes: it no longer upgrades once the
+/// connection is gone, and is not the current connection once another replaced it.
+type Link = Weak<()>;
+
 struct Connection {
-    generation: u64,
+    token: Rc<()>,
     // Declared before the main loop, so it's freed first.
     context: RefCell<Context>,
     _mainloop: Mainloop,
@@ -53,7 +57,6 @@ impl Connection {
 
 pub struct Pulse {
     connection: RefCell<Option<Rc<Connection>>>,
-    generation: Cell<u64>,
     ready: Cell<bool>,
     available: Cell<bool>,
     /// List fetches started since the connection became ready, not yet ended.
@@ -75,7 +78,6 @@ impl Pulse {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             connection: RefCell::default(),
-            generation: Cell::default(),
             ready: Cell::default(),
             available: Cell::default(),
             loading: Cell::default(),
@@ -95,15 +97,13 @@ impl Pulse {
         self.connection.borrow().clone()
     }
 
-    /// Whether `generation` is the connection now; callbacks of an older one are ignored.
-    fn is_current(&self, generation: u64) -> bool {
-        self.connection().is_some_and(|c| c.generation == generation)
+    /// Whether `link` is the connection now; callbacks of an older one are ignored.
+    fn is_current(&self, link: &Link) -> bool {
+        self.connection().is_some_and(|c| Weak::ptr_eq(&Rc::downgrade(&c.token), link))
     }
 
     fn connect(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
-        match self.new_context(generation) {
+        match self.new_context() {
             Ok(connection) => *self.connection.borrow_mut() = Some(Rc::new(connection)),
             Err(e) => {
                 self.log_loss(&format!("can't connect to the audio server: {e}"));
@@ -112,22 +112,25 @@ impl Pulse {
         }
     }
 
-    fn new_context(&self, generation: u64) -> Result<Connection, String> {
+    fn new_context(&self) -> Result<Connection, String> {
+        let token = Rc::new(());
+        let link = Rc::downgrade(&token);
         let mainloop = Mainloop::new(None).ok_or("no main loop")?;
         let mut props = Proplist::new().ok_or("no property list")?;
         let _ = props.set_str(properties::APPLICATION_NAME, "Lunebar");
         let _ = props.set_str(properties::APPLICATION_ID, "dev.lunebar.Lunebar");
         let mut context =
             Context::new_with_proplist(&mainloop, "Lunebar", &props).ok_or("no context")?;
+        let state_link = link.clone();
         let weak = self.weak.clone();
         context.set_state_callback(Some(Box::new(move || {
             if let Some(p) = weak.upgrade() {
-                p.state_changed(generation);
+                p.state_changed(&state_link);
             }
         })));
         let weak = self.weak.clone();
         context.set_subscribe_callback(Some(Box::new(move |facility, operation, index| {
-            if let Some(p) = weak.upgrade().filter(|p| p.is_current(generation)) {
+            if let Some(p) = weak.upgrade().filter(|p| p.is_current(&link)) {
                 p.event(facility, operation, index);
             }
         })));
@@ -135,7 +138,7 @@ impl Pulse {
             // Wait for a server to appear, but never start one: a bar mustn't spawn daemons.
             .connect(None, FlagSet::NOFAIL | FlagSet::NOAUTOSPAWN, None)
             .map_err(|e| e.to_string().unwrap_or_else(|| format!("error {}", e.0)))?;
-        Ok(Connection { generation, context: RefCell::new(context), _mainloop: mainloop })
+        Ok(Connection { token, context: RefCell::new(context), _mainloop: mainloop })
     }
 
     fn disconnect(&self) {
@@ -163,8 +166,10 @@ impl Pulse {
         follow.devices || follow.streams
     }
 
-    fn state_changed(&self, generation: u64) {
-        let Some(connection) = self.connection().filter(|c| c.generation == generation) else {
+    fn state_changed(&self, link: &Link) {
+        let Some(connection) =
+            self.connection().filter(|c| Weak::ptr_eq(&Rc::downgrade(&c.token), link))
+        else {
             return;
         };
         // Busy: connecting or disconnecting, whose states need nothing done.
@@ -216,11 +221,11 @@ impl Pulse {
         connection.context.borrow_mut().subscribe(mask, |_| {});
     }
 
-    /// The current connection's generation and introspection API.
-    fn introspect(&self) -> Option<(u64, Introspector)> {
+    /// The current connection's link and introspection API.
+    fn introspect(&self) -> Option<(Link, Introspector)> {
         let connection = self.connection()?;
         let introspect = connection.context.borrow().introspect();
-        Some((connection.generation, introspect))
+        Some((Rc::downgrade(&connection.token), introspect))
     }
 }
 
