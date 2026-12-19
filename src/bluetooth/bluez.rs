@@ -13,10 +13,10 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::convert::{self, ADAPTER, BATTERY, DEVICE, Object};
-use super::{Backend, Follow, Outcome, Request, Snapshot, requests};
+use super::{Backend, Follow, Request, Snapshot, requests};
 use crate::dbus::{self, Bus};
 use crate::guard::{Handlers, Task};
-use crate::source::{Notifier, Source};
+use crate::source::{Notifier, Source, Write};
 
 const NAME: &str = "org.bluez";
 /// The client's signals that change what it lists.
@@ -304,7 +304,7 @@ impl Source for Bluez {
 }
 
 impl Backend for Bluez {
-    fn send(&self, request: Request) -> Outcome {
+    fn send(&self, request: Request) -> Write {
         requests::send(self.weak.clone(), request)
     }
 }

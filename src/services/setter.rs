@@ -6,40 +6,27 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::{Rc, Weak};
 
-use futures_channel::oneshot;
 use futures_util::FutureExt;
-use futures_util::future::LocalBoxFuture;
 
 use super::list::same;
 use crate::engine::Value;
+use crate::source::Write;
 
-/// One write on its way: it ends once the daemon has answered, `Err` saying why it refused. The
-/// setter logs the refusal, under the service's name.
-pub type Sent = LocalBoxFuture<'static, Result<(), String>>;
+type Send<K> = Box<dyn Fn(&K, &Value) -> Write>;
 
-type Send<K> = Box<dyn Fn(&K, &Value) -> Sent>;
-
-/// A write already answered, for a sender with nothing to send.
-pub fn nothing_sent() -> Sent {
-    std::future::ready(Ok(())).boxed_local()
+/// Lets `write`, one a method call made outside the setter, run to its end, logging a refusal
+/// under `target`.
+pub fn spawn_logged(target: &'static str, write: Write) {
+    gtk::glib::spawn_future_local(async move {
+        if let Err(e) = write.await {
+            log::warn!(target: target, "{e}");
+        }
+    });
 }
 
-/// A write a backend answers by calling the `done` it is given, as a `Sent`. Only until #371
-/// moves those backends to futures; then each returns its own `Sent`.
-pub fn sent_when_done(start: impl FnOnce(Box<dyn FnOnce(bool)>)) -> Sent {
-    let (done, answered) = oneshot::channel();
-    start(Box::new(move |ok| {
-        let _ = done.send(ok);
-    }));
-    async move {
-        match answered.await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err("the daemon refused it".to_owned()),
-            // Dropped unanswered (stopped or swapped out): nothing to report.
-            Err(_) => Ok(()),
-        }
-    }
-    .boxed_local()
+/// A write already answered, for a sender with nothing to send.
+pub fn nothing_sent() -> Write {
+    std::future::ready(Ok(())).boxed_local()
 }
 
 struct Slot {
@@ -58,7 +45,7 @@ pub struct Setter<K> {
 impl<K: Eq + Hash + Clone + std::fmt::Debug + 'static> Setter<K> {
     /// `send(key, value)` sends one write, the future it returns ending when it's answered. A
     /// write goes through once sent, even if the setter is dropped meanwhile.
-    pub fn new(target: &'static str, send: impl Fn(&K, &Value) -> Sent + 'static) -> Rc<Self> {
+    pub fn new(target: &'static str, send: impl Fn(&K, &Value) -> Write + 'static) -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             target,
             send: Box::new(send),
@@ -122,6 +109,8 @@ impl<K: Eq + Hash + Clone + std::fmt::Debug + 'static> Setter<K> {
 
 #[cfg(test)]
 mod tests {
+    use futures_channel::oneshot;
+
     use super::*;
     use crate::testing::{on_main_context, run_until};
 
@@ -250,52 +239,6 @@ mod tests {
             crate::testing::turn();
             setter.write("volume", 3i64.into(), &current);
             assert_eq!(sent.borrow().len(), 1, "the key was idle again, so 3 went out at once");
-        });
-    }
-
-    #[test]
-    fn a_callback_dropped_unanswered_is_not_a_failure() {
-        on_main_context(|| {
-            let sent = sent_when_done(drop);
-            let result = Rc::new(RefCell::new(None));
-            let slot = result.clone();
-            gtk::glib::spawn_future_local(async move {
-                *slot.borrow_mut() = Some(sent.await);
-            });
-            assert!(run_until(|| result.borrow().is_some()));
-            assert_eq!(result.take(), Some(Ok(())));
-        });
-    }
-
-    #[test]
-    fn a_callback_that_says_no_is_a_refusal() {
-        on_main_context(|| {
-            let sent = sent_when_done(|done| done(false));
-            let result = Rc::new(RefCell::new(None));
-            let slot = result.clone();
-            gtk::glib::spawn_future_local(async move {
-                *slot.borrow_mut() = Some(sent.await);
-            });
-            assert!(run_until(|| result.borrow().is_some()));
-            assert_eq!(result.take(), Some(Err("the daemon refused it".to_owned())));
-        });
-    }
-
-    #[test]
-    fn a_write_a_backend_answers_by_callback_ends_when_it_calls_back() {
-        on_main_context(|| {
-            let slot = Rc::new(RefCell::new(None));
-            let held = slot.clone();
-            let sent = sent_when_done(move |done| *held.borrow_mut() = Some(done));
-            let ended = Rc::new(std::cell::Cell::new(false));
-            let flag = ended.clone();
-            gtk::glib::spawn_future_local(async move {
-                let _ = sent.await;
-                flag.set(true);
-            });
-            assert!(!ended.get());
-            (slot.take().expect("asked"))(true);
-            assert!(run_until(|| ended.get()));
         });
     }
 }

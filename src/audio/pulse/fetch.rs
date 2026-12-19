@@ -192,7 +192,7 @@ impl Pulse {
         let left = self.loading.get().saturating_sub(1);
         self.loading.set(left);
         if left == 0 && self.ready.get() {
-            self.send_waiting();
+            self.gate.open();
         }
     }
 }

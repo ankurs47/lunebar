@@ -1,14 +1,14 @@
 // A Bluetooth backend for tests and `lunebar --test`: the test sets the snapshot and reads back what
 // was followed and asked. Requests are applied to the snapshot as BlueZ would confirm them; acting
 // on a device while the adapter is off fails as it would.
-use super::{Backend, Device, Follow, Outcome, Request, Snapshot};
+use super::{Backend, Device, Follow, Request, Snapshot};
 use crate::engine::Value;
-use crate::source::FakeSource;
+use crate::source::{FakeSource, Write};
 
 pub type Fake = FakeSource<Snapshot, Follow, Request>;
 
 impl Backend for Fake {
-    fn send(&self, request: Request) -> Outcome {
+    fn send(&self, request: Request) -> Write {
         self.record(request.clone());
         let result = self.update(|s| apply(s, request));
         Box::pin(std::future::ready(result))

@@ -1,4 +1,6 @@
 // What the backend asks of a player: its methods and writable properties.
+use std::rc::Weak;
+
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
@@ -6,9 +8,14 @@ use super::{Mpris, convert};
 use crate::dbus;
 use crate::media::{Command, Request};
 
-type Done = Box<dyn FnOnce(bool)>;
-
-pub(super) fn send(mpris: &Mpris, request: Request, done: Done) {
+/// Waits for the session to be ready (its players known), then asks the player. The wait gives up
+/// with the gate's own timeout and the call with the D-Bus one.
+pub(super) async fn send(
+    ready: Option<impl Future<Output = Result<(), String>> + 'static>,
+    weak: Weak<Mpris>,
+    request: Request,
+) -> Result<(), String> {
+    ready.ok_or("the media players aren't followed")?.await?;
     let id = match &request {
         Request::Command(id, _)
         | Request::Volume(id, _)
@@ -16,21 +23,17 @@ pub(super) fn send(mpris: &Mpris, request: Request, done: Done) {
         | Request::Repeat(id, _)
         | Request::Position(id, _) => id.clone(),
     };
-    let proxies = mpris.players.borrow().get(&id).map(|e| (e.root_proxy(), e.player_proxy()));
-    let Some((root, player)) = proxies else { return done(false) };
+    let mpris = weak.upgrade().ok_or("the media backend is gone")?;
+    let proxies = mpris.with_entry(&id, |e| (e.root_proxy(), e.player_proxy()));
+    drop(mpris);
+    let (root, player) = proxies.ok_or_else(|| format!("{id} isn't running"))?;
     let seeks = matches!(request, Request::Position(..));
-    let weak = mpris.weak.clone();
-    glib::spawn_future_local(async move {
-        let result = run(&root, &player, request).await;
-        if let Err(e) = &result {
-            log::warn!(target: "media", "{id}: {}", dbus::readable(e));
-        }
-        // Not every player says `Seeked` after `SetPosition`.
-        if let (true, true, Some(m)) = (seeks, result.is_ok(), weak.upgrade()) {
-            m.sync_position(&id);
-        }
-        done(result.is_ok());
-    });
+    let result = run(&root, &player, request).await.map_err(|e| dbus::readable(&e));
+    // Not every player says `Seeked` after `SetPosition`.
+    if let (true, true, Some(m)) = (seeks, result.is_ok(), weak.upgrade()) {
+        m.sync_position(&id);
+    }
+    result
 }
 
 async fn run(

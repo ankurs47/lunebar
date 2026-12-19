@@ -15,9 +15,7 @@ pub use inhibitor::Inhibitor;
 pub use profiles::KNOWN_PROFILES;
 pub use resumes::Resumes;
 
-use futures_util::future::LocalBoxFuture;
-
-use crate::source::Source;
+use crate::source::{Source, Write};
 
 /// What the daemons last told the backend. The fields are kept while stopped, so a feed that stops
 /// keeps its values (services.md, "Stopped is not empty").
@@ -55,19 +53,16 @@ pub enum Action {
     PowerOff,
 }
 
-/// How an action ended: `Err` carries a reason a person can read.
-pub type Outcome = LocalBoxFuture<'static, Result<(), String>>;
-
 /// Follows power-profiles-daemon and logind's permissions while its `Follow` holds. logind's
 /// presence is always followed.
 pub trait Backend: Source<Snapshot = Snapshot, Follow = bool> {
-    /// Asks for `profile`; `done(ok)` once the daemon answered, or the request was given up.
-    fn set_profile(&self, profile: &str, done: Box<dyn FnOnce(bool)>);
+    /// Asks for `profile`, the write ending once the daemon has answered.
+    fn set_profile(&self, profile: &str) -> Write;
 
     /// Holds or releases the idle inhibitor, whether followed or not.
     fn stay_awake(&self, on: bool);
 
-    fn act(&self, action: Action) -> Outcome;
+    fn act(&self, action: Action) -> Write;
 }
 
 /// What keeps the session from idling: the Wayland `Inhibitor` for the bar, a fake in tests. Where

@@ -2,20 +2,20 @@
 // what was followed and asked for. A level asked for is applied, as the hardware would confirm it.
 use super::{Backend, Display, Follow, Kind, Snapshot};
 use crate::engine::Value;
-use crate::source::FakeSource;
+use crate::source::{FakeSource, Write};
 
 /// Its requests are `(id, level)` pairs, and `("ddc", 0 or 1)` for `use_ddc`.
 pub type Fake = FakeSource<Snapshot, Follow, (String, u32)>;
 
 impl Backend for Fake {
-    fn set_level(&self, id: &str, level: u32, done: Box<dyn FnOnce(bool)>) {
+    fn set_level(&self, id: &str, level: u32) -> Write {
         self.record((id.to_owned(), level));
         self.update(|s| {
             for d in s.displays.iter_mut().filter(|d| d.id == id) {
                 d.level = Some(level);
             }
         });
-        done(true);
+        Box::pin(std::future::ready(Ok(())))
     }
 
     fn use_ddc(&self, on: bool) {

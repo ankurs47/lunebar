@@ -11,11 +11,12 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
+use super::setter::{Setter, nothing_sent, spawn_logged};
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{Service, id_arg};
 use crate::audio::{Backend, Follow, Request, Target};
 use crate::engine::{HostError, Value};
+use crate::source::Write;
 use values::values;
 use writes::{Part, checked, current, expected, stream_target, write_target};
 
@@ -86,7 +87,7 @@ impl AudioService {
 
     fn send(&self, request: Request, feed: &str) {
         self.backed.feeds().touch(feed);
-        self.backed.backend().send(request, Box::new(log_failure));
+        spawn_logged("audio", self.backed.backend().send(request));
     }
 }
 
@@ -168,7 +169,7 @@ fn max_volume(name: &str, value: &Value) -> Result<f64, String> {
 }
 
 // The setter's sender: each coalesced write becomes one request to the current backend.
-fn sender(weak: Weak<AudioService>) -> impl Fn(&Key, &Value) -> Sent {
+fn sender(weak: Weak<AudioService>) -> impl Fn(&Key, &Value) -> Write {
     move |(target, part), value| {
         let Some(service) = weak.upgrade() else { return nothing_sent() };
         let request = match part {
@@ -176,13 +177,7 @@ fn sender(weak: Weak<AudioService>) -> impl Fn(&Key, &Value) -> Sent {
             Part::Muted => Request::Mute(target.clone(), value.as_bool().unwrap_or(false)),
             Part::Port => Request::Port(target.clone(), value.as_str().unwrap_or("").into()),
         };
-        sent_when_done(|done| service.backed.backend().send(request, done))
-    }
-}
-
-fn log_failure(ok: bool) {
-    if !ok {
-        log::warn!(target: "audio", "the audio server refused a change");
+        service.backed.backend().send(request)
     }
 }
 

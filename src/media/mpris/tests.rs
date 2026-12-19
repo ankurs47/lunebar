@@ -93,10 +93,11 @@ fn a_player_appears_changes_is_asked_and_goes() {
         script(&player, &[("PlaybackStatus", "'Playing'")]);
         assert!(run_until(|| mpris.snapshot().players[0].status == "playing"), "a change arrives");
 
-        mpris.send(Request::Command(NAME.into(), Command::Pause), Box::new(|_| {}));
+        let pause = mpris.send(Request::Command(NAME.into(), Command::Pause));
+        glib::spawn_future_local(async move { assert_eq!(pause.await, Ok(())) });
         assert!(run_until(|| player.calls().iter().any(|c| c.starts_with("Pause"))), "asked");
 
-        let proxy = mpris.players.borrow()[NAME].player_proxy().downgrade();
+        let proxy = mpris.with_entry(NAME, |e| e.player_proxy()).expect("the player").downgrade();
         drop(owner);
         assert!(run_until(|| mpris.snapshot().players.is_empty()), "the player went");
         assert!(run_until(|| proxy.upgrade().is_none()), "its proxy is freed");
@@ -114,7 +115,7 @@ fn following_only_positions_still_connects() {
         };
         let mpris = Mpris::new(Bus::Given(connect(&bus)));
         mpris.follow(Follow { players: false, position: true });
-        assert!(mpris.following());
+        assert!(run_until(|| mpris.snapshot().available), "it connected");
         mpris.follow(Follow::default());
         assert!(!mpris.following());
     });

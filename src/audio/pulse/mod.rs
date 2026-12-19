@@ -24,12 +24,10 @@ use libpulse_glib_binding::Mainloop;
 use super::tables::Tables;
 use super::{Backend, Follow, Request, Snapshot, Target};
 use crate::guard::Timer;
-use crate::source::{Notifier, Source};
-use requests::Waiting;
+use crate::source::{Notifier, ReadyGate, Source, Write};
+use requests::{InFlight, REQUEST_TIMEOUT};
 
 const RETRY: Duration = Duration::from_secs(2);
-
-type Done = Box<dyn FnOnce(bool)>;
 
 struct Connection {
     generation: u64,
@@ -66,7 +64,9 @@ pub struct Pulse {
     tables: RefCell<Tables>,
     volumes: RefCell<HashMap<Target, ChannelVolumes>>,
     notifier: Notifier,
-    waiting: Waiting,
+    in_flight: InFlight,
+    /// Open once the connection is ready and its first fetches are done.
+    gate: ReadyGate,
     retry: Timer,
     weak: Weak<Pulse>,
 }
@@ -84,7 +84,8 @@ impl Pulse {
             tables: RefCell::default(),
             volumes: RefCell::default(),
             notifier: Notifier::default(),
-            waiting: Waiting::default(),
+            in_flight: InFlight::default(),
+            gate: ReadyGate::new(REQUEST_TIMEOUT, "the audio server isn't available"),
             retry: Timer::default(),
             weak: weak.clone(),
         })
@@ -140,7 +141,8 @@ impl Pulse {
     fn disconnect(&self) {
         self.retry.stop();
         self.ready.set(false);
-        self.waiting.fail_all();
+        self.gate.close("lost the audio server");
+        self.in_flight.fail_all("lost the audio server");
         if let Some(connection) = self.connection.borrow_mut().take() {
             connection.close_later();
         }
@@ -252,16 +254,12 @@ impl Source for Pulse {
 }
 
 impl Backend for Pulse {
-    fn send(&self, request: Request, done: Done) {
+    fn send(&self, request: Request) -> Write {
         // Stopped on purpose: a write that waited behind a failed one has nowhere to go.
         if !self.wanted() {
-            return done(false);
+            return Box::pin(std::future::ready(Err("the audio server isn't followed".into())));
         }
-        if self.ready.get() && self.loading.get() == 0 {
-            self.run(request, done);
-        } else {
-            self.wait(request, done);
-        }
+        self.write(request)
     }
 }
 

@@ -1,101 +1,108 @@
 // Sending requests: each is answered exactly once, so the service's setter never waits forever.
-// Requests made before the connection is ready (and its first fetches done, which bring the
-// channel volumes a level is set from) wait, for at most REQUEST_TIMEOUT. Requests in flight when
-// the connection goes are answered `false`, since libpulse never calls their callbacks then.
+// A request made before the connection is ready (and its first fetches done, which bring the
+// channel volumes a level is set from) waits at the backend's gate, for at most REQUEST_TIMEOUT,
+// and so does one in flight, since libpulse may never call back. Requests in flight when the
+// connection goes are failed, since libpulse never calls their callbacks then.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::future::Future;
+use std::rc::Weak;
 use std::time::Duration;
 
+use futures_channel::oneshot;
 use libpulse_binding::context::introspect::Introspector;
 
-use super::{Done, Pulse};
+use super::Pulse;
 use crate::audio::convert;
 use crate::audio::{Request, Target};
 use crate::guard::Timer;
+use crate::source::Write;
 
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+
+type Answer = oneshot::Sender<Result<(), String>>;
+
+/// A request sent and not yet answered, and the timer that gives up on it.
+struct Pending {
+    answer: Answer,
+    _timeout: Timer,
+}
 
 #[derive(Default)]
-pub(super) struct Waiting {
-    queue: RefCell<Vec<(Request, Done)>>,
-    timeout: Timer,
-    in_flight: RefCell<HashMap<u64, Done>>,
+pub(super) struct InFlight {
+    pending: RefCell<HashMap<u64, Pending>>,
     next_id: Cell<u64>,
 }
 
-impl Waiting {
-    fn take_queue(&self) -> Vec<(Request, Done)> {
-        self.timeout.stop();
-        self.queue.take()
+impl InFlight {
+    /// Fails every request in flight with `reason`.
+    pub(super) fn fail_all(&self, reason: &str) {
+        let pending: Vec<Pending> = self.pending.borrow_mut().drain().map(|(_, p)| p).collect();
+        pending.into_iter().for_each(|p| drop(p.answer.send(Err(reason.to_owned()))));
     }
 
-    /// Answers `false` to every request waiting or in flight.
-    pub(super) fn fail_all(&self) {
-        self.fail_queued();
-        let in_flight: Vec<Done> = self.in_flight.borrow_mut().drain().map(|(_, d)| d).collect();
-        in_flight.into_iter().for_each(|done| done(false));
-    }
-
-    /// Answers `false` to the requests still waiting to be sent.
-    fn fail_queued(&self) {
-        let queued = self.take_queue();
-        if !queued.is_empty() {
-            log::warn!(target: "audio", "not connected to the audio server; requests dropped");
-        }
-        queued.into_iter().for_each(|(_, done)| done(false));
-    }
-
-    fn track(&self, done: Done) -> u64 {
+    /// Starts tracking a request; the future ends with the answer, or with a timeout.
+    fn track(
+        &self,
+        pulse: &Weak<Pulse>,
+    ) -> (u64, impl Future<Output = Result<(), String>> + use<>) {
         let id = self.next_id.get() + 1;
         self.next_id.set(id);
-        self.in_flight.borrow_mut().insert(id, done);
-        id
+        let (answer, answered) = oneshot::channel();
+        let timeout = Timer::default();
+        let weak = pulse.clone();
+        timeout.once(REQUEST_TIMEOUT, move || {
+            let Some(p) = weak.upgrade() else { return };
+            p.in_flight.answer(id, Err("the audio server didn't answer".to_owned()));
+        });
+        self.pending.borrow_mut().insert(id, Pending { answer, _timeout: timeout });
+        let ended = async move { answered.await.unwrap_or_else(|_| Err("not connected".into())) };
+        (id, ended)
     }
 
-    // Called outside the borrow: `done` may send the next request.
-    fn answer(&self, id: u64, ok: bool) {
-        let done = self.in_flight.borrow_mut().remove(&id);
-        if let Some(done) = done {
-            done(ok);
+    // Called outside the borrow: the receiver may send the next request.
+    fn answer(&self, id: u64, result: Result<(), String>) {
+        let pending = self.pending.borrow_mut().remove(&id);
+        if let Some(pending) = pending {
+            let _ = pending.answer.send(result);
         }
     }
 }
 
-impl Drop for Waiting {
+impl Drop for InFlight {
     fn drop(&mut self) {
-        self.fail_all();
+        self.fail_all("the audio backend is gone");
     }
 }
 
 impl Pulse {
-    pub(super) fn wait(&self, request: Request, done: Done) {
-        self.waiting.queue.borrow_mut().push((request, done));
-        if self.waiting.timeout.is_pending() {
-            return;
-        }
+    /// Sends `request` once the connection is ready, as a write that ends with the answer.
+    pub(super) fn write(&self, request: Request) -> Write {
+        let ready = self.gate.wait();
         let weak = self.weak.clone();
-        self.waiting.timeout.once(REQUEST_TIMEOUT, move || {
-            if let Some(p) = weak.upgrade() {
-                p.waiting.fail_queued();
-            }
-        });
+        Box::pin(async move {
+            ready.await?;
+            let pulse = weak.upgrade().ok_or("the audio backend is gone")?;
+            let ended = pulse.run(request)?;
+            drop(pulse);
+            ended.await
+        })
     }
 
-    pub(super) fn send_waiting(&self) {
-        for (request, done) in self.waiting.take_queue() {
-            self.run(request, done);
-        }
-    }
-
-    pub(super) fn run(&self, request: Request, done: Done) {
-        let id = self.waiting.track(done);
+    // Starts the request on the connection; the future it returns ends with the server's answer.
+    fn run(
+        &self,
+        request: Request,
+    ) -> Result<impl Future<Output = Result<(), String>> + use<>, String> {
+        let (id, ended) = self.in_flight.track(&self.weak);
         let weak = self.weak.clone();
         let answered = move |ok: bool| {
+            let result = if ok { Ok(()) } else { Err("the audio server refused it".to_owned()) };
             if let Some(p) = weak.upgrade() {
-                p.waiting.answer(id, ok);
+                p.in_flight.answer(id, result);
             }
         };
-        let Some(connection) = self.connection() else { return answered(false) };
+        let Some(connection) = self.connection() else { return Err("not connected".into()) };
         let sent = match &request {
             Request::MakeDefault(Target::Sink(name)) => {
                 drop(connection.context.borrow_mut().set_default_sink(name, answered.clone()));
@@ -111,8 +118,9 @@ impl Pulse {
             }
         };
         if !sent {
-            answered(false);
+            self.in_flight.answer(id, Err("nothing to change".to_owned()));
         }
+        Ok(ended)
     }
 
     // Sends a change through the introspection API; false when the request names nothing it can

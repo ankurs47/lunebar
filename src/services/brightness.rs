@@ -8,10 +8,11 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
+use super::setter::{Setter, nothing_sent};
 use super::table::{Field, ItemField, Kind, Table};
 use crate::brightness::{Backend, Display, Follow, Snapshot};
 use crate::engine::{HostError, Value};
+use crate::source::Write;
 
 static TABLE: Table = Table {
     name: "brightness",
@@ -143,11 +144,11 @@ fn follow_of(feeds: &Feeds) -> Follow {
 }
 
 // The setter's sender: each coalesced write asks the current backend for the level.
-fn sender(weak: Weak<BrightnessService>) -> impl Fn(&String, &Value) -> Sent {
+fn sender(weak: Weak<BrightnessService>) -> impl Fn(&String, &Value) -> Write {
     move |id, value| {
         let Some(service) = weak.upgrade() else { return nothing_sent() };
         let level = value.as_i64().unwrap_or(0).clamp(0, 100) as u32;
-        sent_when_done(|done| service.backed.backend().set_level(id, level, done))
+        service.backed.backend().set_level(id, level)
     }
 }
 

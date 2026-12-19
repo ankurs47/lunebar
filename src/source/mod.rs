@@ -8,10 +8,16 @@ mod state;
 
 use std::rc::Rc;
 
+use futures_util::future::LocalBoxFuture;
+
 pub use fake::FakeSource;
 pub use notifier::Notifier;
 pub use ready_gate::ReadyGate;
 pub use state::State;
+
+/// A write a backend makes: it ends once the daemon has answered, `Err` saying why it refused.
+/// Dropping it before then abandons the wait, not the write.
+pub type Write = LocalBoxFuture<'static, Result<(), String>>;
 
 pub trait Source {
     /// Kept while stopped, so a feed that stops keeps its values.

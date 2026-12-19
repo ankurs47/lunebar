@@ -2,19 +2,18 @@
 // writes by other programs raise no event a plain process can watch without udev), and DDC/CI
 // monitors are found once with `ddcutil detect`, then read every 30 s, or every 2 s while `live`
 // is held. A failed read looks for the monitors again, which notices one unplugged. Stopping keeps
-// the last levels; replies for an older start are dropped.
+// the last levels; what was in flight is abandoned.
 use std::cell::{Cell, RefCell};
+use std::future::Future;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use gtk::glib;
-
 use super::backlight::{self, Backlight};
 use super::{Backend, Display, Follow, Kind, Snapshot, ddc, logind};
 use crate::dbus::Bus;
-use crate::guard::Timer;
-use crate::source::{Source, State};
+use crate::guard::{Tasks, Timer};
+use crate::source::{Source, State, Write};
 
 const BACKLIGHT_PERIOD: Duration = Duration::from_secs(1);
 const DDC_PERIOD: Duration = Duration::from_secs(30);
@@ -27,6 +26,16 @@ struct Monitor {
     reading: bool,
     /// Writes sent so far: a read started before the latest write is stale.
     writes: u64,
+}
+
+impl Session {
+    fn new() -> Self {
+        Self {
+            backlight_timer: Timer::default(),
+            ddc_timer: Timer::default(),
+            ddc_tasks: Tasks::default(),
+        }
+    }
 }
 
 impl Monitor {
@@ -42,6 +51,15 @@ impl Monitor {
     }
 }
 
+/// What exists only while levels are followed: dropping it stops the polling and abandons the
+/// detections and reads in flight.
+struct Session {
+    backlight_timer: Timer,
+    ddc_timer: Timer,
+    /// The DDC/CI detection and reads.
+    ddc_tasks: Tasks,
+}
+
 pub struct Displays {
     bus: Bus,
     sys: PathBuf,
@@ -50,10 +68,7 @@ pub struct Displays {
     follow: Cell<Follow>,
     ddc: Cell<bool>,
     detecting: Cell<bool>,
-    /// Bumped on each stop: replies for an older start are dropped.
-    generation: Cell<u64>,
-    backlight_timer: Timer,
-    ddc_timer: Timer,
+    active: RefCell<Option<Session>>,
     snapshot: State<Snapshot>,
     weak: Weak<Displays>,
 }
@@ -72,12 +87,15 @@ impl Displays {
             follow: Cell::default(),
             ddc: Cell::new(true),
             detecting: Cell::default(),
-            generation: Cell::default(),
-            backlight_timer: Timer::default(),
-            ddc_timer: Timer::default(),
+            active: RefCell::default(),
             snapshot: State::default(),
             weak: weak.clone(),
         })
+    }
+
+    /// Runs `f` on the session, if followed.
+    fn session<R>(&self, f: impl FnOnce(&Session) -> R) -> Option<R> {
+        self.active.borrow().as_ref().map(f)
     }
 
     // What `follow` does: starts what the feed needs, and stops everything when it needs nothing.
@@ -88,6 +106,7 @@ impl Displays {
             return;
         }
         if !before.levels {
+            self.active.replace(Some(Session::new()));
             self.start_backlights();
         }
         if !before.levels || before.live != follow.live {
@@ -98,10 +117,12 @@ impl Displays {
     fn start_backlights(&self) {
         self.read_backlights();
         let weak = self.weak.clone();
-        self.backlight_timer.every(BACKLIGHT_PERIOD, move || {
-            if let Some(d) = weak.upgrade() {
-                d.read_backlights();
-            }
+        self.session(move |s| {
+            s.backlight_timer.every(BACKLIGHT_PERIOD, move || {
+                if let Some(d) = weak.upgrade() {
+                    d.read_backlights();
+                }
+            })
         });
     }
 
@@ -125,33 +146,35 @@ impl Displays {
         }
         let weak = self.weak.clone();
         let period = if live { DDC_LIVE_PERIOD } else { DDC_PERIOD };
-        self.ddc_timer.every(period, move || {
-            if let Some(d) = weak.upgrade() {
-                d.read_monitors();
-            }
+        self.session(move |s| {
+            s.ddc_timer.every(period, move || {
+                if let Some(d) = weak.upgrade() {
+                    d.read_monitors();
+                }
+            })
         });
     }
 
     fn detect(&self) {
+        self.detect_with(ddc::detect());
+    }
+
+    // Finds the monitors with `find`; a result that comes after the feed stopped, or DDC/CI was
+    // turned off, is abandoned with the session's tasks.
+    fn detect_with(&self, find: impl Future<Output = Result<Vec<ddc::Monitor>, String>> + 'static) {
         if self.detecting.replace(true) {
             return;
         }
-        let (weak, generation) = (self.weak.clone(), self.generation.get());
-        glib::spawn_future_local(async move {
-            let found = ddc::detect().await;
-            if let Some(d) = weak.upgrade() {
-                d.detect_finished(generation, found);
-            }
+        let weak = self.weak.clone();
+        self.session(move |s| {
+            s.ddc_tasks.spawn(|_| async move {
+                let found = find.await;
+                if let Some(d) = weak.upgrade() {
+                    d.detecting.set(false);
+                    d.detected(found);
+                }
+            })
         });
-    }
-
-    /// A detection's result, dropped if the feed stopped or DDC/CI was turned off meanwhile; a
-    /// later detection may be running then, so its flag is left alone too.
-    fn detect_finished(&self, generation: u64, found: Result<Vec<ddc::Monitor>, String>) {
-        if self.generation.get() == generation {
-            self.detecting.set(false);
-            self.detected(found);
-        }
     }
 
     fn detected(&self, found: Result<Vec<ddc::Monitor>, String>) {
@@ -159,10 +182,23 @@ impl Displays {
             log::info!(target: "brightness", "no DDC/CI monitors: {e}");
             Vec::new()
         });
-        let monitor = |found| Monitor { found, level: None, max: 100, reading: false, writes: 0 };
-        self.monitors.replace(found.into_iter().map(monitor).collect());
+        self.keep_known(found);
         self.publish();
         self.read_monitors();
+    }
+
+    // Replaces the monitors with `found`; one on a bus already known keeps its level and range
+    // until it is read again, so a re-detection doesn't blank it.
+    fn keep_known(&self, found: Vec<ddc::Monitor>) {
+        let mut monitors = self.monitors.borrow_mut();
+        let known = std::mem::take(&mut *monitors);
+        let monitor = |found: ddc::Monitor| {
+            let before = known.iter().find(|m| m.found.bus == found.bus);
+            let (level, max, writes) =
+                before.map_or((None, 100, 0), |m| (m.level, m.max, m.writes));
+            Monitor { found, level, max, reading: false, writes }
+        };
+        *monitors = found.into_iter().map(monitor).collect();
     }
 
     fn read_monitors(&self) {
@@ -179,17 +215,17 @@ impl Displays {
         }) else {
             return;
         };
-        let (weak, generation) = (self.weak.clone(), self.generation.get());
-        glib::spawn_future_local(async move {
-            let read = ddc::read(bus).await;
-            let Some(d) = weak.upgrade().filter(|d| d.generation.get() == generation) else {
-                return;
-            };
-            d.with_monitor(bus, |m| {
-                m.reading = false;
-                Some(())
-            });
-            d.monitor_read(bus, writes, read);
+        let weak = self.weak.clone();
+        self.session(move |s| {
+            s.ddc_tasks.spawn(move |_| async move {
+                let read = ddc::read(bus).await;
+                let Some(d) = weak.upgrade() else { return };
+                d.with_monitor(bus, |m| {
+                    m.reading = false;
+                    Some(())
+                });
+                d.monitor_read(bus, writes, read);
+            })
         });
     }
 
@@ -216,15 +252,23 @@ impl Displays {
     }
 
     fn stop(&self) {
-        self.backlight_timer.stop();
-        self.stop_ddc();
+        // Outside the borrow: dropping the session stops its timers and abandons its tasks.
+        let session = self.active.take();
+        drop(session);
+        self.forget_reads();
     }
 
-    /// Stops the DDC/CI polling and drops what's in flight: detections and reads finishing later
-    /// see a newer generation.
+    /// Stops the DDC/CI polling and drops what's in flight.
     fn stop_ddc(&self) {
-        self.generation.set(self.generation.get() + 1);
-        self.ddc_timer.stop();
+        self.session(move |s| {
+            s.ddc_timer.stop();
+            s.ddc_tasks.abort_all();
+        });
+        self.forget_reads();
+    }
+
+    // Nothing is in flight any more: a detection or a read may start again.
+    fn forget_reads(&self) {
         self.detecting.set(false);
         for m in self.monitors.borrow_mut().iter_mut() {
             m.reading = false;
@@ -240,50 +284,51 @@ impl Displays {
         self.snapshot.set(snapshot);
     }
 
-    fn set_backlight(&self, name: &str, level: u32, done: Box<dyn FnOnce(bool)>) {
+    fn set_backlight(&self, name: &str, level: u32) -> Write {
         let max = self.backlights.borrow().iter().find(|b| b.name == name).map(|b| b.max);
-        let Some(max) = max else { return done(false) };
         let (weak, name, bus) = (self.weak.clone(), name.to_owned(), self.bus.clone());
-        glib::spawn_future_local(async move {
+        Box::pin(async move {
+            let max = max.ok_or_else(|| format!("no backlight {name}"))?;
             let result = logind::set_brightness(&bus, &name, backlight::raw(level, max)).await;
-            if let Err(e) = &result {
-                log::warn!(target: "brightness", "can't set backlight {name}: {e}");
-            }
             if let Some(d) = weak.upgrade() {
                 d.read_backlights();
             }
-            done(result.is_ok());
-        });
+            result.map_err(|e| format!("can't set backlight {name}: {e}"))
+        })
     }
 
-    fn set_monitor(&self, bus: u32, level: u32, done: Box<dyn FnOnce(bool)>) {
-        let max = self.with_monitor(bus, |m| {
+    fn set_monitor(&self, bus: u32, level: u32) -> Write {
+        let sent = self.with_monitor(bus, |m| {
             m.writes += 1;
-            Some(m.max)
+            Some((m.max, m.writes))
         });
-        let Some(max) = max else { return done(false) };
         let weak = self.weak.clone();
-        glib::spawn_future_local(async move {
+        Box::pin(async move {
+            let (max, writes) = sent.ok_or_else(|| format!("no DDC/CI monitor on bus {bus}"))?;
             let result = ddc::write(bus, backlight::raw(level, max)).await;
-            if let Some(d) = weak.upgrade() {
-                d.monitor_written(bus, level, &result);
+            if let (Ok(()), Some(d)) = (&result, weak.upgrade()) {
+                d.monitor_written(bus, writes, level);
             }
-            done(result.is_ok());
-        });
+            result.map_err(|e| format!("can't set DDC/CI bus {bus}: {e}"))
+        })
     }
 
-    fn monitor_written(&self, bus: u32, level: u32, result: &Result<(), String>) {
-        match result {
-            Ok(()) => {
-                self.with_monitor(bus, |m| {
-                    m.level = Some(level);
-                    Some(())
-                });
-                self.publish();
-            }
-            Err(e) => log::warn!(target: "brightness", "can't set DDC/CI bus {bus}: {e}"),
+    // A write that a newer one has overtaken says nothing about where the level is going.
+    fn monitor_written(&self, bus: u32, writes: u64, level: u32) {
+        let held = self.with_monitor(bus, |m| {
+            (m.writes == writes).then(|| {
+                m.level = Some(level);
+            })
+        });
+        if held.is_some() {
+            self.publish();
         }
     }
+}
+
+fn refused(id: &str) -> Write {
+    let reason = format!("no display {id}");
+    Box::pin(std::future::ready(Err(reason)))
 }
 
 impl Source for Displays {
@@ -304,14 +349,14 @@ impl Source for Displays {
 }
 
 impl Backend for Displays {
-    fn set_level(&self, id: &str, level: u32, done: Box<dyn FnOnce(bool)>) {
+    fn set_level(&self, id: &str, level: u32) -> Write {
         match id.split_once(':') {
-            Some(("backlight", name)) => self.set_backlight(name, level, done),
+            Some(("backlight", name)) => self.set_backlight(name, level),
             Some(("ddc", bus)) => match bus.parse() {
-                Ok(bus) => self.set_monitor(bus, level, done),
-                Err(_) => done(false),
+                Ok(bus) => self.set_monitor(bus, level),
+                Err(_) => refused(id),
             },
-            _ => done(false),
+            _ => refused(id),
         }
     }
 
@@ -357,37 +402,103 @@ mod tests {
             displays.read_backlights();
             assert_eq!((levels(&displays), notified.get()), (vec![Some(70)], 2));
             displays.follow(Follow::default());
-            assert!(!displays.backlight_timer.is_pending());
+            assert!(displays.active.borrow().is_none(), "the timers went with the session");
             assert_eq!(levels(&displays), vec![Some(70)], "stopped keeps the levels");
         });
+    }
+
+    fn followed_without_ddc() -> Rc<Displays> {
+        let displays = Displays::under(Bus::System, temp_dir().path().into());
+        displays.use_ddc(false);
+        displays.follow(Follow { levels: true, live: false });
+        displays
+    }
+
+    fn lg(bus: u32) -> ddc::Monitor {
+        ddc::Monitor { bus, model: "LG HDR 4K".into(), output: None }
     }
 
     #[test]
     fn a_detection_finishing_after_ddc_is_turned_off_is_dropped() {
         on_main_context(|| {
-            let displays = Displays::under(Bus::System, temp_dir().path().into());
-            let monitor = ddc::Monitor { bus: 6, model: "LG HDR 4K".into(), output: None };
-            // A detection in flight when DDC/CI is turned off.
-            let generation = displays.generation.get();
-            displays.detecting.set(true);
+            let displays = followed_without_ddc();
+            let (finish, found) = futures_channel::oneshot::channel();
+            let held = Rc::new(());
+            let alive = Rc::downgrade(&held);
+            displays.detect_with(async move {
+                let _held = held;
+                finish_of(found).await
+            });
+            assert!(displays.detecting.get());
+            displays.use_ddc(true);
             displays.use_ddc(false);
             assert!(!displays.detecting.get(), "a detection may start once it's back on");
-            displays.detect_finished(generation, Ok(vec![monitor]));
+            assert!(alive.upgrade().is_none(), "the abandoned detection is freed");
+            let _ = finish.send(Ok(vec![lg(6)]));
+            crate::testing::turn();
             assert!(displays.monitors.borrow().is_empty());
             assert!(displays.snapshot().displays.is_empty());
+        });
+    }
+
+    async fn finish_of(
+        found: futures_channel::oneshot::Receiver<Result<Vec<ddc::Monitor>, String>>,
+    ) -> Result<Vec<ddc::Monitor>, String> {
+        found.await.unwrap_or_else(|_| Err("dropped".into()))
+    }
+
+    #[test]
+    fn a_detection_that_finishes_publishes_the_monitors() {
+        on_main_context(|| {
+            let displays = followed_without_ddc();
+            displays.detect_with(std::future::ready(Ok(vec![lg(6)])));
+            assert!(run_until(|| displays.snapshot().displays.len() == 1));
+            assert!(!displays.detecting.get());
+        });
+    }
+
+    #[test]
+    fn detecting_again_keeps_the_level_and_range_of_a_known_bus() {
+        on_main_context(|| {
+            let displays = Displays::under(Bus::System, temp_dir().path().into());
+            displays.keep_known(vec![lg(6)]);
+            displays.with_monitor(6, |m| {
+                (m.level, m.max) = (Some(40), 200);
+                Some(())
+            });
+            displays.keep_known(vec![lg(6), lg(7)]);
+            let known = |bus| displays.with_monitor(bus, |m| Some((m.level, m.max)));
+            assert_eq!(known(6), Some((Some(40), 200)));
+            assert_eq!(known(7), Some((None, 100)), "a new bus starts blank");
+        });
+    }
+
+    #[test]
+    fn a_write_overtaken_by_a_newer_one_leaves_the_level_alone() {
+        on_main_context(|| {
+            let displays = Displays::under(Bus::System, temp_dir().path().into());
+            displays.keep_known(vec![lg(6)]);
+            let level = || displays.with_monitor(6, |m| Some(m.level)).flatten();
+            displays.with_monitor(6, |m| {
+                m.writes = 2;
+                Some(())
+            });
+            displays.monitor_written(6, 1, 30);
+            assert_eq!(level(), None, "the first write was overtaken by the second");
+            displays.monitor_written(6, 2, 60);
+            assert_eq!(level(), Some(60));
         });
     }
 
     #[test]
     fn a_write_to_an_unknown_display_is_refused() {
         on_main_context(|| {
+            use futures_util::FutureExt;
             let displays = Displays::under(Bus::System, temp_dir().path().into());
-            let refused = Rc::new(Cell::new(0));
             for id in ["backlight:none", "ddc:x", "ddc:4", "other"] {
-                let r = refused.clone();
-                displays.set_level(id, 50, Box::new(move |ok| r.set(r.get() + u32::from(!ok))));
+                let result = displays.set_level(id, 50).now_or_never();
+                assert!(matches!(result, Some(Err(_))), "{id} is refused");
             }
-            assert_eq!(refused.get(), 4);
         });
     }
 }

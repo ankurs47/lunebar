@@ -5,11 +5,9 @@ mod convert;
 pub mod fake;
 mod requests;
 
-use futures_util::future::LocalBoxFuture;
-
 pub use bluez::Bluez;
 
-use crate::source::Source;
+use crate::source::{Source, Write};
 
 /// A device the adapter knows: paired, connected, or found by a scan with a name.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -66,10 +64,8 @@ pub enum Request {
     Forget(String),
 }
 
-/// How a request ended: `Err` carries a reason a person can read.
-pub type Outcome = LocalBoxFuture<'static, Result<(), String>>;
-
 /// Connects and follows what its `Follow` says; disconnects when it says nothing.
 pub trait Backend: Source<Snapshot = Snapshot, Follow = Follow> {
-    fn send(&self, request: Request) -> Outcome;
+    /// Sends `request`, the write ending once the daemon has answered.
+    fn send(&self, request: Request) -> Write;
 }

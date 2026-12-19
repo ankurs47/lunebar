@@ -8,14 +8,15 @@ use gtk::gio::prelude::*;
 use gtk::glib::variant::{ObjectPath, ToVariant};
 use gtk::{gio, glib};
 
+use super::Request;
 use super::bluez::Bluez;
 use super::convert::{self, ADAPTER, DEVICE};
-use super::{Outcome, Request};
 use crate::dbus;
+use crate::source::Write;
 
 const LONG_TIMEOUT_MS: i32 = 60_000;
 
-pub fn send(weak: Weak<Bluez>, request: Request) -> Outcome {
+pub fn send(weak: Weak<Bluez>, request: Request) -> Write {
     Box::pin(async move {
         let ready = live(&weak)?.ready();
         ready.await?;
