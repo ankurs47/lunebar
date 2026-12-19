@@ -1,12 +1,11 @@
 // The networks feed, a scan now and every 10 s, and the rates feed, the primary link's counters
 // each second, each running while followed.
-use std::rc::{Rc, Weak};
+use std::rc::Weak;
 use std::time::Duration;
-
-use gtk::glib;
 
 use super::NetworkManager;
 use super::requests;
+use crate::guard::Task;
 use crate::network::rates;
 
 const SCAN_EVERY: Duration = Duration::from_secs(10);
@@ -36,6 +35,7 @@ impl NetworkManager {
     // counting starts over, so a reopened dropdown doesn't average over the time it was closed.
     pub(super) fn follow_rates(&self, on: bool) {
         self.rates_timer.stop();
+        self.rates_read.take();
         self.rates.borrow_mut().reset();
         if on {
             count_rates(&self.weak);
@@ -56,17 +56,16 @@ fn count_rates(weak: &Weak<NetworkManager>) {
         nm.rates.borrow_mut().reset();
         return set_rates(&nm, None);
     };
-    let (weak, generation) = (weak.clone(), nm.generation.get());
-    glib::spawn_future_local(async move {
+    let weak = weak.clone();
+    let read = Task::spawn(|_| async move {
         let counters = rates::read(device.clone()).await;
-        let current =
-            |n: &Rc<NetworkManager>| n.generation.get() == generation && n.follow.get().rates;
-        let Some(nm) = weak.upgrade().filter(current) else { return };
+        let Some(nm) = weak.upgrade() else { return };
         let next = counters.and_then(|c| nm.rates.borrow_mut().next(&device, c));
         if counters.is_none() || next.is_some() {
             set_rates(&nm, next);
         }
     });
+    nm.rates_read.replace(Some(read));
 }
 
 fn set_rates(nm: &NetworkManager, rates: Option<(f64, f64)>) {

@@ -41,7 +41,6 @@ pub struct NetworkManager {
     bus: Bus,
     watch: RefCell<Option<NameWatch>>,
     running: Cell<bool>,
-    generation: Cell<u64>,
     follow: Cell<Follow>,
     root: RefCell<Option<WatchedProxy>>,
     settings_root: RefCell<Option<WatchedProxy>>,
@@ -59,6 +58,8 @@ pub struct NetworkManager {
     /// The networks feed started and hasn't scanned yet.
     first_scan: Cell<bool>,
     rates_timer: Timer,
+    /// The counters being read; stopping the feed, or the next reading, abandons it.
+    rates_read: RefCell<Option<Task>>,
     waits: Waits,
     notifier: Notifier,
     weak: Weak<NetworkManager>,
@@ -73,7 +74,6 @@ impl NetworkManager {
                 bus,
                 watch: RefCell::default(),
                 running: Cell::default(),
-                generation: Cell::default(),
                 follow: Cell::default(),
                 root: RefCell::default(),
                 settings_root: RefCell::default(),
@@ -85,6 +85,7 @@ impl NetworkManager {
                 scan_timer: Timer::default(),
                 first_scan: Cell::default(),
                 rates_timer: Timer::default(),
+                rates_read: RefCell::default(),
                 waits: Waits::default(),
                 notifier: Notifier::default(),
                 weak: weak.clone(),
@@ -133,9 +134,9 @@ impl NetworkManager {
 
     fn stop(&self) {
         self.running.set(false);
-        self.generation.set(self.generation.get() + 1);
         self.opening.take();
         self.root.replace(None);
+        self.rates_read.take();
         self.settings_root.replace(None);
         self.kinds.all().iter().for_each(|k| k.clear());
         self.settings.borrow_mut().clear();
@@ -235,6 +236,16 @@ mod tests {
             assert!(root.is_some_and(|p| p.upgrade().is_none()), "the root is freed");
             assert!(settings.is_some_and(|p| p.upgrade().is_none()), "the settings root is freed");
             assert!(nm.opening.borrow().is_empty());
+        });
+    }
+
+    #[test]
+    fn stopping_the_rates_feed_abandons_the_reading_in_flight() {
+        on_main_context(|| {
+            let nm = NetworkManager::new(Bus::System);
+            nm.rates_read.replace(Some(Task::spawn(|_| std::future::pending())));
+            nm.follow_rates(false);
+            assert!(nm.rates_read.borrow().is_none(), "a reading that lands later is not applied");
         });
     }
 }
