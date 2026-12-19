@@ -32,8 +32,11 @@ pub async fn call_on(
     method: &str,
     args: Option<&glib::Variant>,
 ) -> Result<glib::Variant, glib::Error> {
-    let (name, path, iface) = (proxy.name(), proxy.object_path(), proxy.interface_name());
-    let at = Object { name: name.as_deref().unwrap_or_default(), path: &path, iface: &iface };
+    let Some(name) = proxy.name() else {
+        return Err(glib::Error::new(gio::IOErrorEnum::InvalidArgument, "the proxy has no name"));
+    };
+    let (path, iface) = (proxy.object_path(), proxy.interface_name());
+    let at = Object { name: &name, path: &path, iface: &iface };
     call(&proxy.connection(), at, method, args).await
 }
 

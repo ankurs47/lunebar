@@ -10,7 +10,7 @@ use crate::dbus::{self, Bus, Object};
 pub(super) const NAME: &str = "org.freedesktop.login1";
 pub(super) const MANAGER_PATH: &str = "/org/freedesktop/login1";
 pub(super) const MANAGER: &str = "org.freedesktop.login1.Manager";
-const SESSION: Object<'static> = Object {
+pub(crate) const SESSION: Object<'static> = Object {
     name: NAME,
     path: "/org/freedesktop/login1/session/auto",
     iface: "org.freedesktop.login1.Session",

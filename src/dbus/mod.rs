@@ -212,6 +212,35 @@ mod tests {
     }
 
     #[test]
+    fn get_property_reads_from_the_daemon_and_changes_report_what_changed() {
+        on_main_context(|| {
+            let context = glib::MainContext::default();
+            let _owned = context.acquire().expect("the main context");
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let service = FakeService::start(&connect(&bus)).expect("the service");
+            service.own_name(true);
+            let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START;
+            let making =
+                gio::DBusProxy::new_future(&connect(&bus), flags, None, Some(NAME), PATH, NAME);
+            let proxy = context.block_on(making).expect("a proxy");
+            let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+            let heard = seen.clone();
+            let _ids = on_properties_changed_with(&proxy, move |changed| {
+                heard.borrow_mut().push(glib::VariantDict::new(Some(changed)).contains("Count"));
+            });
+            service.set_count(7);
+            let reads = || context.block_on(get_property(&proxy, "Count")).ok();
+            assert!(crate::testing::run_until(|| reads().and_then(|v| v.get::<u32>()) == Some(7)));
+            assert!(crate::testing::run_until(|| seen.borrow().contains(&true)), "named Count");
+            let missing = context.block_on(get_property(&proxy, "Nothing"));
+            assert!(missing.is_err());
+        });
+    }
+
+    #[test]
     fn nested_variants_are_unboxed() {
         let boxed = glib::Variant::from_variant(&glib::Variant::from_variant(&"x".to_variant()));
         assert_eq!(unboxed(boxed).get::<String>().as_deref(), Some("x"));

@@ -5,7 +5,7 @@
 mod daemons;
 pub mod fake;
 mod inhibitor;
-mod logind;
+pub(crate) mod logind;
 mod profiles;
 mod reopen;
 mod resumes;
