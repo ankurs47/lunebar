@@ -10,7 +10,7 @@ use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
 use super::{Sni, bus};
-use crate::dbus::Object;
+use crate::dbus::{Bus, Object};
 use crate::source::Source;
 use crate::testing::{PrivateBus, block_on, connect, on_main_context, run_until, temp_dir};
 use crate::tray::{Backend, Request};
@@ -336,5 +336,72 @@ fn a_removed_item_is_freed() {
         drop(proxy);
         sni.remove(&id);
         assert!(run_until(|| weak.upgrade().is_none()), "the item and its read are freed");
+    });
+}
+
+// A host not yet followed, with its icons under `root` as the bar lays them out.
+fn unstarted(bus: &PrivateBus, root: &std::path::Path) -> Rc<Sni> {
+    let folder = crate::tray::icon::folder_of(root, std::process::id());
+    Sni::unstarted(Bus::Given(connect(bus)), root.to_owned(), folder)
+}
+
+#[test]
+fn following_joins_the_bus_and_stopping_leaves_it() {
+    on_main_context(|| {
+        let context = glib::MainContext::default();
+        let _owned = context.acquire().expect("the main context");
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let folder = temp_dir();
+        let sni = unstarted(&bus, folder.path());
+        assert!(!sni.snapshot().available, "not a host before it is followed");
+        sni.follow(true);
+        assert!(run_until(|| sni.snapshot().available), "registered as a host");
+        sni.follow(false);
+        assert!(!sni.snapshot().available && sni.snapshot().items.is_empty());
+        assert!(sni.host().is_none(), "the host name is released");
+        sni.follow(true);
+        assert!(run_until(|| sni.snapshot().available), "joined again");
+    });
+}
+
+#[test]
+fn stopping_before_the_connect_task_runs_never_joins_the_bus() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        // What `fake_tray` does: the service follows the host, then swaps it out at once.
+        let folder = temp_dir();
+        let sni = unstarted(&bus, folder.path());
+        sni.follow(true);
+        sni.follow(false);
+        crate::testing::run_for(std::time::Duration::from_millis(200));
+        assert!(sni.connection().is_none(), "the aborted connect task never ran");
+        assert!(!sni.snapshot().available);
+    });
+}
+
+#[test]
+fn stopping_notifies_listeners_and_a_dropped_host_is_freed() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let folder = temp_dir();
+        let sni = Sni::on(&connect(&bus), folder.path().to_owned());
+        let calls = Rc::new(std::cell::Cell::new(0));
+        let counted = calls.clone();
+        sni.listen(Rc::new(move || counted.set(counted.get() + 1)));
+        sni.follow(false);
+        assert_eq!(calls.get(), 1, "listeners hear the host leave");
+        assert!(sni.watcher.borrow().is_none());
+        let weak = Rc::downgrade(&sni);
+        drop(sni);
+        assert!(weak.upgrade().is_none());
     });
 }

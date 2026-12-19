@@ -105,7 +105,7 @@ pub type MenuOutcome = LocalBoxFuture<'static, Result<Vec<MenuEntry>, String>>;
 /// whose clicks mean their menu), or why it failed.
 pub type ActivateOutcome = LocalBoxFuture<'static, Result<bool, String>>;
 
-pub trait Backend: Source<Snapshot = Snapshot, Follow = ()> {
+pub trait Backend: Source<Snapshot = Snapshot, Follow = bool> {
     fn send(&self, request: Request) -> Outcome;
 
     /// Runs `item`'s primary action.

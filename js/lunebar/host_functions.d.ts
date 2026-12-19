@@ -240,6 +240,7 @@ export interface Functions {
     bluetooth_following(): { devices: boolean; discovery: boolean };
     fake_tray(snapshot: unknown): void;
     tray_requests(): string[];
+    tray_following(): boolean;
     http_server(): string;
     http_route(path: string, route: { status?: number; headers?: object; body?: string }): void;
     http_hits(): HttpHit[];

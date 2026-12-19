@@ -192,18 +192,6 @@ impl Services {
         self.compositor.follow(f);
     }
 
-    /// Puts `backend` behind `svc.tray`; when that's its first access, the bar never becomes a
-    /// host. Tests fake the apps with it.
-    pub fn use_tray(&self, backend: Rc<dyn crate::tray::Backend>) {
-        let Some(slot) = self.slot("tray") else { return };
-        if slot.started().is_some() {
-            return self.typed::<TrayService>("tray").use_backend(backend);
-        }
-        let tray = TrayService::new(backend);
-        tray.republish();
-        slot.adopt(tray);
-    }
-
     fn slot(&self, name: &str) -> Option<&Slot> {
         self.slots.iter().find(|slot| slot.name() == name)
     }
@@ -333,7 +321,7 @@ mod tests {
         let compositor = services.configure("compositor", &options([("linger", 1i64.into())]));
         assert!(compositor.expect_err("always on").contains("takes none"));
         let tray = services.configure("tray", &options([("linger", 1i64.into())]));
-        assert!(tray.expect_err("no feeds").contains("takes none"));
+        assert!(tray.expect_err("no linger").contains("takes none"));
         assert!(services.configure("nope", &options::<0>([])).is_err());
         assert!(!started(&services, "audio"), "configuring made nothing");
     }

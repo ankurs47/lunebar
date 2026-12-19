@@ -1,11 +1,12 @@
-// `svc.tray` (services.md): the StatusNotifierItems and their menus. Always on from the first access
-// (apps registered with the host would lose their items if it stopped), so it has no feeds; that
-// first access is what makes the bar a host, which apps take as a tray being shown, so nothing
-// touches it before a widget reads it. Activating and reading a menu are async: an app may have
-// no primary action, and a menu may have to be filled first.
+// `svc.tray` (services.md): the StatusNotifierItems and their menus. Always on from the first
+// access (apps registered with the host would lose their items if it stopped): its one feed is held
+// for good. That first access is what makes the bar a host, which apps take as a tray being shown,
+// so nothing touches it before a widget reads it. Activating and reading a menu are async: an app
+// may have no primary action, and a menu may have to be filled first.
 use std::rc::Rc;
 
 use super::backed::Backed;
+use super::feeds::{Feeds, Lease};
 use super::published::Published;
 use super::table::{Field, ItemMethod, Kind, Table};
 use super::{AsyncResult, Service, failed, id_arg};
@@ -14,7 +15,10 @@ use crate::tray::{Backend, Item, MenuEntry, Request, Snapshot};
 
 static TABLE: Table = Table {
     name: "tray",
-    fields: &[Field::new("available", Kind::Value), Field::new("items", Kind::List)],
+    fields: &[
+        Field::new("available", Kind::Value).feed("tray"),
+        Field::new("items", Kind::List).feed("tray"),
+    ],
     item_methods: &[
         ItemMethod { list: "items", name: "secondary_activate", method: "secondary_activate_item" },
         ItemMethod { list: "items", name: "scroll", method: "scroll_item" },
@@ -29,27 +33,29 @@ static TABLE: Table = Table {
 
 pub struct TrayService {
     backed: Rc<Backed<dyn Backend>>,
+    /// The `tray` feed, held for good.
+    _always_on: Option<Lease>,
 }
 
 impl TrayService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        Rc::new(Self { backed: Backed::new(&TABLE, backend, |_| (), values) })
+        let backed = Backed::new(&TABLE, backend, |feeds| feeds.running("tray"), values);
+        Rc::new(Self { _always_on: backed.feeds().acquire("tray"), backed })
     }
 
     /// Swaps the backend: tests fake the apps with it.
     pub fn use_backend(&self, backend: Rc<dyn Backend>) {
         self.backed.use_backend(backend);
     }
-
-    /// Publishes the backend's snapshot as it is: a fake's, given before the service was made.
-    pub fn republish(&self) {
-        self.backed.republish();
-    }
 }
 
 impl Service for TrayService {
     fn published(&self) -> &Rc<Published> {
         self.backed.published()
+    }
+
+    fn feeds(&self) -> Option<&Rc<Feeds>> {
+        Some(self.backed.feeds())
     }
 
     fn call(&self, method: &str, args: &[Value]) -> Result<Value, HostError> {
@@ -207,6 +213,33 @@ mod tests {
             ("menus", Value::object([("a/x", menu)])),
         ]));
         (service, fake)
+    }
+
+    #[test]
+    fn a_swapped_out_service_and_backend_are_freed() {
+        let (service, fake) = faked();
+        let (weak_service, weak_fake) = (Rc::downgrade(&service), Rc::downgrade(&fake));
+        drop(fake);
+        service.use_backend(Rc::new(Fake::default()));
+        assert!(weak_fake.upgrade().is_none(), "the swapped-out backend is freed");
+        drop(service);
+        assert!(weak_service.upgrade().is_none());
+    }
+
+    #[test]
+    fn its_feed_can_be_acquired_by_a_reader() {
+        let (service, _fake) = faked();
+        let feeds = service.feeds().expect("the tray feed is the service's");
+        assert!(feeds.acquire("tray").is_some(), "svc.tray reads take a lease on it");
+    }
+
+    #[test]
+    fn the_backend_is_followed_for_good_and_a_swapped_out_one_is_stopped() {
+        let (service, fake) = faked();
+        assert!(fake.following(), "followed from the start, with no reader");
+        let new = Rc::new(Fake::default());
+        service.use_backend(new.clone());
+        assert!(!fake.following() && new.following());
     }
 
     #[test]

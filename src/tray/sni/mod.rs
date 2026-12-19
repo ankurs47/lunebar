@@ -19,6 +19,7 @@ use gtk::{gio, glib};
 use super::watcher::{self, Watcher};
 use super::{ActivateOutcome, Backend, Item, MenuOutcome, Outcome, Request, Snapshot, icon};
 use crate::dbus::{Bus, NameOwner, NameWatch, Object};
+use crate::guard::Tasks;
 use crate::source::{Notifier, Source};
 use dbusmenu::Menu;
 use item::{Hooks, ItemProxy};
@@ -26,6 +27,7 @@ use item::{Hooks, ItemProxy};
 pub struct Sni {
     connection: RefCell<Option<gio::DBusConnection>>,
     folder: PathBuf,
+    root: PathBuf,
     watcher: RefCell<Option<Rc<Watcher>>>,
     host_name: RefCell<Option<(String, NameOwner)>>,
     watcher_watch: RefCell<Option<NameWatch>>,
@@ -33,58 +35,88 @@ pub struct Sni {
     /// In order of registration.
     items: RefCell<Vec<Rc<ItemProxy>>>,
     registered: Cell<bool>,
+    /// Connecting to the bus, which `follow(false)` abandons.
+    connecting: Tasks,
     /// Registering with the watcher and listing its items; the next watcher owner, or none,
     /// abandons it.
-    registering: RefCell<Option<glib::JoinHandle<()>>>,
+    registering: Tasks,
+    following: Cell<bool>,
+    bus: Bus,
     notifier: Notifier,
     weak: Weak<Sni>,
 }
 
 impl Sni {
-    /// Hosts the tray on `bus`, once it's reached; icons go to a folder of this process's under
-    /// `icon::root()`, where what bars no longer running left is cleared first.
+    /// A host of the tray on `bus`, which it joins once followed; icons go to a folder of this
+    /// process's under `icon::root()`, where what bars no longer running left is cleared first.
     pub fn new(bus: Bus) -> Rc<Self> {
         let root = icon::root();
-        let sni = Self::unstarted(icon::folder_of(&root, std::process::id()));
-        let weak = sni.weak.clone();
-        glib::spawn_future_local(async move {
-            if weak.upgrade().is_none() {
-                return;
-            }
-            let _ = crate::io::pool::run(move || icon::clear_stale(&root, icon::running)).await;
-            match bus.connect().await {
-                Ok(connection) => {
-                    if let Some(sni) = weak.upgrade() {
-                        sni.start(&connection);
-                    }
-                }
-                Err(e) => log::warn!(target: "tray", "can't reach the session bus: {e}"),
-            }
-        });
-        sni
+        let folder = icon::folder_of(&root, std::process::id());
+        Self::unstarted(bus, root, folder)
     }
 
-    /// Hosts the tray on `connection`: tests give a private bus.
-    pub fn on(connection: &gio::DBusConnection, folder: PathBuf) -> Rc<Self> {
-        let sni = Self::unstarted(folder);
+    /// Hosts the tray on `connection` at once, with icons under `root` as the bar lays them out:
+    /// tests give a private bus.
+    pub fn on(connection: &gio::DBusConnection, root: PathBuf) -> Rc<Self> {
+        let folder = icon::folder_of(&root, std::process::id());
+        let sni = Self::unstarted(Bus::Given(connection.clone()), root, folder);
+        sni.following.set(true);
         sni.start(connection);
         sni
     }
 
-    fn unstarted(folder: PathBuf) -> Rc<Self> {
+    // `root` is where `connect` clears what bars no longer running left.
+    fn unstarted(bus: Bus, root: PathBuf, folder: PathBuf) -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             connection: RefCell::default(),
             folder,
+            root,
+            bus,
+            connecting: Tasks::default(),
+            following: Cell::new(false),
             watcher: RefCell::default(),
             host_name: RefCell::default(),
             watcher_watch: RefCell::default(),
             signals: RefCell::default(),
             items: RefCell::default(),
             registered: Cell::new(false),
-            registering: RefCell::default(),
+            registering: Tasks::default(),
             notifier: Notifier::default(),
             weak: weak.clone(),
         })
+    }
+
+    // Clears what bars no longer running left, then joins the bus.
+    fn connect(&self) {
+        let (weak, bus, root) = (self.weak.clone(), self.bus.clone(), self.root.clone());
+        self.connecting.spawn(|cancel| async move {
+            let _ = crate::io::pool::run(move || icon::clear_stale(&root, icon::running)).await;
+            match bus.connect_until(&cancel).await {
+                Ok(connection) => {
+                    if let Some(sni) = weak.upgrade() {
+                        sni.start(&connection);
+                    }
+                }
+                Err(e) => {
+                    log::warn!(target: "tray", "can't reach the session bus: {e}");
+                    // Not retried: the service follows for good. A retry belongs to #371.
+                }
+            }
+        });
+    }
+
+    // Leaves the bus: the watcher it ran, the host name and the items go with it.
+    fn stop(&self) {
+        self.connecting.abort_all();
+        self.registering.abort_all();
+        self.signals.take();
+        self.watcher_watch.take();
+        self.host_name.take();
+        self.watcher.take();
+        self.connection.take();
+        self.items.borrow_mut().clear();
+        self.registered.set(false);
+        self.notifier.notify();
     }
 
     fn start(&self, connection: &gio::DBusConnection) {
@@ -141,7 +173,7 @@ impl Sni {
 
     // Apps register again with the next watcher, which lists them afresh.
     fn watcher_vanished(&self) {
-        self.registering.take().iter().for_each(|task| task.abort());
+        self.registering.abort_all();
         self.registered.set(false);
         self.items.borrow_mut().clear();
         self.notifier.notify();
@@ -151,11 +183,11 @@ impl Sni {
     // starts empty and its reply only adds: an app registering while the reply is on its way
     // arrives by signal and must stay.
     fn register(&self) {
-        self.registering.take().iter().for_each(|task| task.abort());
+        self.registering.abort_all();
         self.items.borrow_mut().clear();
         let (Some(connection), Some(host)) = (self.connection(), self.host()) else { return };
         let weak = self.weak.clone();
-        let task = glib::spawn_future_local(async move {
+        self.registering.spawn(|_| async move {
             let at = |iface| Object { name: watcher::NAME, path: watcher::PATH, iface };
             let register = "RegisterStatusNotifierHost";
             let args = Some((host,).to_variant());
@@ -177,7 +209,6 @@ impl Sni {
             }
             sni.notifier.notify();
         });
-        self.registering.replace(Some(task));
     }
 
     // A new item, or one registered again (an app that recreated its object): read afresh.
@@ -250,10 +281,22 @@ fn listed(items: &[Rc<ItemProxy>]) -> Vec<Item> {
 
 impl Source for Sni {
     type Snapshot = Snapshot;
-    type Follow = ();
+    type Follow = bool;
 
     fn listen(&self, on_change: Rc<dyn Fn()>) {
         self.notifier.listen(on_change);
+    }
+
+    // The host joins the bus while followed: apps registered with it lose their items when it
+    // stops, so the service follows for good.
+    fn follow(&self, follow: bool) {
+        if self.following.replace(follow) == follow {
+            return;
+        }
+        match follow {
+            true => self.connect(),
+            false => self.stop(),
+        }
     }
 
     fn snapshot(&self) -> Snapshot {

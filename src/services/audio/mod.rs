@@ -11,7 +11,7 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::Setter;
+use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
 use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{Service, id_arg};
 use crate::audio::{Backend, Follow, Request, Target};
@@ -74,7 +74,7 @@ impl AudioService {
         let backed = Backed::new(&TABLE, backend, follow, move |s| values(s, max.get()));
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed,
-            setter: Setter::new(sender(weak.clone())),
+            setter: Setter::new("audio", sender(weak.clone())),
             max_volume,
         })
     }
@@ -168,21 +168,15 @@ fn max_volume(name: &str, value: &Value) -> Result<f64, String> {
 }
 
 // The setter's sender: each coalesced write becomes one request to the current backend.
-fn sender(weak: Weak<AudioService>) -> impl Fn(&Key, &Value, super::setter::Done) {
-    move |(target, part), value, done| {
-        let Some(service) = weak.upgrade() else { return done() };
+fn sender(weak: Weak<AudioService>) -> impl Fn(&Key, &Value) -> Sent {
+    move |(target, part), value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
         let request = match part {
             Part::Volume => Request::Volume(target.clone(), value.as_f64().unwrap_or(0.0)),
             Part::Muted => Request::Mute(target.clone(), value.as_bool().unwrap_or(false)),
             Part::Port => Request::Port(target.clone(), value.as_str().unwrap_or("").into()),
         };
-        service.backed.backend().send(
-            request,
-            Box::new(move |ok| {
-                log_failure(ok);
-                done();
-            }),
-        );
+        sent_when_done(|done| service.backed.backend().send(request, done))
     }
 }
 

@@ -143,3 +143,17 @@ pub fn run_until(mut done: impl FnMut() -> bool) -> bool {
     }
     true
 }
+
+/// Runs what is ready on the main context, such as a task or an idle callback: not timers that
+/// aren't due.
+pub fn turn() {
+    let context = glib::MainContext::default();
+    while context.iteration(false) {}
+}
+
+/// Runs the main context for `time`: to show a timer didn't fire or a task was stopped, which
+/// nothing else says. Prefer `turn` or `run_until` for something that should happen.
+pub fn run_for(time: Duration) {
+    let end = Instant::now() + time;
+    run_until(|| Instant::now() > end);
+}

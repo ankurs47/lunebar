@@ -8,7 +8,7 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::setter::{Done, Setter};
+use super::setter::{Sent, Setter, nothing_sent, sent_when_done};
 use super::table::{Field, ItemField, Kind, Table};
 use crate::brightness::{Backend, Display, Follow, Snapshot};
 use crate::engine::{HostError, Value};
@@ -38,7 +38,7 @@ impl BrightnessService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed: Backed::new(&TABLE, backend, follow_of, values),
-            setter: Setter::new(sender(weak.clone())),
+            setter: Setter::new("brightness", sender(weak.clone())),
             min: Cell::new(DEFAULT_MIN),
             ddc: Cell::new(true),
         })
@@ -143,11 +143,11 @@ fn follow_of(feeds: &Feeds) -> Follow {
 }
 
 // The setter's sender: each coalesced write asks the current backend for the level.
-fn sender(weak: Weak<BrightnessService>) -> impl Fn(&String, &Value, Done) {
-    move |id, value, done| {
-        let Some(service) = weak.upgrade() else { return done() };
+fn sender(weak: Weak<BrightnessService>) -> impl Fn(&String, &Value) -> Sent {
+    move |id, value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
         let level = value.as_i64().unwrap_or(0).clamp(0, 100) as u32;
-        service.backed.backend().set_level(id, level, Box::new(move |_| done()));
+        sent_when_done(|done| service.backed.backend().set_level(id, level, done))
     }
 }
 
@@ -227,7 +227,9 @@ mod tests {
             let (service, fake) = faked();
             let ddc = Value::from("ddc:6");
             service.write(None, &Value::Null, "level", &55.4.into()).expect("a write");
+            crate::testing::turn();
             service.write(Some("displays"), &ddc, "level", &0i64.into()).expect("a write");
+            crate::testing::turn();
             service.set_option("min", &10i64.into()).expect("a min");
             service.write(None, &Value::Null, "level", &(-5i64).into()).expect("a write");
             let sent = fake.take_requests();

@@ -1,7 +1,7 @@
-// Requests whose outcome comes later: a request made before the connection is ready waits for it
-// (5 s), an activation waits for its active connection to finish activating or fail (60 s), and a
-// scan waits for a device's `LastScan` to move (15 s, then its results are what they are). Every
-// refresh checks the waits against the new model.
+// Requests whose outcome comes later: an activation waits for its active connection to finish
+// activating or fail (60 s), and a scan waits for a device's `LastScan` to move (15 s, then its
+// results are what they are). Every refresh checks the waits against the new model. (A request
+// made before the connection is ready waits at the backend's `ReadyGate`.)
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
@@ -12,7 +12,6 @@ use super::super::convert::Model;
 use crate::dbus::Properties;
 use crate::guard::Timer;
 
-const READY_WITHIN: Duration = Duration::from_secs(5);
 const ACTIVATED_WITHIN: Duration = Duration::from_secs(60);
 const SCANNED_WITHIN: Duration = Duration::from_secs(15);
 
@@ -36,16 +35,8 @@ struct Wait {
 
 type List = Rc<RefCell<Vec<Wait>>>;
 
-/// A request waiting for the connection, and its timeout. Dropping either ends its timeout.
-struct Ready {
-    id: u64,
-    done: oneshot::Sender<()>,
-    _timeout: Timer,
-}
-
 #[derive(Default)]
 pub struct Waits {
-    ready: Rc<RefCell<Vec<Ready>>>,
     waits: List,
     next: Cell<u64>,
 }
@@ -54,27 +45,6 @@ impl Waits {
     fn next_id(&self) -> u64 {
         self.next.set(self.next.get() + 1);
         self.next.get()
-    }
-
-    /// Resolves once `connected` is called, or fails after 5 s.
-    pub fn ready(&self) -> impl Future<Output = Result<(), String>> + 'static {
-        let (id, (done, receiver)) = (self.next_id(), oneshot::channel());
-        let ready = Rc::downgrade(&self.ready);
-        // Dropping its sender fails the receiver.
-        let timeout = Timer::default();
-        timeout.once(READY_WITHIN, move || {
-            if let Some(ready) = ready.upgrade() {
-                ready.borrow_mut().retain(|r| r.id != id);
-            }
-        });
-        self.ready.borrow_mut().push(Ready { id, done, _timeout: timeout });
-        async move { receiver.await.map_err(|_| "NetworkManager isn't running".to_owned()) }
-    }
-
-    pub fn connected(&self) {
-        for ready in self.ready.borrow_mut().drain(..) {
-            let _ = ready.done.send(());
-        }
     }
 
     /// Resolves when `until` holds (at once if `model` already settles it), or as its timeout
@@ -118,7 +88,6 @@ impl Waits {
     }
 
     pub fn fail_all(&self, reason: &str) {
-        self.ready.borrow_mut().clear();
         for wait in self.waits.borrow_mut().drain(..) {
             let _ = wait.done.send(Err(reason.to_owned()));
         }

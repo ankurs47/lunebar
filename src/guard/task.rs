@@ -40,7 +40,7 @@ impl Drop for Task {
 mod tests {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     use super::*;
     use crate::testing::{on_main_context, run_until};
@@ -61,8 +61,7 @@ mod tests {
             assert!(!cancel.is_cancelled());
             drop(task);
             assert!(cancel.is_cancelled());
-            let end = Instant::now() + Duration::from_millis(150);
-            run_until(|| Instant::now() > end);
+            crate::testing::run_for(Duration::from_millis(150));
             assert!(!finished.get(), "the task stopped");
         });
     }

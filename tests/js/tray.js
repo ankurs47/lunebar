@@ -38,6 +38,7 @@ const item = (id) =>
     /** @type {TrayItem} */ (svc.tray.items.get().find((/** @type {TrayItem} */ i) => i.id === id));
 
 test('items are live, in order of registration', async () => {
+    assert_eq(host.tray_following(), true, 'the host is followed for good, with no reader');
     assert_eq(svc.tray.available.get(), true);
     const ids = () => svc.tray.items.get().map((/** @type {TrayItem} */ i) => i.id);
     assert_eq(ids(), [STEAM.id, NM.id]);
