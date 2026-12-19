@@ -35,11 +35,12 @@ impl Entry {
         connection: &gio::DBusConnection,
         name: &str,
         weak: &Weak<Mpris>,
+        cancel: &gio::Cancellable,
     ) -> Option<Self> {
         let bus = Bus::Given(connection.clone());
         let open = |iface| {
             let at = Object { name, path: PATH, iface };
-            let opening = WatchedProxy::open(&bus, at, &gio::Cancellable::new());
+            let opening = WatchedProxy::open(&bus, at, cancel);
             async move { opening.await.inspect_err(|e| log::debug!(target: "media", "{e}")).ok() }
         };
         let (root, player) = (open(ROOT).await?, open(PLAYER).await?);

@@ -18,6 +18,7 @@ use gtk::{gio, glib};
 
 use super::{Backend, Current, Follow, Request, Snapshot, convert};
 use crate::dbus::{self, Bus, Object};
+use crate::guard::Task;
 use crate::source::{Notifier, Source};
 use player::Entry;
 
@@ -35,10 +36,12 @@ pub struct Mpris {
     connection: RefCell<Option<gio::DBusConnection>>,
     subscription: RefCell<Option<gio::SignalSubscription>>,
     players: RefCell<BTreeMap<String, Entry>>,
-    /// Connecting, then asking for the names; stopping abandons them.
-    starting: RefCell<Option<glib::JoinHandle<()>>>,
+    /// Connecting to the bus; stopping abandons it.
+    connecting: RefCell<Option<Task>>,
+    /// Asking for the names; stopping abandons it.
+    listing: RefCell<Option<glib::JoinHandle<()>>>,
     /// Players whose proxies are being made; a player gone or replaced abandons its task.
-    arriving: RefCell<BTreeMap<String, glib::JoinHandle<()>>>,
+    arriving: RefCell<BTreeMap<String, Task>>,
     current: RefCell<Current>,
     snapshot: RefCell<Snapshot>,
     notifier: Notifier,
@@ -55,7 +58,8 @@ impl Mpris {
             connection: RefCell::default(),
             subscription: RefCell::default(),
             players: RefCell::default(),
-            starting: RefCell::default(),
+            connecting: RefCell::default(),
+            listing: RefCell::default(),
             arriving: RefCell::default(),
             current: RefCell::default(),
             snapshot: RefCell::default(),
@@ -70,10 +74,9 @@ impl Mpris {
 
     fn start(&self) {
         self.running.set(true);
-        let connecting = self.bus.connect();
-        let weak = self.weak.clone();
-        let task = glib::spawn_future_local(async move {
-            let connected = connecting.await;
+        let (bus, weak) = (self.bus.clone(), self.weak.clone());
+        let task = Task::spawn(|cancel| async move {
+            let connected = bus.connect_until(&cancel).await;
             let Some(m) = weak.upgrade() else { return };
             match connected {
                 Ok(connection) => m.connected(connection),
@@ -84,16 +87,17 @@ impl Mpris {
                 }
             }
         });
-        self.starting.replace(Some(task));
+        self.connecting.replace(Some(task));
     }
 
     fn stop(&self) {
         self.running.set(false);
-        self.starting.take().iter().for_each(|task| task.abort());
+        self.connecting.take();
+        self.listing.take().iter().for_each(|task| task.abort());
         self.connection.take();
         self.subscription.take();
         self.players.borrow_mut().clear();
-        self.arriving.take().values().for_each(|task| task.abort());
+        self.arriving.take();
     }
 
     fn connected(&self, connection: gio::DBusConnection) {
@@ -126,7 +130,6 @@ impl Mpris {
         self.subscription.replace(Some(id));
     }
 
-    // Replaces the connecting task, which is done by now.
     fn list_names(&self, connection: gio::DBusConnection) {
         let weak = self.weak.clone();
         let task = glib::spawn_future_local(async move {
@@ -137,7 +140,7 @@ impl Mpris {
                 m.owner_changed(&name, false, true);
             }
         });
-        self.starting.replace(Some(task));
+        self.listing.replace(Some(task));
     }
 
     // A name appeared, went, or changed hands.
@@ -147,7 +150,7 @@ impl Mpris {
         }
         if had_owner {
             self.players.borrow_mut().remove(name);
-            self.arriving.borrow_mut().remove(name).iter().for_each(|task| task.abort());
+            self.arriving.borrow_mut().remove(name);
         }
         if has_owner {
             self.add_player(name);
@@ -163,12 +166,14 @@ impl Mpris {
         }
         let weak = self.weak.clone();
         let name = name.to_owned();
-        let task = glib::spawn_future_local({
+        let task = Task::spawn({
             let name = name.clone();
-            async move {
-                let entry = Entry::connect(&connection, &name, &weak).await;
+            |cancel| async move {
+                let entry = Entry::connect(&connection, &name, &weak, &cancel).await;
                 let Some(m) = weak.upgrade() else { return };
-                m.arriving.borrow_mut().remove(&name);
+                // Done: let go of the task, which is this one.
+                let arrived = m.arriving.borrow_mut().remove(&name);
+                arrived.into_iter().for_each(Task::detach);
                 let Some(entry) = entry else { return };
                 m.players.borrow_mut().insert(name.clone(), entry);
                 m.sync_position(&name);

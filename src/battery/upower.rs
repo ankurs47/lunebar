@@ -8,10 +8,11 @@ use std::collections::BTreeSet;
 use std::rc::{Rc, Weak};
 
 use gtk::gio::prelude::*;
-use gtk::{gio, glib};
+use gtk::glib;
 
 use super::{Device, Snapshot, convert};
 use crate::dbus::{self, Bus, Object, ProxySet, WatchedProxy};
+use crate::guard::Task;
 use crate::source::{Notifier, Source};
 
 const NAME: &str = "org.freedesktop.UPower";
@@ -29,7 +30,7 @@ pub struct UPower {
     /// Devices UPower removed since they were last added.
     removed: RefCell<BTreeSet<String>>,
     /// Making the root proxy; stopping abandons it.
-    opening: RefCell<Option<glib::JoinHandle<()>>>,
+    opening: RefCell<Option<Task>>,
     /// Asking for the device list; stopping or another owner abandons it.
     listing: RefCell<Option<glib::JoinHandle<()>>>,
     snapshot: RefCell<Snapshot>,
@@ -61,12 +62,10 @@ impl UPower {
     fn start(&self) {
         self.following.set(true);
         self.follow_devices();
-        let opening = WatchedProxy::open(&self.bus, ROOT, &gio::Cancellable::new());
-        let weak = self.weak.clone();
-        let task = glib::spawn_future_local(async move {
-            let result = opening.await;
+        let (bus, weak) = (self.bus.clone(), self.weak.clone());
+        let task = Task::spawn(|cancel| async move {
+            let result = WatchedProxy::open(&bus, ROOT, &cancel).await;
             let Some(u) = weak.upgrade() else { return };
-            u.opening.take();
             match result {
                 Ok(proxy) => u.connected(proxy),
                 Err(e) => log::warn!(target: "battery", "can't reach UPower: {e}"),
@@ -77,7 +76,7 @@ impl UPower {
 
     fn stop(&self) {
         self.following.set(false);
-        self.opening.take().iter().for_each(|task| task.abort());
+        self.opening.take();
         self.listing.take().iter().for_each(|task| task.abort());
         self.root.replace(None);
         self.listed.borrow_mut().clear();

@@ -15,7 +15,7 @@ use gtk::{gio, glib};
 use super::convert::{self, ADAPTER, BATTERY, DEVICE, Object};
 use super::{Backend, Follow, Outcome, Request, Snapshot, requests};
 use crate::dbus::{self, Bus};
-use crate::guard::Handlers;
+use crate::guard::{Handlers, Task};
 use crate::source::{Notifier, Source};
 
 const NAME: &str = "org.bluez";
@@ -32,7 +32,7 @@ pub struct Bluez {
     bus: Bus,
     running: Cell<bool>,
     /// Making the client; stopping abandons it.
-    starting: RefCell<Option<glib::JoinHandle<()>>>,
+    starting: RefCell<Option<Task>>,
     follow: Cell<Follow>,
     client: RefCell<Option<gio::DBusObjectManagerClient>>,
     handlers: RefCell<Option<Handlers<gio::DBusObjectManagerClient>>>,
@@ -73,8 +73,8 @@ impl Bluez {
     fn start(&self) {
         self.running.set(true);
         let (weak, bus) = (self.weak.clone(), self.bus.clone());
-        let task = glib::spawn_future_local(async move {
-            let made = client(&bus).await;
+        let task = Task::spawn(|cancel| async move {
+            let made = client(&bus, &cancel).await;
             let Some(b) = weak.upgrade() else { return };
             match made {
                 Ok(client) => b.connected(client),
@@ -123,7 +123,7 @@ impl Bluez {
             self.call_adapter(&path, "StopDiscovery", |_| {});
         }
         self.running.set(false);
-        self.starting.take().iter().for_each(|task| task.abort());
+        self.starting.take();
         self.handlers.replace(None);
         self.client.replace(None);
         self.waiting.take();
@@ -255,9 +255,11 @@ impl Drop for Busy {
 }
 
 // The ObjectManager client for BlueZ, within the bus timeout; it never starts BlueZ.
-async fn client(bus: &Bus) -> Result<gio::DBusObjectManagerClient, glib::Error> {
-    let cancel = gio::Cancellable::new();
-    let connection = bus.connect_until(&cancel).await?;
+async fn client(
+    bus: &Bus,
+    cancel: &gio::Cancellable,
+) -> Result<gio::DBusObjectManagerClient, glib::Error> {
+    let connection = bus.connect_until(cancel).await?;
     let flags = gio::DBusObjectManagerClientFlags::DO_NOT_AUTO_START;
     let making = gio::DBusObjectManagerClient::new_future_with_fn(
         &connection,
@@ -266,7 +268,7 @@ async fn client(bus: &Bus) -> Result<gio::DBusObjectManagerClient, glib::Error> 
         "/",
         dbus::proxy_type,
     );
-    crate::io::within(dbus::TIMEOUT, &cancel, making, || format!("no answer from {NAME}")).await
+    crate::io::within(dbus::TIMEOUT, cancel, making, || format!("no answer from {NAME}")).await
 }
 
 impl Source for Bluez {

@@ -14,7 +14,7 @@ use gtk::{gio, glib};
 use super::StayAwake;
 use super::{Action, Backend, Outcome, Snapshot, logind, profiles};
 use crate::dbus::{self, Bus, NameWatch, Object, WatchedProxy};
-use crate::guard::Timer;
+use crate::guard::{Task, Timer};
 use crate::source::{Notifier, Source};
 
 const PROFILES: Object<'static> = Object {
@@ -31,7 +31,7 @@ pub struct Daemons {
     generation: Cell<u64>,
     proxy: RefCell<Option<WatchedProxy>>,
     /// Making the proxy, until `connected`.
-    opening: RefCell<Option<glib::JoinHandle<()>>>,
+    opening: RefCell<Option<Task>>,
     snapshot: RefCell<Snapshot>,
     /// The profile asked for while connecting, until `wait_timeout`.
     waiting: RefCell<Option<(String, Done)>>,
@@ -90,12 +90,10 @@ impl Daemons {
     }
 
     fn open_profiles(&self) {
-        let opening = WatchedProxy::open(&self.bus, PROFILES, &gio::Cancellable::new());
-        let weak = self.weak.clone();
-        let task = glib::spawn_future_local(async move {
-            let result = opening.await;
+        let (bus, weak) = (self.bus.clone(), self.weak.clone());
+        let task = Task::spawn(|cancel| async move {
+            let result = WatchedProxy::open(&bus, PROFILES, &cancel).await;
             let Some(d) = weak.upgrade() else { return };
-            d.opening.take();
             match result {
                 Ok(proxy) => d.connected(proxy),
                 Err(e) => {
@@ -121,7 +119,7 @@ impl Daemons {
 
     fn stop(&self) {
         self.generation.set(self.generation.get() + 1);
-        self.opening.take().iter().for_each(|task| task.abort());
+        self.opening.take();
         self.proxy.replace(None);
         self.give_up_waiting();
     }
