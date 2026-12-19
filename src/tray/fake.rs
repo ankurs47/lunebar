@@ -11,7 +11,7 @@ use crate::source::{FakeSource, Source};
 
 #[derive(Default)]
 pub struct Fake {
-    source: FakeSource<Snapshot, (), Request>,
+    source: FakeSource<Snapshot, bool, Request>,
     /// Each item's menu, by item id.
     menus: RefCell<HashMap<String, Vec<MenuEntry>>>,
     /// Items without a primary action.
@@ -37,6 +37,11 @@ impl Fake {
         });
     }
 
+    /// Whether the service follows it.
+    pub fn following(&self) -> bool {
+        self.source.following()
+    }
+
     /// The requests sent since the last call, oldest first.
     pub fn take_requests(&self) -> Vec<Request> {
         self.source.take_requests()
@@ -45,10 +50,14 @@ impl Fake {
 
 impl Source for Fake {
     type Snapshot = Snapshot;
-    type Follow = ();
+    type Follow = bool;
 
     fn listen(&self, on_change: Rc<dyn Fn()>) {
         self.source.listen(on_change);
+    }
+
+    fn follow(&self, follow: bool) {
+        self.source.follow(follow);
     }
 
     fn snapshot(&self) -> Snapshot {

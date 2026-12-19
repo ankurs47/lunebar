@@ -217,7 +217,13 @@ fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
     );
     host.add("sensors_following", move |_| Ok(sensors.following().into()));
     let tray = Rc::new(TrayFake::default());
-    add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| b.options.services.use_tray(f));
+    add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| {
+        b.options.services.typed::<crate::services::TrayService>("tray").use_backend(f)
+    });
+    host.add("tray_following", {
+        let tray = tray.clone();
+        move |_| Ok(tray.following().into())
+    });
     host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
 }
 

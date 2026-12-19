@@ -58,15 +58,6 @@ impl Slot {
         self.service.get_or_init(|| self.fresh((self.make)()))
     }
 
-    /// Makes `service` the slot's, if it has none yet; whether it did. Tests fake the backend
-    /// with it, so the real one is never started.
-    pub fn adopt(&self, service: Rc<dyn Service>) -> bool {
-        if self.service.get().is_some() {
-            return false;
-        }
-        self.service.set(self.fresh(service)).is_ok()
-    }
-
     /// Checks `options` as `services.<name>`, keys and values, changing nothing.
     pub fn check(&self, options: &Value) -> Result<Vec<(String, Value)>, String> {
         let name = self.name;
