@@ -104,3 +104,18 @@ fn a_player_appears_changes_is_asked_and_goes() {
         assert!(!mpris.following());
     });
 }
+
+#[test]
+fn following_only_positions_still_connects() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let mpris = Mpris::new(Bus::Given(connect(&bus)));
+        mpris.follow(Follow { players: false, position: true });
+        assert!(mpris.following());
+        mpris.follow(Follow::default());
+        assert!(!mpris.following());
+    });
+}

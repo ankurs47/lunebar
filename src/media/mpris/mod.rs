@@ -103,7 +103,6 @@ impl Mpris {
     fn connected(&self, connection: gio::DBusConnection) {
         self.subscribe(&connection);
         self.connection.replace(Some(connection.clone()));
-        self.snapshot.borrow_mut().available = true;
         self.list_names(connection);
         self.refresh();
     }
@@ -247,7 +246,8 @@ impl Source for Mpris {
 
     fn follow(&self, follow: Follow) {
         let before = self.follow.replace(follow);
-        match (follow.players, self.following()) {
+        // Positions belong to players, so following either needs the connection.
+        match (follow.players || follow.position, self.following()) {
             (true, false) => self.start(),
             (false, true) => self.stop(),
             _ => {}
