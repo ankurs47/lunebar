@@ -6,7 +6,7 @@ import { column, row } from '../box.js';
 import { define_widget } from '../define.js';
 import { icon_check, icon as icon_widget } from '../icon.js';
 import { chip } from './chip.js';
-import { child, text_label } from './text.js';
+import { child, current, text_label } from './text.js';
 
 /** `w.header(title, { subtitle, icon, pill, trailing })`. */
 export const header = define_widget('header', {
@@ -25,7 +25,13 @@ export const header = define_widget('header', {
                 ? pill
                 : pill != null && chip(pill, { variant: 'tinted', valign: 'center' });
         return row([
-            icon !== undefined && icon_widget(icon, { class: 'icon', valign: 'center' }),
+            icon !== undefined &&
+                // A reactive icon's `null` hides it, leaving no empty slot.
+                icon_widget(icon, {
+                    class: 'icon',
+                    valign: 'center',
+                    visible: () => current(icon) != null,
+                }),
             titles,
             pill_widget,
             trailing,

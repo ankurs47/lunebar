@@ -54,6 +54,7 @@ test('the header shows the condition icon beside the place once the forecast is 
     const open = opened(() => wx.forecast_view(w));
     const header = () => with_class(open.tree(), 'header')[0];
     const icons = () => with_class(header(), 'icon').filter((i) => i.visible);
+    assert_eq(icons().length, 0, 'no icon slot before the forecast is in');
     await until(() => !w.forecast.pending.peek());
     assert_eq(texts(header()).includes('Berlin'), true, 'the place');
     assert_eq(icons().length, 1, 'the condition icon');

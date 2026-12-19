@@ -104,7 +104,8 @@ function clock_time(at, timezone) {
 
 /**
  * The forecast's dropdown content: a panel of the condition's icon, the place, when it was updated
- * and a refresh button over the error line (from `status`), then now, details, the next hours, and three days.
+ * and a refresh button over the error line (from `status`), then now, details, the next hours, and
+ * three days.
  *
  * @param {Weather} wx
  */
