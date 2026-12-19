@@ -57,9 +57,11 @@ impl ReadyGate {
         }
     }
 
-    /// Shuts the gate: the waiting requests fail with `reason`, and later ones wait again.
+    /// Shuts the gate: the waiting requests fail with `reason`, and later ones wait again (even
+    /// after a `fail`).
     pub fn close(&self, reason: &str) {
         self.open.set(false);
+        self.failed.take();
         let waiting = std::mem::take(&mut *self.waiting.borrow_mut());
         for waiter in waiting {
             let _ = waiter.go.send(Err(reason.to_owned()));
@@ -71,6 +73,11 @@ impl ReadyGate {
     pub fn fail(&self, reason: &str) {
         self.close(reason);
         self.failed.replace(Some(reason.to_owned()));
+    }
+
+    /// Why the gate was failed, until it opens or closes.
+    pub(crate) fn failure(&self) -> Option<String> {
+        self.failed.borrow().clone()
     }
 
     /// Resolves at once when the gate is open, else when it opens, or fails after its time.

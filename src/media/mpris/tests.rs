@@ -120,3 +120,48 @@ fn following_only_positions_still_connects() {
         assert!(!mpris.following());
     });
 }
+
+#[test]
+fn a_request_made_before_the_players_are_listed_waits_for_them() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (client, server) = (connect(&bus), connect(&bus));
+        let root = FakeObject::start(&server, PATH, ROOT_XML).expect("the root");
+        script(&root, &[("Identity", "'Test'"), ("DesktopEntry", "'test'"), ("CanRaise", "true")]);
+        let player = FakeObject::start(&server, PATH, PLAYER_XML).expect("the player");
+        script(
+            &player,
+            &[("PlaybackStatus", "'Paused'"), ("Metadata", "{'xesam:title': <'Song'>}")],
+        );
+        let _owner = NameOwner::new(&server, NAME, |_| {});
+        let mpris = Mpris::new(Bus::Given(client));
+        mpris.follow(Follow { players: true, position: false });
+        // Asked at once: the player isn't known yet, and the request waits for it.
+        let asked = mpris.send(Request::Command(NAME.into(), Command::Pause));
+        let result = Rc::new(RefCell::new(None));
+        let slot = result.clone();
+        glib::spawn_future_local(async move { *slot.borrow_mut() = Some(asked.await) });
+        assert!(run_until(|| result.borrow().is_some()), "it was answered");
+        assert_eq!(result.take(), Some(Ok(())));
+        assert!(player.calls().iter().any(|c| c.starts_with("Pause")));
+    });
+}
+
+#[test]
+fn stopping_ends_the_session_and_fails_what_waited_at_its_gate() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let mpris = Mpris::new(Bus::Given(connect(&bus)));
+        mpris.follow(Follow { players: true, position: false });
+        let waiting = mpris.send(Request::Command(NAME.into(), Command::Pause));
+        mpris.follow(Follow::default());
+        assert!(matches!(futures_util::FutureExt::now_or_never(waiting), Some(Err(_))));
+        assert!(!mpris.following());
+    });
+}

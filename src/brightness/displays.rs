@@ -28,16 +28,6 @@ struct Monitor {
     writes: u64,
 }
 
-impl Session {
-    fn new() -> Self {
-        Self {
-            backlight_timer: Timer::default(),
-            ddc_timer: Timer::default(),
-            ddc_tasks: Tasks::default(),
-        }
-    }
-}
-
 impl Monitor {
     fn display(&self) -> Display {
         let name = Some(self.found.model.clone()).filter(|m| !m.is_empty());
@@ -53,6 +43,7 @@ impl Monitor {
 
 /// What exists only while levels are followed: dropping it stops the polling and abandons the
 /// detections and reads in flight.
+#[derive(Default)]
 struct Session {
     backlight_timer: Timer,
     ddc_timer: Timer,
@@ -106,7 +97,7 @@ impl Displays {
             return;
         }
         if !before.levels {
-            self.active.replace(Some(Session::new()));
+            self.active.replace(Some(Session::default()));
             self.start_backlights();
         }
         if !before.levels || before.live != follow.live {

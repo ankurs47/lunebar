@@ -84,7 +84,7 @@ impl Pulse {
             tables: RefCell::default(),
             volumes: RefCell::default(),
             notifier: Notifier::default(),
-            in_flight: InFlight::default(),
+            in_flight: InFlight::new(REQUEST_TIMEOUT),
             gate: ReadyGate::new(REQUEST_TIMEOUT, "the audio server isn't available"),
             retry: Timer::default(),
             weak: weak.clone(),

@@ -99,14 +99,17 @@ impl Daemons {
         self.active.take();
     }
 
+    /// Runs `f` on the session, if followed.
+    fn session<R>(&self, f: impl FnOnce(&Session) -> R) -> Option<R> {
+        self.active.borrow().as_ref().map(f)
+    }
+
     /// Runs the future `make` builds for as long as the session lasts.
     fn in_session<F: Future<Output = ()> + 'static>(
         &self,
         make: impl FnOnce(gio::Cancellable) -> F + 'static,
     ) {
-        if let Some(session) = self.active.borrow().as_ref() {
-            session.tasks.spawn(make);
-        }
+        self.session(|s| s.tasks.spawn(make));
     }
 
     fn open_profiles(&self) {
@@ -153,9 +156,7 @@ impl Daemons {
     }
 
     fn profiles_proxy(&self) -> Option<gio::DBusProxy> {
-        let active = self.active.borrow();
-        let proxy = active.as_ref()?.proxy.borrow();
-        proxy.as_ref().map(|p| p.proxy().clone())
+        self.session(|s| s.proxy.borrow().as_ref().map(|p| p.proxy().clone())).flatten()
     }
 
     fn refresh(&self) {
@@ -222,6 +223,11 @@ impl Backend for Daemons {
 mod tests {
     use std::cell::Cell;
 
+    use futures_util::FutureExt;
+
+    use crate::power::fake::NoAwake;
+    use crate::testing::{PrivateBus, connect, on_main_context, run_until};
+
     use super::*;
 
     #[derive(Default)]
@@ -274,6 +280,56 @@ mod tests {
             let before = notified.get();
             fake.changed.borrow().as_ref().expect("given a callback")();
             assert_eq!(notified.get(), before + 1);
+        });
+    }
+
+    // `Daemons` on a private bus with no power-profiles-daemon; `None` where there's no dbus-daemon.
+    fn daemons(bus: &Option<PrivateBus>) -> Option<Rc<Daemons>> {
+        let Some(bus) = bus else {
+            println!("skipped: no dbus-daemon");
+            return None;
+        };
+        Some(Daemons::new(Bus::Given(connect(bus)), |_| Rc::new(NoAwake)))
+    }
+
+    #[test]
+    fn a_profile_set_while_not_followed_is_refused() {
+        on_main_context(|| {
+            let bus = PrivateBus::start();
+            let Some(daemons) = daemons(&bus) else { return };
+            assert!(matches!(daemons.set_profile("balanced").now_or_never(), Some(Err(_))));
+        });
+    }
+
+    #[test]
+    fn stopping_fails_a_profile_waiting_for_the_daemon() {
+        on_main_context(|| {
+            let bus = PrivateBus::start();
+            let Some(daemons) = daemons(&bus) else { return };
+            daemons.follow(true);
+            let waiting = daemons.set_profile("balanced");
+            assert!(daemons.following());
+            daemons.follow(false);
+            assert!(matches!(waiting.now_or_never(), Some(Err(_))), "failed, not left waiting");
+            assert!(!daemons.following(), "the session is gone");
+        });
+    }
+
+    #[test]
+    fn a_bus_that_cant_be_used_fails_later_profiles_at_once() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let connection = connect(&bus);
+            connection.close_sync(gtk::gio::Cancellable::NONE).expect("a closed connection");
+            let daemons = Daemons::new(Bus::Given(connection), |_| Rc::new(NoAwake));
+            daemons.follow(true);
+            let failed = || daemons.session(|s| s.gate.failure().is_some()).unwrap_or(false);
+            assert!(run_until(failed), "the gate failed instead of waiting out its time");
+            let late = daemons.set_profile("balanced").now_or_never();
+            assert!(matches!(late, Some(Err(_))), "a later request fails at once");
         });
     }
 }

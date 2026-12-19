@@ -6,7 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
-use std::rc::Weak;
+use std::rc::Rc;
 use std::time::Duration;
 
 use futures_channel::oneshot;
@@ -28,13 +28,18 @@ struct Pending {
     _timeout: Timer,
 }
 
-#[derive(Default)]
 pub(super) struct InFlight {
-    pending: RefCell<HashMap<u64, Pending>>,
+    pending: Rc<RefCell<HashMap<u64, Pending>>>,
     next_id: Cell<u64>,
+    /// How long a request may go unanswered.
+    timeout: Duration,
 }
 
 impl InFlight {
+    pub(super) fn new(timeout: Duration) -> Self {
+        Self { pending: Rc::default(), next_id: Cell::default(), timeout }
+    }
+
     /// Fails every request in flight with `reason`.
     pub(super) fn fail_all(&self, reason: &str) {
         let pending: Vec<Pending> = self.pending.borrow_mut().drain().map(|(_, p)| p).collect();
@@ -42,18 +47,17 @@ impl InFlight {
     }
 
     /// Starts tracking a request; the future ends with the answer, or with a timeout.
-    fn track(
-        &self,
-        pulse: &Weak<Pulse>,
-    ) -> (u64, impl Future<Output = Result<(), String>> + use<>) {
+    fn track(&self) -> (u64, impl Future<Output = Result<(), String>> + use<>) {
         let id = self.next_id.get() + 1;
         self.next_id.set(id);
         let (answer, answered) = oneshot::channel();
         let timeout = Timer::default();
-        let weak = pulse.clone();
-        timeout.once(REQUEST_TIMEOUT, move || {
-            let Some(p) = weak.upgrade() else { return };
-            p.in_flight.answer(id, Err("the audio server didn't answer".to_owned()));
+        let pending = Rc::downgrade(&self.pending);
+        timeout.once(self.timeout, move || {
+            let Some(pending) = pending.upgrade() else { return };
+            let timed_out = pending.borrow_mut().remove(&id);
+            let reason = "the audio server didn't answer".to_owned();
+            timed_out.into_iter().for_each(|p| drop(p.answer.send(Err(reason.clone()))));
         });
         self.pending.borrow_mut().insert(id, Pending { answer, _timeout: timeout });
         let ended = async move { answered.await.unwrap_or_else(|_| Err("not connected".into())) };
@@ -83,18 +87,15 @@ impl Pulse {
         Box::pin(async move {
             ready.await?;
             let pulse = weak.upgrade().ok_or("the audio backend is gone")?;
-            let ended = pulse.run(request)?;
+            let ended = pulse.run(request);
             drop(pulse);
             ended.await
         })
     }
 
     // Starts the request on the connection; the future it returns ends with the server's answer.
-    fn run(
-        &self,
-        request: Request,
-    ) -> Result<impl Future<Output = Result<(), String>> + use<>, String> {
-        let (id, ended) = self.in_flight.track(&self.weak);
+    fn run(&self, request: Request) -> impl Future<Output = Result<(), String>> + use<> {
+        let (id, ended) = self.in_flight.track();
         let weak = self.weak.clone();
         let answered = move |ok: bool| {
             let result = if ok { Ok(()) } else { Err("the audio server refused it".to_owned()) };
@@ -102,7 +103,11 @@ impl Pulse {
                 p.in_flight.answer(id, result);
             }
         };
-        let Some(connection) = self.connection() else { return Err("not connected".into()) };
+        let what = format!("{request:?}");
+        let Some(connection) = self.connection() else {
+            self.in_flight.answer(id, Err("not connected".to_owned()));
+            return ended;
+        };
         let sent = match &request {
             Request::MakeDefault(Target::Sink(name)) => {
                 drop(connection.context.borrow_mut().set_default_sink(name, answered.clone()));
@@ -118,9 +123,9 @@ impl Pulse {
             }
         };
         if !sent {
-            self.in_flight.answer(id, Err("nothing to change".to_owned()));
+            self.in_flight.answer(id, Err(format!("the audio server can't apply {what}")));
         }
-        Ok(ended)
+        ended
     }
 
     // Sends a change through the introspection API; false when the request names nothing it can
@@ -157,5 +162,36 @@ impl Pulse {
             _ => return false,
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{on_main_context, run_until};
+
+    #[test]
+    fn a_request_the_server_never_answers_ends_after_the_timeout() {
+        on_main_context(|| {
+            let in_flight = InFlight::new(Duration::from_millis(30));
+            let (_id, ended) = in_flight.track();
+            let result = std::rc::Rc::new(RefCell::new(None));
+            let slot = result.clone();
+            gtk::glib::spawn_future_local(async move { *slot.borrow_mut() = Some(ended.await) });
+            assert!(run_until(|| result.borrow().is_some()));
+            assert_eq!(result.take(), Some(Err("the audio server didn't answer".to_owned())));
+            assert!(in_flight.pending.borrow().is_empty(), "its entry and timer are gone");
+        });
+    }
+
+    #[test]
+    fn losing_the_server_fails_what_is_in_flight() {
+        on_main_context(|| {
+            let pulse = Pulse::new();
+            let (_id, ended) = pulse.in_flight.track();
+            pulse.in_flight.fail_all("lost");
+            assert_eq!(futures_util::FutureExt::now_or_never(ended), Some(Err("lost".to_owned())));
+            assert!(pulse.in_flight.pending.borrow().is_empty());
+        });
     }
 }

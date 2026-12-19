@@ -56,3 +56,16 @@ pub fn snapshot_of(v: &Value) -> Snapshot {
         stay_awake: v.get("stay_awake").as_bool().unwrap_or(false),
     }
 }
+
+/// A holder that holds nothing, for tests of what doesn't touch staying awake.
+#[cfg(test)]
+pub struct NoAwake;
+
+#[cfg(test)]
+impl super::StayAwake for NoAwake {
+    fn wanted(&self) -> bool {
+        false
+    }
+
+    fn set(&self, _on: bool) {}
+}
