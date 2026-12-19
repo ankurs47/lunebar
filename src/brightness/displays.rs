@@ -55,8 +55,6 @@ pub struct Displays {
     backlight_timer: Timer,
     ddc_timer: Timer,
     snapshot: State<Snapshot>,
-    /// Inside `follow`, where a change is told from the main loop.
-    in_follow: Cell<bool>,
     weak: Weak<Displays>,
 }
 
@@ -78,9 +76,23 @@ impl Displays {
             backlight_timer: Timer::default(),
             ddc_timer: Timer::default(),
             snapshot: State::default(),
-            in_follow: Cell::default(),
             weak: weak.clone(),
         })
+    }
+
+    // What `follow` does: starts what the feed needs, and stops everything when it needs nothing.
+    fn follow_now(&self, follow: Follow) {
+        let before = self.follow.replace(follow);
+        if !follow.levels {
+            self.stop();
+            return;
+        }
+        if !before.levels {
+            self.start_backlights();
+        }
+        if !before.levels || before.live != follow.live {
+            self.start_monitors(follow.live);
+        }
     }
 
     fn start_backlights(&self) {
@@ -225,10 +237,7 @@ impl Displays {
         let displays = backlights.iter().map(Backlight::display);
         let displays = displays.chain(monitors.iter().map(Monitor::display)).collect();
         let snapshot = Snapshot { displays };
-        match self.in_follow.get() {
-            true => self.snapshot.set_later(snapshot),
-            false => drop(self.snapshot.set(snapshot)),
-        }
+        self.snapshot.set(snapshot);
     }
 
     fn set_backlight(&self, name: &str, level: u32, done: Box<dyn FnOnce(bool)>) {
@@ -286,29 +295,11 @@ impl Source for Displays {
     }
 
     fn follow(&self, follow: Follow) {
-        self.in_follow.set(true);
-        self.follow_now(follow);
-        self.in_follow.set(false);
+        self.snapshot.deferring(|| self.follow_now(follow));
     }
 
     fn snapshot(&self) -> Snapshot {
         self.snapshot.get()
-    }
-}
-
-impl Displays {
-    fn follow_now(&self, follow: Follow) {
-        let before = self.follow.replace(follow);
-        if !follow.levels {
-            self.stop();
-            return;
-        }
-        if !before.levels {
-            self.start_backlights();
-        }
-        if !before.levels || before.live != follow.live {
-            self.start_monitors(follow.live);
-        }
     }
 }
 
