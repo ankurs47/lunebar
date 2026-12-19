@@ -79,5 +79,7 @@ async fn pair(weak: &Weak<Bluez>, address: &str) -> Result<(), String> {
 async fn forget(weak: &Weak<Bluez>, address: &str) -> Result<(), String> {
     let (path, _) = device(weak, address)?;
     let path = ObjectPath::try_from(path).map_err(|_| "no such device".to_owned())?;
-    call(&adapter(weak)?, "RemoveDevice", Some((path,).to_variant()), dbus::TIMEOUT_MS).await
+    let args = (path,).to_variant();
+    let removed = dbus::call_on(&adapter(weak)?, "RemoveDevice", Some(&args)).await;
+    removed.map(drop).map_err(|e| dbus::readable(&e))
 }

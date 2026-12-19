@@ -32,7 +32,7 @@ fn setup(answer: Option<Answer>, timeout: Duration) -> Option<Setup> {
     let zone = Arc::new(Mutex::new("Europe/Berlin".to_owned()));
     let read = zone.clone();
     let locator = Locator::new(Settings {
-        bus: Bus::Connection(connect(&bus)),
+        bus: Bus::Given(connect(&bus)),
         zone: Arc::new(move || Some(read.lock().ok()?.clone())),
         tzdata: dir.path().into(),
         localtime: dir.path().join("localtime"),

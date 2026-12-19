@@ -35,6 +35,13 @@ impl WatchedProxy {
         self
     }
 
+    /// Also `f(changed)` after the cached properties change, given the `a{sv}` that changed.
+    pub fn on_properties_changed_with(mut self, f: impl Fn(&glib::Variant) + 'static) -> Self {
+        let ids = super::on_properties_changed_with(self.proxy(), f);
+        self.handlers.add(ids);
+        self
+    }
+
     /// Also `f(owned)` when the name gains or loses its owner.
     pub fn on_owner_changed(mut self, f: impl Fn(bool) + 'static) -> Self {
         let id = super::on_owner_changed(self.proxy(), f);

@@ -48,6 +48,7 @@ use crate::battery::UPower;
 use crate::bluetooth::Bluez;
 use crate::brightness::Displays;
 use crate::compositor::Compositor;
+use crate::dbus::Bus;
 use crate::engine::{HostError, Value};
 use crate::icons::apps::Apps;
 use crate::location::{Locator, Settings as LocationSettings};
@@ -133,17 +134,23 @@ impl Services {
             Slot::new("audio", &["max_volume"], audio::check_option, true, || {
                 AudioService::new(Pulse::new())
             }),
-            Slot::new("battery", &[], no_options, true, || BatteryService::new(UPower::new())),
-            Slot::new("bluetooth", &[], no_options, true, || BluetoothService::new(Bluez::new())),
+            Slot::new("battery", &[], no_options, true, || {
+                BatteryService::new(UPower::new(Bus::System))
+            }),
+            Slot::new("bluetooth", &[], no_options, true, || {
+                BluetoothService::new(Bluez::new(Bus::System))
+            }),
             Slot::new("brightness", &["ddc", "min"], brightness::check_option, true, || {
-                BrightnessService::new(Displays::new())
+                BrightnessService::new(Displays::new(Bus::System))
             }),
             Slot::new("location", &[], no_options, true, || {
                 LocationService::new(Locator::new(LocationSettings::system()))
             }),
-            Slot::new("media", &[], no_options, true, || MediaService::new(Mpris::new())),
+            Slot::new("media", &[], no_options, true, || {
+                MediaService::new(Mpris::new(Bus::Session))
+            }),
             Slot::new("power", &[], no_options, true, || {
-                PowerService::new(Daemons::new(|changed| Inhibitor::new(changed)))
+                PowerService::new(Daemons::new(Bus::System, |changed| Inhibitor::new(changed)))
             }),
             Slot::new("sensors", &["interval", "temperature"], sensors::check_option, true, || {
                 SensorsService::new(Chips::new())
@@ -152,9 +159,9 @@ impl Services {
                 SystemService::new(Monitor::new())
             }),
             Slot::new("network", &[], no_options, true, || {
-                NetworkService::new(NetworkManager::new())
+                NetworkService::new(NetworkManager::new(Bus::System))
             }),
-            Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new())),
+            Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new(Bus::Session))),
         ];
         Rc::new(Self { compositor: CompositorService::new(compositor), slots, apps: Apps::new() })
     }

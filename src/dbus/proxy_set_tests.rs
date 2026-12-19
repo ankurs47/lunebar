@@ -54,7 +54,10 @@ fn a_new_proxy_is_hooked_before_the_change() {
         };
         let seen = Rc::new(RefCell::new(Vec::new()));
         let (hooked, changed) = (seen.clone(), seen.clone());
-        let on_new: Hook = Rc::new(move |path, _| hooked.borrow_mut().push(format!("new {path}")));
+        let on_new: Hook = Rc::new(move |path, watched| {
+            hooked.borrow_mut().push(format!("new {path}"));
+            watched
+        });
         let on_change = Rc::new(move || changed.borrow_mut().push("change".to_owned()));
         let given = Bus::Given(connect(&bus));
         let set = ProxySet::with_hook(given, NAME, NAME, on_change, Some(on_new));

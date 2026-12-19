@@ -65,8 +65,7 @@ async fn call(
     method: &str,
     parameters: Option<&glib::Variant>,
 ) -> Result<(), glib::Error> {
-    let flags = gio::DBusCallFlags::NO_AUTO_START;
-    proxy.call_future(method, parameters, flags, dbus::TIMEOUT_MS).await.map(drop)
+    dbus::call_on(proxy, method, parameters).await.map(drop)
 }
 
 async fn set(

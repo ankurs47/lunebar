@@ -44,19 +44,6 @@ pub fn proxy_on(
     }
 }
 
-/// Makes a proxy for `iface` at `path` of `name` on the system bus, as `proxy` does; `done` gets
-/// it, or the error, within 10 s. Not cancellable: its callers move to `ProxySet` and
-/// `WatchedProxy` (#369), and it goes.
-pub fn system_proxy(
-    name: &str,
-    path: &str,
-    iface: &str,
-    done: impl FnOnce(Result<gio::DBusProxy, glib::Error>) + 'static,
-) {
-    let making = proxy(&Bus::System, Object { name, path, iface }, &gio::Cancellable::new());
-    glib::spawn_future_local(async move { done(making.await) });
-}
-
 /// An `Object` that outlives the borrow it came from, while the bus connects.
 struct Target {
     name: String,

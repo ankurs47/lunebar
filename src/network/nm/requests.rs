@@ -13,7 +13,7 @@ use super::super::profiles::{self, NewSettings, ProfileCalls, Target};
 use super::super::{Outcome, Request};
 use super::NetworkManager;
 use super::waits::{self, Until};
-use crate::dbus::{self, Properties, Props};
+use crate::dbus::{self, Object, Properties, Props};
 
 const PROFILE_INTERFACE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 
@@ -54,7 +54,8 @@ async fn wait_for(weak: &Weak<NetworkManager>, until: Until) -> Result<(), Strin
 }
 
 fn root(weak: &Weak<NetworkManager>) -> Result<gio::DBusProxy, String> {
-    live(weak)?.root.borrow().clone().ok_or_else(|| "NetworkManager isn't running".to_owned())
+    let root = live(weak)?.root.borrow().as_ref().map(|r| r.proxy().clone());
+    root.ok_or_else(|| "NetworkManager isn't running".to_owned())
 }
 
 async fn call(
@@ -62,8 +63,7 @@ async fn call(
     method: &str,
     args: glib::Variant,
 ) -> Result<glib::Variant, String> {
-    let result =
-        proxy.call_future(method, Some(&args), gio::DBusCallFlags::NONE, dbus::TIMEOUT_MS).await;
+    let result = dbus::call_on(proxy, method, Some(&args)).await;
     result.map_err(|e| dbus::readable(&e))
 }
 
@@ -177,18 +177,10 @@ impl ProfileCalls for DBusProfiles {
     }
 
     async fn delete(&self, profile: &str) -> Result<(), String> {
+        let at = Object { name: super::NAME, path: profile, iface: PROFILE_INTERFACE };
         let connection = self.root.connection();
-        let reply = connection.call_future(
-            Some(super::NAME),
-            profile,
-            PROFILE_INTERFACE,
-            "Delete",
-            None,
-            None,
-            gio::DBusCallFlags::NONE,
-            dbus::TIMEOUT_MS,
-        );
-        reply.await.map(|_| ()).map_err(|e| dbus::readable(&e))
+        let reply = dbus::call(&connection, at, "Delete", None).await;
+        reply.map(drop).map_err(|e| dbus::readable(&e))
     }
 }
 

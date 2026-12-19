@@ -19,11 +19,11 @@ mod watched_proxy;
 
 pub use bus::Bus;
 pub use buses::{Buses, UnknownBus};
-pub use call::{call, call_interactive};
+pub use call::{call, call_interactive, call_on, call_starting};
 pub use name_owner::NameOwner;
 pub use name_watch::NameWatch;
 pub use properties::Properties;
-pub use proxy::{proxy, proxy_on, system_proxy};
+pub use proxy::{proxy, proxy_on};
 pub use proxy_set::{Hook, ProxySet};
 pub use watched_proxy::WatchedProxy;
 
@@ -69,13 +69,26 @@ pub fn on_properties_changed(
     proxy: &gio::DBusProxy,
     f: impl Fn() + 'static,
 ) -> Vec<glib::SignalHandlerId> {
+    on_properties_changed_with(proxy, move |_| f())
+}
+
+/// As `on_properties_changed`, with `f(changed)` given the `a{sv}` of the properties that changed
+/// (empty when the owner came or went).
+pub fn on_properties_changed_with(
+    proxy: &gio::DBusProxy,
+    f: impl Fn(&glib::Variant) + 'static,
+) -> Vec<glib::SignalHandlerId> {
     let f = std::rc::Rc::new(f);
     let on_owner = f.clone();
-    let changed = proxy.connect_local("g-properties-changed", false, move |_| {
-        f();
+    let changed = proxy.connect_local("g-properties-changed", false, move |args| {
+        let changed = args.get(1).and_then(|v| v.get::<glib::Variant>().ok());
+        changed.iter().for_each(|changed| f(changed));
         None
     });
-    vec![changed, proxy.connect_notify_local(Some("g-name-owner"), move |_, _| on_owner())]
+    let on_owner_change = move |_: &gio::DBusProxy, _: &glib::ParamSpec| {
+        on_owner(&glib::VariantDict::new(None).end());
+    };
+    vec![changed, proxy.connect_notify_local(Some("g-name-owner"), on_owner_change)]
 }
 
 /// `f(owned)` when the name gains or loses its owner. The handler, for `guard::Handlers`.
@@ -133,6 +146,22 @@ pub async fn set_property(
     proxy.call_future(&set, Some(&params), flags, TIMEOUT_MS).await.map(drop)
 }
 
+/// The value of `property` of the proxy's interface, unboxed, read from the daemon rather than the
+/// cache (MPRIS's `Position` is never announced).
+pub async fn get_property(
+    proxy: &gio::DBusProxy,
+    property: &str,
+) -> Result<glib::Variant, glib::Error> {
+    let params = (proxy.interface_name().as_str(), property).to_variant();
+    let get = format!("{PROPERTIES}.Get");
+    let flags = gio::DBusCallFlags::NO_AUTO_START;
+    let reply = proxy.call_future(&get, Some(&params), flags, TIMEOUT_MS).await?;
+    let (value,) = reply.get::<(glib::Variant,)>().ok_or_else(|| {
+        glib::Error::new(gio::IOErrorEnum::InvalidData, "Get answered with another type")
+    })?;
+    Ok(unboxed(value))
+}
+
 /// An error's message without the `GDBus.Error:<name>: ` gio puts in front of a remote one.
 pub fn readable(e: &glib::Error) -> String {
     let mut e = e.clone();
@@ -179,6 +208,35 @@ mod tests {
             let e = context.block_on(set_property(&proxy, "Count", twice)).expect_err("rejected");
             assert!(readable(&e).contains("Expected type"), "{}", readable(&e));
             assert!(!readable(&e).starts_with("GDBus.Error"));
+        });
+    }
+
+    #[test]
+    fn get_property_reads_from_the_daemon_and_changes_report_what_changed() {
+        on_main_context(|| {
+            let context = glib::MainContext::default();
+            let _owned = context.acquire().expect("the main context");
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let service = FakeService::start(&connect(&bus)).expect("the service");
+            service.own_name(true);
+            let flags = gio::DBusProxyFlags::DO_NOT_AUTO_START;
+            let making =
+                gio::DBusProxy::new_future(&connect(&bus), flags, None, Some(NAME), PATH, NAME);
+            let proxy = context.block_on(making).expect("a proxy");
+            let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+            let heard = seen.clone();
+            let _ids = on_properties_changed_with(&proxy, move |changed| {
+                heard.borrow_mut().push(glib::VariantDict::new(Some(changed)).contains("Count"));
+            });
+            service.set_count(7);
+            let reads = || context.block_on(get_property(&proxy, "Count")).ok();
+            assert!(crate::testing::run_until(|| reads().and_then(|v| v.get::<u32>()) == Some(7)));
+            assert!(crate::testing::run_until(|| seen.borrow().contains(&true)), "named Count");
+            let missing = context.block_on(get_property(&proxy, "Nothing"));
+            assert!(missing.is_err());
         });
     }
 

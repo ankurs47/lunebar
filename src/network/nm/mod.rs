@@ -15,29 +15,36 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
-use gtk::{gio, glib};
+use gtk::glib;
 
 use super::convert::Settings;
 use super::rates::Rates;
 use super::{Backend, Follow, Outcome, Request, Snapshot};
-use crate::dbus::{self, Bus, NameWatch};
-use crate::guard::Timer;
+use crate::dbus::{Bus, NameWatch, Object, WatchedProxy};
+use crate::guard::{Task, Timer};
 use crate::source::{Notifier, Source};
 use kinds::Kinds;
 use waits::Waits;
 
 const NAME: &str = "org.freedesktop.NetworkManager";
-const PATH: &str = "/org/freedesktop/NetworkManager";
-const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
-const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
+const ROOT: Object<'static> =
+    Object { name: NAME, path: "/org/freedesktop/NetworkManager", iface: NAME };
+const SETTINGS: Object<'static> = Object {
+    name: NAME,
+    path: "/org/freedesktop/NetworkManager/Settings",
+    iface: "org.freedesktop.NetworkManager.Settings",
+};
 
 pub struct NetworkManager {
+    bus: Bus,
     watch: RefCell<Option<NameWatch>>,
     running: Cell<bool>,
     generation: Cell<u64>,
     follow: Cell<Follow>,
-    root: RefCell<Option<gio::DBusProxy>>,
-    settings_root: RefCell<Option<gio::DBusProxy>>,
+    root: RefCell<Option<WatchedProxy>>,
+    settings_root: RefCell<Option<WatchedProxy>>,
+    /// Making the two roots; stopping abandons them.
+    opening: RefCell<Vec<Task>>,
     kinds: Kinds,
     /// Each profile's settings, by path, from `GetSettings`.
     settings: RefCell<BTreeMap<String, Option<Settings>>>,
@@ -55,17 +62,19 @@ pub struct NetworkManager {
 }
 
 impl NetworkManager {
-    pub fn new() -> Rc<Self> {
+    pub fn new(bus: Bus) -> Rc<Self> {
         let nm = Rc::new_cyclic(|weak: &Weak<Self>| {
             let refresh: Rc<dyn Fn()> = Rc::new(refresher(weak.clone()));
             Self {
+                kinds: Kinds::new(&bus, &refresh, Rc::new(profile_hook(weak.clone()))),
+                bus,
                 watch: RefCell::default(),
                 running: Cell::default(),
                 generation: Cell::default(),
                 follow: Cell::default(),
                 root: RefCell::default(),
                 settings_root: RefCell::default(),
-                kinds: Kinds::new(&refresh, Rc::new(profile_hook(weak.clone()))),
+                opening: RefCell::default(),
                 settings: RefCell::default(),
                 settled: Cell::default(),
                 snapshot: RefCell::default(),
@@ -85,7 +94,7 @@ impl NetworkManager {
     // `available` is NetworkManager owning its name, watched for the backend's life.
     fn watch_name(&self) {
         let weak = self.weak.clone();
-        let watch = NameWatch::on_bus(&Bus::System, NAME, move |owner| {
+        let watch = NameWatch::on_bus(&self.bus, NAME, move |owner| {
             if let Some(nm) = weak.upgrade() {
                 nm.snapshot.borrow_mut().available = owner.is_some();
                 nm.notifier.notify();
@@ -96,23 +105,24 @@ impl NetworkManager {
 
     fn start(&self) {
         self.running.set(true);
-        let generation = self.generation.get();
-        for (path, iface) in [(PATH, NAME), (SETTINGS_PATH, SETTINGS)] {
-            let weak = self.weak.clone();
-            dbus::system_proxy(NAME, path, iface, move |result| {
-                let Some(nm) = weak.upgrade().filter(|n| n.generation.get() == generation) else {
-                    return;
-                };
-                match result {
-                    Ok(proxy) => nm.connected(proxy, iface == NAME),
-                    Err(e) => log::warn!(target: "network", "can't reach the system bus: {e}"),
-                }
-            });
-        }
+        let tasks = [(ROOT, true), (SETTINGS, false)].map(|(at, is_root)| self.open(at, is_root));
+        self.opening.replace(tasks.into());
     }
 
-    fn connected(&self, proxy: gio::DBusProxy, is_root: bool) {
-        dbus::on_properties_changed(&proxy, refresher(self.weak.clone()));
+    fn open(&self, at: Object<'static>, is_root: bool) -> Task {
+        let (bus, weak) = (self.bus.clone(), self.weak.clone());
+        Task::spawn(|cancel| async move {
+            let result = WatchedProxy::open(&bus, at, &cancel).await;
+            let Some(nm) = weak.upgrade() else { return };
+            match result {
+                Ok(proxy) => nm.connected(proxy, is_root),
+                Err(e) => log::warn!(target: "network", "can't reach NetworkManager: {e}"),
+            }
+        })
+    }
+
+    fn connected(&self, proxy: WatchedProxy, is_root: bool) {
+        let proxy = proxy.on_properties_changed(refresher(self.weak.clone()));
         let slot = if is_root { &self.root } else { &self.settings_root };
         slot.replace(Some(proxy));
         self.refresh();
@@ -122,6 +132,7 @@ impl NetworkManager {
         self.running.set(false);
         self.settled.set(false);
         self.generation.set(self.generation.get() + 1);
+        self.opening.take();
         self.root.replace(None);
         self.settings_root.replace(None);
         self.kinds.all().iter().for_each(|k| k.clear());
@@ -140,16 +151,18 @@ fn refresher(weak: Weak<NetworkManager>) -> impl Fn() + 'static {
 }
 
 // A new profile proxy: fetch its settings now and whenever NetworkManager says they changed.
-fn profile_hook(weak: Weak<NetworkManager>) -> impl Fn(&str, &gio::DBusProxy) + 'static {
-    move |path, proxy| {
-        requests::fetch_settings(&weak, path, proxy);
+fn profile_hook(
+    weak: Weak<NetworkManager>,
+) -> impl Fn(&str, WatchedProxy) -> WatchedProxy + 'static {
+    move |path, watched| {
+        requests::fetch_settings(&weak, path, watched.proxy());
         let (weak, path) = (weak.clone(), path.to_owned());
-        dbus::on_signal(proxy, move |signal, _| {
+        watched.on_signal(move |signal, _| {
             let Some(nm) = weak.upgrade().filter(|_| signal == "Updated") else { return };
             if let Some(proxy) = nm.kinds.profiles.get(&path) {
                 requests::fetch_settings(&nm.weak, &path, &proxy);
             }
-        });
+        })
     }
 }
 
@@ -190,5 +203,35 @@ impl Source for NetworkManager {
 impl Backend for NetworkManager {
     fn send(&self, request: Request) -> Outcome {
         requests::send(self.weak.clone(), request)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gtk::glib::prelude::*;
+
+    use super::*;
+    use crate::fakes::bus::PrivateBus;
+    use crate::testing::{connect, on_main_context, run_until};
+
+    #[test]
+    fn stopping_frees_the_roots_and_what_was_being_made() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let nm = NetworkManager::new(Bus::Given(connect(&bus)));
+            nm.follow(Follow { state: true, ..Follow::default() });
+            let ready = || nm.root.borrow().is_some() && nm.settings_root.borrow().is_some();
+            assert!(run_until(ready), "roots for a NetworkManager that isn't running");
+            let root = nm.root.borrow().as_ref().map(|r| r.proxy().downgrade());
+            let settings = nm.settings_root.borrow().as_ref().map(|r| r.proxy().downgrade());
+
+            nm.follow(Follow::default());
+            assert!(root.is_some_and(|p| p.upgrade().is_none()), "the root is freed");
+            assert!(settings.is_some_and(|p| p.upgrade().is_none()), "the settings root is freed");
+            assert!(nm.opening.borrow().is_empty());
+        });
     }
 }

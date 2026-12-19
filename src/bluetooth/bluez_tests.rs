@@ -26,7 +26,7 @@ fn setup() -> Option<Setup> {
         return None;
     };
     let fake = FakeBluez::start(&connect(&bus));
-    let bluez = Bluez::on(Some(connect(&bus)));
+    let bluez = Bluez::new(Bus::Given(connect(&bus)));
     let notified = Rc::new(Cell::new(0));
     let counted = notified.clone();
     bluez.listen(Rc::new(move || counted.set(counted.get() + 1)));
@@ -68,7 +68,7 @@ fn the_adapter_and_its_devices_are_followed_and_stopping_keeps_them() {
 fn without_bluez_it_is_unavailable_once_connected_not_before() {
     on_main_context(|| {
         let Some(bus) = PrivateBus::start() else { return };
-        let bluez = Bluez::on(Some(connect(&bus)));
+        let bluez = Bluez::new(Bus::Given(connect(&bus)));
         let notified = Rc::new(Cell::new(0));
         let counted = notified.clone();
         bluez.listen(Rc::new(move || counted.set(counted.get() + 1)));

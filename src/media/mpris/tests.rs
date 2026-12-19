@@ -1,6 +1,6 @@
 // The MPRIS backend against scripted players on a private bus: a player appearing with its
 // properties, changing, being asked something, and going.
-use gtk::glib;
+use gtk::glib::{self, prelude::*};
 
 use super::player::PATH;
 use super::*;
@@ -71,7 +71,7 @@ fn a_player_appears_changes_is_asked_and_goes() {
                 ("CanSeek", "true"),
             ],
         );
-        let mpris = Mpris::on_connection(client);
+        let mpris = Mpris::new(Bus::Given(client));
         mpris.follow(Follow { players: true, position: true });
         let owner = NameOwner::new(&server, NAME, |_| {});
         assert!(run_until(|| mpris.snapshot().players.len() == 1), "the player is listed");
@@ -96,8 +96,10 @@ fn a_player_appears_changes_is_asked_and_goes() {
         mpris.send(Request::Command(NAME.into(), Command::Pause), Box::new(|_| {}));
         assert!(run_until(|| player.calls().iter().any(|c| c.starts_with("Pause"))), "asked");
 
+        let proxy = mpris.players.borrow()[NAME].player_proxy().downgrade();
         drop(owner);
         assert!(run_until(|| mpris.snapshot().players.is_empty()), "the player went");
+        assert!(run_until(|| proxy.upgrade().is_none()), "its proxy is freed");
         mpris.follow(Follow::default());
         assert!(!mpris.following());
     });

@@ -318,3 +318,23 @@ fn an_item_whose_object_is_gone_is_given_up_on_the_first_answer() {
         assert_eq!(calls.load(Ordering::Relaxed), 1, "one call");
     });
 }
+
+#[test]
+fn a_removed_item_is_freed() {
+    on_main_context(|| {
+        let Some(bus) = PrivateBus::start() else {
+            println!("skipped: no dbus-daemon");
+            return;
+        };
+        let (host, app) = (connect(&bus), connect(&bus));
+        let folder = temp_dir();
+        let sni = Sni::on(&host, folder.path().to_owned());
+        let id = format!("{}{ITEM_PATH}", app.unique_name().expect("a unique name"));
+        sni.add(&id);
+        let proxy = sni.proxy(&id).expect("followed");
+        let weak = Rc::downgrade(&proxy);
+        drop(proxy);
+        sni.remove(&id);
+        assert!(run_until(|| weak.upgrade().is_none()), "the item and its read are freed");
+    });
+}

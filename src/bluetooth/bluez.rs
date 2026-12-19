@@ -7,7 +7,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::{Rc, Weak};
-use std::time::Duration;
 
 use futures_channel::oneshot;
 use gtk::gio::prelude::*;
@@ -15,12 +14,11 @@ use gtk::{gio, glib};
 
 use super::convert::{self, ADAPTER, BATTERY, DEVICE, Object};
 use super::{Backend, Follow, Outcome, Request, Snapshot, requests};
-use crate::dbus;
-use crate::guard::Handlers;
+use crate::dbus::{self, Bus};
+use crate::guard::{Handlers, Task};
 use crate::source::{Notifier, Source};
 
 const NAME: &str = "org.bluez";
-const CONNECT_WITHIN: Duration = Duration::from_secs(5);
 /// The client's signals that change what it lists.
 const CHANGES: [&str; 5] = [
     "object-added",
@@ -31,10 +29,10 @@ const CHANGES: [&str; 5] = [
 ];
 
 pub struct Bluez {
-    /// A test's private bus; the system bus if `None`.
-    bus: Option<gio::DBusConnection>,
-    /// Odd while followed; a reply for another generation no longer counts.
-    generation: Cell<u64>,
+    bus: Bus,
+    running: Cell<bool>,
+    /// Making the client; stopping abandons it.
+    starting: RefCell<Option<Task>>,
     follow: Cell<Follow>,
     client: RefCell<Option<gio::DBusObjectManagerClient>>,
     handlers: RefCell<Option<Handlers<gio::DBusObjectManagerClient>>>,
@@ -50,16 +48,12 @@ pub struct Bluez {
 }
 
 impl Bluez {
-    /// On the system bus.
-    pub fn new() -> Rc<Self> {
-        Self::on(None)
-    }
-
-    /// On `bus`, the system bus if `None`.
-    pub fn on(bus: Option<gio::DBusConnection>) -> Rc<Self> {
+    /// On `bus`: the system bus, or in tests the connection they made.
+    pub fn new(bus: Bus) -> Rc<Self> {
         Rc::new_cyclic(|weak| Self {
             bus,
-            generation: Cell::default(),
+            running: Cell::default(),
+            starting: RefCell::default(),
             follow: Cell::default(),
             client: RefCell::default(),
             handlers: RefCell::default(),
@@ -73,24 +67,21 @@ impl Bluez {
     }
 
     fn following(&self) -> bool {
-        self.generation.get() % 2 == 1
+        self.running.get()
     }
 
     fn start(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
+        self.running.set(true);
         let (weak, bus) = (self.weak.clone(), self.bus.clone());
-        glib::spawn_future_local(async move {
-            let made = glib::future_with_timeout(CONNECT_WITHIN, client(bus)).await;
-            let Some(b) = weak.upgrade().filter(|b| b.generation.get() == generation) else {
-                return;
-            };
+        let task = Task::spawn(|cancel| async move {
+            let made = client(&bus, &cancel).await;
+            let Some(b) = weak.upgrade() else { return };
             match made {
-                Ok(Ok(client)) => b.connected(client),
-                Ok(Err(e)) => b.unreachable(&dbus::readable(&e)),
-                Err(_) => b.unreachable("no answer from the bus"),
+                Ok(client) => b.connected(client),
+                Err(e) => b.unreachable(&dbus::readable(&e)),
             }
         });
+        self.starting.replace(Some(task));
     }
 
     // No client: requests waiting fail now, and the fields read unavailable rather than pending.
@@ -131,7 +122,8 @@ impl Bluez {
         if let Some(path) = self.discovering_on.take() {
             self.call_adapter(&path, "StopDiscovery", |_| {});
         }
-        self.generation.set(self.generation.get() + 1);
+        self.running.set(false);
+        self.starting.take();
         self.handlers.replace(None);
         self.client.replace(None);
         self.waiting.take();
@@ -146,7 +138,7 @@ impl Bluez {
             self.waiting.borrow_mut().push(done);
         }
         async move {
-            match glib::future_with_timeout(CONNECT_WITHIN, receiver).await {
+            match glib::future_with_timeout(dbus::TIMEOUT, receiver).await {
                 Ok(Ok(())) => Ok(()),
                 _ => Err("BlueZ isn't reachable".to_owned()),
             }
@@ -230,8 +222,7 @@ impl Bluez {
     fn call_adapter(&self, path: &str, method: &'static str, then: impl FnOnce(bool) + 'static) {
         let Some(proxy) = self.proxy(path, ADAPTER) else { return then(true) };
         glib::spawn_future_local(async move {
-            let flags = gio::DBusCallFlags::NO_AUTO_START;
-            let result = proxy.call_future(method, None, flags, dbus::TIMEOUT_MS).await;
+            let result = dbus::call_on(&proxy, method, None).await;
             if let Err(e) = &result {
                 log::warn!(target: "bluetooth", "{method}: {}", dbus::readable(e));
             }
@@ -263,22 +254,21 @@ impl Drop for Busy {
     }
 }
 
+// The ObjectManager client for BlueZ, within the bus timeout; it never starts BlueZ.
 async fn client(
-    bus: Option<gio::DBusConnection>,
+    bus: &Bus,
+    cancel: &gio::Cancellable,
 ) -> Result<gio::DBusObjectManagerClient, glib::Error> {
-    let connection = match bus {
-        Some(bus) => bus,
-        None => gio::bus_get_future(gio::BusType::System).await?,
-    };
+    let connection = bus.connect_until(cancel).await?;
     let flags = gio::DBusObjectManagerClientFlags::DO_NOT_AUTO_START;
-    gio::DBusObjectManagerClient::new_future_with_fn(
+    let making = gio::DBusObjectManagerClient::new_future_with_fn(
         &connection,
         flags,
         NAME,
         "/",
         dbus::proxy_type,
-    )
-    .await
+    );
+    crate::io::within(dbus::TIMEOUT, cancel, making, || format!("no answer from {NAME}")).await
 }
 
 impl Source for Bluez {
