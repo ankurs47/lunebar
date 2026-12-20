@@ -96,6 +96,8 @@ export class Source extends Cell {
     running = null;
     /** @internal Whether a value was set since it started. */
     fresh = false;
+    /** @internal @type {Cell<number> | null} made when a `history` first samples the source */
+    update_count = null;
     /** @internal */
     linger_timer = 0;
     /** @internal The derives, effects and `ready()` calls reading it. */
@@ -142,6 +144,7 @@ export class Source extends Cell {
     set = (value) => {
         this.fresh = true;
         this.write(value);
+        this.update_count?.write(this.update_count.peek() + 1);
         const waiters = [...this.waiters];
         this.waiters.clear();
         for (const resolve of waiters) resolve();
@@ -281,7 +284,9 @@ function keyed(make, key, linger, forget) {
 
 /**
  * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
- * into a derive, or a value), oldest first, gathered while it is read.
+ * into a derive, or a value), oldest first, gathered while it is read. A source's every update is
+ * recorded, a repeat of the last value too, so a sampled source gives one point per tick; any
+ * other signal, a derive of a source included, records when it changes.
  *
  * @template T
  * @param {import('./signal.js').Signal<T> | (() => T) | T} value
@@ -295,9 +300,28 @@ export function history(value, n) {
     /** @type {Source<T[]>} */
     const values = new Source({
         init: /** @type {T[]} */ ([]),
-        start: (set) => effect(() => copy([...values.peek(), signal.get()].slice(-n), set)),
+        start: (set) =>
+            effect(() => {
+                const latest = sample(signal);
+                copy([...values.peek(), latest].slice(-n), set);
+            }),
     });
     return values;
+}
+
+/**
+ * The signal's value, tracking each update of a source and not only a change of its value.
+ *
+ * @template T
+ * @param {import('./signal.js').Signal<T>} signal
+ * @returns {T}
+ */
+function sample(signal) {
+    if (signal instanceof Source) {
+        signal.update_count ??= new Cell(0);
+        signal.update_count.get();
+    }
+    return signal.get();
 }
 
 /** @type {import('./checks.js').Check} */
