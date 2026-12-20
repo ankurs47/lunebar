@@ -7,3 +7,4 @@ node_modules/
 /target/
 # Agent worktrees.
 /.claude/worktrees/
+__pycache__/

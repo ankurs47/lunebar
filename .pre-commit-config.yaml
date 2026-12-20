@@ -84,7 +84,22 @@ repos:
         language: node
         additional_dependencies: ["typedoc@0.28.20", "typescript@5.9.3"]
         entry: tools/docs/reference.sh
-        files: ^(js/lunebar/|tools/docs/|types/globals\.d\.ts$|tsconfig\.json$)
+        files: ^(js/lunebar/|tools/docs/reference|types/globals\.d\.ts$|tsconfig\.json$)
+        pass_filenames: false
+      # The code of the examples in the docs' pages (tools/docs/examples.py) and each page's sidebar,
+      # from the example files and the headings; the screenshots are tools/docs/shots.sh's, by hand.
+      - id: docs-examples
+        name: docs examples and sidebars (generated)
+        language: system
+        entry: sh -c 'python3 tools/docs/examples.py && python3 tools/docs/toc.py'
+        files: ^(docs/\w+\.html$|docs/shots/|tools/docs/(examples|toc)\.py$|tools/docs/shots/examples/)
+        pass_filenames: false
+      # The docs tools' own tests (tools/docs/test_*.py).
+      - id: docs-tools-tests
+        name: docs tools (unit tests)
+        language: system
+        entry: python3 -m unittest discover -s tools/docs -q
+        files: ^tools/docs/.*\.py$
         pass_filenames: false
       # The default config, the starter config, the examples and tests/types/ against
       # types/lunebar.d.ts alone, as a user's editor sees them.

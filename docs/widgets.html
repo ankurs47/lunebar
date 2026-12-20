@@ -56,13 +56,23 @@
         </div>
         <div class="tree-branch">
           <a class="tree-link sub2" href="#layout">Layout</a>
+          <a class="tree-link sub2" href="#layout-examples">Layout examples</a>
           <a class="tree-link sub2" href="#gap">Gap</a>
           <a class="tree-link sub2" href="#text-icons-and-media">Text, icons and media</a>
           <a class="tree-link sub2" href="#controls-and-data">Controls and data</a>
+          <a class="tree-link sub2" href="#control-examples">Text and control examples</a>
           <a class="tree-link sub2" href="#buttons">Buttons</a>
         </div>
       </div>
-      <a class="tree-link sub" href="#behavior">Behavior widgets</a>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#behavior">Behavior widgets</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Behavior widgets"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#behavior-examples">Behavior widget examples</a>
+        </div>
+      </div>
       <div class="tree-section">
         <div class="tree-row">
           <a class="tree-link sub" href="#parts">Parts</a>
@@ -72,6 +82,7 @@
           <a class="tree-link sub2" href="#structure">Structure</a>
           <a class="tree-link sub2" href="#data">Data</a>
           <a class="tree-link sub2" href="#controls">Controls</a>
+          <a class="tree-link sub2" href="#part-examples">Part examples</a>
         </div>
       </div>
       <a class="tree-link sub" href="#define">Defining widgets</a>
@@ -202,6 +213,195 @@ left out, so a hint can show only while its input does something.</p>
 <tr><td><code>w.show</code></td><td><code>(when, child, fallback)</code></td><td>Builds a branch only while <code>when</code> is truthy; disposes it after</td></tr>
 <tr><td><code>w.match</code></td><td><code>(value, { [v]: child }, fallback)</code></td><td>Like <code>w.show</code>, picking the child by value</td></tr>
 </table>
+<h3 id="layout-examples">Layout examples</h3>
+<p>Each example is a bar entry or the content of a dropdown, shown over dummy data in the default
+theme, in your system's light or dark scheme. The code is the code that was photographed.</p>
+<h4 id="example-row"><code>w.row</code></h4>
+<p>A horizontal box. Children are spaced by <code>gap</code>.</p>
+<!-- example: row "w.row in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.row(
+    [w.icon('weather-clear-symbolic'), w.label('Clear'), w.label('21°C', { emphasis: 'dim' })],
+    { gap: 'md' },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/row-dark.png"><img src="shots/row-light.png" alt="w.row in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-column"><code>w.column</code></h4>
+<p>A vertical box.</p>
+<!-- example: column "w.column in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column(
+    [w.text('Disk', { role: 'title' }), w.label('412 GB of 512 GB used'), w.progress(80)],
+    { gap: 'md' },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/column-dark.png"><img src="shots/column-light.png" alt="w.column in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-bar_group"><code>w.group</code></h4>
+<p>A row that draws one pill around its children and hides while none of them is visible.</p>
+<!-- example: bar_group "w.group on a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+// One rounded pill around its children; it hides while none of them is visible.
+export default w.group([w.volume(), w.brightness(), w.battery()]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/bar_group-dark.png"><img src="shots/bar_group-light.png" alt="w.group on a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-grid"><code>w.grid</code></h4>
+<p>Children fill the columns in order.</p>
+<!-- example: grid "w.grid in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.grid(
+    ['CPU', '23%', 'Memory', '6.1 GB', 'Swap', '0 B', 'Load', '0.42'].map((t, i) =&gt;
+        w.label(t, { emphasis: i % 2 ? 'strong' : 'dim' }),
+    ),
+    { columns: 2, gap: 'md' },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/grid-dark.png"><img src="shots/grid-light.png" alt="w.grid in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-flow"><code>w.flow</code></h4>
+<p>Wrapping chips: a line breaks after <code>max_per_line</code> children.</p>
+<!-- example: flow "w.flow in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.flow(
+    ['rust', 'gtk4', 'wayland', 'javascript', 'quickjs', 'sway', 'hyprland', 'niri'].map((t) =&gt;
+        w.chip(t),
+    ),
+    { max_per_line: 4, spacing: 6 },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/flow-dark.png"><img src="shots/flow-light.png" alt="w.flow in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-scroll"><code>w.scroll</code></h4>
+<p>A scrollable area, limited by <code>max_height</code>.</p>
+<!-- example: scroll "w.scroll in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.scroll(
+    w.column(
+        ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'].map((n) =&gt;
+            w.item({ title: n }),
+        ),
+    ),
+    { max_height: 160 },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/scroll-dark.png"><img src="shots/scroll-light.png" alt="w.scroll in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-overlay"><code>w.overlay</code></h4>
+<p>The first child is the base; the others sit over it, placed with <code>halign</code> and <code>valign</code>.</p>
+<!-- example: overlay "w.overlay in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+// The badge sits over the icon's corner.
+export default w.overlay([
+    w.icon('mail-unread-symbolic', { size: 'lg' }),
+    w.label('3', { class: 'badge', halign: 'end', valign: 'start' }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/overlay-dark.png"><img src="shots/overlay-light.png" alt="w.overlay in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-stack"><code>w.stack</code></h4>
+<p>Shows the page the signal names.</p>
+<!-- example: stack "w.stack in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const page = state('b');
+export default w.column([
+    w.choices(page, ['a', 'b', 'c'], { names: { a: 'Page A', b: 'Page B', c: 'Page C' } }),
+    w.stack(page, {
+        a: w.label('First page'),
+        b: w.label('Second page'),
+        c: w.label('Third page'),
+    }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/stack-dark.png"><img src="shots/stack-light.png" alt="w.stack in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-revealer"><code>w.revealer</code></h4>
+<p>Shows or hides its child with a transition.</p>
+<!-- example: revealer "w.revealer in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([
+    w.label('Always shown'),
+    w.revealer(true, w.label('Revealed while its signal is true', { emphasis: 'dim' })),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/revealer-dark.png"><img src="shots/revealer-light.png" alt="w.revealer in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-separator"><code>w.separator</code></h4>
+<p>A divider line.</p>
+<!-- example: separator "w.separator in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([w.label('Above'), w.separator(), w.label('Below')], { gap: 'md' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/separator-dark.png"><img src="shots/separator-light.png" alt="w.separator in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-each"><code>w.each</code></h4>
+<p>One child per item of a signal, kept by <code>key</code> as the list changes.</p>
+<!-- example: each "w.each in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const files = state([
+    { id: 1, name: 'init.js' },
+    { id: 2, name: 'style.css' },
+    { id: 3, name: 'themes/' },
+]);
+export default w.column(w.each(files, (file) =&gt; w.item({ title: file.name }), { key: 'id' }));</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/each-dark.png"><img src="shots/each-light.png" alt="w.each in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-show"><code>w.show</code></h4>
+<p>Builds one branch while its condition holds and the other after.</p>
+<!-- example: show "w.show in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const online = state(true);
+export default w.column([
+    w.switch(online),
+    w.show(
+        online,
+        w.label('Connected', { tone: 'success' }),
+        w.label('Offline', { tone: 'danger' }),
+    ),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/show-dark.png"><img src="shots/show-light.png" alt="w.show in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-match"><code>w.match</code></h4>
+<p>Like <code>w.show</code>, choosing the child by the value.</p>
+<!-- example: match "w.match in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const mode = state('work');
+export default w.column([
+    w.choices(mode, ['work', 'play'], { names: { work: 'Work', play: 'Play' } }),
+    w.match(mode, { work: w.label('Focus: 3 tasks left'), play: w.label('Enjoy the evening') }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/match-dark.png"><img src="shots/match-light.png" alt="w.match in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="gap">Gap</h3>
 <p>The space between a row's, column's, group's or grid's children is a step of the theme's
 space scale, never pixels, so <code>--density</code> and the theme's gaps apply everywhere:</p>
@@ -239,6 +439,164 @@ dropdown's content, a part's own gap. The step becomes the class <code>.gap-&lt;
 <tr><td><code>w.graph</code></td><td><code>(values, { kind, min, max, reference, smooth })</code></td><td>A graph; <code>line</code>, <code>area</code>, <code>bars</code>. Pairs with <code>bar.history</code></td></tr>
 </table>
 
+<h3 id="control-examples">Text and control examples</h3>
+<h4 id="example-label"><code>w.label</code></h4>
+<p>Plain text, markup, emphasis and tone.</p>
+<!-- example: label "w.label in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([
+    w.label('A plain label'),
+    w.label('&lt;b&gt;Bold&lt;/b&gt; and &lt;i&gt;italic&lt;/i&gt; markup', { markup: true }),
+    w.label('Dim text', { emphasis: 'dim' }),
+    w.label('A tone', { tone: 'accent' }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/label-dark.png"><img src="shots/label-light.png" alt="w.label in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-text"><code>w.text</code></h4>
+<p>Text by role: display, title, body and detail.</p>
+<!-- example: text "w.text in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([
+    w.text('Display', { role: 'display' }),
+    w.text('Title', { role: 'title' }),
+    w.text('Body text reads at the regular size.', { role: 'body' }),
+    w.text('Detail is smaller and quieter.', { role: 'detail' }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/text-dark.png"><img src="shots/text-light.png" alt="w.text in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-icon"><code>w.icon</code></h4>
+<p>An icon from <code>bar.icon</code> or the icon theme, at a size.</p>
+<!-- example: icon "w.icon in a dropdown" -->
+<figure class="example">
+<pre><code>import { icon, w } from 'lunebar';
+
+export default w.row(
+    [icon.wifi(80), icon.battery(54), icon.volume(30), icon.cpu, 'folder-symbolic'].map((i) =&gt;
+        w.icon(i, { size: 'lg' }),
+    ),
+    { gap: 'lg' },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/icon-dark.png"><img src="shots/icon-light.png" alt="w.icon in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-button"><code>w.button</code></h4>
+<p>Buttons by variant and tone.</p>
+<!-- example: button "w.button in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.row([
+    w.button('Default', { on_click() {} }),
+    w.button('Tinted', { variant: 'tinted', tone: 'accent', on_click() {} }),
+    w.button('Filled', { variant: 'filled', tone: 'success', on_click() {} }),
+    w.button('Outline', { variant: 'outline', tone: 'danger', on_click() {} }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/button-dark.png"><img src="shots/button-light.png" alt="w.button in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-icon_button"><code>w.icon_button</code></h4>
+<p>Icons in square buttons.</p>
+<!-- example: icon_button "w.icon_button in a dropdown" -->
+<figure class="example">
+<pre><code>import { icon, w } from 'lunebar';
+
+export default w.row(
+    [icon.close, 'view-refresh-symbolic', 'preferences-system-symbolic'].map((i) =&gt;
+        w.icon_button(i, { tooltip: 'Action', on_click() {} }),
+    ),
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/icon_button-dark.png"><img src="shots/icon_button-light.png" alt="w.icon_button in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-slider"><code>w.slider</code></h4>
+<p>Sets a writable signal.</p>
+<!-- example: slider "w.slider in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const volume = state(65);
+export default w.panel({
+    title: 'Sound',
+    body: [
+        w.row([w.label('Volume'), w.slider(volume, { orientation: 'horizontal', hexpand: true })]),
+        w.row([
+            w.label('Balance'),
+            w.slider(state(50), { orientation: 'horizontal', hexpand: true }),
+        ]),
+    ],
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/slider-dark.png"><img src="shots/slider-light.png" alt="w.slider in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-switch"><code>w.switch</code></h4>
+<p>Sets a writable boolean signal.</p>
+<!-- example: switch "w.switch in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+export default w.column([
+    w.item({ title: 'Wi-Fi', trailing: w.switch(state(true)) }),
+    w.item({ title: 'Bluetooth', trailing: w.switch(state(false)) }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/switch-dark.png"><img src="shots/switch-light.png" alt="w.switch in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-entry"><code>w.entry</code></h4>
+<p>Text input, with a placeholder or as a password field.</p>
+<!-- example: entry "w.entry in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+export default w.column([
+    w.entry(state(''), { placeholder: 'Search' }),
+    w.entry(state('hunter2'), { password: true }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/entry-dark.png"><img src="shots/entry-light.png" alt="w.entry in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-progress"><code>w.progress</code></h4>
+<p>A level bar; a mark turns a block into a warning once the value passes it.</p>
+<!-- example: progress "w.progress in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+// Marks become block classes; 70 and over is a warning.
+export default w.column([w.progress(35), w.progress(82, { marks: { warning: 70 } })], {
+    gap: 'md',
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/progress-dark.png"><img src="shots/progress-light.png" alt="w.progress in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-spinner"><code>w.spinner</code></h4>
+<p>A busy indicator.</p>
+<!-- example: spinner "w.spinner in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.row([w.spinner(true), w.label('Scanning for networks')], { gap: 'md' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/spinner-dark.png"><img src="shots/spinner-light.png" alt="w.spinner in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-graph"><code>w.graph</code></h4>
+<p>Values as an area or as bars.</p>
+<!-- example: graph "w.graph in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+const values = [12, 18, 15, 30, 42, 38, 55, 48, 60, 52, 44, 58, 70, 64, 50, 46, 40, 52, 61, 57];
+export default w.column(
+    [w.graph(values, { kind: 'area', max: 100 }), w.graph(values, { kind: 'bars', max: 100 })],
+    { gap: 'md' },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/graph-dark.png"><img src="shots/graph-light.png" alt="w.graph in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="buttons">Buttons</h3>
 <p><code>w.button</code> and <code>w.icon_button</code> need a primary click action:
 <code>on_click</code>, or a <code>dropdown</code> the left button opens (its default). Anything else
@@ -285,6 +643,102 @@ rows. A built-in rendered as a behavior widget is one widget with both classes
 (<code>.cycle.power_profile</code>); the props a user gives still replace the built-in's own, but
 for <code>class</code>, which adds to its state classes.</p>
 
+<h3 id="behavior-examples">Behavior widget examples</h3>
+<h4 id="example-counter"><code>w.counter</code></h4>
+<p>An icon and a count that hides at 0.</p>
+<!-- example: counter "w.counter in a dropdown" -->
+<figure class="example">
+<pre><code>import { icon, state, w } from 'lunebar';
+
+export default w.row([
+    w.counter(icon.bell, state(3)),
+    w.counter('mail-unread-symbolic', state(12)),
+    w.counter('mail-unread-symbolic', state(0)),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/counter-dark.png"><img src="shots/counter-light.png" alt="w.counter in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-meter"><code>w.meter</code></h4>
+<p>An icon and a value, with a level shown as a tone.</p>
+<!-- example: meter "w.meter in a dropdown" -->
+<figure class="example">
+<pre><code>import { icon, state, w } from 'lunebar';
+
+export default w.column([
+    w.meter(icon.cpu, state(23), { label: 'CPU' }),
+    w.meter(icon.memory, state(81), { label: 'Memory' }),
+    w.meter(icon.battery(12), state(12), { label: 'Battery', levels: { warning: 30, danger: 15 } }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/meter-dark.png"><img src="shots/meter-light.png" alt="w.meter in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-toggle"><code>w.toggle</code></h4>
+<p>A bar button with an icon for each state.</p>
+<!-- example: toggle "w.toggle in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+export default w.row([
+    w.toggle(state(true), {
+        icons: ['network-wireless-offline-symbolic', 'network-wireless-symbolic'],
+        label: 'Wi-Fi',
+    }),
+    w.toggle(state(false), {
+        icons: ['bluetooth-disabled-symbolic', 'bluetooth-active-symbolic'],
+        label: 'Bluetooth',
+    }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/toggle-dark.png"><img src="shots/toggle-light.png" alt="w.toggle in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-cycle"><code>w.cycle</code></h4>
+<p>Icon and name of the current choice; a click moves to the next.</p>
+<!-- example: cycle "w.cycle in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+export default w.cycle(state('balanced'), ['power-saver', 'balanced', 'performance'], {
+    names: { 'power-saver': 'Saver', balanced: 'Balanced', performance: 'Performance' },
+    icons: {
+        'power-saver': 'battery-level-80-symbolic',
+        balanced: 'power-profile-balanced-symbolic',
+        performance: 'power-profile-performance-symbolic',
+    },
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/cycle-dark.png"><img src="shots/cycle-light.png" alt="w.cycle in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-actions"><code>w.actions</code></h4>
+<p>A column of clickable rows.</p>
+<!-- example: actions "w.actions in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.actions([
+    { label: 'Lock', icon: 'system-lock-screen-symbolic', run() {} },
+    { label: 'Suspend', icon: 'media-playback-pause-symbolic', detail: 'Ctrl+S', run() {} },
+    { label: 'Restart', icon: 'view-refresh-symbolic', run() {} },
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/actions-dark.png"><img src="shots/actions-light.png" alt="w.actions in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-menu"><code>w.menu</code></h4>
+<p>A button whose dropdown is a list of actions.</p>
+<!-- example: menu "w.menu in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.menu(
+    'view-more-symbolic',
+    [
+        { label: 'Reload config', run() {} },
+        { label: 'Open config folder', run() {} },
+    ],
+    { name: 'menu' },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/menu-dark.png"><img src="shots/menu-light.png" alt="w.menu in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="parts">Parts</h2>
 <p>The layouts the built-ins' dropdowns share, exported from <code>w</code> and written with
 <code>w.define</code>, so each takes the common props too and carries its type as a class. Use them
@@ -331,6 +785,280 @@ a signal or a function) except children, handlers and the writable signals an in
 <tr><td><code>w.choices(value, options, { names, icons })</code></td><td>A homogeneous row of buttons, the current one <code>.selected</code>; a click sets the writable <code>value</code>; <code>.choices</code></td></tr>
 </table>
 
+<h3 id="part-examples">Part examples</h3>
+<h4 id="example-header"><code>w.header</code></h4>
+<p>A title with its subtitle, icon and a pill.</p>
+<!-- example: header "w.header in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.header('Wi-Fi', {
+    subtitle: '2 networks in range',
+    icon: 'network-wireless-symbolic',
+    pill: 'On',
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/header-dark.png"><img src="shots/header-light.png" alt="w.header in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-panel"><code>w.panel</code></h4>
+<p>A dropdown shell: header, body and footer.</p>
+<!-- example: panel "w.panel in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.panel({
+    title: 'Wi-Fi',
+    icon: 'network-wireless-symbolic',
+    subtitle: '2 networks in range',
+    body: [
+        w.item({ title: 'Home', trailing: '72%' }),
+        w.item({ title: 'Cafe Aroma', trailing: '80%' }),
+    ],
+    footer: w.button('Rescan', { on_click() {} }),
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/panel-dark.png"><img src="shots/panel-light.png" alt="w.panel in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-section"><code>w.section</code></h4>
+<p>A titled group of rows.</p>
+<!-- example: section "w.section in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.section('Devices', [
+    w.item({ title: 'Headphones' }),
+    w.item({ title: 'Speakers' }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/section-dark.png"><img src="shots/section-light.png" alt="w.section in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-banner"><code>w.banner</code></h4>
+<p>A message in a tone.</p>
+<!-- example: banner "w.banner in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([
+    w.banner('Connected', { tone: 'success' }),
+    w.banner('Battery is low', { tone: 'warning' }),
+    w.banner('Could not reach the server', { tone: 'danger' }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/banner-dark.png"><img src="shots/banner-light.png" alt="w.banner in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-chip"><code>w.chip</code></h4>
+<p>A small label or filter.</p>
+<!-- example: chip "w.chip in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.row([
+    w.chip('All'),
+    w.chip('Unread', { icon: 'mail-unread-symbolic' }),
+    w.chip('Starred', { on_click() {} }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/chip-dark.png"><img src="shots/chip-light.png" alt="w.chip in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-empty"><code>w.empty</code></h4>
+<p>What a list shows when it has nothing.</p>
+<!-- example: empty "w.empty in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.empty('network-wireless-offline-symbolic', 'No networks', {
+    note: 'Turn Wi-Fi on to scan.',
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/empty-dark.png"><img src="shots/empty-light.png" alt="w.empty in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-list"><code>w.list</code></h4>
+<p>One row per item, with an empty state.</p>
+<!-- example: list "w.list in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const devices = state([
+    { id: 'a', name: 'Headphones' },
+    { id: 'b', name: 'Speakers' },
+    { id: 'c', name: 'HDMI' },
+]);
+export default w.list(devices, (d) =&gt; w.item({ title: d.name }), {
+    key: 'id',
+    empty: 'No devices',
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/list-dark.png"><img src="shots/list-light.png" alt="w.list in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-strip"><code>w.strip</code></h4>
+<p>Items in a horizontal strip.</p>
+<!-- example: strip "w.strip in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const apps = state([
+    { id: 'a', name: 'Files' },
+    { id: 'b', name: 'Terminal' },
+    { id: 'c', name: 'Browser' },
+]);
+export default w.strip(apps, (a) =&gt; w.chip(a.name), { key: 'id' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/strip-dark.png"><img src="shots/strip-light.png" alt="w.strip in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-module"><code>w.module</code></h4>
+<p>A bar entry made of parts.</p>
+<!-- example: module "w.module in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+// A bar entry made of parts: a pill with an icon and text.
+export default w.module([w.icon('weather-clear-symbolic'), w.label('21°C')]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/module-dark.png"><img src="shots/module-light.png" alt="w.module in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-item"><code>w.item</code></h4>
+<p>A row: icon, title, subtitle and a trailing value; selected and tones.</p>
+<!-- example: item "w.item in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([
+    w.item({
+        icon: 'network-wireless-symbolic',
+        title: 'Home',
+        subtitle: 'Connected',
+        trailing: '72%',
+    }),
+    w.item({
+        icon: 'network-wireless-symbolic',
+        title: 'Cafe Aroma',
+        subtitle: 'Open',
+        selected: true,
+    }),
+    w.item({
+        icon: 'network-wireless-symbolic',
+        title: 'Neighbour',
+        subtitle: 'Out of range',
+        tone: 'danger',
+    }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/item-dark.png"><img src="shots/item-light.png" alt="w.item in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-facts"><code>w.facts</code></h4>
+<p>Key and value pairs.</p>
+<!-- example: facts "w.facts in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.facts([
+    ['Address', '192.168.1.20'],
+    ['Gateway', '192.168.1.1'],
+    ['DNS', '1.1.1.1'],
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/facts-dark.png"><img src="shots/facts-light.png" alt="w.facts in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-table"><code>w.table</code></h4>
+<p>Rows of cells in aligned columns.</p>
+<!-- example: table "w.table in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.table(
+    [
+        ['Process', 'CPU', 'Memory'],
+        ['firefox', '12%', '1.4 GB'],
+        ['code', '8%', '980 MB'],
+        ['foot', '1%', '64 MB'],
+    ],
+    { columns: 3, keys: true },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/table-dark.png"><img src="shots/table-light.png" alt="w.table in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-stat"><code>w.stat</code></h4>
+<p>A caption over a value, with detail and progress.</p>
+<!-- example: stat "w.stat in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.row([
+    w.stat('CPU', '23%', { detail: '16 threads', progress: 23 }),
+    w.stat('Memory', '11 GB', { detail: 'of 32 GB', progress: 34 }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/stat-dark.png"><img src="shots/stat-light.png" alt="w.stat in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-gauge"><code>w.gauge</code></h4>
+<p>A value on a dial; the tone changes past <code>high</code>.</p>
+<!-- example: gauge "w.gauge in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.row([w.gauge(52, { caption: 'CPU' }), w.gauge(91, { caption: 'Disk' })]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/gauge-dark.png"><img src="shots/gauge-light.png" alt="w.gauge in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-ranked"><code>w.ranked</code></h4>
+<p>A name and a figure on a proportional bar.</p>
+<!-- example: ranked "w.ranked in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.column([
+    w.ranked('firefox', 41, { max: 100 }),
+    w.ranked('code', 27, { max: 100 }),
+    w.ranked('foot', 6, { max: 100 }),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/ranked-dark.png"><img src="shots/ranked-light.png" alt="w.ranked in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-message"><code>w.message</code></h4>
+<p>A titled message with a body, time, source and actions.</p>
+<!-- example: message "w.message in a dropdown" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.message({
+    icon: 'mail-unread-symbolic',
+    title: 'Build finished',
+    body: 'cargo build completed in 41 s with no warnings.',
+    time: '09:38',
+    source: 'Terminal',
+    actions: [{ label: 'Open', run() {} }],
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/message-dark.png"><img src="shots/message-light.png" alt="w.message in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-level"><code>w.level</code></h4>
+<p>A named level with a slider.</p>
+<!-- example: level "w.level in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+export default w.panel({
+    title: 'Sound',
+    body: [
+        w.level(state(55), { icon: 'audio-volume-medium-symbolic', name: 'Speakers' }),
+        w.level(state(30), { icon: 'audio-headphones-symbolic', name: 'Headphones' }),
+    ],
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/level-dark.png"><img src="shots/level-light.png" alt="w.level in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<h4 id="example-choices"><code>w.choices</code></h4>
+<p>A segmented choice that sets a signal.</p>
+<!-- example: choices "w.choices in a dropdown" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+export default w.choices(state('dark'), ['light', 'dark', 'auto'], {
+    names: { light: 'Light', dark: 'Dark', auto: 'Auto' },
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/choices-dark.png"><img src="shots/choices-light.png" alt="w.choices in a dropdown" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="define">Defining widgets</h2>
 <p><code>w.define(type, { content, options, fixed, setup, render })</code> returns the
 <code>w.&lt;type&gt;(content..., options)</code> function, with the same checks and common-prop

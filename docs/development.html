@@ -79,6 +79,7 @@
         </div>
         <div class="tree-branch">
           <a class="tree-link sub2" href="#contributing-workflow">Workflow</a>
+          <a class="tree-link sub2" href="#docs-tooling">Documentation tooling</a>
         </div>
       </div>
     </div>
@@ -220,6 +221,17 @@ to the smoke tests. No test needs a running desktop session.</p>
   <code>Closes #N</code> for the issue it finishes.</li>
   <li><code>CI ok</code> must pass before merging.</li>
 </ol>
+<h3 id="docs-tooling">Documentation tooling</h3>
+<p>The API reference is generated from the JSDoc on the public exports: <code>tools/docs/reference.sh</code>
+(TypeDoc) rewrites <code>docs/reference.html</code>, and a pre-commit hook fails on a stale page.
+Each widget's example is a file in <code>tools/docs/shots/examples/</code> whose first line says how
+it is shown (<code>// shot: bar</code>, <code>// shot: dropdown &lt;name&gt;</code> or
+<code>// shot: panel</code>). <code>tools/docs/shots.sh [example ...]</code> renders them in headless
+Sway over the dummy world in <code>tools/docs/shots/world.js</code> and the default theme, once per color
+scheme, into <code>docs/shots/</code>. It runs the bar in an unprivileged user namespace so a picture
+holds nothing of the machine or its user (it needs unprivileged user namespaces, which
+Ubuntu 23.10 and later restrict by default). <code>tools/docs/examples.py</code> then puts each
+example's code and pictures into the pages between <code>&lt;!-- example: name "alt" --&gt;</code> markers.</p>
 <p>Rust units: <code>cargo test --lib -q [filter]</code>. JS tests: one with
 <code>target/debug/lunebar --test tests/js/&lt;name&gt;.js</code>, all with
 <code>cargo test --test js</code>. Anything needing a display (widget tests, smoke, perf) runs in
