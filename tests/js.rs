@@ -163,6 +163,8 @@ js_tests!(
     ipc,
     arguments,
     lost_owner,
+    load_styles,
+    docs_examples,
     defines,
     parts,
     weather,

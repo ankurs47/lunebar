@@ -18,8 +18,8 @@
  */
 /**
  * @template [T=any]
- * @typedef {import('./source.js').Source<T>} Source What `bar.source` returns: a signal that runs its
- *   feed while something reads it.
+ * @typedef {import('./source.js').Source<T>} Source What `bar.source` returns: a signal that runs
+ *   its feed while something reads it.
  */
 /**
  * @typedef {import('./ws.js').WebSocket} WebSocket What `bar.ws` returns: a client with
