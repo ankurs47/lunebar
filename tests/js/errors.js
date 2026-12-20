@@ -1,6 +1,13 @@
 // The error helpers in report.js that the layer shares: what counts as an abort, and errors as text.
 import { AbortError, host, host_error, PickError } from 'lunebar:/lunebar/host.js';
-import { error_text, is_abort, message_of, unless_aborted } from 'lunebar:/lunebar/report.js';
+import {
+    error_text,
+    is_abort,
+    message_of,
+    unless_aborted,
+    user_frame,
+} from 'lunebar:/lunebar/report.js';
+import { call_site, error_at } from 'lunebar:/lunebar/widgets/site.js';
 import { assert_eq, run, test, thrown } from './harness.js';
 
 test('host errors arrive as the class their name says', () => {
@@ -48,6 +55,32 @@ test('error_text gives name and message, and the stack unless asked not to', () 
     assert_eq(error_text(e, { stack: false }), 'TypeError: bad');
     assert_eq(error_text(e).startsWith('TypeError: bad\n'), true, 'stack follows');
     assert_eq(error_text(42), '42');
+});
+
+test('user_frame skips Lunebar’s own frames and parses only the first other one', () => {
+    const stack = [
+        '    at call_site (lunebar:/lunebar/widgets/site.js:14:12)',
+        '    at lunebar:/lunebar/index.js:145:9',
+        '    at make (/home/me/init.js:7:5)',
+        '    at /home/me/init.js:20:1',
+    ].join('\n');
+    assert_eq(user_frame(stack), { file: '/home/me/init.js', line: 7, column: 5 });
+    assert_eq(user_frame('    at f (lunebar:/lunebar/a.js:1:1)'), null, 'Lunebar called itself');
+    assert_eq(user_frame(undefined), null);
+});
+
+test('call_site is the line that called, read after the call returned', () => {
+    const [site, here] = [call_site(), user_frame(new Error().stack)];
+    assert_eq(site?.file.endsWith('errors.js'), true, 'the test file, not the layer');
+    assert_eq(site?.line, here?.line, 'the same line');
+    const at = error_at(site, 'm');
+    assert_eq(at.message, 'm');
+    assert_eq(/** @type {{ lineNumber?: number }} */ (at).lineNumber, site?.line);
+});
+
+test('error_at without a site is a plain error', () => {
+    const at = error_at(null, 'm');
+    assert_eq([at.message, 'fileName' in at], ['m', false]);
 });
 
 await run();

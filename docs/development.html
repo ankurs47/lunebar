@@ -199,6 +199,7 @@ types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)</
 <tr><td>Whole bar</td><td><code>tests/smoke/</code> in headless Sway: exclusive zone, hotplug, reload, IPC</td></tr>
 <tr><td>CSS</td><td><code>tests/smoke/screenshots.sh</code>: each config captured with <code>grim</code> and compared with its reference image</td></tr>
 <tr><td>Leaks, performance</td><td>ASan/LSan job; <code>tests/perf/</code> runs startup, idle memory and CPU against fixed budgets</td></tr>
+<tr><td>Per-object costs</td><td><code>tools/bench/signals.js</code> (bytes per state and derive, update time) and <code>tools/bench/each.js</code> (mounting 1000 <code>w.each</code> rows), run with <code>tools/bench/run.sh target/release/lunebar --test &lt;file&gt;</code>; not in CI</td></tr>
 </table>
 <p>CI runs only headless Sway, with the Sway backend and the generic one; Hyprland and Niri backends
 are tested locally (neither runs well on a GPU-less runner). Every seam has its fake in
