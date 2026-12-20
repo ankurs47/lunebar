@@ -16,7 +16,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
-use gtk::{gio, glib};
+use gtk::gio;
 
 use super::convert::Settings;
 use super::rates::Rates;
@@ -186,11 +186,8 @@ impl Source for NetworkManager {
         if follow.rates != was.rates {
             self.follow_rates(follow.rates);
         }
-        // From idle: `follow` runs inside a reader's lease, and a snapshot published there would
-        // land in the middle of that reader's computation.
         if follow != was {
-            let weak = self.weak.clone();
-            glib::idle_add_local_once(move || refresher(weak)());
+            self.refresh();
         }
     }
 
@@ -277,6 +274,22 @@ mod tests {
             assert!(nm.refresh_queued.get());
             assert!(run_until(|| !nm.refresh_queued.get()));
             assert_eq!(notified.get(), 1, "one reconcile for five refreshes");
+        });
+    }
+
+    #[test]
+    fn dropping_with_a_refresh_queued_frees_it() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let nm = NetworkManager::new(Bus::Given(connect(&bus)));
+            nm.refresh();
+            let weak = Rc::downgrade(&nm);
+            drop(nm);
+            assert!(weak.upgrade().is_none(), "the queued idle holds no strong reference");
+            run_until(|| false);
         });
     }
 

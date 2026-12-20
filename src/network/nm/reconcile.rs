@@ -46,7 +46,9 @@ impl NetworkManager {
     }
 
     /// Queues one `reconcile` on an idle. A burst of changes (every property of every object
-    /// followed, on connect) builds the model once, not once per change.
+    /// followed, on connect) builds the model once, not once per change. From idle also because
+    /// `follow` runs inside a reader's lease, and a snapshot published there would land in the
+    /// middle of that reader's computation.
     pub(super) fn refresh(&self) {
         if self.refresh_queued.replace(true) {
             return;

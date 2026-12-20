@@ -1,7 +1,7 @@
 // Installed apps by `app_id` (icons.md, "Resolving"; api.md `bar.apps.lookup`): the desktop entries
 // GIO knows, across every XDG_DATA_DIRS (Flatpak's exports included), read on the pool at first use
 // and again after GIO reports a change. One index per process, shared by runtimes.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use futures_channel::oneshot;
@@ -10,6 +10,7 @@ use gio_unix::prelude::*;
 use gtk::gio;
 use gtk::glib;
 
+use crate::guard::Handlers;
 use crate::io::pool;
 
 /// What Lunebar uses of a desktop entry, as plain data.
@@ -32,13 +33,18 @@ pub fn find<'a>(entries: &'a [AppEntry], app_id: &str) -> Option<&'a AppEntry> {
         return None;
     }
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-    let tail = |s: &str| s.rsplit('.').next().unwrap_or(s).to_owned();
+    let wanted_tail = tail(app_id);
     entries
         .iter()
         .find(|e| e.id == app_id)
         .or_else(|| entries.iter().find(|e| same(&e.id, app_id)))
         .or_else(|| entries.iter().find(|e| e.wm_class.as_deref().is_some_and(|c| same(c, app_id))))
-        .or_else(|| entries.iter().find(|e| same(&tail(&e.id), &tail(app_id))))
+        .or_else(|| entries.iter().find(|e| same(tail(&e.id), wanted_tail)))
+}
+
+/// The last dotted part of `id`.
+fn tail(id: &str) -> &str {
+    id.rsplit('.').next().unwrap_or(id)
 }
 
 enum State {
@@ -49,12 +55,18 @@ enum State {
 
 pub struct Apps {
     state: RefCell<State>,
-    monitor: RefCell<Option<gio::AppInfoMonitor>>,
+    /// GIO reported a change while the apps were being read: the read is stale.
+    dirty: Cell<bool>,
+    monitor: RefCell<Option<Handlers<gio::AppInfoMonitor>>>,
 }
 
 impl Apps {
     pub fn new() -> Rc<Self> {
-        Rc::new(Self { state: RefCell::new(State::Unread), monitor: RefCell::default() })
+        Rc::new(Self {
+            state: RefCell::new(State::Unread),
+            dirty: Cell::new(false),
+            monitor: RefCell::default(),
+        })
     }
 
     /// `entries` in place of the installed apps, for `lunebar --test`.
@@ -101,6 +113,11 @@ impl Apps {
         glib::spawn_future_local(async move {
             let entries = pool::run(installed).await.unwrap_or_default();
             let Some(apps) = weak.upgrade() else { return };
+            // A change during the read made it stale: read again before anyone is told.
+            if apps.dirty.replace(false) {
+                apps.read();
+                return;
+            }
             if let State::Reading(waiting) = apps.state.replace(State::Read(Rc::new(entries))) {
                 for waiter in waiting {
                     let _ = waiter.send(());
@@ -109,21 +126,29 @@ impl Apps {
         });
     }
 
-    // After GIO sees desktop files change, the next lookup reads them again.
+    // After GIO sees desktop files change, the next lookup reads them again; a change during a
+    // read has the read start over.
     fn follow_changes(self: &Rc<Self>) {
         if self.monitor.borrow().is_some() {
             return;
         }
         let monitor = gio::AppInfoMonitor::get();
         let weak = Rc::downgrade(self);
-        monitor.connect_changed(move |_| {
-            if let Some(apps) = weak.upgrade()
-                && matches!(*apps.state.borrow(), State::Read(_))
-            {
-                apps.state.replace(State::Unread);
+        let id = monitor.connect_changed(move |_| {
+            if let Some(apps) = weak.upgrade() {
+                apps.mark_stale();
             }
         });
-        *self.monitor.borrow_mut() = Some(monitor);
+        *self.monitor.borrow_mut() = Some(Handlers::new(&monitor, vec![id]));
+    }
+
+    fn mark_stale(&self) {
+        let mut state = self.state.borrow_mut();
+        match &*state {
+            State::Read(_) => *state = State::Unread,
+            State::Reading(_) => self.dirty.set(true),
+            State::Unread => {}
+        }
     }
 }
 
@@ -208,6 +233,31 @@ mod tests {
         apps.fake(vec![app("firefox", None)]);
         assert_eq!(apps.lookup_now("firefox").flatten().map(|e| e.id), Some("firefox".into()));
         assert_eq!(apps.lookup_now("nope"), Some(None));
+    }
+
+    #[test]
+    fn a_change_marks_the_index_stale_or_a_read_in_flight_dirty() {
+        let apps = Apps::new();
+        apps.fake(vec![app("firefox", None)]);
+        apps.mark_stale();
+        assert!(matches!(*apps.state.borrow(), State::Unread));
+        apps.state.replace(State::Reading(Vec::new()));
+        apps.mark_stale();
+        assert!(apps.dirty.get(), "a change during a read isn't lost");
+        assert!(matches!(*apps.state.borrow(), State::Reading(_)));
+    }
+
+    #[test]
+    fn dropping_the_index_disconnects_from_the_monitor() {
+        crate::testing::on_main_context(|| {
+            let apps = Apps::new();
+            apps.follow_changes();
+            let monitor = apps.monitor.borrow().as_ref().map(|m| m.object().downgrade());
+            let weak = Rc::downgrade(&apps);
+            drop(apps);
+            assert!(weak.upgrade().is_none(), "the handler holds no strong reference");
+            assert!(monitor.is_some());
+        });
     }
 
     #[test]
