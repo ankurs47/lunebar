@@ -6,6 +6,8 @@ export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
 # logged Mesa errors, so every process here, widget tests included, draws with cairo. Nor is there
 # an accessibility bus, which GTK warns about.
 export GSK_RENDERER=cairo GTK_A11Y=none
+# Tells the test entry points (headless::require) this display is not a live one.
+export LUNEBAR_HEADLESS=1
 # The host session's compositor variables would pick its backend (#30); inside, only Sway's count.
 unset DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
 sockets() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -regex '.*/wayland-[0-9]+' -printf '%f\n' | sort; }
