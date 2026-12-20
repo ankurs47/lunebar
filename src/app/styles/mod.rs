@@ -171,7 +171,7 @@ impl Inner {
 
     fn watch_files(&self) {
         let mut files: Vec<PathBuf> =
-            self.sheets.borrow_mut().all().flat_map(|s| s.files()).collect();
+            self.sheets.borrow_mut().all().flat_map(|s| s.files().iter().cloned()).collect();
         files.sort();
         files.dedup();
         if let Some(watch) = &*self.watch.borrow() {

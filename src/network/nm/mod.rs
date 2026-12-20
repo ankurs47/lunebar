@@ -16,7 +16,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
-use gtk::{gio, glib};
+use gtk::gio;
 
 use super::convert::Settings;
 use super::rates::Rates;
@@ -48,6 +48,8 @@ pub struct NetworkManager {
     snapshot: RefCell<Snapshot>,
     rates: RefCell<Rates>,
     notifier: Notifier,
+    /// Whether a refresh is queued on an idle (see `refresh`).
+    refresh_queued: Cell<bool>,
     weak: Weak<NetworkManager>,
 }
 
@@ -65,6 +67,7 @@ impl NetworkManager {
                 snapshot: RefCell::default(),
                 rates: RefCell::default(),
                 notifier: Notifier::default(),
+                refresh_queued: Cell::new(false),
                 weak: weak.clone(),
             }
         });
@@ -183,11 +186,8 @@ impl Source for NetworkManager {
         if follow.rates != was.rates {
             self.follow_rates(follow.rates);
         }
-        // From idle: `follow` runs inside a reader's lease, and a snapshot published there would
-        // land in the middle of that reader's computation.
         if follow != was {
-            let weak = self.weak.clone();
-            glib::idle_add_local_once(move || refresher(weak)());
+            self.refresh();
         }
     }
 
@@ -252,6 +252,44 @@ mod tests {
             let waiting = nm.send(Request::Scan);
             nm.follow(Follow::default());
             assert!(matches!(waiting.now_or_never(), Some(Err(_))), "failed, not left waiting");
+        });
+    }
+
+    #[test]
+    fn a_burst_of_refreshes_queues_one_reconcile() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let nm = NetworkManager::new(Bus::Given(connect(&bus)));
+            let notified = Rc::new(Cell::new(0));
+            let count = notified.clone();
+            nm.listen(Rc::new(move || count.set(count.get() + 1)));
+            nm.follow(Follow { state: true, ..Follow::default() });
+            assert!(run_until(|| nm.root_proxy().is_some()), "no root proxy");
+            run_until(|| !nm.refresh_queued.get());
+            notified.set(0);
+            (0..5).for_each(|_| nm.refresh());
+            assert!(nm.refresh_queued.get());
+            assert!(run_until(|| !nm.refresh_queued.get()));
+            assert_eq!(notified.get(), 1, "one reconcile for five refreshes");
+        });
+    }
+
+    #[test]
+    fn dropping_with_a_refresh_queued_frees_it() {
+        on_main_context(|| {
+            let Some(bus) = PrivateBus::start() else {
+                println!("skipped: no dbus-daemon");
+                return;
+            };
+            let nm = NetworkManager::new(Bus::Given(connect(&bus)));
+            nm.refresh();
+            let weak = Rc::downgrade(&nm);
+            drop(nm);
+            assert!(weak.upgrade().is_none(), "the queued idle holds no strong reference");
+            crate::testing::turn();
         });
     }
 

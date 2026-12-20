@@ -343,10 +343,11 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,
   `remove` by `id`, new `order`) then changed values. The core diffs against what it last
-  published. JS applies lists first, in one reactive batch. Until the first snapshot the values
-  are neutral and JS holds the fields pending; the first publish is always sent, and settles the
-  fields it didn't change to their neutral values. `Backed` publishes on the backend's first
-  change, not when it's made.
+  published. Items are matched by `id` (a string or a whole number) without cloning, from a hash
+  index once a list passes eight items; the first of equal ids wins. JS applies lists first, in
+  one reactive batch. Until the first snapshot the values are neutral and JS holds the fields
+  pending; the first publish is always sent, and settles the fields it didn't change to their
+  neutral values. `Backed` publishes on the backend's first change, not when it's made.
 - **Backends** are a `Source` (`listen`, `follow`, `snapshot`) that each domain's `Backend`
   extends with its requests. `Backed` holds one: it follows the service's feeds on it, republishes
   each snapshot, and stops the old one when a test swaps in a fake. The fakes are a `FakeSource`
@@ -364,6 +365,9 @@ Built-in services share one core implementing [the lifecycle](services.md#lifecy
   - A service that must stay a host or a client for its apps holds a feed for good (`svc.tray`'s
     `tray`, media's `players`), so its backend follows from the first access. The tray has no
     other feed, so its `Follow` is a `bool`.
+- A backend that rebuilds a model from many objects (NetworkManager) queues one rebuild on an
+  idle per burst of changes, not one per property signal; it also keeps `follow` from publishing
+  inside a reader's lease.
 - `hold(intent)` returns a `Hold` released on drop.
 - A `Setter` coalesces writes: one in flight, newest waiting, equal values dropped. A sender
   returns a `source::Write` (`LocalBoxFuture<Result<(), String>>`), which every backend's write

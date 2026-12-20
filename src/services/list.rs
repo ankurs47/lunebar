@@ -1,40 +1,109 @@
 // A list field's change (architecture.md, "Service base"): items are plain objects matched by
 // `id`, so the JS wrapper keeps one live item per id and updates only the fields that changed.
+use std::collections::HashMap;
+
 use crate::engine::Value;
+
+/// Lists at most this long are searched in order; a map costs more than it saves.
+const INDEX_ABOVE: usize = 8;
 
 /// What turns `old` into `new`: `{ add, update, remove, order }`, or `None` when they're the same.
 /// `add` has whole items, `update` an item's `id` and changed fields, `remove` ids, and `order`
 /// the ids in their new order, or null when the order and membership stayed.
 pub fn diff(old: &[Value], new: &[Value]) -> Option<Value> {
-    let id = |item: &Value| item.get("id").clone();
-    let find = |list: &[Value], key: &Value| list.iter().find(|i| i.get("id") == key).cloned();
+    let (in_old, in_new) = (Items::new(old), Items::new(new));
     let mut add = Vec::new();
     let mut update = Vec::new();
     for item in new {
-        match find(old, item.get("id")) {
+        match in_old.find(item.get("id")) {
             None => add.push(item.clone()),
-            Some(before) => update.extend(changed_fields(&before, item)),
+            Some(before) => update.extend(changed_fields(before, item)),
         }
     }
-    let remove: Vec<Value> = old.iter().map(id).filter(|key| find(new, key).is_none()).collect();
-    let ids: Vec<Value> = new.iter().map(id).collect();
-    let reordered = ids != old.iter().map(id).collect::<Vec<_>>();
+    let remove: Vec<Value> = old
+        .iter()
+        .map(|item| item.get("id"))
+        .filter(|key| in_new.find(key).is_none())
+        .cloned()
+        .collect();
+    let reordered =
+        new.len() != old.len() || new.iter().zip(old).any(|(a, b)| a.get("id") != b.get("id"));
     if add.is_empty() && update.is_empty() && !reordered {
         return None;
     }
+    let ids = || Value::Array(new.iter().map(|item| item.get("id").clone()).collect());
     Some(Value::object([
         ("add", Value::Array(add)),
         ("update", Value::Array(update)),
         ("remove", Value::Array(remove)),
-        ("order", if reordered { Value::Array(ids) } else { Value::Null }),
+        ("order", if reordered { ids() } else { Value::Null }),
     ]))
+}
+
+/// An `id` that can key a map: ids are strings or whole numbers.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Key<'a> {
+    Text(&'a str),
+    Number(i64),
+}
+
+impl<'a> Key<'a> {
+    fn of(id: &'a Value) -> Option<Self> {
+        match id {
+            Value::String(s) => Some(Key::Text(s)),
+            Value::Int(n) => Some(Key::Number(*n)),
+            _ => None,
+        }
+    }
+}
+
+/// A list's items by `id`: searched in order when short or when some id is neither a string nor
+/// a whole number, from a map otherwise. The first of equal ids wins either way.
+struct Items<'a> {
+    list: &'a [Value],
+    index: Option<HashMap<Key<'a>, &'a Value>>,
+}
+
+impl<'a> Items<'a> {
+    fn new(list: &'a [Value]) -> Self {
+        let index = (list.len() > INDEX_ABOVE).then(|| Self::index(list)).flatten();
+        Self { list, index }
+    }
+
+    fn index(list: &'a [Value]) -> Option<HashMap<Key<'a>, &'a Value>> {
+        let mut index = HashMap::with_capacity(list.len());
+        for item in list {
+            index.entry(Key::of(item.get("id"))?).or_insert(item);
+        }
+        Some(index)
+    }
+
+    fn find(&self, id: &Value) -> Option<&'a Value> {
+        match &self.index {
+            Some(index) => index.get(&Key::of(id)?).copied(),
+            None => self.list.iter().find(|i| i.get("id") == id),
+        }
+    }
 }
 
 // `{ id, field: value, ... }` with the fields of `after` that differ from `before`.
 fn changed_fields(before: &Value, after: &Value) -> Option<Value> {
     let Value::Object(fields) = after else { return None };
-    let changed: Vec<(String, Value)> =
-        fields.iter().filter(|(k, v)| k != "id" && !same(before.get(k), v)).cloned().collect();
+    let differs = |k: &str, v: &Value, was: &Value| k != "id" && !same(was, v);
+    let changed: Vec<(String, Value)> = match before {
+        // The usual case: the same keys in the same order, so no lookups.
+        Value::Object(was)
+            if was.len() == fields.len() && was.iter().zip(fields).all(|(a, b)| a.0 == b.0) =>
+        {
+            fields
+                .iter()
+                .zip(was)
+                .filter(|((k, v), (_, w))| differs(k, v, w))
+                .map(|(f, _)| f.clone())
+                .collect()
+        }
+        _ => fields.iter().filter(|(k, v)| differs(k, v, before.get(k))).cloned().collect(),
+    };
     if changed.is_empty() {
         return None;
     }
@@ -104,6 +173,48 @@ mod tests {
         assert!(!same(&Value::Array(vec![]), &Value::Array(vec![Value::Null])));
         assert!(same(&Value::Int(50), &Value::Float(50.0)));
         assert!(!same(&Value::Int(50), &Value::Float(50.5)));
+    }
+
+    #[test]
+    fn long_lists_match_by_id_the_same_way() {
+        let list = |name: &str| -> Vec<Value> {
+            (0..20).map(|i| item(&i.to_string(), if i == 13 { name } else { "x" })).collect()
+        };
+        let change = diff(&list("a"), &list("b")).expect("a change");
+        assert_eq!(
+            *change.get("update"),
+            Value::Array(vec![Value::object([("id", "13".into()), ("name", "b".into())])])
+        );
+        assert_eq!(*change.get("order"), Value::Null);
+        let mut shorter = list("a");
+        shorter.remove(3);
+        let change = diff(&list("a"), &shorter).expect("a change");
+        assert_eq!(*change.get("remove"), ids(&["3"]));
+    }
+
+    #[test]
+    fn long_lists_with_numeric_ids_and_repeated_ids_match_like_short_ones() {
+        let numbered = |n: i64| Value::object([("id", Value::Int(n)), ("v", Value::Int(n))]);
+        let list: Vec<Value> = (0..20).map(numbered).collect();
+        let items = Items::new(&list);
+        assert!(items.index.is_some());
+        assert_eq!(items.find(&Value::Int(7)), Some(&list[7]));
+        assert_eq!(items.find(&Value::Int(99)), None);
+        assert_eq!(items.find(&"7".into()), None);
+        let mut repeated = list.clone();
+        repeated.push(Value::object([("id", Value::Int(7)), ("v", Value::Int(-1))]));
+        assert_eq!(Items::new(&repeated).find(&Value::Int(7)), Some(&list[7]), "the first wins");
+    }
+
+    #[test]
+    fn fields_in_another_order_still_compare_by_name() {
+        let before = Value::object([("id", "1".into()), ("a", 1.into()), ("b", 2.into())]);
+        let after = Value::object([("id", "1".into()), ("b", 3.into()), ("a", 1.into())]);
+        let change = diff(&[before], &[after]).expect("a change");
+        assert_eq!(
+            *change.get("update"),
+            Value::Array(vec![Value::object([("id", "1".into()), ("b", 3.into())])])
+        );
     }
 
     #[test]

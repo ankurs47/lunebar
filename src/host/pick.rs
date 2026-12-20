@@ -38,8 +38,11 @@ pub fn apply(program: &str, json: &[u8]) -> Result<String, HostError> {
 }
 
 /// `apply` in a pool job.
-pub async fn apply_on_pool(program: String, json: String) -> Result<String, HostError> {
-    let reduced = crate::io::pool::run(move || apply(&program, json.as_bytes())).await;
+pub async fn apply_on_pool(
+    program: String,
+    json: impl AsRef<[u8]> + Send + 'static,
+) -> Result<String, HostError> {
+    let reduced = crate::io::pool::run(move || apply(&program, json.as_ref())).await;
     reduced.map_err(|e| HostError::failed(format!("pick failed: {e}")))?
 }
 
@@ -112,6 +115,14 @@ fn expected(what: &str, at: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stray_invalid_byte_in_a_string_still_parses() {
+        // The pick gets the body's bytes as they came, as it did the lossily decoded text.
+        let body = b"{\"name\":\"calf\xe9\"}";
+        let picked = apply(".name", body).expect("bytes that aren't UTF-8 are tolerated");
+        assert!(picked.starts_with('"') && picked.contains("calf"), "{picked}");
+    }
 
     #[test]
     fn reduces_to_one_value_as_json() {

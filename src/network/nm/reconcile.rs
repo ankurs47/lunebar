@@ -6,7 +6,7 @@ use gtk::gio::prelude::*;
 use gtk::glib;
 
 use super::NetworkManager;
-use crate::dbus::{self, Properties};
+use crate::dbus;
 use crate::network::convert::{self, Model};
 
 impl NetworkManager {
@@ -45,8 +45,25 @@ impl NetworkManager {
         }
     }
 
-    // Follows what the model names, then publishes what it makes. New proxies call back here.
+    /// Queues one `reconcile` on an idle. A burst of changes (every property of every object
+    /// followed, on connect) builds the model once, not once per change. From idle also because
+    /// `follow` runs inside a reader's lease, and a snapshot published there would land in the
+    /// middle of that reader's computation.
     pub(super) fn refresh(&self) {
+        if self.refresh_queued.replace(true) {
+            return;
+        }
+        let weak = self.weak.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(nm) = weak.upgrade() {
+                nm.refresh_queued.set(false);
+                nm.reconcile();
+            }
+        });
+    }
+
+    // Follows what the model names, then publishes what it makes. New proxies call back here.
+    fn reconcile(&self) {
         if self.root_proxy().is_none() {
             return;
         }
@@ -90,14 +107,12 @@ impl NetworkManager {
 
     /// The profiles NetworkManager's settings list.
     fn profile_paths(&self) -> BTreeSet<String> {
-        let settings = self
-            .session(|s| s.settings_root.borrow().as_ref().map(|r| dbus::cached_all(r.proxy())));
-        let Some(settings) = settings.flatten() else { return BTreeSet::new() };
-        settings
-            .value::<Vec<glib::variant::ObjectPath>>("Connections")
-            .unwrap_or_default()
-            .into_iter()
-            .map(|p| p.as_str().to_owned())
-            .collect()
+        let paths = self.session(|s| {
+            let root = s.settings_root.borrow();
+            root.as_ref().and_then(|r| {
+                dbus::property::<Vec<glib::variant::ObjectPath>>(r.proxy(), "Connections")
+            })
+        });
+        paths.flatten().unwrap_or_default().into_iter().map(|p| p.as_str().to_owned()).collect()
     }
 }

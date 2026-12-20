@@ -3,11 +3,13 @@
 // compiling it again under cfg(test) (#335). GTK wants one thread, so this runs its checks in turn
 // on the main one (`harness = false`). Without a display it skips, as in the plain `cargo test`
 // job; CI's smoke job runs it in headless Sway: `tools/bench/run.sh cargo test --test styles`.
+// It holds every check that needs a display and the library, glyph layouts included.
 use std::path::Path;
 
 use gtk::gdk;
 use gtk::prelude::*;
 use lunebar::app::styles::stylesheet::{Source, Stylesheet};
+use lunebar::icons::glyph::Glyph;
 
 const MATUGEN: &str = "data/init/matugen/colors.css";
 const USER: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER;
@@ -20,6 +22,15 @@ const CHECKS: &[(&str, fn())] = &[
     ("a_tinted_variant_keeps_its_tone_when_selected", a_tinted_variant_keeps_its_tone),
     ("an_untoned_message_keeps_the_panel_border", an_untoned_message_keeps_the_panel_border),
     ("an_unread_counter_yields_to_variants_and_states", an_unread_counter_yields),
+    ("files_follow_the_last_load", files_follow_the_last_load),
+    (
+        "a_missing_sheet_still_lists_its_file_and_new_imports_follow",
+        a_missing_sheet_still_lists_its_file_and_new_imports_follow,
+    ),
+    (
+        "a_glyph_is_shaped_again_only_when_its_box_or_context_changes",
+        a_glyph_is_shaped_again_only_when_its_box_or_context_changes,
+    ),
 ];
 
 fn main() {
@@ -240,4 +251,51 @@ fn placeholders_filled(text: &str) -> String {
         rest = tail;
     }
     out + rest
+}
+
+/// A sheet's files are what its last load read: a dropped import stops being watched.
+fn files_follow_the_last_load() {
+    let display = gdk::Display::default().expect("a display once GTK initialized");
+    let dir = tempfile::tempdir().expect("a temp folder");
+    let (main, part) = (dir.path().join("style.css"), dir.path().join("part.css"));
+    std::fs::write(&part, "").expect("writable");
+    std::fs::write(&main, "@import \"part.css\";").expect("writable");
+    let mut sheet = Stylesheet::new(Source::File(main.clone()), 0, false);
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main.clone(), part]);
+    std::fs::write(&main, "").expect("writable");
+    assert_eq!(sheet.files().len(), 2, "kept until the next load");
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main]);
+    sheet.unload(&display);
+}
+
+/// A missing optional sheet still lists its file, so creating it reloads; an import added later
+/// shows up after the next load.
+fn a_missing_sheet_still_lists_its_file_and_new_imports_follow() {
+    let display = gdk::Display::default().expect("a display once GTK initialized");
+    let dir = tempfile::tempdir().expect("a temp folder");
+    let main = dir.path().join("style.css");
+    let mut sheet = Stylesheet::new(Source::File(main.clone()), 0, true);
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), std::slice::from_ref(&main));
+    let part = dir.path().join("part.css");
+    std::fs::write(&part, "").expect("writable");
+    std::fs::write(&main, "@import \"part.css\";").expect("writable");
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main, part]);
+    sheet.unload(&display);
+}
+
+/// A glyph keeps its layout for a box and the context's state, and shapes again when either
+/// changes.
+fn a_glyph_is_shaped_again_only_when_its_box_or_context_changes() {
+    let context = gtk::Label::new(None).pango_context();
+    let glyph = Glyph::new('a', &context);
+    let first = glyph.layout_for(16.0, 16.0).expect("a context");
+    assert_eq!(Some(&first), glyph.layout_for(16.0, 16.0).as_ref(), "the same box reuses it");
+    assert_ne!(Some(&first), glyph.layout_for(24.0, 24.0).as_ref(), "another box shapes again");
+    let again = glyph.layout_for(16.0, 16.0).expect("a context");
+    context.set_round_glyph_positions(!context.is_round_glyph_positions());
+    assert_ne!(Some(&again), glyph.layout_for(16.0, 16.0).as_ref(), "a changed context does too");
 }
