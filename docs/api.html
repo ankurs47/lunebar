@@ -170,7 +170,7 @@ widget prop takes a value, a signal, or a function that reads signals and is re-
 <tr><td>Run work that waits, or refresh on a timer</td><td>an <a href="#polls">async derive or poll</a></td></tr>
 <tr><td>Split an object into per-field signals</td><td><code>bar.fields(s)</code> — each field a signal; a field of a writable signal is writable (<code>.set</code>, <code>.update</code>, <code>.toggle</code>), any other read-only</td></tr>
 <tr><td>Share one signal per key</td><td><code>bar.family(make, { linger })</code> — dropped when unread</td></tr>
-<tr><td>Keep the last <em>n</em> values</td><td><code>bar.history(value, n)</code> — for <code>w.graph</code>; a source adds a point per update, even when the value repeats, any other signal when it changes</td></tr>
+<tr><td>Keep the last <em>n</em> values</td><td><code>bar.history(value, n)</code> — for <code>w.graph</code>; a source adds a point per update, even when the value repeats, any other signal, a derive included, when it changes: graph a source itself, not a function of it, to keep repeats</td></tr>
 <tr><td>Pick by a boolean</td><td><code>s.choose(a, b)</code></td></tr>
 <tr><td>Flip a boolean</td><td><code>s.toggle()</code></td></tr>
 </table>

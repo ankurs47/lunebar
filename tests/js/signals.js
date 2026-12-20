@@ -211,6 +211,34 @@ test('a history records every value a source publishes, repeats included', () =>
     assert_eq(last.peek(), [0, 0, 0, 1]);
 });
 
+test('a history of a plain signal records only changes', () => {
+    const a = state(0);
+    const last = history(a, 5);
+    effect(() => last.get());
+    a.set(0);
+    flush();
+    a.set(1);
+    flush();
+    a.set(1);
+    flush();
+    assert_eq(last.peek(), [0, 1]);
+});
+
+test('a history and the source it samples are freed with their readers', async () => {
+    const s = source(() => {}, { init: 0 });
+    /** @type {WeakRef<object>[]} */
+    const refs = [];
+    (() => {
+        const last = history(s, 3);
+        const stop = effect(() => last.get());
+        stop();
+        refs.push(new WeakRef(last));
+    })();
+    await settle();
+    host.gc();
+    assert_eq(refs[0]?.deref(), undefined);
+});
+
 test('what a flush sets is run in the same flush', () => {
     const a = state(1);
     const last = history(a, 2);

@@ -27,6 +27,7 @@ type Job = Box<dyn FnOnce() + Send>;
 /// test must not be polled from another. A panic in `test` fails the caller.
 pub fn on_main_context<R: Send + 'static>(test: impl FnOnce() -> R + Send + 'static) -> R {
     static RUNNER: LazyLock<Mutex<Sender<Job>>> = LazyLock::new(|| {
+        crate::headless::require();
         let (sender, jobs) = channel::<Job>();
         std::thread::Builder::new()
             .name("glib-tests".into())
