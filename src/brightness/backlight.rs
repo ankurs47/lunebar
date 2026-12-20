@@ -26,21 +26,29 @@ impl Backlight {
     }
 }
 
-/// The backlights under `sys` (normally `/sys`), by name; none when it can't be read.
-pub(super) fn read_all(sys: &Path) -> Vec<Backlight> {
+/// The backlights under `sys` (normally `/sys`), by name; none when it can't be read. A backlight
+/// in `known` keeps its connector, so a poll reads two small files per backlight and no more.
+pub(super) fn read_all(sys: &Path, known: &[Backlight]) -> Vec<Backlight> {
     let Ok(entries) = fs::read_dir(sys.join("class/backlight")) else { return Vec::new() };
     let mut names: Vec<String> =
         entries.flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
     names.sort();
-    names.into_iter().filter_map(|name| read_one(sys, name)).collect()
+    let output_of = |name: &str| known.iter().find(|b| b.name == name)?.output.clone();
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let output = output_of(&name);
+            read_one(sys, name, output)
+        })
+        .collect()
 }
 
-fn read_one(sys: &Path, name: String) -> Option<Backlight> {
+fn read_one(sys: &Path, name: String, known_output: Option<String>) -> Option<Backlight> {
     let dir = sys.join("class/backlight").join(&name);
     let number = |file: &str| fs::read_to_string(dir.join(file)).ok()?.trim().parse::<u32>().ok();
     let max = number("max_brightness").filter(|m| *m > 0)?;
     let raw = number("brightness")?;
-    let output = connector_of(&dir).or_else(|| internal_connector(sys));
+    let output = known_output.or_else(|| connector_of(&dir)).or_else(|| internal_connector(sys));
     Some(Backlight { name, raw, max, output })
 }
 
@@ -100,7 +108,7 @@ mod tests {
             sys.path().join("class/backlight/intel_backlight/device"),
         )
         .expect("a link");
-        let all = read_all(sys.path());
+        let all = read_all(sys.path(), &[]);
         assert_eq!(all.len(), 1);
         let display = all[0].display();
         assert_eq!(display.id, "backlight:intel_backlight");
@@ -114,9 +122,22 @@ mod tests {
         write(sys.path(), "class/backlight/amdgpu_bl0/max_brightness", "255");
         write(sys.path(), "class/drm/card0-DP-1/status", "connected\n");
         write(sys.path(), "class/drm/card0-eDP-1/status", "connected\n");
-        let all = read_all(sys.path());
+        let all = read_all(sys.path(), &[]);
         assert_eq!(all[0].output.as_deref(), Some("eDP-1"));
         assert_eq!(all[0].display().level, Some(100));
+    }
+
+    #[test]
+    fn a_known_backlight_keeps_its_connector_without_looking_again() {
+        let sys = temp_dir();
+        write(sys.path(), "class/backlight/amdgpu_bl0/brightness", "100");
+        write(sys.path(), "class/backlight/amdgpu_bl0/max_brightness", "255");
+        write(sys.path(), "class/drm/card0-eDP-1/status", "connected\n");
+        let first = read_all(sys.path(), &[]);
+        assert_eq!(first[0].output.as_deref(), Some("eDP-1"));
+        fs::remove_dir_all(sys.path().join("class/drm")).expect("removed");
+        assert_eq!(read_all(sys.path(), &first)[0].output.as_deref(), Some("eDP-1"));
+        assert_eq!(read_all(sys.path(), &[])[0].output, None, "an unknown one is looked up");
     }
 
     #[test]
@@ -124,8 +145,8 @@ mod tests {
         let sys = temp_dir();
         write(sys.path(), "class/backlight/broken/max_brightness", "0");
         write(sys.path(), "class/backlight/broken/brightness", "0");
-        assert!(read_all(sys.path()).is_empty());
-        assert!(read_all(&sys.path().join("missing")).is_empty());
+        assert!(read_all(sys.path(), &[]).is_empty());
+        assert!(read_all(&sys.path().join("missing"), &[]).is_empty());
     }
 
     #[test]
