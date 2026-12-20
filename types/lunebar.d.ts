@@ -586,7 +586,9 @@ declare function family<K extends unknown[], R>(make: (...key: K) => Signal$2<R>
 }): (...key: K) => Source$1<R>;
 /**
  * `bar.history(value, n)`: a signal of the last `n` values of `value` (a signal, a function made
- * into a derive, or a value), oldest first, gathered while it is read.
+ * into a derive, or a value), oldest first, gathered while it is read. A source's every update is
+ * recorded, a repeat of the last value too, so a sampled source gives one point per tick; any
+ * other signal records when it changes.
  *
  * @template T
  * @param {import('./signal.js').Signal<T> | (() => T) | T} value

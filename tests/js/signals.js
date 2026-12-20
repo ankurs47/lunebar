@@ -191,6 +191,26 @@ test('an effect stops with its owner', async () => {
     assert_eq(runs, 1);
 });
 
+test('a history records every value a source publishes, repeats included', () => {
+    /** @type {(v: number) => void} */
+    let publish = () => {};
+    const s = source(
+        (set) => {
+            publish = set;
+        },
+        { init: 0 },
+    );
+    const last = history(s, 5);
+    effect(() => last.get());
+    publish(0);
+    flush();
+    publish(0);
+    flush();
+    publish(1);
+    flush();
+    assert_eq(last.peek(), [0, 0, 0, 1]);
+});
+
 test('what a flush sets is run in the same flush', () => {
     const a = state(1);
     const last = history(a, 2);
