@@ -248,15 +248,36 @@ mod tests {
     }
 
     #[test]
-    fn dropping_the_index_disconnects_from_the_monitor() {
+    fn letting_go_of_the_monitor_disconnects_the_handler() {
         crate::testing::on_main_context(|| {
             let apps = Apps::new();
             apps.follow_changes();
-            let monitor = apps.monitor.borrow().as_ref().map(|m| m.object().downgrade());
-            let weak = Rc::downgrade(&apps);
-            drop(apps);
-            assert!(weak.upgrade().is_none(), "the handler holds no strong reference");
-            assert!(monitor.is_some());
+            // The handler's closure holds the only weak reference, so it's alive while connected.
+            assert_eq!(Rc::weak_count(&apps), 1, "connected");
+            apps.monitor.take();
+            assert_eq!(Rc::weak_count(&apps), 0, "the handler is disconnected and freed");
+        });
+    }
+
+    #[test]
+    fn a_change_during_a_read_has_it_start_over_and_still_answers() {
+        crate::testing::on_main_context(|| {
+            let apps = Apps::new();
+            let answer = Rc::new(RefCell::new(None));
+            let (reader, slot) = (apps.clone(), answer.clone());
+            glib::spawn_future_local(async move {
+                *slot.borrow_mut() = Some(reader.lookup("lunebar-test-no-such-app").await);
+            });
+            crate::testing::turn();
+            assert!(matches!(*apps.state.borrow(), State::Reading(_)), "a read is in flight");
+            apps.mark_stale();
+            assert!(apps.dirty.get());
+            assert!(
+                crate::testing::run_until(|| answer.borrow().is_some()),
+                "the waiter is answered"
+            );
+            assert!(!apps.dirty.get(), "the restart took the flag");
+            assert!(matches!(*apps.state.borrow(), State::Read(_)));
         });
     }
 

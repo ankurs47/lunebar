@@ -289,7 +289,7 @@ mod tests {
             let weak = Rc::downgrade(&nm);
             drop(nm);
             assert!(weak.upgrade().is_none(), "the queued idle holds no strong reference");
-            run_until(|| false);
+            crate::testing::turn();
         });
     }
 
