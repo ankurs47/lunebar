@@ -101,6 +101,9 @@ stop_bar() {
 
 failed=()
 for name in "${names[@]}"; do
+  if head -1 "tools/docs/shots/examples/$name.js" | grep -q '^// shot: none'; then
+    echo "$name: '// shot: none', nothing to photograph" >&2; continue
+  fi
   ok=1
   for scheme in light dark; do shoot "$name" "$scheme" || ok=0; done
   [ $ok -eq 1 ] || failed+=("$name")

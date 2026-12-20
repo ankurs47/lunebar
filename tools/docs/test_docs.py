@@ -15,13 +15,15 @@ import reference  # noqa: E402
 
 class TypeText(unittest.TestCase):
     def test_unions_arrays_and_literals_print_as_typescript(self):
-        union = {"type": "union", "types": [{"type": "literal", "value": "top"}, {"type": "intrinsic", "name": "null"}]}
+        top = {"type": "literal", "value": "top"}
+        union = {"type": "union", "types": [top, {"type": "intrinsic", "name": "null"}]}
         self.assertEqual(reference.type_text(union), "'top' | null")
         array = {"type": "array", "elementType": union}
         self.assertEqual(reference.type_text(array), "('top' | null)[]")
 
     def test_an_object_type_is_spelled_out_only_one_level_deep(self):
-        inner = {"type": "reflection", "declaration": {"children": [{"name": "a", "type": {"type": "intrinsic", "name": "number"}}]}}
+        number = {"type": "intrinsic", "name": "number"}
+        inner = {"type": "reflection", "declaration": {"children": [{"name": "a", "type": number}]}}
         outer = {"type": "reflection", "declaration": {"children": [{"name": "o", "type": inner}]}}
         self.assertEqual(reference.type_text(outer), "{ o: { a: number } }")
         deeper = {"type": "reflection", "declaration": {"children": [{"name": "d", "type": outer}]}}
