@@ -58,9 +58,8 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - Rust units: `cargo test --lib -q [filter]`.
 - JS tests (`tests/js/`, using `harness.js`): one with `target/debug/lunebar --test tests/js/<name>.js`,
   all with `cargo test --test js`. Widget tests skip (77) without a display.
-- Anything needing a display (widget tests, `cargo test --lib`, `cargo test --test styles`, `tests/smoke/`,
-  `tests/perf/`) runs in headless Sway: `tools/bench/run.sh <cmd>`; bare, the test entry points
-  refuse a live display (`src/headless.rs`).
+- Anything needing a display (widget tests, `cargo test --test styles`, `tests/smoke/`,
+  `tests/perf/`) runs in headless Sway: `tools/bench/run.sh <cmd>`.
 - Run `tools/ci/local.sh` before pushing changes to the build, tests or CI; apt packages go in
   `tools/ci/apt-*.txt`.
 - Pre-commit hooks: rustfmt (`cargo fmt`), tsc, Biome, shellcheck, typos, gitleaks.

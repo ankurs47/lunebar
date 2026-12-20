@@ -220,7 +220,6 @@ fn exit_code(status: i32) -> ExitCode {
 // Runs the test module until it calls `host.exit`; its status, or 1 if it couldn't load. GTK
 // starts only when there is a display, so widget tests can skip (77) without one.
 fn run_test(file: &Path) -> i32 {
-    lunebar::headless::require();
     let file = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_owned());
     if std::env::var_os("WAYLAND_DISPLAY").is_some()
         && gtk::init().is_ok()

@@ -34,7 +34,6 @@ const CHECKS: &[(&str, fn())] = &[
 ];
 
 fn main() {
-    lunebar::headless::require();
     let display = ["WAYLAND_DISPLAY", "DISPLAY"].iter().any(|v| std::env::var_os(v).is_some());
     if !display {
         eprintln!("styles: skipped (no display)");

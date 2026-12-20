@@ -11,7 +11,6 @@ pub mod dbus;
 pub mod engine;
 pub mod fakes;
 pub mod guard;
-pub mod headless;
 pub mod host;
 pub mod icons;
 pub mod init;

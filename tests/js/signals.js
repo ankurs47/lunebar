@@ -225,18 +225,21 @@ test('a history of a plain signal records only changes', () => {
 });
 
 test('a history and the source it samples are freed with their readers', async () => {
-    const s = source(() => {}, { init: 0 });
     /** @type {WeakRef<object>[]} */
     const refs = [];
     (() => {
+        const s = source(() => {}, { init: 0 });
         const last = history(s, 3);
         const stop = effect(() => last.get());
         stop();
-        refs.push(new WeakRef(last));
+        refs.push(new WeakRef(last), new WeakRef(s));
     })();
     await settle();
     host.gc();
-    assert_eq(refs[0]?.deref(), undefined);
+    assert_eq(
+        refs.map((r) => r.deref() === undefined),
+        [true, true],
+    );
 });
 
 test('what a flush sets is run in the same flush', () => {
