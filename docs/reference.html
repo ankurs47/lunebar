@@ -390,6 +390,7 @@
 <p><code>bar.dropdown</code>: open, close and toggle a dropdown by its widget's name, and <code>current</code>, the open one's name. The output defaults to the focused one, else the first bar's that has it.</p>
 <h3 id="dropdowns"><code>dropdowns</code></h3>
 <pre><code>dropdowns: Readonly&lt;{ bluetooth: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; bluetooth_devices: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; bluetooth_nearby: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; brightness: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; calendar: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; media: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; mixer: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; network: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; network_connection: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; notifications: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; peripherals: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; power_menu: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; power_profiles: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; quick_settings: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; sensors: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; system: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; vpn_profiles: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; weather: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; wifi_networks: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint }&gt;</code></pre>
+<p><code>bar.dropdowns.&lt;name&gt;(options)</code>: the built-in dropdowns' content, to open from your own widget: <code>w.icon(bar.icon.wifi(60), { dropdown: bar.dropdowns.network() })</code>.</p>
 <h3 id="env"><code>env</code></h3>
 <pre><code>env: Readonly&lt;Record&lt;string, string | undefined&gt;&gt;</code></pre>
 <p>The environment the bar was started with, read once: <code> env.XDG_RUNTIME_DIR </code>; a variable that isn't set is <code>undefined</code>.</p>
@@ -447,6 +448,7 @@
 
 <h2 id="sec-types">Types</h2>
 <h3 id="barconfig"><code>BarConfig</code></h3>
+<p>One bar (config.md, "Bars"): where it goes, its size and its sections.</p>
 <table>
 <tr><th>Member</th><th>What it is</th></tr>
 <tr><td><code>blur?: boolean</code></td><td></td></tr>
@@ -466,8 +468,10 @@
 <tr><td><code>right?: Child[]</code></td><td></td></tr>
 </table>
 <h3 id="check"><code>Check</code></h3>
+<p>What a value must   be, else what was expected. <code>T</code> is what passes, for the types only: widget signatures are   derived from their options' checks (blueprint.js), so a check that leaves it out makes its   option <code>unknown</code>.</p>
 <pre><code>type Check = (value: unknown) =&gt; string | null &amp; { passes?: T }</code></pre>
 <h3 id="config"><code>Config</code></h3>
+<p>The default export of <code>init.js</code> (config.md, "Top-level keys").</p>
 <table>
 <tr><th>Member</th><th>What it is</th></tr>
 <tr><td><code>bars?: Record&lt;string, BarConfig&gt;</code></td><td>bars by name</td></tr>
@@ -480,22 +484,29 @@
 <tr><td><code>theme?: string | Signal&lt;any&gt; | () =&gt; string</code></td><td>a folder in themes/, else a built-in theme</td></tr>
 </table>
 <h3 id="configoverride"><code>ConfigOverride</code></h3>
+<p>A per-host file's default export, merged over the config (config.md, "Splitting files and   per-host overrides"): any key, and any bar or bar key, may be <code>null</code> to remove it.</p>
 <pre><code>type ConfigOverride = unknown &amp; { bars?: Record&lt;string, unknown | null&gt; | null }</code></pre>
 <h3 id="derive"><code>Derive</code></h3>
+<p>A signal computed from other signals by   <code>bar.derive</code>; it recomputes when what it read changes.</p>
 <pre><code>type Derive = Derive</code></pre>
 <h3 id="signal"><code>Signal</code></h3>
+<p>A value that changes over time: <code>get()</code> reads   it and subscribes the running effect or widget, and <code>peek()</code> reads it without subscribing.</p>
 <pre><code>type Signal = Signal</code></pre>
 <h3 id="source"><code>Source</code></h3>
+<p>What <code>bar.source</code> returns: a signal that runs its   feed while something reads it.</p>
 <pre><code>type Source = Source</code></pre>
 <h3 id="state"><code>State</code></h3>
+<p>A writable signal from <code>bar.state</code>:   <code>set(value)</code>, <code>update(fn)</code> and <code>toggle()</code> change it.</p>
 <pre><code>type State = State</code></pre>
 <h3 id="subscription"><code>Subscription</code></h3>
+<p>A request sent over a WebSocket: <code>ready</code> is its reply and <code>close</code>   abandons it.</p>
 <table>
 <tr><th>Member</th><th>What it is</th></tr>
 <tr><td><code>close: () =&gt; void</code></td><td></td></tr>
 <tr><td><code>ready: Promise&lt;any&gt;</code></td><td>the first reply; rejects with AbortError if closed first</td></tr>
 </table>
 <h3 id="websocket"><code>WebSocket</code></h3>
+<p>What <code>bar.ws</code> returns, and its callbacks get last.</p>
 <table>
 <tr><th>Member</th><th>What it is</th></tr>
 <tr><td><code>close: () =&gt; void</code></td><td></td></tr>
@@ -560,6 +571,7 @@
 <tr><td><code>json: unknown</code></td><td></td></tr>
 </table>
 <h3 id="http-requestoptions"><code>http.RequestOptions</code></h3>
+<p>What a request takes: headers, a body, a timeout, caching and a   <code>pick</code> program.</p>
 <table>
 <tr><th>Member</th><th>What it is</th></tr>
 <tr><td><code>body?: string</code></td><td></td></tr>

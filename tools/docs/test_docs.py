@@ -30,6 +30,15 @@ class TypeText(unittest.TestCase):
         self.assertEqual(reference.type_text(deeper), "{ d: { o: { ... } } }")
 
 
+class Descriptions(unittest.TestCase):
+    def test_an_export_without_a_description_is_listed_by_its_full_name(self):
+        said = {"kind": reference.FUNCTION, "name": "a", "signatures": [{"comment": {"summary": [{"text": "x"}]}}]}
+        silent = {"kind": reference.VARIABLE, "name": "b"}
+        space = {"kind": reference.NAMESPACE, "name": "http", "children": [silent]}
+        reexport = {"kind": reference.REFERENCE, "name": "c"}
+        self.assertEqual(reference.undescribed([said, silent, space, reexport]), ["b", "http.b"])
+
+
 class Links(unittest.TestCase):
     def test_a_link_with_a_label_or_a_member_links_to_its_entry(self):
         reference.ANCHORED.update({"state", "bar.history"})

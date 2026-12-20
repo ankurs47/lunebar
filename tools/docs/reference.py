@@ -14,7 +14,7 @@ import pathlib
 import re
 import sys
 
-FUNCTION, VARIABLE, NAMESPACE, CLASS, INTERFACE, ALIAS = 64, 32, 4, 128, 256, 2097152
+FUNCTION, VARIABLE, NAMESPACE, CLASS, INTERFACE, ALIAS, REFERENCE = 64, 32, 4, 128, 256, 2097152, 4194304
 CONSTRUCTOR, PROPERTY, METHOD, ACCESSOR = 512, 1024, 2048, 262144
 ANCHORED: set[str] = set()  # top-level names with an entry, filled by build_main
 SECTIONS = [
@@ -259,13 +259,37 @@ def build_main(project) -> str:
     return "\n".join(parts)
 
 
-def main() -> None:
+def described(item) -> bool:
+    """Whether an export says what it is: a summary on it, on a signature or on a function value."""
+    declared = item.get("type") or {}
+    signatures = item.get("signatures") or (declared.get("declaration") or {}).get("signatures") or []
+    return any(c and c.get("summary") for c in [item.get("comment"), *[s.get("comment") for s in signatures]])
+
+
+def undescribed(items, prefix: str = "") -> list[str]:
+    """The public exports (and the members of namespaces) with no description: `bar.<name>` lines."""
+    missing = []
+    for item in items:
+        name = f"{prefix}{item['name']}"
+        if item["kind"] == NAMESPACE:
+            missing += undescribed(item.get("children", []), f"{name}.")
+        elif item["kind"] != REFERENCE and not described(item):
+            missing.append(name)
+    return missing
+
+
+def main() -> int:
     project = json.loads(pathlib.Path(sys.argv[1]).read_text())
     page = pathlib.Path(sys.argv[2])
     text = page.read_text()
     main_html = f"<main>\n{build_main(project)}\n</main>"
     page.write_text(re.sub(r"<main>.*?</main>", lambda _: main_html, text, flags=re.S))
+    missing = undescribed(project["children"])
+    if missing:
+        print("exports with no JSDoc description (docs/reference.html needs one):", file=sys.stderr)
+        print("  " + "\n  ".join(missing), file=sys.stderr)
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

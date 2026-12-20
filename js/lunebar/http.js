@@ -25,7 +25,8 @@ const TEXT_OPTIONS = { ...SENT, method: string };
 const JSON_OPTIONS = { ...TEXT_OPTIONS, pick: string };
 
 /**
- * @typedef {object} RequestOptions
+ * @typedef {object} RequestOptions What a request takes: headers, a body, a timeout, caching and a
+ *   `pick` program.
  * @property {string} [method] `'GET'` by default
  * @property {Record<string, unknown>} [query] added to the URL; arrays repeat the key, `null`
  *   and `undefined` are left out
@@ -229,10 +230,15 @@ function verb(method) {
     return (url, opts = {}) => send(url, { ...checked(api, VERB_OPTIONS, url, opts), method });
 }
 
+/** `bar.http.get(url, opts)`: a GET; resolves with the response, or rejects past `timeout`. */
 export const get = verb('GET');
+/** `bar.http.post(url, opts)`: a POST; send a body with `opts.body` or `opts.json`. */
 export const post = verb('POST');
+/** `bar.http.put(url, opts)`: a PUT. */
 export const put = verb('PUT');
+/** `bar.http.patch(url, opts)`: a PATCH. */
 export const patch = verb('PATCH');
+/** `bar.http.delete(url, opts)`: a DELETE. */
 const delete_ = verb('DELETE');
 
 export { delete_ as delete };
