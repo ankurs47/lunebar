@@ -90,16 +90,27 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // compositor_commands(): the commands run since the last call, as Rust debug text.
     host.add("compositor_commands", move |_| Ok(debug_texts(&fake.take_commands())));
     register_service_fakes(host, weak);
-    // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
+    // test_window(widget, width?, height?): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
     // Not a toplevel: headless Sway never configures a popup on one, and GTK waits for that.
     add(host, weak, "test_window", |b, args| {
         let window = gtk::Window::new();
         window.init_layer_shell();
         window.set_anchor(Edge::Top, true);
+        if !args.get(1).is_null() {
+            let size =
+                |i| i32::try_from(args.u32(i)?).map_err(|e| HostError::invalid(e.to_string()));
+            window.set_default_size(size(1)?, size(2)?);
+        }
         window.set_child(Some(&b.widget(args.u32(0)?)?));
         window.present();
         Ok(b.handles.insert(Handle::new(Widget(window.upcast()))).into())
+    });
+    // minimum_width(widget): the least width GTK gives `widget`, which CSS `min-width` raises, for
+    // checking which stylesheets are on the display.
+    add(host, weak, "minimum_width", |b, args| {
+        let (minimum, ..) = b.widget(args.u32(0)?)?.measure(gtk::Orientation::Horizontal, -1);
+        Ok(i64::from(minimum).into())
     });
     // keyboard_mode(widget): the keyboard mode of the layer-shell window `widget` is in, or of the
     // one its popover hangs from: `none`, `on_demand` or `exclusive`; null outside one.

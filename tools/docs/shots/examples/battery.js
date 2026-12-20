@@ -1,4 +1,4 @@
-// shot: dropdown battery
+// shot: bar
 import { w } from 'lunebar';
 
-export default w.battery({ name: 'battery' });
+export default w.battery();
