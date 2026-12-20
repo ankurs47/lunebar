@@ -38,8 +38,11 @@ pub fn apply(program: &str, json: &[u8]) -> Result<String, HostError> {
 }
 
 /// `apply` in a pool job.
-pub async fn apply_on_pool(program: String, json: String) -> Result<String, HostError> {
-    let reduced = crate::io::pool::run(move || apply(&program, json.as_bytes())).await;
+pub async fn apply_on_pool(
+    program: String,
+    json: impl AsRef<[u8]> + Send + 'static,
+) -> Result<String, HostError> {
+    let reduced = crate::io::pool::run(move || apply(&program, json.as_ref())).await;
     reduced.map_err(|e| HostError::failed(format!("pick failed: {e}")))?
 }
 

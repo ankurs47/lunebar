@@ -92,10 +92,15 @@ impl Http {
         let body =
             super::within(request.timeout, cancel, sent, || format!("timed out after {after} s"))
                 .await?;
-        let response = response(&message, &body);
+        let mut response = response(&message);
         log::debug!(target: "http", "{} {host}: {}", request.method, response.status);
         self.hold(&host, &response);
-        with_pick(response, request.pick).await
+        // The body goes to the pick as bytes; only a response nobody reduces gets its text.
+        match request.pick.filter(|_| is_success(&response)) {
+            Some(program) => response.picked = Some(pick::apply_on_pool(program, body).await?),
+            None => response.text = String::from_utf8_lossy(&body).into_owned(),
+        }
+        Ok(response)
     }
 
     fn check_held(&self, host: &str) -> Result<(), HostError> {
@@ -173,7 +178,8 @@ fn message(request: &Request) -> Result<soup::Message, HostError> {
     Ok(message)
 }
 
-fn response(message: &soup::Message, body: &glib::Bytes) -> Response {
+/// The response's status and headers; `text` and `picked` are filled in from the body.
+fn response(message: &soup::Message) -> Response {
     let mut headers = Vec::new();
     if let Some(received) = message.response_headers() {
         received.foreach(|name, value| headers.push((name.to_ascii_lowercase(), value.to_owned())));
@@ -182,21 +188,14 @@ fn response(message: &soup::Message, body: &glib::Bytes) -> Response {
         status: u32::try_from(message.status().into_glib()).unwrap_or_default(),
         reason: message.reason_phrase().map(String::from).unwrap_or_default(),
         headers,
-        text: String::from_utf8_lossy(body).into_owned(),
+        text: String::new(),
         picked: None,
     }
 }
 
-/// The response with `picked` and no `text`, for a 2xx status; other statuses are left whole for
-/// the caller's error.
-async fn with_pick(mut response: Response, program: Option<String>) -> Result<Response, HostError> {
-    let Some(program) = program else { return Ok(response) };
-    if !(200..300).contains(&response.status) {
-        return Ok(response);
-    }
-    let text = std::mem::take(&mut response.text);
-    response.picked = Some(pick::apply_on_pool(program, text).await?);
-    Ok(response)
+/// Whether a pick applies: other statuses are left whole for the caller's error.
+fn is_success(response: &Response) -> bool {
+    (200..300).contains(&response.status)
 }
 
 /// How long the server asked to be left alone: `Retry-After` on a `429` or `503`, or a minute
