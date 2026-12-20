@@ -12,6 +12,7 @@ use gtk4_layer_shell::{Edge, LayerShell};
 
 use super::guards::Widget;
 use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
+use crate::app::styles::Styles;
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
 use crate::bluetooth::fake::{Fake as BluetoothFake, snapshot_of as bluetooth_snapshot};
@@ -56,6 +57,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     register_http_server(host);
     register_dbus_service(host, weak);
+    register_styles(host);
     // ipc_call(name, args): what `lunebar msg call name ...args` would get, as `ok` with the
     // handler's answer or `err` with the message. ipc_run(command, args): the same for
     // `lunebar msg <command> ...args`.
@@ -141,6 +143,26 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         with_server(b, args.u32(0)?, |s| s.send(&text))
     });
     add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
+}
+
+// load_styles(config_dir): the base stylesheet, the default palette and the folder's `style.css` on
+// the display, as a running bar has them, for the docs' screenshots (tools/docs/shots.sh). Returns
+// the sheets' parse errors as `file:line: message`. They stay until the next call replaces them or
+// the runtime is dropped.
+fn register_styles(host: &Host) {
+    let styles = RefCell::new(None);
+    host.add("load_styles", move |args| {
+        let display =
+            gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
+        let dir = std::path::PathBuf::from(args.string(0)?);
+        let errors = Rc::new(RefCell::new(Vec::new()));
+        let sink = errors.clone();
+        // The old sheets come off the display before the new ones go on.
+        *styles.borrow_mut() = None;
+        *styles.borrow_mut() =
+            Some(Styles::new(&display, &dir, move |e| *sink.borrow_mut() = e.to_vec()));
+        Ok(Value::Array(errors.borrow().iter().cloned().map(Value::from).collect()))
+    });
 }
 
 // fake_<service>(snapshot): the daemon as if it sent this (each domain's fake::snapshot_of; tray's

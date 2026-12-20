@@ -109,7 +109,7 @@ def signature_text(sig, *, arrow: bool = False, depth: int = 0, name: str = "") 
 
 def link_html(text: str) -> str:
     """A {@link Name} as a link to Name's entry when the page has one, else as code."""
-    name = text.strip()
+    name = re.split(r"[\s|]", text.strip(), maxsplit=1)[0]
     if name in ANCHORED:
         return f'<a href="#{anchor("", name)}"><code>{esc(name)}</code></a>'
     return f"<code>{esc(name)}</code>"
@@ -240,6 +240,9 @@ def section(title: str, items) -> str:
 def build_main(project) -> str:
     children = project["children"]
     ANCHORED.update(c["name"] for c in children if c["kind"] != NAMESPACE)
+    ANCHORED.update(
+        f"{c['name']}.{m['name']}" for c in children if c["kind"] == NAMESPACE for m in c.get("children", [])
+    )
     parts = [
         "<h1>API reference</h1>\n",
         '<p class="lead">Every export of <code>import ... from \'lunebar\'</code>, generated from the '
