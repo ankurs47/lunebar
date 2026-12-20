@@ -3,6 +3,7 @@
 // compiling it again under cfg(test) (#335). GTK wants one thread, so this runs its checks in turn
 // on the main one (`harness = false`). Without a display it skips, as in the plain `cargo test`
 // job; CI's smoke job runs it in headless Sway: `tools/bench/run.sh cargo test --test styles`.
+// It holds every check that needs a display and the library, glyph layouts included.
 use std::path::Path;
 
 use gtk::gdk;
@@ -269,8 +270,8 @@ fn files_follow_the_last_load() {
     sheet.unload(&display);
 }
 
-/// A missing optional sheet still lists its file, so creating it reloads; an import added later shows
-/// up after the next load.
+/// A missing optional sheet still lists its file, so creating it reloads; an import added later
+/// shows up after the next load.
 fn a_missing_sheet_still_lists_its_file_and_new_imports_follow() {
     let display = gdk::Display::default().expect("a display once GTK initialized");
     let dir = tempfile::tempdir().expect("a temp folder");
