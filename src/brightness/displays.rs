@@ -118,7 +118,7 @@ impl Displays {
     }
 
     fn read_backlights(&self) {
-        let read = backlight::read_all(&self.sys, &self.backlights.borrow());
+        let read = backlight::read_all(&self.sys);
         if *self.backlights.borrow() != read {
             self.backlights.replace(read);
             self.publish();

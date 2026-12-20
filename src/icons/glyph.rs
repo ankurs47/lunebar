@@ -96,6 +96,8 @@ mod imp {
         pub text: RefCell<String>,
         pub context: RefCell<Option<pango::Context>>,
         pub family: RefCell<String>,
+        /// The last shaping, by the box it was for.
+        kept: RefCell<Option<((f64, f64), super::Shaped)>>,
     }
 
     #[glib::object_subclass]
@@ -128,13 +130,33 @@ mod imp {
             height: f64,
             colors: &[gdk::RGBA],
         ) {
-            let (Some(snapshot), Some(context)) =
-                (snapshot.downcast_ref::<gtk::Snapshot>(), self.context.borrow().clone())
-            else {
-                return;
-            };
+            let Some(snapshot) = snapshot.downcast_ref::<gtk::Snapshot>() else { return };
+            let Some(shaped) = self.shaped(width, height) else { return };
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new(shaped.x, shaped.y));
+            snapshot.append_layout(&shaped.layout, colors.first().unwrap_or(&gdk::RGBA::BLACK));
+            snapshot.restore();
+        }
+    }
+
+    impl Glyph {
+        // The shaped layout for a box of this size, kept while the size stays: a glyph repaints
+        // with the same size on every colour or hover change.
+        pub(super) fn shaped(&self, width: f64, height: f64) -> Option<Shaped> {
+            let size = (width, height);
+            if let Some(kept) = self.kept.borrow().as_ref().filter(|(at, _)| *at == size) {
+                return Some(kept.1.clone());
+            }
+            let context = self.context.borrow().clone()?;
+            let shaped = self.shape(&context, width, height);
+            self.kept.replace(Some((size, shaped.clone())));
+            Some(shaped)
+        }
+
+        // The glyph at the size that makes its ink fill a symbolic icon's share, centred.
+        fn shape(&self, context: &pango::Context, width: f64, height: f64) -> Shaped {
             let side = width.min(height);
-            let layout = pango::Layout::new(&context);
+            let layout = pango::Layout::new(context);
             layout.set_text(&self.text.borrow());
             self.set_size(&layout, side);
             let (ink, _) = layout.extents();
@@ -143,14 +165,9 @@ mod imp {
             let (ink, _) = layout.pixel_extents();
             let x = (width - f64::from(ink.width())) / 2.0 - f64::from(ink.x());
             let y = (height - f64::from(ink.height())) / 2.0 - f64::from(ink.y());
-            snapshot.save();
-            snapshot.translate(&graphene::Point::new(x as f32, y as f32));
-            snapshot.append_layout(&layout, colors.first().unwrap_or(&gdk::RGBA::BLACK));
-            snapshot.restore();
+            Shaped { layout, x: x as f32, y: y as f32 }
         }
-    }
 
-    impl Glyph {
         // `layout`'s font: the glyph's family, `size` pixels high.
         fn set_size(&self, layout: &pango::Layout, size: f64) {
             let mut description = pango::FontDescription::new();
@@ -159,6 +176,14 @@ mod imp {
             layout.set_font_description(Some(&description));
         }
     }
+}
+
+/// A glyph shaped for a box: the layout and where to draw it.
+#[derive(Clone)]
+struct Shaped {
+    layout: pango::Layout,
+    x: f32,
+    y: f32,
 }
 
 /// How much of a symbolic icon's box its ink fills; the glyph's ink is scaled to the same.
@@ -196,6 +221,20 @@ mod tests {
         assert_eq!(fitted_size(16.0, 2.0), 24.0);
         assert_eq!(fitted_size(16.0, 100.0), 8.0);
         assert_eq!(fitted_size(0.0, 5.0), 0.0);
+    }
+
+    #[test]
+    fn a_glyph_is_shaped_again_only_when_its_box_changes() {
+        if gtk::init().is_err() {
+            println!("skipped: no display");
+            return;
+        }
+        let context = gtk::Label::new(None).pango_context();
+        let glyph = Glyph::new('a', &context);
+        let shaped = |w, h| glyph.imp().shaped(w, h).expect("a context").layout;
+        let first = shaped(16.0, 16.0);
+        assert_eq!(first, shaped(16.0, 16.0), "the same box reuses the layout");
+        assert_ne!(first, shaped(24.0, 24.0), "another box shapes again");
     }
 
     #[test]
