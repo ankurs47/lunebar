@@ -84,7 +84,7 @@ repos:
         language: node
         additional_dependencies: ["typedoc@0.28.20", "typescript@5.9.3"]
         entry: tools/docs/reference.sh
-        files: ^(js/lunebar/|tools/docs/|docs/design/api\.md$)
+        files: ^(js/lunebar/|tools/docs/|types/globals\.d\.ts$|tsconfig\.json$)
         pass_filenames: false
       # The default config, the starter config, the examples and tests/types/ against
       # types/lunebar.d.ts alone, as a user's editor sees them.

@@ -16,6 +16,7 @@ import sys
 
 FUNCTION, VARIABLE, NAMESPACE, CLASS, INTERFACE, ALIAS = 64, 32, 4, 128, 256, 2097152
 CONSTRUCTOR, PROPERTY, METHOD, ACCESSOR = 512, 1024, 2048, 262144
+ANCHORED: set[str] = set()  # top-level names with an entry, filled by build_main
 SECTIONS = [
     ("Functions", {FUNCTION}),
     ("Values", {VARIABLE}),
@@ -32,36 +33,46 @@ def type_text(t, depth: int = 0) -> str:
     """A TypeDoc type as TypeScript source, short enough for a signature line."""
     if t is None:
         return "unknown"
-    kind = t["type"]
-    if kind in ("intrinsic", "reference", "unknown"):
-        name = t.get("name", "unknown")
-        args = t.get("typeArguments")
-        return name + (f"<{', '.join(type_text(a, depth) for a in args)}>" if args else "")
-    if kind == "literal":
-        value = t["value"]
-        return "'" + value + "'" if isinstance(value, str) else json.dumps(value)
-    if kind == "union":
-        return " | ".join(type_text(a, depth) for a in t["types"])
-    if kind == "intersection":
-        return " & ".join(type_text(a, depth) for a in t["types"])
-    if kind == "array":
-        inner = type_text(t["elementType"], depth)
-        return f"({inner})[]" if " " in inner and not inner.startswith("{") else f"{inner}[]"
-    if kind == "tuple":
-        return f"[{', '.join(type_text(a, depth) for a in t.get('elements', []))}]"
-    if kind == "optional":
-        return type_text(t["elementType"], depth) + "?"
-    if kind == "query":
-        return "typeof " + type_text(t["queryType"], depth)
-    if kind == "indexedAccess":
-        return f"{type_text(t['objectType'], depth)}[{type_text(t['indexType'], depth)}]"
-    if kind == "typeOperator":
-        return f"{t['operator']} {type_text(t['target'], depth)}"
-    if kind == "predicate":
-        return f"{t['name']} is {type_text(t.get('targetType'), depth)}"
-    if kind == "reflection":
-        return reflection_text(t["declaration"], depth)
-    return "unknown"
+    handler = TYPE_TEXT.get(t["type"], lambda _t, _d: "unknown")
+    return handler(t, depth)
+
+
+def named_text(t, depth: int) -> str:
+    args = t.get("typeArguments")
+    name = t.get("name", "unknown")
+    return name + (f"<{', '.join(type_text(a, depth) for a in args)}>" if args else "")
+
+
+def literal_text(t, _depth: int) -> str:
+    value = t["value"]
+    return "'" + value + "'" if isinstance(value, str) else json.dumps(value)
+
+
+def array_text(t, depth: int) -> str:
+    inner = type_text(t["elementType"], depth)
+    return f"({inner})[]" if " " in inner and not inner.startswith("{") else f"{inner}[]"
+
+
+def joined(separator: str):
+    return lambda t, depth: separator.join(type_text(a, depth) for a in t["types"])
+
+
+TYPE_TEXT = {
+    "intrinsic": named_text,
+    "reference": named_text,
+    "unknown": named_text,
+    "literal": literal_text,
+    "union": joined(" | "),
+    "intersection": joined(" & "),
+    "array": array_text,
+    "tuple": lambda t, d: f"[{', '.join(type_text(a, d) for a in t.get('elements', []))}]",
+    "optional": lambda t, d: type_text(t["elementType"], d) + "?",
+    "query": lambda t, d: "typeof " + type_text(t["queryType"], d),
+    "indexedAccess": lambda t, d: f"{type_text(t['objectType'], d)}[{type_text(t['indexType'], d)}]",
+    "typeOperator": lambda t, d: f"{t['operator']} {type_text(t['target'], d)}",
+    "predicate": lambda t, d: f"{t['name']} is {type_text(t.get('targetType'), d)}",
+    "reflection": lambda t, d: reflection_text(t["declaration"], d),
+}
 
 
 def reflection_text(decl, depth: int) -> str:
@@ -96,6 +107,14 @@ def signature_text(sig, *, arrow: bool = False, depth: int = 0, name: str = "") 
     return f"{name}{head}({params}): {ret}"
 
 
+def link_html(text: str) -> str:
+    """A {@link Name} as a link to Name's entry when the page has one, else as code."""
+    name = text.strip()
+    if name in ANCHORED:
+        return f'<a href="#{anchor("", name)}"><code>{esc(name)}</code></a>'
+    return f"<code>{esc(name)}</code>"
+
+
 def comment_html(comment) -> str:
     """A comment's summary as paragraphs; backticked text becomes <code>."""
     if not comment:
@@ -104,6 +123,8 @@ def comment_html(comment) -> str:
     for piece in comment.get("summary", []):
         if piece["kind"] == "code":
             parts.append(f"<code>{esc(piece['text'].strip('`'))}</code>")
+        elif piece["kind"] == "inline-tag" and piece.get("tag") == "@link":
+            parts.append(link_html(piece["text"]))
         else:
             parts.append(esc(piece["text"]))
     text = "".join(parts).strip()
@@ -115,9 +136,9 @@ def inline(comment) -> str:
     return comment_html(comment).replace("<p>", "").replace("</p>\n", " ").strip()
 
 
-def tag_text(comment, tag: str) -> str:
+def returns_text(comment) -> str:
     for block in (comment or {}).get("blockTags", []):
-        if block["tag"] == tag:
+        if block["tag"] == "@returns":
             text = inline({"summary": block["content"]})
             return f"<p><strong>Returns</strong> {text}</p>\n" if text else ""
     return ""
@@ -147,7 +168,7 @@ def function_block(item, signatures, prefix: str, level: int) -> str:
     shown, body = heading(prefix, item["name"], level)
     for sig in signatures:
         body += f"<pre><code>{esc(signature_text(sig, name=shown))}</code></pre>\n"
-        body += comment_html(sig.get("comment")) + params_table(sig) + tag_text(sig.get("comment"), "@returns")
+        body += comment_html(sig.get("comment")) + params_table(sig) + returns_text(sig.get("comment"))
     return body
 
 
@@ -218,6 +239,7 @@ def section(title: str, items) -> str:
 
 def build_main(project) -> str:
     children = project["children"]
+    ANCHORED.update(c["name"] for c in children if c["kind"] != NAMESPACE)
     parts = [
         "<h1>API reference</h1>\n",
         '<p class="lead">Every export of <code>import ... from \'lunebar\'</code>, generated from the '
