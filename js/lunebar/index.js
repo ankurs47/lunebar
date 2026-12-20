@@ -46,9 +46,18 @@ export { fields } from './widgets/fields.js';
 export { w } from './widgets/index.js';
 export { ws } from './ws.js';
 
-/** @typedef {import('./config.js').Config} Config The default export of `init.js`: its bars, theme and the other top-level keys. */
-/** @typedef {import('./config.js').BarConfig} BarConfig One bar's options: where it goes, its size and its sections. */
-/** @typedef {import('./config.js').ConfigOverride} ConfigOverride A per-host file's default export, merged over the config; a key set to `null` removes it. */
+/**
+ * @typedef {import('./config.js').Config} Config The default export of `init.js`: its bars, theme
+ *   and the other top-level keys.
+ */
+/**
+ * @typedef {import('./config.js').BarConfig} BarConfig One bar's options: where it goes, its size
+ *   and its sections.
+ */
+/**
+ * @typedef {import('./config.js').ConfigOverride} ConfigOverride A per-host file's default export,
+ *   merged over the config; a key set to `null` removes it.
+ */
 /**
  * @template [T=unknown]
  * @typedef {import('./checks.js').Check<T>} Check A `w.define` check,

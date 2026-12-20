@@ -32,7 +32,8 @@ class TypeText(unittest.TestCase):
 
 class Descriptions(unittest.TestCase):
     def test_an_export_without_a_description_is_listed_by_its_full_name(self):
-        said = {"kind": reference.FUNCTION, "name": "a", "signatures": [{"comment": {"summary": [{"text": "x"}]}}]}
+        summary = {"summary": [{"text": "x"}]}
+        said = {"kind": reference.FUNCTION, "name": "a", "signatures": [{"comment": summary}]}
         silent = {"kind": reference.VARIABLE, "name": "b"}
         space = {"kind": reference.NAMESPACE, "name": "http", "children": [silent]}
         reexport = {"kind": reference.REFERENCE, "name": "c"}

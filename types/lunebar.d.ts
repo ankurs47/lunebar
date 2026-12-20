@@ -4192,9 +4192,18 @@ type Config = Config$1;
 type BarConfig = BarConfig$1;
 type ConfigOverride = ConfigOverride$1;
 type Check<T = unknown> = Check$4<T>;
-/** @typedef {import('./config.js').Config} Config The default export of `init.js`: its bars, theme and the other top-level keys. */
-/** @typedef {import('./config.js').BarConfig} BarConfig One bar's options: where it goes, its size and its sections. */
-/** @typedef {import('./config.js').ConfigOverride} ConfigOverride A per-host file's default export, merged over the config; a key set to `null` removes it. */
+/**
+ * @typedef {import('./config.js').Config} Config The default export of `init.js`: its bars, theme
+ *   and the other top-level keys.
+ */
+/**
+ * @typedef {import('./config.js').BarConfig} BarConfig One bar's options: where it goes, its size
+ *   and its sections.
+ */
+/**
+ * @typedef {import('./config.js').ConfigOverride} ConfigOverride A per-host file's default export,
+ *   merged over the config; a key set to `null` removes it.
+ */
 /**
  * @template [T=unknown]
  * @typedef {import('./checks.js').Check<T>} Check A `w.define` check,

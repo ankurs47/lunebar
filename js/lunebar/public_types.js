@@ -21,7 +21,13 @@
  * @typedef {import('./source.js').Source<T>} Source What `bar.source` returns: a signal that runs its
  *   feed while something reads it.
  */
-/** @typedef {import('./ws.js').WebSocket} WebSocket What `bar.ws` returns: a client with `connected`, `send` and `close`. */
-/** @typedef {import('./ws.js').Subscription} Subscription A request sent over a WebSocket: `ready` is its reply, `close` abandons it. */
+/**
+ * @typedef {import('./ws.js').WebSocket} WebSocket What `bar.ws` returns: a client with
+ *   `connected`, `send` and `close`.
+ */
+/**
+ * @typedef {import('./ws.js').Subscription} Subscription A request sent over a WebSocket: `ready`
+ *   is its reply, `close` abandons it.
+ */
 
 export {};

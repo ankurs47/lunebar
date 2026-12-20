@@ -267,7 +267,7 @@ def described(item) -> bool:
 
 
 def undescribed(items, prefix: str = "") -> list[str]:
-    """The public exports (and the members of namespaces) with no description: `bar.<name>` lines."""
+    """The public exports and namespace members with no description, by dotted name (`http.get`)."""
     missing = []
     for item in items:
         name = f"{prefix}{item['name']}"

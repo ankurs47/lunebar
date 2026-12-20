@@ -13,5 +13,9 @@ JSON
 typedoc --logLevel Error --json "$tmp/api.json" \
   --tsconfig "$tsc_json" --entryPoints js/lunebar/index.js --skipErrorChecking --name lunebar
 [ -f docs/reference.html ] || sed 's/<title>.*<\/title>/<title>API reference — Lunebar<\/title>/' docs/api.html >docs/reference.html
-python3 tools/docs/reference.py "$tmp/api.json" docs/reference.html
+# The sidebar and search index are brought up to date even when an export lacks a description,
+# which fails the run after the page is whole.
+status=0
+python3 tools/docs/reference.py "$tmp/api.json" docs/reference.html || status=$?
 python3 tools/docs/toc.py
+exit "$status"
