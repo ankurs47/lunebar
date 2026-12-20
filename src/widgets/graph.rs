@@ -110,19 +110,15 @@ mod imp {
                 return;
             };
             let color = graph.color();
+            let smooth = self.smooth.get();
             match kind {
-                GraphKind::Line => {
-                    stroke(snapshot, &line(&plot, &values.0, self.smooth.get()), &color)
-                }
+                GraphKind::Line => stroke(snapshot, &line(&plot.points(&values.0), smooth), &color),
                 GraphKind::Area => {
-                    let line = line_builder(&plot, &values.0, self.smooth.get());
+                    let points = plot.points(&values.0);
                     let faded = color.with_alpha(color.alpha() * FILL_ALPHA);
-                    snapshot.append_fill(
-                        &area(&plot, &values.0, self.smooth.get()),
-                        gsk::FillRule::Winding,
-                        &faded,
-                    );
-                    stroke(snapshot, &line.to_path(), &color);
+                    let fill = area(&points, plot.height, smooth);
+                    snapshot.append_fill(&fill, gsk::FillRule::Winding, &faded);
+                    stroke(snapshot, &line(&points, smooth), &color);
                 }
                 GraphKind::Bars => {
                     snapshot.append_fill(&bars(&plot, &values.0), gsk::FillRule::Winding, &color);
@@ -169,15 +165,14 @@ impl Default for Graph {
     }
 }
 
-fn line(plot: &Plot, values: &[f64], smooth: bool) -> gsk::Path {
-    line_builder(plot, values, smooth).to_path()
+fn line(points: &[(f32, f32)], smooth: bool) -> gsk::Path {
+    line_builder(points, smooth).to_path()
 }
 
 /// Through each point, or with `smooth` a curve through the midpoints between them, which never
 /// overshoots the data.
-fn line_builder(plot: &Plot, values: &[f64], smooth: bool) -> gsk::PathBuilder {
+fn line_builder(points: &[(f32, f32)], smooth: bool) -> gsk::PathBuilder {
     let path = gsk::PathBuilder::new();
-    let points = plot.points(values);
     let Some((&(x, y), rest)) = points.split_first() else { return path };
     path.move_to(x, y);
     if !smooth {
@@ -195,12 +190,11 @@ fn line_builder(plot: &Plot, values: &[f64], smooth: bool) -> gsk::PathBuilder {
 }
 
 /// The line closed along the bottom edge.
-fn area(plot: &Plot, values: &[f64], smooth: bool) -> gsk::Path {
-    let path = line_builder(plot, values, smooth);
-    let points = plot.points(values);
+fn area(points: &[(f32, f32)], bottom: f32, smooth: bool) -> gsk::Path {
+    let path = line_builder(points, smooth);
     if let (Some(first), Some(last)) = (points.first(), points.last()) {
-        path.line_to(last.0, plot.height);
-        path.line_to(first.0, plot.height);
+        path.line_to(last.0, bottom);
+        path.line_to(first.0, bottom);
         path.close();
     }
     path.to_path()
@@ -212,4 +206,20 @@ fn bars(plot: &Plot, values: &[f64]) -> gsk::Path {
         path.add_rect(&gtk::graphene::Rect::new(x, y, width, height));
     }
     path.to_path()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_area_is_the_line_closed_along_the_bottom() {
+        let points = [(0.0, 10.0), (5.0, 4.0), (10.0, 8.0)];
+        let line_bounds = line(&points, false).bounds().expect("bounds");
+        let area_bounds = area(&points, 20.0, false).bounds().expect("bounds");
+        assert_eq!(line_bounds.y(), 4.0);
+        assert_eq!(line_bounds.height(), 6.0);
+        assert_eq!((area_bounds.y(), area_bounds.height()), (4.0, 16.0));
+        assert!(area(&[], 20.0, false).bounds().is_none());
+    }
 }
