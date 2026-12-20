@@ -40,26 +40,48 @@ pub fn diff(old: &[Value], new: &[Value]) -> Option<Value> {
     ]))
 }
 
-/// A list's items by `id`: searched in order when short, from a map when long and every id is a
-/// string.
+/// An `id` that can key a map: ids are strings or whole numbers.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Key<'a> {
+    Text(&'a str),
+    Number(i64),
+}
+
+impl<'a> Key<'a> {
+    fn of(id: &'a Value) -> Option<Self> {
+        match id {
+            Value::String(s) => Some(Key::Text(s)),
+            Value::Int(n) => Some(Key::Number(*n)),
+            _ => None,
+        }
+    }
+}
+
+/// A list's items by `id`: searched in order when short or when some id is neither a string nor
+/// a whole number, from a map otherwise. The first of equal ids wins either way.
 struct Items<'a> {
     list: &'a [Value],
-    index: Option<HashMap<&'a str, &'a Value>>,
+    index: Option<HashMap<Key<'a>, &'a Value>>,
 }
 
 impl<'a> Items<'a> {
     fn new(list: &'a [Value]) -> Self {
-        let index = (list.len() > INDEX_ABOVE)
-            .then(|| list.iter().map(|i| Some((i.get("id").as_str()?, i))).collect())
-            .flatten();
+        let index = (list.len() > INDEX_ABOVE).then(|| Self::index(list)).flatten();
         Self { list, index }
     }
 
+    fn index(list: &'a [Value]) -> Option<HashMap<Key<'a>, &'a Value>> {
+        let mut index = HashMap::with_capacity(list.len());
+        for item in list {
+            index.entry(Key::of(item.get("id"))?).or_insert(item);
+        }
+        Some(index)
+    }
+
     fn find(&self, id: &Value) -> Option<&'a Value> {
-        match (&self.index, id.as_str()) {
-            (Some(index), Some(id)) => index.get(id).copied(),
-            (Some(_), None) => None,
-            (None, _) => self.list.iter().find(|i| i.get("id") == id),
+        match &self.index {
+            Some(index) => index.get(&Key::of(id)?).copied(),
+            None => self.list.iter().find(|i| i.get("id") == id),
         }
     }
 }
@@ -168,6 +190,20 @@ mod tests {
         shorter.remove(3);
         let change = diff(&list("a"), &shorter).expect("a change");
         assert_eq!(*change.get("remove"), ids(&["3"]));
+    }
+
+    #[test]
+    fn long_lists_with_numeric_ids_and_repeated_ids_match_like_short_ones() {
+        let numbered = |n: i64| Value::object([("id", Value::Int(n)), ("v", Value::Int(n))]);
+        let list: Vec<Value> = (0..20).map(numbered).collect();
+        let items = Items::new(&list);
+        assert!(items.index.is_some());
+        assert_eq!(items.find(&Value::Int(7)), Some(&list[7]));
+        assert_eq!(items.find(&Value::Int(99)), None);
+        assert_eq!(items.find(&"7".into()), None);
+        let mut repeated = list.clone();
+        repeated.push(Value::object([("id", Value::Int(7)), ("v", Value::Int(-1))]));
+        assert_eq!(Items::new(&repeated).find(&Value::Int(7)), Some(&list[7]), "the first wins");
     }
 
     #[test]
