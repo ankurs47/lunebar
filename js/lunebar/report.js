@@ -53,10 +53,17 @@ export function user_frame(stack) {
     // Not `frames(stack).find(...)`: a widget, derive or effect makes one of these per call, and
     // parsing every frame took twice as long (13.5 us against 5.8 us a call, #131). Lunebar's own
     // frames, which come first, are skipped by a substring test; only the first other one is parsed.
-    for (const line of (stack ?? '').split('\n')) {
-        if (line.includes(LAYER)) continue;
-        const site = parse_frame(line);
-        if (site) return site;
+    if (!stack) return null;
+    // Lines are told apart by index, so a skipped frame costs no string.
+    for (let start = 0; start < stack.length; ) {
+        const newline = stack.indexOf('\n', start);
+        const end = newline < 0 ? stack.length : newline;
+        const layer = stack.indexOf(LAYER, start);
+        if (layer < 0 || layer >= end) {
+            const site = parse_frame(stack.slice(start, end));
+            if (site) return site;
+        }
+        start = end + 1;
     }
     return null;
 }
