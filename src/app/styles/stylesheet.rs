@@ -31,14 +31,20 @@ pub struct Stylesheet {
     pub(super) provider: Option<gtk::CssProvider>,
     /// The last load's errors, as `file:line: message`.
     pub errors: Vec<String>,
+    /// What the last load read: the file and what it imports.
+    files: Vec<PathBuf>,
 }
 
 impl Stylesheet {
     pub fn new(source: Source, priority: u32, optional: bool) -> Self {
-        Self { source, priority, optional, provider: None, errors: Vec::new() }
+        Self { source, priority, optional, provider: None, errors: Vec::new(), files: Vec::new() }
     }
 
     pub fn load(&mut self, display: &gdk::Display, root: &Path) {
+        self.files = match &self.source {
+            Source::BuiltIn(_) => Vec::new(),
+            Source::File(path) => import_closure(path),
+        };
         if self.is_missing() {
             return self.unload(display);
         }
@@ -64,12 +70,10 @@ impl Stylesheet {
         }
     }
 
-    /// Every file whose change should reload this one: itself and what it imports.
-    pub(super) fn files(&self) -> Vec<PathBuf> {
-        match &self.source {
-            Source::BuiltIn(_) => Vec::new(),
-            Source::File(path) => import_closure(path),
-        }
+    /// Every file whose change should reload this one: itself and what it imports, as of the
+    /// last load.
+    pub fn files(&self) -> &[PathBuf] {
+        &self.files
     }
 
     fn is_missing(&self) -> bool {

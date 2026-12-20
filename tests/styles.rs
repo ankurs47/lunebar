@@ -20,6 +20,7 @@ const CHECKS: &[(&str, fn())] = &[
     ("a_tinted_variant_keeps_its_tone_when_selected", a_tinted_variant_keeps_its_tone),
     ("an_untoned_message_keeps_the_panel_border", an_untoned_message_keeps_the_panel_border),
     ("an_unread_counter_yields_to_variants_and_states", an_unread_counter_yields),
+    ("files_follow_the_last_load", files_follow_the_last_load),
 ];
 
 fn main() {
@@ -240,4 +241,21 @@ fn placeholders_filled(text: &str) -> String {
         rest = tail;
     }
     out + rest
+}
+
+/// A sheet's files are what its last load read: a dropped import stops being watched.
+fn files_follow_the_last_load() {
+    let display = gdk::Display::default().expect("a display once GTK initialized");
+    let dir = tempfile::tempdir().expect("a temp folder");
+    let (main, part) = (dir.path().join("style.css"), dir.path().join("part.css"));
+    std::fs::write(&part, "").expect("writable");
+    std::fs::write(&main, "@import \"part.css\";").expect("writable");
+    let mut sheet = Stylesheet::new(Source::File(main.clone()), 0, false);
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main.clone(), part]);
+    std::fs::write(&main, "").expect("writable");
+    assert_eq!(sheet.files().len(), 2, "kept until the next load");
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main]);
+    sheet.unload(&display);
 }
