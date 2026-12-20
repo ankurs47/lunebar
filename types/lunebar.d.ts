@@ -85,8 +85,8 @@ declare class Cell<T = any> extends Signal$3<T> {
  * @extends {Cell<T>}
  */
 declare class State$2<T = any> extends Cell<T> {
-    /** @type {true} */
-    [WRITABLE]: true;
+    /** @returns {true} */
+    get [WRITABLE](): true;
     /** @param {T} value */
     set(value: T): void;
     /** @param {(value: T) => T} fn */
@@ -114,8 +114,8 @@ declare class Derive$1<T = any> extends Signal$3<T> {
  * @extends {Derive<T>}
  */
 declare class WritableView<T = any, R = unknown> extends Derive$1<T> {
-    /** @type {true} */
-    [WRITABLE]: true;
+    /** @returns {true} */
+    get [WRITABLE](): true;
     /**
      * @param {Signal<T>} source
      * @param {(value: T) => R} write

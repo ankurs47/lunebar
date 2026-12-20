@@ -220,8 +220,11 @@ export class Cell extends Signal {
  * @extends {Cell<T>}
  */
 export class State extends Cell {
-    /** @type {true} */
-    [WRITABLE] = true;
+    // A getter, not a field: a field would take a slot in every state.
+    /** @returns {true} */
+    get [WRITABLE]() {
+        return true;
+    }
 
     /** @param {T} value */
     set(value) {
@@ -303,8 +306,11 @@ export class Derive extends Signal {
  * @extends {Derive<T>}
  */
 export class WritableView extends Derive {
-    /** @type {true} */
-    [WRITABLE] = true;
+    /** @returns {true} */
+    get [WRITABLE]() {
+        return true;
+    }
+
     /** @internal @type {(value: T) => R} */
     write_through;
 

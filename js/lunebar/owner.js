@@ -206,7 +206,7 @@ export function config_loaded() {
  */
 function warn_ownerless() {
     const site = call_site();
-    if (!site.file) return;
+    if (!site) return;
     const key = `${site.file}:${site.line}`;
     if (warned.has(key)) return;
     warned.add(key);

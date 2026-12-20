@@ -22,10 +22,21 @@ export function frames(stack) {
     /** @type {Site[]} */
     const sites = [];
     for (const line of (stack ?? '').split('\n')) {
-        const m = /^\s*at (?:.* \()?(.+?):(\d+):(\d+)\)?$/.exec(line);
-        if (m) sites.push({ file: m[1], line: Number(m[2]), column: Number(m[3]) });
+        const site = parse_frame(line);
+        if (site) sites.push(site);
     }
     return sites;
+}
+
+const FRAME = /^\s*at (?:.* \()?(.+?):(\d+):(\d+)\)?$/;
+
+/**
+ * @param {string} line one line of a stack
+ * @returns {Site | null}
+ */
+function parse_frame(line) {
+    const m = FRAME.exec(line);
+    return m ? { file: m[1], line: Number(m[2]), column: Number(m[3]) } : null;
 }
 
 /** The prefix of Lunebar's own JS layer, whose frames errors and logs skip to reach the user's. */
@@ -39,7 +50,15 @@ export const LAYER = 'lunebar:/lunebar/';
  * @returns {Site | null}
  */
 export function user_frame(stack) {
-    return frames(stack).find((f) => !f.file.startsWith(LAYER)) ?? null;
+    // Not `frames(stack).find(...)`: a widget, derive or effect makes one of these per call, and
+    // parsing every frame took twice as long (13.5 us against 5.8 us a call, #131). Lunebar's own
+    // frames, which come first, are skipped by a substring test; only the first other one is parsed.
+    for (const line of (stack ?? '').split('\n')) {
+        if (line.includes(LAYER)) continue;
+        const site = parse_frame(line);
+        if (site) return site;
+    }
+    return null;
 }
 
 /**
