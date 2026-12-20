@@ -2,7 +2,7 @@
 import { w } from 'lunebar';
 
 export default w.message({
-    icon: 'mail-unread-symbolic',
+    icon: 'dialog-information-symbolic',
     title: 'Build finished',
     body: 'cargo build completed in 41 s with no warnings.',
     time: '09:38',

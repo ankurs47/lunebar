@@ -62,6 +62,11 @@ class Examples(unittest.TestCase):
     def test_a_missing_example_is_refused(self):
         self.assertEqual(examples.problem("nope", self.root), "no example nope")
 
+    def test_unphotographed_code_needs_no_pictures_and_shows_none(self):
+        self.add("a", "// shot: none\nexport default 1;\n", pictures=False)
+        self.assertIsNone(examples.problem("a", self.root))
+        self.assertNotIn("<picture>", examples.figure("a", "alt", self.root))
+
     def test_the_figure_shows_the_source_without_its_header_and_both_pictures(self):
         self.add("a", "// shot: panel\n\nexport default '<&>';\n")
         self.assertIsNone(examples.problem("a", self.root))

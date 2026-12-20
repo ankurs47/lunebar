@@ -3,6 +3,6 @@ import { w } from 'lunebar';
 
 export default w.row([
     w.chip('All'),
-    w.chip('Unread', { icon: 'mail-unread-symbolic' }),
-    w.chip('Starred', { on_click() {} }),
+    w.chip('Favorites', { icon: 'starred-symbolic' }),
+    w.chip('Recent', { on_click() {} }),
 ]);

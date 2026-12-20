@@ -4,7 +4,8 @@
 A page holds `<!-- example: name "alt text" -->` and `<!-- /example -->`; what is between them is
 rewritten as a figure with the example's source (so the code shown is the code that was
 photographed) and its light and dark screenshots from docs/shots/, which tools/docs/shots.sh takes.
-A block whose example, header line (`// shot: bar`, `dropdown <name>` or `panel`) or screenshots
+A block whose example, header line (`// shot: bar`, `dropdown <name>`, `panel`, or `none` for code
+that isn't photographed) or screenshots
 don't exist is an error. Blocks don't nest.
 
 Usage: tools/docs/examples.py   (run from the repo root; docs/*.html)
@@ -16,7 +17,7 @@ import re
 import sys
 
 BLOCK = re.compile(r'<!-- example: (\w+)(?: "([^"]*)")? -->.*?<!-- /example -->', re.S)
-HEADER = re.compile(r'^// shot: (?:bar|panel|dropdown \w+)\n\n?')
+HEADER = re.compile(r'^// shot: (?:bar|panel|none|dropdown \w+)\n\n?')
 
 
 def problem(name: str, root: pathlib.Path) -> str | None:
@@ -25,7 +26,9 @@ def problem(name: str, root: pathlib.Path) -> str | None:
     if not path.exists():
         return f"no example {name}"
     if not HEADER.match(path.read_text()):
-        return f"{path.name}: the first line must be '// shot: bar', 'dropdown <name>' or 'panel'"
+        return f"{path.name}: the first line must be '// shot: bar', 'dropdown <name>', 'panel' or 'none'"
+    if path.read_text().startswith("// shot: none"):
+        return None
     absent = [f"{name}-{scheme}.png" for scheme in ("light", "dark") if not (root / "docs/shots" / f"{name}-{scheme}.png").exists()]
     return f"{name}: no screenshot {', '.join(absent)} (tools/docs/shots.sh)" if absent else None
 
@@ -33,6 +36,11 @@ def problem(name: str, root: pathlib.Path) -> str | None:
 def figure(name: str, alt: str, root: pathlib.Path) -> str:
     source = (root / "tools/docs/shots/examples" / f"{name}.js").read_text()
     code = html.escape(HEADER.sub("", source).rstrip("\n"), quote=False)
+    if source.startswith("// shot: none"):
+        return (
+            f'<!-- example: {name} "{alt}" -->\n'
+            f'<figure class="example">\n<pre><code>{code}</code></pre>\n</figure>\n<!-- /example -->'
+        )
     return (
         f'<!-- example: {name} "{alt}" -->\n'
         f'<figure class="example">\n<pre><code>{code}</code></pre>\n'

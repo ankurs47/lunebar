@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write a widget — Lunebar</title>
+<meta name="description" content="Build a widget step by step: state, polling a program, tones, a dropdown and a reusable definition.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Guides</button>
+<div class="tree-branch open">
+  <a class="tree-link active" href="tutorial.html">Write a widget</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#label">1. A label</a>
+      <a class="tree-link sub" href="#state">2. State</a>
+      <a class="tree-link sub" href="#data">3. Data from a program</a>
+      <a class="tree-link sub" href="#tone">4. Let the value choose the look</a>
+      <a class="tree-link sub" href="#dropdown">5. A dropdown</a>
+      <a class="tree-link sub" href="#define">6. A widget of your own</a>
+      <a class="tree-link sub" href="#next">Where next</a>
+    </div>
+  <a class="tree-link" href="companion.html">Companion programs</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Reference</button>
+<div class="tree-branch">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="reference.html">API reference</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Write a widget</h1>
+<p class="lead">A widget is a few lines of JavaScript in your config. This guide builds one in six
+steps, from a label to a widget of your own with a dropdown, and every picture is taken from the
+code above it, over dummy data in the default theme.</p>
+
+<p>The widget is a build monitor: it shows how many jobs fail. Put each snippet in your
+<code>init.js</code> as an entry of a bar's section, for example
+<code>center: [ ... ]</code>; the examples show just the entry:</p>
+<pre><code>import { w } from 'lunebar';
+
+export default {
+    bars: { main: { center: [w.label('build: passing')] } },
+};</code></pre>
+<p><code>lunebar check</code> loads the config and prints its errors without starting a bar, and a
+saved config reloads by itself.</p>
+
+<h2 id="label">1. A label</h2>
+<p>Every widget is a call on <code>w</code>. <code>w.label</code> shows text.</p>
+<!-- example: tutorial_hello "A bar with the text "build: passing"" -->
+<!-- /example -->
+
+<h2 id="state">2. State</h2>
+<p>A <em>signal</em> holds a value that changes. Give a widget a function and it redraws whenever a
+signal that function read changes: here the button's text, which reads <code>failures</code>.
+<code>on_click</code> sets the signal. See <a href="api.html#signals">Signals and state</a>.</p>
+<!-- example: tutorial_state "A button reading "2 failing"" -->
+<!-- /example -->
+
+<h2 id="data">3. Data from a program</h2>
+<p><code>poll(seconds, fn)</code> runs <code>fn</code> now and every so often, and is a signal of what
+it returns. <code>fn</code> may wait: <code>exec</code> runs a program, <code>http.json</code> fetches a
+URL. The example runs <code>echo</code> so that it works anywhere; yours would call your CI, for
+example <code>(await http.json('https://ci.example.com/api/jobs')).failing</code>. A poll that
+nothing reads any more stops, and it stops with the widget that made it. More programs and
+pipes are in <a href="companion.html">Companion programs</a>. If <code>fn</code> waits more than
+once, write it as a generator that <code>yield</code>s the Promises instead of an <code>async</code>
+function, which loses its owner after the first <code>await</code>: see
+<a href="api.html#generators">Code that waits</a>.</p>
+<!-- example: tutorial_poll "A bar showing "2 failing"" -->
+<!-- /example -->
+
+<h2 id="tone">4. Let the value choose the look</h2>
+<p>A <em>tone</em> says what a value means (<code>success</code>, <code>warning</code>,
+<code>danger</code>, <code>accent</code>, <code>info</code>); the theme chooses the colors, so your
+widget follows it. Any prop can be a function, so the tone follows the signal.</p>
+<!-- example: tutorial_tone "A warning icon and "2 failing" in the danger tone" -->
+<!-- /example -->
+
+<h2 id="dropdown">5. A dropdown</h2>
+<p>A widget's <code>dropdown</code> opens on click. <code>w.panel</code> and <code>w.item</code> are
+the parts the built-ins use, so it looks like them. Give the widget a <code>name</code> and
+<code>lunebar msg open builds</code> opens it from a keybinding. See
+<a href="dropdowns.html">Dropdowns</a> and the <a href="widgets.html#parts">parts</a>.</p>
+<!-- example: tutorial_dropdown "The widget with its dropdown listing three jobs" -->
+<figure class="example">
+<pre><code>import { exec, poll, w } from 'lunebar';
+
+const failing = poll(30, async () =&gt; Number((await exec(['echo', '2'])).stdout), { init: 0 });
+const jobs = [
+    { id: 'lint', name: 'Lint', ok: true },
+    { id: 'unit', name: 'Unit tests', ok: false },
+    { id: 'e2e', name: 'End-to-end', ok: false },
+];
+export default w.row(
+    [w.icon('dialog-warning-symbolic'), w.label(() =&gt; `${failing.get()} failing`)],
+    {
+        name: 'builds',
+        tone: () =&gt; (failing.get() &gt; 0 ? 'danger' : 'success'),
+        dropdown: w.panel({
+            title: 'Builds',
+            subtitle: () =&gt; `${failing.get()} of 3 failing`,
+            body: jobs.map((job) =&gt;
+                w.item({
+                    title: job.name,
+                    subtitle: job.ok ? 'Passing' : 'Failing',
+                    tone: job.ok ? 'success' : 'danger',
+                }),
+            ),
+        }),
+    },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tutorial_dropdown-dark.png"><img src="shots/tutorial_dropdown-light.png" alt="The widget with its dropdown listing three jobs" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+
+<h2 id="define">6. A widget of your own</h2>
+<p><code>w.define</code> turns it into a widget with arguments, checked at the call, taking the
+common props (<code>class</code>, <code>tooltip</code>, <code>name</code>) like every other. Put it
+in a file of its own and import it:</p>
+<pre><code>// build_status.js
+export const build_status = w.define('build_status', { ... });
+
+// init.js
+import { build_status } from './build_status.js';</code></pre>
+<!-- example: tutorial_define "Two widgets, one failing in the danger tone and one passing in the success tone" -->
+<figure class="example">
+<pre><code>import { check, exec, poll, w } from 'lunebar';
+
+// A widget of your own: build_status(command) takes its program as an argument.
+const build_status = w.define('build_status', {
+    content: [check.command],
+    options: {},
+    render([command]) {
+        const failing = poll(30, async () =&gt; Number((await exec(command)).stdout), { init: 0 });
+        return w.row(
+            [w.icon('dialog-warning-symbolic'), w.label(() =&gt; `${failing.get()} failing`)],
+            {
+                tone: () =&gt; (failing.get() &gt; 0 ? 'danger' : 'success'),
+            },
+        );
+    },
+});
+
+export default [build_status(['echo', '2']), build_status(['echo', '0'])];</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tutorial_define-dark.png"><img src="shots/tutorial_define-light.png" alt="Two widgets, one failing in the danger tone and one passing in the success tone" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<p><code>render</code> runs once for each bar the widget is on, and what it makes is freed with it. A
+poll that every bar should share goes in <code>setup</code> instead; see
+<a href="widgets.html#define">Defining widgets</a>.</p>
+
+<h2 id="next">Where next</h2>
+<ul>
+  <li><a href="widgets.html">Widgets</a> for every primitive, behavior widget and part, each with a picture.</li>
+  <li><a href="theming.html">Theming</a> to style it with CSS.</li>
+  <li><a href="reference.html">API reference</a> for every function and its options.</li>
+</ul>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

@@ -29,6 +29,13 @@
   <a class="tree-link" href="config.html">Configuration</a>
 </div>
 </div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Guides</button>
+<div class="tree-branch">
+  <a class="tree-link" href="tutorial.html">Write a widget</a>
+  <a class="tree-link" href="companion.html">Companion programs</a>
+</div>
+</div>
 <div class="tree-group open">
 <button class="tree-toggle" aria-expanded="true">Reference</button>
 <div class="tree-branch open">
@@ -304,11 +311,11 @@ export default w.scroll(
 <p>The first child is the base; the others sit over it, placed with <code>halign</code> and <code>valign</code>.</p>
 <!-- example: overlay "w.overlay in a dropdown" -->
 <figure class="example">
-<pre><code>import { w } from 'lunebar';
+<pre><code>import { icon, w } from 'lunebar';
 
-// The badge sits over the icon's corner.
+// The badge sits over the bell's corner.
 export default w.overlay([
-    w.icon('mail-unread-symbolic', { size: 'lg' }),
+    w.icon(icon.bell, { size: 'lg' }),
     w.label('3', { class: 'badge', halign: 'end', valign: 'start' }),
 ]);</code></pre>
 <picture><source media="(prefers-color-scheme: dark)" srcset="shots/overlay-dark.png"><img src="shots/overlay-light.png" alt="w.overlay in a dropdown" loading="lazy"></picture>
@@ -652,8 +659,8 @@ for <code>class</code>, which adds to its state classes.</p>
 
 export default w.row([
     w.counter(icon.bell, state(3)),
-    w.counter('mail-unread-symbolic', state(12)),
-    w.counter('mail-unread-symbolic', state(0)),
+    w.counter('software-update-available-symbolic', state(12)),
+    w.counter('software-update-available-symbolic', state(0)),
 ]);</code></pre>
 <picture><source media="(prefers-color-scheme: dark)" srcset="shots/counter-dark.png"><img src="shots/counter-light.png" alt="w.counter in a dropdown" loading="lazy"></picture>
 </figure>
@@ -854,8 +861,8 @@ export default w.column([
 
 export default w.row([
     w.chip('All'),
-    w.chip('Unread', { icon: 'mail-unread-symbolic' }),
-    w.chip('Starred', { on_click() {} }),
+    w.chip('Favorites', { icon: 'starred-symbolic' }),
+    w.chip('Recent', { on_click() {} }),
 ]);</code></pre>
 <picture><source media="(prefers-color-scheme: dark)" srcset="shots/chip-dark.png"><img src="shots/chip-light.png" alt="w.chip in a dropdown" loading="lazy"></picture>
 </figure>
@@ -1021,7 +1028,7 @@ export default w.column([
 <pre><code>import { w } from 'lunebar';
 
 export default w.message({
-    icon: 'mail-unread-symbolic',
+    icon: 'dialog-information-symbolic',
     title: 'Build finished',
     body: 'cargo build completed in 41 s with no warnings.',
     time: '09:38',

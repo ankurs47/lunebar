@@ -20,7 +20,7 @@ work=$(mktemp -d)
 pid=
 trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; rm -rf "$work"' EXIT
 names=("$@")
-[ ${#names[@]} -eq 0 ] && mapfile -t names < <(find tools/docs/shots/examples -name '*.js' -printf '%f\n' | sed 's|\.js$||' | sort)
+[ ${#names[@]} -eq 0 ] && mapfile -t names < <(grep -L '^// shot: none' tools/docs/shots/examples/*.js | xargs -n1 basename | sed 's|\.js$||' | sort)
 # Stand-ins for a wallpaper, so a translucent bar and a dropdown's edge read as they do on a desktop.
 declare -A BACKGROUND=([light]='#cfd6e6' [dark]='#232838')
 SCALE=2
@@ -35,7 +35,7 @@ output_width() { swaymsg -t get_outputs | jq -r '.[0].rect.width'; }
 # room around it for its shadow, cut from the capture: crop_to_content in out mode.
 crop_to_content() {
   local bar=$((BAR_HEIGHT * SCALE)) width=$((BAR_WIDTH * SCALE)) pad=$((12 * SCALE)) box w h x y
-  if [ "$3" = bar ]; then magick "$1" -crop "${width}x${bar}+0+0" +repage -strip "$2"; return; fi
+  if [ "$3" = bar ]; then magick "$1" -crop "${width}x${bar}+0+0" +repage -strip -define png:compression-level=9 "$2"; return; fi
   # The bounding box of what differs from the background below the bar: "WxH+X+Y".
   box=$(magick "$1" -crop "${width}x+0+${bar}" +repage -fuzz 3% -format '%@' info: 2>/dev/null || true)
   IFS='x+' read -r w h x y <<<"${box:-0x0+0+0}"
@@ -46,9 +46,9 @@ crop_to_content() {
   fi
   if [ "$3" = panel ]; then
     local left=$((x > pad ? x - pad : 0)) top=$((bar + (y > pad ? y - pad : 0)))
-    magick "$1" -crop "$((x + w + pad - left))x$((y + h + pad + bar - top))+${left}+${top}" +repage -strip "$2"
+    magick "$1" -crop "$((x + w + pad - left))x$((y + h + pad + bar - top))+${left}+${top}" +repage -strip -define png:compression-level=9 "$2"
   else
-    magick "$1" -crop "${width}x$((bar + y + h))+0+0" +repage -strip "$2"
+    magick "$1" -crop "${width}x$((bar + y + h))+0+0" +repage -strip -define png:compression-level=9 "$2"
   fi
 }
 
