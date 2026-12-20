@@ -23,7 +23,7 @@ INDEX = re.compile(r'<script src="search-index\.js"[^>]*></script>')
 NAV_GROUPS = [
     ("Getting started", ["installation.html", "config.html"]),
     ("Reference", [
-        "api.html", "widgets.html", "builtins.html", "services.html", "theming.html",
+        "api.html", "reference.html", "widgets.html", "builtins.html", "services.html", "theming.html",
         "dropdowns.html", "icons.html", "ipc.html", "diagnostics.html",
     ]),
     ("Development", ["development.html"]),
@@ -34,6 +34,7 @@ NAV_NAMES = {
     "installation.html": "Installation",
     "config.html": "Configuration",
     "api.html": "API",
+    "reference.html": "API reference",
     "widgets.html": "Widgets",
     "builtins.html": "Built-ins",
     "services.html": "Services",

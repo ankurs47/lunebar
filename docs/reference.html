@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API reference — Lunebar</title>
+<meta name="description" content="The Lunebar JavaScript API: signals, polling, HTTP, WebSockets, processes, D-Bus and secrets.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Reference</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link active" href="reference.html">API reference</a>
+    <div class="tree-sections">
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#sec-functions">Functions</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Functions"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#action"><code>action</code></a>
+          <a class="tree-link sub2" href="#after"><code>after</code></a>
+          <a class="tree-link sub2" href="#all"><code>all</code></a>
+          <a class="tree-link sub2" href="#arming"><code>arming</code></a>
+          <a class="tree-link sub2" href="#derive"><code>derive</code></a>
+          <a class="tree-link sub2" href="#effect"><code>effect</code></a>
+          <a class="tree-link sub2" href="#every"><code>every</code></a>
+          <a class="tree-link sub2" href="#exec"><code>exec</code></a>
+          <a class="tree-link sub2" href="#family"><code>family</code></a>
+          <a class="tree-link sub2" href="#fields"><code>fields</code></a>
+          <a class="tree-link sub2" href="#follow"><code>follow</code></a>
+          <a class="tree-link sub2" href="#history"><code>history</code></a>
+          <a class="tree-link sub2" href="#levels"><code>levels</code></a>
+          <a class="tree-link sub2" href="#on-cleanup"><code>on_cleanup</code></a>
+          <a class="tree-link sub2" href="#poll"><code>poll</code></a>
+          <a class="tree-link sub2" href="#process"><code>process</code></a>
+          <a class="tree-link sub2" href="#race"><code>race</code></a>
+          <a class="tree-link sub2" href="#read"><code>read</code></a>
+          <a class="tree-link sub2" href="#secret"><code>secret</code></a>
+          <a class="tree-link sub2" href="#service"><code>service</code></a>
+          <a class="tree-link sub2" href="#sleep"><code>sleep</code></a>
+          <a class="tree-link sub2" href="#socket"><code>socket</code></a>
+          <a class="tree-link sub2" href="#source"><code>source</code></a>
+          <a class="tree-link sub2" href="#spawn"><code>spawn</code></a>
+          <a class="tree-link sub2" href="#state"><code>state</code></a>
+          <a class="tree-link sub2" href="#tone"><code>tone</code></a>
+          <a class="tree-link sub2" href="#try-import"><code>try_import</code></a>
+          <a class="tree-link sub2" href="#ws"><code>ws</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#sec-values">Values</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Values"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#apps"><code>apps</code></a>
+          <a class="tree-link sub2" href="#caps"><code>caps</code></a>
+          <a class="tree-link sub2" href="#check"><code>check</code></a>
+          <a class="tree-link sub2" href="#config-dir"><code>config_dir</code></a>
+          <a class="tree-link sub2" href="#dbus"><code>dbus</code></a>
+          <a class="tree-link sub2" href="#dropdown"><code>dropdown</code></a>
+          <a class="tree-link sub2" href="#dropdowns"><code>dropdowns</code></a>
+          <a class="tree-link sub2" href="#env"><code>env</code></a>
+          <a class="tree-link sub2" href="#hostname"><code>hostname</code></a>
+          <a class="tree-link sub2" href="#icon"><code>icon</code></a>
+          <a class="tree-link sub2" href="#svc"><code>svc</code></a>
+          <a class="tree-link sub2" href="#version"><code>version</code></a>
+          <a class="tree-link sub2" href="#w"><code>w</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#sec-classes">Classes</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Classes"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#aborterror"><code>AbortError</code></a>
+          <a class="tree-link sub2" href="#execerror"><code>ExecError</code></a>
+          <a class="tree-link sub2" href="#pickerror"><code>PickError</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#sec-types">Types</a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of Types"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#barconfig"><code>BarConfig</code></a>
+          <a class="tree-link sub2" href="#check"><code>Check</code></a>
+          <a class="tree-link sub2" href="#config"><code>Config</code></a>
+          <a class="tree-link sub2" href="#configoverride"><code>ConfigOverride</code></a>
+          <a class="tree-link sub2" href="#derive"><code>Derive</code></a>
+          <a class="tree-link sub2" href="#signal"><code>Signal</code></a>
+          <a class="tree-link sub2" href="#source"><code>Source</code></a>
+          <a class="tree-link sub2" href="#state"><code>State</code></a>
+          <a class="tree-link sub2" href="#subscription"><code>Subscription</code></a>
+          <a class="tree-link sub2" href="#websocket"><code>WebSocket</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#ns-format"><code>format</code></a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of format"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#format-ago"><code>format.ago</code></a>
+          <a class="tree-link sub2" href="#format-bytes"><code>format.bytes</code></a>
+          <a class="tree-link sub2" href="#format-celsius"><code>format.celsius</code></a>
+          <a class="tree-link sub2" href="#format-duration"><code>format.duration</code></a>
+          <a class="tree-link sub2" href="#format-percent"><code>format.percent</code></a>
+          <a class="tree-link sub2" href="#format-rate"><code>format.rate</code></a>
+          <a class="tree-link sub2" href="#format-time"><code>format.time</code></a>
+          <a class="tree-link sub2" href="#format-time-zone"><code>format.time_zone</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#ns-http"><code>http</code></a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of http"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#http-httperror"><code>http.HttpError</code></a>
+          <a class="tree-link sub2" href="#http-httpresponse"><code>http.HttpResponse</code></a>
+          <a class="tree-link sub2" href="#http-requestoptions"><code>http.RequestOptions</code></a>
+          <a class="tree-link sub2" href="#http-delete"><code>http.delete</code></a>
+          <a class="tree-link sub2" href="#http-get"><code>http.get</code></a>
+          <a class="tree-link sub2" href="#http-json"><code>http.json</code></a>
+          <a class="tree-link sub2" href="#http-patch"><code>http.patch</code></a>
+          <a class="tree-link sub2" href="#http-post"><code>http.post</code></a>
+          <a class="tree-link sub2" href="#http-put"><code>http.put</code></a>
+          <a class="tree-link sub2" href="#http-request"><code>http.request</code></a>
+          <a class="tree-link sub2" href="#http-text"><code>http.text</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#ns-ipc"><code>ipc</code></a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of ipc"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#ipc-on"><code>ipc.on</code></a>
+        </div>
+      </div>
+      <div class="tree-section">
+        <div class="tree-row">
+          <a class="tree-link sub" href="#ns-watch"><code>watch</code></a>
+          <button class="tree-chevron" aria-expanded="false" aria-label="Show the sections of watch"></button>
+        </div>
+        <div class="tree-branch">
+          <a class="tree-link sub2" href="#watch-file"><code>watch.file</code></a>
+        </div>
+      </div>
+    </div>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>API reference</h1>
+
+<p class="lead">Every export of <code>import ... from 'lunebar'</code>, generated from the JSDoc on the code by <code>tools/docs/reference.sh</code>. The <a href="api.html">API</a> page teaches the model; this page lists what exists, with exact signatures. Widgets are on <a href="widgets.html">Widgets</a> and <a href="builtins.html">Built-ins</a>, services on <a href="services.html">Services</a>.</p>
+
+<h2 id="sec-functions">Functions</h2>
+<h3 id="action"><code>action</code></h3>
+<pre><code>action&lt;A, T&gt;(fn: (...args: A) =&gt; T | Generator&lt;unknown, T, any&gt; | Promise&lt;T&gt;): Action&lt;A, T&gt;</code></pre>
+<p><code>bar.action(fn)</code>: a function running <code>fn</code> with its arguments, at most one run at a time. Its Promise never rejects: a failure sets <code>error</code> and resolves <code>undefined</code>.</p>
+<h3 id="after"><code>after</code></h3>
+<pre><code>after(duration: string | number, fn: () =&gt; unknown): () =&gt; void</code></pre>
+<p><code>bar.after(s, fn)</code>: runs <code>fn</code> once after <code>s</code>, unless its owner is disposed first. Returns a function that cancels it.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>fn</code></td><td>may be a generator</td></tr>
+</table>
+<h3 id="all"><code>all</code></h3>
+<pre><code>all&lt;L&gt;(list: L): Promise&lt;unknown&gt;</code></pre>
+<p><code>await bar.all([a, b])</code>: resolves with every result, in order, once all have; the first rejection rejects it and cancels the rest. Rejects with an AbortError if the caller's owner is disposed first.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>list</code></td><td>Promises or generators, which run as tasks</td></tr>
+</table>
+<h3 id="arming"><code>arming</code></h3>
+<pre><code>arming(options?: { timeout?: string | number }): Arming</code></pre>
+<p><code>bar.arming({ timeout })</code>: <code>timeout</code> is 3 s by default.</p>
+<h3 id="derive"><code>derive</code></h3>
+<pre><code>derive&lt;T&gt;(fn: () =&gt; Generator&lt;unknown, T, any&gt;, opts?: { init?: T; linger?: string | number }): AsyncDerive&lt;T&gt;</code></pre>
+<p>A read-only signal computed from others, cached; it notifies only when its result changes. With a generator function, an async derive: what the generator returns, re-run as its reads before the first <code>yield</code> change, with <code>error</code>, <code>updated</code> and <code>refresh()</code> (api.md, "Async derives").</p>
+<pre><code>derive&lt;T&gt;(fn: () =&gt; T): Derive&lt;T&gt;</code></pre>
+<h3 id="effect"><code>effect</code></h3>
+<pre><code>effect(fn: () =&gt; unknown): () =&gt; void</code></pre>
+<p><code>bar.effect(fn)</code>: runs <code>fn</code> now and whenever what it read changes; returns a function that stops it. <code>fn</code> may be a generator or <code>async</code> function.</p>
+<h3 id="every"><code>every</code></h3>
+<pre><code>every(duration: string | number, fn: () =&gt; unknown): () =&gt; void</code></pre>
+<p><code>bar.every(s, fn)</code>: runs <code>fn</code> every <code>s</code> until its owner is disposed. Returns a function that stops it.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>fn</code></td><td>may be a generator</td></tr>
+</table>
+<h3 id="exec"><code>exec</code></h3>
+<pre><code>exec(cmd: string[], opts?: { check?: boolean; env?: Record&lt;string, string&gt;; pick?: string; timeout?: string | number }): Promise&lt;ExecResult&gt;</code></pre>
+<p><code>bar.exec(cmd, { env, timeout, check, pick })</code>: <code>{ stdout, status }</code>. A status other than 0 rejects with an <code>ExecError</code> unless <code>check: false</code>; <code>pick</code> is a jq program run on stdout as JSON, its result in <code>picked</code>.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>cmd</code></td><td>no shell: <code>['sh', '-c', '...']</code> when one is wanted</td></tr>
+</table>
+<h3 id="family"><code>family</code></h3>
+<pre><code>family&lt;K, R&gt;(make: (...key: K) =&gt; Signal&lt;R&gt;, opts?: { linger?: string | number }): (...key: K) =&gt; Source&lt;R&gt;</code></pre>
+<p><code>bar.family(make, { linger })</code>: a function of a key that returns one shared signal per key. The first read of a key's signal runs <code>make(...key)</code> under the owner <code>family</code> was called in; the signal is forgotten <code>linger</code> after its last subscriber goes.</p>
+<h3 id="fields"><code>fields</code></h3>
+<pre><code>fields(item: unknown): Record&lt;string, any&gt;</code></pre>
+<p>A record whose every field is a cached signal of that field of <code>item</code>'s current value, or for a method, a function calling it on the current value.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>item</code></td><td>a signal, a function (made into a derive) or a value</td></tr>
+</table>
+<p><strong>Returns</strong> each field a <code>Field</code>, or a function for a method: which one   depends on the item, so callers use it as they would the item's own field</p>
+<h3 id="follow"><code>follow</code></h3>
+<pre><code>follow(cmd: string[], opts?: { init?: unknown; linger?: string | number; parse?: Parse }): Source&lt;any&gt;</code></pre>
+<p><code>bar.follow(cmd, { init, parse, linger })</code>: each stdout line, parsed, is the signal's value. A line that doesn't parse is reported and skipped.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>opts</code></td><td><code>linger</code>: seconds it keeps running after the last reader goes</td></tr>
+</table>
+<h3 id="history"><code>history</code></h3>
+<pre><code>history&lt;T&gt;(value: T | Signal&lt;T&gt; | () =&gt; T, n: number): Source&lt;T[]&gt;</code></pre>
+<p><code>bar.history(value, n)</code>: a signal of the last <code>n</code> values of <code>value</code> (a signal, a function made into a derive, or a value), oldest first, gathered while it is read. A source's every update is recorded, a repeat of the last value too, so a sampled source gives one point per tick; any other signal, a derive of a source included, records when it changes.</p>
+<h3 id="levels"><code>levels</code></h3>
+<pre><code>levels(value: unknown, thresholds: Record&lt;string, number&gt;, opts?: { below?: boolean }): Record&lt;string, () =&gt; boolean&gt;</code></pre>
+<p>A class object with one entry per level, true while <code>value</code> has reached that level and no more severe one: at or above its threshold, or at or below with <code>below</code> (a battery running low).</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>value</code></td><td>a number, or a signal or function of one</td></tr>
+<tr><td><code>thresholds</code></td><td>such as <code>{ warning: 70, critical: 90 }</code></td></tr>
+</table>
+<h3 id="on-cleanup"><code>on_cleanup</code></h3>
+<pre><code>on_cleanup(fn: () =&gt; void): void</code></pre>
+<p>Runs <code>fn</code> when the current owner is disposed, or before the effect running now runs again.</p>
+<h3 id="poll"><code>poll</code></h3>
+<pre><code>poll(every: string | number, fn: string[] | () =&gt; unknown, opts?: { align?: boolean; init?: any; linger?: string | number; parse?: Parse; pick?: string }): AsyncDerive&lt;any&gt;</code></pre>
+<p><code>bar.poll(every, fn, { init, align, linger })</code>, or <code>bar.poll(every, cmd, { ..., parse, pick })</code>: a command's stdout, parsed (<code>parse</code>) or reduced by jq (<code>pick</code>).</p>
+<h3 id="process"><code>process</code></h3>
+<pre><code>process(cmd: string[], opts?: { env?: Record&lt;string, string&gt;; framing?: 'json' | 'lines'; on_exit?: (status: number, p: Process) =&gt; unknown; on_message?: (msg: any, p: Process) =&gt; unknown; restart?: boolean }): Process</code></pre>
+<p><code>bar.process(cmd, { env, framing, on_message, on_exit, restart })</code>: a long-running child whose stdout arrives line by line; killed (SIGTERM) by <code>close()</code> or with its owner. <code>restart: true</code> starts it again with backoff when it exits.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>cmd</code></td><td>no shell: <code>['sh', '-c', '...']</code> when one is wanted</td></tr>
+<tr><td><code>opts</code></td><td>the callbacks may be generators; <code>on_exit</code> gets the exit status   (128 + the signal when killed by one)</td></tr>
+</table>
+<h3 id="race"><code>race</code></h3>
+<pre><code>race&lt;L&gt;(list: L): Promise&lt;Given&lt;L[number]&gt;&gt;</code></pre>
+<p><code>await bar.race([a, b])</code>: settles like the first of them to settle, and cancels the others. Rejects with an AbortError if the caller's owner is disposed first; with no items it stays pending until then.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>list</code></td><td>Promises or generators, which run as tasks</td></tr>
+</table>
+<h3 id="read"><code>read</code></h3>
+<pre><code>read(path: string, opts?: { format?: 'text' | 'json' | 'lines'; pick?: string }): Promise&lt;unknown&gt;</code></pre>
+<p><code>bar.read(path, { format, pick })</code>: <code>null</code> when the file doesn't exist.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>path</code></td><td>absolute, <code>~/...</code>, or relative to the config folder</td></tr>
+<tr><td><code>opts</code></td><td><code>pick</code> (a jq program)   needs <code>format: 'json'</code></td></tr>
+</table>
+<h3 id="secret"><code>secret</code></h3>
+<pre><code>secret(name: string): Promise&lt;string | null&gt;</code></pre>
+<p><code>name</code>'s secret; <code>null</code> when neither the keyring nor <code>secrets/&lt;name&gt;</code> has it. Rejects when the keyring fails with no file to fall back on, or the file is readable by others.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>name</code></td><td>one path component, such as <code>'gh_token'</code></td></tr>
+</table>
+<h3 id="service"><code>service</code></h3>
+<pre><code>service&lt;T&gt;(name: string, setup: (tools: { ... }) =&gt; T): Readonly&lt;ReadOnlyFeedStates&lt;T&gt; &amp; { available: State&lt;boolean&gt; }&gt;</code></pre>
+<p><code>bar.service(name, setup)</code>: the service <code>setup</code> returns, plus <code>available</code>.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>name</code></td><td>unique, <code>snake_case</code></td></tr>
+<tr><td><code>setup</code></td><td><code>options</code> holds the config's <code>services.&lt;name&gt;</code>, <code>{}</code> until it's loaded</td></tr>
+</table>
+<h3 id="sleep"><code>sleep</code></h3>
+<pre><code>sleep(duration: string | number): Promise&lt;void&gt;</code></pre>
+<p><code>await bar.sleep(s)</code>: resolves after <code>s</code>; rejects with an AbortError when its owner is disposed first.</p>
+<h3 id="socket"><code>socket</code></h3>
+<pre><code>socket(path: string, opts?: { framing?: 'json' | 'lines'; on_close?: (sock: Socket) =&gt; unknown; on_message?: (msg: any, sock: Socket) =&gt; unknown; on_open?: (sock: Socket) =&gt; unknown }): Socket</code></pre>
+<p><code>bar.socket(path, { framing, on_open, on_message, on_close })</code>: a Unix socket client that reconnects with backoff. <code>framing: 'json'</code> parses each line as JSON.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>opts</code></td><td>the callbacks may be generators</td></tr>
+</table>
+<h3 id="source"><code>source</code></h3>
+<pre><code>source&lt;T&gt;(start: (set: (value: T) =&gt; void) =&gt; unknown, opts?: { init?: T; linger?: string | number }): Source&lt;T&gt;</code></pre>
+<p><code>bar.source(start, { init, linger })</code>.</p>
+<h3 id="spawn"><code>spawn</code></h3>
+<pre><code>spawn(cmd: string[]): void</code></pre>
+<p><code>bar.spawn(cmd)</code>: starts a program detached from the bar, such as an app launched from a click. Never waited on and not stopped with its owner; its output is dropped.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>cmd</code></td><td>no shell: <code>['sh', '-c', '...']</code> when one is wanted</td></tr>
+</table>
+<h3 id="state"><code>state</code></h3>
+<pre><code>state&lt;T&gt;(init?: T): State&lt;T&gt;</code></pre>
+<p>A writable signal; without <code>init</code>, pending until its first set.</p>
+<h3 id="tone"><code>tone</code></h3>
+<pre><code>tone(value: unknown, thresholds: Record&lt;string, number&gt;, opts?: { below?: boolean }): Signal&lt;string | null&gt;</code></pre>
+<p>The tone a value has reached: the most severe tone whose threshold it has passed, or <code>null</code> while the value is not a number or reaches none. <code>below</code> reads low-is-bad (<code>{ warning: 20, danger: 10 }</code>); most severe is the highest threshold, or the lowest with <code>below</code>.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>value</code></td><td>a number, or a signal or function of one</td></tr>
+<tr><td><code>thresholds</code></td><td>thresholds by tone name, such as <code>{ warning: 70 }</code></td></tr>
+</table>
+<h3 id="try-import"><code>try_import</code></h3>
+<pre><code>try_import(path: string): Promise&lt;Record&lt;string, any&gt; | null&gt;</code></pre>
+<p>Imports <code>path</code>, resolved against the config folder (not the calling file), or returns <code>null</code> when the file doesn't exist. Any other failure, such as a syntax error in the file, rejects. The path is watched even while the file is missing, so creating it later reloads the config.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>path</code></td><td>relative to the config folder, or absolute</td></tr>
+</table>
+<p><strong>Returns</strong> the module's namespace object</p>
+<h3 id="ws"><code>ws</code></h3>
+<pre><code>ws(url: string, opts?: { headers?: Record&lt;string, string&gt;; max_message_size?: number; on_close?: (ws: WebSocket) =&gt; unknown; on_message?: (msg: any, ws: WebSocket) =&gt; unknown; on_open?: (ws: WebSocket) =&gt; unknown; protocols?: string[]; request_id?: string; unsubscribe?: (id: number) =&gt; unknown }): WebSocket</code></pre>
+<p><code>bar.ws(url, { headers, protocols, request_id, max_message_size, unsubscribe, on_open, on_message, on_close })</code>.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>url</code></td><td><code>ws://</code> or <code>wss://</code></td></tr>
+<tr><td><code>opts</code></td><td>the callbacks may be generators;   <code>max_message_size</code> is the largest message in bytes (16 MiB); <code>unsubscribe</code> gives the message   to send when a subscription with that id closes, which gets a fresh <code>request_id</code> of its own</td></tr>
+</table>
+
+<h2 id="sec-values">Values</h2>
+<h3 id="apps"><code>apps</code></h3>
+<pre><code>apps: Readonly&lt;{ lookup: (app_id: string) =&gt; Promise&lt;App | null&gt; }&gt;</code></pre>
+<p><code>bar.apps.lookup(app_id)</code>.</p>
+<h3 id="caps"><code>caps</code></h3>
+<pre><code>caps: Readonly&lt;Caps&gt;</code></pre>
+<p>The running backend's capabilities.</p>
+<h3 id="check"><code>check</code></h3>
+<pre><code>check: Readonly&lt;{ any: Check&lt;unknown&gt;; boolean: Check&lt;boolean&gt;; callback: Check&lt;(...args: any[]) =&gt; unknown&gt;; command: Check&lt;string[]&gt;; icon: Check&lt;string | IconRef | null&gt;; list_of: &lt;T&gt;(item: Check&lt;T&gt;) =&gt; Check&lt;T[]&gt;; number: Check&lt;number&gt;; one_of: &lt;C&gt;(...choices: C[]) =&gt; Check&lt;C&gt;; optional: &lt;T&gt;(check: Check&lt;T&gt;) =&gt; Check&lt;T | null | undefined&gt;; positive: Check&lt;number&gt;; positive_duration: Check&lt;string | number&gt;; record_of: &lt;T&gt;(item: Check&lt;T&gt;) =&gt; Check&lt;Record&lt;string, T&gt;&gt;; signal: Check&lt;Signal&lt;any&gt;&gt;; string: Check&lt;string&gt; }&gt;</code></pre>
+<p>The check vocabulary.</p>
+<h3 id="config-dir"><code>config_dir</code></h3>
+<pre><code>config_dir: string</code></pre>
+<p>The config folder: <code>--config</code>, else <code>$XDG_CONFIG_HOME/lunebar</code>.</p>
+<h3 id="dbus"><code>dbus</code></h3>
+<pre><code>dbus: Readonly&lt;{ session: Readonly&lt;Bus&gt;; system: Readonly&lt;Bus&gt; }&gt;</code></pre>
+<p><code>bar.dbus.system</code> and <code>bar.dbus.session</code>.</p>
+<h3 id="dropdown"><code>dropdown</code></h3>
+<pre><code>dropdown: Readonly&lt;{ close: (name?: string, options?: Target) =&gt; void; current: Derive&lt;string | null&gt;; open: (name: string, options?: Target) =&gt; void; toggle: (name: string, options?: Target) =&gt; void }&gt;</code></pre>
+<p><code>bar.dropdown</code>: open, close and toggle a dropdown by its widget's name, and <code>current</code>, the open one's name. The output defaults to the focused one, else the first bar's that has it.</p>
+<h3 id="dropdowns"><code>dropdowns</code></h3>
+<pre><code>dropdowns: Readonly&lt;{ bluetooth: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; bluetooth_devices: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; bluetooth_nearby: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; brightness: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; calendar: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; media: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; mixer: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; network: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; network_connection: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; notifications: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; peripherals: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; power_menu: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; power_profiles: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; quick_settings: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; sensors: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; system: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; vpn_profiles: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; weather: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint; wifi_networks: (options?: Record&lt;string, unknown&gt;) =&gt; Blueprint }&gt;</code></pre>
+<h3 id="env"><code>env</code></h3>
+<pre><code>env: Readonly&lt;Record&lt;string, string | undefined&gt;&gt;</code></pre>
+<p>The environment the bar was started with, read once: <code> env.XDG_RUNTIME_DIR </code>; a variable that isn't set is <code>undefined</code>.</p>
+<h3 id="hostname"><code>hostname</code></h3>
+<pre><code>hostname: string</code></pre>
+<p>The machine's host name, for per-host files: <code> try_import(`hosts/${hostname}.js`) </code>.</p>
+<h3 id="icon"><code>icon</code></h3>
+<pre><code>icon: Icons</code></pre>
+<p><code>bar.icon</code>: <code>bar.icon.cpu</code>, <code>bar.icon.battery(54)</code>, <code>bar.icon.app('firefox')</code>, ...</p>
+<h3 id="svc"><code>svc</code></h3>
+<pre><code>svc: Readonly&lt;Services&gt;</code></pre>
+<p>The built-in services: <code>svc.compositor</code>, <code>svc.audio</code>, <code>svc.network</code>, <code>svc.battery</code>, ...</p>
+<h3 id="version"><code>version</code></h3>
+<pre><code>version: string</code></pre>
+<p>Lunebar's version, such as <code>'0.1.0'</code>.</p>
+<h3 id="w"><code>w</code></h3>
+<pre><code>w: Readonly&lt;{ actions: DefinedWidget&lt;readonly [Check&lt;unknown&gt;], { ... }, []&gt;; banner: DefinedWidget&lt;readonly [Check&lt;string | number | null&gt;], { ... }, []&gt;; button: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; confirm: Prop&lt;Confirm, false&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; caption: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; chip: DefinedWidget&lt;readonly [Check&lt;string | number | null&gt;], { icon: Check&lt;string | IconRef | null&gt;; on_click: Check&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[]&gt; }, readonly ['on_click']&gt;; choices: DefinedWidget&lt;readonly [Check&lt;unknown&gt;, Check&lt;string[]&gt;], { icons: Check&lt;unknown&gt;; names: Check&lt;unknown&gt; }, readonly [0, 'names', 'icons']&gt;; column: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; gap: Prop&lt;'sm' | 'md' | 'lg' | 'none' | 'xs' | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; homogeneous: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; counter: DefinedWidget&lt;readonly [Check&lt;string | IconRef | null&gt;, Check&lt;unknown&gt;], { hide_zero: Check&lt;boolean&gt; }, readonly ['hide_zero']&gt;; cycle: DefinedWidget&lt;readonly [Check&lt;unknown&gt;, Check&lt;unknown&gt;], { icons: Check&lt;unknown&gt;; label: Check&lt;boolean&gt;; label_chars: Check&lt;number&gt;; names: Check&lt;unknown&gt;; on_change: Check&lt;(...args: any[]) =&gt; unknown&gt;; tones: Check&lt;unknown&gt; }, readonly ['names', 'icons', 'tones', 'label', 'label_chars', 'on_change']&gt;; define: &lt;C, O, F&gt;(type: string, spec: Spec&lt;C, O, F&gt;) =&gt; DefinedWidget&lt;C, O, F&gt;; detail: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; display: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; dropdown: (content: Blueprint | Content, options?: Partial&lt;Options&gt;) =&gt; DropdownSpec; each: WidgetFunction&lt;readonly ['items', 'row'], { items: Prop&lt;unknown, true&gt;; key: Prop&lt;unknown, false&gt;; row: Prop&lt;(...args: any[]) =&gt; unknown, false&gt; }&gt;; empty: DefinedWidget&lt;readonly [Check&lt;string | IconRef | null&gt;, Check&lt;string | number | null&gt;], { action: Check&lt;unknown&gt;; loading: Check&lt;boolean&gt;; note: Check&lt;string | number | null&gt; }, readonly ['action']&gt;; entry: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_change: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_submit: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; password: Prop&lt;boolean, false&gt;; placeholder: Prop&lt;string, true&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; facts: DefinedWidget&lt;readonly [Check&lt;unknown&gt;], { gap: Check&lt;'sm' | 'md' | 'lg' | 'none' | 'xs'&gt;; key: Check&lt;unknown&gt;; max_chars: Check&lt;number&gt;; wrap: Check&lt;boolean&gt; }, readonly ['key', 'gap', 'wrap', 'max_chars']&gt;; flow: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; homogeneous: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; max_per_line: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; spacing: Prop&lt;number, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; gauge: DefinedWidget&lt;readonly [Check&lt;number | null | undefined&gt;], { caption: Check&lt;string | number | null&gt;; format: Check&lt;unknown&gt;; high: Check&lt;string | number | null&gt;; low: Check&lt;string | number | null&gt;; marks: Check&lt;unknown&gt;; max: Check&lt;number&gt;; min: Check&lt;number&gt; }, readonly ['format']&gt;; graph: WidgetFunction&lt;readonly ['values'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; kind: Prop&lt;'bars' | 'line' | 'area', true&gt;; max: Prop&lt;number | null | undefined, true&gt;; min: Prop&lt;number | null | undefined, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; reference: Prop&lt;number | null | undefined, true&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; smooth: Prop&lt;boolean, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; values: Prop&lt;(number | null | undefined)[], true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; grid: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; columns: Prop&lt;number, true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; gap: Prop&lt;'sm' | 'md' | 'lg' | 'none' | 'xs' | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; homogeneous: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; group: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; gap: Prop&lt;'sm' | 'md' | 'lg' | 'none' | 'xs' | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; header: DefinedWidget&lt;readonly [Check&lt;string | number | null&gt;], { icon: Check&lt;string | IconRef | null&gt;; pill: Check&lt;unknown&gt;; subtitle: Check&lt;string | number | null&gt;; trailing: Check&lt;unknown&gt; }, readonly ['trailing']&gt;; icon: WidgetFunction&lt;readonly ['icon'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; icon: Prop&lt;string | IconRef | null, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; icon_button: WidgetFunction&lt;readonly ['icon'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; confirm: Prop&lt;Confirm, false&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; icon: Prop&lt;string | IconRef | null, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; image: WidgetFunction&lt;readonly ['src'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; fit: Prop&lt;string, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; src: Prop&lt;unknown, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; item: DefinedWidget&lt;[], { body: Check&lt;unknown&gt;; busy: Check&lt;boolean&gt;; checked: Check&lt;boolean&gt;; confirm: Check&lt;Confirm&gt;; error: Check&lt;unknown&gt;; expanded: Check&lt;boolean&gt;; icon: Check&lt;string | IconRef | null&gt;; lead: Check&lt;unknown&gt;; mark: Check&lt;unknown&gt;; max_chars: Check&lt;number&gt;; on_click: Check&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[]&gt;; selected: Check&lt;boolean&gt;; sensitive: Check&lt;boolean&gt;; subtitle: Check&lt;string | number | null&gt;; title: Check&lt;string | number | null&gt;; tone: Check&lt;string | null&gt;; trailing: Check&lt;unknown&gt; }, readonly ['mark', 'lead', 'trailing', 'body', 'on_click', 'confirm']&gt;; label: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; level: DefinedWidget&lt;readonly [Check&lt;unknown&gt;], { icon: Check&lt;string | IconRef | null&gt;; max: Check&lt;number&gt;; muted: Check&lt;boolean&gt;; name: Check&lt;string | number | null&gt;; step: Check&lt;number&gt;; subtitle: Check&lt;string | number | null&gt; }, readonly [0]&gt;; list: DefinedWidget&lt;readonly [Check&lt;unknown&gt;, Check&lt;(...args: any[]) =&gt; unknown&gt;], { empty: Check&lt;string | number | null&gt;; empty_icon: Check&lt;string | IconRef | null&gt;; gap: Check&lt;'sm' | 'md' | 'lg' | 'none' | 'xs'&gt;; key: Check&lt;unknown&gt;; status: Check&lt;StatusProtocol&gt; }, readonly [1, 'key', 'status', 'gap']&gt;; match: WidgetFunction&lt;readonly ['value', 'cases', 'fallback'], { cases: Prop&lt;unknown, false&gt;; fallback: Prop&lt;unknown, false&gt;; value: Prop&lt;unknown, true&gt; }&gt;; menu: DefinedWidget&lt;readonly [Check&lt;string | IconRef | null&gt;, Check&lt;unknown&gt;], { ... }, []&gt;; message: DefinedWidget&lt;[], { actions: Check&lt;unknown&gt;; body: Check&lt;string | number | null&gt;; dismiss: Check&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[]&gt;; dismissable: Check&lt;boolean&gt;; icon: Check&lt;string | IconRef | null&gt;; key: Check&lt;unknown&gt;; on_click: Check&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[]&gt;; sensitive: Check&lt;boolean&gt;; source: Check&lt;string | number | null&gt;; time: Check&lt;string | number | null&gt;; title: Check&lt;string | number | null&gt; }, readonly ['key', 'dismiss', 'on_click']&gt;; meter: DefinedWidget&lt;readonly [Check&lt;string | IconRef | null&gt;, Check&lt;unknown&gt;], { below: Check&lt;boolean&gt;; format: Check&lt;unknown&gt;; graph: Check&lt;unknown&gt;; label: Check&lt;string | number | null&gt;; levels: Check&lt;unknown&gt;; max: Check&lt;number&gt;; progress: Check&lt;boolean&gt;; step: Check&lt;number&gt;; tone: Check&lt;string | null&gt;; value_chars: Check&lt;number&gt; }, readonly ['label', 'levels', 'below', 'step', 'format', 'graph', 'progress', 'value_chars']&gt;; module: DefinedWidget&lt;readonly [Check&lt;unknown&gt;], { ... }, readonly [0]&gt;; note: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; overlay: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; panel: DefinedWidget&lt;[], { actions: Check&lt;unknown[]&gt;; body: Check&lt;unknown&gt;; empty: Check&lt;Empty&gt;; footer: Check&lt;unknown&gt;; icon: Check&lt;string | IconRef | null&gt;; status: Check&lt;StatusProtocol&gt;; subtitle: Check&lt;string | number | null&gt;; title: Check&lt;string | number | null&gt;; width: Check&lt;'sm' | 'md' | 'lg'&gt; }, readonly ['actions', 'status', 'width', 'body', 'empty', 'footer']&gt;; progress: WidgetFunction&lt;readonly ['value'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; marks: Prop&lt;unknown, true&gt;; max: Prop&lt;number, true&gt;; min: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; orientation: Prop&lt;'horizontal' | 'vertical', true&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; value: Prop&lt;number, true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; ranked: DefinedWidget&lt;readonly [Check&lt;string | number | null&gt;, Check&lt;number | null | undefined&gt;], { format: Check&lt;unknown&gt;; max: Check&lt;number&gt; }, readonly ['format']&gt;; revealer: WidgetFunction&lt;readonly ['reveal', 'children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; duration: Prop&lt;string | number, true&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; reveal: Prop&lt;boolean, true&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; transition: Prop&lt;string, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; row: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; gap: Prop&lt;'sm' | 'md' | 'lg' | 'none' | 'xs' | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; homogeneous: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; scroll: WidgetFunction&lt;readonly ['children'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; horizontal: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; max_height: Prop&lt;number, true&gt;; max_width: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; section: DefinedWidget&lt;readonly [Check&lt;string | number | null&gt;, Check&lt;unknown&gt;], { flat: Check&lt;boolean&gt; }, readonly [1, 'flat']&gt;; separator: WidgetFunction&lt;readonly [], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; orientation: Prop&lt;'horizontal' | 'vertical', true&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; show: WidgetFunction&lt;readonly ['when', 'child', 'fallback'], { child: Prop&lt;unknown, false&gt;; fallback: Prop&lt;unknown, false&gt;; when: Prop&lt;unknown, true&gt; }&gt;; slider: WidgetFunction&lt;readonly ['value'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; live: Prop&lt;boolean, false&gt;; max: Prop&lt;number, true&gt;; min: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_change: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; orientation: Prop&lt;'horizontal' | 'vertical', true&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; step: Prop&lt;number, true&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; value: Prop&lt;number | null | undefined, true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; spinner: WidgetFunction&lt;readonly ['spinning'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; spinning: Prop&lt;boolean, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; stack: WidgetFunction&lt;readonly ['page', 'pages'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; page: Prop&lt;unknown, true&gt;; pages: Prop&lt;unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; transition: Prop&lt;string, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; stat: DefinedWidget&lt;readonly [Check&lt;string | number | null&gt;, Check&lt;string | number | null&gt;], { chart: Check&lt;(number | null | undefined)[]&gt;; chart_kind: Check&lt;'bars' | 'line' | 'area'&gt;; compact: Check&lt;boolean&gt;; detail: Check&lt;string | number | null&gt;; marks: Check&lt;unknown&gt;; max: Check&lt;number&gt;; note: Check&lt;string | number | null&gt;; progress: Check&lt;number&gt; }, readonly ['compact']&gt;; strip: DefinedWidget&lt;readonly [Check&lt;unknown&gt;, Check&lt;(...args: any[]) =&gt; unknown&gt;], { key: Check&lt;unknown&gt; }, readonly [1, 'key']&gt;; switch: WidgetFunction&lt;readonly ['active'], { active: Prop&lt;boolean, true&gt;; class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_toggle: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt; }&gt;; table: DefinedWidget&lt;readonly [Check&lt;unknown&gt;], { columns: Check&lt;number&gt;; gap: Check&lt;'sm' | 'md' | 'lg' | 'none' | 'xs'&gt;; key: Check&lt;unknown&gt;; keys: Check&lt;boolean&gt; }, readonly ['keys', 'key', 'gap']&gt;; text: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; role: Prop&lt;'body' | 'display' | 'title' | 'detail' | 'caption' | 'note', false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; title: WidgetFunction&lt;readonly ['text'], { class: Prop&lt;ClassNames | (Signal&lt;any&gt; | ClassNames | (() =&gt; unknown))[], true&gt;; dropdown: Prop&lt;false | Blueprint | Content | DropdownSpec, false&gt;; emphasis: Prop&lt;string | null, true&gt;; halign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; hexpand: Prop&lt;boolean, true&gt;; id: Prop&lt;string, false&gt;; markup: Prop&lt;boolean, false&gt;; max_chars: Prop&lt;number, true&gt;; min_chars: Prop&lt;number, true&gt;; min_height: Prop&lt;number, true&gt;; min_width: Prop&lt;number, true&gt;; name: Prop&lt;string, false&gt;; on_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_hover: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; on_middle_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_right_click: Prop&lt;(...args: any[]) =&gt; unknown | (string | Signal&lt;any&gt; | () =&gt; unknown)[], false&gt;; on_scroll: Prop&lt;(...args: any[]) =&gt; unknown, false&gt;; sensitive: Prop&lt;boolean, true&gt;; size: Prop&lt;string | null, true&gt;; span: Prop&lt;number, true&gt;; status: Prop&lt;StatusProtocol, false&gt;; surface: Prop&lt;string | null, true&gt;; text: Prop&lt;string | number | null, true&gt;; tone: Prop&lt;string | null, true&gt;; tooltip: Prop&lt;string | number | object | null, true&gt;; tooltip_markup: Prop&lt;string | number | null, true&gt;; valign: Prop&lt;'center' | 'start' | 'fill' | 'end', true&gt;; variant: Prop&lt;string | null, true&gt;; vexpand: Prop&lt;boolean, true&gt;; visible: Prop&lt;boolean, true&gt;; wrap: Prop&lt;boolean, true&gt;; xalign: Prop&lt;number, true&gt; }&gt;; toggle: DefinedWidget&lt;readonly [Check&lt;unknown&gt;], { icons: Check&lt;unknown&gt;; label: Check&lt;string | number | null&gt;; note: Check&lt;string | number | null&gt;; on_toggle: Check&lt;(...args: any[]) =&gt; unknown&gt; }, readonly ['icons', 'label', 'on_toggle']&gt; } &amp; __module&gt;</code></pre>
+<p>The widget primitives and built-ins: <code>w.row</code>, <code>w.label</code>, <code>w.clock</code>, ... (widgets.md).</p>
+
+<h2 id="sec-classes">Classes</h2>
+<h3 id="aborterror"><code>AbortError</code></h3>
+<p>The rejection of work cancelled because its owner was disposed; never logged.</p>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>new(message: string): AbortError</code></td><td></td></tr>
+<tr><td><code>cause?: unknown</code></td><td></td></tr>
+<tr><td><code>message: string</code></td><td></td></tr>
+<tr><td><code>name: string</code></td><td></td></tr>
+<tr><td><code>reason: string</code></td><td>A short text to show (api.md, "Errors").</td></tr>
+<tr><td><code>stack?: string</code></td><td></td></tr>
+</table>
+<h3 id="execerror"><code>ExecError</code></h3>
+<p>A command that exited with a status other than 0, under <code>check</code>.</p>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>new(cmd: string[], result: ExecResult): ExecError</code></td><td></td></tr>
+<tr><td><code>cause?: unknown</code></td><td></td></tr>
+<tr><td><code>message: string</code></td><td></td></tr>
+<tr><td><code>name: string</code></td><td></td></tr>
+<tr><td><code>reason: string</code></td><td>A short text to show: stderr's last line, else the status.</td></tr>
+<tr><td><code>result: ExecResult</code></td><td></td></tr>
+<tr><td><code>stack?: string</code></td><td></td></tr>
+</table>
+<h3 id="pickerror"><code>PickError</code></h3>
+<p>A <code>pick</code> program that failed to compile or run (pick.js).</p>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>new(message: string): PickError</code></td><td></td></tr>
+<tr><td><code>cause?: unknown</code></td><td></td></tr>
+<tr><td><code>message: string</code></td><td></td></tr>
+<tr><td><code>name: string</code></td><td></td></tr>
+<tr><td><code>reason: string</code></td><td>A short text to show (api.md, "Errors").</td></tr>
+<tr><td><code>stack?: string</code></td><td></td></tr>
+</table>
+
+<h2 id="sec-types">Types</h2>
+<h3 id="barconfig"><code>BarConfig</code></h3>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>blur?: boolean</code></td><td></td></tr>
+<tr><td><code>center?: Child[]</code></td><td></td></tr>
+<tr><td><code>class?: string | string[]</code></td><td>extra CSS classes on the bar's window</td></tr>
+<tr><td><code>collapse?: string[]</code></td><td>widget names to drop, first first, when the sides crowd the centre</td></tr>
+<tr><td><code>errors?: boolean</code></td><td><code>false</code> leaves <code>w.errors</code> off this bar</td></tr>
+<tr><td><code>exclusive?: boolean</code></td><td>reserves the bar's space so windows don't cover it</td></tr>
+<tr><td><code>height?: number</code></td><td>thickness in pixels; unset, the content's natural height</td></tr>
+<tr><td><code>hide_on_fullscreen?: boolean</code></td><td></td></tr>
+<tr><td><code>layer?: 'top' | 'bottom' | 'background' | 'overlay'</code></td><td></td></tr>
+<tr><td><code>left?: Child[]</code></td><td></td></tr>
+<tr><td><code>margin?: number | { bottom?: number; left?: number; right?: number; top?: number }</code></td><td></td></tr>
+<tr><td><code>namespace?: string</code></td><td>layer-shell namespace, for compositor rules</td></tr>
+<tr><td><code>output?: unknown</code></td><td>which outputs get this bar; every output by default</td></tr>
+<tr><td><code>position?: 'top' | 'bottom'</code></td><td></td></tr>
+<tr><td><code>right?: Child[]</code></td><td></td></tr>
+</table>
+<h3 id="check"><code>Check</code></h3>
+<pre><code>type Check = (value: unknown) =&gt; string | null &amp; { passes?: T }</code></pre>
+<h3 id="config"><code>Config</code></h3>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>bars?: Record&lt;string, BarConfig&gt;</code></td><td>bars by name</td></tr>
+<tr><td><code>base_style?: boolean</code></td><td><code>false</code> drops the shipped base stylesheet</td></tr>
+<tr><td><code>icon_theme?: string</code></td><td></td></tr>
+<tr><td><code>icons?: object</code></td><td><code>{ style, names, apps }</code></td></tr>
+<tr><td><code>log_level?: 'debug' | 'info' | 'warn' | 'error' | Record&lt;string, string&gt;</code></td><td></td></tr>
+<tr><td><code>notify_errors?: boolean</code></td><td></td></tr>
+<tr><td><code>services?: Record&lt;string, object&gt;</code></td><td>service options by service name</td></tr>
+<tr><td><code>theme?: string | Signal&lt;any&gt; | () =&gt; string</code></td><td>a folder in themes/, else a built-in theme</td></tr>
+</table>
+<h3 id="configoverride"><code>ConfigOverride</code></h3>
+<pre><code>type ConfigOverride = unknown &amp; { bars?: Record&lt;string, unknown | null&gt; | null }</code></pre>
+<h3 id="derive"><code>Derive</code></h3>
+<pre><code>type Derive = Derive</code></pre>
+<h3 id="signal"><code>Signal</code></h3>
+<pre><code>type Signal = Signal</code></pre>
+<h3 id="source"><code>Source</code></h3>
+<pre><code>type Source = Source</code></pre>
+<h3 id="state"><code>State</code></h3>
+<pre><code>type State = State</code></pre>
+<h3 id="subscription"><code>Subscription</code></h3>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>close: () =&gt; void</code></td><td></td></tr>
+<tr><td><code>ready: Promise&lt;any&gt;</code></td><td>the first reply; rejects with AbortError if closed first</td></tr>
+</table>
+<h3 id="websocket"><code>WebSocket</code></h3>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>close: () =&gt; void</code></td><td></td></tr>
+<tr><td><code>connected: State&lt;any&gt;</code></td><td></td></tr>
+<tr><td><code>request: (msg: Record&lt;string, unknown&gt;, opts?: { pick?: string; timeout?: string | number }) =&gt; Promise&lt;any&gt;</code></td><td>the first reply with its id, reduced by <code>pick</code> (a jq program) if given</td></tr>
+<tr><td><code>send: (msg: unknown) =&gt; void</code></td><td>an object is sent as JSON</td></tr>
+<tr><td><code>subscribe: (msg: Record&lt;string, unknown&gt;, fn: (reply: any) =&gt; unknown, opts?: { pick?: string }) =&gt; Subscription</code></td><td>with <code>pick</code>, <code>fn</code> gets what the   program makes of each message, and none that make nothing; <code>ready</code> is the first reply as sent</td></tr>
+<tr><td><code>wait: (match: (msg: any) =&gt; unknown, opts?: { timeout?: string | number }) =&gt; Promise&lt;any&gt;</code></td><td>the first message <code>match</code> accepts, which goes nowhere else</td></tr>
+</table>
+
+<h2 id="ns-format"><code>format</code></h2>
+<h3 id="format-ago"><code>format.ago</code></h3>
+<pre><code>format.ago(ms: number | null, now?: number): string</code></pre>
+<p>How long before <code>now</code> the time <code>ms</code> was: <code>'just now'</code> under a minute, then <code>'5 min ago'</code>, <code>'3 h ago'</code>, <code>'2 d ago'</code>. Both are ms since the epoch.</p>
+<h3 id="format-bytes"><code>format.bytes</code></h3>
+<pre><code>format.bytes(count: number | null): string</code></pre>
+<p><code>count</code> bytes in binary units: <code>'512 B'</code>, <code>'1.5 GiB'</code>, <code>'12 GiB'</code> (one decimal below 10).</p>
+<h3 id="format-celsius"><code>format.celsius</code></h3>
+<pre><code>format.celsius(degrees: number | null): string</code></pre>
+<p><code>degrees</code> as <code>'45°C'</code>.</p>
+<h3 id="format-duration"><code>format.duration</code></h3>
+<pre><code>format.duration(seconds: number | null, opts?: { style?: 'words' | 'clock' }): string</code></pre>
+<p><code>seconds</code> as <code>'2 h 10 min'</code>, <code>'40 min'</code> or <code>'1 h'</code>, at least a minute; with <code>style: 'clock'</code>, as <code>'3:45'</code> or <code>'1:02:03'</code>.</p>
+<h3 id="format-percent"><code>format.percent</code></h3>
+<pre><code>format.percent(level: number | null): string</code></pre>
+<p><code>level</code> as <code>'40%'</code>.</p>
+<h3 id="format-rate"><code>format.rate</code></h3>
+<pre><code>format.rate(per_second: number | null): string</code></pre>
+<p><code>per_second</code> bytes a second in decimal units, as network tools show them: <code>'12 B/s'</code>, <code>'340 KB/s'</code>, <code>'1.2 MB/s'</code> (one decimal below 100).</p>
+<h3 id="format-time"><code>format.time</code></h3>
+<pre><code>format.time(when: string | number | null, format: string, opts?: { timezone?: string }): string</code></pre>
+<p><code>when</code> in a strftime <code>format</code> (GLib's, localized): <code>when</code> is ms since the epoch, or a <code>'YYYY-MM-DD'</code> date, read as that day's local midnight. <code>timezone</code> is an IANA name, for an instant; local time by default.</p>
+<h3 id="format-time-zone"><code>format.time_zone</code></h3>
+<pre><code>format.time_zone(v: unknown): string | null</code></pre>
+<p>An IANA time zone GLib knows: a check.</p>
+
+<h2 id="ns-http"><code>http</code></h2>
+<h3 id="http-httperror"><code>http.HttpError</code></h3>
+<p>A status outside 200–299, under <code>check</code>.</p>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>new(method: string, url: string, response: HttpResponse): HttpError</code></td><td></td></tr>
+<tr><td><code>cause?: unknown</code></td><td></td></tr>
+<tr><td><code>message: string</code></td><td></td></tr>
+<tr><td><code>name: string</code></td><td></td></tr>
+<tr><td><code>reason: string</code></td><td>A short text to show: <code>'404 Not Found'</code>.</td></tr>
+<tr><td><code>response: HttpResponse</code></td><td></td></tr>
+<tr><td><code>stack?: string</code></td><td></td></tr>
+<tr><td><code>status: number</code></td><td></td></tr>
+</table>
+<h3 id="http-httpresponse"><code>http.HttpResponse</code></h3>
+<p>A response: <code>json</code> parses <code>text</code> when first read.</p>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>new(r: { headers: Record&lt;string, string&gt;; reason: string; status: number; text: string }): HttpResponse</code></td><td></td></tr>
+<tr><td><code>headers: Record&lt;string, string&gt;</code></td><td>Lower-case names.</td></tr>
+<tr><td><code>ok: boolean</code></td><td></td></tr>
+<tr><td><code>picked: unknown</code></td><td></td></tr>
+<tr><td><code>reason: string</code></td><td></td></tr>
+<tr><td><code>status: number</code></td><td></td></tr>
+<tr><td><code>text: string</code></td><td>Empty when <code>pick</code> took the body.</td></tr>
+<tr><td><code>json: unknown</code></td><td></td></tr>
+</table>
+<h3 id="http-requestoptions"><code>http.RequestOptions</code></h3>
+<table>
+<tr><th>Member</th><th>What it is</th></tr>
+<tr><td><code>body?: string</code></td><td></td></tr>
+<tr><td><code>check?: boolean</code></td><td>whether a status outside 200–299 rejects; <code>true</code> by default</td></tr>
+<tr><td><code>headers?: Record&lt;string, string&gt;</code></td><td></td></tr>
+<tr><td><code>json?: unknown</code></td><td>sent as the body, as JSON</td></tr>
+<tr><td><code>method?: string</code></td><td><code>'GET'</code> by default</td></tr>
+<tr><td><code>pick?: string</code></td><td>a jq program run on a 2xx body; its result is <code>picked</code></td></tr>
+<tr><td><code>query?: Record&lt;string, unknown&gt;</code></td><td>added to the URL; arrays repeat the key, <code>null</code>   and <code>undefined</code> are left out</td></tr>
+<tr><td><code>timeout?: string | number</code></td><td>10 s by default</td></tr>
+</table>
+<h3 id="http-delete"><code>http.delete</code></h3>
+<pre><code>http.delete(url: string, opts?: RequestOptions): Promise&lt;HttpResponse&gt;</code></pre>
+<h3 id="http-get"><code>http.get</code></h3>
+<pre><code>http.get(url: string, opts?: RequestOptions): Promise&lt;HttpResponse&gt;</code></pre>
+<h3 id="http-json"><code>http.json</code></h3>
+<pre><code>http.json(url: string, opts?: Omit&lt;RequestOptions, 'check'&gt;): Promise&lt;unknown&gt;</code></pre>
+<p><code>bar.http.json(url, options)</code>: the body parsed as JSON, or <code>pick</code>'s result. Rejects as <code>request</code> does with <code>check</code>, and when the body isn't JSON.</p>
+<h3 id="http-patch"><code>http.patch</code></h3>
+<pre><code>http.patch(url: string, opts?: RequestOptions): Promise&lt;HttpResponse&gt;</code></pre>
+<h3 id="http-post"><code>http.post</code></h3>
+<pre><code>http.post(url: string, opts?: RequestOptions): Promise&lt;HttpResponse&gt;</code></pre>
+<h3 id="http-put"><code>http.put</code></h3>
+<pre><code>http.put(url: string, opts?: RequestOptions): Promise&lt;HttpResponse&gt;</code></pre>
+<h3 id="http-request"><code>http.request</code></h3>
+<pre><code>http.request(url: string, opts?: RequestOptions): Promise&lt;HttpResponse&gt;</code></pre>
+<p><code>bar.http.request(url, options)</code>: a response for any status, or a rejection: <code>HttpError</code> for a status outside 200–299 unless <code>check: false</code>, an error for a timeout or a failed connection.</p>
+<h3 id="http-text"><code>http.text</code></h3>
+<pre><code>http.text(url: string, opts?: Omit&lt;RequestOptions, 'pick' | 'check'&gt;): Promise&lt;string&gt;</code></pre>
+<p><code>bar.http.text(url, options)</code>: the body as text. Rejects as <code>request</code> does with <code>check</code>.</p>
+
+<h2 id="ns-ipc"><code>ipc</code></h2>
+<h3 id="ipc-on"><code>ipc.on</code></h3>
+<pre><code>ipc.on(name: string, fn: (...args: any[]) =&gt; unknown): void</code></pre>
+<p>Registers <code>fn</code> for <code>lunebar msg call &lt;name&gt;</code>. Its arguments are strings as typed (any JSON value over the raw socket); its return value, awaited if a Promise, is the reply. A throw or rejection becomes the command's error. One handler per name: register at a module's top level.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>name</code></td><td>snake_case</td></tr>
+<tr><td><code>fn</code></td><td>may be async or a generator</td></tr>
+</table>
+
+<h2 id="ns-watch"><code>watch</code></h2>
+<h3 id="watch-file"><code>watch.file</code></h3>
+<pre><code>watch.file(path: string, opts?: { format?: 'text' | 'json' | 'lines'; pick?: string }): Source&lt;any&gt;</code></pre>
+<p><code>bar.watch.file(path, { format, pick })</code>: <code>null</code> while the file doesn't exist.</p>
+<table>
+<tr><th>Parameter</th><th>What it is</th></tr>
+<tr><td><code>path</code></td><td>absolute, <code>~/...</code>, or relative to the config folder</td></tr>
+<tr><td><code>opts</code></td><td><code>pick</code> (a jq program)   needs <code>format: 'json'</code></td></tr>
+</table>
+
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

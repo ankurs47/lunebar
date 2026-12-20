@@ -77,6 +77,15 @@ repos:
         entry: tools/types/generate.sh
         files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|tsconfig\.json$)
         pass_filenames: false
+      # docs/reference.html, the API reference: TypeDoc over the JSDoc on the public exports. The
+      # hook rewrites it, so a stale one fails here and in CI.
+      - id: docs-reference
+        name: docs/reference.html (generated)
+        language: node
+        additional_dependencies: ["typedoc@0.28.20", "typescript@5.9.3"]
+        entry: tools/docs/reference.sh
+        files: ^(js/lunebar/|tools/docs/|docs/design/api\.md$)
+        pass_filenames: false
       # The default config, the starter config, the examples and tests/types/ against
       # types/lunebar.d.ts alone, as a user's editor sees them.
       - id: tsc-configs
