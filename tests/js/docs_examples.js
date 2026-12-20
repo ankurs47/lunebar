@@ -25,7 +25,13 @@ const EXEMPT = {
     weather: 'needs an HTTP fake for its forecast',
 };
 
-const root = `${info.test_file?.replace(/\/tests\/js\/[^/]*$/, '')}`;
+if (!info.test_file)
+    throw new Error('docs_examples: info.test_file is unset, cannot find the repo');
+const root = info.test_file.replace(/\/tests\/js\/[^/]*$/, '');
+
+/** Whether a page holds an example block for `name`, with or without alt text. */
+const has_block = (/** @type {string} */ pages, /** @type {string} */ name) =>
+    new RegExp(`<!-- example: ${name}( |-->)`).test(pages);
 const page = (/** @type {string} */ name) => host.read_text(`${root}/docs/${name}.html`) ?? '';
 const pages = page('widgets') + page('builtins');
 
@@ -34,7 +40,7 @@ test('every widget has an example, on a page, with its screenshots', () => {
         .filter((name) => !(name in EXEMPT))
         .filter((name) => {
             const example = host.read_text(`${root}/tools/docs/shots/examples/${name}.js`);
-            const shown = pages.includes(`<!-- example: ${name} `);
+            const shown = has_block(pages, name);
             const pictures = ['light', 'dark'].every((scheme) =>
                 host.file_exists(`${root}/docs/shots/${name}-${scheme}.png`),
             );
@@ -52,7 +58,7 @@ test('an exemption is dropped once the widget has an example, and names a widget
         (name) =>
             !(name in w) ||
             (host.read_text(`${root}/tools/docs/shots/examples/${name}.js`) !== null &&
-                pages.includes(`<!-- example: ${name} `)),
+                has_block(pages, name)),
     );
     assert_eq(stale, [], 'exemptions that no longer apply');
 });

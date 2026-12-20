@@ -14,7 +14,8 @@ import pathlib
 import re
 import sys
 
-FUNCTION, VARIABLE, NAMESPACE, CLASS, INTERFACE, ALIAS, REFERENCE = 64, 32, 4, 128, 256, 2097152, 4194304
+FUNCTION, VARIABLE, NAMESPACE, CLASS = 64, 32, 4, 128
+INTERFACE, ALIAS, REFERENCE = 256, 2097152, 4194304
 CONSTRUCTOR, PROPERTY, METHOD, ACCESSOR = 512, 1024, 2048, 262144
 ANCHORED: set[str] = set()  # top-level names with an entry, filled by build_main
 SECTIONS = [
@@ -68,7 +69,9 @@ TYPE_TEXT = {
     "tuple": lambda t, d: f"[{', '.join(type_text(a, d) for a in t.get('elements', []))}]",
     "optional": lambda t, d: type_text(t["elementType"], d) + "?",
     "query": lambda t, d: "typeof " + type_text(t["queryType"], d),
-    "indexedAccess": lambda t, d: f"{type_text(t['objectType'], d)}[{type_text(t['indexType'], d)}]",
+    "indexedAccess": lambda t, d: (
+        f"{type_text(t['objectType'], d)}[{type_text(t['indexType'], d)}]"
+    ),
     "typeOperator": lambda t, d: f"{t['operator']} {type_text(t['target'], d)}",
     "predicate": lambda t, d: f"{t['name']} is {type_text(t.get('targetType'), d)}",
     "reflection": lambda t, d: reflection_text(t["declaration"], d),
@@ -82,7 +85,8 @@ def reflection_text(decl, depth: int) -> str:
     if depth > 1 or not members:
         return "{ ... }"
     fields = "; ".join(
-        f"{m['name']}{'?' if m.get('flags', {}).get('isOptional') else ''}: {type_text(m.get('type'), depth + 1)}"
+        f"{m['name']}{'?' if m.get('flags', {}).get('isOptional') else ''}: "
+        f"{type_text(m.get('type'), depth + 1)}"
         for m in members
     )
     return "{ " + fields + " }"
@@ -152,7 +156,8 @@ def params_table(sig) -> str:
     ]
     if not rows:
         return ""
-    return "<table>\n<tr><th>Parameter</th><th>What it is</th></tr>\n" + "\n".join(rows) + "\n</table>\n"
+    head = "<table>\n<tr><th>Parameter</th><th>What it is</th></tr>\n"
+    return head + "\n".join(rows) + "\n</table>\n"
 
 
 def anchor(prefix: str, name: str) -> str:
@@ -168,7 +173,8 @@ def function_block(item, signatures, prefix: str, level: int) -> str:
     shown, body = heading(prefix, item["name"], level)
     for sig in signatures:
         body += f"<pre><code>{esc(signature_text(sig, name=shown))}</code></pre>\n"
-        body += comment_html(sig.get("comment")) + params_table(sig) + returns_text(sig.get("comment"))
+        comment = sig.get("comment")
+        body += comment_html(comment) + params_table(sig) + returns_text(comment)
     return body
 
 
@@ -181,7 +187,8 @@ def variable_block(item, prefix: str, level: int) -> str:
 def member_label(m) -> tuple[str, str] | None:
     if m["kind"] in (CONSTRUCTOR, METHOD) and m.get("signatures"):
         sig = m["signatures"][0]
-        return signature_text(sig, name=m["name"] if m["kind"] == METHOD else "new"), inline(sig.get("comment"))
+        name = m["name"] if m["kind"] == METHOD else "new"
+        return signature_text(sig, name=name), inline(sig.get("comment"))
     if m["kind"] in (PROPERTY, ACCESSOR, VARIABLE):
         getter = m.get("getSignature") or {}
         opt = "?" if m.get("flags", {}).get("isOptional") else ""
@@ -198,7 +205,8 @@ def member_rows(children) -> str:
             rows.append(f"<tr><td><code>{esc(labelled[0])}</code></td><td>{labelled[1]}</td></tr>")
     if not rows:
         return ""
-    return "<table>\n<tr><th>Member</th><th>What it is</th></tr>\n" + "\n".join(rows) + "\n</table>\n"
+    head = "<table>\n<tr><th>Member</th><th>What it is</th></tr>\n"
+    return head + "\n".join(rows) + "\n</table>\n"
 
 
 def type_block(item, prefix: str, level: int) -> str:
@@ -209,7 +217,8 @@ def type_block(item, prefix: str, level: int) -> str:
         decl = declared.get("declaration") if declared["type"] == "reflection" else None
         if decl and decl.get("children"):
             return body + member_rows(decl["children"])
-        return body + f"<pre><code>type {esc(item['name'])} = {esc(type_text(declared))}</code></pre>\n"
+        alias = f"type {item['name']} = {type_text(declared)}"
+        return body + f"<pre><code>{esc(alias)}</code></pre>\n"
     return body + member_rows(item.get("children", []))
 
 
@@ -227,7 +236,8 @@ def item_block(item, prefix: str, level: int) -> str:
 
 def namespace_section(item) -> str:
     name = item["name"]
-    body = f'<h2 id="{anchor("ns", name)}"><code>{esc(name)}</code></h2>\n' + comment_html(item.get("comment"))
+    heading = f'<h2 id="{anchor("ns", name)}"><code>{esc(name)}</code></h2>\n'
+    body = heading + comment_html(item.get("comment"))
     children = sorted(item.get("children", []), key=lambda c: c["name"])
     return body + "".join(item_block(c, name, 3) for c in children)
 
@@ -241,12 +251,16 @@ def build_main(project) -> str:
     children = project["children"]
     ANCHORED.update(c["name"] for c in children if c["kind"] != NAMESPACE)
     ANCHORED.update(
-        f"{c['name']}.{m['name']}" for c in children if c["kind"] == NAMESPACE for m in c.get("children", [])
+        f"{c['name']}.{m['name']}"
+        for c in children
+        if c["kind"] == NAMESPACE
+        for m in c.get("children", [])
     )
     parts = [
         "<h1>API reference</h1>\n",
-        '<p class="lead">Every export of <code>import ... from \'lunebar\'</code>, generated from the '
-        'JSDoc on the code by <code>tools/docs/reference.sh</code>. The <a href="api.html">API</a> page '
+        '<p class="lead">Every export of <code>import ... from \'lunebar\'</code>, generated '
+        'from the JSDoc on the code by <code>tools/docs/reference.sh</code>. The '
+        '<a href="api.html">API</a> page '
         "teaches the model; this page lists what exists, with exact signatures. Widgets are on "
         '<a href="widgets.html">Widgets</a> and <a href="builtins.html">Built-ins</a>, services on '
         '<a href="services.html">Services</a>.</p>\n',
@@ -255,15 +269,17 @@ def build_main(project) -> str:
         items = [c for c in children if c["kind"] in kinds]
         if items:
             parts.append(section(title, items))
-    parts += [namespace_section(c) for c in sorted(children, key=lambda c: c["name"]) if c["kind"] == NAMESPACE]
+    spaces = [c for c in sorted(children, key=lambda c: c["name"]) if c["kind"] == NAMESPACE]
+    parts += [namespace_section(c) for c in spaces]
     return "\n".join(parts)
 
 
 def described(item) -> bool:
     """Whether an export says what it is: a summary on it, on a signature or on a function value."""
-    declared = item.get("type") or {}
-    signatures = item.get("signatures") or (declared.get("declaration") or {}).get("signatures") or []
-    return any(c and c.get("summary") for c in [item.get("comment"), *[s.get("comment") for s in signatures]])
+    declared = (item.get("type") or {}).get("declaration") or {}
+    signatures = item.get("signatures") or declared.get("signatures") or []
+    comments = [item.get("comment"), *[s.get("comment") for s in signatures]]
+    return any(c and c.get("summary") for c in comments)
 
 
 def undescribed(items, prefix: str = "") -> list[str]:
