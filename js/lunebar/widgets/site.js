@@ -5,13 +5,48 @@ import { report, user_frame } from '../report.js';
 /** @typedef {import('../report.js').Site} Site */
 
 /**
- * The innermost frame of the current stack outside Lunebar's own JS layer, or null when there is
- * none (Lunebar called itself).
+ * Where config code called Lunebar: the stack is kept as it was and parsed only when a site is
+ * read (an error, a warning), because widgets, derives and effects make one per call and parsing
+ * cost ten times the capture. `file` is empty when Lunebar called itself.
  *
- * @returns {Site | null}
+ * @implements {Site}
+ */
+class CallSite {
+    /** @type {string | undefined} */
+    #stack = new Error().stack;
+    /** @type {Site | null | undefined} */
+    #frame;
+
+    /** @returns {Site | null} */
+    #resolve() {
+        if (this.#frame === undefined) {
+            this.#frame = user_frame(this.#stack);
+            this.#stack = undefined;
+        }
+        return this.#frame;
+    }
+
+    get file() {
+        return this.#resolve()?.file ?? '';
+    }
+
+    get line() {
+        return this.#resolve()?.line ?? 0;
+    }
+
+    get column() {
+        return this.#resolve()?.column ?? 0;
+    }
+}
+
+/**
+ * The innermost frame of the current stack outside Lunebar's own JS layer, read when needed; its
+ * `file` is empty when there is none.
+ *
+ * @returns {Site}
  */
 export function call_site() {
-    return user_frame(new Error().stack);
+    return new CallSite();
 }
 
 /**
@@ -23,7 +58,7 @@ export function call_site() {
  */
 export function error_at(site, message) {
     const error = new Error(message);
-    if (!site) return error;
+    if (!site?.file) return error;
     // Its stack is Lunebar's own frames; the site says all there is.
     Object.defineProperty(error, 'stack', {
         value: `    at ${site.file}:${site.line}:${site.column}`,
