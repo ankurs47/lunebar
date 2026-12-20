@@ -258,7 +258,7 @@ export class Derive extends Signal {
     fn;
     /** @internal @type {import('./report.js').Site | null} */
     site;
-    /** @internal @type {() => T} */
+    /** @internal @type {(() => T) | undefined} made at the first read by a computation */
     computed;
 
     /**
@@ -270,12 +270,15 @@ export class Derive extends Signal {
         super();
         this.fn = fn;
         this.site = site;
-        this.computed = computed(() => this.compute());
     }
 
     /** @returns {T} */
     get() {
-        return read(getActiveSub() === undefined ? this.compute() : this.computed());
+        if (getActiveSub() === undefined) return read(this.compute());
+        // Not in the constructor: a derive nothing reads never needs its graph node, which with
+        // its closure is over half the derive's memory.
+        this.computed ??= computed(() => this.compute());
+        return read(this.computed());
     }
 
     // A throw keeps the last value, and a pending read leaves the derive pending: neither may

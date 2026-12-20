@@ -78,6 +78,20 @@ test('a derive is lazy, and cached while subscribed', async () => {
     assert_eq([d.peek(), computed - before], [8, 2], 'once for both readers, once for the peek');
 });
 
+test('a derive read untracked first still tracks once an effect reads it', async () => {
+    const s = state(1);
+    const d = derive(() => s.get() * 10);
+    assert_eq([d.peek(), d.get()], [10, 10], 'read outside any computation');
+    /** @type {number[]} */
+    const seen = [];
+    effect(() => seen.push(d.get()));
+    s.set(2);
+    flush();
+    s.set(3);
+    flush();
+    assert_eq(seen, [10, 20, 30]);
+});
+
 test('a derive that comes out equal stops the update', async () => {
     const n = state(1);
     const odd = n.map((x) => x % 2 === 1);

@@ -18,12 +18,14 @@ let current = null;
 export class Owner {
     /** @type {Owner | null} */
     #parent;
-    /** @type {Set<Owner>} */
-    #children = new Set();
-    /** @type {(() => void)[]} */
-    #cleanups = [];
-    /** @type {Map<symbol, unknown>} */
-    #provided = new Map();
+    // The three below are made when first needed: most owners (an effect, a widget's) have no
+    // children, cleanups or provided values, and an empty Set or Map is hundreds of bytes (#131).
+    /** @type {Set<Owner> | null} */
+    #children = null;
+    /** @type {(() => void)[] | null} */
+    #cleanups = null;
+    /** @type {Map<symbol, unknown> | null} */
+    #provided = null;
     /** @type {number} the cancel token's handle; 0 until made */
     #token = 0;
     disposed = false;
@@ -41,7 +43,13 @@ export class Owner {
         // Born under a disposed parent, which will never dispose it: dead on arrival, and not
         // added to a set nothing will walk.
         if (parent?.disposed) this.disposed = true;
-        else if (parent) parent.#children.add(this);
+        else if (parent) parent.#adopt(this);
+    }
+
+    /** @param {Owner} child */
+    #adopt(child) {
+        this.#children ??= new Set();
+        this.#children.add(child);
     }
 
     /**
@@ -55,6 +63,7 @@ export class Owner {
     provide(key, value) {
         // A disposed owner is never cleared again, so it would keep `value` for good.
         if (this.disposed) return;
+        this.#provided ??= new Map();
         this.#provided.set(key, value);
     }
 
@@ -70,7 +79,7 @@ export class Owner {
         let owner = this;
         while (owner) {
             // The cast: a key is provided with the one type its callers ask for.
-            if (owner.#provided.has(key)) return /** @type {T} */ (owner.#provided.get(key));
+            if (owner.#provided?.has(key)) return /** @type {T} */ (owner.#provided.get(key));
             owner = owner.#parent;
         }
         return undefined;
@@ -126,10 +135,12 @@ export class Owner {
             run_cleanup(fn);
             return () => {};
         }
-        this.#cleanups.push(fn);
+        this.#cleanups ??= [];
+        const cleanups = this.#cleanups;
+        cleanups.push(fn);
         return () => {
-            const i = this.#cleanups.indexOf(fn);
-            if (i >= 0) this.#cleanups.splice(i, 1);
+            const i = cleanups.indexOf(fn);
+            if (i >= 0) cleanups.splice(i, 1);
         };
     }
 
@@ -156,16 +167,18 @@ export class Owner {
     clear() {
         if (this.#token !== 0) host.free(this.#token);
         this.#token = 0;
-        this.#provided.clear();
-        for (const child of [...this.#children].reverse()) child.dispose();
-        for (const fn of this.#cleanups.splice(0).reverse()) this.run(() => run_cleanup(fn));
+        this.#provided?.clear();
+        for (const child of [...(this.#children ?? [])].reverse()) child.dispose();
+        for (const fn of (this.#cleanups?.splice(0) ?? []).reverse()) {
+            this.run(() => run_cleanup(fn));
+        }
     }
 
     dispose() {
         if (this.disposed) return;
         this.disposed = true;
         this.clear();
-        if (this.#parent) this.#parent.#children.delete(this);
+        if (this.#parent) this.#parent.#children?.delete(this);
     }
 }
 
