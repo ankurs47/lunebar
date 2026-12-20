@@ -29,10 +29,18 @@
   <a class="tree-link" href="config.html">Configuration</a>
 </div>
 </div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Guides</button>
+<div class="tree-branch">
+  <a class="tree-link" href="tutorial.html">Write a widget</a>
+  <a class="tree-link" href="companion.html">Companion programs</a>
+</div>
+</div>
 <div class="tree-group open">
 <button class="tree-toggle" aria-expanded="true">Reference</button>
 <div class="tree-branch open">
   <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="reference.html">API reference</a>
   <a class="tree-link" href="widgets.html">Widgets</a>
   <a class="tree-link active" href="builtins.html">Built-ins</a>
     <div class="tree-sections">
@@ -189,6 +197,16 @@ to the next one on this screen.</p>
 (no windows), which reads fainter than the other inactive ones. The tooltip names the workspace and
 says how many windows it has.</p>
 
+<h4 id="example-workspaces"><code>w.workspaces</code></h4>
+<p>Workspaces of the output, the focused one highlighted and an urgent one in the danger tone.</p>
+<!-- example: workspaces "w.workspaces, a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.workspaces();</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/workspaces-dark.png"><img src="shots/workspaces-light.png" alt="w.workspaces, a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="focused-window">Focused window</h3>
 <p><strong>Shows</strong> the focused window's app icon and title; hidden while nothing is focused.
 Middle-click closes the window. The tooltip is the full title and the middle-click hint.</p>
@@ -200,6 +218,16 @@ Middle-click closes the window. The tooltip is the full title and the middle-cli
 <tr><td><code>output</code></td><td><code>'any'</code></td><td><code>'any'</code>: the focused window anywhere; <code>'own'</code>: only windows on this screen</td></tr>
 </table>
 
+<h4 id="example-focused_window"><code>w.focused_window</code></h4>
+<p>The focused window's icon and title.</p>
+<!-- example: focused_window "w.focused_window, a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.focused_window();</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/focused_window-dark.png"><img src="shots/focused_window-light.png" alt="w.focused_window, a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="taskbar">Taskbar</h3>
 <p><strong>Shows</strong> one icon per open app (windows of one app are grouped together), in the
 order the apps first appeared; hidden while nothing is open. Click an icon to focus the app, click
@@ -213,6 +241,16 @@ asking for attention is tinted red; one with several windows gets
 <tr><td><code>filter</code></td><td><code>'all'</code></td><td>Which windows appear: <code>'all'</code>, <code>'output'</code> (this screen), <code>'workspace'</code> (this workspace)</td></tr>
 </table>
 
+<h4 id="example-taskbar"><code>w.taskbar</code></h4>
+<p>One icon per window; the focused one is highlighted.</p>
+<!-- example: taskbar "w.taskbar, a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.taskbar();</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/taskbar-dark.png"><img src="shots/taskbar-light.png" alt="w.taskbar, a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="urgent">Urgent windows</h3>
 <p><strong>Shows</strong> an alert icon when any unfocused window is asking for attention, plus a
 small icon for each such app; hidden otherwise. It reads red; click focuses the first one. The tooltip lists
@@ -230,6 +268,16 @@ a long entry is cut, its full text in its tooltip, and a menu that can't be read
 <tr><td><code>passive</code></td><td><code>true</code></td><td>Show passive (background) items, fainter</td></tr>
 </table>
 
+<h4 id="example-tray"><code>w.tray</code></h4>
+<p>The tray's items as icons.</p>
+<!-- example: tray "w.tray, a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.tray();</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tray-dark.png"><img src="shots/tray-light.png" alt="w.tray, a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="clock">Time and weather</h2>
 <h3 id="clock-widget">Clock</h3>
 <p><strong>Shows</strong> the date and time, ticking on the minute (or the second when the format
@@ -244,6 +292,16 @@ weather's dropdown.</p>
 <tr><td><code>calendar</code></td><td><code>{}</code></td><td><code>false</code> removes the dropdown; otherwise <code>{ week_numbers, seconds, first_weekday }</code> (week numbers in the margin, a ticking seconds display, and the week's first day, 1 = Monday)</td></tr>
 </table>
 
+<h4 id="example-clock"><code>w.clock</code></h4>
+<p>The time on the bar; the calendar is its dropdown.</p>
+<!-- example: clock "w.clock with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.clock({ name: 'clock' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/clock-dark.png"><img src="shots/clock-light.png" alt="w.clock with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="weather">Weather</h3>
 <p><strong>Shows</strong> the current condition as an icon and the temperature ("8°C"), from
 Open-Meteo (no key or account). The icon shows a moon at night. It follows your location
@@ -280,6 +338,16 @@ as quick settings shows it).</p>
 <p>Always show the mic, and finer scrolling:</p>
 <pre><code>w.volume({ mic: true, scroll_step: 2 })</code></pre>
 
+<h4 id="example-volume"><code>w.volume</code></h4>
+<p>The default sink's volume; the mixer is its dropdown.</p>
+<!-- example: volume "w.volume with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.volume({ name: 'volume' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/volume-dark.png"><img src="shots/volume-light.png" alt="w.volume with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="network">Network</h3>
 <p><strong>Shows</strong> an icon for Wi-Fi strength, Ethernet, offline, or Wi-Fi turned off; a lock
 badge while a VPN is up. Click opens a dropdown: a Wi-Fi on/off switch, this connection's addresses
@@ -297,6 +365,16 @@ Offline, it reads muted and the tooltip says why; while connecting it says "Conn
 <tr><td><code>editor</code></td><td><code>['nm-connection-editor']</code></td><td>The command for the "Network settings" button; <code>null</code> removes the button</td></tr>
 </table>
 
+<h4 id="example-network"><code>w.network</code></h4>
+<p>The connection; its dropdown lists networks and details.</p>
+<!-- example: network "w.network with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.network({ name: 'network' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/network-dark.png"><img src="shots/network-light.png" alt="w.network with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="bluetooth">Bluetooth</h3>
 <p><strong>Shows</strong> the Bluetooth icon: off, on, or connected, with how many devices are
 connected when there's more than one. Muted while off; hidden without an adapter. The tooltip names
@@ -316,6 +394,16 @@ blueman's applet.</p>
 <code>bar.dropdowns.bluetooth_devices()</code> and <code>bar.dropdowns.bluetooth_nearby()</code>
 just its two lists.</p>
 
+<h4 id="example-bluetooth"><code>w.bluetooth</code></h4>
+<p>Bluetooth; its dropdown lists paired devices.</p>
+<!-- example: bluetooth "w.bluetooth with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.bluetooth({ name: 'bluetooth' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/bluetooth-dark.png"><img src="shots/bluetooth-light.png" alt="w.bluetooth with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="system">System</h2>
 <p><strong>Shows</strong> CPU use and memory use, each as an icon and a percent, and the CPU's
 temperature if you add it to <code>show</code>. Each colors amber, then red, past its levels: CPU
@@ -350,6 +438,16 @@ process readings happen only while it's open.</p>
 <tr><td><code>sensors</code></td><td><code>svc.sensors</code></td><td>Your own object in place of <code>svc.sensors</code></td></tr>
 </table>
 
+<h4 id="example-system"><code>w.system</code></h4>
+<p>CPU and memory on the bar; the dropdown shows details, a graph and sensors.</p>
+<!-- example: system "w.system with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.system({ name: 'system' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/system-dark.png"><img src="shots/system-light.png" alt="w.system with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="battery">Power</h2>
 <h3 id="battery-widget">Battery</h3>
 <p><strong>Shows</strong> the laptop battery as an icon and a percent; green while charging, the
@@ -363,12 +461,32 @@ full, and draw. No dropdown.</p>
 <tr><td><code>format</code></td><td>the percent</td><td>A function of the live battery, for the text</td></tr>
 </table>
 
+<h4 id="example-battery"><code>w.battery</code></h4>
+<p>The laptop battery's percent, as a tone while it is low.</p>
+<!-- example: battery "w.battery, a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.battery();</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/battery-dark.png"><img src="shots/battery-light.png" alt="w.battery, a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="peripherals">Peripheral batteries</h3>
 <p><strong>Shows</strong> one fixed icon while any wireless device (mouse, keyboard, headset) has a
 battery; the icon colors by the lowest level that isn't charging, green while anything charges.
 The tooltip lists each device; the dropdown shows a row per device with its kind icon, model and
 level. Takes <code>warning</code> and <code>critical</code> like <a href="#battery">Battery</a>.</p>
 
+<h4 id="example-peripherals"><code>w.peripherals</code></h4>
+<p>The batteries of connected devices.</p>
+<!-- example: peripherals "w.peripherals with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.peripherals({ name: 'peripherals' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/peripherals-dark.png"><img src="shots/peripherals-light.png" alt="w.peripherals with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="power-profile">Power profile</h3>
 <p><strong>Shows</strong> the power profile as an icon and short name (Saver, Bal, Perf). Click
 cycles through the profiles; scroll moves in a direction. The icon reads green for power-saver,
@@ -379,6 +497,16 @@ cool for balanced, the accent for performance, amber while the system holds a pr
 <tr><td><code>names</code></td><td>built-in</td><td>An object mapping profile names to display names</td></tr>
 </table>
 
+<h4 id="example-power_profile"><code>w.power_profile</code></h4>
+<p>The active power profile.</p>
+<!-- example: power_profile "w.power_profile, a bar" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.power_profile();</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/power_profile-dark.png"><img src="shots/power_profile-light.png" alt="w.power_profile, a bar" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="power-menu">Power menu</h3>
 <p><strong>Shows</strong> a power icon; the tooltip names you, your machine and how long it's been
 up. Click opens the menu: Session (Lock, Suspend) and System (Log out, Restart, Shut down). Log
@@ -390,6 +518,16 @@ quit); with none available, the menu says so.</p>
 <tr><td><code>commands</code></td><td>none</td><td>Run a command instead of an action's own: <code>commands: { logout: ['hyprshutdown'] }</code>; keys <code>lock</code>, <code>suspend</code>, <code>logout</code>, <code>reboot</code>, <code>power_off</code></td></tr>
 </table>
 
+<h4 id="example-power_menu"><code>w.power_menu</code></h4>
+<p>Session and system actions.</p>
+<!-- example: power_menu "w.power_menu with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.power_menu({ name: 'power' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/power_menu-dark.png"><img src="shots/power_menu-light.png" alt="w.power_menu with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h3 id="stay-awake">Stay awake</h3>
 <p><strong>Shows</strong> an open or closed eye; click toggles keeping the machine awake (idle
 inhibit). Hidden on compositors that can't do it. Takes no options besides the common props. With
@@ -410,6 +548,16 @@ services by name (<code>network</code>, <code>bluetooth</code>, <code>notificati
 <code>audio</code>, <code>brightness</code>) in place of <code>svc</code>'s.</p>
 <div class="todo">TODO: a theme switch.</div>
 
+<h4 id="example-quick_settings"><code>w.quick_settings</code></h4>
+<p>Wi-Fi, Bluetooth, sound, display and power in one dropdown.</p>
+<!-- example: quick_settings "w.quick_settings with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.quick_settings({ name: 'settings' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/quick_settings-dark.png"><img src="shots/quick_settings-light.png" alt="w.quick_settings with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="media">Media</h2>
 <h3 id="media-widget">Media</h3>
 <p><strong>Shows</strong> an icon and "Artist - Title" for the current player, a play icon while it
@@ -425,6 +573,16 @@ playing becomes the current player. Also <code>bar.dropdowns.media()</code>.</p>
 <div class="todo">TODO: covers served over <code>https</code> (Spotify's) show a music icon; only
 <code>file://</code> covers are drawn, as <code>w.image</code> doesn't fetch yet.</div>
 
+<h4 id="example-media"><code>w.media</code></h4>
+<p>The playing track; the dropdown is the player's card.</p>
+<!-- example: media "w.media with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.media({ name: 'media' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/media-dark.png"><img src="shots/media-light.png" alt="w.media with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="brightness">Displays</h2>
 <h3 id="brightness-widget">Brightness</h3>
 <p><strong>Shows</strong> the display brightness as an icon and percent. Click opens a dropdown with
@@ -436,6 +594,16 @@ one slider row per display (laptop backlight, then DDC/CI monitors); scroll chan
 <tr><td><code>percent</code></td><td><code>true</code></td><td>Show the percent</td></tr>
 </table>
 
+<h4 id="example-brightness"><code>w.brightness</code></h4>
+<p>Brightness; the dropdown has a slider for each display.</p>
+<!-- example: brightness "w.brightness with its dropdown open" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.brightness({ name: 'brightness' });</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/brightness-dark.png"><img src="shots/brightness-light.png" alt="w.brightness with its dropdown open" loading="lazy"></picture>
+</figure>
+<!-- /example -->
 <h2 id="notifications">Notifications</h2>
 <h3 id="notifications-widget">The bell</h3>
 <p><strong>Shows</strong> a bell with a count badge (99+), or a crossed bell while do-not-disturb is

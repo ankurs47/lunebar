@@ -44,6 +44,10 @@ function checked(name, make, checks) {
         make(/** @type {O} */ (check_options(`bar.dropdowns.${name}`, all, options ?? {})));
 }
 
+/**
+ * `bar.dropdowns.<name>(options)`: the built-in dropdowns' content, to open from your own widget:
+ * `w.icon(bar.icon.wifi(60), { dropdown: bar.dropdowns.network() })`.
+ */
 export const dropdowns = Object.freeze({
     bluetooth: checked('bluetooth', bluetooth_details, {
         manager: (v) => (v === null ? null : command(v)),

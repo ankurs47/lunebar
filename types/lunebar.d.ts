@@ -1230,7 +1230,8 @@ type RequestOptions = {
     pick?: string;
 };
 /**
- * @typedef {object} RequestOptions
+ * @typedef {object} RequestOptions What a request takes: headers, a body, a timeout, caching and a
+ *   `pick` program.
  * @property {string} [method] `'GET'` by default
  * @property {Record<string, unknown>} [query] added to the URL; arrays repeat the key, `null`
  *   and `undefined` are left out
@@ -1303,10 +1304,15 @@ declare function json(url: string, opts?: Omit<RequestOptions, 'check'>): Promis
  * @returns {Promise<string>}
  */
 declare function text(url: string, opts?: Omit<RequestOptions, 'check' | 'pick'>): Promise<string>;
+/** `bar.http.get(url, opts)`: a GET; resolves with the response, or rejects past `timeout`. */
 declare const get: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+/** `bar.http.post(url, opts)`: a POST; send a body with `opts.body` or `opts.json`. */
 declare const post: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+/** `bar.http.put(url, opts)`: a PUT. */
 declare const put: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+/** `bar.http.patch(url, opts)`: a PATCH. */
 declare const patch: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
+/** `bar.http.delete(url, opts)`: a DELETE. */
 declare const delete_: (url: string, opts?: RequestOptions) => Promise<HttpResponse>;
 
 type http_d_HttpError = HttpError;
@@ -1414,9 +1420,7 @@ type Subscription$1 = {
  * @typedef {import('./signal.js').State} State
  */
 /**
- * What `bar.ws` returns, and its callbacks get last.
- *
- * @typedef {object} WebSocket
+ * @typedef {object} WebSocket What `bar.ws` returns, and its callbacks get last.
  * @property {State} connected
  * @property {(msg: unknown) => void} send an object is sent as JSON
  * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string, pick?: string }) =>
@@ -1435,7 +1439,8 @@ type Subscription$1 = {
  * @property {(e: Error) => void} reject
  */
 /**
- * @typedef {object} Subscription
+ * @typedef {object} Subscription A request sent over a WebSocket: `ready` is its reply and `close`
+ *   abandons it.
  * @property {Promise<any>} ready the first reply; rejects with AbortError if closed first
  * @property {() => void} close
  */
@@ -4157,6 +4162,10 @@ type Builtins = typeof ___builtins_all_js;
 /** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
 declare const w: Readonly<typeof primitives & Builtins>;
 
+/**
+ * `bar.dropdowns.<name>(options)`: the built-in dropdowns' content, to open from your own widget:
+ * `w.icon(bar.icon.wifi(60), { dropdown: bar.dropdowns.network() })`.
+ */
 declare const dropdowns: Readonly<{
     bluetooth: (options?: Record<string, unknown> | undefined) => Blueprint;
     bluetooth_devices: (options?: Record<string, unknown> | undefined) => Blueprint;
@@ -4183,15 +4192,22 @@ type Config = Config$1;
 type BarConfig = BarConfig$1;
 type ConfigOverride = ConfigOverride$1;
 type Check<T = unknown> = Check$4<T>;
-/** @typedef {import('./config.js').Config} Config */
-/** @typedef {import('./config.js').BarConfig} BarConfig */
-/** @typedef {import('./config.js').ConfigOverride} ConfigOverride */
 /**
- * A `w.define` check, `(value) => null | 'what was expected'`; `T`, what passes, types the option
- * it checks: `/** @type {import('lunebar').Check<number>} *\/`.
- *
+ * @typedef {import('./config.js').Config} Config The default export of `init.js`: its bars, theme
+ *   and the other top-level keys.
+ */
+/**
+ * @typedef {import('./config.js').BarConfig} BarConfig One bar's options: where it goes, its size
+ *   and its sections.
+ */
+/**
+ * @typedef {import('./config.js').ConfigOverride} ConfigOverride A per-host file's default export,
+ *   merged over the config; a key set to `null` removes it.
+ */
+/**
  * @template [T=unknown]
- * @typedef {import('./checks.js').Check<T>} Check
+ * @typedef {import('./checks.js').Check<T>} Check A `w.define` check,
+ *   `(value) => null | 'what was expected'`; `T`, what passes, types the option it checks.
  */
 /** Lunebar's version, such as `'0.1.0'`. */
 declare const version: string;

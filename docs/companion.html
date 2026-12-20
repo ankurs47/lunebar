@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companion programs — Lunebar</title>
+<meta name="description" content="Use other programs with the bar: show their output, follow their streams, send them commands, and drive the bar from a keybinding.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+<aside class="sidebar">
+<div class="brand">
+<span class="brand-mark">L</span>
+<a class="site-title" href="index.html">Lunebar</a>
+</div>
+<div class="search">
+<input id="search" type="search" placeholder="Search the docs" autocomplete="off"
+       spellcheck="false" aria-label="Search the docs">
+<span class="search-key">/</span>
+</div>
+<div id="search-results" class="search-results" hidden></div>
+<nav class="tree">
+  <a class="tree-link" href="index.html">Home</a>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Getting started</button>
+<div class="tree-branch">
+  <a class="tree-link" href="installation.html">Installation</a>
+  <a class="tree-link" href="config.html">Configuration</a>
+</div>
+</div>
+<div class="tree-group open">
+<button class="tree-toggle" aria-expanded="true">Guides</button>
+<div class="tree-branch open">
+  <a class="tree-link" href="tutorial.html">Write a widget</a>
+  <a class="tree-link active" href="companion.html">Companion programs</a>
+    <div class="tree-sections">
+      <a class="tree-link sub" href="#run">Show what a program prints</a>
+      <a class="tree-link sub" href="#follow">Follow a program that keeps running</a>
+      <a class="tree-link sub" href="#read">Read files and sockets</a>
+      <a class="tree-link sub" href="#drive">Drive the bar from a program</a>
+      <a class="tree-link sub" href="#start">Start programs from a widget</a>
+      <a class="tree-link sub" href="#see-also">See also</a>
+    </div>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Reference</button>
+<div class="tree-branch">
+  <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="reference.html">API reference</a>
+  <a class="tree-link" href="widgets.html">Widgets</a>
+  <a class="tree-link" href="builtins.html">Built-ins</a>
+  <a class="tree-link" href="services.html">Services</a>
+  <a class="tree-link" href="theming.html">Theming</a>
+  <a class="tree-link" href="dropdowns.html">Dropdowns</a>
+  <a class="tree-link" href="icons.html">Icons</a>
+  <a class="tree-link" href="ipc.html">CLI &amp; IPC</a>
+  <a class="tree-link" href="diagnostics.html">Diagnostics</a>
+</div>
+</div>
+<div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Development</button>
+<div class="tree-branch">
+  <a class="tree-link" href="development.html">Development</a>
+</div>
+</div>
+</nav>
+</aside>
+<div class="content">
+<main>
+<h1>Companion programs</h1>
+<p class="lead">Lunebar does not need a plugin system to work with other programs: config code runs
+them, reads what they print and files they write, and talks to sockets, and other programs
+drive the bar through <code>lunebar msg</code>. This guide covers both directions.</p>
+<p>Programs are always given as an array of arguments, never a shell line, so nothing is
+interpreted by a shell unless you ask for one (<code>['sh', '-c', '...']</code>). Everything that
+waits has a limit, and everything a widget starts stops with the widget.</p>
+
+<h2 id="run">Show what a program prints</h2>
+<p><code>exec(cmd)</code> runs a program to completion and gives <code>{ stdout, stderr, status }</code>;
+a non-zero status rejects unless you pass <code>check: false</code>, and it is killed after 10 s
+unless you give <code>timeout</code>. <code>exec.json(cmd)</code> parses the output. Wrapped in a
+<code>poll</code> it is a signal that refreshes:</p>
+<!-- example: companion_exec "A bar showing a software-update icon and '12 updates'" -->
+<figure class="example">
+<pre><code>import { exec, poll, w } from 'lunebar';
+
+// A one-shot program, run again every minute: it prints, the bar shows.
+const updates = poll(60, async () =&gt; (await exec(['echo', '12'])).stdout.trim(), { init: '…' });
+export default w.row([
+    w.icon('software-update-available-symbolic'),
+    w.label(() =&gt; `${updates.get()} updates`),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/companion_exec-dark.png"><img src="shots/companion_exec-light.png" alt="A bar showing a software-update icon and &#x27;12 updates&#x27;" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<p>Code that waits more than once must be a generator that <code>yield</code>s its Promises, not an
+<code>async</code> function: <code>async</code> loses the widget that owns it after its first
+<code>await</code>, so what it starts is never cleaned up. One <code>await</code> is fine, as above; see
+<a href="api.html#generators">Code that waits</a>.</p>
+<p>For big output, <code>pick</code> runs a jq program on the pool so only the small result reaches
+JavaScript: <code>exec.json(['hyprctl', 'monitors', '-j'], { pick: '.[].name' })</code>.</p>
+
+<h2 id="follow">Follow a program that keeps running</h2>
+<p>A program that prints a line whenever something changes (a daemon, <code>udevadm monitor</code>,
+<code>playerctl --follow</code>, your own script in any language) is followed with
+<code>follow(cmd, { parse })</code>, a signal of its latest line, parsed as <code>'text'</code>,
+<code>'json'</code>, <code>'lines'</code> or <code>'number'</code>. It runs only while something reads
+it, and restarts with backoff if it exits.</p>
+<!-- example: companion_follow "A bar showing a printer icon and '3 jobs'" -->
+<figure class="example">
+<pre><code>import { follow, w } from 'lunebar';
+
+// A program that keeps running and prints a JSON line whenever something changes. It could be
+// written in any language; this one is a shell loop.
+const printer = String.raw`while :; do echo '{"jobs": 3, "state": "printing"}'; sleep 5; done`;
+const status = follow(['sh', '-c', printer], { parse: 'json', init: null });
+export default w.row([
+    w.icon('printer-symbolic'),
+    w.label(() =&gt; `${status.get()?.jobs ?? 0} jobs`),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/companion_follow-dark.png"><img src="shots/companion_follow-light.png" alt="A bar showing a printer icon and &#x27;3 jobs&#x27;" loading="lazy"></picture>
+</figure>
+<!-- /example -->
+<p>When every message matters and not just the latest, use <code>process</code>. It calls
+<code>on_message</code> for each line, offers <code>write</code> to send the program input, and can
+restart it:</p>
+<!-- example: process_logger "process with restart" -->
+<figure class="example">
+<pre><code>import { process } from 'lunebar';
+
+const logger = process(['journalctl', '-f', '-o', 'cat'], {
+    on_message: (line) =&gt; console.log(line),
+    restart: true,
+});
+logger.write('...'); // to its stdin</code></pre>
+</figure>
+<!-- /example -->
+
+<h2 id="read">Read files and sockets</h2>
+<ul>
+  <li><code>watch.file(path, { format })</code> is a signal of a file, re-read when it is saved
+  (<code>null</code> while missing): a status file your script rewrites.</li>
+  <li><code>read(path)</code> reads once, for <code>/proc</code> and <code>/sys</code>, which never signal a
+  save.</li>
+  <li><code>socket(path, { on_message })</code> is a Unix socket client, by lines or JSON, that
+  reconnects.</li>
+</ul>
+
+<h2 id="drive">Drive the bar from a program</h2>
+<p><code>lunebar msg</code> sends one command to the running bar, so a keybinding, a script or a
+service can open a dropdown, hide the bar or call code you wrote:</p>
+<pre><code>lunebar msg toggle builds          # open or close the dropdown of the widget named builds
+lunebar msg bar toggle             # show or hide the bar
+lunebar msg call vpn               # run a handler registered in your config</code></pre>
+<p>In a compositor's config, for example Niri:</p>
+<pre><code>Mod+B { spawn "lunebar" "msg" "toggle" "builds"; }</code></pre>
+<p>A handler is registered in config code, and takes the arguments after its name:</p>
+<!-- example: ipc_vpn "an ipc handler" -->
+<figure class="example">
+<pre><code>import { exec, ipc, state } from 'lunebar';
+
+// `lunebar msg call vpn` runs this and prints the answer.
+const vpn = state(false);
+ipc.on('vpn', async () =&gt; {
+    await exec(['nmcli', 'connection', vpn.peek() ? 'down' : 'up', 'work']);
+    vpn.set(!vpn.peek());
+    return vpn.peek() ? 'on' : 'off';
+});</code></pre>
+</figure>
+<!-- /example -->
+<p>The reply prints on the command line. The commands, the exit statuses and the socket's protocol
+(one JSON line each way, which any language can speak: the path is in
+<code>$LUNEBAR_SOCKET</code> for programs the bar starts) are on <a href="ipc.html">CLI &amp; IPC</a>.</p>
+
+<h2 id="start">Start programs from a widget</h2>
+<p>A click runs code, so it can run a program: <code>exec</code> to wait for the result,
+<code>spawn(cmd)</code> to start it and forget it (it outlives the bar).</p>
+<!-- example: spawn_button "a button that starts a program" -->
+<figure class="example">
+<pre><code>import { spawn, w } from 'lunebar';
+
+export default w.icon_button('applications-system-symbolic', {
+    tooltip: 'Settings',
+    on_click: () =&gt; spawn(['gnome-control-center']),
+});</code></pre>
+</figure>
+<!-- /example -->
+
+<h2 id="see-also">See also</h2>
+<ul>
+  <li><a href="api.html#processes">API: processes and files</a> and the <a href="reference.html">reference</a>.</li>
+  <li><a href="tutorial.html">Write a widget</a>.</li>
+</ul>
+</main>
+<footer class="footer">
+  Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·
+  <a href="development.html">Development</a>
+</footer>
+</div>
+</div>
+<script src="search-index.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

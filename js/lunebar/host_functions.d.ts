@@ -203,7 +203,11 @@ export interface Functions {
     ipc_names(): string[];
     fake_compositor(state: unknown): void;
     compositor_commands(): string[];
-    test_window(widget: HandleId): HandleId;
+    test_window(widget: HandleId, width?: number, height?: number): HandleId;
+    /** The shipped stylesheets and the folder's `style.css` on the display, as a bar has them; the parse errors. */
+    load_styles(config_dir: string): string[];
+    /** The least width GTK gives a widget, which CSS `min-width` raises. */
+    minimum_width(widget: HandleId): number;
     keyboard_mode(widget: HandleId): 'none' | 'on_demand' | 'exclusive' | null;
     fake_apps(apps: unknown[]): void;
     icon_shown(image: HandleId): { kind: string; value: string | null } | null;

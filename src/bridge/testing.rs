@@ -12,6 +12,7 @@ use gtk4_layer_shell::{Edge, LayerShell};
 
 use super::guards::Widget;
 use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
+use crate::app::styles::Styles;
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
 use crate::bluetooth::fake::{Fake as BluetoothFake, snapshot_of as bluetooth_snapshot};
@@ -56,6 +57,7 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     });
     register_http_server(host);
     register_dbus_service(host, weak);
+    register_styles(host);
     // ipc_call(name, args): what `lunebar msg call name ...args` would get, as `ok` with the
     // handler's answer or `err` with the message. ipc_run(command, args): the same for
     // `lunebar msg <command> ...args`.
@@ -88,16 +90,27 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     // compositor_commands(): the commands run since the last call, as Rust debug text.
     host.add("compositor_commands", move |_| Ok(debug_texts(&fake.take_commands())));
     register_service_fakes(host, weak);
-    // test_window(widget): a layer-shell window along the top edge showing `widget`, as a bar
+    // test_window(widget, width?, height?): a layer-shell window along the top edge showing `widget`, as a bar
     // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
     // Not a toplevel: headless Sway never configures a popup on one, and GTK waits for that.
     add(host, weak, "test_window", |b, args| {
         let window = gtk::Window::new();
         window.init_layer_shell();
         window.set_anchor(Edge::Top, true);
+        if !args.get(1).is_null() {
+            let size =
+                |i| i32::try_from(args.u32(i)?).map_err(|e| HostError::invalid(e.to_string()));
+            window.set_default_size(size(1)?, size(2)?);
+        }
         window.set_child(Some(&b.widget(args.u32(0)?)?));
         window.present();
         Ok(b.handles.insert(Handle::new(Widget(window.upcast()))).into())
+    });
+    // minimum_width(widget): the least width GTK gives `widget`, which CSS `min-width` raises, for
+    // checking which stylesheets are on the display.
+    add(host, weak, "minimum_width", |b, args| {
+        let (minimum, ..) = b.widget(args.u32(0)?)?.measure(gtk::Orientation::Horizontal, -1);
+        Ok(i64::from(minimum).into())
     });
     // keyboard_mode(widget): the keyboard mode of the layer-shell window `widget` is in, or of the
     // one its popover hangs from: `none`, `on_demand` or `exclusive`; null outside one.
@@ -141,6 +154,26 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         with_server(b, args.u32(0)?, |s| s.send(&text))
     });
     add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
+}
+
+// load_styles(config_dir): the base stylesheet, the default palette and the folder's `style.css` on
+// the display, as a running bar has them, for the docs' screenshots (tools/docs/shots.sh). Returns
+// the sheets' parse errors as `file:line: message`. They stay until the next call replaces them or
+// the runtime is dropped.
+fn register_styles(host: &Host) {
+    let styles = RefCell::new(None);
+    host.add("load_styles", move |args| {
+        let display =
+            gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
+        let dir = std::path::PathBuf::from(args.string(0)?);
+        let errors = Rc::new(RefCell::new(Vec::new()));
+        let sink = errors.clone();
+        // The old sheets come off the display before the new ones go on.
+        *styles.borrow_mut() = None;
+        *styles.borrow_mut() =
+            Some(Styles::new(&display, &dir, move |e| *sink.borrow_mut() = e.to_vec()));
+        Ok(Value::Array(errors.borrow().iter().cloned().map(Value::from).collect()))
+    });
 }
 
 // fake_<service>(snapshot): the daemon as if it sent this (each domain's fake::snapshot_of; tray's

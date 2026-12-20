@@ -45,9 +45,7 @@ const ws_url = (v) =>
  */
 
 /**
- * What `bar.ws` returns, and its callbacks get last.
- *
- * @typedef {object} WebSocket
+ * @typedef {object} WebSocket What `bar.ws` returns, and its callbacks get last.
  * @property {State} connected
  * @property {(msg: unknown) => void} send an object is sent as JSON
  * @property {(msg: Record<string, unknown>, opts?: { timeout?: number | string, pick?: string }) =>
@@ -68,7 +66,8 @@ const ws_url = (v) =>
  */
 
 /**
- * @typedef {object} Subscription
+ * @typedef {object} Subscription A request sent over a WebSocket: `ready` is its reply and `close`
+ *   abandons it.
  * @property {Promise<any>} ready the first reply; rejects with AbortError if closed first
  * @property {() => void} close
  */

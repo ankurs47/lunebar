@@ -16,6 +16,8 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - When a decision changes, update the design doc (and this file, if a rule changes) in the same
   PR. Follow-ups live in GitHub issues.
 - Docs are written in American English.
+- Doc examples and their screenshots (dummy data only; check each picture) and the generated API
+  reference: `docs/development.html#docs-tooling`. Never edit `docs/reference.html` by hand.
 
 ## Rules that cut across the code
 

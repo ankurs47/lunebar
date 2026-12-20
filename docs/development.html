@@ -30,9 +30,17 @@
 </div>
 </div>
 <div class="tree-group">
+<button class="tree-toggle" aria-expanded="false">Guides</button>
+<div class="tree-branch">
+  <a class="tree-link" href="tutorial.html">Write a widget</a>
+  <a class="tree-link" href="companion.html">Companion programs</a>
+</div>
+</div>
+<div class="tree-group">
 <button class="tree-toggle" aria-expanded="false">Reference</button>
 <div class="tree-branch">
   <a class="tree-link" href="api.html">API</a>
+  <a class="tree-link" href="reference.html">API reference</a>
   <a class="tree-link" href="widgets.html">Widgets</a>
   <a class="tree-link" href="builtins.html">Built-ins</a>
   <a class="tree-link" href="services.html">Services</a>
@@ -78,6 +86,7 @@
         </div>
         <div class="tree-branch">
           <a class="tree-link sub2" href="#contributing-workflow">Workflow</a>
+          <a class="tree-link sub2" href="#docs-tooling">Documentation tooling</a>
         </div>
       </div>
     </div>
@@ -225,6 +234,20 @@ to the smoke tests. No test needs a running desktop session.</p>
 headless Sway via <code>tools/bench/run.sh &lt;cmd&gt;</code>. Lint:
 <code>cargo clippy --all-targets -- -D warnings</code>. Contributions are MIT-licensed, like the
 rest of the project.</p>
+<h3 id="docs-tooling">Documentation tooling</h3>
+<p>The API reference is generated from the JSDoc on the public exports: <code>tools/docs/reference.sh</code>
+(TypeDoc) rewrites <code>docs/reference.html</code>, and a pre-commit hook fails on a stale page.
+Each widget's example is a file in <code>tools/docs/shots/examples/</code> whose first line says how
+it is shown (<code>// shot: bar</code>, <code>// shot: dropdown &lt;name&gt;</code> or
+<code>// shot: panel</code>). <code>tools/docs/shots.sh [example ...]</code> renders them in headless
+Sway over the dummy world in <code>tools/docs/shots/world.js</code> and the default theme, once per color
+scheme, into <code>docs/shots/</code>. It runs the bar in an unprivileged user namespace so a picture
+holds nothing of the machine or its user (it needs unprivileged user namespaces, which
+Ubuntu 23.10 and later restrict by default). <code>tools/docs/examples.py</code> then puts each
+example's code and pictures into the pages between <code>&lt;!-- example: name "alt" --&gt;</code> markers. A new widget needs an example and pictures, or
+an exemption with its reason in <code>tests/js/docs_examples.js</code>; a new export of
+<code>lunebar</code> needs a JSDoc description, or <code>reference.sh</code> fails. Put a typedef's
+description after its name (<code>@typedef {object} Name What it is</code>), where TypeDoc reads it.</p>
 </main>
 <footer class="footer">
   Lunebar — MIT licensed. <a href="https://github.com/ankurs47/lunebar">Source on GitHub</a> ·

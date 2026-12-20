@@ -6,9 +6,7 @@ import { Signal } from './signal.js';
 export class ConfigError extends Error {}
 
 /**
- * One bar (config.md, "Bars"). Widget and output types come with #25 and #21's JS side.
- *
- * @typedef {object} BarConfig
+ * @typedef {object} BarConfig One bar (config.md, "Bars"): where it goes, its size and its sections.
  * @property {unknown} [output] which outputs get this bar; every output by default
  * @property {'top' | 'bottom'} [position]
  * @property {number} [height] thickness in pixels; unset, the content's natural height
@@ -27,9 +25,7 @@ export class ConfigError extends Error {}
  */
 
 /**
- * The default export of `init.js` (config.md, "Top-level keys").
- *
- * @typedef {object} Config
+ * @typedef {object} Config The default export of `init.js` (config.md, "Top-level keys").
  * @property {Record<string, BarConfig>} [bars] bars by name
  * @property {string | import('./signal.js').Signal | (() => string)} [theme] a folder in themes/, else a built-in theme
  * @property {boolean} [base_style] `false` drops the shipped base stylesheet
@@ -41,11 +37,10 @@ export class ConfigError extends Error {}
  */
 
 /**
- * A per-host file's default export, merged over the config (config.md, "Splitting files and
- * per-host overrides"): any key, and any bar or bar key, may be `null` to remove it.
- *
  * @typedef {{ [K in Exclude<keyof Config, 'bars'>]?: Config[K] | null }
  *     & { bars?: Record<string, { [K in keyof BarConfig]?: BarConfig[K] | null } | null> | null }} ConfigOverride
+ *   A per-host file's default export, merged over the config (config.md, "Splitting files and
+ *   per-host overrides"): any key, and any bar or bar key, may be `null` to remove it.
  */
 
 const CONFIG_KEYS = [

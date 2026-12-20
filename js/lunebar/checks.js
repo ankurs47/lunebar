@@ -6,12 +6,11 @@ import { Signal } from './signal.js';
 import { seconds } from './time.js';
 
 /**
- * What a value must be, else what was expected. `T` is what passes, for the types only: widget
- * signatures are derived from their options' checks (blueprint.js), so a check that leaves it out
- * makes its option `unknown`.
- *
  * @template [T=unknown]
- * @typedef {((value: unknown) => string | null) & { readonly passes?: T }} Check
+ * @typedef {((value: unknown) => string | null) & { readonly passes?: T }} Check What a value must
+ *   be, else what was expected. `T` is what passes, for the types only: widget signatures are
+ *   derived from their options' checks (blueprint.js), so a check that leaves it out makes its
+ *   option `unknown`.
  */
 
 /**
