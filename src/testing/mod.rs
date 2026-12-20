@@ -26,6 +26,8 @@ type Job = Box<dyn FnOnce() + Send>;
 /// and futures attach. libtest runs each test on a thread of its own, and a source left by one
 /// test must not be polled from another. A panic in `test` fails the caller.
 pub fn on_main_context<R: Send + 'static>(test: impl FnOnce() -> R + Send + 'static) -> R {
+    // Outside the LazyLock below: a panic in its setup would poison it for every later test.
+    crate::headless::require();
     static RUNNER: LazyLock<Mutex<Sender<Job>>> = LazyLock::new(|| {
         let (sender, jobs) = channel::<Job>();
         std::thread::Builder::new()
