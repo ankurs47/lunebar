@@ -21,6 +21,10 @@ const CHECKS: &[(&str, fn())] = &[
     ("an_untoned_message_keeps_the_panel_border", an_untoned_message_keeps_the_panel_border),
     ("an_unread_counter_yields_to_variants_and_states", an_unread_counter_yields),
     ("files_follow_the_last_load", files_follow_the_last_load),
+    (
+        "a_missing_sheet_is_watched_and_new_imports_follow",
+        a_missing_sheet_is_watched_and_new_imports_follow,
+    ),
 ];
 
 fn main() {
@@ -257,5 +261,22 @@ fn files_follow_the_last_load() {
     assert_eq!(sheet.files().len(), 2, "kept until the next load");
     sheet.load(&display, dir.path());
     assert_eq!(sheet.files(), [main]);
+    sheet.unload(&display);
+}
+
+/// A missing optional sheet is still watched, so creating it reloads; an import added later shows
+/// up after the next load.
+fn a_missing_sheet_is_watched_and_new_imports_follow() {
+    let display = gdk::Display::default().expect("a display once GTK initialized");
+    let dir = tempfile::tempdir().expect("a temp folder");
+    let main = dir.path().join("style.css");
+    let mut sheet = Stylesheet::new(Source::File(main.clone()), 0, true);
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main.clone()]);
+    let part = dir.path().join("part.css");
+    std::fs::write(&part, "").expect("writable");
+    std::fs::write(&main, "@import \"part.css\";").expect("writable");
+    sheet.load(&display, dir.path());
+    assert_eq!(sheet.files(), [main, part]);
     sheet.unload(&display);
 }

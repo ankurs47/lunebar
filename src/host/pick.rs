@@ -117,6 +117,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_stray_invalid_byte_in_a_string_still_parses() {
+        // The pick gets the body's bytes as they came, as it did the lossily decoded text.
+        let body = b"{\"name\":\"calf\xe9\"}";
+        let picked = apply(".name", body).expect("bytes that aren't UTF-8 are tolerated");
+        assert!(picked.starts_with('"') && picked.contains("calf"), "{picked}");
+    }
+
+    #[test]
     fn reduces_to_one_value_as_json() {
         let rows = br#"[{"id":1,"name":"a","extra":true},{"id":2,"name":"b"}]"#;
         assert_eq!(
