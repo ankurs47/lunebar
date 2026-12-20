@@ -101,6 +101,9 @@ stop_bar() {
 
 failed=()
 for name in "${names[@]}"; do
+  if [ ! -f "tools/docs/shots/examples/$name.js" ]; then
+    echo "$name: no such example in tools/docs/shots/examples" >&2; failed+=("$name"); continue
+  fi
   if head -1 "tools/docs/shots/examples/$name.js" | grep -q '^// shot: none'; then
     echo "$name: '// shot: none', nothing to photograph" >&2; continue
   fi

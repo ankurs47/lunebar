@@ -34,11 +34,11 @@ def problem(name: str, root: pathlib.Path) -> str | None:
     source = path.read_text()
     if not HEADER.match(source):
         return f"{path.name}: {HEADER_HELP}"
+    if not photographed(source):
+        return None
     pictures = [f"{name}-{scheme}.png" for scheme in ("light", "dark")]
     absent = [p for p in pictures if not (root / "docs/shots" / p).exists()]
-    if photographed(source) and absent:
-        return f"{name}: no screenshot {', '.join(absent)} (tools/docs/shots.sh)"
-    return None
+    return f"{name}: no screenshot {', '.join(absent)} (tools/docs/shots.sh)" if absent else None
 
 
 def figure(name: str, alt: str, root: pathlib.Path) -> str:
