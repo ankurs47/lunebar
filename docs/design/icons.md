@@ -12,6 +12,11 @@
 - **App icons come from the system** (desktop entries and the icon theme).
 - Named icons skip the system theme, so the bar looks the same everywhere.
 
+The installed-apps index is read on the pool and again after GIO's `AppInfoMonitor` reports a
+change. A change during a read starts it over before any waiting lookup is answered, and the
+monitor's handler is disconnected with the index. A glyph keeps its shaped layout for the box it
+was last drawn in.
+
 ## The rest
 
 The embedded set, `bar.icon`, overrides and resolution are the docs site's reference:
