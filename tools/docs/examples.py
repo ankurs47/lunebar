@@ -50,8 +50,7 @@ def figure(name: str, alt: str, root: pathlib.Path) -> str:
     )
 
 
-def main() -> int:
-    root = pathlib.Path(__file__).resolve().parents[2]
+def main(root: pathlib.Path = pathlib.Path(__file__).resolve().parents[2]) -> int:
     missing = []
     for page in sorted((root / "docs").glob("*.html")):
         text = page.read_text()
@@ -65,6 +64,9 @@ def main() -> int:
             return figure(name, alt, root)
 
         new = BLOCK.sub(fill, text)
+        opened, matched = text.count("<!-- example:"), len(BLOCK.findall(text))
+        if opened != matched:
+            missing.append(f"{page.name}: {opened - matched} example marker(s) don't parse (a double quote in the alt text?)")
         if new != text:
             page.write_text(new)
     for line in missing:

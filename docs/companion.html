@@ -82,7 +82,18 @@ waits has a limit, and everything a widget starts stops with the widget.</p>
 a non-zero status rejects unless you pass <code>check: false</code>, and it is killed after 10 s
 unless you give <code>timeout</code>. <code>exec.json(cmd)</code> parses the output. Wrapped in a
 <code>poll</code> it is a signal that refreshes:</p>
-<!-- example: companion_exec "A bar showing a software-update icon and "12 updates"" -->
+<!-- example: companion_exec "A bar showing a software-update icon and '12 updates'" -->
+<figure class="example">
+<pre><code>import { exec, poll, w } from 'lunebar';
+
+// A one-shot program, run again every minute: it prints, the bar shows.
+const updates = poll(60, async () =&gt; (await exec(['echo', '12'])).stdout.trim(), { init: '…' });
+export default w.row([
+    w.icon('software-update-available-symbolic'),
+    w.label(() =&gt; `${updates.get()} updates`),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/companion_exec-dark.png"><img src="shots/companion_exec-light.png" alt="A bar showing a software-update icon and &#x27;12 updates&#x27;" loading="lazy"></picture>
+</figure>
 <!-- /example -->
 <p>Code that waits more than once must be a generator that <code>yield</code>s its Promises, not an
 <code>async</code> function: <code>async</code> loses the widget that owns it after its first
@@ -97,7 +108,20 @@ JavaScript: <code>exec.json(['hyprctl', 'monitors', '-j'], { pick: '.[].name' })
 <code>follow(cmd, { parse })</code>, a signal of its latest line, parsed as <code>'text'</code>,
 <code>'json'</code>, <code>'lines'</code> or <code>'number'</code>. It runs only while something reads
 it, and restarts with backoff if it exits.</p>
-<!-- example: companion_follow "A bar showing a printer icon and "3 jobs"" -->
+<!-- example: companion_follow "A bar showing a printer icon and '3 jobs'" -->
+<figure class="example">
+<pre><code>import { follow, w } from 'lunebar';
+
+// A program that keeps running and prints a JSON line whenever something changes. It could be
+// written in any language; this one is a shell loop.
+const printer = String.raw`while :; do echo '{"jobs": 3, "state": "printing"}'; sleep 5; done`;
+const status = follow(['sh', '-c', printer], { parse: 'json', init: null });
+export default w.row([
+    w.icon('printer-symbolic'),
+    w.label(() =&gt; `${status.get()?.jobs ?? 0} jobs`),
+]);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/companion_follow-dark.png"><img src="shots/companion_follow-light.png" alt="A bar showing a printer icon and &#x27;3 jobs&#x27;" loading="lazy"></picture>
+</figure>
 <!-- /example -->
 <p>When every message matters and not just the latest, use <code>process</code>. It calls
 <code>on_message</code> for each line, offers <code>write</code> to send the program input, and can

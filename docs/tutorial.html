@@ -88,14 +88,29 @@ saved config reloads by itself.</p>
 
 <h2 id="label">1. A label</h2>
 <p>Every widget is a call on <code>w</code>. <code>w.label</code> shows text.</p>
-<!-- example: tutorial_hello "A bar with the text "build: passing"" -->
+<!-- example: tutorial_hello "A bar with the text 'build: passing'" -->
+<figure class="example">
+<pre><code>import { w } from 'lunebar';
+
+export default w.label('build: passing');</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tutorial_hello-dark.png"><img src="shots/tutorial_hello-light.png" alt="A bar with the text &#x27;build: passing&#x27;" loading="lazy"></picture>
+</figure>
 <!-- /example -->
 
 <h2 id="state">2. State</h2>
 <p>A <em>signal</em> holds a value that changes. Give a widget a function and it redraws whenever a
 signal that function read changes: here the button's text, which reads <code>failures</code>.
 <code>on_click</code> sets the signal. See <a href="api.html#signals">Signals and state</a>.</p>
-<!-- example: tutorial_state "A button reading "2 failing"" -->
+<!-- example: tutorial_state "A button reading '2 failing'" -->
+<figure class="example">
+<pre><code>import { state, w } from 'lunebar';
+
+const failures = state(2);
+export default w.button(() =&gt; `${failures.get()} failing`, {
+    on_click: () =&gt; failures.set(failures.get() + 1),
+});</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tutorial_state-dark.png"><img src="shots/tutorial_state-light.png" alt="A button reading &#x27;2 failing&#x27;" loading="lazy"></picture>
+</figure>
 <!-- /example -->
 
 <h2 id="data">3. Data from a program</h2>
@@ -108,14 +123,33 @@ pipes are in <a href="companion.html">Companion programs</a>. If <code>fn</code>
 once, write it as a generator that <code>yield</code>s the Promises instead of an <code>async</code>
 function, which loses its owner after the first <code>await</code>: see
 <a href="api.html#generators">Code that waits</a>.</p>
-<!-- example: tutorial_poll "A bar showing "2 failing"" -->
+<!-- example: tutorial_poll "A bar showing '2 failing'" -->
+<figure class="example">
+<pre><code>import { exec, poll, w } from 'lunebar';
+
+// Every 30 s, ask a program. Here a stand-in that prints a number; yours could be a script that
+// calls your CI.
+const failing = poll(30, async () =&gt; Number((await exec(['echo', '2'])).stdout), { init: 0 });
+export default w.label(() =&gt; `${failing.get()} failing`);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tutorial_poll-dark.png"><img src="shots/tutorial_poll-light.png" alt="A bar showing &#x27;2 failing&#x27;" loading="lazy"></picture>
+</figure>
 <!-- /example -->
 
 <h2 id="tone">4. Let the value choose the look</h2>
 <p>A <em>tone</em> says what a value means (<code>success</code>, <code>warning</code>,
 <code>danger</code>, <code>accent</code>, <code>info</code>); the theme chooses the colors, so your
 widget follows it. Any prop can be a function, so the tone follows the signal.</p>
-<!-- example: tutorial_tone "A warning icon and "2 failing" in the danger tone" -->
+<!-- example: tutorial_tone "A warning icon and '2 failing' in the danger tone" -->
+<figure class="example">
+<pre><code>import { exec, poll, w } from 'lunebar';
+
+const failing = poll(30, async () =&gt; Number((await exec(['echo', '2'])).stdout), { init: 0 });
+export default w.row(
+    [w.icon('dialog-warning-symbolic'), w.label(() =&gt; `${failing.get()} failing`)],
+    { tone: () =&gt; (failing.get() &gt; 0 ? 'danger' : 'success') },
+);</code></pre>
+<picture><source media="(prefers-color-scheme: dark)" srcset="shots/tutorial_tone-dark.png"><img src="shots/tutorial_tone-light.png" alt="A warning icon and &#x27;2 failing&#x27; in the danger tone" loading="lazy"></picture>
+</figure>
 <!-- /example -->
 
 <h2 id="dropdown">5. A dropdown</h2>

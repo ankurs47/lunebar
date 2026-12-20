@@ -67,6 +67,12 @@ class Examples(unittest.TestCase):
         self.assertIsNone(examples.problem("a", self.root))
         self.assertNotIn("<picture>", examples.figure("a", "alt", self.root))
 
+    def test_a_marker_that_does_not_parse_is_an_error(self):
+        self.add("a", "// shot: bar\nexport default 1;\n")
+        page = self.root / "docs/p.html"
+        page.write_text('<!-- example: a "say "hi"" -->\n<!-- /example -->\n')
+        self.assertEqual(examples.main(self.root), 1)
+
     def test_the_figure_shows_the_source_without_its_header_and_both_pictures(self):
         self.add("a", "// shot: panel\n\nexport default '<&>';\n")
         self.assertIsNone(examples.problem("a", self.root))
