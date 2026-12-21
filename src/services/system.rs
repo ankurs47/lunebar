@@ -9,30 +9,9 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::table::{Field, Kind, Table};
+use super::schema;
 use crate::engine::Value;
 use crate::system::{Backend, Core, DEFAULT_INTERVAL, Disk, Follow, Memory, Process, Snapshot};
-
-static TABLE: Table = Table {
-    name: "system",
-    fields: &[
-        Field::new("available", Kind::Value).feed("totals"),
-        Field::new("cpu", Kind::Value).feed("totals"),
-        Field::new("cpu_history", Kind::Value).feed("totals"),
-        Field::new("cpu_model", Kind::Value).feed("totals"),
-        Field::new("threads", Kind::Value).feed("totals"),
-        Field::new("memory", Kind::Record).feed("totals"),
-        Field::new("swap", Kind::Record).feed("totals"),
-        Field::new("load", Kind::Value).feed("totals"),
-        Field::new("uptime", Kind::Value).feed("totals"),
-        Field::new("interval", Kind::Value).feed("totals"),
-        Field::new("cores", Kind::List).feed("details"),
-        Field::new("cpu_frequency", Kind::Value).feed("details"),
-        Field::new("disks", Kind::List).feed("details"),
-        Field::new("processes", Kind::List).feed("processes"),
-    ],
-    ..Table::NONE
-};
 
 pub struct SystemService {
     backed: Rc<Backed<dyn Backend>>,
@@ -48,7 +27,7 @@ impl SystemService {
         let every = interval.clone();
         let values = move |s: &Snapshot| values(s, every.get());
         Rc::new(Self {
-            backed: Backed::new(&TABLE, backend, follow_of, values),
+            backed: Backed::new(&schema::SYSTEM, backend, follow_of, values),
             set: Cell::default(),
             interval,
         })
@@ -207,7 +186,7 @@ fn process(p: &Process, total: Option<u64>) -> Value {
 mod tests {
     use super::*;
     use crate::system::fake::Fake;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn snapshot() -> Snapshot {
         Snapshot {
@@ -312,6 +291,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

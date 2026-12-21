@@ -17,6 +17,7 @@ mod media;
 mod network;
 mod power;
 mod published;
+pub(crate) mod schema;
 mod sensors;
 mod setter;
 mod slot;

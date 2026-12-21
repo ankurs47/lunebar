@@ -7,26 +7,12 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
+use super::schema;
 use super::setter::{Setter, nothing_sent};
-use super::table::{Field, Kind, Table};
 use super::{AsyncResult, Service, failed};
 use crate::engine::{HostError, Value};
 use crate::power::{Action, Backend, KNOWN_PROFILES, Snapshot};
 use crate::source::Write;
-
-static TABLE: Table = Table {
-    name: "power",
-    fields: &[
-        Field::new("available", Kind::Value),
-        Field::new("profile", Kind::Value).feed("power").writable(),
-        Field::new("profiles", Kind::Value).feed("power"),
-        Field::new("degraded", Kind::Value).feed("power"),
-        Field::new("can", Kind::Value).feed("power"),
-        Field::new("stay_awake", Kind::Value).writable(),
-    ],
-    async_methods: &["lock", "suspend", "hibernate", "reboot", "power_off"],
-    ..Table::NONE
-};
 
 pub struct PowerService {
     backed: Rc<Backed<dyn Backend>>,
@@ -36,7 +22,7 @@ pub struct PowerService {
 impl PowerService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
-            backed: Backed::new(&TABLE, backend, |feeds| feeds.running("power"), values),
+            backed: Backed::new(&schema::POWER, backend, |feeds| feeds.running("power"), values),
             setter: Setter::new("power", sender(weak.clone())),
         })
     }
@@ -155,7 +141,7 @@ mod tests {
     use crate::power::Can;
     use crate::power::fake::Fake;
     use crate::testing::on_main_context;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn faked() -> (Rc<PowerService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
@@ -281,6 +267,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

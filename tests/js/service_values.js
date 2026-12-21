@@ -36,7 +36,7 @@ const TABLE = {
 const NEUTRAL = { version: '1', level: null, name: null, items: [], current: null };
 
 test('fields are pending until the first snapshot, then the rest settle', async () => {
-    const { service, apply } = wrapped('test', { table: TABLE, values: NEUTRAL, ready: false });
+    const { service, apply } = wrapped('test', TABLE, { values: NEUTRAL, ready: false });
     const names = ['level', 'name', 'items', 'current'];
     const pending = () => names.map((n) => service[n].pending.peek());
     assert_eq([service.version, pending()], ['1', [true, true, true, true]]);
@@ -56,7 +56,7 @@ test('fields are pending until the first snapshot, then the rest settle', async 
 });
 
 test('a service that published before is never pending', () => {
-    const { service } = wrapped('test', { table: TABLE, values: NEUTRAL, ready: true });
+    const { service } = wrapped('test', TABLE, { values: NEUTRAL, ready: true });
     assert_eq([service.level.pending.peek(), service.level.peek()], [false, null]);
 });
 

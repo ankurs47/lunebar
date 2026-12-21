@@ -10,4 +10,5 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 tsc -p tools/types/tsconfig.json --outDir "$out"
 cp js/lunebar/host_functions.d.ts "$out/"
+cp js/lunebar/service_types.d.ts "$out/"
 rollup --silent -p dts -f es -i "$out/index.d.ts" -o types/lunebar.d.ts

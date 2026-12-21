@@ -72,9 +72,8 @@ export interface Inspected {
     children: Inspected[];
 }
 
-/** A built-in service's shape and current values (service.js). */
+/** A built-in service's current values (service.js); its shape comes from service_tables.js. */
 export interface ServiceState {
-    table: import('./service.js').Table;
     /** Neutral values until `ready`. */
     values: Record<string, unknown>;
     /** Whether the service published a snapshot; until then its fields are pending. */

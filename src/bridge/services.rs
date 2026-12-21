@@ -8,16 +8,12 @@ use crate::services::Service;
 use crate::services::feeds::Feeds;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // service_state(name): `{ table, values, ready }`, what service.js builds the wrapper from;
-    // until `ready`, its fields are pending.
+    // service_state(name): `{ values, ready }`, the service's current values; until `ready`, its
+    // fields are pending. Its shape comes from the service schema (`js/lunebar/service_tables.js`).
     add(host, weak, "service_state", |b, args| {
         let service = service(b, &args.string(0)?)?;
         let published = service.published();
-        Ok(Value::object([
-            ("table", published.table().to_value()),
-            ("values", published.values()),
-            ("ready", published.is_ready().into()),
-        ]))
+        Ok(Value::object([("values", published.values()), ("ready", published.is_ready().into())]))
     });
     // service_open(name): each snapshot's changes from now on, as one `update`, `{ lists, values }`.
     add_subscription(host, weak, "service_open", |b, args, events| {

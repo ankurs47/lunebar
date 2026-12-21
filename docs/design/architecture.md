@@ -189,6 +189,7 @@ js/             Embedded; imported as lunebar:/<path>
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns
   default/      The default config
+schema/         Shared contract schemas (`services.json` generates Rust tables and JS tables/types)
 data/           base.css, themes, icons (written by tools/icons/vendor.sh)
 tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
 types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)
@@ -302,8 +303,12 @@ A reload runtime may only report how loading went until it is accepted.
 Built-in services share one core implementing [the lifecycle](services.md#lifecycle):
 
 - One instance per process, made on first access, kept across reloads.
-- **A field table** per service: fields (name, type, feed, writable), items' fields, methods, async
-  methods, events. The JS wrapper reads it; `svc.js`'s typedefs are tested against it.
+- **A schema per service** in `schema/services.json`: fields (name, kind, type, feed, writable),
+  items' fields and methods, live records, service methods, holds and method options. `build.rs`
+  generates Rust's `Table`s from it; `tools/schema/services.py` generates
+  `js/lunebar/service_tables.js` (read by `service.js`, so `service_state` sends values, not
+  shapes) and `js/lunebar/service_types.d.ts` (re-exported by `svc.js`). Tests check published
+  values against each service's schema (`src/testing/schema.rs`).
 - **Feeds** with `acquire`/`release`, linger timers, "connected while any feed runs". A lease is a
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,

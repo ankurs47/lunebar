@@ -11,52 +11,14 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
+use super::schema;
 use super::setter::{Setter, nothing_sent, spawn_logged};
-use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{Service, id_arg};
 use crate::audio::{Backend, Follow, Request, Target};
 use crate::engine::{HostError, Value};
 use crate::source::Write;
 use values::values;
 use writes::{Part, checked, current, expected, stream_target, write_target};
-
-static TABLE: Table = Table {
-    name: "audio",
-    fields: &[
-        Field::new("available", Kind::Value).feed("devices"),
-        Field::new("sinks", Kind::List).feed("devices"),
-        Field::new("sources", Kind::List).feed("devices"),
-        Field::new("sink", Kind::Item("sinks")).feed("devices"),
-        Field::new("source", Kind::Item("sources")).feed("devices"),
-        Field::new("volume", Kind::Value).feed("devices").writable(),
-        Field::new("muted", Kind::Value).feed("devices").writable(),
-        Field::new("mic_volume", Kind::Value).feed("devices").writable(),
-        Field::new("mic_muted", Kind::Value).feed("devices").writable(),
-        Field::new("streams", Kind::List).feed("streams"),
-        Field::new("recordings", Kind::List).feed("streams"),
-        // `services.audio.max_volume`, for sliders and scrolling.
-        Field::new("max_volume", Kind::Value),
-    ],
-    item_methods: &[
-        ItemMethod { list: "sinks", name: "make_default", method: "make_default_sink" },
-        ItemMethod { list: "sources", name: "make_default", method: "make_default_source" },
-        ItemMethod { list: "streams", name: "move_to", method: "move_stream" },
-        ItemMethod { list: "recordings", name: "move_to", method: "move_recording" },
-    ],
-    item_writes: &[
-        ItemField { list: "sinks", name: "volume" },
-        ItemField { list: "sinks", name: "muted" },
-        ItemField { list: "sinks", name: "port" },
-        ItemField { list: "sources", name: "volume" },
-        ItemField { list: "sources", name: "muted" },
-        ItemField { list: "sources", name: "port" },
-        ItemField { list: "streams", name: "volume" },
-        ItemField { list: "streams", name: "muted" },
-        ItemField { list: "recordings", name: "volume" },
-        ItemField { list: "recordings", name: "muted" },
-    ],
-    ..Table::NONE
-};
 
 const DEFAULT_MAX_VOLUME: f64 = 100.0;
 
@@ -72,7 +34,7 @@ impl AudioService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         let max_volume = Rc::new(Cell::new(DEFAULT_MAX_VOLUME));
         let max = max_volume.clone();
-        let backed = Backed::new(&TABLE, backend, follow, move |s| values(s, max.get()));
+        let backed = Backed::new(&schema::AUDIO, backend, follow, move |s| values(s, max.get()));
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed,
             setter: Setter::new("audio", sender(weak.clone())),
@@ -187,7 +149,7 @@ mod tests {
     use crate::audio::fake::Fake;
     use crate::audio::{Device, Snapshot, Stream};
     use crate::testing::on_main_context;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn dev(id: &str, volume: f64) -> Device {
         Device { id: id.into(), name: id.to_uppercase(), volume: Some(volume), ..Device::default() }
@@ -323,6 +285,6 @@ mod tests {
         let (service, fake) = faked();
         let recording = Stream { id: 6, ..Stream::default() };
         fake.set(Snapshot { recordings: vec![recording], ..snapshot() });
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

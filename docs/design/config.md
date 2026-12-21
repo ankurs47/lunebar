@@ -25,10 +25,11 @@ site's reference: [docs/config.html](../config.html). The editor-support pipelin
   `lunebar init`.
 - Widget functions are typed from the checks that check their arguments (`Check<T>`,
   widgets.md), so their types can't drift from what they accept.
-- The services' types are the typedefs in `svc.js`, written by hand rather than generated from the
-  field tables: generating them would mean declaring every value's type in Rust as well. A Rust
-  test per service (`src/testing/typedefs.rs`) holds their names to the table and to the items the
-  service publishes; their value types are kept by review.
+- The built-in Rust services' types are generated from `schema/services.json` into
+  `js/lunebar/service_types.d.ts` (`tools/schema/services.py`, re-exported by `svc.js`), along with
+  the runtime tables (`js/lunebar/service_tables.js`). A Rust test per service
+  (`src/testing/schema.rs`) checks that every field the service publishes — top-level, list items
+  and live records — matches its schema.
 - The default config, the starter `init.js` and `tests/types/` are checked against that file
   alone, with the settings `lunebar init` writes (`tools/types/jsconfig.json`, not strict; a test
   holds the starter `jsconfig.json` to it but for `paths`).

@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 use super::backed::Backed;
 use super::feeds::{Feeds, Lease};
 use super::published::Published;
+use super::schema;
 use super::setter::{Setter, nothing_sent, spawn_logged};
-use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{Service, id_arg};
 use crate::engine::{HostError, Value};
 use crate::guard::Timer;
@@ -24,32 +24,6 @@ use crate::media::{Backend, Command, Follow, Request, Snapshot};
 use crate::source::Write;
 use values::{position, values};
 use writes::{Key, checked, current_value, request_of};
-
-static TABLE: Table = Table {
-    name: "media",
-    fields: &[
-        Field::new("available", Kind::Value).feed("players"),
-        Field::new("players", Kind::List).feed("players"),
-        Field::new("player", Kind::Item("players")).feed("players"),
-        Field::new("position", Kind::Value).feed("position").writable(),
-    ],
-    methods: &["play", "pause", "play_pause", "stop", "next", "previous", "raise"],
-    item_methods: &[
-        ItemMethod { list: "players", name: "play", method: "play_player" },
-        ItemMethod { list: "players", name: "pause", method: "pause_player" },
-        ItemMethod { list: "players", name: "play_pause", method: "play_pause_player" },
-        ItemMethod { list: "players", name: "stop", method: "stop_player" },
-        ItemMethod { list: "players", name: "next", method: "next_player" },
-        ItemMethod { list: "players", name: "previous", method: "previous_player" },
-        ItemMethod { list: "players", name: "raise", method: "raise_player" },
-    ],
-    item_writes: &[
-        ItemField { list: "players", name: "volume" },
-        ItemField { list: "players", name: "shuffle" },
-        ItemField { list: "players", name: "repeat" },
-    ],
-    ..Table::NONE
-};
 
 type Clock = Rc<dyn Fn() -> Instant>;
 
@@ -66,7 +40,8 @@ impl MediaService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         let clock: Rc<RefCell<Clock>> = Rc::new(RefCell::new(Rc::new(Instant::now)));
         let now = clock.clone();
-        let backed = Backed::new(&TABLE, backend, follow, move |s| values(s, (now.borrow())()));
+        let backed =
+            Backed::new(&schema::MEDIA, backend, follow, move |s| values(s, (now.borrow())()));
         let service = Rc::new_cyclic(|weak: &Weak<Self>| Self {
             backed: backed.clone(),
             setter: Setter::new("media", sender(weak.clone())),
@@ -220,7 +195,7 @@ mod tests {
     use crate::media::fake::Fake;
     use crate::media::{Player, Position, Snapshot};
     use crate::testing::on_main_context;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn player(id: &str, status: &'static str) -> Player {
         Player {
@@ -382,6 +357,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

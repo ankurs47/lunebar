@@ -240,9 +240,12 @@ entry refuses a live display (`src/headless.rs`), so tests run in headless Sway
 A built-in service crosses as data
 ([architecture.md](architecture.md#service-base), [services.md](services.md)):
 
-- `service_state(name)` gives `{ table, values, ready }`. The table lists fields (name, kind
-  `constant | value | list | item | record`, list, feed, writable), methods, item methods and
-  writes, async methods, holds and method options. `values` are neutral until `ready`.
+- Each service's shape (fields, kinds `constant | value | list | item | record`, feeds,
+  writability, item/record shapes, methods, holds and method options) lives in
+  `schema/services.json`. Rust builds its tables from it (`build.rs`), and JS reads its generated
+  tables (`service_tables.js`) and types (`service_types.d.ts`).
+- `service_state(name)` gives `{ values, ready }`, values only; `values` are neutral until
+  `ready`.
 - `service_open(name)` reports each snapshot's changes as one `update`, `{ lists, values }`.
   `lists` come first, each `{ field, add, update, remove, order }`, matched by `id`; JS applies
   them in one reactive batch, then the values. The first publish is always sent.

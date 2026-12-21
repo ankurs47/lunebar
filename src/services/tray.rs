@@ -8,28 +8,10 @@ use std::rc::Rc;
 use super::backed::Backed;
 use super::feeds::{Feeds, Lease};
 use super::published::Published;
-use super::table::{Field, ItemMethod, Kind, Table};
+use super::schema;
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::tray::{Backend, Item, MenuEntry, Request, Snapshot};
-
-static TABLE: Table = Table {
-    name: "tray",
-    fields: &[
-        Field::new("available", Kind::Value).feed("tray"),
-        Field::new("items", Kind::List).feed("tray"),
-    ],
-    item_methods: &[
-        ItemMethod { list: "items", name: "secondary_activate", method: "secondary_activate_item" },
-        ItemMethod { list: "items", name: "scroll", method: "scroll_item" },
-        ItemMethod { list: "items", name: "click_menu", method: "click_menu" },
-    ],
-    async_item_methods: &[
-        ItemMethod { list: "items", name: "activate", method: "activate_item" },
-        ItemMethod { list: "items", name: "menu", method: "menu_of" },
-    ],
-    ..Table::NONE
-};
 
 pub struct TrayService {
     backed: Rc<Backed<dyn Backend>>,
@@ -39,7 +21,7 @@ pub struct TrayService {
 
 impl TrayService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let backed = Backed::new(&TABLE, backend, |feeds| feeds.running("tray"), values);
+        let backed = Backed::new(&schema::TRAY, backend, |feeds| feeds.running("tray"), values);
         Rc::new(Self { _always_on: backed.feeds().acquire("tray"), backed })
     }
 
@@ -186,7 +168,7 @@ fn entry(e: &MenuEntry) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
     use crate::testing::{on_main_context, settled};
     use crate::tray::fake::Fake;
 
@@ -313,6 +295,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

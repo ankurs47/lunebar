@@ -6,21 +6,9 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::table::{Field, Kind, Table};
+use super::schema;
 use crate::engine::Value;
 use crate::location::{Backend, Snapshot};
-
-static TABLE: Table = Table {
-    name: "location",
-    fields: &[
-        Field::new("available", Kind::Value).feed("location"),
-        Field::new("latitude", Kind::Value).feed("location"),
-        Field::new("longitude", Kind::Value).feed("location"),
-        Field::new("accuracy", Kind::Value).feed("location"),
-        Field::new("source", Kind::Value).feed("location"),
-    ],
-    ..Table::NONE
-};
 
 pub struct LocationService {
     backed: Rc<Backed<dyn Backend>>,
@@ -28,7 +16,8 @@ pub struct LocationService {
 
 impl LocationService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let backed = Backed::new(&TABLE, backend, |feeds| feeds.running("location"), values);
+        let backed =
+            Backed::new(&schema::LOCATION, backend, |feeds| feeds.running("location"), values);
         Rc::new(Self { backed })
     }
 
@@ -63,7 +52,7 @@ mod tests {
     use super::*;
     use crate::location::fake::Fake;
     use crate::location::{Fix, Origin};
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn faked() -> (Rc<LocationService>, Rc<Fake>) {
         let fake = Rc::new(Fake::default());
@@ -105,6 +94,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

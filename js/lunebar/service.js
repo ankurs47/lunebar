@@ -9,6 +9,7 @@ import { string } from './checks.js';
 import { Feed, FeedCell, WritableCell } from './feed.js';
 import { host, request, subscribe } from './host.js';
 import { current_owner, root } from './owner.js';
+import { TABLES } from './service_tables.js';
 import { Cell, Derive, PENDING, value_of } from './signal.js';
 
 /**
@@ -218,23 +219,26 @@ class List {
  * @returns {Record<string, any>}
  */
 export function wrap(name) {
-    const { service, apply } = wrapped(name, host.service_state(name));
+    const table = TABLES[name];
+    if (!table) throw new Error(`svc.${name}: no schema table`);
+    const { service, apply } = wrapped(name, table, host.service_state(name));
     subscribe(root, 'service_open', [name], (_, u) => apply(u));
     return service;
 }
 
 /**
- * The service object for `state`, and what applies one snapshot's update to it: lists first,
- * since an item field may name an item it adds. Until the service's first snapshot its fields are
- * pending, and that update ends it.
+ * The service object for `table` and `state`, and what applies one snapshot's update to it: lists
+ * first, since an item field may name an item it adds. Until the service's first snapshot its
+ * fields are pending, and that update ends it.
  *
  * @param {string} name
+ * @param {Table} table
  * @param {import('./host_functions.js').ServiceState} state
  * @returns {{ service: Record<string, any>,
  *   apply: (update: { lists: ListChange[], values: Record<string, unknown> }) => void }}
  */
-export function wrapped(name, state) {
-    const wrapper = new Wrapper(name, state.table, state.ready);
+export function wrapped(name, table, state) {
+    const wrapper = new Wrapper(name, table, state.ready);
     const service = Object.freeze(build(wrapper, state.values));
     const apply = (/** @type {{ lists: ListChange[], values: Record<string, unknown> }} */ u) => {
         const first = !wrapper.ready;

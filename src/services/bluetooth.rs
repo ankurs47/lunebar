@@ -7,33 +7,14 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
+use super::schema;
 use super::setter::{Setter, nothing_sent};
-use super::table::{Field, ItemField, ItemMethod, Kind, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::bluetooth::{Backend, Device, Follow, Request, Snapshot};
 use crate::engine::{HostError, Value};
 use crate::source::Write;
 
 const DEVICES: &str = "devices";
-
-static TABLE: Table = Table {
-    name: "bluetooth",
-    fields: &[
-        Field::new("available", Kind::Value).feed(DEVICES),
-        Field::new("powered", Kind::Value).feed(DEVICES).writable(),
-        Field::new("discovering", Kind::Value).feed(DEVICES),
-        Field::new("devices", Kind::List).feed(DEVICES),
-    ],
-    item_writes: &[ItemField { list: DEVICES, name: "trusted" }],
-    async_item_methods: &[
-        ItemMethod { list: DEVICES, name: "connect_device", method: "connect_device" },
-        ItemMethod { list: DEVICES, name: "disconnect_device", method: "disconnect_device" },
-        ItemMethod { list: DEVICES, name: "pair", method: "pair_device" },
-        ItemMethod { list: DEVICES, name: "forget", method: "forget_device" },
-    ],
-    holds: &["discovery"],
-    ..Table::NONE
-};
 
 /// What a write goes to.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -51,7 +32,7 @@ pub struct BluetoothService {
 impl BluetoothService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
-            backed: Backed::new(&TABLE, backend, follow, values),
+            backed: Backed::new(&schema::BLUETOOTH, backend, follow, values),
             setter: Setter::new("bluetooth", sender(weak.clone())),
         })
     }
@@ -183,7 +164,7 @@ fn device(d: &Device) -> Value {
 mod tests {
     use super::*;
     use crate::bluetooth::fake::Fake;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
     use crate::testing::{on_main_context, settled};
 
     const PODS: &str = "00:11:22:33:44:55";
@@ -266,6 +247,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

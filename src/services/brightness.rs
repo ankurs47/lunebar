@@ -8,23 +8,11 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
+use super::schema;
 use super::setter::{Setter, nothing_sent};
-use super::table::{Field, ItemField, Kind, Table};
 use crate::brightness::{Backend, Display, Follow, Snapshot};
 use crate::engine::{HostError, Value};
 use crate::source::Write;
-
-static TABLE: Table = Table {
-    name: "brightness",
-    fields: &[
-        Field::new("available", Kind::Value).feed("levels"),
-        Field::new("level", Kind::Value).feed("levels").writable(),
-        Field::new("displays", Kind::List).feed("levels"),
-    ],
-    item_writes: &[ItemField { list: "displays", name: "level" }],
-    holds: &["live"],
-    ..Table::NONE
-};
 
 const DEFAULT_MIN: u32 = 1;
 
@@ -38,7 +26,7 @@ pub struct BrightnessService {
 impl BrightnessService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
-            backed: Backed::new(&TABLE, backend, follow_of, values),
+            backed: Backed::new(&schema::BRIGHTNESS, backend, follow_of, values),
             setter: Setter::new("brightness", sender(weak.clone())),
             min: Cell::new(DEFAULT_MIN),
             ddc: Cell::new(true),
@@ -178,7 +166,7 @@ mod tests {
     use crate::brightness::Kind as DisplayKind;
     use crate::brightness::fake::Fake;
     use crate::testing::on_main_context;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn shown(id: &str, kind: DisplayKind, level: u32) -> Display {
         Display { id: id.into(), name: id.into(), kind, level: Some(level), output: None }
@@ -280,6 +268,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }
