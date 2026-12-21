@@ -6,6 +6,7 @@ The source of truth for decisions; follow-ups live in GitHub issues. Each file o
 | File | Covers |
 | --- | --- |
 | [architecture.md](architecture.md) | Process and threads, the JS engine and bridge, reload, dependencies, source layout, service base, tests |
+| [host.md](host.md) | The host protocol: entries and re-entry, values and errors, calls that report later, handles, timeouts, modules, IPC wire format, CSS nodes |
 | [config.md](config.md) | `init.js`, bars and outputs, sections and collapse, per-host overrides, validation, editor support |
 | [api.md](api.md) | The JS API: widget syntax, reactivity, polling, network, processes, D-Bus, secrets, services in JS |
 | [services.md](services.md) | Service conventions, lifecycle and feeds, each built-in service, custom services |
@@ -56,7 +57,8 @@ menus, and setting volume and brightness directly (no OSD).
   JavaScript run by QuickJS-ng through `rquickjs`. Built-in services are Rust; built-in widgets are
   JS on the public API. Standalone: not built on Quickshell. MIT license.
 - GTK4 is the only toolkit with both real CSS (R1) and native popovers (R2).
-- The engine sits behind one trait in `src/engine/` ([architecture.md](architecture.md#the-js-engine)).
+- The engine sits behind one trait in `src/engine/` ([architecture.md](architecture.md#the-js-engine));
+  what it must do is [host.md](host.md).
 
 **Why QuickJS-ng.** About 2 MB of engine, an idle bar at 23 MiB PSS, a fresh runtime in about 1 ms
 (config edits rebuild it in process); one binary with GTK as the only runtime dependency; Rust's

@@ -1,4 +1,4 @@
-// The JS half of the bridge (architecture.md, "The bridge"): the host functions Rust installed as
+// The JS half of the bridge (host.md): the host functions Rust installed as
 // `__host`, which config code never sees, and the callback table Rust reaches through one
 // `dispatch(id, kind, payload)`. A host function that reports later is called through `request`,
 // `open` or `subscribe`, the three conventions calls.rs speaks; only this file registers and

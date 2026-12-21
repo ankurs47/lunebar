@@ -1,4 +1,4 @@
-// The host functions Rust installs as `__host` (architecture.md, "The bridge"), declared once so
+// The host functions Rust installs as `__host` (host.md), declared once so
 // tsc checks every call. Four kinds, as calls.rs registers them:
 // - `Functions` answer at once;
 // - `Requests` are called through host.js's `request` as `name(...args, token, callback)` and

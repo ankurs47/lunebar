@@ -1,4 +1,4 @@
-// Module names and sources (architecture.md, "The JS engine"): built-ins are embedded and named
+// Module names and sources (host.md, "Modules and embedded assets"): built-ins are embedded and named
 // `lunebar:/<path>`; the config's files are absolute paths. The loader records every file it
 // reads, which is the list of files to watch for reload.
 use std::cell::RefCell;
