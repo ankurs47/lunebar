@@ -83,6 +83,15 @@ class ContractValidateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SemVer"):
                 validate.validate_dir(cdir)
 
+    def test_cli_contract_dir_defaults_to_standalone_without_consumers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cdir = write_contract(root, "0.1.0")
+            self.assertEqual(validate.main(["--contract-dir", str(cdir)]), 0)
+            self.assertEqual(
+                validate.main(["--contract-dir", str(cdir), "--check-root", str(root)]), 1
+            )
+
     def test_real_repository_contract_is_valid(self) -> None:
         cdir = pathlib.Path(__file__).resolve().parent
         self.assertEqual(validate.validate_dir(cdir, check_root=cdir.parent), "0.1.0")

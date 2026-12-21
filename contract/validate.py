@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validate contract/VERSION, contract/host.json, contract/services.json and consumer pins.
 
-Works both inside the monorepo (checking js/ and hosts/* pins too) and standalone via
-`--contract-dir <dir>` without consumers.
+Inside the monorepo, running with no arguments also checks js/ and hosts/* consumer pins (pass
+--no-consumers to skip them). With --contract-dir <dir>, validates that directory standalone
+without consumers unless --check-root <dir> is also supplied.
 """
 
 import argparse
@@ -137,15 +138,19 @@ def validate_dir(contract_dir: pathlib.Path, check_root: pathlib.Path | None = N
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--contract-dir",
-        type=pathlib.Path,
-        default=pathlib.Path(__file__).resolve().parent,
-    )
+    parser.add_argument("--contract-dir", type=pathlib.Path, default=None)
+    parser.add_argument("--check-root", type=pathlib.Path, default=None)
     parser.add_argument("--no-consumers", action="store_true")
     args = parser.parse_args(argv)
-    contract_dir = args.contract_dir.resolve()
-    root = None if args.no_consumers else contract_dir.parent
+    default_dir = pathlib.Path(__file__).resolve().parent
+    custom_dir = args.contract_dir is not None
+    contract_dir = (args.contract_dir if custom_dir else default_dir).resolve()
+    if args.no_consumers:
+        root = None
+    elif args.check_root is not None:
+        root = args.check_root.resolve()
+    else:
+        root = None if custom_dir else contract_dir.parent
     try:
         validate_dir(contract_dir, check_root=root)
     except ValueError as err:
