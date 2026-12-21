@@ -1,11 +1,11 @@
 // `w.stat` (widgets.md, "Parts"): a caption and its figure on one line, a secondary figure and a
 // note under it, a level bar and a chart only when given; `compact` stacks it vertically as a
 // tile for a row of tiles.
-import { boolean, number, numbers, one_of, text } from '../../checks.js';
-import { column, row } from '../box.js';
-import { define_widget } from '../define.js';
-import { graph } from '../graph.js';
-import { marks_check, progress as progress_bar } from '../progress.js';
+import { boolean, number, numbers, one_of, text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { graph } from '../primitives/graph.js';
+import { marks_check, progress as progress_bar } from '../primitives/progress.js';
+import { define_widget } from '../runtime/define.js';
 import { text_label } from './text.js';
 
 /**

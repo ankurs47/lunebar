@@ -1,10 +1,10 @@
 // `w.empty` (widgets.md, "Parts"): what a list shows while there's nothing in it, or a spinner
 // while it loads: an icon over a title and a note.
-import { boolean, text } from '../../checks.js';
-import { column, row } from '../box.js';
-import { define_widget } from '../define.js';
-import { icon_check, icon as icon_widget } from '../icon.js';
-import { spinner } from '../spinner.js';
+import { boolean, text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { icon_check, icon as icon_widget } from '../primitives/icon.js';
+import { spinner } from '../primitives/spinner.js';
+import { define_widget } from '../runtime/define.js';
 import { child, current, text_label } from './text.js';
 
 /**

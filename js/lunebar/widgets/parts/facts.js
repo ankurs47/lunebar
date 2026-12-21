@@ -2,14 +2,15 @@
 // entry is a `[key, value]` pair, the keys in one aligned column. A row hides entirely while its
 // value is empty, as `w.fact` did, and the whole grid while every row is; in a longer table,
 // leave missing rows out of the list instead.
-import { boolean, number, one_of } from '../../checks.js';
-import { as_signal, Derive } from '../../signal.js';
-import { define_widget } from '../define.js';
-import { each, key_check, list as list_check } from '../each.js';
-import { GAPS } from '../gap.js';
-import { grid } from '../grid.js';
-import { label } from '../label.js';
-import { is_empty } from '../props.js';
+
+import { as_signal, Derive } from '../../reactive/signal.js';
+import { boolean, number, one_of } from '../../validate/checks.js';
+import { each, key_check, list as list_check } from '../primitives/each.js';
+import { GAPS } from '../primitives/gap.js';
+import { grid } from '../primitives/grid.js';
+import { label } from '../primitives/label.js';
+import { define_widget } from '../runtime/define.js';
+import { is_empty } from '../runtime/props.js';
 import { field_text } from './table.js';
 import { current } from './text.js';
 

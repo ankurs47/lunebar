@@ -6,14 +6,14 @@
 // LUNEBAR_SHOT (the example's path), LUNEBAR_SHOT_CONFIG (a config folder with no style.css),
 // LUNEBAR_SHOT_READY (a file written once the picture can be taken) and LUNEBAR_SHOT_DONE (a file
 // the script writes when it has).
-import { host } from 'lunebar:/lunebar/host.js';
+import { host } from 'lunebar:/lunebar/core/host.js';
 import { needs_display, settle, wait } from '../../../tests/js/harness.js';
 import { install } from './world.js';
 
 needs_display();
 install();
 const { dropdown, env, w } = await import('lunebar');
-const { bar_specs, build_content } = await import('lunebar:/lunebar/bars.js');
+const { bar_specs, build_content } = await import('lunebar:/lunebar/runtime/bars.js');
 
 const {
     LUNEBAR_SHOT: path,

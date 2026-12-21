@@ -2,35 +2,36 @@
 // widget), the title over the subtitle, and anything trailing (a figure, chip, switch, icon
 // buttons, a graph); selected, busy and error states; expandable with a revealed body. A button
 // with `on_click`, else a plain box, so a row that does nothing doesn't look clickable.
-import { boolean, handler, number, one_of, text } from '../../checks.js';
+
 import { icon } from '../../icons/icon.js';
-import { Blueprint } from '../blueprint.js';
-import { column, row } from '../box.js';
-import { button } from '../button.js';
-import { tone_check } from '../common_props.js';
-import { check_confirm } from '../confirm.js';
-import { define_widget } from '../define.js';
-import { icon_check, icon as icon_widget } from '../icon.js';
-import { is_dynamic } from '../props.js';
-import { revealer } from '../revealer.js';
-import { spinner } from '../spinner.js';
-import { reason_of } from '../status.js';
+import { boolean, handler, number, one_of, text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { button } from '../primitives/button.js';
+import { icon_check, icon as icon_widget } from '../primitives/icon.js';
+import { revealer } from '../primitives/revealer.js';
+import { spinner } from '../primitives/spinner.js';
+import { Blueprint } from '../runtime/blueprint.js';
+import { tone_check } from '../runtime/common_props.js';
+import { check_confirm } from '../runtime/confirm.js';
+import { define_widget } from '../runtime/define.js';
+import { is_dynamic } from '../runtime/props.js';
+import { reason_of } from '../runtime/status.js';
 import { collapsing } from './collapsing.js';
 import { child, current, text_label } from './text.js';
 
-/** @type {import('../../checks.js').Check} */
+/** @type {import('../../validate/checks.js').Check} */
 const error_check = (v) =>
     v == null || typeof v === 'string' || v instanceof Error ? null : 'an error or text';
 
 /**
- * @typedef {string | import('../../signal.js').Signal<string | null> | (() => string | null)
+ * @typedef {string | import('../../reactive/signal.js').Signal<string | null> | (() => string | null)
  *   | null | undefined} Tone
  */
 
-/** @type {import('../../checks.js').Check} */
+/** @type {import('../../validate/checks.js').Check} */
 const mark_check = one_of('check', 'radio');
 
-/** @type {import('../../checks.js').Check} */
+/** @type {import('../../validate/checks.js').Check} */
 const lead_check = (v) => (v instanceof Blueprint ? null : 'a widget');
 
 /** How many characters of a title or subtitle show, by default, before it's cut with "…". */

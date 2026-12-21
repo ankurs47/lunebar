@@ -14,7 +14,8 @@ use gtk::glib;
 
 use super::bindings::ipc as host_ipc;
 use super::{Bridge, Events, Handle};
-use crate::engine::{Delivery, Host, HostError, Value};
+use crate::engine::{Delivery, Host};
+use crate::value::{HostError, Value};
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 

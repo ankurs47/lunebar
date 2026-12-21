@@ -7,8 +7,10 @@ use gtk::glib;
 
 use super::Bridge;
 use super::bindings::core as host_core;
-use crate::engine::{Host, HostError, Value};
-use crate::io::streams::USER_GTK_THEME;
+use crate::engine::Host;
+use crate::platform::env::USER_GTK_THEME;
+use crate::platform::log as platform_log;
+use crate::value::{HostError, Value};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host_core::register(host, weak, Rc::new(Handlers));
@@ -53,10 +55,10 @@ impl host_core::Handlers for Handlers {
         line: i64,
         message: String,
     ) -> Result<Value, HostError> {
-        let level = crate::log::level_named(&level)
+        let level = platform_log::level_named(&level)
             .ok_or_else(|| HostError::invalid(format!("no level '{level}'")))?;
         let line = u32::try_from(line).unwrap_or(0);
-        crate::log::console(level, &source, widget.as_deref(), file.as_deref(), line, &message);
+        platform_log::console(level, &source, widget.as_deref(), file.as_deref(), line, &message);
         Ok(Value::Null)
     }
 

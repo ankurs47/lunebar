@@ -37,7 +37,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - Logging: Rust uses `log` macros with the service name as target (`log::warn!(target: "network",
   ...)`), never `eprintln!`/`g_warning!`; JS uses `console`.
 - Rust items are private or `pub(crate)` unless a test or `main.rs` needs them. `unsafe` only in
-  `hosts/rust/src/engine/`, `hosts/rust/src/wayland/` and env setup at the start of `main`, each with `SAFETY:`. No
+  `hosts/rust/src/engine/`, `hosts/rust/src/platform/wayland/` and env setup at the start of `main`, each with `SAFETY:`. No
   `unwrap()`/`expect()` on values from outside the program.
 - JS is type-checked from JSDoc (`tsc`, strict): new JS has JSDoc types; a cast needs a reason.
 
@@ -62,7 +62,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
   all with `tests/js/run.py target/debug/lunebar` (or `cargo test --test js`). Widget tests skip (77) without a display.
 - Anything needing a display (widget tests, `cargo test --lib`, `cargo test --test styles`, `tests/smoke/`,
   `tests/perf/`) runs in headless Sway: `tools/bench/run.sh <cmd>`; bare, the test entry points
-  refuse a live display (`hosts/rust/src/headless.rs`).
+  refuse a live display (`hosts/rust/src/cli/headless.rs`).
 - Run `tools/ci/local.sh` before pushing changes to the build, tests or CI; apt packages go in
   `tools/ci/apt-*.txt`.
 - Pre-commit hooks: rustfmt (`cargo fmt`), tsc, Biome, shellcheck, typos, gitleaks.

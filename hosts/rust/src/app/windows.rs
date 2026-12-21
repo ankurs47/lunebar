@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use gtk::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
-use crate::engine::{HostError, Value};
+use crate::value::{HostError, Value};
 
 /// A bar's window, as the JS layer's `BarProvider` describes it.
 #[derive(Clone, Debug, PartialEq)]

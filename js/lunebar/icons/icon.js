@@ -1,17 +1,18 @@
 // `bar.icon` (icons.md): icon references by name, the level helpers, app icons and glyphs. A
 // reference is resolved when a widget shows it, so the config's `icons` settings, which are read
 // after init.js has run, apply wherever the reference was taken. An unknown name is an error then.
-import { argument, check_options } from '../arguments.js';
-import { boolean, string } from '../checks.js';
-import { did_you_mean, read_only } from '../config.js';
-import { host } from '../host.js';
+
+import { host } from '../core/host.js';
+import { did_you_mean, read_only } from '../core/util.js';
+import { argument, check_options } from '../validate/arguments.js';
+import { boolean, string } from '../validate/checks.js';
 import { CODEPOINTS } from './codepoints.js';
 import { icon_settings, is_codepoint } from './settings.js';
 
-/** @type {import('../checks.js').Check} */
+/** @type {import('../validate/checks.js').Check} */
 const app_id_check = (v) => (string(v) ? "an app id, such as 'firefox'" : null);
 
-/** @type {import('../checks.js').Check} */
+/** @type {import('../validate/checks.js').Check} */
 const codepoint_check = (v) => (is_codepoint(v) ? null : 'a codepoint, such as 0xf0e0');
 
 /** An icon reference: what `bar.icon` hands out, accepted wherever an icon is. */

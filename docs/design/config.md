@@ -27,7 +27,7 @@ site's reference: [docs/config.html](../config.html). The editor-support pipelin
   widgets.md), so their types can't drift from what they accept.
 - The built-in Rust services' types are generated from `schema/services.json` into
   `js/lunebar/service_types.d.ts` (`tools/schema/services.py`, re-exported by `svc.js`), along with
-  the runtime tables (`js/lunebar/service_tables.js`). A Rust test per service
+  the runtime tables (`js/lunebar/generated/service_tables.js`). A Rust test per service
   (`src/testing/schema.rs`) checks that every field the service publishes — top-level, list items
   and live records — matches its schema.
 - The default config, the starter `init.js` and `tests/types/` are checked against that file

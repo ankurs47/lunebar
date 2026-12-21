@@ -40,7 +40,7 @@ unless their domain is named.
 
 ### From JS
 
-QuickJS-ng has no `console`; Lunebar's (`js/lunebar/console.js`) formats as usual (`%s`, `%o`) and
+QuickJS-ng has no `console`; Lunebar's (`js/lunebar/core/console.js`) formats as usual (`%s`, `%o`) and
 adds `file:line` relative to the config folder, the source from the current owner (a
 `bar.service('weather')` logs as `weather`, other config code as `config`), and the widget's
 `name`. `console.log` is `info`; `trace`, `time`/`timeEnd` log at `debug`. `console.error` doesn't
@@ -49,7 +49,7 @@ add to the error widget. It reaches Rust through an undocumented `log` host func
 ### From Rust
 
 `log::warn!(target: "network", "can't connect: {e}")`; module-path targets count as `core`. One
-`log::Log` in `src/log/` forwards to GLib's structured log. Tests check output with
+`log::Log` in `src/platform/log/` forwards to GLib's structured log. Tests check output with
 `log::capture()`.
 
 ## Failed-edit notification

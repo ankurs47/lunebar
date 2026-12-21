@@ -6,8 +6,8 @@ use std::rc::Rc;
 use gtk::gio;
 use gtk::glib::variant::ToVariant;
 
-use crate::dbus::NameOwner;
-use crate::dbus::notifier::{Notifier, Shown};
+use crate::platform::dbus::NameOwner;
+use crate::platform::dbus::notifier::{Notifier, Shown};
 
 const NAME: &str = "org.freedesktop.Notifications";
 

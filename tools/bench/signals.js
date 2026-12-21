@@ -1,9 +1,9 @@
 // Reactive engine benchmark (#127): memory per signal and per derive, and update throughput.
 // Run: target/release/lunebar --test tools/bench/signals.js
-import { flush } from 'lunebar:/lunebar/effect.js';
-import { host } from 'lunebar:/lunebar/host.js';
+import { host } from 'lunebar:/lunebar/core/host.js';
 import { derive, effect, state } from 'lunebar:/lunebar/index.js';
-import { Owner, root } from 'lunebar:/lunebar/owner.js';
+import { flush } from 'lunebar:/lunebar/reactive/effect.js';
+import { Owner, root } from 'lunebar:/lunebar/reactive/owner.js';
 
 const N = 100_000;
 

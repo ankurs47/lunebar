@@ -1,10 +1,10 @@
 // `w.strip` (widgets.md, "Parts"): the bar's row of selectable buttons: workspaces, the taskbar,
 // the tray. The buttons take the one `selected` state and `urgent`; the strip's class is what a
 // theme styles, reading the module and group variables.
-import { callback } from '../../checks.js';
-import { row } from '../box.js';
-import { define_widget } from '../define.js';
-import { each, key_check, list as list_check } from '../each.js';
+import { callback } from '../../validate/checks.js';
+import { row } from '../primitives/box.js';
+import { each, key_check, list as list_check } from '../primitives/each.js';
+import { define_widget } from '../runtime/define.js';
 
 /** `w.strip(items, row, { key })`. */
 export const strip = define_widget('strip', {

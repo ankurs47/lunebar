@@ -2,7 +2,7 @@
 use gtk::gdk;
 use gtk::prelude::*;
 
-use crate::engine::Value;
+use crate::value::Value;
 
 fn monitors() -> Vec<gdk::Monitor> {
     let Some(display) = gdk::Display::default() else { return Vec::new() };

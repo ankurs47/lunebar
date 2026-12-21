@@ -10,9 +10,9 @@ use gtk::gio;
 use gtk::gio::prelude::*;
 
 use super::pick;
-use crate::engine::HostError;
-use crate::guard::Timer;
-use crate::io::pool;
+use crate::platform::guard::Timer;
+use crate::platform::io::pool;
+use crate::value::HostError;
 
 /// Long enough to cover one save (a write in parts, or a rename over the file), short enough to
 /// feel immediate.
@@ -71,6 +71,7 @@ impl FileWatch {
         self.inner.quiet_until.set(Some(Instant::now() + SETTLE));
     }
 
+    #[cfg(test)]
     pub fn watched(&self) -> Vec<PathBuf> {
         self.inner.monitors.borrow().keys().cloned().collect()
     }

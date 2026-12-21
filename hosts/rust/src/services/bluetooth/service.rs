@@ -1,0 +1,252 @@
+// `svc.bluetooth` (services.md): BlueZ's adapter and devices in one `devices` feed, and the
+// `discovery` hold, which scans while JS holds it. Power and a device's trust are writable fields;
+// connecting, disconnecting, pairing and forgetting are async methods on the devices, whose
+// Promise settles when BlueZ answers.
+use std::rc::{Rc, Weak};
+
+use super::{Backend, Device, Follow, Request, Snapshot};
+use crate::services::core::backed::Backed;
+use crate::services::core::feeds::Feeds;
+use crate::services::core::published::Published;
+use crate::services::core::schema;
+use crate::services::core::setter::{Setter, nothing_sent};
+use crate::services::core::source::Write;
+use crate::services::{AsyncResult, Service, failed, id_arg};
+use crate::value::{HostError, Value};
+
+const DEVICES: &str = "devices";
+
+/// What a write goes to.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Target {
+    Powered,
+    /// A device's trust, by address.
+    Trusted(String),
+}
+
+pub struct BluetoothService {
+    backed: Rc<Backed<dyn Backend>>,
+    setter: Rc<Setter<Target>>,
+}
+
+impl BluetoothService {
+    pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
+        Rc::new_cyclic(|weak: &Weak<Self>| Self {
+            backed: Backed::new(&schema::BLUETOOTH, backend, follow, values),
+            setter: Setter::new("bluetooth", sender(weak.clone())),
+        })
+    }
+
+    /// Swaps the backend: tests fake BlueZ with it.
+    pub fn use_backend(&self, backend: Rc<dyn Backend>) {
+        self.backed.use_backend(backend);
+    }
+
+    fn request(method: &str, args: &[Value]) -> Result<Request, HostError> {
+        let id = id_arg("bluetooth", method, args, 0)?.to_owned();
+        Ok(match method {
+            "connect_device" => Request::Connect(id),
+            "disconnect_device" => Request::Disconnect(id),
+            "pair_device" => Request::Pair(id),
+            "forget_device" => Request::Forget(id),
+            _ => return Err(HostError::invalid(format!("bluetooth: no method '{method}'"))),
+        })
+    }
+
+    // The write's target and the value confirmed now.
+    fn target(
+        &self,
+        list: Option<&str>,
+        id: &Value,
+        field: &str,
+    ) -> Result<(Target, bool), HostError> {
+        let snapshot = self.backed.backend().snapshot();
+        match (list, field) {
+            (None, "powered") => Ok((Target::Powered, snapshot.powered)),
+            (Some(DEVICES), "trusted") => {
+                let id = id.as_str().unwrap_or_default();
+                let device = snapshot.devices.iter().find(|d| d.id == id);
+                let device = device
+                    .ok_or_else(|| HostError::invalid(format!("bluetooth: no device {id}")))?;
+                Ok((Target::Trusted(device.id.clone()), device.trusted))
+            }
+            _ => Err(HostError::invalid(format!("bluetooth: {field} isn't writable"))),
+        }
+    }
+}
+
+impl Service for BluetoothService {
+    fn published(&self) -> &Rc<Published> {
+        self.backed.published()
+    }
+
+    fn call_async(&self, method: &str, args: &[Value]) -> AsyncResult {
+        let request = match Self::request(method, args) {
+            Ok(r) => r,
+            Err(e) => return failed(e),
+        };
+        let outcome = self.backed.backend().send(request);
+        self.backed.run_async(action(method), DEVICES, outcome)
+    }
+
+    fn feeds(&self) -> Option<&Rc<Feeds>> {
+        Some(self.backed.feeds())
+    }
+
+    fn write(
+        &self,
+        list: Option<&str>,
+        id: &Value,
+        field: &str,
+        value: &Value,
+    ) -> Result<(), HostError> {
+        let (target, current) = self.target(list, id, field)?;
+        let on = value
+            .as_bool()
+            .ok_or_else(|| HostError::invalid(format!("bluetooth: {field}: true or false")))?;
+        self.backed.feeds().touch(DEVICES);
+        self.setter.write(target, on.into(), &current.into());
+        Ok(())
+    }
+}
+
+fn follow(feeds: &Feeds) -> Follow {
+    Follow { devices: feeds.running(DEVICES), discovery: feeds.running("discovery") }
+}
+
+// What an error names the method as: `connect` rather than `connect_device`.
+fn action(method: &str) -> &'static str {
+    match method {
+        "connect_device" => "connect",
+        "disconnect_device" => "disconnect",
+        "pair_device" => "pair",
+        _ => "forget",
+    }
+}
+
+// The setter's sender: power or trust, through the current backend.
+fn sender(weak: Weak<BluetoothService>) -> impl Fn(&Target, &Value) -> Write {
+    move |target, value| {
+        let Some(service) = weak.upgrade() else { return nothing_sent() };
+        let on = value.as_bool().unwrap_or(true);
+        let request = match target {
+            Target::Powered => Request::SetPowered(on),
+            Target::Trusted(id) => Request::SetTrusted(id.clone(), on),
+        };
+        service.backed.backend().send(request)
+    }
+}
+
+// The fields' values in the table's order.
+fn values(s: &Snapshot) -> Vec<Value> {
+    vec![
+        s.available.into(),
+        s.powered.into(),
+        s.discovering.into(),
+        Value::Array(s.devices.iter().map(device).collect()),
+    ]
+}
+
+fn device(d: &Device) -> Value {
+    Value::object([
+        ("id", d.id.as_str().into()),
+        ("name", d.name.as_str().into()),
+        ("icon", d.icon.as_deref().into()),
+        ("paired", d.paired.into()),
+        ("trusted", d.trusted.into()),
+        ("connected", d.connected.into()),
+        ("busy", d.busy.into()),
+        ("battery", d.battery.into()),
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::bluetooth::fake::Fake;
+    use crate::testing::schema::assert_schema_matches;
+    use crate::testing::{on_main_context, settled};
+
+    const PODS: &str = "00:11:22:33:44:55";
+
+    fn snapshot() -> Snapshot {
+        let pods = Device {
+            id: PODS.into(),
+            name: "Pods".into(),
+            icon: Some("audio-headset".into()),
+            paired: true,
+            battery: Some(80.0),
+            ..Device::default()
+        };
+        Snapshot { available: true, powered: true, discovering: false, devices: vec![pods] }
+    }
+
+    fn faked() -> (Rc<BluetoothService>, Rc<Fake>) {
+        let fake = Rc::new(Fake::default());
+        let service = BluetoothService::new(fake.clone());
+        service.backed.feeds().set_linger(std::time::Duration::ZERO);
+        fake.set(snapshot());
+        (service, fake)
+    }
+
+    #[test]
+    fn the_hold_follows_discovery_and_the_feed_the_devices() {
+        let (service, fake) = faked();
+        assert_eq!(fake.following(), Follow::default());
+        let devices = service.backed.feeds().acquire(DEVICES);
+        assert_eq!(fake.following(), Follow { devices: true, discovery: false });
+        let hold = service.backed.feeds().acquire("discovery");
+        assert_eq!(fake.following(), Follow { devices: true, discovery: true });
+        drop((devices, hold));
+        assert_eq!(fake.following(), Follow::default());
+    }
+
+    #[test]
+    fn methods_ask_by_address_and_reject_with_the_reason() {
+        on_main_context(|| {
+            let (service, fake) = faked();
+            let ok = settled(service.call_async("connect_device", &[PODS.into()]));
+            assert_eq!(ok, Ok(Value::Null));
+            fake.update(|s| s.powered = false);
+            let error =
+                settled(service.call_async("pair_device", &[PODS.into()])).expect_err("off");
+            assert_eq!(error.message, "bluetooth: pair: Not Ready");
+            let gone = settled(service.call_async("forget_device", &["nope".into()]))
+                .expect_err("unknown");
+            assert_eq!(gone.message, "bluetooth: forget: no such device");
+            assert_eq!(
+                fake.take_requests(),
+                [
+                    Request::Connect(PODS.into()),
+                    Request::Pair(PODS.into()),
+                    Request::Forget("nope".into())
+                ]
+            );
+            assert!(settled(service.call_async("connect_device", &[])).is_err());
+        });
+    }
+
+    #[test]
+    fn power_and_trust_are_written_through_the_setter() {
+        on_main_context(|| {
+            let (service, fake) = faked();
+            service.write(None, &Value::Null, "powered", &false.into()).expect("a write");
+            let pods = Value::from(PODS);
+            service.write(Some(DEVICES), &pods, "trusted", &true.into()).expect("a write");
+            // Already trusted, as the fake confirmed it: nothing sent.
+            gtk::glib::MainContext::default().iteration(false);
+            service.write(Some(DEVICES), &pods, "trusted", &true.into()).expect("a write");
+            let sent = [Request::SetPowered(false), Request::SetTrusted(PODS.into(), true)];
+            assert_eq!(fake.take_requests(), sent);
+            assert!(service.write(None, &Value::Null, "powered", &"on".into()).is_err());
+            assert!(service.write(None, &Value::Null, "discovering", &true.into()).is_err());
+            assert!(service.write(Some(DEVICES), &"x".into(), "trusted", &true.into()).is_err());
+        });
+    }
+
+    #[test]
+    fn the_svc_js_typedefs_name_what_it_publishes() {
+        let (service, _) = faked();
+        assert_schema_matches(service.backed.published());
+    }
+}

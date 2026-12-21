@@ -1,10 +1,10 @@
 // `w.chip` (widgets.md, "Parts"): a pill of text and an optional icon, tinted by its tone and
 // variant, clickable with `on_click`: a header's pill, a tag, a count. Hidden while its text is.
-import { handler, text } from '../../checks.js';
-import { row } from '../box.js';
-import { button } from '../button.js';
-import { define_widget } from '../define.js';
-import { icon_check, icon as icon_widget } from '../icon.js';
+import { handler, text } from '../../validate/checks.js';
+import { row } from '../primitives/box.js';
+import { button } from '../primitives/button.js';
+import { icon_check, icon as icon_widget } from '../primitives/icon.js';
+import { define_widget } from '../runtime/define.js';
 import { text_label, text_of } from './text.js';
 
 /** `w.chip(text, { icon, on_click })`. */

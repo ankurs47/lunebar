@@ -1,8 +1,8 @@
 // The media snapshot as `svc.media`'s field values, in the table's order.
 use std::time::Instant;
 
-use crate::engine::Value;
-use crate::media::{Player, Snapshot};
+use super::{Player, Snapshot};
+use crate::value::Value;
 
 // The fields' values in the table's order; `now` is when the position is counted to.
 pub(super) fn values(s: &Snapshot, now: Instant) -> Vec<Value> {
@@ -57,8 +57,8 @@ pub(super) fn position(s: &Snapshot, now: Instant) -> Option<f64> {
 mod tests {
     use std::time::Duration;
 
+    use super::super::Position;
     use super::*;
-    use crate::media::Position;
 
     fn snapshot(status: &'static str, rate: f64, at: Instant) -> Snapshot {
         let player = Player {

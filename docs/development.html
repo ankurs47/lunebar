@@ -249,7 +249,7 @@ scheme, into <code>docs/shots/</code>. It runs the bar in an unprivileged user n
 holds nothing of the machine or its user (it needs unprivileged user namespaces, which
 Ubuntu 23.10 and later restrict by default). <code>tools/docs/examples.py</code> then puts each
 example's code and pictures into the pages between <code>&lt;!-- example: name "alt" --&gt;</code> markers. A new widget needs an example and pictures, or
-an exemption with its reason in <code>tests/js/docs_examples.js</code>; a new export of
+an exemption with its reason in <code>tests/js/examples/docs_examples.js</code>; a new export of
 <code>lunebar</code> needs a JSDoc description, or <code>reference.sh</code> fails. Put a typedef's
 description after its name (<code>@typedef {object} Name What it is</code>), where TypeDoc reads it.</p>
 </main>

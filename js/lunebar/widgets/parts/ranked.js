@@ -1,13 +1,14 @@
 // `w.ranked` (widgets.md, "Parts"): one row of a ranking: the name, the figure (as a share of
 // `max`) and a bar of that share. `max` is 100 by default (figures as percentages); a ranking
 // passes its first row's figure.
-import { number, optional_number, text } from '../../checks.js';
-import { as_signal, Derive } from '../../signal.js';
-import { row } from '../box.js';
-import { define_widget } from '../define.js';
-import { label } from '../label.js';
-import { format_check, formatted } from '../meter.js';
-import { progress } from '../progress.js';
+
+import { as_signal, Derive } from '../../reactive/signal.js';
+import { number, optional_number, text } from '../../validate/checks.js';
+import { format_check, formatted } from '../controls/meter.js';
+import { row } from '../primitives/box.js';
+import { label } from '../primitives/label.js';
+import { progress } from '../primitives/progress.js';
+import { define_widget } from '../runtime/define.js';
 import { current, text_label } from './text.js';
 
 /** `w.ranked(name, figure, { max, format })`; `format` 'percent' by default. */

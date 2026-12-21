@@ -9,11 +9,12 @@ use serde_json::{Value as Json, json};
 
 use super::bindings::{HostFuture, dbus as host_dbus};
 use super::{Bridge, Events, Handle};
-use crate::dbus::NameWatch;
-use crate::engine::{Host, HostError, Value};
-use crate::host::dbus_objects::Objects;
-use crate::host::dbus_proxy::{Address, Proxy};
+use crate::engine::Host;
+use crate::host::dbus::objects::Objects;
+use crate::host::dbus::proxy::{Address, Proxy};
 use crate::host::pick;
+use crate::platform::dbus::NameWatch;
+use crate::value::{HostError, Value};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host_dbus::register(host, weak, Rc::new(Handlers));

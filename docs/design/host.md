@@ -37,7 +37,7 @@ bridge, the app and test mode register the rest:
 | The engine | `set_dispatch`, `gc` | Every runtime |
 | The bridge (`src/bridge/`) | Runtime, time, I/O, D-Bus, services, widgets, icons, IPC | Every runtime |
 | The app (`app/host.rs`) | `place_bars`, `set_bars`, `set_content`, `set_styles`, `config_loaded`, `config_failed`, `is_reload` | The bar only, not `lunebar --test` or `lunebar check` |
-| Test mode (`bridge/testing.rs`) | Fakes, inspection, files, local servers | `lunebar --test` only |
+| Test mode (`src/test_host/`) | Fakes, inspection, files, local servers | `lunebar --test` only |
 
 `contract/host.json` declares every host function once (group, kind, arguments, result, events),
 including the test hooks, versioned by `contract/VERSION`. `tools/schema/host.py` generates
@@ -233,7 +233,7 @@ In `lunebar --test` the config folder is the test file's folder, and no composit
 keyring is started. `info().test_file` and `info().display` tell the module where it runs. A
 widget test without a display exits 77 (skipped). The standalone runner (`tests/js/run.py
 <binary>`) treats 0 as passed, 77 as skipped, a logged `a promise job threw` as failed, and kills
-a run after 60 s. The test entry refuses a live display (`src/headless.rs`), so tests run in
+a run after 60 s. The test entry refuses a live display (`src/cli/headless.rs`), so tests run in
 headless Sway (`tools/bench/run.sh`).
 
 ## Services

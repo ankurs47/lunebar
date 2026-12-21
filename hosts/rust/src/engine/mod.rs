@@ -5,7 +5,6 @@ mod modules;
 mod quickjs;
 #[cfg(test)]
 mod tests;
-mod value;
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -13,9 +12,10 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
-pub use modules::{BUILT_IN, LAYER, ModuleLoader, normalize};
+pub use modules::{ModuleLoader, normalize};
 pub use quickjs::QuickJs;
-pub use value::{Args, ErrorKind, HostError, Value};
+
+use crate::value::{Args, HostError, Value};
 
 /// The engine Lunebar runs.
 pub type Engine = QuickJs;
@@ -136,6 +136,7 @@ impl Host {
 }
 
 /// The engine's memory by kind (`lunebar msg heap`).
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MemoryUsage {
     pub bytes: i64,
@@ -158,6 +159,7 @@ pub trait JsEngine: Sized {
     /// Calls the dispatch function the JS layer saved; what it throws is reported, not returned.
     fn dispatch(&self, delivery: Delivery);
 
+    #[allow(dead_code)]
     fn memory(&self) -> MemoryUsage;
 
     /// Frees the dispatch function; the engine is dropped after this.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the JS test suite (`tests/js/*.js`) against any lunebar binary.
+"""Run the JS test suite (`tests/js/**/*.js`) against any lunebar binary.
 
 Usage:
   tests/js/run.py <lunebar-binary> [filter...]
@@ -25,7 +25,12 @@ DEADLINE_S = 60
 
 
 def discover(filters: list[str]) -> list[str]:
-    names = sorted(p.stem for p in JS_DIR.glob("*.js") if p.stem not in HELPERS)
+    names = sorted(
+        p.relative_to(JS_DIR).with_suffix("").as_posix()
+        for p in JS_DIR.rglob("*.js")
+        if "fixtures" not in p.relative_to(JS_DIR).parts
+        and not (p.parent == JS_DIR and p.stem in HELPERS)
+    )
     if not filters:
         return names
     return [n for n in names if any(f in n for f in filters)]
@@ -34,17 +39,18 @@ def discover(filters: list[str]) -> list[str]:
 def env_for(name: str) -> tuple[dict[str, str], pathlib.Path | None]:
     env = os.environ.copy()
     cleanup: pathlib.Path | None = None
-    if name == "screenshot_example":
+    stem = pathlib.PurePosixPath(name).name
+    if stem == "screenshot_example":
         fakes = JS_DIR / "fixtures" / "screenshot"
         notes = pathlib.Path(tempfile.mkdtemp(prefix="lunebar-screenshot-"))
         cleanup = notes
         env["PATH"] = f"{fakes}:{env.get('PATH', '')}"
         env["LUNEBAR_FAKES"] = str(notes)
-    elif name == "dbus_unreachable":
+    elif stem == "dbus_unreachable":
         nowhere = "unix:path=/nonexistent/lunebar-test-bus"
         env["DBUS_SYSTEM_BUS_ADDRESS"] = nowhere
         env["DBUS_SESSION_BUS_ADDRESS"] = nowhere
-    elif name == "env":
+    elif stem == "env":
         env["GTK_THEME"] = "Adwaita:dark"
     return env, cleanup
 

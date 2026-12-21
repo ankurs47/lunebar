@@ -1,6 +1,6 @@
 // The dummy world every docs screenshot is taken in: one consistent set of fake daemons, so the
 // pictures show plausible values and nothing of the machine they were taken on.
-import { host } from 'lunebar:/lunebar/host.js';
+import { host } from 'lunebar:/lunebar/core/host.js';
 
 // Saturday 14 March 2026, 09:41 UTC (shots.sh runs in UTC): the clock the bar sees, so a screenshot
 // doesn't change with the day it was taken.

@@ -9,10 +9,10 @@ use libc::{SIGHUP, SIGINT, SIGTERM};
 
 use super::styles::Styles;
 use super::{App, Settings};
-use crate::guard::Handlers;
 use crate::host::files::FileWatch;
 use crate::ipc::instance;
 use crate::ipc::server::{Answer, Replied, Server};
+use crate::platform::guard::Handlers;
 
 /// Runs the bar until it quits; exits with 1 at once when another bar holds the display.
 pub fn run(settings: Settings) -> ExitCode {
@@ -60,7 +60,7 @@ impl App {
             edit_errors.styles_parsed(errors)
         });
         *self.styles.borrow_mut() = Some(styles);
-        crate::icons::register(&display);
+        crate::ui::icons::register(&display);
         self.follow_monitors(&display);
         self.follow_fullscreen();
         self.watch_config_files();

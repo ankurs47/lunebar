@@ -5,8 +5,8 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "stripInternal": true,
-    "rootDir": "../../js/lunebar"
+    "rootDir": "../../js"
   },
-  "include": ["../../js/lunebar/**/*.js", "../../types/globals.d.ts"],
+  "include": ["../../js/lunebar/**/*.js", "../../js/builtins/**/*.js", "../../types/globals.d.ts"],
   "exclude": ["../../js/lunebar/vendor"]
 }

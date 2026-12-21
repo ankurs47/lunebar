@@ -3,18 +3,18 @@
 // root, the header, status and footer stay put while the body scrolls. While no body item is
 // visible it shows its empty state instead.
 
-import { list_of, one_of, text } from '../../checks.js';
-import { is_plain_object } from '../../config.js';
-import { current_owner } from '../../owner.js';
-import { column, row } from '../box.js';
-import { ChildVisibility } from '../child_visibility.js';
-import { define_widget } from '../define.js';
-import { icon_check } from '../icon.js';
-import { dropdown_of } from '../mount.js';
-import { is_dynamic } from '../props.js';
-import { scroll } from '../scroll.js';
-import { check_status } from '../status.js';
-import { status_line } from '../status_line.js';
+import { is_plain_object } from '../../core/util.js';
+import { current_owner } from '../../reactive/owner.js';
+import { list_of, one_of, text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { icon_check } from '../primitives/icon.js';
+import { scroll } from '../primitives/scroll.js';
+import { ChildVisibility } from '../runtime/child_visibility.js';
+import { define_widget } from '../runtime/define.js';
+import { dropdown_of } from '../runtime/mount.js';
+import { is_dynamic } from '../runtime/props.js';
+import { check_status } from '../runtime/status.js';
+import { status_line } from '../runtime/status_line.js';
 import { collapsing } from './collapsing.js';
 import { empty as empty_widget } from './empty.js';
 import { header } from './header.js';
@@ -24,20 +24,20 @@ import { child } from './text.js';
  * `empty`: what `w.empty` takes, as one object; the icon, title and note may be signals or
  * functions.
  *
- * @typedef {import('../../signal.js').Signal<string | number | null>
+ * @typedef {import('../../reactive/signal.js').Signal<string | number | null>
  *   | (() => string | number | null) | string | number | null} EmptyText
  * @typedef {{
  *   icon?: import('../../icons/icon.js').IconRef | string | null
- *     | import('../../signal.js').Signal<import('../../icons/icon.js').IconRef | string | null>
+ *     | import('../../reactive/signal.js').Signal<import('../../icons/icon.js').IconRef | string | null>
  *     | (() => import('../../icons/icon.js').IconRef | string | null),
  *   title?: EmptyText,
  *   note?: EmptyText,
- *   action?: import('../blueprint.js').Child,
+ *   action?: import('../runtime/blueprint.js').Child,
  * }} Empty
  */
 
 /** What each `empty` field takes, as `w.empty` does. */
-const EMPTY_FIELDS = /** @type {Record<string, import('../../checks.js').Check>} */ ({
+const EMPTY_FIELDS = /** @type {Record<string, import('../../validate/checks.js').Check>} */ ({
     icon: icon_check,
     title: text,
     note: text,
@@ -47,7 +47,7 @@ const EMPTY_FIELDS = /** @type {Record<string, import('../../checks.js').Check>}
 /**
  * `empty`'s check, its fields included, so a bad one throws at the `w.panel` call.
  *
- * @type {import('../../checks.js').Check<Empty>}
+ * @type {import('../../validate/checks.js').Check<Empty>}
  */
 const empty_check = (v) => {
     if (!is_plain_object(v)) return 'an object { icon, title, note, action }';

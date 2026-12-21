@@ -33,7 +33,7 @@ pub fn generate(contract_dir: &Path) {
     }
 
     let mut code = String::from("// Generated from contract/host.json by build.rs.\n");
-    code.push_str("use crate::engine::HostError;\n\n");
+    code.push_str("use crate::value::HostError;\n\n");
     code.push_str(
         "pub type HostFuture<T> = futures_util::future::LocalBoxFuture<'static, Result<T, HostError>>;\n\n",
     );
@@ -70,7 +70,9 @@ fn emit_bridge_module(out: &mut String, group: &str, funcs: &[(&str, &Map<String
     )
     .expect("write");
     writeln!(out, "    #[allow(unused_imports)]").expect("write");
-    writeln!(out, "    use crate::engine::{{Host, HostError, Value}};\n").expect("write");
+    writeln!(out, "    use crate::engine::Host;").expect("write");
+    writeln!(out, "    #[allow(unused_imports)]").expect("write");
+    writeln!(out, "    use crate::value::{{HostError, Value}};\n").expect("write");
 
     writeln!(out, "    #[allow(clippy::too_many_arguments)]").expect("write");
     writeln!(out, "    pub trait Handlers: 'static {{").expect("write");
@@ -163,7 +165,9 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
     writeln!(out, "    #[allow(unused_imports)]").expect("write");
     writeln!(out, "    use crate::bridge::{{Bridge, Events, Handle, add, add_subscription}};")
         .expect("write");
-    writeln!(out, "    use crate::engine::{{Host, HostError, Value}};\n").expect("write");
+    writeln!(out, "    use crate::engine::Host;").expect("write");
+    writeln!(out, "    #[allow(unused_imports)]").expect("write");
+    writeln!(out, "    use crate::value::{{HostError, Value}};\n").expect("write");
 
     writeln!(out, "    pub trait Handlers: 'static {{").expect("write");
     for &(name, spec) in funcs {

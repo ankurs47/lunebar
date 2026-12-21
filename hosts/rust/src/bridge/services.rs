@@ -6,9 +6,11 @@ use gtk::gio;
 
 use super::bindings::{HostFuture, services as host_services};
 use super::{Bridge, Events, Handle};
-use crate::engine::{Host, HostError, Value};
+use crate::engine::Host;
 use crate::services::Service;
-use crate::services::feeds::Feeds;
+use crate::services::core::error::for_config;
+use crate::services::core::feeds::Feeds;
+use crate::value::{HostError, Value};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host_services::register(host, weak, Rc::new(Handlers));
@@ -39,7 +41,7 @@ impl host_services::Handlers for Handlers {
         method: String,
         args: &[Value],
     ) -> Result<Value, HostError> {
-        service(b, &name)?.call(&method, args).map_err(crate::services::for_config)
+        service(b, &name)?.call(&method, args).map_err(for_config)
     }
 
     fn service_call_async(
@@ -51,7 +53,7 @@ impl host_services::Handlers for Handlers {
         _: &gio::Cancellable,
     ) -> Result<HostFuture<Value>, HostError> {
         let call = service(b, &name)?.call_async(&method, args);
-        Ok(Box::pin(async move { call.await.map_err(crate::services::for_config) }))
+        Ok(Box::pin(async move { call.await.map_err(for_config) }))
     }
 
     fn service_acquire(
@@ -85,9 +87,7 @@ impl host_services::Handlers for Handlers {
         field: String,
         value: &Value,
     ) -> Result<Value, HostError> {
-        service(b, &name)?
-            .write(list.as_deref(), id, &field, value)
-            .map_err(crate::services::for_config)?;
+        service(b, &name)?.write(list.as_deref(), id, &field, value).map_err(for_config)?;
         Ok(Value::Null)
     }
 

@@ -1,13 +1,14 @@
 // `w.gauge` (widgets.md, "Parts"): a bar with its labels around it: a caption over the bar and
 // its value, or the bounds of a range on each side (low, bar, high). A battery's level, a day's
 // low and high, a process's share of a resource.
-import { number, optional_number, text } from '../../checks.js';
-import { as_signal, Derive } from '../../signal.js';
-import { column, row } from '../box.js';
-import { define_widget } from '../define.js';
-import { label } from '../label.js';
-import { format_check, formatted } from '../meter.js';
-import { marks_check, progress } from '../progress.js';
+
+import { as_signal, Derive } from '../../reactive/signal.js';
+import { number, optional_number, text } from '../../validate/checks.js';
+import { format_check, formatted } from '../controls/meter.js';
+import { column, row } from '../primitives/box.js';
+import { label } from '../primitives/label.js';
+import { marks_check, progress } from '../primitives/progress.js';
+import { define_widget } from '../runtime/define.js';
 import { current, text_label } from './text.js';
 
 /** `w.gauge(value, { caption, low, high, min, max, marks, format })`. */

@@ -2,7 +2,7 @@
 // in the engine, whose errors keep GLib out.
 use gtk::glib;
 
-use crate::engine::HostError;
+use crate::value::HostError;
 
 impl From<glib::Error> for HostError {
     fn from(e: glib::Error) -> Self {
@@ -13,8 +13,8 @@ impl From<glib::Error> for HostError {
     }
 }
 
-impl From<crate::dbus::UnknownBus> for HostError {
-    fn from(e: crate::dbus::UnknownBus) -> Self {
+impl From<crate::platform::dbus::UnknownBus> for HostError {
+    fn from(e: crate::platform::dbus::UnknownBus) -> Self {
         HostError::invalid(e.to_string())
     }
 }

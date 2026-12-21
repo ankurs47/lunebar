@@ -2,16 +2,16 @@
 // through `host.inspect`. It loads the widget modules, so a test imports it after `needs_display()`:
 // `const { on_bar, texts } = await import('./tree.js');`.
 
-import { bar_specs, build_content } from 'lunebar:/lunebar/bars.js';
-import { host } from 'lunebar:/lunebar/host.js';
-import { current_owner, Owner } from 'lunebar:/lunebar/owner.js';
-import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { host } from 'lunebar:/lunebar/core/host.js';
+import { current_owner, Owner } from 'lunebar:/lunebar/reactive/owner.js';
+import { bar_specs, build_content } from 'lunebar:/lunebar/runtime/bars.js';
+import { build, Mount } from 'lunebar:/lunebar/widgets/runtime/mount.js';
 import { assert_eq, settle } from './harness.js';
 
 /**
- * @typedef {import('lunebar:/lunebar/host_functions.js').Inspected} Tree
+ * @typedef {import('lunebar:/lunebar/generated/host_functions.js').Inspected} Tree
  *
- * @typedef {import('lunebar:/lunebar/widgets/blueprint.js').Blueprint} Blueprint
+ * @typedef {import('lunebar:/lunebar/widgets/runtime/blueprint.js').Blueprint} Blueprint
  */
 
 /** The output the bars are built for. */

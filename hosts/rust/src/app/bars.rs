@@ -8,8 +8,9 @@ use gtk::prelude::*;
 
 use super::windows::{self, BarWindow, Placement};
 use super::{App, outputs};
-use crate::compositor::caps::Cap;
-use crate::engine::{Delivery, Value};
+use crate::engine::Delivery;
+use crate::services::compositor::caps::Cap;
+use crate::value::Value;
 
 impl App {
     /// Tells the active runtime which outputs are connected; it answers with `set_bars`.

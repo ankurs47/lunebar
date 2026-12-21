@@ -4,42 +4,35 @@
 // keeps its bridge alive.
 pub(crate) mod bindings;
 mod calls;
-mod containers;
 mod core;
 mod dbus;
-mod entries;
-mod events;
-mod geometry;
 mod guards;
 mod handles;
-mod icons;
 mod io;
 mod ipc;
-mod methods;
-mod pictures;
-mod properties;
 mod services;
-mod testing;
 mod time;
-mod widgets;
+pub(crate) mod ui;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
-use crate::dbus::Buses;
 use crate::embedded;
-use crate::engine::{
-    Args, Delivery, Engine, Host, HostError, JsEngine, JsError, MemoryUsage, ModuleLoader,
-    Uncaught, Value,
-};
-use crate::host::http::Http;
-use crate::host::keyring::Keyring;
+#[cfg(test)]
+use crate::engine::MemoryUsage;
+use crate::engine::{Delivery, Engine, Host, JsEngine, JsError, ModuleLoader, Uncaught};
+use crate::host::net::http::Http;
+use crate::host::secrets::keyring::Keyring;
+use crate::platform::dbus::Buses;
 use crate::services::Services;
+use crate::ui::icons::apps::Apps;
+use crate::value::{Args, HostError, Value};
 pub use calls::{Events, add_async, add_opening, add_subscription};
-pub use containers::unparent;
+pub(crate) use guards::Widget;
 pub use handles::{Handle, Handles, Resource};
 pub use ipc::Kind as IpcKind;
+pub(crate) use ui::unparent;
 
 /// Adds an embedder's own host functions to a runtime as it starts.
 pub type Register = Box<dyn FnOnce(&Host, &Weak<Bridge>)>;
@@ -56,6 +49,8 @@ pub struct Options {
     pub register: Option<Register>,
     /// The process's built-in services, which outlive runtimes.
     pub services: Rc<Services>,
+    /// The installed desktop applications, which outlive runtimes.
+    pub apps: Rc<Apps>,
     /// The process's HTTP session, whose cache and holds outlive runtimes.
     pub http: Rc<Http>,
     /// Where `bar.secret` looks before the secrets folder; none for tests and `lunebar check`.
@@ -70,8 +65,8 @@ pub struct Bridge {
     buses: Buses,
     options: Options,
     tracked: RefCell<Vec<String>>,
-    icons: icons::Icons,
-    pictures: pictures::Pictures,
+    icons: ui::Icons,
+    pictures: ui::Pictures,
     ipc: Rc<ipc::IpcHandlers>,
 }
 
@@ -81,7 +76,7 @@ impl Bridge {
         let register = options.register.take();
         let bridge = Rc::new_cyclic(|weak: &Weak<Bridge>| {
             let host = Host::new(ModuleLoader::new(embedded::FILES), report_uncaught);
-            register_functions(&host, weak, options.test_file.is_some());
+            register_functions(&host, weak);
             if let Some(register) = register {
                 register(&host, weak);
             }
@@ -90,9 +85,9 @@ impl Bridge {
                 engine: RefCell::new(None),
                 handles: Handles::default(),
                 buses: Buses::default(),
-                icons: icons::Icons::new(options.config_dir.join("icons")),
+                icons: ui::Icons::new(options.config_dir.join("icons")),
                 options,
-                pictures: pictures::Pictures::default(),
+                pictures: ui::Pictures::default(),
                 tracked: RefCell::default(),
                 ipc: Rc::default(),
             }
@@ -100,6 +95,22 @@ impl Bridge {
         let engine = Engine::new(bridge.host.clone())?;
         *bridge.engine.borrow_mut() = Some(Rc::new(engine));
         Ok(bridge)
+    }
+
+    pub(crate) fn handles(&self) -> &Handles {
+        &self.handles
+    }
+
+    pub(crate) fn buses(&self) -> &Buses {
+        &self.buses
+    }
+
+    pub(crate) fn services(&self) -> &Rc<Services> {
+        &self.options.services
+    }
+
+    pub(crate) fn apps(&self) -> &Rc<Apps> {
+        &self.options.apps
     }
 
     // The engine, cloned out so no borrow of the cell is held while JS runs: JS may call back into
@@ -138,6 +149,7 @@ impl Bridge {
         self.ipc.abandon();
     }
 
+    #[cfg(test)]
     pub fn memory(&self) -> Option<MemoryUsage> {
         self.engine().map(|engine| engine.memory())
     }
@@ -158,20 +170,17 @@ impl Bridge {
     }
 }
 
-/// Adds Lunebar's host functions, and with `testing` those for `lunebar --test`.
-pub(crate) fn register_functions(host: &Host, weak: &Weak<Bridge>, testing: bool) {
+/// Adds Lunebar's host functions.
+pub(crate) fn register_functions(host: &Host, weak: &Weak<Bridge>) {
     core::register(host, weak);
     time::register(host, weak);
     io::register(host, weak);
     dbus::register(host, weak);
     services::register(host, weak);
-    widgets::register(host, weak);
-    geometry::register(host, weak);
-    icons::register(host, weak);
+    ui::widgets::register(host, weak);
+    ui::geometry::register(host, weak);
+    ui::icons::register(host, weak);
     ipc::register(host, weak);
-    if testing {
-        testing::register(host, weak);
-    }
 }
 
 fn report_uncaught(what: Uncaught, error: JsError) {
@@ -180,7 +189,7 @@ fn report_uncaught(what: Uncaught, error: JsError) {
         Uncaught::Job => "a promise job threw",
         Uncaught::Rejection => "a promise nobody handled rejected",
     };
-    crate::log::console(
+    crate::platform::log::console(
         log::Level::Error,
         "config",
         None,
@@ -220,7 +229,7 @@ mod tests {
 
     use super::guards::Token;
     use super::*;
-    use crate::compositor::Compositor;
+    use crate::services::compositor::Compositor;
     use crate::testing::{self, TempDir};
 
     fn start(register: Option<Register>) -> (Rc<Bridge>, TempDir) {
@@ -231,6 +240,7 @@ mod tests {
             on_exit: Box::new(|_| {}),
             register,
             services: Services::new(Compositor::new("generic", |_| None)),
+            apps: Apps::new(),
             http: Http::new(None),
             keyring: None,
         })

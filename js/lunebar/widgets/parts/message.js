@@ -1,14 +1,15 @@
 // `w.message` (widgets.md, "Parts"): a notification's card: the icon, the title with its time,
 // the body, the source, a row of actions, and a dismiss button; its urgency is its tone. The
 // main area clicks for the default action.
-import { boolean, handler, text } from '../../checks.js';
+
 import { icon } from '../../icons/icon.js';
-import { as_signal } from '../../signal.js';
-import { column, row } from '../box.js';
-import { button } from '../button.js';
-import { define_widget } from '../define.js';
-import { each, key_check, list as list_check } from '../each.js';
-import { icon_check, icon as icon_widget } from '../icon.js';
+import { as_signal } from '../../reactive/signal.js';
+import { boolean, handler, text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { button } from '../primitives/button.js';
+import { each, key_check, list as list_check } from '../primitives/each.js';
+import { icon_check, icon as icon_widget } from '../primitives/icon.js';
+import { define_widget } from '../runtime/define.js';
 import { current, text_label } from './text.js';
 
 /** `w.message({ icon, title, body, time, source, actions, dismiss, on_click, sensitive })`. */
@@ -56,10 +57,10 @@ export const message = define_widget('message', {
  * is one, else a plain row; the dismiss button at its end.
  *
  * @param {unknown} lead_icon a reactive icon reference or name, as `w.icon` takes
- * @param {import('../blueprint.js').Child} texts the texts column
+ * @param {import('../runtime/blueprint.js').Child} texts the texts column
  * @param {((...args: any[]) => unknown) | undefined} on_click
  * @param {((...args: any[]) => unknown) | undefined} dismiss
- * @param {boolean | import('../../signal.js').Signal<boolean> | (() => boolean) | undefined}
+ * @param {boolean | import('../../reactive/signal.js').Signal<boolean> | (() => boolean) | undefined}
  *   dismissable
  */
 function open_row(lead_icon, texts, on_click, dismiss, dismissable) {
@@ -113,10 +114,10 @@ function message_texts(title, body, time, source) {
 /**
  * The row of a message's actions: a button each, hidden while there are none.
  *
- * @param {Record<string, any>[] | import('../../signal.js').Signal<Record<string, any>[]>
+ * @param {Record<string, any>[] | import('../../reactive/signal.js').Signal<Record<string, any>[]>
  *   | (() => Record<string, any>[]) | undefined} actions
  * @param {string | ((item: unknown, index: number) => unknown) | undefined} key
- * @param {boolean | import('../../signal.js').Signal<boolean> | (() => boolean) | undefined}
+ * @param {boolean | import('../../reactive/signal.js').Signal<boolean> | (() => boolean) | undefined}
  *   sensitive
  */
 function action_row(actions, key, sensitive) {
