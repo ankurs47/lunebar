@@ -12,8 +12,8 @@ use std::rc::{Rc, Weak};
 use gtk::gdk;
 use gtk::prelude::*;
 
-use crate::guard::Handlers;
 use crate::host::files::FileWatch;
+use crate::platform::guard::Handlers;
 use stylesheet::{Source, Stylesheet, apply_color_scheme};
 
 const USER: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER;
@@ -126,7 +126,7 @@ fn set_theme(sheets: &mut Sheets, name: &str, inner: &Inner) {
         let message = format!(
             "theme '{name}': no themes/{name}/theme.css in the config folder, and no built-in theme of that name"
         );
-        return crate::log::console(log::Level::Error, "config", None, None, 0, &message);
+        return crate::platform::log::console(log::Level::Error, "config", None, None, 0, &message);
     };
     let wanted = (source != Source::BuiltIn(PALETTE.0)).then_some(source);
     if sheets.theme.as_ref().map(|t| &t.source) == wanted.as_ref() {

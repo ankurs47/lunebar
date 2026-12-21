@@ -53,19 +53,20 @@ repos:
         entry: sh -c 'python3 contract/validate.py && python3 -m unittest discover -s contract -q'
         files: ^(contract/|js/CONTRACT_VERSION$|hosts/[^/]+/CONTRACT_VERSION$)
         pass_filenames: false
-      # Service tables (js/lunebar/service_tables.js) and TS types (js/lunebar/service_types.d.ts)
-      # generated from contract/services.json; runs before Biome, tsc and types/lunebar.d.ts.
+      # Service tables (js/lunebar/generated/service_tables.js) and TS types
+      # (js/lunebar/generated/service_types.d.ts) generated from contract/services.json; runs
+      # before Biome, tsc and types/lunebar.d.ts.
       - id: service-schemas
         name: service schemas (generated)
         language: system
         entry: python3 tools/schema/services.py
-        files: ^(contract/services\.json$|js/CONTRACT_VERSION$|tools/schema/services\.py$|js/lunebar/service_(tables\.js|types\.d\.ts)$)
+        files: ^(contract/services\.json$|js/CONTRACT_VERSION$|tools/schema/services\.py$|js/lunebar/generated/service_(tables\.js|types\.d\.ts)$)
         pass_filenames: false
       - id: host-schema
         name: host schema (generated)
         language: system
         entry: python3 tools/schema/host.py
-        files: ^(contract/host\.json$|js/CONTRACT_VERSION$|tools/schema/host\.py$|js/lunebar/host_functions\.d\.ts$)
+        files: ^(contract/host\.json$|js/CONTRACT_VERSION$|tools/schema/host\.py$|js/lunebar/generated/host_functions\.d\.ts$)
         pass_filenames: false
       - id: schema-tools-tests
         name: schema and types tools (unit tests)
@@ -102,7 +103,7 @@ repos:
           - rollup@4.70.2
           - rollup-plugin-dts@6.5.1
         entry: tools/types/generate.sh
-        files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|contract/(services|host)\.json$|tsconfig\.json$)
+        files: ^(js/(lunebar|builtins)/|types/globals\.d\.ts$|tools/types/|contract/(services|host)\.json$|tsconfig\.json$)
         pass_filenames: false
       # docs/reference.html, the API reference: TypeDoc over the JSDoc on the public exports. The
       # hook rewrites it, so a stale one fails here and in CI.
@@ -111,7 +112,7 @@ repos:
         language: node
         additional_dependencies: ["typedoc@0.28.20", "typescript@5.9.3"]
         entry: tools/docs/reference.sh
-        files: ^(js/lunebar/|tools/docs/reference|types/globals\.d\.ts$|tsconfig\.json$)
+        files: ^(js/(lunebar|builtins)/|tools/docs/reference|types/globals\.d\.ts$|tsconfig\.json$)
         pass_filenames: false
       # The code of the examples in the docs' pages (tools/docs/examples.py) and each page's sidebar,
       # from the example files and the headings; the screenshots are tools/docs/shots.sh's, by hand.

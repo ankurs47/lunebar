@@ -2,8 +2,8 @@
 """Generate JS service tables and TypeScript types from contract/services.json.
 
 Writes:
-  - js/lunebar/service_tables.js: runtime tables read by js/lunebar/service.js
-  - js/lunebar/service_types.d.ts: TypeScript types for svc.js and types/lunebar.d.ts
+  - js/lunebar/generated/service_tables.js: runtime tables read by js/lunebar/services/service.js
+  - js/lunebar/generated/service_types.d.ts: TypeScript types for svc.js and types/lunebar.d.ts
 
 Run from anywhere; with --check, exits non-zero if either file is out of date.
 Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
@@ -18,8 +18,8 @@ import textwrap
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_DIR = ROOT / "contract"
-TABLES_PATH = ROOT / "js" / "lunebar" / "service_tables.js"
-TYPES_PATH = ROOT / "js" / "lunebar" / "service_types.d.ts"
+TABLES_PATH = ROOT / "js" / "lunebar" / "generated" / "service_tables.js"
+TYPES_PATH = ROOT / "js" / "lunebar" / "generated" / "service_types.d.ts"
 PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
 HEADER = "// Generated from contract/services.json by tools/schema/services.py. Do not edit by hand."
 
@@ -144,7 +144,7 @@ def render_tables(schema: dict) -> str:
     lines = [
         HEADER,
         "",
-        "/** @type {Record<string, import('./service.js').Table>} */",
+        "/** @type {Record<string, import('../services/service.js').Table>} */",
         "export const TABLES = {",
     ]
     for sname, sspec in schema["services"].items():
@@ -234,7 +234,7 @@ def render_interface(name: str, props: list[tuple[str, str, str | None, bool]], 
 
 def render_types(schema: dict) -> str:
     blocks: list[list[str]] = [
-        [HEADER, "", "import type { Signal, Writable } from './signal.js';"],
+        [HEADER, "", "import type { Signal, Writable } from '../reactive/signal.js';"],
     ]
 
     for tname, tspec in schema.get("types", {}).items():

@@ -41,7 +41,7 @@ A dropdown is a popover anchored to a bar widget.
 Declaring a dropdown, its options, behavior, sizing, sub-views and opening from outside are the
 docs site's reference: [docs/dropdowns.html](../dropdowns.html). The internals worth keeping here:
 
-- Keyboard interactivity is Rust's job (`bridge/entries.rs`), not the config's: a `w.entry` asks
+- Keyboard interactivity is Rust's job (`bridge/ui/entries.rs`), not the config's: a `w.entry` asks
   for keys as it's mapped in a dropdown, the bar's window goes to `on-demand` and the entry takes
   focus; as the last mapped entry unmaps, the bar goes back to `none` and the compositor returns
   focus to the app. Dropdowns without an entry never switch.

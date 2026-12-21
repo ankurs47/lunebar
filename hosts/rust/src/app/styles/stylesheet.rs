@@ -57,7 +57,7 @@ impl Stylesheet {
         } else {
             let message =
                 format!("{}: keeping the previous styles until it parses", self.name(root));
-            crate::log::console(log::Level::Warn, "config", None, None, 0, &message);
+            crate::platform::log::console(log::Level::Warn, "config", None, None, 0, &message);
         }
         // After `unload`, which clears them: a first load applies even with errors.
         self.errors = self.located(&errors, root);
@@ -106,7 +106,14 @@ impl Stylesheet {
         for (file, line, message) in errors {
             let shown = self.file_name(file.as_deref(), root);
             let line = u32::try_from(*line).unwrap_or(0);
-            crate::log::console(log::Level::Error, "config", None, Some(&shown), line, message);
+            crate::platform::log::console(
+                log::Level::Error,
+                "config",
+                None,
+                Some(&shown),
+                line,
+                message,
+            );
         }
     }
 

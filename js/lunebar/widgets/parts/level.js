@@ -1,18 +1,19 @@
 // `w.level` (widgets.md, "Parts"): a mute button, a name over a slider, and the percent: a mixer
 // row. The slider sets the writable value; the button toggles a writable `muted`, and without one
 // the icon is a plain badge.
-import { boolean, number, text } from '../../checks.js';
-import { percent } from '../../format.js';
-import { is_writable } from '../../signal.js';
-import { column, row } from '../box.js';
-import { button } from '../button.js';
-import { define_widget } from '../define.js';
-import { icon_check, icon as icon_widget } from '../icon.js';
-import { label } from '../label.js';
-import { slider } from '../slider.js';
+
+import { percent } from '../../helpers/format.js';
+import { is_writable } from '../../reactive/signal.js';
+import { boolean, number, text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { button } from '../primitives/button.js';
+import { icon_check, icon as icon_widget } from '../primitives/icon.js';
+import { label } from '../primitives/label.js';
+import { slider } from '../primitives/slider.js';
+import { define_widget } from '../runtime/define.js';
 import { current, text_label } from './text.js';
 
-/** @type {import('../../checks.js').Check} */
+/** @type {import('../../validate/checks.js').Check} */
 export const writable = (v) => (is_writable(v) ? null : 'a writable signal');
 
 /** `w.level(value, { icon, name, subtitle, muted, max, step })`; `max` 100 by default. */

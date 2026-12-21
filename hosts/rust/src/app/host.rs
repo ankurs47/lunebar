@@ -6,7 +6,8 @@ use std::rc::{Rc, Weak};
 use super::windows::Placement;
 use super::{App, Role, Runtime};
 use crate::bridge::{Bridge, Events, Handle, Resource};
-use crate::engine::{Host, HostError, Value};
+use crate::engine::Host;
+use crate::value::{HostError, Value};
 
 include!(concat!(env!("OUT_DIR"), "/app_host_bindings.rs"));
 
@@ -145,7 +146,8 @@ mod tests {
     #[test]
     fn registers_every_schema_host_function() {
         let host = Host::new(ModuleLoader::new(&[]), |_, _| {});
-        crate::bridge::register_functions(&host, &Weak::new(), true);
+        crate::bridge::register_functions(&host, &Weak::new());
+        crate::test_host::register(&host, &Weak::new());
         register(&host, &Weak::new(), &Weak::new());
         let mut registered: Vec<&str> =
             host.take_functions().iter().map(|(name, _)| *name).collect();

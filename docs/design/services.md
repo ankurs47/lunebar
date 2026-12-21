@@ -135,7 +135,7 @@ its default. A reload that fails any check changes nothing.
 The fields, items and methods of each service are the docs site's reference:
 [docs/services.html](../services.html). What's worth keeping here:
 
-- **Notifications is a JS service** (`js/lunebar/notifications.js`), not Rust: the freedesktop
+- **Notifications is a JS service** (`js/lunebar/services/notifications/index.js`), not Rust: the freedesktop
   spec covers sending only; count, history and DND are each daemon's own. One adapter per daemon,
   on `bar.dbus` and `bar.follow`, wrapped in `bar.service`: a `daemon` feed (count, DND, abilities;
   the default linger, like any service's) and a `history` feed, so the history runs only while the center reads it.

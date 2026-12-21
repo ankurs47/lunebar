@@ -2,11 +2,11 @@
 // registers tests with `test`, then ends with `await run()`, which throws (failing the process) if
 // any failed. Each test runs under an owner of its own, disposed after it.
 
-import { effect } from 'lunebar:/lunebar/effect.js';
-import { host, subscribe } from 'lunebar:/lunebar/host.js';
-import { current_owner, Owner, root } from 'lunebar:/lunebar/owner.js';
-import { info } from 'lunebar:/lunebar/paths.js';
-import { error_text } from 'lunebar:/lunebar/report.js';
+import { host, subscribe } from 'lunebar:/lunebar/core/host.js';
+import { info } from 'lunebar:/lunebar/core/paths.js';
+import { error_text } from 'lunebar:/lunebar/core/report.js';
+import { effect } from 'lunebar:/lunebar/reactive/effect.js';
+import { current_owner, Owner, root } from 'lunebar:/lunebar/reactive/owner.js';
 
 /** @type {{ name: string, fn: () => unknown }[]} */
 const tests = [];

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate js/lunebar/host_functions.d.ts from contract/host.json.
+"""Generate js/lunebar/generated/host_functions.d.ts from contract/host.json.
 
 Run from anywhere; with --check, exits non-zero if the generated file is out of date.
 Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
@@ -14,7 +14,7 @@ import textwrap
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_DIR = ROOT / "contract"
-OUT_PATH = ROOT / "js" / "lunebar" / "host_functions.d.ts"
+OUT_PATH = ROOT / "js" / "lunebar" / "generated" / "host_functions.d.ts"
 PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
 HEADER = "// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand."
 
@@ -145,7 +145,13 @@ def render_record_member(name: str, spec: dict, tail_key: str, tail_val) -> list
         kind, payload = tail_val[0]
         lines.append(f"        {tail_key}: [")
         lines.append(f"            '{kind}',")
-        lines.append(f"            {payload},")
+        if len(f"            {payload},") > 100 and payload.startswith("{ ") and payload.endswith(" }"):
+            lines.append("            {")
+            for field in payload[2:-2].split("; "):
+                lines.append(f"                {field};")
+            lines.append("            },")
+        else:
+            lines.append(f"            {payload},")
         lines.append("        ];")
     else:
         lines.append(f"        {tail_key}:")

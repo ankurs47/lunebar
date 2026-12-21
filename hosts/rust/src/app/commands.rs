@@ -10,10 +10,10 @@ use serde_json::{Value as Json, json};
 use super::hides::{Action, Bar};
 use super::{App, outputs};
 use crate::bridge::IpcKind;
-use crate::compositor::caps::Cap;
-use crate::engine::Value;
 use crate::ipc::protocol::{from_json, to_json};
 use crate::ipc::{Reply, Request};
+use crate::services::compositor::caps::Cap;
+use crate::value::Value;
 
 impl App {
     pub(super) fn answer(self: &Rc<Self>, request: Request) -> LocalBoxFuture<'static, Reply> {

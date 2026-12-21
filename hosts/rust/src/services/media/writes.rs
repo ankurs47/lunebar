@@ -3,8 +3,8 @@
 use std::time::Instant;
 
 use super::values::position;
-use crate::engine::{HostError, Value};
-use crate::media::{Request, Snapshot};
+use super::{Request, Snapshot};
+use crate::value::{HostError, Value};
 
 const REPEATS: [&str; 3] = ["none", "track", "playlist"];
 
@@ -93,8 +93,8 @@ pub(super) fn request_of(key: &Key, value: &Value, s: &Snapshot) -> Option<Reque
 
 #[cfg(test)]
 mod tests {
+    use super::super::Player;
     use super::*;
-    use crate::media::Player;
 
     fn snapshot(current: &str) -> Snapshot {
         let player = |id: &str| Player { id: id.into(), ..Player::default() };

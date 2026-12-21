@@ -3,9 +3,9 @@
 // fields on top-level values, list items or live records.
 use std::collections::BTreeSet;
 
-use crate::engine::Value;
-use crate::services::Published;
-use crate::services::table::{Kind, Shape};
+use crate::services::core::published::Published;
+use crate::services::core::table::{Kind, Shape};
+use crate::value::Value;
 
 /// Fails unless every field `published` exposes — top-level, list items and live records — matches
 /// its service's schema. Every list needs at least one item so its fields are checked.
@@ -94,9 +94,10 @@ fn check_keys(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::compositor::Compositor;
-    use crate::services::table::{Field, Table};
-    use crate::services::{Services, schema};
+    use crate::services::Services;
+    use crate::services::compositor::Compositor;
+    use crate::services::core::schema;
+    use crate::services::core::table::{Field, Table};
 
     static TABLE: Table = Table {
         name: "demo",
@@ -148,9 +149,15 @@ mod tests {
 
     #[test]
     fn every_schema_service_is_registered() {
-        let services = Services::new(Compositor::new("generic", |_| None));
-        for table in schema::ALL {
-            assert!(services.get(table.name).is_some(), "schema service '{}' missing", table.name);
-        }
+        crate::testing::on_main_context(|| {
+            let services = Services::new(Compositor::new("generic", |_| None));
+            for table in schema::ALL {
+                assert!(
+                    services.get(table.name).is_some(),
+                    "schema service '{}' missing",
+                    table.name
+                );
+            }
+        });
     }
 }

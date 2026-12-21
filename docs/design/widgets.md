@@ -11,7 +11,7 @@ selectors follow GTK's node names (`scale trough highlight`, `levelbar block`).
 - Every prop except `name`, `id`, `dropdown`, `status` and `on_*` may be a signal or function.
 - **`status:` takes anything that answers the status protocol:** `[STATUS]()` (js/lunebar/
   status_protocol.js) returns `{ phase, error, failed_at }`, so a source, an async derive, a poll
-  and an action are read alike and `widgets/status.js` checks no class.
+  and an action are read alike and `widgets/runtime/status.js` checks no class.
 - **`status:` shows async state the same way everywhere:** a class and a tooltip line;
   `w.panel`'s own `status` option is a wrapping line under its header instead, so the header and
   its actions are never dimmed.

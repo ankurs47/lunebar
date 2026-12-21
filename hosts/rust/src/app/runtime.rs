@@ -8,7 +8,7 @@ use gtk::prelude::*;
 use super::{App, host};
 use crate::bridge::{Bridge, Options};
 use crate::engine::JsError;
-use crate::host::keyring::SecretService;
+use crate::host::secrets::keyring::SecretService;
 
 /// One runtime and what it told the app.
 pub(super) struct Runtime {
@@ -60,7 +60,7 @@ impl App {
     // Runs boot.js, which loads the config and calls back through the app's host functions
     // (host.rs). The runtime is in `runtimes` already: those calls find it by its bridge.
     fn boot(&self, runtime: &Runtime, role: Role) {
-        if let Err(e) = runtime.bridge.import("lunebar:/lunebar/boot.js") {
+        if let Err(e) = runtime.bridge.import("lunebar:/lunebar/runtime/boot.js") {
             log::error!("boot.js failed: {e}");
             match role {
                 Role::Pending => self.reject(format!("boot.js failed: {e}")),
@@ -82,6 +82,7 @@ impl App {
             on_exit: Box::new(move |_| quit.quit()),
             register: Some(Box::new(move |host, bridge| host::register(host, bridge, &weak))),
             services: self.services.clone(),
+            apps: self.apps.clone(),
             http: self.http.clone(),
             keyring: Some(Rc::new(SecretService)),
         };

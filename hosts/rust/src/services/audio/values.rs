@@ -1,6 +1,6 @@
 // The audio snapshot as `svc.audio`'s field values, in the table's order.
-use crate::audio::{Device, Snapshot, Stream};
-use crate::engine::Value;
+use super::{Device, Port, Snapshot, Stream};
+use crate::value::Value;
 
 // The fields' values in the table's order.
 pub(super) fn values(s: &Snapshot, max_volume: f64) -> Vec<Value> {
@@ -32,7 +32,7 @@ pub(super) fn values(s: &Snapshot, max_volume: f64) -> Vec<Value> {
 }
 
 fn device(d: &Device, default: bool) -> Value {
-    let port = |p: &crate::audio::Port| {
+    let port = |p: &Port| {
         Value::object([
             ("id", p.id.as_str().into()),
             ("name", p.name.as_str().into()),

@@ -2,7 +2,8 @@
 
 The rules the host (Rust) keeps with the JS layer, and with what is outside the process: how and
 when JS runs, what crosses the boundary, how calls report later and end, how handles are freed,
-how modules resolve, the IPC socket, and the CSS nodes themes rely on. `host_functions.d.ts`
+how modules resolve, the IPC socket, and the CSS nodes themes rely on.
+`js/lunebar/generated/host_functions.d.ts`
 gives the types; this file gives the behavior. How the Rust side is built is in
 [architecture.md](architecture.md#the-bridge).
 
@@ -37,11 +38,11 @@ bridge, the app and test mode register the rest:
 | The engine | `set_dispatch`, `gc` | Every runtime |
 | The bridge (`src/bridge/`) | Runtime, time, I/O, D-Bus, services, widgets, icons, IPC | Every runtime |
 | The app (`app/host.rs`) | `place_bars`, `set_bars`, `set_content`, `set_styles`, `config_loaded`, `config_failed`, `is_reload` | The bar only, not `lunebar --test` or `lunebar check` |
-| Test mode (`bridge/testing.rs`) | Fakes, inspection, files, local servers | `lunebar --test` only |
+| Test mode (`src/test_host/`) | Fakes, inspection, files, local servers | `lunebar --test` only |
 
 `contract/host.json` declares every host function once (group, kind, arguments, result, events),
 including the test hooks, versioned by `contract/VERSION`. `tools/schema/host.py` generates
-`js/lunebar/host_functions.d.ts` from it, and `hosts/rust/build.rs` (`hosts/rust/build/host.rs`)
+`js/lunebar/generated/host_functions.d.ts` from it, and `hosts/rust/build.rs` (`hosts/rust/build/host.rs`)
 generates the Rust argument parsing and typed registration traits; a test (`app/host.rs`) checks
 that every schema function is registered.
 
@@ -225,15 +226,15 @@ The IPC socket's own limits are below.
 
 | Entry | Runs | Ends |
 | --- | --- | --- |
-| The bar | `lunebar:/lunebar/boot.js` ([architecture.md](architecture.md#boot-and-bars)) | `exit(code)` quits the app |
-| `lunebar check <dir>` | `lunebar:/lunebar/check_main.js`, no GTK, no bars | With the status of the first `exit(code)` |
-| `lunebar --test <file>` | `lunebar:/lunebar/test_main.js`, which imports `<file>`; GTK only with a display | With the status of the first `exit(code)`; 1 if the entry fails to load |
+| The bar | `lunebar:/lunebar/runtime/boot.js` ([architecture.md](architecture.md#boot-and-bars)) | `exit(code)` quits the app |
+| `lunebar check <dir>` | `lunebar:/lunebar/runtime/check_main.js`, no GTK, no bars | With the status of the first `exit(code)` |
+| `lunebar --test <file>` | `lunebar:/lunebar/runtime/test_main.js`, which imports `<file>`; GTK only with a display | With the status of the first `exit(code)`; 1 if the entry fails to load |
 
 In `lunebar --test` the config folder is the test file's folder, and no compositor, cache or
 keyring is started. `info().test_file` and `info().display` tell the module where it runs. A
 widget test without a display exits 77 (skipped). The standalone runner (`tests/js/run.py
 <binary>`) treats 0 as passed, 77 as skipped, a logged `a promise job threw` as failed, and kills
-a run after 60 s. The test entry refuses a live display (`src/headless.rs`), so tests run in
+a run after 60 s. The test entry refuses a live display (`src/cli/headless.rs`), so tests run in
 headless Sway (`tools/bench/run.sh`).
 
 ## Services
@@ -244,7 +245,8 @@ A built-in service crosses as data
 - Each service's shape (fields, kinds `constant | value | list | item | record`, feeds,
   writability, item/record shapes, methods, holds and method options) lives in
   `contract/services.json`. Rust builds its tables from it (`hosts/rust/build.rs`), and JS reads its
-  generated tables (`service_tables.js`) and types (`service_types.d.ts`).
+  generated tables (`js/lunebar/generated/service_tables.js`) and types
+  (`js/lunebar/generated/service_types.d.ts`).
 - `service_state(name)` gives `{ values, ready }`, values only; `values` are neutral until
   `ready`.
 - `service_open(name)` reports each snapshot's changes as one `update`, `{ lists, values }`.

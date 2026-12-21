@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
-use crate::dbus::notifier::Notifier;
+use crate::platform::dbus::notifier::Notifier;
 
 const SUMMARY: &str = "Lunebar: an edit didn't load";
 /// The most lines of one part's error the notification shows; the log has them all.

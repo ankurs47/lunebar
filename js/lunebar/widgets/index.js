@@ -2,26 +2,11 @@
 // are written in the public API and call `w.define` as they load, so they join `w` last, through
 // `add_builtins` (index.js).
 
-import { actions, menu } from './actions.js';
-import { column, row } from './box.js';
-import { match, show } from './branch.js';
-import { button } from './button.js';
-import { counter } from './counter.js';
-import { cycle } from './cycle.js';
-import { define_widget } from './define.js';
-import { dropdown } from './dropdown.js';
-import { each } from './each.js';
-import { entry } from './entry.js';
-import { flow } from './flow.js';
-import { graph } from './graph.js';
-import { grid } from './grid.js';
-import { group } from './group.js';
-import { icon } from './icon.js';
-import { icon_button } from './icon_button.js';
-import { image } from './image.js';
-import { label } from './label.js';
-import { meter } from './meter.js';
-import { overlay } from './overlay.js';
+import { actions, menu } from './controls/actions.js';
+import { counter } from './controls/counter.js';
+import { cycle } from './controls/cycle.js';
+import { meter } from './controls/meter.js';
+import { toggle } from './controls/toggle.js';
 import { banner } from './parts/banner.js';
 import { chip } from './parts/chip.js';
 import { choices } from './parts/choices.js';
@@ -40,16 +25,31 @@ import { section } from './parts/section.js';
 import { stat } from './parts/stat.js';
 import { strip } from './parts/strip.js';
 import { table } from './parts/table.js';
-import { progress } from './progress.js';
-import { revealer } from './revealer.js';
-import { scroll } from './scroll.js';
-import { separator } from './separator.js';
-import { slider } from './slider.js';
-import { spinner } from './spinner.js';
-import { stack } from './stack.js';
-import { toggle_switch } from './switch.js';
-import { caption, detail, display, note, text, title } from './text.js';
-import { toggle } from './toggle.js';
+import { column, row } from './primitives/box.js';
+import { match, show } from './primitives/branch.js';
+import { button } from './primitives/button.js';
+import { each } from './primitives/each.js';
+import { entry } from './primitives/entry.js';
+import { flow } from './primitives/flow.js';
+import { graph } from './primitives/graph.js';
+import { grid } from './primitives/grid.js';
+import { group } from './primitives/group.js';
+import { icon } from './primitives/icon.js';
+import { icon_button } from './primitives/icon_button.js';
+import { image } from './primitives/image.js';
+import { label } from './primitives/label.js';
+import { overlay } from './primitives/overlay.js';
+import { progress } from './primitives/progress.js';
+import { revealer } from './primitives/revealer.js';
+import { scroll } from './primitives/scroll.js';
+import { separator } from './primitives/separator.js';
+import { slider } from './primitives/slider.js';
+import { spinner } from './primitives/spinner.js';
+import { stack } from './primitives/stack.js';
+import { toggle_switch } from './primitives/switch.js';
+import { caption, detail, display, note, text, title } from './primitives/text.js';
+import { define_widget } from './runtime/define.js';
+import { dropdown } from './runtime/dropdown.js';
 
 const primitives = {
     row,
@@ -110,17 +110,17 @@ const primitives = {
     /**
      * `w.define(type, spec)`: the `check` across content and options is Lunebar's own.
      *
-     * @template {readonly import('../checks.js').Check<any>[]} [const C=[]]
-     * @template {Record<string, import('../checks.js').Check<any>>} [O=Record<string, any>]
+     * @template {readonly import('../validate/checks.js').Check<any>[]} [const C=[]]
+     * @template {Record<string, import('../validate/checks.js').Check<any>>} [O=Record<string, any>]
      * @template {readonly (string | number)[]} [const F=[]]
      * @param {string} type
-     * @param {import('./define.js').Spec<C, O, F>} spec
-     * @returns {import('./define.js').DefinedWidget<C, O, F>}
+     * @param {import('./runtime/define.js').Spec<C, O, F>} spec
+     * @returns {import('./runtime/define.js').DefinedWidget<C, O, F>}
      */
     define: (type, spec) => define_widget(type, spec),
 };
 
-/** @typedef {typeof import('../builtins/all.js')} Builtins */
+/** @typedef {typeof import('../../builtins/all.js')} Builtins */
 
 /** The widget primitives and built-ins: `w.row`, `w.label`, `w.clock`, ... (widgets.md). */
 export const w = /** @type {Readonly<typeof primitives & Builtins>} the built-ins join it in

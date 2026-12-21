@@ -9,7 +9,8 @@ use rquickjs::{Ctx, Function, Object, Persistent};
 use super::convert::{from_js, to_js};
 use super::errors::throw;
 use super::{JsValue, Saved, run_queued};
-use crate::engine::{Args, Host, HostError, HostFn};
+use crate::engine::{Host, HostFn};
+use crate::value::{Args, HostError};
 
 pub(super) fn install_host<'js>(
     ctx: &Ctx<'js>,
@@ -55,7 +56,7 @@ fn host_function<'js>(
             match result {
                 Ok(value) => to_js(&ctx, &value),
                 Err(e) => {
-                    let e = e.from_function(name);
+                    let e = e.in_function(name);
                     Err(throw(&ctx, e.name(), &e.message))
                 }
             }

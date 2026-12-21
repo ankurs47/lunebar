@@ -8,7 +8,7 @@ use std::rc::Rc;
 use gtk::glib::variant::ToVariant;
 use gtk::{gio, glib};
 
-use crate::dbus::NameOwner;
+use crate::platform::dbus::NameOwner;
 
 pub const NAME: &str = "org.lunebar.Test";
 pub const PATH: &str = "/org/lunebar/Test";

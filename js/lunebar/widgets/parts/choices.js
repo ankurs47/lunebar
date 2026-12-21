@@ -1,16 +1,17 @@
 // `w.choices` (widgets.md, "Parts"): a button per option, the current one `.active`; a click sets
 // the writable value. A power profile picker.
-import { strings } from '../../checks.js';
-import { is_plain_object } from '../../config.js';
-import { row } from '../box.js';
-import { button } from '../button.js';
-import { define_widget } from '../define.js';
-import { each } from '../each.js';
-import { icon as icon_widget } from '../icon.js';
-import { label } from '../label.js';
+
+import { is_plain_object } from '../../core/util.js';
+import { strings } from '../../validate/checks.js';
+import { row } from '../primitives/box.js';
+import { button } from '../primitives/button.js';
+import { each } from '../primitives/each.js';
+import { icon as icon_widget } from '../primitives/icon.js';
+import { label } from '../primitives/label.js';
+import { define_widget } from '../runtime/define.js';
 import { writable } from './level.js';
 
-/** @type {import('../../checks.js').Check} */
+/** @type {import('../../validate/checks.js').Check} */
 const by_option = (v) =>
     is_plain_object(v) || typeof v === 'function' ? null : 'an object or a function of the option';
 

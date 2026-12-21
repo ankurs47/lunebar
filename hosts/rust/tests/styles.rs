@@ -8,8 +8,8 @@ use std::path::Path;
 
 use gtk::gdk;
 use gtk::prelude::*;
-use lunebar::app::styles::stylesheet::{Source, Stylesheet};
-use lunebar::icons::glyph::Glyph;
+use lunebar::glyph::Glyph;
+use lunebar::stylesheet::{Source, Stylesheet};
 
 const MATUGEN: &str = "data/init/matugen/colors.css";
 const USER: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER;

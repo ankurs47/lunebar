@@ -8,12 +8,8 @@ use gtk::glib;
 
 pub use tempfile::TempDir;
 
-pub mod bluez;
-pub mod geoclue;
 pub mod notifications;
-pub mod profile_calls;
 pub mod schema;
-pub mod sysfs;
 
 /// A fresh folder, removed with everything in it when dropped.
 pub fn temp_dir() -> TempDir {
@@ -27,7 +23,7 @@ type Job = Box<dyn FnOnce() + Send>;
 /// test must not be polled from another. A panic in `test` fails the caller.
 pub fn on_main_context<R: Send + 'static>(test: impl FnOnce() -> R + Send + 'static) -> R {
     // Outside the LazyLock below: a panic in its setup would poison it for every later test.
-    crate::headless::require();
+    crate::cli::headless::require();
     static RUNNER: LazyLock<Mutex<Sender<Job>>> = LazyLock::new(|| {
         let (sender, jobs) = channel::<Job>();
         std::thread::Builder::new()
@@ -121,7 +117,7 @@ pub const NO_SYSTEM_BUS: (&str, &str) =
     ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus");
 
 /// A property map, as D-Bus carries one.
-pub fn props(entries: &[(&str, glib::Variant)]) -> crate::dbus::Props {
+pub fn props(entries: &[(&str, glib::Variant)]) -> crate::platform::dbus::Props {
     entries.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect()
 }
 

@@ -3,27 +3,19 @@
 // instance per process, made on first access and kept across reloads. A service that works on
 // demand has feeds, leased by the JS wrapper while their fields are read; the compositor is
 // always on.
-mod audio;
-mod backed;
-mod battery;
-mod bluetooth;
-mod brightness;
-mod compositor;
-mod error;
-pub mod feeds;
-mod list;
-mod location;
-mod media;
-mod network;
-mod power;
-mod published;
-pub(crate) mod schema;
-mod sensors;
-mod setter;
-mod slot;
-mod system;
-pub(crate) mod table;
-mod tray;
+pub(crate) mod audio;
+pub(crate) mod battery;
+pub(crate) mod bluetooth;
+pub(crate) mod brightness;
+pub(crate) mod compositor;
+pub(crate) mod core;
+pub(crate) mod location;
+pub(crate) mod media;
+pub(crate) mod network;
+pub(crate) mod power;
+pub(crate) mod sensors;
+pub(crate) mod system;
+pub(crate) mod tray;
 
 use std::any::Any;
 use std::rc::Rc;
@@ -34,33 +26,32 @@ pub use battery::BatteryService;
 pub use bluetooth::BluetoothService;
 pub use brightness::BrightnessService;
 pub use compositor::CompositorService;
-pub use error::{action_failed, for_config};
+pub use core::published::Published;
 pub use location::LocationService;
 pub use media::MediaService;
 pub use network::NetworkService;
 pub use power::PowerService;
-pub use published::{Published, Subscription};
 pub use sensors::SensorsService;
 pub use system::SystemService;
 pub use tray::TrayService;
 
-use crate::audio::Pulse;
-use crate::battery::UPower;
-use crate::bluetooth::Bluez;
-use crate::brightness::Displays;
-use crate::compositor::Compositor;
-use crate::dbus::Bus;
-use crate::engine::{HostError, Value};
-use crate::icons::apps::Apps;
-use crate::location::{Locator, Settings as LocationSettings};
-use crate::media::Mpris;
-use crate::network::NetworkManager;
-use crate::power::{Daemons, Inhibitor};
-use crate::sensors::Chips;
-use crate::system::Monitor;
-use crate::tray::Sni;
-use feeds::Feeds;
-use slot::{Slot, unknown_option};
+use audio::Pulse;
+use battery::UPower;
+use bluetooth::Bluez;
+use brightness::Displays;
+use compositor::Compositor;
+use core::feeds::Feeds;
+use core::slot::{Slot, unknown_option};
+use location::{Locator, Settings as LocationSettings};
+use media::Mpris;
+use network::NetworkManager;
+use power::{Daemons, Inhibitor};
+use sensors::Chips;
+use system::Monitor;
+use tray::Sni;
+
+use crate::platform::dbus::Bus;
+use crate::value::{HostError, Value};
 
 /// What an async service method resolves with.
 pub type AsyncResult = futures_util::future::LocalBoxFuture<'static, Result<Value, HostError>>;
@@ -118,12 +109,10 @@ pub fn id_arg<'a>(
     })
 }
 
-/// The process's services, by the name JS reaches them by (`svc.compositor`), and the installed
-/// apps, which outlive runtimes too.
+/// The process's services, by the name JS reaches them by (`svc.compositor`).
 pub struct Services {
     compositor: Rc<CompositorService>,
     slots: Vec<Slot>,
-    apps: Rc<Apps>,
 }
 
 impl Services {
@@ -164,11 +153,7 @@ impl Services {
             }),
             Slot::new("tray", &[], no_options, false, || TrayService::new(Sni::new(Bus::Session))),
         ];
-        Rc::new(Self { compositor: CompositorService::new(compositor), slots, apps: Apps::new() })
-    }
-
-    pub fn apps(&self) -> &Rc<Apps> {
-        &self.apps
+        Rc::new(Self { compositor: CompositorService::new(compositor), slots })
     }
 
     pub fn get(&self, name: &str) -> Option<Rc<dyn Service>> {
@@ -278,14 +263,14 @@ fn no_options(_: &str, _: &Value) -> Result<(), String> {
 }
 
 /// `services.<name>.interval`: how often to read, at least a second.
-fn interval(value: &Value) -> Result<Duration, String> {
+pub(crate) fn interval(value: &Value) -> Result<Duration, String> {
     let seconds = value.as_f64().filter(|s| *s >= 1.0);
     seconds
         .and_then(|s| Duration::try_from_secs_f64(s).ok())
         .ok_or_else(|| "seconds, at least 1".into())
 }
 
-fn linger(value: &Value) -> Result<Duration, String> {
+pub(crate) fn linger(value: &Value) -> Result<Duration, String> {
     let seconds = value.as_f64();
     seconds
         .and_then(|s| Duration::try_from_secs_f64(s).ok())
@@ -297,7 +282,7 @@ fn linger(value: &Value) -> Result<Duration, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::fake::Fake as AudioFake;
+    use audio::fake::Fake as AudioFake;
 
     fn services() -> Rc<Services> {
         Services::new(Compositor::new("generic", |_| None))

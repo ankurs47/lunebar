@@ -36,6 +36,7 @@ pub struct QuickJs {
     deadline: Rc<Cell<Option<Instant>>>,
     // Dropped after the persistent values above are released (see Drop), and before the runtime.
     context: Context,
+    #[allow(dead_code)]
     runtime: Runtime,
 }
 

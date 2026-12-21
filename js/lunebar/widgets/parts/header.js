@@ -1,10 +1,10 @@
 // `w.header` (widgets.md, "Parts"): a dropdown's top line, an icon in a tinted box, the title
 // over a subtitle, a pill (a chip, or a widget) and anything trailing (a chip, button or switch).
-import { text } from '../../checks.js';
-import { Blueprint } from '../blueprint.js';
-import { column, row } from '../box.js';
-import { define_widget } from '../define.js';
-import { icon_check, icon as icon_widget } from '../icon.js';
+import { text } from '../../validate/checks.js';
+import { column, row } from '../primitives/box.js';
+import { icon_check, icon as icon_widget } from '../primitives/icon.js';
+import { Blueprint } from '../runtime/blueprint.js';
+import { define_widget } from '../runtime/define.js';
 import { chip } from './chip.js';
 import { child, current, text_label } from './text.js';
 

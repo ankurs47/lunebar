@@ -9,9 +9,9 @@ use gtk::gio;
 use gtk::prelude::*;
 
 use super::guards::{Token, Widget};
-use crate::host::dbus_proxy::Proxy;
-use crate::host::websocket::WebSocket;
-use crate::io::streams::Stream;
+use crate::host::dbus::proxy::Proxy;
+use crate::host::net::websocket::WebSocket;
+use crate::platform::io::streams::Stream;
 
 /// What a handle can own: it stops when dropped, and `KIND` is how counts name it.
 pub trait Resource: Any {
@@ -153,10 +153,12 @@ impl Handles {
         counts
     }
 
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.items.borrow().len()
     }
 
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }

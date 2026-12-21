@@ -9,11 +9,13 @@ use gtk::gio;
 use super::bindings::{HostFuture, io as host_io};
 use super::guards::Token;
 use super::{Bridge, Events, Handle};
-use crate::engine::{Host, HostError, Value};
+use crate::engine::Host;
 use crate::host::files::{self, FileWatch};
-use crate::host::websocket::{self, WebSocket};
-use crate::host::{http, pick, secrets};
-use crate::io::streams::{Ended, Stdin, Stream};
+use crate::host::net::http;
+use crate::host::net::websocket::{self, WebSocket};
+use crate::host::{pick, secrets};
+use crate::platform::io::streams::{Ended, Stdin, Stream};
+use crate::value::{HostError, Value};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
     host_io::register(host, weak, Rc::new(Handlers));

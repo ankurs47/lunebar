@@ -1,19 +1,19 @@
 // What the parts share: a text argument's label, which hides while its text does (a signal child's
 // rule: pending, `null`, `false` or `''`), and reading an argument that may be reactive.
 
-import { as_signal, Signal } from '../../signal.js';
-import { is_child } from '../blueprint.js';
-import { label } from '../label.js';
-import { is_dynamic, is_empty } from '../props.js';
+import { as_signal, Signal } from '../../reactive/signal.js';
+import { label } from '../primitives/label.js';
+import { is_child } from '../runtime/blueprint.js';
+import { is_dynamic, is_empty } from '../runtime/props.js';
 
-/** @type {import('../../checks.js').Check} */
+/** @type {import('../../validate/checks.js').Check} */
 export const child = (v) =>
     v == null || is_child(v) || Array.isArray(v) ? null : 'a widget, text, a signal or a function';
 
 /**
  * What `w.label` takes as text.
  *
- * @typedef {import('../props.js').Given<import('../props.js').Prop<string | number | null, true>>}
+ * @typedef {import('../runtime/props.js').Given<import('../runtime/props.js').Prop<string | number | null, true>>}
  *   Text
  */
 
@@ -42,7 +42,7 @@ export function text_of(v) {
  * The label of a text argument with the class `cls`, hidden while the text is; none for no text.
  *
  * @param {unknown} v
- * @param {string | null | (string | import('../../signal.js').Signal | (() => unknown))[]} cls
+ * @param {string | null | (string | import('../../reactive/signal.js').Signal | (() => unknown))[]} cls
  * @param {Record<string, unknown>} [options] more of the label's options
  */
 export function text_label(v, cls, options = {}) {

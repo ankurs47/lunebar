@@ -14,7 +14,8 @@ use gtk::{gio, glib};
 use super::guards::{Task, Timer};
 use super::handles::Resource;
 use super::{Bridge, Handle, add};
-use crate::engine::{Args, Delivery, Host, HostError, Value};
+use crate::engine::{Delivery, Host};
+use crate::value::{Args, HostError, Value};
 
 /// Where a handle's reports go: the callback, while the bridge lives.
 #[derive(Clone)]
@@ -66,12 +67,7 @@ pub fn add_async<F>(
         let (callback, token) = (args.pop_u32()?, args.pop_u32()?);
         let cancel = b.handles.cancellable(token);
         let work = f(b, args, &cancel)?;
-        spawn_call(
-            b,
-            callback,
-            cancel,
-            async move { work.await.map_err(|e| e.from_function(name)) },
-        );
+        spawn_call(b, callback, cancel, async move { work.await.map_err(|e| e.in_function(name)) });
         Ok(Value::Null)
     });
 }
@@ -95,7 +91,7 @@ pub fn add_opening<F>(
         let opening = f(b, args, events, &cancel)?;
         let owner = cancel.clone();
         spawn_call(b, callback, cancel, async move {
-            let handle = opening.await.map_err(|e| e.from_function(name))?;
+            let handle = opening.await.map_err(|e| e.in_function(name))?;
             // The owner may have gone as it opened: the handle drops, and stops what it holds.
             let Some(bridge) = weak.upgrade() else { return Err(HostError::cancelled()) };
             if owner.is_cancelled() {

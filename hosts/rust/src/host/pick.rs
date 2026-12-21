@@ -9,7 +9,7 @@ use jaq_core::load::{Arena, File, Loader};
 use jaq_core::{Compiler, Ctx, Native, Vars, compile, data, unwrap_valr};
 use jaq_json::{Val, read};
 
-use crate::engine::HostError;
+use crate::value::HostError;
 
 type Filter = compile::Filter<Native<data::JustLut<Val>>>;
 
@@ -42,7 +42,7 @@ pub async fn apply_on_pool(
     program: String,
     json: impl AsRef<[u8]> + Send + 'static,
 ) -> Result<String, HostError> {
-    let reduced = crate::io::pool::run(move || apply(&program, json.as_ref())).await;
+    let reduced = crate::platform::io::pool::run(move || apply(&program, json.as_ref())).await;
     reduced.map_err(|e| HostError::failed(format!("pick failed: {e}")))?
 }
 

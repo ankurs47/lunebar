@@ -2,7 +2,7 @@
 use rquickjs::{Ctx, Object};
 
 use super::JsValue;
-use crate::engine::Value;
+use crate::value::Value;
 
 // Plain values nest this deep at most; a deeper (or cyclic) one is an error, not a stack overflow.
 const MAX_DEPTH: usize = 64;

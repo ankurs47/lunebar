@@ -24,7 +24,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - JS API: `name(content, options)`, options last; plain values in and out, never handles; names
   `snake_case`; everything cleaned up through its owner. The API is the host functions plus
   `js/lunebar/`; adding a host function is an API decision, declared in `contract/host.json`
-  (generating `js/lunebar/host_functions.d.ts` and Rust bindings).
+  (generating `js/lunebar/generated/host_functions.d.ts` and Rust bindings).
 - Only `hosts/rust/src/engine/` imports `rquickjs`. The bridge holds no engine value but `dispatch`; widgets,
   handlers and timers are `u32` handles in the bridge's one table, freed by their owner with
   `free(id)`. GTK closures capture ids and a `Weak`, never JS values or an `Rc` of their owner.
@@ -37,7 +37,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - Logging: Rust uses `log` macros with the service name as target (`log::warn!(target: "network",
   ...)`), never `eprintln!`/`g_warning!`; JS uses `console`.
 - Rust items are private or `pub(crate)` unless a test or `main.rs` needs them. `unsafe` only in
-  `hosts/rust/src/engine/`, `hosts/rust/src/wayland/` and env setup at the start of `main`, each with `SAFETY:`. No
+  `hosts/rust/src/engine/`, `hosts/rust/src/platform/wayland/` and env setup at the start of `main`, each with `SAFETY:`. No
   `unwrap()`/`expect()` on values from outside the program.
 - JS is type-checked from JSDoc (`tsc`, strict): new JS has JSDoc types; a cast needs a reason.
 
@@ -58,11 +58,11 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - Never push to `main`: branch, push, `gh pr create`.
 - Check: `cargo clippy --all-targets --message-format=short -- -D warnings`.
 - Rust units: `cargo test --lib -q [filter]`.
-- JS tests (`tests/js/`, using `harness.js`): one with `target/debug/lunebar --test tests/js/<name>.js`,
+- JS tests (`tests/js/`, using `harness.js`): one with `target/debug/lunebar --test tests/js/<group>/<name>.js`,
   all with `tests/js/run.py target/debug/lunebar` (or `cargo test --test js`). Widget tests skip (77) without a display.
 - Anything needing a display (widget tests, `cargo test --lib`, `cargo test --test styles`, `tests/smoke/`,
   `tests/perf/`) runs in headless Sway: `tools/bench/run.sh <cmd>`; bare, the test entry points
-  refuse a live display (`hosts/rust/src/headless.rs`).
+  refuse a live display (`hosts/rust/src/cli/headless.rs`).
 - Run `tools/ci/local.sh` before pushing changes to the build, tests or CI; apt packages go in
   `tools/ci/apt-*.txt`.
 - Pre-commit hooks: rustfmt (`cargo fmt`), tsc, Biome, shellcheck, typos, gitleaks.

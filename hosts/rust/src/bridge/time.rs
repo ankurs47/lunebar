@@ -8,8 +8,9 @@ use gtk::{gio, glib};
 use super::bindings::time as host_time;
 use super::guards::Timer;
 use super::{Bridge, Events, Handle};
-use crate::engine::{Host, HostError, Value};
-use crate::power::Resumes;
+use crate::engine::Host;
+use crate::platform::dbus::logind::Resumes;
+use crate::value::{HostError, Value};
 
 /// The reactive flush runs just before GTK draws: GDK_PRIORITY_REDRAW is HIGH_IDLE + 20.
 const BEFORE_DRAW: i32 = 200 + 19;

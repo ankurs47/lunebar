@@ -3,17 +3,17 @@
 // takes no common props (`w.show(available, ...)`), so an unavailable widget takes no room, and,
 // laid out as a row, `w.item`'s trailing slot.
 
-import { any, boolean } from '../../checks.js';
-import { define } from '../blueprint.js';
-import { ChildVisibility } from '../child_visibility.js';
-import { apply_common } from '../common.js';
-import { COMMON_PROPS } from '../common_props.js';
-import { box_host, build, fill } from '../mount.js';
-import { fixed } from '../props.js';
-import { Range } from '../range.js';
-import { Widget } from '../widget.js';
+import { any, boolean } from '../../validate/checks.js';
+import { define } from '../runtime/blueprint.js';
+import { ChildVisibility } from '../runtime/child_visibility.js';
+import { apply_common } from '../runtime/common.js';
+import { COMMON_PROPS } from '../runtime/common_props.js';
+import { box_host, build, fill } from '../runtime/mount.js';
+import { fixed } from '../runtime/props.js';
+import { Range } from '../runtime/range.js';
+import { Widget } from '../runtime/widget.js';
 
-/** @type {import('../props.js').Check} */
+/** @type {import('../runtime/props.js').Check} */
 const tracker_check = (v) => (v instanceof ChildVisibility ? null : 'a ChildVisibility');
 
 /**
@@ -52,12 +52,12 @@ export const collapsing = define({
 
 /**
  * @param {unknown} caption
- * @param {import('../mount.js').Mount} mount
+ * @param {import('../runtime/mount.js').Mount} mount
  */
 function caption_widget(caption, mount) {
     if (caption == null) return null;
     return build(
-        /** @type {import('../blueprint.js').Child} the parts give a label */ (caption),
+        /** @type {import('../runtime/blueprint.js').Child} the parts give a label */ (caption),
         mount,
     );
 }

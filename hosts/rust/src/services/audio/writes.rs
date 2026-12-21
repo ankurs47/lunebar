@@ -1,7 +1,7 @@
 // What a write to `svc.audio` changes: its target and part, the checked value to send, and the
 // value it has now, for the setter to compare.
-use crate::audio::{Device, Snapshot, Stream, Target};
-use crate::engine::{HostError, Value};
+use super::{Device, Snapshot, Stream, Target};
+use crate::value::{HostError, Value};
 
 /// What a write changes on its target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

@@ -20,12 +20,11 @@ are in [services.md](services.md), primitives in [widgets.md](widgets.md).
   whose shot is a `bar.action` running grim and slurp through `bar.exec`, with `pick` finding the
   focused window; the stock watchlist (`examples/stocks/`) is a `bar.poll` of Yahoo Finance's
   spark API with a row per stock and a click through to its page.
-- **Written in the public API:** each is a `w.define` in `js/lunebar/builtins/`, and a file there
-  imports only `../index.js` (what config code imports as `'lunebar'`) and other built-in files;
+- **Written in the public API:** each is a `w.define` in `js/builtins/`, and a file there
+  imports only `lunebar/api.js` (the public API, what config code imports as `'lunebar'` less the built-ins) and other built-in files;
   `tests/builtin_imports.rs` fails on any other import. What a built-in needs and the API lacks
-  is added to the API. The built-ins load after the rest of the API and join `w` then (index.js).
-  `bar.dropdowns` wraps their contents with option checks, beside index.js
-  (`builtin_dropdowns.js`).
+  is added to the API. `lunebar/index.js` loads them after the API and they join `w` then.
+  `bar.dropdowns` wraps their contents with option checks, (`js/builtins/dropdowns.js`, exempt from the import rule).
 - **Built-ins with a service** take `source` (any object with the service's signal for the
   widget), and go by every capability when given one; without one, a missing capability makes
   `render` return `null`, which builds nothing.

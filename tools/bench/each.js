@@ -1,10 +1,10 @@
 // A wide `w.each` (#127): 1000 rows of two field labels, every row's field changed per update.
 // Needs a display: tools/bench/run.sh target/release/lunebar --test tools/bench/each.js
-import { flush } from 'lunebar:/lunebar/effect.js';
-import { host } from 'lunebar:/lunebar/host.js';
-import { Owner, root } from 'lunebar:/lunebar/owner.js';
-import { info } from 'lunebar:/lunebar/paths.js';
-import { build, Mount } from 'lunebar:/lunebar/widgets/mount.js';
+import { host } from 'lunebar:/lunebar/core/host.js';
+import { info } from 'lunebar:/lunebar/core/paths.js';
+import { flush } from 'lunebar:/lunebar/reactive/effect.js';
+import { Owner, root } from 'lunebar:/lunebar/reactive/owner.js';
+import { build, Mount } from 'lunebar:/lunebar/widgets/runtime/mount.js';
 import { state, w } from 'lunebar';
 
 if (!info.display) host.exit(77);

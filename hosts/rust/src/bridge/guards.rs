@@ -5,15 +5,15 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use super::handles::Resource;
-use crate::dbus::NameWatch;
-use crate::host::dbus_objects::Objects;
-use crate::host::dbus_proxy::Proxy;
+use crate::host::dbus::objects::Objects;
+use crate::host::dbus::proxy::Proxy;
 use crate::host::files::FileWatch;
-use crate::host::websocket::WebSocket;
-use crate::io::streams::Stream;
-use crate::power::Resumes;
-use crate::services::Subscription;
-use crate::services::feeds::Lease;
+use crate::host::net::websocket::WebSocket;
+use crate::platform::dbus::NameWatch;
+use crate::platform::dbus::logind::Resumes;
+use crate::platform::io::streams::Stream;
+use crate::services::core::feeds::Lease;
+use crate::services::core::published::Subscription;
 
 impl Resource for FileWatch {
     const KIND: &'static str = "watches";
@@ -125,7 +125,7 @@ impl Drop for Widget {
     fn drop(&mut self) {
         match self.0.downcast_ref::<gtk::Window>() {
             Some(window) => window.destroy(),
-            None => super::containers::unparent(&self.0),
+            None => super::ui::unparent(&self.0),
         }
     }
 }

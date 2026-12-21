@@ -24,15 +24,16 @@ use std::time::Instant;
 use futures_channel::oneshot;
 use gtk::{gio, glib};
 
-use crate::compositor::{self, Compositor};
-use crate::dbus::notifier::DesktopNotifier;
-use crate::guard::Handlers;
 use crate::host::files::FileWatch;
-use crate::host::http::Http;
+use crate::host::net::http::Http;
 use crate::ipc::Paths;
 use crate::ipc::lock::InstanceLock;
 use crate::ipc::server::Server;
+use crate::platform::dbus::notifier::DesktopNotifier;
+use crate::platform::guard::Handlers;
 use crate::services::Services;
+use crate::services::compositor::{self, Compositor};
+use crate::ui::icons::apps::Apps;
 use edit_errors::EditErrors;
 use hides::Hides;
 pub use lifecycle::run;
@@ -59,6 +60,7 @@ pub struct App {
     styles: RefCell<Option<Styles>>,
     compositor: Rc<Compositor>,
     services: Rc<Services>,
+    apps: Rc<Apps>,
     http: Rc<Http>,
     // Starts the compositor, then the first runtime; cancelled by shutdown.
     compositor_start: RefCell<Option<glib::JoinHandle<()>>>,
@@ -95,6 +97,7 @@ impl App {
             runtimes: RefCell::default(),
             styles: RefCell::default(),
             services: Services::new(compositor.clone()),
+            apps: Apps::new(),
             http: Http::new(Some(&glib::user_cache_dir().join("lunebar/http"))),
             compositor,
             compositor_start: RefCell::default(),

@@ -1,7 +1,9 @@
 // The config's `icons` key (icons.md, "Overrides and styles"), checked once per runtime before the
 // bars are built, and read whenever an icon reference is resolved.
-import { expect, one_of } from '../checks.js';
-import { a, ConfigError, is_plain_object, unknown_keys } from '../config.js';
+
+import { a, ConfigError, is_plain_object } from '../core/util.js';
+import { unknown_keys } from '../runtime/config.js';
+import { expect, one_of } from '../validate/checks.js';
 
 const STYLE = one_of('svg', 'glyph');
 

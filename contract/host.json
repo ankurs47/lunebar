@@ -537,7 +537,7 @@
       "events": [
         [
           "update",
-          "{ lists: import('./service.js').ListChange[]; values: Record<string, unknown> }"
+          "{ lists: import('../services/service.js').ListChange[]; values: Record<string, unknown> }"
         ]
       ]
     },

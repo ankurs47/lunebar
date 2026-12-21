@@ -1,16 +1,16 @@
 // `w.list` (widgets.md, "Parts"): `w.each`'s rows under the status lines of the work that fills
 // them, with a placeholder once there is a value and no rows.
 
-import { callback, one_of, text } from '../../checks.js';
-import { as_signal } from '../../signal.js';
-import { STATUS } from '../../status_protocol.js';
-import { column } from '../box.js';
-import { define_widget } from '../define.js';
-import { each, key_check, list as list_check } from '../each.js';
-import { GAPS } from '../gap.js';
-import { icon_check } from '../icon.js';
-import { check_status } from '../status.js';
-import { status_line } from '../status_line.js';
+import { as_signal } from '../../reactive/signal.js';
+import { STATUS } from '../../reactive/status_protocol.js';
+import { callback, one_of, text } from '../../validate/checks.js';
+import { column } from '../primitives/box.js';
+import { each, key_check, list as list_check } from '../primitives/each.js';
+import { GAPS } from '../primitives/gap.js';
+import { icon_check } from '../primitives/icon.js';
+import { define_widget } from '../runtime/define.js';
+import { check_status } from '../runtime/status.js';
+import { status_line } from '../runtime/status_line.js';
 import { empty as empty_widget } from './empty.js';
 import { current, text_of } from './text.js';
 
