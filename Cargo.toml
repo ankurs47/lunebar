@@ -75,5 +75,5 @@ unsafe_code = "deny"
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 
-[dev-dependencies]
-wait-timeout = "0.2.1"
+[build-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }

@@ -10,8 +10,9 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4_layer_shell::{Edge, LayerShell};
 
+use super::bindings::{HostFuture, testing as host_testing};
 use super::guards::Widget;
-use super::{Bridge, Handle, IpcKind, add, add_async, add_subscription};
+use super::{Bridge, Events, Handle, IpcKind};
 use crate::app::styles::Styles;
 use crate::audio::fake::{Fake as AudioFake, snapshot_of};
 use crate::battery::fake::{Fake as BatteryFake, snapshot_of as battery_snapshot};
@@ -31,52 +32,140 @@ use crate::media::fake::{Fake as MediaFake, snapshot_of as media_snapshot};
 use crate::network::fake::{Fake as NetworkFake, snapshot_of as network_snapshot};
 use crate::power::fake::{Fake as PowerFake, snapshot_of as power_snapshot};
 use crate::sensors::fake::{Fake as SensorsFake, snapshot_of as sensors_snapshot};
+use crate::services::{
+    AudioService, BatteryService, BluetoothService, BrightnessService, LocationService,
+    MediaService, NetworkService, PowerService, SensorsService, SystemService, TrayService,
+};
 use crate::system::fake::{Fake as SystemFake, snapshot_of as system_snapshot};
 use crate::tray::fake::Fake as TrayFake;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // The folders live as long as the runtime: removed when its host functions are dropped.
-    let folders = RefCell::new(Vec::new());
-    host.add("temp_dir", move |_| {
+    host_testing::register(host, weak, Rc::new(TestHost::default()));
+}
+
+/// A fake backend and whether it has replaced the service's real backend yet.
+struct FakeSlot<F> {
+    fake: Rc<F>,
+    installed: Cell<bool>,
+}
+
+impl<F: Default> Default for FakeSlot<F> {
+    fn default() -> Self {
+        Self { fake: Rc::new(F::default()), installed: Cell::new(false) }
+    }
+}
+
+impl<F> FakeSlot<F> {
+    fn set(&self, b: &Bridge, set: impl FnOnce(&F), install: impl FnOnce(&Bridge, Rc<F>)) {
+        set(&self.fake);
+        if !self.installed.replace(true) {
+            install(b, self.fake.clone());
+        }
+    }
+}
+
+/// All test-only state for one runtime; drops when the runtime's host functions drop.
+#[derive(Default)]
+struct TestHost {
+    folders: RefCell<Vec<tempfile::TempDir>>,
+    styles: RefCell<Option<Styles>>,
+    compositor: Rc<Fake>,
+    audio: FakeSlot<AudioFake>,
+    battery: FakeSlot<BatteryFake>,
+    location: FakeSlot<LocationFake>,
+    media: FakeSlot<MediaFake>,
+    power: FakeSlot<PowerFake>,
+    network: FakeSlot<NetworkFake>,
+    bluetooth: FakeSlot<BluetoothFake>,
+    brightness: FakeSlot<BrightnessFake>,
+    system: FakeSlot<SystemFake>,
+    sensors: FakeSlot<SensorsFake>,
+    tray: FakeSlot<TrayFake>,
+    http_server: RefCell<Option<Rc<FakeServer>>>,
+    dbus: Rc<RefCell<Option<Running>>>,
+}
+
+impl TestHost {
+    fn http(&self) -> Result<Rc<FakeServer>, HostError> {
+        let mut slot = self.http_server.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(Rc::new(FakeServer::start()?));
+        }
+        slot.clone().ok_or_else(|| HostError::failed("no server"))
+    }
+
+    fn dbus_service(&self) -> Result<Rc<FakeService>, HostError> {
+        self.dbus
+            .borrow()
+            .as_ref()
+            .map(|r| r.service.clone())
+            .ok_or_else(|| HostError::failed("no service"))
+    }
+
+    fn with_dbus_object(
+        &self,
+        path: &str,
+        f: impl FnOnce(&FakeObject) -> Result<Value, HostError>,
+    ) -> Result<Value, HostError> {
+        let running = self.dbus.borrow();
+        let r = running.as_ref().ok_or_else(|| HostError::failed("no service"))?;
+        let objects = r.objects.borrow();
+        f(objects.get(path).ok_or_else(|| HostError::failed("no object there"))?)
+    }
+}
+
+impl host_testing::Handlers for TestHost {
+    fn temp_dir(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
         let dir = tempfile::Builder::new()
             .prefix("lunebar-test-")
             .tempdir()
             .map_err(|e| HostError::failed(e.to_string()))?;
         let path = dir.path().to_string_lossy().into_owned();
-        folders.borrow_mut().push(dir);
+        self.folders.borrow_mut().push(dir);
         Ok(path.into())
-    });
-    host.add("write_file", |args| {
-        std::fs::write(args.string(0)?, args.string(1)?)
-            .map_err(|e| HostError::failed(e.to_string()))?;
-        Ok(Value::Null)
-    });
-    host.add("remove_file", |args| {
-        std::fs::remove_file(args.string(0)?).map_err(|e| HostError::failed(e.to_string()))?;
-        Ok(Value::Null)
-    });
-    register_http_server(host);
-    register_dbus_service(host, weak);
-    register_styles(host);
-    // ipc_call(name, args): what `lunebar msg call name ...args` would get, as `ok` with the
-    // handler's answer or `err` with the message. ipc_run(command, args): the same for
-    // `lunebar msg <command> ...args`.
-    for (name, kind) in [("ipc_call", IpcKind::Handler), ("ipc_run", IpcKind::Command)] {
-        add_async(host, weak, name, move |b, args, _| {
-            let call = b.ipc_call(kind, &args.string(0)?, args.list(1)?.to_vec());
-            Ok(async move { call.await.map_err(HostError::failed) })
-        });
     }
-    // ipc_names(): the registered handlers' names.
-    add(host, weak, "ipc_names", |b, _| {
+
+    fn write_file(&self, _: &Rc<Bridge>, path: String, text: String) -> Result<Value, HostError> {
+        std::fs::write(path, text).map_err(|e| HostError::failed(e.to_string()))?;
+        Ok(Value::Null)
+    }
+
+    fn remove_file(&self, _: &Rc<Bridge>, path: String) -> Result<Value, HostError> {
+        std::fs::remove_file(path).map_err(|e| HostError::failed(e.to_string()))?;
+        Ok(Value::Null)
+    }
+
+    fn read_text(&self, _: &Rc<Bridge>, path: String) -> Result<Value, HostError> {
+        Ok(std::fs::read_to_string(path).ok().into())
+    }
+
+    fn ipc_call(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        args: &[Value],
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
+        let call = b.ipc_call(IpcKind::Handler, &name, args.to_vec());
+        Ok(Box::pin(async move { call.await.map_err(HostError::failed) }))
+    }
+
+    fn ipc_run(
+        &self,
+        b: &Rc<Bridge>,
+        command: String,
+        args: &[Value],
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
+        let call = b.ipc_call(IpcKind::Command, &command, args.to_vec());
+        Ok(Box::pin(async move { call.await.map_err(HostError::failed) }))
+    }
+
+    fn ipc_names(&self, b: &Rc<Bridge>) -> Result<Value, HostError> {
         Ok(Value::Array(b.ipc_names().into_iter().map(Value::from).collect()))
-    });
-    // fake_compositor({ caps, workspaces, windows }): the compositor as if a backend sent these;
-    // `caps` is a list of names. Call before importing 'lunebar', which reads `bar.caps` once.
-    let fake = Rc::new(Fake::default());
-    let faked = fake.clone();
-    add(host, weak, "fake_compositor", move |b, args| {
-        let state = args.get(0);
+    }
+
+    fn fake_compositor(&self, b: &Rc<Bridge>, state: &Value) -> Result<Value, HostError> {
         let caps = state
             .strings("caps")
             .iter()
@@ -84,387 +173,327 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
             .collect::<Result<Vec<_>, _>>()?;
         let workspaces = state.get("workspaces").items().iter().map(workspace).collect();
         let windows = state.get("windows").items().iter().map(window).collect();
-        b.options.services.compositor().fake(faked.clone(), Caps::of(&caps), workspaces, windows);
+        b.options.services.compositor().fake(
+            self.compositor.clone(),
+            Caps::of(&caps),
+            workspaces,
+            windows,
+        );
         Ok(Value::Null)
-    });
-    // compositor_commands(): the commands run since the last call, as Rust debug text.
-    host.add("compositor_commands", move |_| Ok(debug_texts(&fake.take_commands())));
-    register_service_fakes(host, weak);
-    // test_window(widget, width?, height?): a layer-shell window along the top edge showing `widget`, as a bar
-    // would, for widgets that need to be shown (a dropdown's anchor); freeing it closes the window.
-    // Not a toplevel: headless Sway never configures a popup on one, and GTK waits for that.
-    add(host, weak, "test_window", |b, args| {
+    }
+
+    fn compositor_commands(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(debug_texts(&self.compositor.take_commands()))
+    }
+
+    fn test_window(
+        &self,
+        b: &Rc<Bridge>,
+        widget: u32,
+        width: Option<u32>,
+        height: Option<u32>,
+    ) -> Result<Value, HostError> {
         let window = gtk::Window::new();
         window.init_layer_shell();
         window.set_anchor(Edge::Top, true);
-        if !args.get(1).is_null() {
-            let size =
-                |i| i32::try_from(args.u32(i)?).map_err(|e| HostError::invalid(e.to_string()));
-            window.set_default_size(size(1)?, size(2)?);
+        if let Some(w) = width {
+            let h = height.ok_or_else(|| {
+                HostError::invalid("argument 3: expected a whole number, got null")
+            })?;
+            let size = |v: u32| i32::try_from(v).map_err(|e| HostError::invalid(e.to_string()));
+            window.set_default_size(size(w)?, size(h)?);
         }
-        window.set_child(Some(&b.widget(args.u32(0)?)?));
+        window.set_child(Some(&b.widget(widget)?));
         window.present();
         Ok(b.handles.insert(Handle::new(Widget(window.upcast()))).into())
-    });
-    // minimum_width(widget): the least width GTK gives `widget`, which CSS `min-width` raises, for
-    // checking which stylesheets are on the display.
-    add(host, weak, "minimum_width", |b, args| {
-        let (minimum, ..) = b.widget(args.u32(0)?)?.measure(gtk::Orientation::Horizontal, -1);
+    }
+
+    fn load_styles(&self, _: &Rc<Bridge>, config_dir: String) -> Result<Value, HostError> {
+        let display =
+            gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
+        let dir = std::path::PathBuf::from(config_dir);
+        let errors = Rc::new(RefCell::new(Vec::new()));
+        let sink = errors.clone();
+        // The old sheets come off the display before the new ones go on.
+        *self.styles.borrow_mut() = None;
+        *self.styles.borrow_mut() =
+            Some(Styles::new(&display, &dir, move |e| *sink.borrow_mut() = e.to_vec()));
+        Ok(Value::Array(errors.borrow().iter().cloned().map(Value::from).collect()))
+    }
+
+    fn minimum_width(&self, b: &Rc<Bridge>, widget: u32) -> Result<Value, HostError> {
+        let (minimum, ..) = b.widget(widget)?.measure(gtk::Orientation::Horizontal, -1);
         Ok(i64::from(minimum).into())
-    });
-    // keyboard_mode(widget): the keyboard mode of the layer-shell window `widget` is in, or of the
-    // one its popover hangs from: `none`, `on_demand` or `exclusive`; null outside one.
-    add(host, weak, "keyboard_mode", |b, args| {
-        let widget = b.widget(args.u32(0)?)?;
+    }
+
+    fn keyboard_mode(&self, b: &Rc<Bridge>, widget: u32) -> Result<Value, HostError> {
+        let widget = b.widget(widget)?;
         let popover = widget.ancestor(gtk::Popover::static_type());
         let root = popover.and_then(|p| p.parent()).unwrap_or(widget).root();
         let window = root.and_downcast::<gtk::Window>().filter(|w| w.is_layer_window());
         Ok(window.map_or(Value::Null, |w| super::entries::mode_name(&w).into()))
-    });
-    // fake_apps([{ id, name, icon, wm_class, actions: [{ id, name }] }]): the installed apps.
-    add(host, weak, "fake_apps", |b, args| {
-        b.options.services.apps().fake(args.get(0).items().iter().map(app).collect());
+    }
+
+    fn fake_apps(&self, b: &Rc<Bridge>, apps: &Value) -> Result<Value, HostError> {
+        b.options.services.apps().fake(apps.items().iter().map(app).collect());
         Ok(Value::Null)
-    });
-    // icon_shown(image): what a GtkImage shows, as `{ kind, value }`, for icon tests.
-    add(host, weak, "icon_shown", |b, args| {
-        let image = b.widget(args.u32(0)?)?.downcast::<gtk::Image>().ok();
+    }
+
+    fn icon_shown(&self, b: &Rc<Bridge>, image: u32) -> Result<Value, HostError> {
+        let image = b.widget(image)?.downcast::<gtk::Image>().ok();
         Ok(image.as_ref().map_or(Value::Null, icon_shown))
-    });
-    // picture_shown(picture): the width of what a GtkPicture shows, or null when it shows nothing.
-    add(host, weak, "picture_shown", |b, args| {
-        let picture = b.widget(args.u32(0)?)?.downcast::<gtk::Picture>().ok();
+    }
+
+    fn picture_shown(&self, b: &Rc<Bridge>, picture: u32) -> Result<Value, HostError> {
+        let picture = b.widget(picture)?.downcast::<gtk::Picture>().ok();
         let width = picture.and_then(|p| p.paintable()).map(|p| p.intrinsic_width());
         Ok(width.map_or(Value::Null, |w| i64::from(w).into()))
-    });
-    host.add("icon_theme_has", |args| {
+    }
+
+    fn icon_theme_has(&self, _: &Rc<Bridge>, name: String) -> Result<Value, HostError> {
         let display =
             gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
-        Ok(gtk::IconTheme::for_display(&display).has_icon(&args.string(0)?).into())
-    });
-    // read_text(path): a small file's text, or null.
-    host.add("read_text", |args| Ok(std::fs::read_to_string(args.string(0)?).ok().into()));
-    // serve(path): a server; each line a client sends is a `line`.
-    add_subscription(host, weak, "serve", |_, args, events| {
-        let server = TestServer::listen(&args.string(0)?, events.to("line"))?;
-        Ok(Handle::new(server))
-    });
-    add(host, weak, "server_send", |b, args| {
-        let text = args.string(1)?;
-        with_server(b, args.u32(0)?, |s| s.send(&text))
-    });
-    add(host, weak, "server_drop", |b, args| with_server(b, args.u32(0)?, TestServer::drop_client));
-}
+        Ok(gtk::IconTheme::for_display(&display).has_icon(&name).into())
+    }
 
-// load_styles(config_dir): the base stylesheet, the default palette and the folder's `style.css` on
-// the display, as a running bar has them, for the docs' screenshots (tools/docs/shots.sh). Returns
-// the sheets' parse errors as `file:line: message`. They stay until the next call replaces them or
-// the runtime is dropped.
-fn register_styles(host: &Host) {
-    let styles = RefCell::new(None);
-    host.add("load_styles", move |args| {
-        let display =
-            gtk::gdk::Display::default().ok_or_else(|| HostError::failed("no display"))?;
-        let dir = std::path::PathBuf::from(args.string(0)?);
-        let errors = Rc::new(RefCell::new(Vec::new()));
-        let sink = errors.clone();
-        // The old sheets come off the display before the new ones go on.
-        *styles.borrow_mut() = None;
-        *styles.borrow_mut() =
-            Some(Styles::new(&display, &dir, move |e| *sink.borrow_mut() = e.to_vec()));
-        Ok(Value::Array(errors.borrow().iter().cloned().map(Value::from).collect()))
-    });
-}
+    fn serve(&self, _: &Rc<Bridge>, path: String, events: Events) -> Result<Handle, HostError> {
+        Ok(Handle::new(TestServer::listen(&path, events.to("line"))?))
+    }
 
-// fake_<service>(snapshot): the daemon as if it sent this (each domain's fake::snapshot_of; tray's
-// fake takes it whole); the first call puts the fake in place of the real backend.
-// <service>_requests(): the requests since the last call, as Rust debug text (power's: the
-// profiles). <service>_following(): what the backend follows.
-fn register_service_fakes(host: &Host, weak: &Weak<Bridge>) {
-    let audio = Rc::new(AudioFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_audio",
-        &audio,
-        |f, v| f.set(snapshot_of(v)),
-        |b, f| b.options.services.typed::<crate::services::AudioService>("audio").use_backend(f),
-    );
-    let requests = audio.clone();
-    host.add("audio_requests", move |_| Ok(debug_texts(&requests.take_requests())));
-    host.add("audio_following", move |_| {
-        let f = audio.following();
+    fn server_send(&self, b: &Rc<Bridge>, server: u32, text: String) -> Result<Value, HostError> {
+        with_server(b, server, |s| s.send(&text))
+    }
+
+    fn server_drop(&self, b: &Rc<Bridge>, server: u32) -> Result<Value, HostError> {
+        with_server(b, server, TestServer::drop_client)
+    }
+
+    fn fake_audio(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.audio.set(
+            b,
+            |f| f.set(snapshot_of(snapshot)),
+            |b, f| b.options.services.typed::<AudioService>("audio").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn audio_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(debug_texts(&self.audio.fake.take_requests()))
+    }
+
+    fn audio_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let f = self.audio.fake.following();
         Ok(Value::object([("devices", f.devices.into()), ("streams", f.streams.into())]))
-    });
-    let battery = Rc::new(BatteryFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_battery",
-        &battery,
-        |f, v| f.set(battery_snapshot(v)),
-        |b, f| {
-            b.options.services.typed::<crate::services::BatteryService>("battery").use_backend(f)
-        },
-    );
-    host.add("battery_following", move |_| Ok(battery.following().into()));
-    let location = Rc::new(LocationFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_location",
-        &location,
-        |f, v| f.set(location_snapshot(v)),
-        |b, f| {
-            b.options.services.typed::<crate::services::LocationService>("location").use_backend(f)
-        },
-    );
-    host.add("location_following", move |_| Ok(location.following().into()));
-    register_media_fake(host, weak);
-    let power = Rc::new(PowerFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_power",
-        &power,
-        |f, v| f.set(power_snapshot(v)),
-        |b, f| b.options.services.typed::<crate::services::PowerService>("power").use_backend(f),
-    );
-    host.add("power_requests", move |_| {
-        Ok(Value::Array(power.take_requests().into_iter().map(Value::from).collect()))
-    });
-    register_network_fake(host, weak);
-    register_bluetooth_fake(host, weak);
-    register_brightness_fake(host, weak);
-    register_system_fake(host, weak);
-    let sensors = Rc::new(SensorsFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_sensors",
-        &sensors,
-        |f, v| f.set(sensors_snapshot(v)),
-        |b, f| {
-            b.options.services.typed::<crate::services::SensorsService>("sensors").use_backend(f)
-        },
-    );
-    host.add("sensors_following", move |_| Ok(sensors.following().into()));
-    let tray = Rc::new(TrayFake::default());
-    add_fake(host, weak, "fake_tray", &tray, TrayFake::set, |b, f| {
-        b.options.services.typed::<crate::services::TrayService>("tray").use_backend(f)
-    });
-    host.add("tray_following", {
-        let tray = tray.clone();
-        move |_| Ok(tray.following().into())
-    });
-    host.add("tray_requests", move |_| Ok(debug_texts(&tray.take_requests())));
-}
+    }
 
-// media_requests(): the requests since the last call, as Rust debug text.
-fn register_media_fake(host: &Host, weak: &Weak<Bridge>) {
-    let media = Rc::new(MediaFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_media",
-        &media,
-        |f, v| f.set(media_snapshot(v)),
-        |b, f| b.options.services.typed::<crate::services::MediaService>("media").use_backend(f),
-    );
-    let requests = media.clone();
-    host.add("media_requests", move |_| Ok(debug_texts(&requests.take_requests())));
-    host.add("media_following", move |_| {
-        let f = media.following();
-        Ok(Value::object([("players", f.players.into()), ("position", f.position.into())]))
-    });
-}
+    fn fake_battery(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.battery.set(
+            b,
+            |f| f.set(battery_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<BatteryService>("battery").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
 
-// system_following(): which of its feeds run.
-fn register_system_fake(host: &Host, weak: &Weak<Bridge>) {
-    let system = Rc::new(SystemFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_system",
-        &system,
-        |f, v| f.set(system_snapshot(v)),
-        |b, f| b.options.services.typed::<crate::services::SystemService>("system").use_backend(f),
-    );
-    host.add("system_following", move |_| {
-        let f = system.following();
+    fn battery_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(self.battery.fake.following().into())
+    }
+
+    fn fake_location(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.location.set(
+            b,
+            |f| f.set(location_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<LocationService>("location").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn location_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(self.location.fake.following().into())
+    }
+
+    fn fake_brightness(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.brightness.set(
+            b,
+            |f| f.set(brightness_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<BrightnessService>("brightness").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn fake_brightness_on_follow(
+        &self,
+        _: &Rc<Bridge>,
+        snapshot: &Value,
+    ) -> Result<Value, HostError> {
+        self.brightness.fake.set_on_follow(brightness_snapshot(snapshot));
+        Ok(Value::Null)
+    }
+
+    fn brightness_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let pair = |(id, level): (String, u32)| Value::Array(vec![id.into(), level.into()]);
+        Ok(Value::Array(self.brightness.fake.take_requests().into_iter().map(pair).collect()))
+    }
+
+    fn brightness_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let f = self.brightness.fake.following();
+        Ok(Value::object([("levels", f.levels.into()), ("live", f.live.into())]))
+    }
+
+    fn fake_sensors(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.sensors.set(
+            b,
+            |f| f.set(sensors_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<SensorsService>("sensors").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn sensors_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(self.sensors.fake.following().into())
+    }
+
+    fn fake_system(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.system.set(
+            b,
+            |f| f.set(system_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<SystemService>("system").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn system_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let f = self.system.fake.following();
         Ok(Value::object([
             ("totals", f.totals.into()),
             ("details", f.details.into()),
             ("processes", f.processes.into()),
         ]))
-    });
-}
+    }
 
-// brightness_requests(): `[id, level]` pairs, `['ddc', 0 or 1]` for the option.
-fn register_brightness_fake(host: &Host, weak: &Weak<Bridge>) {
-    let brightness = Rc::new(BrightnessFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_brightness",
-        &brightness,
-        |f, v| f.set(brightness_snapshot(v)),
-        |b, f| {
-            b.options
-                .services
-                .typed::<crate::services::BrightnessService>("brightness")
-                .use_backend(f)
-        },
-    );
-    let requests = brightness.clone();
-    host.add("brightness_requests", move |_| {
-        let pair = |(id, level): (String, u32)| Value::Array(vec![id.into(), level.into()]);
-        Ok(Value::Array(requests.take_requests().into_iter().map(pair).collect()))
-    });
-    let on_follow = brightness.clone();
-    host.add("fake_brightness_on_follow", move |args| {
-        on_follow.set_on_follow(brightness_snapshot(args.get(0)));
+    fn fake_media(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.media.set(
+            b,
+            |f| f.set(media_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<MediaService>("media").use_backend(f),
+        );
         Ok(Value::Null)
-    });
-    host.add("brightness_following", move |_| {
-        let f = brightness.following();
-        Ok(Value::object([("levels", f.levels.into()), ("live", f.live.into())]))
-    });
-}
+    }
 
-fn register_network_fake(host: &Host, weak: &Weak<Bridge>) {
-    let network = Rc::new(NetworkFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_network",
-        &network,
-        |f, v| f.set(network_snapshot(v)),
-        |b, f| {
-            b.options.services.typed::<crate::services::NetworkService>("network").use_backend(f)
-        },
-    );
-    let requests = network.clone();
-    host.add("network_requests", move |_| Ok(debug_texts(&requests.take_requests())));
-    host.add("network_following", move |_| {
-        let f = network.following();
+    fn media_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(debug_texts(&self.media.fake.take_requests()))
+    }
+
+    fn media_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let f = self.media.fake.following();
+        Ok(Value::object([("players", f.players.into()), ("position", f.position.into())]))
+    }
+
+    fn fake_power(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.power.set(
+            b,
+            |f| f.set(power_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<PowerService>("power").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn power_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(Value::Array(self.power.fake.take_requests().into_iter().map(Value::from).collect()))
+    }
+
+    fn fake_network(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.network.set(
+            b,
+            |f| f.set(network_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<NetworkService>("network").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn network_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(debug_texts(&self.network.fake.take_requests()))
+    }
+
+    fn network_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let f = self.network.fake.following();
         Ok(Value::object([
             ("state", f.state.into()),
             ("networks", f.networks.into()),
             ("rates", f.rates.into()),
         ]))
-    });
-}
+    }
 
-fn register_bluetooth_fake(host: &Host, weak: &Weak<Bridge>) {
-    let bluetooth = Rc::new(BluetoothFake::default());
-    add_fake(
-        host,
-        weak,
-        "fake_bluetooth",
-        &bluetooth,
-        |f, v| f.set(bluetooth_snapshot(v)),
-        |b, f| {
-            b.options
-                .services
-                .typed::<crate::services::BluetoothService>("bluetooth")
-                .use_backend(f)
-        },
-    );
-    let requests = bluetooth.clone();
-    host.add("bluetooth_requests", move |_| Ok(debug_texts(&requests.take_requests())));
-    host.add("bluetooth_following", move |_| {
-        let f = bluetooth.following();
-        Ok(Value::object([("devices", f.devices.into()), ("discovery", f.discovery.into())]))
-    });
-}
-
-// `name(state)` hands `state` to `fake` through `set`; the first call puts `fake` in place with
-// `install`.
-fn add_fake<F: 'static>(
-    host: &Host,
-    weak: &Weak<Bridge>,
-    name: &'static str,
-    fake: &Rc<F>,
-    set: impl Fn(&F, &Value) + 'static,
-    install: impl Fn(&Bridge, Rc<F>) + 'static,
-) {
-    let fake = fake.clone();
-    let installed = Cell::new(false);
-    add(host, weak, name, move |b, args| {
-        set(&fake, args.get(0));
-        if !installed.replace(true) {
-            install(b, fake.clone());
-        }
+    fn fake_bluetooth(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.bluetooth.set(
+            b,
+            |f| f.set(bluetooth_snapshot(snapshot)),
+            |b, f| b.options.services.typed::<BluetoothService>("bluetooth").use_backend(f),
+        );
         Ok(Value::Null)
-    });
-}
+    }
 
-// Each item as Rust debug text.
-fn debug_texts(items: &[impl std::fmt::Debug]) -> Value {
-    Value::Array(items.iter().map(|i| format!("{i:?}").into()).collect())
-}
+    fn bluetooth_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(debug_texts(&self.bluetooth.fake.take_requests()))
+    }
 
-// http_server(): the URL of a local server, started on first use; http_route(path, { status,
-// headers, body }) sets what a path answers (404 until then); http_hits(): each request so far,
-// `{ method, path, query, headers, body }`. Its WebSocket path `/ws` echoes each message;
-// ws_push(text) sends one to every connection, ws_close(code) closes them.
-fn register_http_server(host: &Host) {
-    let server: Rc<RefCell<Option<Rc<FakeServer>>>> = Rc::default();
-    let started = move || -> Result<Rc<FakeServer>, HostError> {
-        let mut slot = server.borrow_mut();
-        if slot.is_none() {
-            *slot = Some(Rc::new(FakeServer::start()?));
-        }
-        slot.clone().ok_or_else(|| HostError::failed("no server"))
-    };
-    let (for_routes, for_hits) = (started.clone(), started.clone());
-    let (for_push, for_close) = (started.clone(), started.clone());
-    host.add("http_server", move |_| Ok(started()?.url().into()));
-    host.add("http_route", move |args| {
-        let route = args.get(1);
+    fn bluetooth_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        let f = self.bluetooth.fake.following();
+        Ok(Value::object([("devices", f.devices.into()), ("discovery", f.discovery.into())]))
+    }
+
+    fn fake_tray(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
+        self.tray.set(
+            b,
+            |f| f.set(snapshot),
+            |b, f| b.options.services.typed::<TrayService>("tray").use_backend(f),
+        );
+        Ok(Value::Null)
+    }
+
+    fn tray_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(debug_texts(&self.tray.fake.take_requests()))
+    }
+
+    fn tray_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(self.tray.fake.following().into())
+    }
+
+    fn http_server(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(self.http()?.url().into())
+    }
+
+    fn http_route(&self, _: &Rc<Bridge>, path: String, route: &Value) -> Result<Value, HostError> {
         let headers = route.get("headers").string_pairs().unwrap_or_default();
         let status = route.get("status").as_i64().and_then(|s| u32::try_from(s).ok());
         let body = route.string("body").unwrap_or_default();
-        for_routes()?
-            .route(&args.string(0)?, Route { status: status.unwrap_or(200), headers, body });
+        self.http()?.route(&path, Route { status: status.unwrap_or(200), headers, body });
         Ok(Value::Null)
-    });
-    host.add("http_hits", move |_| Ok(Value::Array(for_hits()?.hits().iter().map(hit).collect())));
-    host.add("ws_push", move |args| {
-        for_push()?.push(&args.string(0)?);
-        Ok(Value::Null)
-    });
-    host.add("ws_close", move |args| {
-        let code = u16::try_from(args.u32(0)?).map_err(|_| HostError::invalid("a close code"))?;
-        for_close()?.close_sockets(code);
-        Ok(Value::Null)
-    });
-}
+    }
 
-// dbus_service(): starts a private bus with fakes::bus's service on it and points
-// `bar.dbus`'s system and session buses at it; `ok` with `{ name, path, manager }`. The name isn't
-// owned until dbus_own(true); dbus_count(n) sets the service's `Count` as a client would;
-// dbus_server(name) sets the server name its `GetServerInformation` answers. The objects of
-// register_dbus_objects share its connection, so they belong to the same name.
-fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
-    let running: Rc<RefCell<Option<Running>>> = Rc::default();
-    register_dbus_objects(host, &running);
-    let service = {
-        let running = running.clone();
-        move || {
-            running
-                .borrow()
-                .as_ref()
-                .map(|r| r.service.clone())
-                .ok_or_else(|| HostError::failed("no service"))
-        }
-    };
-    let (for_own, for_count, for_server) = (service.clone(), service.clone(), service);
-    add_async(host, weak, "dbus_service", move |b, _, _| {
+    fn http_hits(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(Value::Array(self.http()?.hits().iter().map(hit).collect()))
+    }
+
+    fn ws_push(&self, _: &Rc<Bridge>, text: String) -> Result<Value, HostError> {
+        self.http()?.push(&text);
+        Ok(Value::Null)
+    }
+
+    fn ws_close(&self, _: &Rc<Bridge>, code: u32) -> Result<Value, HostError> {
+        let code = u16::try_from(code).map_err(|_| HostError::invalid("a close code"))?;
+        self.http()?.close_sockets(code);
+        Ok(Value::Null)
+    }
+
+    fn dbus_service(
+        &self,
+        b: &Rc<Bridge>,
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
         let bus = PrivateBus::start().ok_or_else(|| HostError::failed("can't run dbus-daemon"))?;
-        let (weak, running) = (Rc::downgrade(b), running.clone());
-        Ok(async move {
+        let (weak, running) = (Rc::downgrade(b), self.dbus.clone());
+        Ok(Box::pin(async move {
             let (server, client) = (bus.connect().await?, bus.connect().await?);
             let service = Rc::new(FakeService::start(&server)?);
             weak.upgrade().ok_or_else(HostError::cancelled)?.buses.use_private(client);
@@ -476,20 +505,64 @@ fn register_dbus_service(host: &Host, weak: &Weak<Bridge>) {
                 ("manager", fake_bus::MANAGER_PATH),
             ];
             Ok(Value::object(names.map(|(k, v)| (k, Value::from(v)))))
+        }))
+    }
+
+    fn dbus_own(&self, _: &Rc<Bridge>, owned: bool) -> Result<Value, HostError> {
+        self.dbus_service()?.own_name(owned);
+        Ok(Value::Null)
+    }
+
+    fn dbus_count(&self, _: &Rc<Bridge>, count: u32) -> Result<Value, HostError> {
+        self.dbus_service()?.set_count(count);
+        Ok(Value::Null)
+    }
+
+    fn dbus_server(&self, _: &Rc<Bridge>, name: String) -> Result<Value, HostError> {
+        self.dbus_service()?.set_server(&name);
+        Ok(Value::Null)
+    }
+
+    fn dbus_object(&self, _: &Rc<Bridge>, path: String, xml: String) -> Result<Value, HostError> {
+        let running = self.dbus.borrow();
+        let r = running.as_ref().ok_or_else(|| HostError::failed("no service"))?;
+        let object = FakeObject::start(&r.server, &path, &xml)?;
+        r.objects.borrow_mut().remove(&path);
+        r.objects.borrow_mut().insert(path, object);
+        Ok(Value::Null)
+    }
+
+    fn dbus_reply(
+        &self,
+        _: &Rc<Bridge>,
+        path: String,
+        method: String,
+        text: String,
+    ) -> Result<Value, HostError> {
+        self.with_dbus_object(&path, |o| Ok(o.reply(&method, &text).map(|()| Value::Null)?))
+    }
+
+    fn dbus_property(
+        &self,
+        _: &Rc<Bridge>,
+        path: String,
+        name: String,
+        text: String,
+        invalidate: bool,
+    ) -> Result<Value, HostError> {
+        self.with_dbus_object(&path, |o| {
+            Ok(o.set_property(&name, &text, invalidate).map(|()| Value::Null)?)
         })
-    });
-    host.add("dbus_own", move |args| {
-        for_own()?.own_name(args.bool(0)?);
-        Ok(Value::Null)
-    });
-    host.add("dbus_count", move |args| {
-        for_count()?.set_count(args.u32(0)?);
-        Ok(Value::Null)
-    });
-    host.add("dbus_server", move |args| {
-        for_server()?.set_server(&args.string(0)?);
-        Ok(Value::Null)
-    });
+    }
+
+    fn dbus_calls(&self, _: &Rc<Bridge>, path: String) -> Result<Value, HostError> {
+        self.with_dbus_object(&path, |o| Ok(Value::from(o.calls())))
+    }
+}
+
+// Each item as Rust debug text.
+fn debug_texts(items: &[impl std::fmt::Debug]) -> Value {
+    Value::Array(items.iter().map(|i| format!("{i:?}").into()).collect())
 }
 
 /// The private bus while `dbus_service` runs: its service, the connection it serves on, and the
@@ -499,46 +572,6 @@ struct Running {
     server: gio::DBusConnection,
     objects: RefCell<HashMap<String, FakeObject>>,
     _bus: PrivateBus,
-}
-
-// On dbus_service's bus, under its name: dbus_object(path, xml) registers a scripted object
-// (fakes::object), replacing one at `path`; dbus_reply(path, method, text) sets what a method
-// answers, dbus_property(path, name, text, invalidate) sets and announces a property, both as
-// GVariant text; dbus_calls(path) is every call so far.
-fn register_dbus_objects(host: &Host, running: &Rc<RefCell<Option<Running>>>) {
-    let at = |running: &Rc<RefCell<Option<Running>>>| {
-        let running = running.clone();
-        move |path: &str, f: &dyn Fn(&FakeObject) -> Result<Value, HostError>| {
-            let running = running.borrow();
-            let r = running.as_ref().ok_or_else(|| HostError::failed("no service"))?;
-            let objects = r.objects.borrow();
-            f(objects.get(path).ok_or_else(|| HostError::failed("no object there"))?)
-        }
-    };
-    let registering = running.clone();
-    host.add("dbus_object", move |args| {
-        let running = registering.borrow();
-        let r = running.as_ref().ok_or_else(|| HostError::failed("no service"))?;
-        let path = args.string(0)?;
-        let object = FakeObject::start(&r.server, &path, &args.string(1)?)?;
-        r.objects.borrow_mut().remove(&path);
-        r.objects.borrow_mut().insert(path, object);
-        Ok(Value::Null)
-    });
-    let reply = at(running);
-    host.add("dbus_reply", move |args| {
-        let (method, text) = (args.string(1)?, args.string(2)?);
-        reply(&args.string(0)?, &|o| Ok(o.reply(&method, &text).map(|()| Value::Null)?))
-    });
-    let property = at(running);
-    host.add("dbus_property", move |args| {
-        let (name, text, invalidate) = (args.string(1)?, args.string(2)?, args.bool(3)?);
-        property(&args.string(0)?, &|o| {
-            Ok(o.set_property(&name, &text, invalidate).map(|()| Value::Null)?)
-        })
-    });
-    let calls = at(running);
-    host.add("dbus_calls", move |args| calls(&args.string(0)?, &|o| Ok(Value::from(o.calls()))));
 }
 
 fn hit(hit: &Hit) -> Value {

@@ -112,3 +112,18 @@ ok() {
 
 # Proportional set size of the bar under test, in KiB.
 pss() { awk '/^Pss:/ { print $2 }' "/proc/$pid/smaps_rollup"; }
+
+# Resolves the binary path from $1 (an executable path, or a build directory holding `lunebar`).
+resolve_bin() {
+    local target=${1:-}
+    [ -n "$target" ] || {
+        echo "usage: $0 <lunebar-binary> ..." >&2
+        exit 2
+    }
+    [ -d "$target" ] && target="$target/lunebar"
+    [ -x "$target" ] || {
+        echo "not executable: $target" >&2
+        exit 2
+    }
+    realpath "$target"
+}

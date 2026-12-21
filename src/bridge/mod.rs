@@ -2,6 +2,7 @@
 // host functions over them. Rust reaches JS only through `deliver`, which queues while JS runs
 // (re-entry) and dispatches otherwise; host closures hold a `Weak<Bridge>`, so the runtime never
 // keeps its bridge alive.
+pub(crate) mod bindings;
 mod calls;
 mod containers;
 mod core;
@@ -37,7 +38,7 @@ use crate::host::keyring::Keyring;
 use crate::services::Services;
 pub use calls::{Events, add_async, add_opening, add_subscription};
 pub use containers::unparent;
-pub use handles::{Handle, Handles};
+pub use handles::{Handle, Handles, Resource};
 pub use ipc::Kind as IpcKind;
 
 /// Adds an embedder's own host functions to a runtime as it starts.

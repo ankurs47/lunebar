@@ -4,44 +4,13 @@
 use std::rc::Rc;
 
 use super::published::Published;
-use super::table::{Field, ItemMethod, Kind, Table};
+use super::schema;
 use super::{Service, id_arg};
 use crate::compositor::Compositor;
 use crate::compositor::command::Command;
 use crate::compositor::items::{Window, Workspace};
 use crate::engine::{HostError, Value};
 use crate::source::Notifier;
-
-static TABLE: Table = Table {
-    name: "compositor",
-    fields: &[
-        Field::new("available", Kind::Constant),
-        Field::new("name", Kind::Constant),
-        Field::new("workspaces", Kind::List),
-        Field::new("windows", Kind::List),
-        Field::new("focused_workspace", Kind::Item("workspaces")),
-        Field::new("focused_window", Kind::Item("windows")),
-        Field::new("keyboard_layout", Kind::Value),
-        Field::new("keyboard_layouts", Kind::Value),
-        Field::new("mode", Kind::Value),
-        Field::new("overview", Kind::Value),
-    ],
-    methods: &[
-        "focus_workspace",
-        "set_keyboard_layout_index",
-        "next_keyboard_layout",
-        "toggle_overview",
-        "power_off_monitors",
-        "quit",
-    ],
-    item_methods: &[
-        ItemMethod { list: "workspaces", name: "focus", method: "focus_workspace" },
-        ItemMethod { list: "windows", name: "focus", method: "focus_window" },
-        ItemMethod { list: "windows", name: "close", method: "close_window" },
-        ItemMethod { list: "windows", name: "move_to", method: "move_window" },
-    ],
-    ..Table::NONE
-};
 
 pub struct CompositorService {
     compositor: Rc<Compositor>,
@@ -52,7 +21,7 @@ pub struct CompositorService {
 
 impl CompositorService {
     pub fn new(compositor: Rc<Compositor>) -> Rc<Self> {
-        let published = Published::ready(&TABLE, values(&compositor));
+        let published = Published::ready(&schema::COMPOSITOR, values(&compositor));
         let service = Rc::new(Self { compositor, published, follower: Notifier::default() });
         let weak = Rc::downgrade(&service);
         service.compositor.listen(move || {
@@ -158,7 +127,7 @@ mod tests {
     use super::*;
     use crate::compositor::caps::{Cap, Caps};
     use crate::compositor::fake::Fake;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn faked(workspaces: Vec<Workspace>) -> (Rc<CompositorService>, Rc<Fake>) {
         let service = CompositorService::new(Compositor::new("generic", |_| None));
@@ -211,6 +180,6 @@ mod tests {
         let window = Window { id: "w".into(), ..Window::default() };
         let caps = Caps::of(&[Cap::Workspaces, Cap::Windows]);
         service.compositor.fake(fake, caps, vec![ws("1", true)], vec![window]);
-        assert_typedefs_match(&service.published);
+        assert_schema_matches(&service.published);
     }
 }

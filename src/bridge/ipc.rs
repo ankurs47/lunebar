@@ -12,7 +12,8 @@ use std::time::Duration;
 use futures_channel::oneshot;
 use gtk::glib;
 
-use super::{Bridge, Handle, add, add_subscription};
+use super::bindings::ipc as host_ipc;
+use super::{Bridge, Events, Handle};
 use crate::engine::{Delivery, Host, HostError, Value};
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -106,25 +107,40 @@ fn is_name(name: &str) -> bool {
 }
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // ipc_on(name): holds `name` until it's freed; each request is a `call`.
-    add_subscription(host, weak, "ipc_on", |b, args, events| {
-        Ok(Handle::new(b.ipc.register(&args.string(0)?, events.callback())?))
-    });
-    // ipc_command(command): as ipc_on, for one of lunebar's own commands.
-    add_subscription(host, weak, "ipc_command", |b, args, events| {
-        Ok(Handle::new(b.ipc.insert(Kind::Command, &args.string(0)?, events.callback())?))
-    });
-    // ipc_reply(request, ok, value): the handler's answer; `value` is the error message when not ok.
-    add(host, weak, "ipc_reply", |b, args| {
-        let value = args.get(2).clone();
-        let answer = if args.bool(1)? {
-            Ok(value)
+    host_ipc::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_ipc::Handlers for Handlers {
+    fn ipc_on(&self, b: &Rc<Bridge>, name: String, events: Events) -> Result<Handle, HostError> {
+        Ok(Handle::new(b.ipc.register(&name, events.callback())?))
+    }
+
+    fn ipc_command(
+        &self,
+        b: &Rc<Bridge>,
+        command: String,
+        events: Events,
+    ) -> Result<Handle, HostError> {
+        Ok(Handle::new(b.ipc.insert(Kind::Command, &command, events.callback())?))
+    }
+
+    fn ipc_reply(
+        &self,
+        b: &Rc<Bridge>,
+        request: u32,
+        ok: bool,
+        value: &Value,
+    ) -> Result<Value, HostError> {
+        let answer = if ok {
+            Ok(value.clone())
         } else {
             Err(value.as_str().map_or_else(|| "the handler failed".to_owned(), str::to_owned))
         };
-        b.ipc.reply(args.u32(0)?, answer);
+        b.ipc.reply(request, answer);
         Ok(Value::Null)
-    });
+    }
 }
 
 impl Bridge {

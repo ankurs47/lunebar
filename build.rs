@@ -2,6 +2,11 @@
 // config (`js/`, served as `lunebar:/<path>`) and the CSS (`data/`), so a new file needs no
 // registration (architecture.md, "One executable"). The icons in `data/icons/` go into a GResource
 // instead, where GTK's icon theme looks them up (icons.md).
+#[path = "build/host.rs"]
+mod host;
+#[path = "build/services.rs"]
+mod services;
+
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,6 +21,8 @@ fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("set by cargo"));
     embed_files(&manifest);
     compile_icons(&manifest);
+    services::generate(&manifest);
+    host::generate(&manifest);
 }
 
 fn embed_files(manifest: &Path) {

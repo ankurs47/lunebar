@@ -1,4 +1,4 @@
-// Plain values: all that crosses between Rust and JS (architecture.md, "The JS engine").
+// Plain values: all that crosses between Rust and JS (host.md, "Values").
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -204,6 +204,13 @@ impl Args {
         v.ok_or_else(|| self.wrong(i, "a whole number"))
     }
 
+    pub fn opt_u32(&self, i: usize) -> Result<Option<u32>, HostError> {
+        match self.get(i) {
+            Value::Null => Ok(None),
+            _ => self.u32(i).map(Some),
+        }
+    }
+
     pub fn i64(&self, i: usize) -> Result<i64, HostError> {
         self.get(i).as_i64().ok_or_else(|| self.wrong(i, "a whole number"))
     }
@@ -214,6 +221,18 @@ impl Args {
 
     pub fn bool(&self, i: usize) -> Result<bool, HostError> {
         self.get(i).as_bool().ok_or_else(|| self.wrong(i, "true or false"))
+    }
+
+    pub fn opt_bool(&self, i: usize) -> Result<Option<bool>, HostError> {
+        match self.get(i) {
+            Value::Null => Ok(None),
+            _ => self.bool(i).map(Some),
+        }
+    }
+
+    /// The arguments from index `start` onward; empty when fewer were passed.
+    pub fn rest(&self, start: usize) -> &[Value] {
+        self.0.get(start..).unwrap_or(&[])
     }
 
     pub fn strings(&self, i: usize) -> Result<Vec<String>, HostError> {
@@ -425,5 +444,19 @@ mod tests {
         let v = Value::object([("a", Value::Int(1))]);
         assert_eq!(v.get("a"), &Value::Int(1));
         assert!(v.get("b").is_null());
+    }
+
+    #[test]
+    fn optional_and_rest_arguments() {
+        let args = Args(vec![Value::Int(7), Value::Null, Value::Bool(true), "x".into()]);
+        assert_eq!(args.opt_u32(0), Ok(Some(7)));
+        assert_eq!(args.opt_u32(1), Ok(None));
+        assert_eq!(args.opt_u32(9), Ok(None));
+        assert!(args.opt_u32(3).is_err());
+        assert_eq!(args.opt_bool(1), Ok(None));
+        assert_eq!(args.opt_bool(2), Ok(Some(true)));
+        assert!(args.opt_bool(0).is_err());
+        assert_eq!(args.rest(2), &[Value::Bool(true), "x".into()]);
+        assert!(args.rest(9).is_empty());
     }
 }

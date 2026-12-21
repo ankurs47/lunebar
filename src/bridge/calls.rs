@@ -1,4 +1,4 @@
-// The three kinds of host function that report later (architecture.md, "The bridge"), each
+// The three kinds of host function that report later (host.md, "Calls that report later"), each
 // registered through one function that takes the trailing `token, callback` off the arguments and
 // speaks the protocol, so a handler only does its own part:
 // - a request (`add_async`) answers once, `ok` with its value or `err`;

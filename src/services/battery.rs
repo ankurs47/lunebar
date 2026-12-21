@@ -7,24 +7,9 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::table::{Field, Kind, Table};
+use super::schema;
 use crate::battery::{Backend, Device, Snapshot};
 use crate::engine::Value;
-
-static TABLE: Table = Table {
-    name: "battery",
-    fields: &[
-        Field::new("available", Kind::Value).feed("battery"),
-        Field::new("percent", Kind::Value).feed("battery"),
-        Field::new("state", Kind::Value).feed("battery"),
-        Field::new("on_battery", Kind::Value).feed("battery"),
-        Field::new("time_to_empty", Kind::Value).feed("battery"),
-        Field::new("time_to_full", Kind::Value).feed("battery"),
-        Field::new("rate", Kind::Value).feed("battery"),
-        Field::new("devices", Kind::List).feed("battery"),
-    ],
-    ..Table::NONE
-};
 
 pub struct BatteryService {
     backed: Rc<Backed<dyn Backend>>,
@@ -32,7 +17,8 @@ pub struct BatteryService {
 
 impl BatteryService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
-        let backed = Backed::new(&TABLE, backend, |feeds| feeds.running("battery"), values);
+        let backed =
+            Backed::new(&schema::BATTERY, backend, |feeds| feeds.running("battery"), values);
         Rc::new(Self { backed })
     }
 
@@ -99,7 +85,7 @@ fn device(d: &Device) -> Value {
 mod tests {
     use super::*;
     use crate::battery::fake::Fake;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn dev(id: &str, kind: &'static str, name: &str) -> Device {
         Device {
@@ -191,6 +177,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

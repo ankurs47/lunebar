@@ -57,23 +57,23 @@ source_tar | podman run --rm -i --env STEPS="$steps" --env CYCLES="${CYCLES:-60}
                     --target x86_64-unknown-linux-gnu 2>&1 | grep -E "^test result|FAILED|ERROR"
                 RUSTFLAGS=-Zsanitizer=address cargo +nightly build -q \
                     --target x86_64-unknown-linux-gnu
-                tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug \
+                tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug/lunebar \
                     || { sway_log; exit 1; } ;;
             smoke)
                 step smoke
                 # Compiled before Sway starts, as in CI.
                 cargo build -q --release
-                cargo test -q --release --no-run --test js --test styles
-                tools/bench/run.sh cargo test -q --release --test js || { sway_log; exit 1; }
-                tools/bench/run.sh tests/smoke/bars.sh target/release || { sway_log; exit 1; }
+                cargo test -q --release --no-run --test styles
+                tools/bench/run.sh tests/js/run.py target/release/lunebar || { sway_log; exit 1; }
+                tools/bench/run.sh tests/smoke/bars.sh target/release/lunebar || { sway_log; exit 1; }
                 tools/bench/run.sh cargo test -q --release --test styles || { sway_log; exit 1; }
-                tools/bench/run.sh tests/smoke/styles.sh target/release || { sway_log; exit 1; }
-                tools/bench/run.sh tests/smoke/screenshots.sh target/release || { sway_log; exit 1; }
-                tools/bench/run.sh tests/smoke/ipc.sh target/release || { sway_log; exit 1; } ;;
+                tools/bench/run.sh tests/smoke/styles.sh target/release/lunebar || { sway_log; exit 1; }
+                tools/bench/run.sh tests/smoke/screenshots.sh target/release/lunebar || { sway_log; exit 1; }
+                tools/bench/run.sh tests/smoke/ipc.sh target/release/lunebar || { sway_log; exit 1; } ;;
             perf)
                 step perf
-                tools/bench/run.sh tests/perf/churn.sh target/release "$CYCLES" || { sway_log; exit 1; }
-                tools/bench/run.sh tests/perf/budget.sh target/release || { sway_log; exit 1; } ;;
+                tools/bench/run.sh tests/perf/churn.sh target/release/lunebar "$CYCLES" || { sway_log; exit 1; }
+                tools/bench/run.sh tests/perf/budget.sh target/release/lunebar || { sway_log; exit 1; } ;;
             *)
                 echo "unknown step: $s (build test sanitizers smoke perf)"; exit 2 ;;
         esac

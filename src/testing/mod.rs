@@ -12,8 +12,8 @@ pub mod bluez;
 pub mod geoclue;
 pub mod notifications;
 pub mod profile_calls;
+pub mod schema;
 pub mod sysfs;
-pub mod typedefs;
 
 /// A fresh folder, removed with everything in it when dropped.
 pub fn temp_dir() -> TempDir {

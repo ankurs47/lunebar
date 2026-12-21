@@ -8,43 +8,12 @@ use std::rc::{Rc, Weak};
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
+use super::schema;
 use super::setter::{Setter, nothing_sent};
-use super::table::{Field, ItemMethod, Kind, MethodOptions, Table};
 use super::{AsyncResult, Service, failed, id_arg};
 use crate::engine::{HostError, Value};
 use crate::network::{Backend, Follow, Link, Network, Profile, Request, Snapshot};
 use crate::source::Write;
-
-static TABLE: Table = Table {
-    name: "network",
-    fields: &[
-        Field::new("available", Kind::Value),
-        Field::new("state", Kind::Value).feed("state"),
-        Field::new("connectivity", Kind::Value).feed("state"),
-        Field::new("links", Kind::List).feed("state"),
-        Field::new("primary", Kind::Item("links")).feed("state"),
-        Field::new("has_wifi", Kind::Value).feed("state"),
-        Field::new("wifi_enabled", Kind::Value).feed("state").writable(),
-        Field::new("connections", Kind::List).feed("state"),
-        Field::new("networks", Kind::List).feed("networks"),
-        Field::new("rx_rate", Kind::Value).feed("rates"),
-        Field::new("tx_rate", Kind::Value).feed("rates"),
-    ],
-    async_methods: &["scan"],
-    async_item_methods: &[
-        ItemMethod { list: "networks", name: "join", method: "join_network" },
-        ItemMethod { list: "networks", name: "forget", method: "forget_network" },
-        ItemMethod { list: "links", name: "deactivate", method: "deactivate_link" },
-        ItemMethod { list: "connections", name: "activate", method: "activate_profile" },
-        ItemMethod { list: "connections", name: "deactivate", method: "deactivate_profile" },
-    ],
-    method_options: &[MethodOptions {
-        method: "join_network",
-        api: "network.join",
-        strings: &["password"],
-    }],
-    ..Table::NONE
-};
 
 pub struct NetworkService {
     backed: Rc<Backed<dyn Backend>>,
@@ -54,7 +23,7 @@ pub struct NetworkService {
 impl NetworkService {
     pub fn new(backend: Rc<dyn Backend>) -> Rc<Self> {
         Rc::new_cyclic(|weak: &Weak<Self>| Self {
-            backed: Backed::new(&TABLE, backend, follow, values),
+            backed: Backed::new(&schema::NETWORK, backend, follow, values),
             setter: Setter::new("network", sender(weak.clone())),
         })
     }
@@ -204,7 +173,7 @@ mod tests {
     use super::*;
     use crate::network::fake::Fake;
     // The fake settles at once, so its futures are ready when first polled.
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
     use crate::testing::{on_main_context, settled};
 
     fn snapshot() -> Snapshot {
@@ -313,6 +282,6 @@ mod tests {
         let (service, fake) = faked();
         let work = Profile { id: "u".into(), name: "Work".into(), kind: "vpn", active: false };
         fake.set(Snapshot { connections: vec![work], ..snapshot() });
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

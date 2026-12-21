@@ -1,12 +1,12 @@
 #!/bin/bash
 # The bar built with AddressSanitizer, inside headless Sway, with a config that imports modules:
 #   RUSTFLAGS=-Zsanitizer=address cargo +nightly build --target x86_64-unknown-linux-gnu
-#   tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug
+#   tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug/lunebar
 # Lets the config load, quits the bar with SIGTERM (a clean exit), and fails on any leak
 # LeakSanitizer reports or any memory error, after tests/perf/lsan.supp.
 # shellcheck source=../smoke/lib.sh
 source "$(dirname "$0")/../smoke/lib.sh"
-build=$1
+lunebar=$(resolve_bin "${1:-}")
 here=$(cd "$(dirname "$0")" && pwd)
 config=$(mktemp -d)
 trap 'stop; rm -rf "$log" "$config"' EXIT
@@ -27,7 +27,7 @@ scenario="no leaks or memory errors under LeakSanitizer"
 # gc-friendly makes GLib clear freed memory so stale pointers don't hide leaks.
 XDG_CONFIG_HOME=$config G_DEBUG=gc-friendly ASAN_OPTIONS=detect_leaks=1 \
     LSAN_OPTIONS="suppressions=$here/lsan.supp:print_suppressions=0" \
-    start "$build/lunebar"
+    start "$lunebar"
 
 logged 'running /'
 # The config can load before the application has started; its bar reserving space means it has,

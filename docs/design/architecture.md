@@ -45,8 +45,8 @@ a timeout, not pool jobs. Rules:
 - No synchronous D-Bus: a call needing the bar itself to answer (its own StatusNotifierWatcher)
   would block until GIO's 25 s timeout.
 - No nested main loops.
-- Everything that waits has a timeout (`bar.http`, D-Bus, WebSocket requests, the Wayland registry
-  probe: 5 s, then the backend counts as missing).
+- Everything that waits has a timeout ([host.md](host.md#timeouts) lists them; past the Wayland
+  registry probe's 5 s, the backend counts as missing).
 - Waits end with their owner, too: a host call passes the owner's `gio::Cancellable` to
   `io::within(limit, cancel, operation, message)`, which ends the wait at the limit or when the
   owner's token is cancelled. Dropping the operation cancels the GIO call; the token itself is
@@ -189,6 +189,7 @@ js/             Embedded; imported as lunebar:/<path>
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns
   default/      The default config
+schema/         Shared contract schemas (`services.json` and `host.json` generate Rust and JS bindings/types)
 data/           base.css, themes, icons (written by tools/icons/vendor.sh)
 tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
 types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)
@@ -196,29 +197,17 @@ types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)
 
 ## The JS engine
 
-`src/engine/` is the only code that knows QuickJS-ng, so swapping engines touches one module:
-
-```rust
-pub trait JsEngine {
-    fn new(loader: ModuleLoader, host: &HostTable) -> Result<Self, JsError> where Self: Sized;
-    fn import(&self, specifier: &str) -> Result<(), JsError>;      // drains jobs
-    fn dispatch(&self, id: u32, kind: &str, payload: Value) -> Result<(), JsError>;
-    fn set_deadline(&self, deadline: Option<Instant>);             // uncatchable error past it
-    fn memory(&self) -> MemoryUsage;
-    fn shutdown(&mut self);                                        // frees dispatch
-}
-```
+`src/engine/` is the only code that knows QuickJS-ng, so swapping engines touches one module.
+`JsEngine` (`new`, `import`, `dispatch`, `memory`, `shutdown`) is all the rest of the program
+sees; `Host` carries what every engine shares: the host functions, the re-entry queue, the module
+loader and where uncaught errors go. What an engine must do (entries, values, errors, modules) is
+the protocol in [host.md](host.md).
 
 - `Value` is a plain value (`Null`, `Bool`, `Int`, `Float`, `String`, `Array`, `Object`); host
   functions never see engine handles. The JS layer uses standard ES2023 only.
-- `JsError` carries message, stack and the top frame's `file:line`.
+- `JsError` carries name, message, stack and the top frame's `file:line`.
 - The engine installs only `__host` and a promise rejection tracker. `setTimeout`/`setInterval`
-  (`host.js`) and `console` (`console.js`) are JS on host functions; `host.js` deletes `__host`.
-- Promise jobs drain at the end of every entry, so a frame never shows a half-applied update.
-
-**Modules.** Built-ins are `lunebar:/<path>`; the bare `lunebar` maps to the layer. Config files
-are absolute paths; relative specifiers resolve against the importer. The loader records every
-file it loads: that list is what reload watches.
+  (`host.js`) and `console` (`console.js`) are JS on host functions.
 
 ## The bridge
 
@@ -227,45 +216,22 @@ tokens and pending calls live in Rust tables keyed by `u32`; JS keeps callbacks 
 GTK closures capture only ids and a `Weak<Bridge>`, so there are no cross-heap cycles; a leak can
 only be an unfreed handle, which `handle_counts` shows.
 
+The protocol the bridge keeps with JS (the three kinds of call, `ended` ordering, value types and
+`JsonText`, error kinds, re-entry and entries, handle freeing) is [host.md](host.md). How it is
+built:
+
 - **Host functions:** `fn(&Bridge, Args) -> Result<Value, HostError>`, registered by name. Only
-  `js/lunebar/host.js` calls them. One that reports later is one of three kinds, each registered
-  through one function in `bridge/calls.rs` that takes the trailing `token, callback` off the
-  arguments, and called through its match in `host.js`:
-
-  | Kind | Rust | JS | Answer |
-  |---|---|---|---|
-  | Request (`http`, `pick`, `dbus_call`) | `add_async` | `request(owner, name, ...args)` | `ok` or `err`, once |
-  | Opening (`socket`, `dbus_proxy`) | `add_opening` | `open(owner, name, args, on_event)` | `ok` with the handle, or `err` |
-  | Subscription (`connect`, `spawn`, `timeout`) | `add_subscription` | `subscribe(owner, name, args, on_event)` | the handle, at once |
-
-  An opening's and a subscription's reports arrive on the same callback through `Events`; one that
-  ends (a stream closing, a timer firing) reports `ended` last, the host forgets its handle, and
-  `host.js` its callback. JS holds both as a `HostHandle`, closed with its owner or by `close()`,
-  which frees the handle and forgets the callback once. Only `host.js` registers and forgets
-  callbacks.
-- **Declaration:** `js/lunebar/host_functions.d.ts` declares every host function once, by kind
-  (`Functions`, `Requests`, `Openings`, `Subscriptions`): its arguments, its result, and the
-  events it reports as a union of `[kind, payload]` tuples (`StreamEvent = ['lines', string] |
-  ['ended', StreamEnd]`). `host` is typed from it, and `request`, `open` and `subscribe` take a
-  name of their kind, its arguments and a handler for its events, so `tsc` checks every call, its
-  result, and narrows the payload on `kind` in the handler. D-Bus values and picked output cross
-  as JSON text (parsing it in QuickJS is cheaper than building large trees through the engine),
-  declared as `JsonText<T>`, which tsc doesn't take as a string: `host.js`'s `parse_json` reads
-  it, so a missing parse is a type error. A Rust test (`app/host.rs`) checks the declared names
-  against those registered (the bridge's, the tests', the app's and the engine's own), so adding
-  or renaming a host function means declaring it.
-- **Errors:** a `HostError`'s kind is the JS error's class. A wrong argument (`Invalid`, a
-  `TypeError`) is prefixed with the host function's name where the engine throws it, so handlers
-  don't write it; a wrong use of a service or API by the config (`Usage`, also a `TypeError`) and
-  a failure (`Error`) say what failed themselves. The engine throws a real `TypeError`; `host.js`
-  gives an `err` answer its class (`AbortError`, `PickError`, `TypeError`), so `instanceof` works
-  on everything the host sends.
-- **Re-entry:** GTK emits some signals synchronously inside a call (`set_text`, `emit_clicked`).
-  A delivery that arrives while JS runs is queued, and the host-call wrapper runs the queue before
-  every host call returns.
-- **Entry** (`enter`): run the call, drain jobs, run queued deliveries, repeat until both are empty
-  (`settle`). An `EnterGuard` marks the host as running and starts the 5 s clock, and undoes both
-  when dropped, so a panic can't leave the next entry queueing its deliveries forever.
+  `js/lunebar/host.js` calls them. One that reports later is registered through `add_async`,
+  `add_opening` or `add_subscription` in `bridge/calls.rs`, which takes the trailing
+  `token, callback` off the arguments; its reports go through `Events`.
+- **Declaration:** `schema/host.json` declares every host function once (group, kind, arguments,
+  result, events), test hooks included. `tools/schema/host.py` generates
+  `js/lunebar/host_functions.d.ts`, and `build.rs` (`build/host.rs`) generates the typed Rust
+  argument parsing and registration traits, so `tsc` and `rustc` check both sides against one
+  source. `host` is typed from `host_functions.d.ts`, and `request`, `open` and `subscribe` take a
+  name of their kind, its arguments and a handler for its events.
+- **Entry** (`enter`): an `EnterGuard` marks the host as running and starts the 5 s clock, and
+  undoes both when dropped, so a panic can't leave the next entry queueing its deliveries forever.
 - **Engine access:** the bridge keeps its engine as `Option<Rc<Engine>>` and clones the `Rc` out
   to import or dispatch, so no `RefCell` borrow is held while JS runs: JS may call `shutdown`
   (a config that exits) or trigger a delivery from inside a host call. The engine is dropped when
@@ -337,8 +303,12 @@ A reload runtime may only report how loading went until it is accepted.
 Built-in services share one core implementing [the lifecycle](services.md#lifecycle):
 
 - One instance per process, made on first access, kept across reloads.
-- **A field table** per service: fields (name, type, feed, writable), items' fields, methods, async
-  methods, events. The JS wrapper reads it; `svc.js`'s typedefs are tested against it.
+- **A schema per service** in `schema/services.json`: fields (name, kind, type, feed, writable),
+  items' fields and methods, live records, service methods, holds and method options. `build.rs`
+  generates Rust's `Table`s from it; `tools/schema/services.py` generates
+  `js/lunebar/service_tables.js` (read by `service.js`, so `service_state` sends values, not
+  shapes) and `js/lunebar/service_types.d.ts` (re-exported by `svc.js`). Tests check published
+  values against each service's schema (`src/testing/schema.rs`).
 - **Feeds** with `acquire`/`release`, linger timers, "connected while any feed runs". A lease is a
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,
@@ -412,7 +382,7 @@ task frees its own entry), `dbus::WatchedProxy` (a proxy's handlers), `dbus::Pro
 | Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/` and `src/fakes/`, a fake clock for timing |
 | Compositor backends | Recorded IPC replayed by a fake socket server |
 | D-Bus services | `python-dbusmock` on a private bus; the `dbus` primitives and the tray against `fakes::bus::PrivateBus`, passed as `dbus::Bus::Given` |
-| JS layer | `tests/js/` through `lunebar --test <file>`, which boots the runtime without bars |
+| JS layer | `tests/js/run.py <binary>` (and `cargo test --test js`), running each module through `lunebar --test <file>` without bars |
 | Whole bar | `tests/smoke/` in headless Sway: exclusive zone, hotplug, reload, IPC |
 | CSS | `tests/smoke/screenshots.sh`: each config in `tests/smoke/screenshots/` captured with `grim` and compared with its reference image (below) |
 | Leaks | ASan/LSan job; tests check freeing with weak refs and `handle_counts`; `tests/perf/churn.sh` (60 hotplugs and reloads, PSS growth under 2 MiB) |

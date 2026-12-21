@@ -1638,814 +1638,626 @@ type Entry = {
     live: boolean;
 };
 
-type Signal<T = any> = Signal$3<T>;
-type Writable<T = any> = Writable$1<T>;
-type Workspace = {
-    /**
-     * the compositor's id
-     */
+// Generated from schema/services.json by tools/schema/services.py. Do not edit by hand.
+
+
+
+/** `kind` is the port's type (`'headphones'`, `'speaker'`, `'hdmi'`, ...) or `null` */
+interface AudioPort {
     id: string;
-    /**
-     * 1-based position on its output
-     */
-    index: Signal<number>;
-    /**
-     * `null` when unnamed
-     */
-    name: Signal<string | null>;
-    /**
-     * the output's connector name, or `null`
-     */
-    output: Signal<string | null>;
-    /**
-     * shown on its output
-     */
-    active: Signal<boolean>;
-    focused: Signal<boolean>;
-    urgent: Signal<boolean>;
+    name: string;
+    available: boolean;
+    kind: string | null;
+}
+
+type BatteryState =
+    | 'charging'
+    | 'discharging'
+    | 'full'
+    | 'not_charging'
+    | 'empty'
+    | 'unknown';
+
+type SensorKind = 'temperature' | 'fan' | 'voltage' | 'current' | 'power';
+
+type LinkKind = 'wifi' | 'ethernet' | 'vpn' | 'other';
+
+/** one entry of a tray item's menu, a plain object */
+interface TrayMenuEntry {
+    id: number;
+    /** mnemonic underscores taken out */
+    label: string;
+    /** a theme icon name or a file */
+    icon: string | null;
+    enabled: boolean;
+    separator: boolean;
+    toggle: 'check' | 'radio' | null;
+    checked: boolean;
+    /** it opens a submenu; its `children` may come only from `item.menu(entry.id)` */
+    submenu: boolean;
+    children: TrayMenuEntry[];
+}
+
+/** what a player lets a client do */
+interface MediaCan {
+    play: boolean;
+    pause: boolean;
+    next: boolean;
+    previous: boolean;
+    seek: boolean;
+    /** brings its window forward */
+    raise: boolean;
+}
+
+/** a live item of `svc.compositor.workspaces` */
+interface Workspace {
+    /** the compositor's id */
+    id: string;
+    /** 1-based position on its output */
+    index: Signal$3<number>;
+    /** `null` when unnamed */
+    name: Signal$3<string | null>;
+    /** the output's connector name, or `null` */
+    output: Signal$3<string | null>;
+    /** shown on its output */
+    active: Signal$3<boolean>;
+    focused: Signal$3<boolean>;
+    urgent: Signal$3<boolean>;
     focus: () => void;
-};
-type Window = {
+}
+
+/** a live item of `svc.compositor.windows` */
+interface Window {
     id: string;
-    title: Signal<string>;
-    app_id: Signal<string>;
-    /**
-     * the workspace's id, or `null` where the backend
-     * can't tell
-     */
-    workspace: Signal<string | null>;
-    /**
-     * the output's connector name, or `null`
-     */
-    output: Signal<string | null>;
-    focused: Signal<boolean>;
-    urgent: Signal<boolean>;
-    floating: Signal<boolean>;
-    fullscreen: Signal<boolean>;
-    /**
-     * in a scrolling layout, else `null`
-     */
-    column: Signal<number | null>;
+    title: Signal$3<string>;
+    app_id: Signal$3<string>;
+    /** the workspace's id, or `null` where the backend can't tell */
+    workspace: Signal$3<string | null>;
+    /** the output's connector name, or `null` */
+    output: Signal$3<string | null>;
+    focused: Signal$3<boolean>;
+    urgent: Signal$3<boolean>;
+    floating: Signal$3<boolean>;
+    fullscreen: Signal$3<boolean>;
+    /** in a scrolling layout, else `null` */
+    column: Signal$3<number | null>;
     focus: () => void;
     close: () => void;
     move_to: (workspace_id: string) => void;
-};
-type CompositorService = {
+}
+
+interface CompositorService {
     available: true;
-    /**
-     * `'hyprland'`, `'niri'`, `'generic'`, ...: for compositor-specific
-     * commands only
-     */
+    /** 'hyprland', 'niri', 'generic', ...: for compositor-specific commands only */
     name: string;
-    /**
-     * by output, then index
-     */
-    workspaces: Signal<Workspace[]>;
-    windows: Signal<Window[]>;
-    focused_workspace: Signal<Workspace | null>;
-    focused_window: Signal<Window | null>;
-    keyboard_layout: Signal<string | null>;
-    keyboard_layouts: Signal<string[]>;
-    /**
-     * the binding mode or submap's name, `null` in the
-     * default one
-     */
-    mode: Signal<string | null>;
-    overview: Signal<boolean>;
+    /** by output, then index */
+    workspaces: Signal$3<Workspace[]>;
+    windows: Signal$3<Window[]>;
+    focused_workspace: Signal$3<Workspace | null>;
+    focused_window: Signal$3<Window | null>;
+    keyboard_layout: Signal$3<string | null>;
+    keyboard_layouts: Signal$3<string[]>;
+    /** the binding mode or submap's name, `null` in the default one */
+    mode: Signal$3<string | null>;
+    overview: Signal$3<boolean>;
     focus_workspace: (id: string) => void;
     set_keyboard_layout_index: (index: number) => void;
     next_keyboard_layout: () => void;
     toggle_overview: () => void;
     power_off_monitors: () => void;
     quit: () => void;
-};
-type AudioPort = {
+}
+
+/** a live item of `svc.audio.sinks` or `.sources` */
+interface AudioDevice {
+    /** the Pulse name */
     id: string;
-    name: string;
-    available: boolean;
-    kind: string | null;
-};
-type AudioDevice = {
+    /** its description */
+    name: Signal$3<string>;
+    /** the server's nickname for it, else `name`; a custom `source` may leave it out */
+    short_name?: Signal$3<string>;
+    /** an icon name, or `null` */
+    icon: Signal$3<string | null>;
     /**
-     * the Pulse name
+     * 'headphone', 'headset', 'speaker', 'tv', ..., or `null`; a custom `source` may leave it out
      */
-    id: string;
-    /**
-     * its description
-     */
-    name: Signal<string>;
-    /**
-     * the server's nickname for it, else `name`; a custom
-     * `source` may leave it out
-     */
-    short_name?: Signal<string>;
-    /**
-     * an icon name, or `null`
-     */
-    icon: Signal<string | null>;
-    /**
-     * `'headphone'`, `'headset'`, `'speaker'`,
-     * `'tv'`, ..., or `null`; a custom `source` may leave it out
-     */
-    form_factor?: Signal<string | null>;
-    /**
-     * percent; `null` without channels
-     */
-    volume: Writable<number | null>;
-    muted: Writable<boolean>;
-    default: Signal<boolean>;
-    ports: Signal<AudioPort[]>;
-    /**
-     * the active port's id, or `null`
-     */
-    port: Writable<string | null>;
+    form_factor?: Signal$3<string | null>;
+    /** percent; `null` without channels */
+    volume: Writable$1<number | null>;
+    muted: Writable$1<boolean>;
+    default: Signal$3<boolean>;
+    ports: Signal$3<AudioPort[]>;
+    /** the active port's id, or `null` */
+    port: Writable$1<string | null>;
     make_default: () => void;
-};
-type AudioStream = {
+}
+
+/** a live item of `svc.audio.streams` or `.recordings` */
+interface AudioStream {
     id: number;
-    /**
-     * the application's name, or `null`
-     */
-    app: Signal<string | null>;
-    /**
-     * for `bar.icon.app`, or `null`
-     */
-    app_id: Signal<string | null>;
-    /**
-     * the media's name, or `null`
-     */
-    title: Signal<string | null>;
-    volume: Writable<number | null>;
-    muted: Writable<boolean>;
-    /**
-     * the sink's or source's id
-     */
-    device: Signal<string | null>;
+    /** the application's name, or `null` */
+    app: Signal$3<string | null>;
+    /** for `bar.icon.app`, or `null` */
+    app_id: Signal$3<string | null>;
+    /** the media's name, or `null` */
+    title: Signal$3<string | null>;
+    volume: Writable$1<number | null>;
+    muted: Writable$1<boolean>;
+    /** the sink's or source's id */
+    device: Signal$3<string | null>;
     move_to: (device_id: string) => void;
-};
-type AudioService = {
-    /**
-     * the audio server answers
-     */
-    available: Signal<boolean>;
-    /**
-     * the default output
-     */
-    sink: Signal<AudioDevice | null>;
-    /**
-     * the default input
-     */
-    source: Signal<AudioDevice | null>;
-    /**
-     * the default output's level
-     */
-    volume: Writable<number | null>;
-    muted: Writable<boolean>;
-    /**
-     * the default input's level
-     */
-    mic_volume: Writable<number | null>;
-    mic_muted: Writable<boolean>;
-    /**
-     * by name
-     */
-    sinks: Signal<AudioDevice[]>;
-    /**
-     * monitors left out
-     */
-    sources: Signal<AudioDevice[]>;
-    /**
-     * apps playing
-     */
-    streams: Signal<AudioStream[]>;
-    /**
-     * apps recording
-     */
-    recordings: Signal<AudioStream[]>;
-    /**
-     * the highest level a write sets:
-     * `services.audio.max_volume`
-     */
-    max_volume: Signal<number>;
-};
-type BatteryState = 'charging' | 'discharging' | 'full' | 'not_charging' | 'empty' | 'unknown';
-type Battery = {
-    /**
-     * UPower's D-Bus path
-     */
+}
+
+interface AudioService {
+    /** the audio server answers */
+    available: Signal$3<boolean>;
+    /** by name */
+    sinks: Signal$3<AudioDevice[]>;
+    /** monitors left out */
+    sources: Signal$3<AudioDevice[]>;
+    /** the default output */
+    sink: Signal$3<AudioDevice | null>;
+    /** the default input */
+    source: Signal$3<AudioDevice | null>;
+    /** the default output's level */
+    volume: Writable$1<number | null>;
+    muted: Writable$1<boolean>;
+    /** the default input's level */
+    mic_volume: Writable$1<number | null>;
+    mic_muted: Writable$1<boolean>;
+    /** apps playing */
+    streams: Signal$3<AudioStream[]>;
+    /** apps recording */
+    recordings: Signal$3<AudioStream[]>;
+    /** the highest level a write sets: `services.audio.max_volume` */
+    max_volume: Signal$3<number>;
+}
+
+/** a live item of `svc.battery.devices` */
+interface Battery {
+    /** UPower's D-Bus path */
     id: string;
-    /**
-     * its model, or `null`
-     */
-    name: Signal<string | null>;
-    /**
-     * `'battery'` (a laptop's), `'mouse'`, `'keyboard'`,
-     * `'headset'`, ...
-     */
-    kind: Signal<string>;
-    percent: Signal<number | null>;
-    state: Signal<BatteryState>;
-    /**
-     * UPower's icon name, or `null`
-     */
-    icon: Signal<string | null>;
-};
-type BatteryService = {
-    /**
-     * UPower's display device is a present laptop battery
-     */
-    available: Signal<boolean>;
-    /**
-     * `null` without one
-     */
-    percent: Signal<number | null>;
-    /**
-     * `null` without one
-     */
-    state: Signal<BatteryState | null>;
-    /**
-     * running on the battery, AC unplugged
-     */
-    on_battery: Signal<boolean>;
-    /**
-     * seconds; `null` when UPower doesn't know
-     */
-    time_to_empty: Signal<number | null>;
-    /**
-     * seconds; `null` when UPower doesn't know
-     */
-    time_to_full: Signal<number | null>;
-    /**
-     * watts; `null` when UPower doesn't know
-     */
-    rate: Signal<number | null>;
-    /**
-     * laptop batteries first, then by kind; listed while
-     * UPower runs, laptop battery or not
-     */
-    devices: Signal<Battery[]>;
-};
-type SensorKind = 'temperature' | 'fan' | 'voltage' | 'current' | 'power';
-type SensorReading = {
-    /**
-     * `<chip>/<input>`: `k10temp/temp1`; `nvme@nvme1/temp1` when two chips share
-     * a name
-     */
+    /** its model, or `null` */
+    name: Signal$3<string | null>;
+    /** 'battery' (a laptop's), 'mouse', 'keyboard', 'headset', ... */
+    kind: Signal$3<string>;
+    percent: Signal$3<number | null>;
+    state: Signal$3<BatteryState>;
+    /** UPower's icon name, or `null` */
+    icon: Signal$3<string | null>;
+}
+
+interface BatteryService {
+    /** UPower's display device is a present laptop battery */
+    available: Signal$3<boolean>;
+    /** `null` without one */
+    percent: Signal$3<number | null>;
+    /** `null` without one */
+    state: Signal$3<BatteryState | null>;
+    /** running on the battery, AC unplugged */
+    on_battery: Signal$3<boolean>;
+    /** seconds; `null` when UPower doesn't know */
+    time_to_empty: Signal$3<number | null>;
+    /** seconds; `null` when UPower doesn't know */
+    time_to_full: Signal$3<number | null>;
+    /** watts; `null` when UPower doesn't know */
+    rate: Signal$3<number | null>;
+    /** laptop batteries first, then by kind; listed while UPower runs, laptop battery or not */
+    devices: Signal$3<Battery[]>;
+}
+
+/** a live item of `svc.bluetooth.devices` */
+interface BluetoothDevice {
+    /** its address, `'AA:BB:CC:DD:EE:FF'` */
     id: string;
-    /**
-     * the driver's name: `k10temp`, `amdgpu`, `nvme`
-     */
-    chip: Signal<string>;
-    /**
-     * the driver's label (`Tctl`), else the input (`temp1`)
-     */
-    label: Signal<string>;
-    kind: Signal<SensorKind>;
-    /**
-     * °C, rpm, V, A or W
-     */
-    value: Signal<number>;
-    /**
-     * the driver's maximum (a power's cap); `null` when unset
-     */
-    high: Signal<number | null>;
-    /**
-     * where the hardware shuts down or throttles; `null`
-     * when unset
-     */
-    critical: Signal<number | null>;
-};
-type SensorsService = {
-    /**
-     * any reading at all
-     */
-    available: Signal<boolean>;
-    /**
-     * chips by name, each chip's by kind then number
-     */
-    readings: Signal<SensorReading[]>;
-    /**
-     * the CPU's temperature reading: `services.sensors
-     * .temperature`'s, else the first known CPU driver's
-     */
-    cpu: Signal<SensorReading | null>;
-    /**
-     * `cpu`'s value, °C
-     */
-    temperature: Signal<number | null>;
-};
-type SystemMemory = {
-    total: Signal<number | null>;
-    /**
-     * what isn't available
-     */
-    used: Signal<number | null>;
-    /**
-     * what programs can still have, cache included
-     */
-    available: Signal<number | null>;
-    /**
-     * the page cache and buffers
-     */
-    cached: Signal<number | null>;
-    /**
-     * `used` of `total`, 0–100
-     */
-    percent: Signal<number | null>;
-};
-type SystemSwap = {
-    /**
-     * 0 without swap
-     */
-    total: Signal<number | null>;
-    used: Signal<number | null>;
-    /**
-     * `null` without swap
-     */
-    percent: Signal<number | null>;
-};
-type SystemCore = {
-    /**
-     * `cpu0`, `cpu1`, ...: the core's number, offline ones skipped
-     */
-    id: string;
-    /**
-     * percent over the last reading
-     */
-    usage: Signal<number | null>;
-    /**
-     * Hz; `null` without cpufreq (most VMs)
-     */
-    frequency: Signal<number | null>;
-};
-type SystemDisk = {
-    /**
-     * its mount path
-     */
-    id: string;
-    mount: Signal<string>;
-    /**
-     * `/dev/nvme0n1p3`
-     */
-    device: Signal<string>;
-    /**
-     * `ext4`, `btrfs`, ...
-     */
-    fs: Signal<string>;
-    /**
-     * bytes
-     */
-    total: Signal<number>;
-    /**
-     * bytes
-     */
-    used: Signal<number>;
-    /**
-     * bytes an unprivileged program can still write
-     */
-    available: Signal<number>;
-    /**
-     * `used` of what's usable (the root reserve left out)
-     */
-    percent: Signal<number | null>;
-};
-type SystemProcess = {
-    /**
-     * its pid
-     */
-    id: number;
-    /**
-     * the kernel's name for it (15 characters at most)
-     */
-    name: Signal<string>;
-    /**
-     * percent of one core over the last reading: 200 is two cores
-     */
-    cpu: Signal<number>;
-    /**
-     * resident bytes
-     */
-    memory: Signal<number>;
-    /**
-     * of the machine's memory
-     */
-    memory_percent: Signal<number | null>;
-};
-type SystemService = {
-    /**
-     * /proc/stat could be read
-     */
-    available: Signal<boolean>;
-    /**
-     * percent of all cores; `null` until two readings
-     */
-    cpu: Signal<number | null>;
-    /**
-     * the last 60 `cpu` readings, oldest first; cleared when
-     * reading starts after every feed stopped
-     */
-    cpu_history: Signal<number[]>;
-    /**
-     * `AMD Ryzen 7 3700X 8-Core Processor`; `null` on ARM,
-     * whose kernels name no CPU
-     */
-    cpu_model: Signal<string | null>;
-    /**
-     * online cores
-     */
-    threads: Signal<number | null>;
-    memory: SystemMemory;
-    swap: SystemSwap;
-    /**
-     * the 1, 5 and 15 minute load averages
-     */
-    load: Signal<number[] | null>;
-    /**
-     * seconds since boot
-     */
-    uptime: Signal<number | null>;
-    /**
-     * seconds between readings: `services.system.interval`, else 2
-     */
-    interval: Signal<number>;
-    /**
-     * by number
-     */
-    cores: Signal<SystemCore[]>;
-    /**
-     * the cores' average clock, Hz
-     */
-    cpu_frequency: Signal<number | null>;
-    /**
-     * by mount path; read every 30 s
-     */
-    disks: Signal<SystemDisk[]>;
-    /**
-     * the five busiest on the CPU, most first; scanned
-     * only while read
-     */
-    processes: Signal<SystemProcess[]>;
-};
-type LocationService = {
-    /**
-     * `false`: no source knows where the machine is
-     */
-    available: Signal<boolean>;
-    /**
-     * degrees; `null` without a location
-     */
-    latitude: Signal<number | null>;
-    /**
-     * degrees; `null` without a location
-     */
-    longitude: Signal<number | null>;
-    /**
-     * metres; `null` for the time zone's
-     */
-    accuracy: Signal<number | null>;
-    /**
-     * `'time_zone'` is its principal
-     * city; `null` without one
-     */
-    source: Signal<'geoclue' | 'time_zone' | null>;
-};
-type BrightnessDisplay = {
-    /**
-     * `'backlight:<name>'` or `'ddc:<bus>'`
-     */
-    id: string;
-    /**
-     * `'Built-in display'`, or the monitor's model
-     */
-    name: Signal<string>;
-    kind: Signal<'backlight' | 'ddc'>;
-    /**
-     * 0–100; `null` until a monitor's first read
-     */
-    level: Writable<number | null>;
-    /**
-     * the connector it shows on, or `null`
-     */
-    output: Signal<string | null>;
-};
-type BrightnessService = {
-    /**
-     * there is a display to set
-     */
-    available: Signal<boolean>;
-    /**
-     * the first display's: the backlight, else the first
-     * monitor
-     */
-    level: Writable<number | null>;
-    /**
-     * backlights first, then monitors by bus
-     */
-    displays: Signal<BrightnessDisplay[]>;
-    /**
-     * reads DDC/CI monitors every 2 s rather than 30 s
-     * until the current owner goes
-     */
-    hold: (intent: 'live') => void;
-};
-type BluetoothDevice = {
-    /**
-     * its address, `'AA:BB:CC:DD:EE:FF'`
-     */
-    id: string;
-    /**
-     * its alias: the name given it, else its own
-     */
-    name: Signal<string>;
-    /**
-     * BlueZ's icon name, such as `'audio-headset'`
-     */
-    icon: Signal<string | null>;
-    paired: Signal<boolean>;
-    /**
-     * may connect on its own
-     */
-    trusted: Writable<boolean>;
-    connected: Signal<boolean>;
-    /**
-     * a connect, disconnect or pair from the bar is under way
-     */
-    busy: Signal<boolean>;
-    /**
-     * percent, where the device reports it
-     */
-    battery: Signal<number | null>;
-    /**
-     * resolves once connected
-     */
+    /** its alias: the name given it, else its own */
+    name: Signal$3<string>;
+    /** BlueZ's icon name, such as `'audio-headset'` */
+    icon: Signal$3<string | null>;
+    paired: Signal$3<boolean>;
+    /** may connect on its own */
+    trusted: Writable$1<boolean>;
+    connected: Signal$3<boolean>;
+    /** a connect, disconnect or pair from the bar is under way */
+    busy: Signal$3<boolean>;
+    /** percent, where the device reports it */
+    battery: Signal$3<number | null>;
+    /** resolves once connected */
     connect_device: () => Promise<void>;
     disconnect_device: () => Promise<void>;
-    /**
-     * pairs and trusts it; a code to confirm needs an agent
-     * (such as blueman's) running
-     */
+    /** pairs and trusts it; a code to confirm needs an agent (such as blueman's) running */
     pair: () => Promise<void>;
-    /**
-     * removes it and its pairing
-     */
+    /** removes it and its pairing */
     forget: () => Promise<void>;
-};
-type BluetoothService = {
+}
+
+interface BluetoothService {
+    /** there is an adapter */
+    available: Signal$3<boolean>;
+    /** the adapter is on */
+    powered: Writable$1<boolean>;
+    /** the adapter is scanning, for whoever asked */
+    discovering: Signal$3<boolean>;
     /**
-     * there is an adapter
+     * paired, connected, and named ones a scan found: connected first, then paired, then by name
      */
-    available: Signal<boolean>;
-    /**
-     * the adapter is on
-     */
-    powered: Writable<boolean>;
-    /**
-     * the adapter is scanning, for whoever asked
-     */
-    discovering: Signal<boolean>;
-    /**
-     * paired, connected, and named ones a scan found:
-     * connected first, then paired, then by name
-     */
-    devices: Signal<BluetoothDevice[]>;
-    /**
-     * scans while the adapter is on, until the
-     * current owner goes
-     */
+    devices: Signal$3<BluetoothDevice[]>;
+    /** scans while the adapter is on, until the current owner goes */
     hold: (intent: 'discovery') => void;
-};
-type PowerService = {
+}
+
+/** a live item of `svc.brightness.displays` */
+interface BrightnessDisplay {
+    /** 'backlight:<name>' or 'ddc:<bus>' */
+    id: string;
+    /** 'Built-in display', or the monitor's model */
+    name: Signal$3<string>;
+    kind: Signal$3<'backlight' | 'ddc'>;
+    /** 0–100; `null` until a monitor's first read */
+    level: Writable$1<number | null>;
+    /** the connector it shows on, or `null` */
+    output: Signal$3<string | null>;
+}
+
+interface BrightnessService {
+    /** there is a display to set */
+    available: Signal$3<boolean>;
+    /** the first display's: the backlight, else the first monitor */
+    level: Writable$1<number | null>;
+    /** backlights first, then monitors by bus */
+    displays: Signal$3<BrightnessDisplay[]>;
+    /** reads DDC/CI monitors every 2 s rather than 30 s until the current owner goes */
+    hold: (intent: 'live') => void;
+}
+
+/** pending until the first answer */
+interface LocationService {
+    /** `false`: no source knows where the machine is */
+    available: Signal$3<boolean>;
+    /** degrees; `null` without a location */
+    latitude: Signal$3<number | null>;
+    /** degrees; `null` without a location */
+    longitude: Signal$3<number | null>;
+    /** metres; `null` for the time zone's */
+    accuracy: Signal$3<number | null>;
+    /** 'time_zone' is its principal city; `null` without one */
+    source: Signal$3<'geoclue' | 'time_zone' | null>;
+}
+
+/** a live item of `svc.media.players`: an MPRIS player */
+interface MediaPlayer {
+    /** its bus name */
+    id: string;
+    /** its own name for itself (`'Spotify'`) */
+    name: Signal$3<string>;
+    /** its desktop entry, for `bar.icon.app` */
+    app_id: Signal$3<string | null>;
+    status: Signal$3<'playing' | 'paused' | 'stopped'>;
+    title: Signal$3<string | null>;
+    /** the artists, joined */
+    artist: Signal$3<string | null>;
+    album: Signal$3<string | null>;
+    /** a `file://` or `https://` URL, for `w.image` */
+    art_url: Signal$3<string | null>;
+    /** seconds; `null` for a stream with no end */
+    length: Signal$3<number | null>;
+    /** percent; `null` when the player has none */
+    volume: Writable$1<number | null>;
+    /** `null` when the player can't */
+    shuffle: Writable$1<boolean | null>;
+    /** `null` when the player can't */
+    repeat: Writable$1<'none' | 'track' | 'playlist' | null>;
+    /** the playback speed, 1 for normal */
+    rate: Signal$3<number>;
+    can: Signal$3<MediaCan>;
+    play: () => void;
+    pause: () => void;
+    play_pause: () => void;
+    stop: () => void;
+    next: () => void;
+    previous: () => void;
+    raise: () => void;
+}
+
+interface MediaService {
+    /** the session bus answers */
+    available: Signal$3<boolean>;
+    /** by name */
+    players: Signal$3<MediaPlayer[]>;
+    /** the one that started playing last, kept while it plays or nothing else does */
+    player: Signal$3<MediaPlayer | null>;
     /**
-     * logind runs
+     * seconds into the current player's track, counted on while it plays; `null` until read.
+     * Setting it seeks
      */
-    available: Signal<boolean>;
-    /**
-     * `'power-saver'`, `'balanced'`, `'performance'`;
-     * `null` without power-profiles-daemon
-     */
-    profile: Writable<string | null>;
-    /**
-     * the profiles offered, saver to performance
-     */
-    profiles: Signal<string[]>;
-    /**
-     * why performance is held back, or `null`
-     */
-    degraded: Signal<string | null>;
-    /**
-     * what logind allows
-     */
-    can: Signal<{
-        suspend: boolean;
-        hibernate: boolean;
-        reboot: boolean;
-        power_off: boolean;
-    }>;
-    /**
-     * the session is kept from idling (needs
-     * `bar.caps.stay_awake`)
-     */
-    stay_awake: Writable<boolean>;
-    /**
-     * locks the session (its locker answers logind)
-     */
+    position: Writable$1<number | null>;
+    /** controls act on the current player */
+    play: () => void;
+    pause: () => void;
+    play_pause: () => void;
+    stop: () => void;
+    next: () => void;
+    previous: () => void;
+    raise: () => void;
+}
+
+interface PowerService {
+    /** logind runs */
+    available: Signal$3<boolean>;
+    /** 'power-saver', 'balanced', 'performance'; `null` without power-profiles-daemon */
+    profile: Writable$1<string | null>;
+    /** the profiles offered, saver to performance */
+    profiles: Signal$3<string[]>;
+    /** why performance is held back, or `null` */
+    degraded: Signal$3<string | null>;
+    /** what logind allows */
+    can: Signal$3<{ suspend: boolean; hibernate: boolean; reboot: boolean; power_off: boolean }>;
+    /** the session is kept from idling (needs `bar.caps.stay_awake`) */
+    stay_awake: Writable$1<boolean>;
+    /** locks the session (its locker answers logind) */
     lock: () => Promise<void>;
     suspend: () => Promise<void>;
     hibernate: () => Promise<void>;
     reboot: () => Promise<void>;
     power_off: () => Promise<void>;
-};
-type LinkKind = 'wifi' | 'ethernet' | 'vpn' | 'other';
-type NetworkLink = {
-    /**
-     * its D-Bus path
-     */
+}
+
+/** a live item of `svc.network.links`: an active connection */
+interface NetworkLink {
+    /** its D-Bus path */
     id: string;
-    kind: Signal<LinkKind>;
-    /**
-     * the profile's name (for Wi-Fi, usually the SSID)
-     */
-    name: Signal<string>;
-    /**
-     * its interface, or `null`
-     */
-    device: Signal<string | null>;
-    /**
-     * Wi-Fi signal percent; `null` otherwise
-     */
-    strength: Signal<number | null>;
-    /**
-     * CIDRs
-     */
-    addresses: Signal<string[]>;
-    gateway: Signal<string | null>;
-    dns: Signal<string[]>;
-    /**
-     * the device's MAC, or `null`
-     */
-    hw_address: Signal<string | null>;
+    kind: Signal$3<LinkKind>;
+    /** the profile's name (for Wi-Fi, usually the SSID) */
+    name: Signal$3<string>;
+    /** its interface, or `null` */
+    device: Signal$3<string | null>;
+    /** Wi-Fi signal percent; `null` otherwise */
+    strength: Signal$3<number | null>;
+    /** CIDRs */
+    addresses: Signal$3<string[]>;
+    gateway: Signal$3<string | null>;
+    dns: Signal$3<string[]>;
+    /** the device's MAC, or `null` */
+    hw_address: Signal$3<string | null>;
     deactivate: () => Promise<void>;
-};
-type WifiNetwork = {
-    /**
-     * the SSID
-     */
+}
+
+/** a live item of `svc.network.networks` */
+interface WifiNetwork {
+    /** the SSID */
     id: string;
-    ssid: Signal<string>;
-    /**
-     * percent
-     */
-    strength: Signal<number | null>;
-    security: Signal<'open' | 'wep' | 'wpa2' | 'wpa3' | 'enterprise'>;
-    /**
-     * GHz
-     */
-    band: Signal<'2.4' | '5' | '6' | null>;
-    active: Signal<boolean>;
-    /**
-     * a saved profile exists
-     */
-    known: Signal<boolean>;
-    /**
-     * resolves once connected;
-     * rejects with the reason ("needs a password", "couldn't connect")
-     */
-    join: (opts?: {
-        password?: string;
-    }) => Promise<void>;
-    /**
-     * deletes its saved profiles, disconnecting it if
-     * connected; rejects "not saved"
-     */
+    ssid: Signal$3<string>;
+    /** percent */
+    strength: Signal$3<number | null>;
+    security: Signal$3<'open' | 'wep' | 'wpa2' | 'wpa3' | 'enterprise'>;
+    /** GHz */
+    band: Signal$3<'2.4' | '5' | '6' | null>;
+    active: Signal$3<boolean>;
+    /** a saved profile exists */
+    known: Signal$3<boolean>;
+    /** resolves once connected; rejects with the reason ("needs a password", "couldn't connect") */
+    join: (opts?: { password?: string }) => Promise<void>;
+    /** deletes its saved profiles, disconnecting it if connected; rejects "not saved" */
     forget: () => Promise<void>;
-};
-type NetworkProfile = {
-    /**
-     * its UUID
-     */
+}
+
+/** a live item of `svc.network.connections` */
+interface NetworkProfile {
+    /** its UUID */
     id: string;
-    name: Signal<string>;
-    kind: Signal<LinkKind>;
-    active: Signal<boolean>;
-    /**
-     * resolves once up
-     */
+    name: Signal$3<string>;
+    kind: Signal$3<LinkKind>;
+    active: Signal$3<boolean>;
+    /** resolves once up */
     activate: () => Promise<void>;
     deactivate: () => Promise<void>;
-};
-type NetworkService = {
-    /**
-     * NetworkManager runs
-     */
-    available: Signal<boolean>;
-    state: Signal<'connected' | 'connecting' | 'disconnected' | 'asleep'>;
-    connectivity: Signal<'full' | 'limited' | 'portal' | 'none' | 'unknown'>;
-    /**
-     * the link carrying the default route
-     */
-    primary: Signal<NetworkLink | null>;
-    /**
-     * the primary first
-     */
-    links: Signal<NetworkLink[]>;
-    has_wifi: Signal<boolean>;
-    /**
-     * the Wi-Fi radio
-     */
-    wifi_enabled: Writable<boolean>;
-    /**
-     * scanned while read: active first, then by
-     * strength
-     */
-    networks: Signal<WifiNetwork[]>;
-    /**
-     * the saved profiles, by name
-     */
-    connections: Signal<NetworkProfile[]>;
-    /**
-     * the primary link's bytes per second, counted while
-     * read; `null` until counted
-     */
-    rx_rate: Signal<number | null>;
-    tx_rate: Signal<number | null>;
-    /**
-     * resolves when the results are in
-     */
+}
+
+interface NetworkService {
+    /** NetworkManager runs */
+    available: Signal$3<boolean>;
+    state: Signal$3<'connected' | 'connecting' | 'disconnected' | 'asleep'>;
+    connectivity: Signal$3<'full' | 'limited' | 'portal' | 'none' | 'unknown'>;
+    /** the primary first */
+    links: Signal$3<NetworkLink[]>;
+    /** the link carrying the default route */
+    primary: Signal$3<NetworkLink | null>;
+    has_wifi: Signal$3<boolean>;
+    /** the Wi-Fi radio */
+    wifi_enabled: Writable$1<boolean>;
+    /** the saved profiles, by name */
+    connections: Signal$3<NetworkProfile[]>;
+    /** scanned while read: active first, then by strength */
+    networks: Signal$3<WifiNetwork[]>;
+    /** the primary link's bytes per second, counted while read; `null` until counted */
+    rx_rate: Signal$3<number | null>;
+    tx_rate: Signal$3<number | null>;
+    /** resolves when the results are in */
     scan: () => Promise<void>;
-};
-type TrayMenuEntry = {
-    id: number;
-    /**
-     * mnemonic underscores taken out
-     */
-    label: string;
-    /**
-     * a theme icon name or a file
-     */
-    icon: string | null;
-    enabled: boolean;
-    separator: boolean;
-    toggle: 'check' | 'radio' | null;
-    checked: boolean;
-    /**
-     * it opens a submenu; its `children` may come only from
-     * `item.menu(entry.id)`
-     */
-    submenu: boolean;
-    children: TrayMenuEntry[];
-};
-type TrayItem = {
-    /**
-     * its bus name and object path
-     */
+}
+
+/** a live item of `svc.sensors.readings` */
+interface SensorReading {
+    /** `<chip>/<input>`: `k10temp/temp1`; `nvme@nvme1/temp1` when two chips share a name */
     id: string;
+    /** the driver's name: `k10temp`, `amdgpu`, `nvme` */
+    chip: Signal$3<string>;
+    /** the driver's label (`Tctl`), else the input (`temp1`) */
+    label: Signal$3<string>;
+    kind: Signal$3<SensorKind>;
+    /** °C, rpm, V, A or W */
+    value: Signal$3<number>;
+    /** the driver's maximum (a power's cap); `null` when unset */
+    high: Signal$3<number | null>;
+    /** where the hardware shuts down or throttles; `null` when unset */
+    critical: Signal$3<number | null>;
+}
+
+/** the hardware's own sensors, from hwmon */
+interface SensorsService {
+    /** any reading at all */
+    available: Signal$3<boolean>;
+    /** chips by name, each chip's by kind then number */
+    readings: Signal$3<SensorReading[]>;
     /**
-     * the app's own name for it (SNI's `Id`: `'steam'`)
+     * the CPU's temperature reading: `services.sensors.temperature`'s, else the first known CPU
+     * driver's
      */
-    sni_id: Signal<string | null>;
+    cpu: Signal$3<SensorReading | null>;
+    /** `cpu`'s value, °C */
+    temperature: Signal$3<number | null>;
+}
+
+/** a live record: each key a signal; bytes, `null` until read */
+interface SystemMemory {
+    total: Signal$3<number | null>;
+    /** what isn't available */
+    used: Signal$3<number | null>;
+    /** what programs can still have, cache included */
+    available: Signal$3<number | null>;
+    /** the page cache and buffers */
+    cached: Signal$3<number | null>;
+    /** `used` of `total`, 0–100 */
+    percent: Signal$3<number | null>;
+}
+
+/** a live record: each key a signal; bytes, `null` until read */
+interface SystemSwap {
+    /** 0 without swap */
+    total: Signal$3<number | null>;
+    used: Signal$3<number | null>;
+    /** `null` without swap */
+    percent: Signal$3<number | null>;
+}
+
+/** a live item of `svc.system.cores` */
+interface SystemCore {
+    /** `cpu0`, `cpu1`, ...: the core's number, offline ones skipped */
+    id: string;
+    /** percent over the last reading */
+    usage: Signal$3<number | null>;
+    /** Hz; `null` without cpufreq (most VMs) */
+    frequency: Signal$3<number | null>;
+}
+
+/** a live item of `svc.system.disks`: a mounted block device */
+interface SystemDisk {
+    /** its mount path */
+    id: string;
+    mount: Signal$3<string>;
+    /** `/dev/nvme0n1p3` */
+    device: Signal$3<string>;
+    /** `ext4`, `btrfs`, ... */
+    fs: Signal$3<string>;
+    /** bytes */
+    total: Signal$3<number>;
+    /** bytes */
+    used: Signal$3<number>;
+    /** bytes an unprivileged program can still write */
+    available: Signal$3<number>;
+    /** `used` of what's usable (the root reserve left out) */
+    percent: Signal$3<number | null>;
+}
+
+/** a live item of `svc.system.processes` */
+interface SystemProcess {
+    /** its pid */
+    id: number;
+    /** the kernel's name for it (15 characters at most) */
+    name: Signal$3<string>;
+    /** percent of one core over the last reading: 200 is two cores */
+    cpu: Signal$3<number>;
+    /** resident bytes */
+    memory: Signal$3<number>;
+    /** of the machine's memory */
+    memory_percent: Signal$3<number | null>;
+}
+
+/** the machine's load, from /proc */
+interface SystemService {
+    /** /proc/stat could be read */
+    available: Signal$3<boolean>;
+    /** percent of all cores; `null` until two readings */
+    cpu: Signal$3<number | null>;
     /**
-     * its title, else its `sni_id`
+     * the last 60 `cpu` readings, oldest first; cleared when reading starts after every feed
+     * stopped
      */
-    title: Signal<string | null>;
+    cpu_history: Signal$3<number[]>;
+    /** `AMD Ryzen 7 3700X 8-Core Processor`; `null` on ARM, whose kernels name no CPU */
+    cpu_model: Signal$3<string | null>;
+    /** online cores */
+    threads: Signal$3<number | null>;
+    memory: SystemMemory;
+    swap: SystemSwap;
+    /** the 1, 5 and 15 minute load averages */
+    load: Signal$3<number[] | null>;
+    /** seconds since boot */
+    uptime: Signal$3<number | null>;
+    /** seconds between readings: `services.system.interval`, else 2 */
+    interval: Signal$3<number>;
+    /** by number */
+    cores: Signal$3<SystemCore[]>;
+    /** the cores' average clock, Hz */
+    cpu_frequency: Signal$3<number | null>;
+    /** by mount path; read every 30 s */
+    disks: Signal$3<SystemDisk[]>;
+    /** the five busiest on the CPU, most first; scanned only while read */
+    processes: Signal$3<SystemProcess[]>;
+}
+
+/** a live item of `svc.tray.items`: an app's StatusNotifierItem */
+interface TrayItem {
+    /** its bus name and object path */
+    id: string;
+    /** the app's own name for it (SNI's `Id`: `'steam'`) */
+    sni_id: Signal$3<string | null>;
+    /** its title, else its `sni_id` */
+    title: Signal$3<string | null>;
+    /** a theme icon name or a file (pixels are written out as PNG files) */
+    icon: Signal$3<string | null>;
+    status: Signal$3<'active' | 'passive' | 'attention'>;
+    /** plain text */
+    tooltip: Signal$3<string | null>;
+    has_menu: Signal$3<boolean>;
+    /** a click should open the menu rather than activate it */
+    menu_only: Signal$3<boolean>;
     /**
-     * a theme icon name or a file (pixels are written out as
-     * PNG files)
-     */
-    icon: Signal<string | null>;
-    status: Signal<'active' | 'passive' | 'attention'>;
-    /**
-     * plain text
-     */
-    tooltip: Signal<string | null>;
-    has_menu: Signal<boolean>;
-    /**
-     * a click should open the menu rather than activate it
-     */
-    menu_only: Signal<boolean>;
-    /**
-     * its primary action; `false` when it has none
-     * (libappindicator's apps), whose click means the menu
+     * its primary action; `false` when it has none (libappindicator's apps), whose click means the
+     * menu
      */
     activate: () => Promise<boolean>;
     secondary_activate: () => void;
     scroll: (dir: 'up' | 'down' | 'left' | 'right') => void;
-    /**
-     * the entries of its menu, or
-     * under the entry `parent`, after letting the app fill them
-     */
+    /** the entries of its menu, or under the entry `parent`, after letting the app fill them */
     menu: (parent?: number) => Promise<TrayMenuEntry[]>;
     click_menu: (entry_id: number) => void;
-};
-type TrayService = {
-    /**
-     * the bar is registered as a StatusNotifierHost
-     */
-    available: Signal<boolean>;
-    /**
-     * in order of registration
-     */
-    items: Signal<TrayItem[]>;
-};
+}
+
+interface TrayService {
+    /** the bar is registered as a StatusNotifierHost */
+    available: Signal$3<boolean>;
+    /** in order of registration */
+    items: Signal$3<TrayItem[]>;
+}
+
+interface BuiltinServices {
+    compositor: CompositorService;
+    audio: AudioService;
+    battery: BatteryService;
+    bluetooth: BluetoothService;
+    brightness: BrightnessService;
+    location: LocationService;
+    media: MediaService;
+    power: PowerService;
+    network: NetworkService;
+    sensors: SensorsService;
+    system: SystemService;
+    tray: TrayService;
+}
+
+type Signal<T = any> = Signal$3<T>;
+type Writable<T = any> = Writable$1<T>;
 type NotificationsService = {
     /**
      * a daemon Lunebar supports runs
@@ -2486,114 +2298,7 @@ type NotificationsService = {
      */
     invoke: (id: number, key: string) => void;
 };
-type MediaCan = {
-    play: boolean;
-    pause: boolean;
-    next: boolean;
-    previous: boolean;
-    seek: boolean;
-    /**
-     * brings its window forward
-     */
-    raise: boolean;
-};
-type MediaPlayer = {
-    /**
-     * its bus name
-     */
-    id: string;
-    /**
-     * its own name for itself (`'Spotify'`)
-     */
-    name: Signal<string>;
-    /**
-     * its desktop entry, for `bar.icon.app`
-     */
-    app_id: Signal<string | null>;
-    status: Signal<'playing' | 'paused' | 'stopped'>;
-    title: Signal<string | null>;
-    /**
-     * the artists, joined
-     */
-    artist: Signal<string | null>;
-    album: Signal<string | null>;
-    /**
-     * a `file://` or `https://` URL, for `w.image`
-     */
-    art_url: Signal<string | null>;
-    /**
-     * seconds; `null` for a stream with no end
-     */
-    length: Signal<number | null>;
-    /**
-     * percent; `null` when the player has none
-     */
-    volume: Writable<number | null>;
-    /**
-     * `null` when the player can't
-     */
-    shuffle: Writable<boolean | null>;
-    /**
-     * `null` when the player
-     * can't
-     */
-    repeat: Writable<'none' | 'track' | 'playlist' | null>;
-    /**
-     * the playback speed, 1 for normal
-     */
-    rate: Signal<number>;
-    can: Signal<MediaCan>;
-    play: () => void;
-    pause: () => void;
-    play_pause: () => void;
-    stop: () => void;
-    next: () => void;
-    previous: () => void;
-    raise: () => void;
-};
-type MediaService = {
-    /**
-     * the session bus answers
-     */
-    available: Signal<boolean>;
-    /**
-     * by name
-     */
-    players: Signal<MediaPlayer[]>;
-    /**
-     * the one that started playing last, kept
-     * while it plays or nothing else does
-     */
-    player: Signal<MediaPlayer | null>;
-    /**
-     * seconds into the current player's track,
-     * counted on while it plays; `null` until read. Setting it seeks
-     */
-    position: Writable<number | null>;
-    /**
-     * controls act on the current player
-     */
-    play: () => void;
-    pause: () => void;
-    play_pause: () => void;
-    stop: () => void;
-    next: () => void;
-    previous: () => void;
-    raise: () => void;
-};
-type Services = {
-    compositor: CompositorService;
-    audio: AudioService;
-    battery: BatteryService;
-    bluetooth: BluetoothService;
-    brightness: BrightnessService;
-    location: LocationService;
-    media: MediaService;
-    power: PowerService;
-    network: NetworkService;
-    sensors: SensorsService;
-    system: SystemService;
-    tray: TrayService;
+type Services = BuiltinServices & {
     notifications: NotificationsService;
 };
 /** The built-in services: `svc.compositor`, `svc.audio`, `svc.network`, `svc.battery`, ... */

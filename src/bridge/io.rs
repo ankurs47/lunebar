@@ -1,56 +1,120 @@
 // Host functions for I/O: cancel tokens, `pick`, file reads and watches, HTTP, sockets, WebSockets
 // and processes. Requests and openings take a token and a callback last (calls.rs).
-use std::future::Future;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::gio;
 
+use super::bindings::{HostFuture, io as host_io};
 use super::guards::Token;
-use super::{Bridge, Events, Handle, add, add_async, add_opening, add_subscription};
-use crate::engine::{Args, Host, HostError, Value};
+use super::{Bridge, Events, Handle};
+use crate::engine::{Host, HostError, Value};
 use crate::host::files::{self, FileWatch};
 use crate::host::websocket::{self, WebSocket};
 use crate::host::{http, pick, secrets};
 use crate::io::streams::{Ended, Stdin, Stream};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // token(): a cancel token for an owner; freeing it cancels the calls that took it.
-    add(host, weak, "token", |b, _| {
+    host_io::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_io::Handlers for Handlers {
+    fn token(&self, b: &Rc<Bridge>) -> Result<Value, HostError> {
         Ok(b.handles.insert(Handle::new(Token(gio::Cancellable::new()))).into())
-    });
-    // pick(program, json): `json` reduced on the pool, as JSON text.
-    add_async(host, weak, "pick", |_, args, _| {
-        let (program, json) = (args.string(0)?, args.string(1)?);
-        Ok(async move { pick::apply_on_pool(program, json).await.map(Value::from) })
-    });
-    // read_file(path, pick): the text, or null when missing.
-    add_async(host, weak, "read_file", |_, args, _| {
-        let (path, program) = (PathBuf::from(args.string(0)?), args.opt_string(1)?);
-        Ok(async move { files::read(path, program).await.map(Value::from) })
-    });
-    // watch_file(path): `changed` after each save settles.
-    add_subscription(host, weak, "watch_file", |_, args, events| {
+    }
+
+    fn pick(
+        &self,
+        _: &Rc<Bridge>,
+        program: String,
+        json: String,
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
+        Ok(Box::pin(async move { pick::apply_on_pool(program, json).await.map(Value::from) }))
+    }
+
+    fn read_file(
+        &self,
+        _: &Rc<Bridge>,
+        path: String,
+        pick: Option<String>,
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
+        let path = PathBuf::from(path);
+        Ok(Box::pin(async move { files::read(path, pick).await.map(Value::from) }))
+    }
+
+    fn watch_file(
+        &self,
+        _: &Rc<Bridge>,
+        path: String,
+        events: Events,
+    ) -> Result<Handle, HostError> {
         let changed = events.to("changed");
         let watch = FileWatch::new(move |_| changed(Value::Null));
-        watch.watch([args.string(0)?]);
+        watch.watch([path]);
         Ok(Handle::new(watch))
-    });
-    // secret(name): the keyring's secret, else the secrets folder's.
-    add_async(host, weak, "secret", |b, args, _| {
+    }
+
+    fn secret(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
         let (keyring, dir) = (b.options.keyring.clone(), b.options.config_dir.clone());
-        let name = args.string(0)?;
-        Ok(async move { secrets::lookup(keyring, dir, name).await.map(Value::from) })
-    });
-    add_async(host, weak, "http", send_http);
-    add_opening(host, weak, "socket", connect_socket);
-    add_opening(host, weak, "websocket", connect_websocket);
-    add_subscription(host, weak, "spawn", spawn_process);
-    // spawn_detached(argv): starts a program detached from the bar (bar.spawn); never waited on
-    // by JS and not stopped with any owner. Its exit is reaped, its output dropped.
-    host.add("spawn_detached", |args| {
-        let argv = args.strings(0)?;
+        Ok(Box::pin(async move { secrets::lookup(keyring, dir, name).await.map(Value::from) }))
+    }
+
+    fn http(
+        &self,
+        b: &Rc<Bridge>,
+        request: &Value,
+        cancel: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
+        send_http(b, request, cancel)
+    }
+
+    fn socket(
+        &self,
+        _: &Rc<Bridge>,
+        path: String,
+        events: Events,
+        cancel: &gio::Cancellable,
+    ) -> Result<HostFuture<Handle>, HostError> {
+        connect_socket(path, events, cancel)
+    }
+
+    fn websocket(
+        &self,
+        b: &Rc<Bridge>,
+        url: String,
+        headers: Vec<(String, String)>,
+        protocols: Vec<String>,
+        max_message_bytes: u32,
+        request_id: String,
+        events: Events,
+        cancel: &gio::Cancellable,
+    ) -> Result<HostFuture<Handle>, HostError> {
+        let to = websocket::Connect { url, headers, protocols, max_message_bytes, request_id };
+        connect_websocket(b, to, events, cancel)
+    }
+
+    fn spawn(
+        &self,
+        _: &Rc<Bridge>,
+        argv: Vec<String>,
+        env: Vec<(String, String)>,
+        input: bool,
+        events: Events,
+    ) -> Result<Handle, HostError> {
+        spawn_process(argv, env, input, events)
+    }
+
+    fn spawn_detached(&self, _: &Rc<Bridge>, argv: Vec<String>) -> Result<Value, HostError> {
         if argv.is_empty() {
             return Err(HostError::invalid("an empty command"));
         }
@@ -59,18 +123,17 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
         let child = gio::Subprocess::newv(&argv, flags)?;
         child.wait_async(gio::Cancellable::NONE, |_| {});
         Ok(Value::Null)
-    });
-    // write(stream, text): queued after earlier writes; on a WebSocket, one text message.
-    add(host, weak, "write", |b, args| {
-        let (id, text) = (args.u32(0)?, args.string(1)?);
-        if b.handles.with_stream(id, |stream| stream.write(&text)).is_some() {
+    }
+
+    fn write(&self, b: &Rc<Bridge>, stream: u32, text: String) -> Result<Value, HostError> {
+        if b.handles.with_stream(stream, |s| s.write(&text)).is_some() {
             return Ok(Value::Null);
         }
         b.handles
-            .with_websocket(id, |socket| socket.send(&text))
+            .with_websocket(stream, |socket| socket.send(&text))
             .ok_or_else(|| HostError::failed("the stream is closed"))??;
         Ok(Value::Null)
-    });
+    }
 }
 
 // websocket(url, headers, protocols, max_message_bytes, request_id): the connection; then `message`
@@ -78,26 +141,18 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 // and `ended` with `{ error }`.
 fn connect_websocket(
     b: &Rc<Bridge>,
-    args: Args,
+    to: websocket::Connect,
     events: Events,
     cancel: &gio::Cancellable,
-) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
-    let headers = args.string_map(1)?;
-    let to = websocket::Connect {
-        url: args.string(0)?,
-        headers,
-        protocols: args.strings(2)?,
-        max_message_bytes: args.u32(3)?,
-        request_id: args.string(4)?,
-    };
+) -> Result<HostFuture<Handle>, HostError> {
     let (session, cancel) = (b.options.http.session().clone(), cancel.clone());
     let deliver = events.to::<Value>("message");
     let on_message = move |message: websocket::Message| deliver(message.into_value());
     let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));
-    Ok(async move {
+    Ok(Box::pin(async move {
         let socket = WebSocket::connect(&session, to, &cancel, on_message, on_end).await?;
         Ok(Handle::new(socket))
-    })
+    }))
 }
 
 // http({ method, url, headers, body, timeout, pick }): `{ status, reason, headers, text, picked }`,
@@ -105,12 +160,12 @@ fn connect_websocket(
 // JSON text) replaces `text` when a 2xx body was picked.
 fn send_http(
     b: &Rc<Bridge>,
-    args: Args,
+    fields: &Value,
     cancel: &gio::Cancellable,
-) -> Result<impl Future<Output = Result<Value, HostError>> + use<>, HostError> {
-    let request = http_request(args.get(0))?;
+) -> Result<HostFuture<Value>, HostError> {
+    let request = http_request(fields)?;
     let (session, cancel) = (b.options.http.clone(), cancel.clone());
-    Ok(async move {
+    Ok(Box::pin(async move {
         let response = session.send(request, &cancel).await?;
         Ok(Value::object([
             ("status", response.status.into()),
@@ -119,7 +174,7 @@ fn send_http(
             ("text", response.text.into()),
             ("picked", response.picked.into()),
         ]))
-    })
+    }))
 }
 
 fn http_request(fields: &Value) -> Result<http::Request, HostError> {
@@ -156,29 +211,31 @@ fn header_object(headers: Vec<(String, String)>) -> Value {
 
 // socket(path): the stream; then `lines` and `ended` with `{ error, status }`.
 fn connect_socket(
-    _: &Rc<Bridge>,
-    args: Args,
+    path: String,
     events: Events,
     cancel: &gio::Cancellable,
-) -> Result<impl Future<Output = Result<Handle, HostError>> + use<>, HostError> {
-    let (path, cancel) = (args.string(0)?, cancel.clone());
+) -> Result<HostFuture<Handle>, HostError> {
+    let cancel = cancel.clone();
     let (on_lines, on_end) = stream_events(events);
-    Ok(async move {
+    Ok(Box::pin(async move {
         let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
         Ok(Handle::new(stream))
-    })
+    }))
 }
 
 // spawn(argv, env, input): the stream, at once; then `lines` and `ended` with `{ error, status,
 // stderr }`. Without `input`, the child's stdin is empty rather than a pipe nothing writes to.
-fn spawn_process(_: &Rc<Bridge>, args: Args, events: Events) -> Result<Handle, HostError> {
-    let argv = args.strings(0)?;
+fn spawn_process(
+    argv: Vec<String>,
+    env: Vec<(String, String)>,
+    input: bool,
+    events: Events,
+) -> Result<Handle, HostError> {
     // GLib asserts on an empty argv.
     if argv.is_empty() {
         return Err(HostError::invalid("argv is empty"));
     }
-    let env = args.string_map(1)?;
-    let stdin = if args.bool(2)? { Stdin::Pipe } else { Stdin::Empty };
+    let stdin = if input { Stdin::Pipe } else { Stdin::Empty };
     let (on_lines, on_end) = stream_events(events);
     Ok(Handle::new(Stream::spawn(&argv, &env, stdin, on_lines, on_end)?))
 }

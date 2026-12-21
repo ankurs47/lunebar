@@ -8,20 +8,9 @@ use super::Service;
 use super::backed::Backed;
 use super::feeds::Feeds;
 use super::published::Published;
-use super::table::{Field, Kind, Table};
+use super::schema;
 use crate::engine::Value;
 use crate::sensors::{Backend, DEFAULT_INTERVAL, Kind as ReadingKind, Reading, Snapshot};
-
-static TABLE: Table = Table {
-    name: "sensors",
-    fields: &[
-        Field::new("available", Kind::Value).feed("sensors"),
-        Field::new("readings", Kind::List).feed("sensors"),
-        Field::new("cpu", Kind::Item("readings")).feed("sensors"),
-        Field::new("temperature", Kind::Value).feed("sensors"),
-    ],
-    ..Table::NONE
-};
 
 /// The CPU's temperature by driver, best first: AMD's control temperature, the out-of-tree
 /// zenpower's die, Intel's package, then ARM's SoC and the firmware's zone (any of their inputs).
@@ -47,7 +36,8 @@ impl SensorsService {
         let choice = Choice::default();
         let chosen = choice.clone();
         let values = move |s: &Snapshot| values(s, chosen.borrow().as_ref());
-        let backed = Backed::new(&TABLE, backend, |feeds| feeds.running("sensors"), values);
+        let backed =
+            Backed::new(&schema::SENSORS, backend, |feeds| feeds.running("sensors"), values);
         Rc::new(Self { backed, choice, interval: Cell::default() })
     }
 
@@ -160,7 +150,7 @@ fn reading(r: &Reading) -> Value {
 mod tests {
     use super::*;
     use crate::sensors::fake::Fake;
-    use crate::testing::typedefs::assert_typedefs_match;
+    use crate::testing::schema::assert_schema_matches;
 
     fn temperature(id: &str, chip: &str, label: &str, value: f64) -> Reading {
         Reading {
@@ -237,6 +227,6 @@ mod tests {
     #[test]
     fn the_svc_js_typedefs_name_what_it_publishes() {
         let (service, _) = faked();
-        assert_typedefs_match(service.backed.published());
+        assert_schema_matches(service.backed.published());
     }
 }

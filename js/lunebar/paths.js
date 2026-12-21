@@ -1,4 +1,4 @@
-// Paths and module names (architecture.md, "The JS engine"): config modules are absolute paths,
+// Paths and module names (host.md, "Modules and embedded assets"): config modules are absolute paths,
 // built-ins are `lunebar:/<path>`. Plain string work, with the config folder from the host.
 import { host } from './host.js';
 
