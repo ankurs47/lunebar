@@ -2,6 +2,8 @@
 // it goes on, and its sections, built for every output it lands on. The host owns the windows;
 // `BarProvider` answers it: which bars go on the outputs connected now, and their content.
 
+import '../widgets/primitives/icon.js';
+import '../widgets/primitives/label.js';
 import { host, subscribe } from '../core/host.js';
 import { report } from '../core/report.js';
 import { dropdowns } from '../helpers/dropdowns.js';
