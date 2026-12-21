@@ -140,7 +140,7 @@ export interface StreamEnd {
     stderr: string;
 }
 
-/** An output, as the app describes it; one that's gone has only its connector. */
+/** A connected output, as the app describes it. */
 export interface Output {
     connector: string;
     make: string;
@@ -165,10 +165,13 @@ export type TimerEvent = ['ended', null];
 /** A request to an IPC handler or command, answered with `ipc_reply(request, ...)`. */
 export type IpcEvent = ['call', { request: number; args: unknown[] }];
 
-/** What the app asks of the bars (app/bars.rs). */
+/**
+ * What the app asks of the bars (app/bars.rs); a `build` for a gone output carries only `{
+ * connector }`.
+ */
 export type BarsEvent =
     | ['outputs', Output[]]
-    | ['build', { key: string; bar: string; output: Output }]
+    | ['build', { key: string; bar: string; output: Output | { connector: string } }]
     | ['unbuild', { key: string }]
     | ['hidden', string[]];
 

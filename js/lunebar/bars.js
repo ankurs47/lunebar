@@ -237,13 +237,14 @@ export class BarProvider {
     /**
      * @param {string} key the placement
      * @param {string} bar the bar's name
-     * @param {import('./outputs.js').Output} output
+     * @param {import('./host_functions.js').Output | { connector: string }} output
      */
     #build(key, bar, output) {
         const spec = this.specs.find((s) => s.name === bar);
         if (!spec) return;
         this.#unbuild(key);
-        const { widget, owner } = build_content(spec, output);
+        const full = { make: '', model: '', description: '', ...output };
+        const { widget, owner } = build_content(spec, full);
         this.#built.set(key, owner);
         host.set_content(key, widget.id);
     }

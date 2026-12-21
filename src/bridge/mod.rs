@@ -38,7 +38,7 @@ use crate::host::keyring::Keyring;
 use crate::services::Services;
 pub use calls::{Events, add_async, add_opening, add_subscription};
 pub use containers::unparent;
-pub use handles::{Handle, Handles};
+pub use handles::{Handle, Handles, Resource};
 pub use ipc::Kind as IpcKind;
 
 /// Adds an embedder's own host functions to a runtime as it starts.

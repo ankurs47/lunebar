@@ -161,8 +161,6 @@ arguments, and each answers on a callback JS registered:
   afterwards does nothing. `host.js` forgets the callback on `ended`.
 - **Events** are `[kind, payload]` pairs, declared per function as a union in
   `host_functions.d.ts`. A host function never reports a kind it doesn't declare.
-- **`place_bars`** is a subscription that returns no handle: the app's bars events last as long
-  as the runtime.
 
 `host.js` is the only code that calls these: `request(owner, name, ...args)` returns a Promise,
 `open(owner, name, args, on_event)` a Promise of a `HostHandle`, and

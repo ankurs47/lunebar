@@ -270,11 +270,10 @@ export function open(owner, name, args, on_event) {
  * @returns {HostHandle}
  */
 export function subscribe(owner, name, args, on_event) {
-    // A subscription returns its handle (host_functions.d.ts); `place_bars` returns none.
     return new HostHandle(
         owner,
         on_event,
-        (id) => /** @type {number} */ (call(name, [...args, id])) || 0,
+        (id) => /** @type {number} */ (call(name, [...args, id])),
     );
 }
 

@@ -155,9 +155,12 @@ fn emit_bridge_registration(out: &mut String, name: &str, spec: &Map<String, Val
 
 fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
     writeln!(out, "mod bindings {{").expect("write");
+    writeln!(out, "    #[allow(unused_imports)]").expect("write");
     writeln!(out, "    use std::rc::{{Rc, Weak}};").expect("write");
     writeln!(out, "    use super::super::{{App, Role, Runtime}};").expect("write");
-    writeln!(out, "    use crate::bridge::{{Bridge, add}};").expect("write");
+    writeln!(out, "    #[allow(unused_imports)]").expect("write");
+    writeln!(out, "    use crate::bridge::{{Bridge, Events, Handle, add, add_subscription}};")
+        .expect("write");
     writeln!(out, "    use crate::engine::{{Host, HostError, Value}};\n").expect("write");
 
     writeln!(out, "    pub trait Handlers: 'static {{").expect("write");
@@ -175,11 +178,15 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
             let atype = rust_type(arg["rust"].as_str().expect("rust type"));
             params.push(format!("{aname}: {atype}"));
         }
-        if kind == "subscription" {
-            params.push("callback: u32".to_owned());
-        }
-        writeln!(out, "        fn {name}({}) -> Result<Value, HostError>;", params.join(", "))
-            .expect("write");
+        let ret = match kind {
+            "function" => "Result<Value, HostError>",
+            "subscription" => {
+                params.push("events: Events".to_owned());
+                "Result<Handle, HostError>"
+            }
+            other => panic!("unsupported app host kind {other:?} on {name}"),
+        };
+        writeln!(out, "        fn {name}({}) -> {ret};", params.join(", ")).expect("write");
     }
     writeln!(out, "    }}\n").expect("write");
 
@@ -192,11 +199,52 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
         let active_only = spec.get("active_only").and_then(Value::as_bool).unwrap_or(false);
         let kind = spec["kind"].as_str().expect("kind");
         let args = spec["args"].as_array().expect("args");
-        let needs_args = !args.is_empty() || kind == "subscription";
-        let args_pat = if needs_args { "args" } else { "_" };
+        let args_pat = if args.is_empty() { "_" } else { "args" };
         writeln!(out, "        {{").expect("write");
         writeln!(out, "            let (app, h) = (app.clone(), handlers.clone());")
             .expect("write");
+        if kind == "subscription" {
+            writeln!(
+                out,
+                "            add_subscription(host, bridge, {name:?}, move |bridge, {args_pat}, events| {{"
+            )
+            .expect("write");
+            writeln!(
+                out,
+                "                let app = app.upgrade().ok_or_else(|| HostError::failed(\"the app has shut down\"))?;"
+            )
+            .expect("write");
+            if active_only {
+                writeln!(
+                    out,
+                    "                let Some((Role::Active, runtime)) = app.role_of(bridge) else {{ return Err(HostError::failed(\"runtime is not active\")) }};"
+                )
+                .expect("write");
+            } else {
+                writeln!(
+                    out,
+                    "                let (role, runtime) = app.role_of(bridge).ok_or_else(|| HostError::failed(\"the runtime has shut down\"))?;"
+                )
+                .expect("write");
+            }
+            let mut call_args = vec!["&app".to_owned()];
+            if !active_only {
+                call_args.push("role".to_owned());
+            }
+            call_args.push("&runtime".to_owned());
+            for (i, arg) in args.iter().enumerate() {
+                let aname = rust_ident(arg["name"].as_str().expect("arg name"));
+                let expr = parse_expr(arg["rust"].as_str().expect("rust type"), i);
+                writeln!(out, "                let {aname} = {expr};").expect("write");
+                call_args.push(aname);
+            }
+            call_args.push("events".to_owned());
+            writeln!(out, "                h.{name}({})", call_args.join(", ")).expect("write");
+            writeln!(out, "            }});").expect("write");
+            writeln!(out, "        }}").expect("write");
+            continue;
+        }
+
         writeln!(out, "            add(host, bridge, {name:?}, move |bridge, {args_pat}| {{")
             .expect("write");
         writeln!(
@@ -227,11 +275,6 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
             let expr = parse_expr(arg["rust"].as_str().expect("rust type"), i);
             writeln!(out, "                let {aname} = {expr};").expect("write");
             call_args.push(aname);
-        }
-        if kind == "subscription" {
-            let cb_idx = args.len();
-            writeln!(out, "                let callback = args.u32({cb_idx})?;").expect("write");
-            call_args.push("callback".to_owned());
         }
         writeln!(out, "                h.{name}({})", call_args.join(", ")).expect("write");
         writeln!(out, "            }});").expect("write");

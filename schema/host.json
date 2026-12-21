@@ -148,7 +148,7 @@
       }
     },
     "Output": {
-      "doc": "An output, as the app describes it; one that's gone has only its connector.",
+      "doc": "A connected output, as the app describes it.",
       "fields": {
         "connector": { "type": "string" },
         "make": { "type": "string" },
@@ -178,10 +178,10 @@
       "variants": [["call", "{ request: number; args: unknown[] }"]]
     },
     "BarsEvent": {
-      "doc": "What the app asks of the bars (app/bars.rs).",
+      "doc": "What the app asks of the bars (app/bars.rs); a `build` for a gone output carries only `{ connector }`.",
       "variants": [
         ["outputs", "Output[]"],
-        ["build", "{ key: string; bar: string; output: Output }"],
+        ["build", "{ key: string; bar: string; output: Output | { connector: string } }"],
         ["unbuild", "{ key: string }"],
         ["hidden", "string[]"]
       ]

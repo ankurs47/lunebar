@@ -5,7 +5,7 @@ use std::rc::{Rc, Weak};
 
 use super::windows::Placement;
 use super::{App, Role, Runtime};
-use crate::bridge::Bridge;
+use crate::bridge::{Bridge, Events, Handle, Resource};
 use crate::engine::{Host, HostError, Value};
 
 include!(concat!(env!("OUT_DIR"), "/app_host_bindings.rs"));
@@ -16,19 +16,39 @@ pub(super) fn register(host: &Host, bridge: &Weak<Bridge>, app: &Weak<App>) {
 
 struct Handlers;
 
+struct BarsSubscription {
+    runtime: Weak<Runtime>,
+    callback: u32,
+}
+
+impl Drop for BarsSubscription {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.upgrade()
+            && runtime.bars.get() == self.callback
+        {
+            runtime.bars.set(0);
+        }
+    }
+}
+
+impl Resource for BarsSubscription {
+    const KIND: &'static str = "subscriptions";
+}
+
 impl bindings::Handlers for Handlers {
     fn place_bars(
         &self,
         app: &Rc<App>,
         role: Role,
         runtime: &Rc<Runtime>,
-        callback: u32,
-    ) -> Result<Value, HostError> {
+        events: Events,
+    ) -> Result<Handle, HostError> {
+        let callback = events.callback();
         runtime.bars.set(callback);
         if role == Role::Active {
             app.send_outputs();
         }
-        Ok(Value::Null)
+        Ok(Handle::new(BarsSubscription { runtime: Rc::downgrade(runtime), callback }))
     }
 
     fn set_bars(
