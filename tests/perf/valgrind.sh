@@ -1,6 +1,6 @@
 #!/bin/bash
 # The bar under Valgrind's memcheck, inside headless Sway, with a config that imports modules:
-#   tools/bench/run.sh tests/perf/valgrind.sh target/debug
+#   tools/bench/run.sh tests/perf/valgrind.sh target/debug/lunebar
 # Lets the config load, quits the bar with SIGTERM (a clean exit), and fails on any leak Valgrind
 # reports (definitely, indirectly or possibly lost) or any memory error, after GLib's and GTK's
 # suppressions and tests/perf/valgrind.supp. Slow (a few minutes), so it runs by hand only, where
@@ -9,7 +9,7 @@
 # $VALGRIND_LOG (default: a temporary file).
 # shellcheck source=../smoke/lib.sh
 source "$(dirname "$0")/../smoke/lib.sh"
-build=$1
+lunebar=$(resolve_bin "${1:-}")
 here=$(cd "$(dirname "$0")" && pwd)
 report=${VALGRIND_LOG:-$(mktemp)}
 config=$(mktemp -d)
@@ -36,7 +36,7 @@ XDG_CONFIG_HOME=$config G_DEBUG=gc-friendly start \
     --suppressions=/usr/share/glib-2.0/valgrind/glib.supp \
     --suppressions=/usr/share/gtk-4.0/valgrind/gtk.supp \
     --suppressions="$here/valgrind.supp" \
-    --log-file="$report" "$build/lunebar"
+    --log-file="$report" "$lunebar"
 
 # Under valgrind the config takes a while to load.
 for _ in $(seq 300); do

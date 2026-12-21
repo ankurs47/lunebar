@@ -1,12 +1,12 @@
 #!/bin/bash
 # Leak check under hotplug and config reloads, inside headless Sway:
-#   tools/bench/run.sh tests/perf/churn.sh target/release [cycles]
+#   tools/bench/run.sh tests/perf/churn.sh target/release/lunebar [cycles]
 # Plugs and unplugs an output repeatedly, then reloads the config repeatedly, and fails if the bar's
 # memory keeps growing. A warm-up lets GTK fill its caches first; after it, each cycle should give
 # back what it took.
 # shellcheck source=../smoke/lib.sh
 source "$(dirname "$0")/../smoke/lib.sh"
-lunebar=$1/lunebar
+lunebar=$(resolve_bin "${1:-}")
 cycles=${2:-60}
 warmup=10
 # KiB the bar may grow over the measured cycles: allocator slack, not per-cycle growth.

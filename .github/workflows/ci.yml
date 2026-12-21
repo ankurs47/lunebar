@@ -68,7 +68,7 @@ jobs:
       # LeakSanitizer reads library symbol tables, so unlike Valgrind it needs no debug packages
       # on Ubuntu (#112).
       - name: No leaks or memory errors in the bar
-        run: tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug
+        run: tools/bench/run.sh tests/perf/lsan.sh target/x86_64-unknown-linux-gnu/debug/lunebar
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -122,27 +122,27 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # Everything compiles here, before Sway starts: the steps under it only run binaries.
       - run: cargo build --release
-      - run: cargo test --release --no-run --test js --test styles
+      - run: cargo test --release --no-run --test styles
       - name: Screencopy works
         run: tools/bench/run.sh sh -c 'swaymsg -t get_outputs >/dev/null && grim "$RUNNER_TEMP/smoke.png"'
       - name: JS tests, widget tests included
-        run: tools/bench/run.sh cargo test --release --test js
+        run: tools/bench/run.sh tests/js/run.py target/release/lunebar
       - name: Bars per output, hotplug and reload
-        run: tools/bench/run.sh tests/smoke/bars.sh target/release
+        run: tools/bench/run.sh tests/smoke/bars.sh target/release/lunebar
       - name: Shipped CSS parses
         run: tools/bench/run.sh cargo test --release --test styles
       - name: CSS loading and hot reload
-        run: tools/bench/run.sh tests/smoke/styles.sh target/release
+        run: tools/bench/run.sh tests/smoke/styles.sh target/release/lunebar
       - name: CSS screenshots
-        run: tools/bench/run.sh tests/smoke/screenshots.sh target/release "$RUNNER_TEMP/screenshots"
+        run: tools/bench/run.sh tests/smoke/screenshots.sh target/release/lunebar "$RUNNER_TEMP/screenshots"
       - name: Socket, lunebar msg and single instance
-        run: tools/bench/run.sh tests/smoke/ipc.sh target/release
+        run: tools/bench/run.sh tests/smoke/ipc.sh target/release/lunebar
       - name: No leak under hotplug and reload churn
-        run: tools/bench/run.sh tests/perf/churn.sh target/release "$CYCLES"
+        run: tools/bench/run.sh tests/perf/churn.sh target/release/lunebar "$CYCLES"
         env:
           CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 300 || 60 }}
       - name: Startup, memory and CPU budget
-        run: tools/bench/run.sh tests/perf/budget.sh target/release
+        run: tools/bench/run.sh tests/perf/budget.sh target/release/lunebar
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

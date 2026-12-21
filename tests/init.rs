@@ -4,11 +4,8 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 fn lunebar(args: &[&str], dir: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_lunebar"))
-        .args(args)
-        .arg(dir)
-        .output()
-        .expect("the binary runs")
+    let bin = std::env::var("LUNEBAR_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_lunebar").into());
+    Command::new(bin).args(args).arg(dir).output().expect("the binary runs")
 }
 
 #[test]

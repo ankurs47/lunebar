@@ -382,7 +382,7 @@ task frees its own entry), `dbus::WatchedProxy` (a proxy's handlers), `dbus::Pro
 | Rust logic | `#[cfg(test)]` beside the code, fakes from `src/testing/` and `src/fakes/`, a fake clock for timing |
 | Compositor backends | Recorded IPC replayed by a fake socket server |
 | D-Bus services | `python-dbusmock` on a private bus; the `dbus` primitives and the tray against `fakes::bus::PrivateBus`, passed as `dbus::Bus::Given` |
-| JS layer | `tests/js/` through `lunebar --test <file>`, which boots the runtime without bars |
+| JS layer | `tests/js/run.py <binary>` (and `cargo test --test js`), running each module through `lunebar --test <file>` without bars |
 | Whole bar | `tests/smoke/` in headless Sway: exclusive zone, hotplug, reload, IPC |
 | CSS | `tests/smoke/screenshots.sh`: each config in `tests/smoke/screenshots/` captured with `grim` and compared with its reference image (below) |
 | Leaks | ASan/LSan job; tests check freeing with weak refs and `handle_counts`; `tests/perf/churn.sh` (60 hotplugs and reloads, PSS growth under 2 MiB) |

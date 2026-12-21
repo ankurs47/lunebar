@@ -1,12 +1,12 @@
 #!/bin/bash
 # Performance budget for the bar as shipped, inside headless Sway:
-#   tools/bench/run.sh tests/perf/budget.sh target/release
+#   tools/bench/run.sh tests/perf/budget.sh target/release/lunebar
 # Fails when startup, idle memory or idle CPU go over budget. Headless figures run low (no real
 # GPU, nothing on the bar yet), so these are regression tripwires, not R9's targets; tighten or
 # loosen them in the PR that changes what the bar does, with the measurements.
 # shellcheck source=../smoke/lib.sh
 source "$(dirname "$0")/../smoke/lib.sh"
-build=$1
+lunebar=$(resolve_bin "${1:-}")
 
 startup_ms=1500  # launch to the exclusive zone in place
 # The idle default bar takes about 40 MiB in headless Sway on CI (39 before w.bluetooth, #93).
@@ -17,7 +17,7 @@ first=$(outputs | head -1)
 
 scenario="startup under ${startup_ms} ms"
 t0=$(date +%s%N)
-start "$build/lunebar"
+start "$lunebar"
 y=0
 while [ "$y" -eq 0 ]; do
     read -r y _ <<<"$(area "$first")"

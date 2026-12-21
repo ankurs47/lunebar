@@ -1,11 +1,11 @@
 #!/bin/bash
 # Bars per output (#21) and config reload (#28) inside headless Sway:
-#   tools/bench/run.sh tests/smoke/bars.sh target/debug
+#   tools/bench/run.sh tests/smoke/bars.sh target/debug/lunebar
 # Each scenario writes an init.js and runs the real binary on it. Checks read each bar's exclusive
 # zone through Sway (lib.sh, `area`).
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
-lunebar=$1/lunebar
+lunebar=$(resolve_bin "${1:-}")
 
 config=$(mktemp -d)
 trap 'stop; rm -rf "$log" "$config"' EXIT

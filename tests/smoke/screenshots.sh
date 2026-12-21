@@ -1,6 +1,6 @@
 #!/bin/bash
 # CSS screenshot tests (#61) inside headless Sway:
-#   tools/bench/run.sh tests/smoke/screenshots.sh target/release [out]
+#   tools/bench/run.sh tests/smoke/screenshots.sh target/release/lunebar [out]
 # Each folder in screenshots/ is a config; the output it draws is compared with
 # screenshots/<name>.png. Every capture goes to `out` (default: a temporary folder, removed
 # after), with a mask of the changed pixels beside each failure.
@@ -10,7 +10,7 @@
 # copies them over the references.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
-lunebar=$1/lunebar
+lunebar=$(resolve_bin "${1:-}")
 cases=$(dirname "$0")/screenshots
 
 home=$(mktemp -d)

@@ -1,11 +1,10 @@
 #!/bin/bash
 # The socket and `lunebar msg` (#32) inside headless Sway:
-#   tools/bench/run.sh tests/smoke/ipc.sh target/debug
+#   tools/bench/run.sh tests/smoke/ipc.sh target/debug/lunebar
 # One bar per display, `msg` commands and their exit statuses, reload, --replace, quit, check.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
-# Absolute: some scenarios run it from another folder.
-lunebar=$(realpath "$1")/lunebar
+lunebar=$(resolve_bin "${1:-}")
 
 config=$(mktemp -d)
 out=$(mktemp)

@@ -77,6 +77,3 @@ all = { level = "warn", priority = -1 }
 
 [build-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
-
-[dev-dependencies]
-wait-timeout = "0.2.1"
