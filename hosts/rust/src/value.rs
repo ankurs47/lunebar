@@ -10,6 +10,8 @@ pub enum Value {
     Int(i64),
     Float(f64),
     String(String),
+    /// Pre-serialized JSON text that the JS engine parses directly into a JS value.
+    Json(String),
     Array(Vec<Value>),
     /// A plain object, keys in insertion order.
     Object(Vec<(String, Value)>),
@@ -108,6 +110,7 @@ impl Value {
             Value::Bool(_) => "a boolean",
             Value::Int(_) | Value::Float(_) => "a number",
             Value::String(_) => "a string",
+            Value::Json(_) => "a JSON value",
             Value::Array(_) => "an array",
             Value::Object(_) => "an object",
         }

@@ -28,7 +28,7 @@ use crate::platform::dbus::Buses;
 use crate::services::Services;
 use crate::ui::icons::apps::Apps;
 use crate::value::{Args, HostError, Value};
-pub use calls::{Events, add_async, add_opening, add_subscription};
+pub use calls::{Events, add_async, add_subscription};
 pub(crate) use guards::Widget;
 pub use handles::{Handle, Handles, Resource};
 pub use ipc::Kind as IpcKind;
@@ -308,28 +308,28 @@ mod tests {
     }
 
     #[test]
-    fn an_opening_canceled_as_it_opens_is_released() {
+    fn an_opening_freed_as_it_opens_is_released() {
         testing::on_main_context(|| {
-            let (opened, owner) = (gio::Cancellable::new(), gio::Cancellable::new());
-            let (handle, token) = (opened.clone(), owner.clone());
+            let opened = gio::Cancellable::new();
+            let handle = opened.clone();
             let register: Register = Box::new(move |host, weak| {
-                add_opening(host, weak, "open", move |_, _, _, _| {
-                    let (handle, token) = (Handle::new(Token(handle.clone())), token.clone());
-                    // The owner goes as the opening finishes.
-                    Ok(async move {
-                        token.cancel();
+                add_subscription(host, weak, "open", move |b, _, events| {
+                    let cancel = gio::Cancellable::new();
+                    let (handle, flag) = (Handle::new(Token(handle.clone())), cancel.clone());
+                    // The handle is freed as the opening finishes.
+                    Ok(calls::open_async(b, "open", events, cancel, async move {
+                        flag.cancel();
                         Ok(handle)
-                    })
+                    }))
                 });
             });
             let (bridge, dir) = start(Some(register));
-            let token = bridge.handles.insert(Handle::new(Token(owner)));
-            let file = module(&dir, &format!("__host.open({token}, 1);"));
+            let file = module(&dir, "const id = __host.open(1); __host.free(id);");
             bridge.import(&file).expect("the module runs");
             let context = glib::MainContext::default();
             while context.iteration(false) {}
             assert!(opened.is_cancelled(), "released, not just dropped");
-            assert_eq!(bridge.handles.len(), 1, "only the owner's token is left");
+            assert!(bridge.handles.is_empty(), "the pending handle was removed");
         });
     }
 

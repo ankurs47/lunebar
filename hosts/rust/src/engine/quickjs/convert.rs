@@ -66,6 +66,7 @@ pub(super) fn to_js<'js>(ctx: &Ctx<'js>, value: &Value) -> rquickjs::Result<JsVa
         },
         Value::Float(f) => JsValue::new_float(ctx.clone(), *f),
         Value::String(s) => rquickjs::String::from_str(ctx.clone(), s)?.into_value(),
+        Value::Json(s) => ctx.json_parse(s.as_bytes())?,
         Value::Array(items) => {
             let array = rquickjs::Array::new(ctx.clone())?;
             for (i, item) in items.iter().enumerate() {

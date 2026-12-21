@@ -114,6 +114,39 @@ impl Drop for Task {
     }
 }
 
+/// An asynchronous subscription while it is opening; dropping it cancels the open and aborts its
+/// task, while finishing disarms it so the opened resource can replace it in the handle table.
+pub struct Opening {
+    cancel: Option<gio::Cancellable>,
+    task: Option<glib::JoinHandle<()>>,
+}
+
+impl Opening {
+    pub fn new(cancel: gio::Cancellable, task: glib::JoinHandle<()>) -> Self {
+        Self { cancel: Some(cancel), task: Some(task) }
+    }
+}
+
+impl Resource for Opening {
+    const KIND: &'static str = "tasks";
+
+    fn finish(&mut self) {
+        self.cancel = None;
+        self.task = None;
+    }
+}
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.cancel.take() {
+            cancel.cancel();
+        }
+        if let Some(task) = self.task.take() {
+            task.abort();
+        }
+    }
+}
+
 /// A widget JS built; dropping it takes it out of its parent, so it leaves with its owner.
 pub struct Widget(pub gtk::Widget);
 

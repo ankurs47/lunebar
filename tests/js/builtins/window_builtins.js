@@ -38,7 +38,7 @@ const WORKSPACES = [
 
 /** @param {Record<string, unknown>[]} windows @param {Record<string, unknown>[]} [workspaces] */
 const send = (windows, workspaces = WORKSPACES) =>
-    host.fake_compositor({ caps: CAPS, workspaces, windows });
+    host.fake_service('compositor', { caps: CAPS, workspaces, windows });
 
 const FOCUSED = [
     win('a', 'firefox', '1', 'DP-1', { focused: true, floating: true }),
@@ -203,11 +203,11 @@ test('grouping keeps windows without an app id apart', () => {
 test('a click focuses the app, then its next window, wrapping round', async () => {
     send([win('a', 'x', '1', 'DP-1'), win('b', 'x', '1', 'DP-1', { focused: true })]);
     await settle();
-    host.compositor_commands();
+    host.service_requests('compositor');
     const windows = svc.compositor.windows.get();
     focus_next(windows);
     focus_next([windows[0]]);
-    assert_eq(host.compositor_commands(), ['FocusWindow("a")', 'FocusWindow("a")']);
+    assert_eq(host.service_requests('compositor'), ['FocusWindow("a")', 'FocusWindow("a")']);
 });
 
 /** The app menu for the firefox windows, as the dropdown makes it. */
@@ -306,15 +306,15 @@ test('app menu: closing all of several windows needs a second click', async () =
     await settle();
     const tree = menu();
     await settle();
-    host.compositor_commands();
+    host.service_requests('compositor');
     const close_all = () => with_class(with_class(tree(), 'close_all')[0], 'line')[0];
     host.emit(Number(close_all().id), 'clicked', null);
     await settle();
-    assert_eq(host.compositor_commands(), [], 'armed, not run');
+    assert_eq(host.service_requests('compositor'), [], 'armed, not run');
     assert_eq(with_class(tree(), 'armed').length > 0, true);
     host.emit(Number(close_all().id), 'clicked', null);
     await settle();
-    assert_eq(host.compositor_commands().length, 2, 'both windows closed');
+    assert_eq(host.service_requests('compositor').length, 2, 'both windows closed');
 });
 
 test('urgent: unfocused urgent windows anywhere, hidden with none', async () => {

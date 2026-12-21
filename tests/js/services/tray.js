@@ -25,7 +25,8 @@ const NM = {
 };
 
 /** @param {Record<string, unknown>[]} items */
-const apps = (items) => host.fake_tray({ items, menus: { [STEAM.id]: MENU, [NM.id]: MENU } });
+const apps = (items) =>
+    host.fake_service('tray', { items, menus: { [STEAM.id]: MENU, [NM.id]: MENU } });
 
 apps([STEAM, NM]);
 const { action, svc } = await import('lunebar');
@@ -38,7 +39,11 @@ const item = (id) =>
     /** @type {TrayItem} */ (svc.tray.items.get().find((/** @type {TrayItem} */ i) => i.id === id));
 
 test('items are live, in order of registration', async () => {
-    assert_eq(host.tray_following(), true, 'the host is followed for good, with no reader');
+    assert_eq(
+        host.service_following('tray'),
+        true,
+        'the host is followed for good, with no reader',
+    );
     assert_eq(svc.tray.available.get(), true);
     const ids = () => svc.tray.items.get().map((/** @type {TrayItem} */ i) => i.id);
     assert_eq(ids(), [STEAM.id, NM.id]);
@@ -62,14 +67,14 @@ test('items are live, in order of registration', async () => {
 });
 
 test('methods reach the app', async () => {
-    host.tray_requests();
+    host.service_requests('tray');
     const steam = item(STEAM.id);
     await steam.activate();
     steam.secondary_activate();
     steam.scroll('down');
     steam.click_menu(4);
     await settle();
-    assert_eq(host.tray_requests(), [
+    assert_eq(host.service_requests('tray'), [
         `Activate("${STEAM.id}")`,
         `SecondaryActivate("${STEAM.id}")`,
         `Scroll { item: "${STEAM.id}", delta: 1, vertical: true }`,
@@ -117,16 +122,16 @@ test('a click activates, or opens the menu when the app says so or has no action
         opened++;
     };
     const activate = action(click);
-    host.tray_requests();
+    host.service_requests('tray');
     await activate(item(STEAM.id), open);
-    assert_eq([opened, host.tray_requests().length], [0, 1], 'activated');
+    assert_eq([opened, host.service_requests('tray').length], [0, 1], 'activated');
     await activate(item(NM.id), open);
     assert_eq(opened, 1, 'no primary action: the menu');
     apps([{ ...STEAM, menu_only: true }, NM]);
     await settle();
-    host.tray_requests();
+    host.service_requests('tray');
     await activate(item(STEAM.id), open);
-    assert_eq([opened, host.tray_requests().length], [2, 0], 'menu only');
+    assert_eq([opened, host.service_requests('tray').length], [2, 0], 'menu only');
     apps([STEAM, NM]);
     await settle();
 });

@@ -62,8 +62,125 @@ pub(super) struct Fakes {
     tray: FakeSlot<TrayFake>,
 }
 
+macro_rules! install_fake {
+    ($slot:expr, $b:expr, $svc:ty, $name:literal, $set:expr) => {
+        $slot.set($b, $set, |b, f| b.services().typed::<$svc>($name).use_backend(f))
+    };
+}
+
 impl Fakes {
-    pub(super) fn fake_compositor(&self, b: &Bridge, state: &Value) -> Result<Value, HostError> {
+    pub(super) fn fake_service(
+        &self,
+        b: &Bridge,
+        name: &str,
+        snapshot: &Value,
+        options: &Value,
+    ) -> Result<Value, HostError> {
+        if options.get("on_follow").as_bool().unwrap_or(false) {
+            return self.set_on_follow(name, snapshot);
+        }
+        match name {
+            "compositor" => return self.fake_compositor(b, snapshot),
+            "audio" => install_fake!(self.audio, b, AudioService, "audio", |f| f
+                .set(audio_snapshot(snapshot))),
+            "battery" => install_fake!(self.battery, b, BatteryService, "battery", |f| f
+                .set(battery_snapshot(snapshot))),
+            "location" => install_fake!(self.location, b, LocationService, "location", |f| f
+                .set(location_snapshot(snapshot))),
+            "brightness" => {
+                install_fake!(self.brightness, b, BrightnessService, "brightness", |f| f
+                    .set(brightness_snapshot(snapshot)))
+            }
+            "sensors" => install_fake!(self.sensors, b, SensorsService, "sensors", |f| f
+                .set(sensors_snapshot(snapshot))),
+            "system" => install_fake!(self.system, b, SystemService, "system", |f| f
+                .set(system_snapshot(snapshot))),
+            "media" => install_fake!(self.media, b, MediaService, "media", |f| f
+                .set(media_snapshot(snapshot))),
+            "power" => install_fake!(self.power, b, PowerService, "power", |f| f
+                .set(power_snapshot(snapshot))),
+            "network" => install_fake!(self.network, b, NetworkService, "network", |f| f
+                .set(network_snapshot(snapshot))),
+            "bluetooth" => install_fake!(self.bluetooth, b, BluetoothService, "bluetooth", |f| f
+                .set(bluetooth_snapshot(snapshot))),
+            "tray" => install_fake!(self.tray, b, TrayService, "tray", |f| f.set(snapshot)),
+            other => return Err(HostError::invalid(format!("no fake service '{other}'"))),
+        }
+        Ok(Value::Null)
+    }
+
+    pub(super) fn service_requests(&self, name: &str) -> Result<Value, HostError> {
+        Ok(match name {
+            "compositor" => debug_texts(&self.compositor.take_commands()),
+            "audio" => debug_texts(&self.audio.fake.take_requests()),
+            "brightness" => {
+                let pair = |(id, level): (String, u32)| Value::Array(vec![id.into(), level.into()]);
+                Value::Array(self.brightness.fake.take_requests().into_iter().map(pair).collect())
+            }
+            "media" => debug_texts(&self.media.fake.take_requests()),
+            "power" => {
+                Value::Array(self.power.fake.take_requests().into_iter().map(Value::from).collect())
+            }
+            "network" => debug_texts(&self.network.fake.take_requests()),
+            "bluetooth" => debug_texts(&self.bluetooth.fake.take_requests()),
+            "tray" => debug_texts(&self.tray.fake.take_requests()),
+            other => return Err(HostError::invalid(format!("no fake requests for '{other}'"))),
+        })
+    }
+
+    pub(super) fn service_following(&self, name: &str) -> Result<Value, HostError> {
+        Ok(match name {
+            "audio" => {
+                let f = self.audio.fake.following();
+                Value::object([("devices", f.devices.into()), ("streams", f.streams.into())])
+            }
+            "battery" => self.battery.fake.following().into(),
+            "location" => self.location.fake.following().into(),
+            "brightness" => {
+                let f = self.brightness.fake.following();
+                Value::object([("levels", f.levels.into()), ("live", f.live.into())])
+            }
+            "sensors" => self.sensors.fake.following().into(),
+            "system" => {
+                let f = self.system.fake.following();
+                Value::object([
+                    ("totals", f.totals.into()),
+                    ("details", f.details.into()),
+                    ("processes", f.processes.into()),
+                ])
+            }
+            "media" => {
+                let f = self.media.fake.following();
+                Value::object([("players", f.players.into()), ("position", f.position.into())])
+            }
+            "network" => {
+                let f = self.network.fake.following();
+                Value::object([
+                    ("state", f.state.into()),
+                    ("networks", f.networks.into()),
+                    ("rates", f.rates.into()),
+                ])
+            }
+            "bluetooth" => {
+                let f = self.bluetooth.fake.following();
+                Value::object([("devices", f.devices.into()), ("discovery", f.discovery.into())])
+            }
+            "tray" => self.tray.fake.following().into(),
+            other => return Err(HostError::invalid(format!("no fake following for '{other}'"))),
+        })
+    }
+
+    fn set_on_follow(&self, name: &str, snapshot: &Value) -> Result<Value, HostError> {
+        match name {
+            "brightness" => {
+                self.brightness.fake.set_on_follow(brightness_snapshot(snapshot));
+                Ok(Value::Null)
+            }
+            other => Err(HostError::invalid(format!("'{other}' has no on_follow option"))),
+        }
+    }
+
+    fn fake_compositor(&self, b: &Bridge, state: &Value) -> Result<Value, HostError> {
         let caps = state
             .strings("caps")
             .iter()
@@ -78,197 +195,6 @@ impl Fakes {
             windows,
         );
         Ok(Value::Null)
-    }
-
-    pub(super) fn compositor_commands(&self) -> Value {
-        debug_texts(&self.compositor.take_commands())
-    }
-
-    pub(super) fn fake_audio(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.audio.set(
-            b,
-            |f| f.set(audio_snapshot(snapshot)),
-            |b, f| b.services().typed::<AudioService>("audio").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn audio_requests(&self) -> Value {
-        debug_texts(&self.audio.fake.take_requests())
-    }
-
-    pub(super) fn audio_following(&self) -> Value {
-        let f = self.audio.fake.following();
-        Value::object([("devices", f.devices.into()), ("streams", f.streams.into())])
-    }
-
-    pub(super) fn fake_battery(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.battery.set(
-            b,
-            |f| f.set(battery_snapshot(snapshot)),
-            |b, f| b.services().typed::<BatteryService>("battery").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn battery_following(&self) -> Value {
-        self.battery.fake.following().into()
-    }
-
-    pub(super) fn fake_location(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.location.set(
-            b,
-            |f| f.set(location_snapshot(snapshot)),
-            |b, f| b.services().typed::<LocationService>("location").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn location_following(&self) -> Value {
-        self.location.fake.following().into()
-    }
-
-    pub(super) fn fake_brightness(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.brightness.set(
-            b,
-            |f| f.set(brightness_snapshot(snapshot)),
-            |b, f| b.services().typed::<BrightnessService>("brightness").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn fake_brightness_on_follow(&self, snapshot: &Value) -> Result<Value, HostError> {
-        self.brightness.fake.set_on_follow(brightness_snapshot(snapshot));
-        Ok(Value::Null)
-    }
-
-    pub(super) fn brightness_requests(&self) -> Value {
-        let pair = |(id, level): (String, u32)| Value::Array(vec![id.into(), level.into()]);
-        Value::Array(self.brightness.fake.take_requests().into_iter().map(pair).collect())
-    }
-
-    pub(super) fn brightness_following(&self) -> Value {
-        let f = self.brightness.fake.following();
-        Value::object([("levels", f.levels.into()), ("live", f.live.into())])
-    }
-
-    pub(super) fn fake_sensors(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.sensors.set(
-            b,
-            |f| f.set(sensors_snapshot(snapshot)),
-            |b, f| b.services().typed::<SensorsService>("sensors").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn sensors_following(&self) -> Value {
-        self.sensors.fake.following().into()
-    }
-
-    pub(super) fn fake_system(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.system.set(
-            b,
-            |f| f.set(system_snapshot(snapshot)),
-            |b, f| b.services().typed::<SystemService>("system").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn system_following(&self) -> Value {
-        let f = self.system.fake.following();
-        Value::object([
-            ("totals", f.totals.into()),
-            ("details", f.details.into()),
-            ("processes", f.processes.into()),
-        ])
-    }
-
-    pub(super) fn fake_media(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.media.set(
-            b,
-            |f| f.set(media_snapshot(snapshot)),
-            |b, f| b.services().typed::<MediaService>("media").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn media_requests(&self) -> Value {
-        debug_texts(&self.media.fake.take_requests())
-    }
-
-    pub(super) fn media_following(&self) -> Value {
-        let f = self.media.fake.following();
-        Value::object([("players", f.players.into()), ("position", f.position.into())])
-    }
-
-    pub(super) fn fake_power(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.power.set(
-            b,
-            |f| f.set(power_snapshot(snapshot)),
-            |b, f| b.services().typed::<PowerService>("power").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn power_requests(&self) -> Value {
-        Value::Array(self.power.fake.take_requests().into_iter().map(Value::from).collect())
-    }
-
-    pub(super) fn fake_network(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.network.set(
-            b,
-            |f| f.set(network_snapshot(snapshot)),
-            |b, f| b.services().typed::<NetworkService>("network").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn network_requests(&self) -> Value {
-        debug_texts(&self.network.fake.take_requests())
-    }
-
-    pub(super) fn network_following(&self) -> Value {
-        let f = self.network.fake.following();
-        Value::object([
-            ("state", f.state.into()),
-            ("networks", f.networks.into()),
-            ("rates", f.rates.into()),
-        ])
-    }
-
-    pub(super) fn fake_bluetooth(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.bluetooth.set(
-            b,
-            |f| f.set(bluetooth_snapshot(snapshot)),
-            |b, f| b.services().typed::<BluetoothService>("bluetooth").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn bluetooth_requests(&self) -> Value {
-        debug_texts(&self.bluetooth.fake.take_requests())
-    }
-
-    pub(super) fn bluetooth_following(&self) -> Value {
-        let f = self.bluetooth.fake.following();
-        Value::object([("devices", f.devices.into()), ("discovery", f.discovery.into())])
-    }
-
-    pub(super) fn fake_tray(&self, b: &Bridge, snapshot: &Value) -> Result<Value, HostError> {
-        self.tray.set(
-            b,
-            |f| f.set(snapshot),
-            |b, f| b.services().typed::<TrayService>("tray").use_backend(f),
-        );
-        Ok(Value::Null)
-    }
-
-    pub(super) fn tray_requests(&self) -> Value {
-        debug_texts(&self.tray.fake.take_requests())
-    }
-
-    pub(super) fn tray_following(&self) -> Value {
-        self.tray.fake.following().into()
     }
 }
 

@@ -80,14 +80,6 @@ impl host_testing::Handlers for TestHost {
         Ok(Value::Array(b.ipc_names().into_iter().map(Value::from).collect()))
     }
 
-    fn fake_compositor(&self, b: &Rc<Bridge>, state: &Value) -> Result<Value, HostError> {
-        self.services.fake_compositor(b, state)
-    }
-
-    fn compositor_commands(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.compositor_commands())
-    }
-
     fn test_window(
         &self,
         b: &Rc<Bridge>,
@@ -138,124 +130,22 @@ impl host_testing::Handlers for TestHost {
         http::server_drop(b, server)
     }
 
-    fn fake_audio(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_audio(b, snapshot)
-    }
-
-    fn audio_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.audio_requests())
-    }
-
-    fn audio_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.audio_following())
-    }
-
-    fn fake_battery(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_battery(b, snapshot)
-    }
-
-    fn battery_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.battery_following())
-    }
-
-    fn fake_location(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_location(b, snapshot)
-    }
-
-    fn location_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.location_following())
-    }
-
-    fn fake_brightness(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_brightness(b, snapshot)
-    }
-
-    fn fake_brightness_on_follow(
+    fn fake_service(
         &self,
-        _: &Rc<Bridge>,
+        b: &Rc<Bridge>,
+        name: String,
         snapshot: &Value,
+        options: &Value,
     ) -> Result<Value, HostError> {
-        self.services.fake_brightness_on_follow(snapshot)
+        self.services.fake_service(b, &name, snapshot, options)
     }
 
-    fn brightness_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.brightness_requests())
+    fn service_requests(&self, _: &Rc<Bridge>, name: String) -> Result<Value, HostError> {
+        self.services.service_requests(&name)
     }
 
-    fn brightness_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.brightness_following())
-    }
-
-    fn fake_sensors(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_sensors(b, snapshot)
-    }
-
-    fn sensors_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.sensors_following())
-    }
-
-    fn fake_system(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_system(b, snapshot)
-    }
-
-    fn system_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.system_following())
-    }
-
-    fn fake_media(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_media(b, snapshot)
-    }
-
-    fn media_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.media_requests())
-    }
-
-    fn media_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.media_following())
-    }
-
-    fn fake_power(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_power(b, snapshot)
-    }
-
-    fn power_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.power_requests())
-    }
-
-    fn fake_network(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_network(b, snapshot)
-    }
-
-    fn network_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.network_requests())
-    }
-
-    fn network_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.network_following())
-    }
-
-    fn fake_bluetooth(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_bluetooth(b, snapshot)
-    }
-
-    fn bluetooth_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.bluetooth_requests())
-    }
-
-    fn bluetooth_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.bluetooth_following())
-    }
-
-    fn fake_tray(&self, b: &Rc<Bridge>, snapshot: &Value) -> Result<Value, HostError> {
-        self.services.fake_tray(b, snapshot)
-    }
-
-    fn tray_requests(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.tray_requests())
-    }
-
-    fn tray_following(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
-        Ok(self.services.tray_following())
+    fn service_following(&self, _: &Rc<Bridge>, name: String) -> Result<Value, HostError> {
+        self.services.service_following(&name)
     }
 
     fn http_server(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {

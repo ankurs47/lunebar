@@ -1,9 +1,9 @@
-// The three kinds of host function that report later (host.md, "Calls that report later"), each
-// registered through one function that takes the trailing `token, callback` off the arguments and
-// speaks the protocol, so a handler only does its own part:
+// The two kinds of host function that report later (host.md, "Calls that report later"), each
+// registered through one function that takes the trailing callback (and token, for requests) off
+// the arguments and speaks the protocol, so a handler only does its own part:
 // - a request (`add_async`) answers once, `ok` with its value or `err`;
-// - an opening (`add_opening`) answers `ok` with the handle of what it opened, then reports on it;
-// - a subscription (`add_subscription`) returns its handle at once and reports on it.
+// - a subscription (`add_subscription`) returns its handle at once and reports on it (those that
+//   open asynchronously use `open_async`, reporting `ready` or `err` and ending on `free`).
 // What it reports arrives on the same callback, through `Events`; a stream reports `ended` last.
 use std::future::Future;
 use std::rc::{Rc, Weak};
@@ -11,7 +11,7 @@ use std::rc::{Rc, Weak};
 use gtk::gio::prelude::*;
 use gtk::{gio, glib};
 
-use super::guards::{Task, Timer};
+use super::guards::{Opening, Task, Timer};
 use super::handles::Resource;
 use super::{Bridge, Handle, add};
 use crate::engine::{Delivery, Host};
@@ -72,36 +72,42 @@ pub fn add_async<F>(
     });
 }
 
-/// Adds an opening: `name(...args, token, callback)`. `f` checks the arguments and returns the
-/// work of opening, given where its reports go; `callback` gets `ok` with the handle once it's open
-/// (or `err`), then the reports.
-pub fn add_opening<F>(
-    host: &Host,
-    weak: &Weak<Bridge>,
+/// Runs `work` to open a subscription asynchronously under `events`'s handle id. Freeing the
+/// handle while `work` is in flight cancels `cancel` and aborts the task; once `work` succeeds,
+/// the opened resource replaces the pending handle and `ready` is delivered (or `err` on failure,
+/// after removing the handle).
+pub(super) fn open_async<F>(
+    b: &Rc<Bridge>,
     name: &'static str,
-    f: impl Fn(&Rc<Bridge>, Args, Events, &gio::Cancellable) -> Result<F, HostError> + 'static,
-) where
+    events: Events,
+    cancel: gio::Cancellable,
+    work: F,
+) -> Handle
+where
     F: Future<Output = Result<Handle, HostError>> + 'static,
 {
-    add(host, weak, name, move |b, mut args| {
-        let (callback, token) = (args.pop_u32()?, args.pop_u32()?);
-        let events = Events { weak: Rc::downgrade(b), callback, id: b.handles.reserve() };
-        let (weak, id) = (events.weak.clone(), events.id);
-        let cancel = b.handles.cancellable(token);
-        let opening = f(b, args, events, &cancel)?;
-        let owner = cancel.clone();
-        spawn_call(b, callback, cancel, async move {
-            let handle = opening.await.map_err(|e| e.in_function(name))?;
-            // The owner may have gone as it opened: the handle drops, and stops what it holds.
-            let Some(bridge) = weak.upgrade() else { return Err(HostError::cancelled()) };
-            if owner.is_cancelled() {
-                return Err(HostError::cancelled());
+    let (weak, id, callback) = (Rc::downgrade(b), events.id, events.callback);
+    let guard = cancel.clone();
+    let task = glib::spawn_future_local(async move {
+        let result = gio::CancellableFuture::new(work, guard.clone())
+            .await
+            .unwrap_or_else(|_| Err(HostError::cancelled()));
+        let Some(bridge) = weak.upgrade() else { return };
+        if guard.is_cancelled() {
+            return;
+        }
+        let _old = bridge.handles.finish(id);
+        match result {
+            Ok(handle) => {
+                bridge.handles.put(id, handle);
+                bridge.deliver(Delivery::new(callback, "ready", Value::Null));
             }
-            bridge.handles.put(id, handle);
-            Ok(id.into())
-        });
-        Ok(Value::Null)
+            Err(e) => {
+                bridge.deliver(Delivery::new(callback, "err", e.in_function(name).to_value()));
+            }
+        }
     });
+    Handle::new(Opening::new(cancel, task))
 }
 
 /// Adds a subscription: `name(...args, callback)` returns a handle at once. `f` makes what the

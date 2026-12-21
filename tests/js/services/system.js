@@ -21,12 +21,16 @@ const READING = {
     processes: [{ pid: 42, name: 'firefox', cpu: 18.4, memory: 62 }],
 };
 
-host.fake_system(READING);
+host.fake_service('system', READING);
 const { svc } = await import('lunebar');
 host.service_configure('system', { linger: 0 });
 
 test('each feed runs while its fields are read', async () => {
-    assert_eq(host.system_following(), { totals: false, details: false, processes: false });
+    assert_eq(host.service_following('system'), {
+        totals: false,
+        details: false,
+        processes: false,
+    });
     /** @type {unknown[]} */
     let seen = [];
     const stop = reading(() => {
@@ -37,11 +41,11 @@ test('each feed runs while its fields are read', async () => {
         ];
     });
     await settle();
-    assert_eq(host.system_following(), { totals: true, details: false, processes: false });
+    assert_eq(host.service_following('system'), { totals: true, details: false, processes: false });
     assert_eq(seen, [23, 36, null]);
     stop();
     await settle();
-    assert_eq(host.system_following().totals, false);
+    assert_eq(host.service_following('system').totals, false);
 });
 
 test('a record key wakes only its readers', async () => {
@@ -57,7 +61,7 @@ test('a record key wakes only its readers', async () => {
     });
     await settle();
     const before = runs;
-    host.fake_system({ ...READING, memory: { ...READING.memory, available: 500 } });
+    host.fake_service('system', { ...READING, memory: { ...READING.memory, available: 500 } });
     await settle();
     assert_eq([runs - before, used], [0, 500]);
     stop();
@@ -75,7 +79,7 @@ test('cores, disks and processes are live items', async () => {
         seen = [core?.id, core?.frequency.get(), disk?.id, disk?.percent.get(), top?.name.get()];
     });
     await settle();
-    assert_eq(host.system_following(), { totals: false, details: true, processes: true });
+    assert_eq(host.service_following('system'), { totals: false, details: true, processes: true });
     assert_eq(seen, ['cpu0', 3.6e9, '/', 50, 'firefox']);
     stop();
     await settle();

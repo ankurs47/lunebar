@@ -24,18 +24,21 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
 struct Handlers;
 
 impl host_time::Handlers for Handlers {
-    fn timeout(&self, _: &Rc<Bridge>, ms: i64, events: Events) -> Result<Handle, HostError> {
-        Ok(Handle::new(Timer::new(glib::timeout_add_local_once(delay(ms), fire(events)))))
-    }
-
-    fn timeout_seconds(
+    fn timeout(
         &self,
         _: &Rc<Bridge>,
-        seconds: i64,
+        ms: i64,
+        coarse: bool,
         events: Events,
     ) -> Result<Handle, HostError> {
-        let s = u32::try_from(seconds.max(0)).unwrap_or(u32::MAX);
-        Ok(Handle::new(Timer::new(glib::timeout_add_seconds_local_once(s, fire(events)))))
+        let source = if coarse {
+            let seconds =
+                u32::try_from(ms.max(0).cast_unsigned().div_ceil(1000)).unwrap_or(u32::MAX);
+            glib::timeout_add_seconds_local_once(seconds, fire(events))
+        } else {
+            glib::timeout_add_local_once(delay(ms), fire(events))
+        };
+        Ok(Handle::new(Timer::new(source)))
     }
 
     fn idle(&self, _: &Rc<Bridge>, priority: String, events: Events) -> Result<Handle, HostError> {

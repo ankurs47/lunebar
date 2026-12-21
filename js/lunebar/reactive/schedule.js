@@ -203,7 +203,7 @@ export function stretch_poll(owner, interval) {
  */
 function start_timer(due, precise, fn) {
     const timer = precise
-        ? subscribe(null, 'timeout', [Math.ceil(due * 1000) + 1], fn)
-        : subscribe(null, 'timeout_seconds', [Math.ceil(due)], fn);
+        ? subscribe(null, 'timeout', [Math.ceil(due * 1000) + 1, false], fn)
+        : subscribe(null, 'timeout', [Math.ceil(due) * 1000, true], fn);
     return () => timer.close();
 }

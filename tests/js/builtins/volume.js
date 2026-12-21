@@ -28,7 +28,7 @@ const BASE = {
 };
 
 /** @param {Record<string, unknown>} [changes] */
-const send = (changes = {}) => host.fake_audio({ ...BASE, ...changes });
+const send = (changes = {}) => host.fake_service('audio', { ...BASE, ...changes });
 
 send();
 const { state, w } = await import('lunebar');
@@ -49,13 +49,13 @@ test('mic: false never runs the streams feed; the open mixer does, until it clos
     await settle();
     on_bar(w.volume({ mic: false, name: 'e' }));
     await settle();
-    assert_eq(host.audio_following(), { devices: true, streams: false });
+    assert_eq(host.service_following('audio'), { devices: true, streams: false });
     const open = opened(() => mixer());
     await settle();
-    assert_eq(host.audio_following().streams, true);
+    assert_eq(host.service_following('audio').streams, true);
     open.dispose();
     await settle();
-    assert_eq(host.audio_following().streams, false);
+    assert_eq(host.service_following('audio').streams, false);
 });
 
 test('the output level, its states as classes; the mic only while an app records', async () => {

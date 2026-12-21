@@ -1,8 +1,8 @@
 // Generated from contract/host.json by tools/schema/host.py. Do not edit by hand.
 // The host functions Rust installs as `__host` (host.md), declared once so tsc checks
-// every call. Four kinds, as calls.rs registers them: Functions answer at once;
-// Requests take `(..., token, callback)` and answer once; Openings answer with a handle
-// then report events; Subscriptions take `(..., callback)` and return a handle at once.
+// every call. Three kinds, as calls.rs registers them: Functions answer at once;
+// Requests take `(..., token, callback)` and answer once; Subscriptions take
+// `(..., callback)` and return a handle at once, reporting events until closed or ended.
 
 /** A handle the host holds for JS: a widget, a stream, a timer, a token. 0 is none. */
 export type HandleId = number;
@@ -12,17 +12,6 @@ export type Token = number;
 
 /** A callback host.js registered, for the host to report to. */
 export type CallbackId = number;
-
-declare const json: unique symbol;
-
-/**
- * JSON text of a `T`, as D-Bus values and picked output cross (parsing in QuickJS is cheaper than
- * building large trees through the engine). Not a string to tsc: read it with host.js's
- * `parse_json`.
- */
-export interface JsonText<T = unknown> {
-    readonly [json]: T;
-}
 
 /** What the bar runs in. */
 export interface Info {
@@ -103,7 +92,7 @@ export interface HttpAnswer {
     headers: Record<string, string>;
     text: string;
     /** The picked body, replacing `text`; null when not picked. */
-    picked: JsonText | null;
+    picked: unknown;
 }
 
 /** Where `bar.dbus`'s test service is (`dbus_service`). */
@@ -148,14 +137,28 @@ export interface Output {
     description: string;
 }
 
-/** How a request or an opening answers, on the callback before any event. */
+/** How a request answers on its callback. */
 export type Answer<T> = ['ok', T] | ['err', Failure];
 
-/** A process's or a Unix socket's reports: its output in batches of lines, then its end. */
+/** A process's reports: its output in batches of lines, then its end. */
 export type StreamEvent = ['lines', string] | ['ended', StreamEnd];
 
-/** A WebSocket's reports: each message's text with the id found in it, then its end. */
+/**
+ * A Unix socket's reports: `ready` once connected (or `err`), then batches of lines and its end.
+ */
+export type SocketEvent =
+    | ['ready', null]
+    | ['err', Failure]
+    | ['lines', string]
+    | ['ended', StreamEnd];
+
+/**
+ * A WebSocket's reports: `ready` once connected (or `err`), each message's text with the id found
+ * in it, then its end.
+ */
 export type WebSocketEvent =
+    | ['ready', null]
+    | ['err', Failure]
     | ['message', { text: string; id: number | string | null }]
     | ['ended', { error: string | null }];
 
@@ -211,8 +214,11 @@ export interface Functions {
         field: string,
         value: unknown,
     ): void;
-    service_configure(name: string, options: unknown): void;
-    service_configure_all(services: Record<string, unknown>): void;
+    /**
+     * Configures one service by name, or all built-in services at once when `name` is null
+     * (resetting omitted ones to defaults).
+     */
+    service_configure(name: string | null, options: unknown): void;
     caps(): Record<string, boolean>;
     widget(type: string): HandleId;
     set(widget: HandleId, property: string, value: unknown): void;
@@ -239,8 +245,6 @@ export interface Functions {
     remove_file(path: string): void;
     read_text(path: string): string | null;
     ipc_names(): string[];
-    fake_compositor(state: unknown): void;
-    compositor_commands(): string[];
     test_window(widget: HandleId, width?: number, height?: number): HandleId;
     /**
      * The shipped stylesheets and the folder's `style.css` on the display, as a bar has them; the
@@ -256,36 +260,15 @@ export interface Functions {
     icon_theme_has(name: string): boolean;
     server_send(server: HandleId, text: string): void;
     server_drop(server: HandleId): void;
-    fake_audio(snapshot: unknown): void;
-    audio_requests(): string[];
-    audio_following(): { devices: boolean; streams: boolean };
-    fake_battery(snapshot: unknown): void;
-    battery_following(): boolean;
-    fake_location(snapshot: unknown): void;
-    location_following(): boolean;
-    fake_brightness(snapshot: unknown): void;
-    /** The snapshot the next follow sets, as the backlights are read as the feed starts. */
-    fake_brightness_on_follow(snapshot: unknown): void;
-    brightness_requests(): [string, number][];
-    brightness_following(): { levels: boolean; live: boolean };
-    fake_sensors(snapshot: unknown): void;
-    sensors_following(): boolean;
-    fake_system(snapshot: unknown): void;
-    system_following(): { totals: boolean; details: boolean; processes: boolean };
-    fake_media(snapshot: unknown): void;
-    media_requests(): string[];
-    media_following(): { players: boolean; position: boolean };
-    fake_power(snapshot: unknown): void;
-    power_requests(): string[];
-    fake_network(snapshot: unknown): void;
-    network_requests(): string[];
-    network_following(): { state: boolean; networks: boolean; rates: boolean };
-    fake_bluetooth(snapshot: unknown): void;
-    bluetooth_requests(): string[];
-    bluetooth_following(): { devices: boolean; discovery: boolean };
-    fake_tray(snapshot: unknown): void;
-    tray_requests(): string[];
-    tray_following(): boolean;
+    /**
+     * Installs or updates a fake backend for `name` with `snapshot`; `options.on_follow` sets the
+     * snapshot applied when the feed next starts (brightness).
+     */
+    fake_service(name: string, snapshot: unknown, options?: { on_follow?: boolean }): void;
+    /** Takes the recorded requests or commands sent to the fake backend of `name`. */
+    service_requests(name: string): any[];
+    /** Which feeds the fake backend of `name` is currently following. */
+    service_following(name: string): any;
     http_server(): string;
     http_route(path: string, route: { status?: number; headers?: object; body?: string }): void;
     http_hits(): HttpHit[];
@@ -304,15 +287,12 @@ export interface Functions {
 
 /** The host functions that answer once: `name(...args, token, callback)`, through `request`. */
 export interface Requests {
-    pick: { args: [program: string, json: string]; result: JsonText };
+    pick: { args: [program: string, json: string]; result: unknown };
     read_file: { args: [path: string, pick: string | null]; result: string | null };
     secret: { args: [name: string]; result: string | null };
     http: { args: [request: HttpRequest]; result: HttpAnswer };
     /** `args` as JSON text of a list; the values it answered. */
-    dbus_call: {
-        args: [proxy: HandleId, method: string, args: string];
-        result: JsonText<unknown[]>;
-    };
+    dbus_call: { args: [proxy: HandleId, method: string, args: string]; result: unknown[] };
     dbus_set: { args: [proxy: HandleId, property: string, value: string]; result: null };
     service_call_async: { args: [name: string, method: string, args: unknown[]]; result: unknown };
     app_lookup: { args: [app_id: string]; result: AppEntry | null };
@@ -322,11 +302,19 @@ export interface Requests {
 }
 
 /**
- * The host functions that open something: `name(...args, token, callback)`, through `open`. Each
- * reports `events` once it has answered (a proxy's first `properties` come before).
+ * The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`
+ * (or `open` when the stream reports `ready`/`err`). Each reports `events`.
  */
-export interface Openings {
-    socket: { args: [path: string]; events: StreamEvent };
+export interface Subscriptions {
+    /**
+     * Fires once after `ms` milliseconds; with `coarse`, uses GLib's whole-second timer so polls
+     * share wakeups.
+     */
+    timeout: { args: [ms: number, coarse: boolean]; events: TimerEvent };
+    idle: { args: [priority: 'before_draw' | 'low']; events: TimerEvent };
+    /** Each wake from suspend (logind's `PrepareForSleep(false)`); none without a system bus. */
+    resumes: { args: []; events: ['resumed', null] };
+    socket: { args: [path: string]; events: SocketEvent };
     websocket: {
         args: [
             url: string,
@@ -337,37 +325,32 @@ export interface Openings {
         ];
         events: WebSocketEvent;
     };
-    /** All the properties each time; a signal's name and arguments. */
-    dbus_proxy: {
-        args: [bus: string, name: string, path: string, iface: string];
-        events:
-            | ['properties', JsonText<Record<string, unknown>>]
-            | ['signal', JsonText<[string, unknown[]]>];
-    };
-    /** Whether the name has an owner, first when known. */
-    dbus_watch_name: { args: [bus: string, name: string]; events: ['owner', boolean] };
-    /** The tree, picked; or why the pick failed. */
-    dbus_objects: {
-        args: [bus: string, name: string, path: string, pick: string | null];
-        events: ['tree', JsonText] | ['failed', Failure];
-    };
-}
-
-/**
- * The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`.
- * Each reports `events`.
- */
-export interface Subscriptions {
-    timeout: { args: [ms: number]; events: TimerEvent };
-    timeout_seconds: { args: [seconds: number]; events: TimerEvent };
-    idle: { args: [priority: 'before_draw' | 'low']; events: TimerEvent };
-    /** Each wake from suspend (logind's `PrepareForSleep(false)`); none without a system bus. */
-    resumes: { args: []; events: ['resumed', null] };
     watch_file: { args: [path: string]; events: ['changed', null] };
     /** Without `input`, the child's stdin is empty rather than a pipe for `write`. */
     spawn: {
         args: [argv: string[], env: Record<string, string>, input: boolean];
         events: StreamEvent;
+    };
+    /**
+     * All the properties each time; a signal's name and arguments; `ready` once open (or `err`).
+     */
+    dbus_proxy: {
+        args: [bus: string, name: string, path: string, iface: string];
+        events:
+            | ['ready', null]
+            | ['err', Failure]
+            | ['properties', Record<string, unknown>]
+            | ['signal', [string, unknown[]]];
+    };
+    /** Whether the name has an owner, first when known; `ready` once watching (or `err`). */
+    dbus_watch_name: {
+        args: [bus: string, name: string];
+        events: ['ready', null] | ['err', Failure] | ['owner', boolean];
+    };
+    /** The tree, picked; or why the pick failed; `ready` once open (or `err`). */
+    dbus_objects: {
+        args: [bus: string, name: string, path: string, pick: string | null];
+        events: ['ready', null] | ['err', Failure] | ['tree', unknown] | ['failed', Failure];
     };
     /** Each snapshot's changes, lists first. */
     service_open: {
@@ -395,5 +378,4 @@ type Called<T extends Record<string, { args: unknown[] }>, Tail extends unknown[
 /** The host object, as host.js holds it. */
 export type Host = Functions &
     Called<Requests, [token: Token, callback: CallbackId], void> &
-    Called<Openings, [token: Token, callback: CallbackId], void> &
     Called<Subscriptions, [callback: CallbackId], HandleId>;

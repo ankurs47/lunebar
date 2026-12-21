@@ -1,6 +1,6 @@
-// Host functions for `bar.dbus` (api.md, "D-Bus"). D-Bus values cross as JSON text, which the JS
-// layer parses. Proxies, name watches and object trees are openings, calls and sets requests
-// (calls.rs).
+// Host functions for `bar.dbus` (api.md, "D-Bus"). Large D-Bus values cross via `Value::Json`,
+// parsed directly inside the JS engine. Proxies, name watches and object trees are subscriptions
+// opened asynchronously (`calls::open_async`); calls and sets are requests (calls.rs).
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
@@ -8,6 +8,7 @@ use gtk::{gio, glib};
 use serde_json::{Value as Json, json};
 
 use super::bindings::{HostFuture, dbus as host_dbus};
+use super::calls::open_async;
 use super::{Bridge, Events, Handle};
 use crate::engine::Host;
 use crate::host::dbus::objects::Objects;
@@ -31,19 +32,21 @@ impl host_dbus::Handlers for Handlers {
         path: String,
         iface: String,
         events: Events,
-        cancel: &gio::Cancellable,
-    ) -> Result<HostFuture<Handle>, HostError> {
-        let connecting = b.buses.connection(&bus, cancel)?;
+    ) -> Result<Handle, HostError> {
+        let cancel = gio::Cancellable::new();
+        let connecting = b.buses.connection(&bus, &cancel)?;
         let to = Address { name, path, iface };
-        let cancel = cancel.clone();
-        Ok(Box::pin(async move {
-            let properties_to = events.to("properties");
-            let on_properties = move |all: Json| properties_to(all.to_string());
-            let signal_to = events.to("signal");
-            let on_signal = move |name, args| signal_to(json!([name, args]).to_string());
+        let open_cancel = cancel.clone();
+        let on_events = events.clone();
+        Ok(open_async(b, "dbus_proxy", events, cancel, async move {
+            let properties_to = on_events.to("properties");
+            let on_properties = move |all: Json| properties_to(Value::Json(all.to_string()));
+            let signal_to = on_events.to("signal");
+            let on_signal =
+                move |name, args| signal_to(Value::Json(json!([name, args]).to_string()));
             let proxy =
-                Proxy::open(connecting.await?, &cancel, to, on_properties, on_signal).await?;
-            events.to("properties")(proxy.properties().to_string());
+                Proxy::open(connecting.await?, &open_cancel, to, on_properties, on_signal).await?;
+            on_events.to("properties")(Value::Json(proxy.properties().to_string()));
             Ok(Handle::new(proxy))
         }))
     }
@@ -61,7 +64,7 @@ impl host_dbus::Handlers for Handlers {
         };
         let calling =
             b.handles.with_dbus_proxy(proxy, |p| p.call(method, values)).ok_or_else(closed)?;
-        Ok(Box::pin(async move { Ok(Json::Array(calling.await?).to_string().into()) }))
+        Ok(Box::pin(async move { Ok(Value::Json(Json::Array(calling.await?).to_string())) }))
     }
 
     fn dbus_set(
@@ -87,11 +90,12 @@ impl host_dbus::Handlers for Handlers {
         bus: String,
         name: String,
         events: Events,
-        cancel: &gio::Cancellable,
-    ) -> Result<HostFuture<Handle>, HostError> {
-        let connecting = b.buses.connection(&bus, cancel)?;
-        Ok(Box::pin(async move {
-            let owner_to = events.to("owner");
+    ) -> Result<Handle, HostError> {
+        let cancel = gio::Cancellable::new();
+        let connecting = b.buses.connection(&bus, &cancel)?;
+        let on_events = events.clone();
+        Ok(open_async(b, "dbus_watch_name", events, cancel, async move {
+            let owner_to = on_events.to("owner");
             let watch = match connecting.await {
                 Ok(connection) => {
                     NameWatch::new(&connection, &name, move |o| owner_to(o.is_some()))
@@ -114,15 +118,17 @@ impl host_dbus::Handlers for Handlers {
         path: String,
         pick: Option<String>,
         events: Events,
-        cancel: &gio::Cancellable,
-    ) -> Result<HostFuture<Handle>, HostError> {
-        let connecting = b.buses.connection(&bus, cancel)?;
-        let cancel = cancel.clone();
-        Ok(Box::pin(async move {
-            let on_tree = Rc::new(tree_events(events, pick));
+    ) -> Result<Handle, HostError> {
+        let cancel = gio::Cancellable::new();
+        let connecting = b.buses.connection(&bus, &cancel)?;
+        let open_cancel = cancel.clone();
+        let on_events = events.clone();
+        Ok(open_async(b, "dbus_objects", events, cancel, async move {
+            let on_tree = Rc::new(tree_events(on_events, pick));
             let sends = on_tree.clone();
             let objects =
-                Objects::open(connecting.await?, &cancel, name, path, move |t| sends(t)).await?;
+                Objects::open(connecting.await?, &open_cancel, name, path, move |t| sends(t))
+                    .await?;
             on_tree(objects.tree());
             Ok(Handle::new(objects))
         }))
@@ -143,7 +149,7 @@ fn tree_events(events: Events, program: Option<String>) -> impl Fn(Json) + use<>
                 return;
             }
             match text {
-                Ok(text) => events.to("tree")(text),
+                Ok(text) => events.to("tree")(Value::Json(text)),
                 Err(e) => events.to("failed")(e.to_value()),
             }
         });

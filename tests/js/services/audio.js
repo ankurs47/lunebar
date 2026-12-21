@@ -31,7 +31,7 @@ const SNAPSHOT = {
     recordings: [],
 };
 
-host.fake_audio(SNAPSHOT);
+host.fake_service('audio', SNAPSHOT);
 const { svc } = await import('lunebar');
 const { stepped } = await import('lunebar:/lunebar/widgets/controls/meter.js');
 const audio = svc.audio;
@@ -55,7 +55,7 @@ test('fields are signals and devices are live items', () => {
 
 // The streams feed: the devices one was touched by the reads above, which keep it a while.
 test('reading a field leases its feed until nothing reads it', async () => {
-    assert_eq(host.audio_following().streams, false);
+    assert_eq(host.service_following('audio').streams, false);
     const stop = reading(() =>
         audio.streams
             .get()
@@ -65,21 +65,21 @@ test('reading a field leases its feed until nothing reads it', async () => {
     );
     const also = reading(() => audio.recordings.get());
     await settle();
-    assert_eq(host.audio_following().streams, true);
+    assert_eq(host.service_following('audio').streams, true);
     stop();
     await settle();
-    assert_eq(host.audio_following().streams, true, 'still read');
+    assert_eq(host.service_following('audio').streams, true, 'still read');
     also();
     await settle();
-    assert_eq(host.audio_following().streams, false);
+    assert_eq(host.service_following('audio').streams, false);
 });
 
 test('a write is sent and the field moves when the server confirms', async () => {
-    host.audio_requests();
+    host.service_requests('audio');
     audio.volume.set(55);
     present(audio.sink.peek()).port.set('hdmi');
     audio.streams.peek()[0].muted.set(true);
-    assert_eq(host.audio_requests(), [
+    assert_eq(host.service_requests('audio'), [
         'Volume(Sink("speakers"), 55.0)',
         'Port(Sink("speakers"), "hdmi")',
         'Mute(Stream(5), true)',
@@ -92,31 +92,31 @@ test('a write is sent and the field moves when the server confirms', async () =>
 
 test('toggle and update ask the server too', async () => {
     await settle();
-    host.audio_requests();
+    host.service_requests('audio');
     const [muted, volume] = [audio.muted.peek(), present(audio.volume.peek())];
     audio.muted.toggle();
     audio.volume.update((v) => present(v) - 5);
-    assert_eq(host.audio_requests(), [
+    assert_eq(host.service_requests('audio'), [
         `Mute(Sink("speakers"), ${!muted})`,
         `Volume(Sink("speakers"), ${(volume - 5).toFixed(1)})`,
     ]);
 });
 
 test('writes are clamped to max_volume and bad ones throw', () => {
-    host.audio_requests();
+    host.service_requests('audio');
     audio.mic_volume.set(400);
-    assert_eq(host.audio_requests(), ['Volume(Source("mic"), 100.0)']);
+    assert_eq(host.service_requests('audio'), ['Volume(Source("mic"), 100.0)']);
     // @ts-expect-error: a bad level, on purpose
     const { message } = thrown(() => audio.volume.set('loud'));
     assert_eq(message.includes('a level'), true, message);
 });
 
 test('make_default and move_to', async () => {
-    host.audio_requests();
+    host.service_requests('audio');
     const [headphones] = audio.sinks.peek();
     headphones.make_default();
     audio.streams.peek()[0].move_to('headphones');
-    assert_eq(host.audio_requests(), [
+    assert_eq(host.service_requests('audio'), [
         'MakeDefault(Sink("headphones"))',
         'Move(Stream(5), "headphones")',
     ]);

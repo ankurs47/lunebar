@@ -11,27 +11,27 @@ test('cyclic values and values nested past 64 deep throw TypeError', () => {
     /** @type {Record<string, unknown>} */
     const cycle = {};
     cycle.self = cycle;
-    const cyclic = thrown(() => host.service_configure_all(cycle));
+    const cyclic = thrown(() => host.service_configure(null, cycle));
     assert_eq(cyclic instanceof TypeError, true);
     assert_eq(cyclic.message.includes('nested more than 64 deep'), true);
 
     /** @type {Record<string, unknown>} */
     let deep = {};
     for (let i = 0; i < 70; i++) deep = { next: deep };
-    const nested = thrown(() => host.service_configure_all(deep));
+    const nested = thrown(() => host.service_configure(null, deep));
     assert_eq(nested instanceof TypeError, true);
     assert_eq(nested.message.includes('nested more than 64 deep'), true);
 });
 
 test('functions, symbols and BigInts cannot cross to the host', () => {
-    const fn = thrown(() => host.service_configure_all({ f: () => {} }));
+    const fn = thrown(() => host.service_configure(null, { f: () => {} }));
     assert_eq(fn instanceof TypeError, true);
     assert_eq(fn.message.includes("function can't cross"), true);
 
-    const sym = thrown(() => host.service_configure_all({ s: Symbol('x') }));
+    const sym = thrown(() => host.service_configure(null, { s: Symbol('x') }));
     assert_eq(sym instanceof TypeError, true);
 
-    const big = thrown(() => host.service_configure_all({ n: 1n }));
+    const big = thrown(() => host.service_configure(null, { n: 1n }));
     assert_eq(big instanceof TypeError, true);
 });
 
@@ -73,6 +73,16 @@ test('relative and normalized module imports resolve config files', async () => 
     host.write_file(`${dir}/entry.js`, "export { answer } from './sub/../lib.js';\n");
     const mod = await import(`${dir}/./entry.js`);
     assert_eq(mod.answer, 42);
+});
+
+test('generic fake service hooks reject unknown service names', () => {
+    assert_eq(thrown(() => host.fake_service('nope', {})) instanceof TypeError, true);
+    assert_eq(thrown(() => host.service_requests('nope')) instanceof TypeError, true);
+    assert_eq(thrown(() => host.service_following('nope')) instanceof TypeError, true);
+    assert_eq(
+        thrown(() => host.fake_service('audio', {}, { on_follow: true })) instanceof TypeError,
+        true,
+    );
 });
 
 await run();

@@ -16,20 +16,20 @@ const AUDIO = {
 };
 
 /** @param {Record<string, unknown>} [changes] */
-const network = (changes = {}) => host.fake_network({ ...NETWORK, ...changes });
+const network = (changes = {}) => host.fake_service('network', { ...NETWORK, ...changes });
 /** @param {Record<string, unknown>} [changes] */
-const audio = (changes = {}) => host.fake_audio({ ...AUDIO, ...changes });
+const audio = (changes = {}) => host.fake_service('audio', { ...AUDIO, ...changes });
 
 network();
 audio();
-host.fake_brightness({ displays: DISPLAYS });
-host.fake_power({
+host.fake_service('brightness', { displays: DISPLAYS });
+host.fake_service('power', {
     logind: true,
     profile: 'balanced',
     profiles: ['power-saver', 'balanced', 'performance'],
 });
 const PODS = { id: '00:11:22:33:44:55', name: 'Pods', paired: true, connected: true };
-host.fake_bluetooth({ powered: true, devices: [PODS] });
+host.fake_service('bluetooth', { powered: true, devices: [PODS] });
 const { dropdowns, state, w } = await import('lunebar');
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('../tree.js');
 
@@ -79,7 +79,7 @@ test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follo
     assert_eq(has(lit, 'selected'), true, 'do not disturb switches on');
     assert_eq(texts(lit), ['Do not disturb', 'Pop-ups silenced']);
     network({ links: [] });
-    host.fake_bluetooth({ powered: false, devices: [PODS] });
+    host.fake_service('bluetooth', { powered: false, devices: [PODS] });
     await settle();
     assert_eq(texts(with_class(panel.tree(), 'tiles')[0]).slice(0, 4), [
         'Wi-Fi',
@@ -89,7 +89,7 @@ test('the tiles switch Wi-Fi and do not disturb; the profiles and displays follo
     ]);
     panel.dispose();
     network();
-    host.fake_bluetooth({ powered: true, devices: [PODS] });
+    host.fake_service('bluetooth', { powered: true, devices: [PODS] });
 });
 
 /** @param {{ tree(): Tree }} panel */
@@ -201,19 +201,23 @@ test("the Bluetooth tile's chevron opens the devices; only a search scans", asyn
         'Pods',
         'Connected',
     ]);
-    assert_eq(host.bluetooth_following().discovery, false);
+    assert_eq(host.service_following('bluetooth').discovery, false);
     click(with_class(panel.tree(), 'search')[0]);
     await settle();
-    assert_eq(host.bluetooth_following().discovery, true, 'searching');
+    assert_eq(host.service_following('bluetooth').discovery, true, 'searching');
     click(chevron());
     await settle();
     await slid();
-    assert_eq([drawers(), host.bluetooth_following().discovery], [0, false], 'closed: freed');
-    host.fake_bluetooth({ powered: false, devices: [PODS] });
+    assert_eq(
+        [drawers(), host.service_following('bluetooth').discovery],
+        [0, false],
+        'closed: freed',
+    );
+    host.fake_service('bluetooth', { powered: false, devices: [PODS] });
     await settle();
     assert_eq(chevron().visible, false, 'no chevron while off');
     panel.dispose();
-    host.fake_bluetooth({ powered: true, devices: [PODS] });
+    host.fake_service('bluetooth', { powered: true, devices: [PODS] });
 });
 
 test('an odd last tile takes its whole line; an even count fills both columns', async () => {
@@ -264,7 +268,7 @@ test('a tile is hidden while its service can not switch it', async () => {
 
 test('the Sound and Display sections hide while their services have nothing', async () => {
     audio({ available: false });
-    host.fake_brightness({ displays: [] });
+    host.fake_service('brightness', { displays: [] });
     await settle();
     const panel = opened(() => dropdowns.quick_settings({ source: {} }));
     const captions = () =>
@@ -275,7 +279,7 @@ test('the Sound and Display sections hide while their services have nothing', as
     assert_eq(captions().includes('Display'), false, 'no display');
     panel.dispose();
     audio();
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
 });
 
 test('the mixer sits in Sound flat; a tile that is on is lit and says so', async () => {
@@ -298,8 +302,8 @@ test('the mixer sits in Sound flat; a tile that is on is lit and says so', async
 
 test('with no service at all, the empty state', async () => {
     audio({ available: false });
-    host.fake_brightness({ displays: [] });
-    host.fake_power({ logind: false, profiles: [] });
+    host.fake_service('brightness', { displays: [] });
+    host.fake_service('power', { logind: false, profiles: [] });
     await settle();
     const no_wifi = { has_wifi: state(false), wifi_enabled: state(false) };
     const quiet = { ...notifications(), can: state({ ...can, dnd: false }) };
@@ -312,8 +316,8 @@ test('with no service at all, the empty state', async () => {
     assert_eq([empty.visible, texts(empty)[0]], [true, 'Nothing to set']);
     panel.dispose();
     audio();
-    host.fake_brightness({ displays: DISPLAYS });
-    host.fake_power({
+    host.fake_service('brightness', { displays: DISPLAYS });
+    host.fake_service('power', {
         logind: true,
         profile: 'balanced',
         profiles: ['power-saver', 'balanced', 'performance'],

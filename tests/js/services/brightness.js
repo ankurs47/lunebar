@@ -16,33 +16,33 @@ const DISPLAYS = [
     { id: 'ddc:6', name: 'DELL U2723QE', kind: 'ddc', level: 70, output: 'DP-1' },
 ];
 
-host.fake_brightness({ displays: DISPLAYS });
+host.fake_service('brightness', { displays: DISPLAYS });
 const { svc } = await import('lunebar');
 const { pick } = await import('lunebar:/builtins/brightness.js');
 host.service_configure('brightness', { linger: 0 });
 
 // First: a peek touches the feed for a few seconds.
 test('the levels feed runs while read', async () => {
-    assert_eq(host.brightness_following(), { levels: false, live: false });
+    assert_eq(host.service_following('brightness'), { levels: false, live: false });
     /** @type {unknown} */
     let level = null;
     const stop = reading(() => {
         level = svc.brightness.level.get();
     });
     await settle();
-    assert_eq([host.brightness_following().levels, level], [true, 40]);
+    assert_eq([host.service_following('brightness').levels, level], [true, 40]);
     stop();
     await settle();
-    assert_eq(host.brightness_following().levels, false);
+    assert_eq(host.service_following('brightness').levels, false);
 });
 
 test('a live hold follows fast until its owner goes', async () => {
     const owner = new Owner(null);
     owner.run(() => svc.brightness.hold('live'));
-    assert_eq(host.brightness_following(), { levels: true, live: true });
+    assert_eq(host.service_following('brightness'), { levels: true, live: true });
     owner.dispose();
     await settle();
-    assert_eq(host.brightness_following(), { levels: false, live: false });
+    assert_eq(host.service_following('brightness'), { levels: false, live: false });
     // @ts-expect-error: an intent the service doesn't have, as config code might pass.
     const { message } = thrown(() => svc.brightness.hold('fast'));
     assert_eq(message, "svc.brightness.hold: one of 'live'");
@@ -52,8 +52,12 @@ test('a live hold follows fast until its owner goes', async () => {
 // that starts it: it must not land inside the reader that called. Before any peek or write, which
 // touch the feed for seconds: this needs it stopped.
 test('a feed that publishes as it starts reaches its tracked reader', async () => {
-    assert_eq(host.brightness_following().levels, false);
-    host.fake_brightness_on_follow({ displays: [{ ...DISPLAYS[0], level: 55 }] });
+    assert_eq(host.service_following('brightness').levels, false);
+    host.fake_service(
+        'brightness',
+        { displays: [{ ...DISPLAYS[0], level: 55 }] },
+        { on_follow: true },
+    );
     /** @type {unknown} */
     let level = null;
     const stop = reading(() => {
@@ -62,7 +66,7 @@ test('a feed that publishes as it starts reaches its tracked reader', async () =
     await settle();
     assert_eq(level, 55);
     stop();
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
     await settle();
 });
 
@@ -72,7 +76,7 @@ test('a reader gone before the lease is taken leaves no lease', async () => {
     stop();
     await settle();
     assert_eq(host.handle_counts(), before);
-    assert_eq(host.brightness_following().levels, false);
+    assert_eq(host.service_following('brightness').levels, false);
 });
 
 test('the first display is the level; every display is listed', () => {
@@ -93,11 +97,11 @@ test('the first display is the level; every display is listed', () => {
 });
 
 test('levels are written to their display and move when confirmed', async () => {
-    host.fake_brightness({ displays: DISPLAYS });
-    host.brightness_requests();
+    host.fake_service('brightness', { displays: DISPLAYS });
+    host.service_requests('brightness');
     svc.brightness.level.set(55);
     svc.brightness.displays.peek()[1].level.set(0);
-    assert_eq(host.brightness_requests(), [
+    assert_eq(host.service_requests('brightness'), [
         ['backlight:intel', 55],
         ['ddc:6', 1],
     ]);
@@ -109,14 +113,14 @@ test('levels are written to their display and move when confirmed', async () => 
 });
 
 test('no displays: unavailable and neutral', async () => {
-    host.fake_brightness({ displays: [] });
+    host.fake_service('brightness', { displays: [] });
     await settle();
     assert_eq([svc.brightness.available.peek(), svc.brightness.level.peek()], [false, null]);
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
 });
 
 test("the widget's display: its own output's, the first, or by id", async () => {
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
     await settle();
     const all = svc.brightness.displays.peek();
     const id = (/** @type {{ id: string } | null} */ d) => d?.id ?? null;

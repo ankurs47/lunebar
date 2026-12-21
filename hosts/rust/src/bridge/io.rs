@@ -7,6 +7,7 @@ use std::time::Duration;
 use gtk::gio;
 
 use super::bindings::{HostFuture, io as host_io};
+use super::calls::open_async;
 use super::guards::Token;
 use super::{Bridge, Events, Handle};
 use crate::engine::Host;
@@ -35,7 +36,7 @@ impl host_io::Handlers for Handlers {
         json: String,
         _: &gio::Cancellable,
     ) -> Result<HostFuture<Value>, HostError> {
-        Ok(Box::pin(async move { pick::apply_on_pool(program, json).await.map(Value::from) }))
+        Ok(Box::pin(async move { pick::apply_on_pool(program, json).await.map(Value::Json) }))
     }
 
     fn read_file(
@@ -80,14 +81,8 @@ impl host_io::Handlers for Handlers {
         send_http(b, request, cancel)
     }
 
-    fn socket(
-        &self,
-        _: &Rc<Bridge>,
-        path: String,
-        events: Events,
-        cancel: &gio::Cancellable,
-    ) -> Result<HostFuture<Handle>, HostError> {
-        connect_socket(path, events, cancel)
+    fn socket(&self, b: &Rc<Bridge>, path: String, events: Events) -> Result<Handle, HostError> {
+        Ok(connect_socket(b, path, events))
     }
 
     fn websocket(
@@ -99,10 +94,9 @@ impl host_io::Handlers for Handlers {
         max_message_bytes: u32,
         request_id: String,
         events: Events,
-        cancel: &gio::Cancellable,
-    ) -> Result<HostFuture<Handle>, HostError> {
+    ) -> Result<Handle, HostError> {
         let to = websocket::Connect { url, headers, protocols, max_message_bytes, request_id };
-        connect_websocket(b, to, events, cancel)
+        Ok(connect_websocket(b, to, events))
     }
 
     fn spawn(
@@ -138,28 +132,25 @@ impl host_io::Handlers for Handlers {
     }
 }
 
-// websocket(url, headers, protocols, max_message_bytes, request_id): the connection; then `message`
-// with each message's `{ text, id }` (`id`: the number or string under `request_id`, else null)
-// and `ended` with `{ error }`.
-fn connect_websocket(
-    b: &Rc<Bridge>,
-    to: websocket::Connect,
-    events: Events,
-    cancel: &gio::Cancellable,
-) -> Result<HostFuture<Handle>, HostError> {
-    let (session, cancel) = (b.options.http.session().clone(), cancel.clone());
+// websocket(url, headers, protocols, max_message_bytes, request_id): `ready` once connected (or
+// `err`), then `message` with each message's `{ text, id }` (`id`: the number or string under
+// `request_id`, else null) and `ended` with `{ error }`.
+fn connect_websocket(b: &Rc<Bridge>, to: websocket::Connect, events: Events) -> Handle {
+    let cancel = gio::Cancellable::new();
+    let (session, open_cancel) = (b.options.http.session().clone(), cancel.clone());
     let deliver = events.to::<Value>("message");
     let on_message = move |message: websocket::Message| deliver(message.into_value());
-    let on_end = move |error: Option<String>| events.end(Value::object([("error", error.into())]));
-    Ok(Box::pin(async move {
-        let socket = WebSocket::connect(&session, to, &cancel, on_message, on_end).await?;
+    let end = events.clone();
+    let on_end = move |error: Option<String>| end.end(Value::object([("error", error.into())]));
+    open_async(b, "websocket", events, cancel, async move {
+        let socket = WebSocket::connect(&session, to, &open_cancel, on_message, on_end).await?;
         Ok(Handle::new(socket))
-    }))
+    })
 }
 
 // http({ method, url, headers, body, timeout, pick }): `{ status, reason, headers, text, picked }`,
-// for any status; `headers` maps lower-case names to values, repeats joined by `, `. `picked` (the
-// JSON text) replaces `text` when a 2xx body was picked.
+// for any status; `headers` maps lower-case names to values, repeats joined by `, `. `picked`
+// (parsed by the engine) replaces `text` when a 2xx body was picked.
 fn send_http(
     b: &Rc<Bridge>,
     fields: &Value,
@@ -174,7 +165,7 @@ fn send_http(
             ("reason", response.reason.into()),
             ("headers", header_object(response.headers)),
             ("text", response.text.into()),
-            ("picked", response.picked.into()),
+            ("picked", response.picked.map(Value::Json).into()),
         ]))
     }))
 }
@@ -211,18 +202,15 @@ fn header_object(headers: Vec<(String, String)>) -> Value {
     Value::object(joined.into_iter().map(|(n, v)| (n, Value::from(v))))
 }
 
-// socket(path): the stream; then `lines` and `ended` with `{ error, status }`.
-fn connect_socket(
-    path: String,
-    events: Events,
-    cancel: &gio::Cancellable,
-) -> Result<HostFuture<Handle>, HostError> {
-    let cancel = cancel.clone();
-    let (on_lines, on_end) = stream_events(events);
-    Ok(Box::pin(async move {
-        let stream = Stream::connect(&path, &cancel, on_lines, on_end).await?;
+// socket(path): `ready` once connected (or `err`), then `lines` and `ended` with `{ error, status }`.
+fn connect_socket(b: &Rc<Bridge>, path: String, events: Events) -> Handle {
+    let cancel = gio::Cancellable::new();
+    let open_cancel = cancel.clone();
+    let (on_lines, on_end) = stream_events(events.clone());
+    open_async(b, "socket", events, cancel, async move {
+        let stream = Stream::connect(&path, &open_cancel, on_lines, on_end).await?;
         Ok(Handle::new(stream))
-    }))
+    })
 }
 
 // spawn(argv, env, input): the stream, at once; then `lines` and `ended` with `{ error, status,

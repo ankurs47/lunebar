@@ -106,7 +106,7 @@
         },
         "text": { "type": "string" },
         "picked": {
-          "type": "JsonText | null",
+          "type": "unknown",
           "doc": "The picked body, replacing `text`; null when not picked."
         }
       }
@@ -160,12 +160,23 @@
   },
   "events": {
     "StreamEvent": {
-      "doc": "A process's or a Unix socket's reports: its output in batches of lines, then its end.",
+      "doc": "A process's reports: its output in batches of lines, then its end.",
       "variants": [["lines", "string"], ["ended", "StreamEnd"]]
     },
-    "WebSocketEvent": {
-      "doc": "A WebSocket's reports: each message's text with the id found in it, then its end.",
+    "SocketEvent": {
+      "doc": "A Unix socket's reports: `ready` once connected (or `err`), then batches of lines and its end.",
       "variants": [
+        ["ready", "null"],
+        ["err", "Failure"],
+        ["lines", "string"],
+        ["ended", "StreamEnd"]
+      ]
+    },
+    "WebSocketEvent": {
+      "doc": "A WebSocket's reports: `ready` once connected (or `err`), each message's text with the id found in it, then its end.",
+      "variants": [
+        ["ready", "null"],
+        ["err", "Failure"],
         ["message", "{ text: string; id: number | string | null }"],
         ["ended", "{ error: string | null }"]
       ]
@@ -286,13 +297,11 @@
     "timeout": {
       "group": "time",
       "kind": "subscription",
-      "args": [{ "name": "ms", "wire": "i64", "ts": "number" }],
-      "events": "TimerEvent"
-    },
-    "timeout_seconds": {
-      "group": "time",
-      "kind": "subscription",
-      "args": [{ "name": "seconds", "wire": "i64", "ts": "number" }],
+      "doc": "Fires once after `ms` milliseconds; with `coarse`, uses GLib's whole-second timer so polls share wakeups.",
+      "args": [
+        { "name": "ms", "wire": "i64", "ts": "number" },
+        { "name": "coarse", "wire": "bool", "ts": "boolean" }
+      ],
       "events": "TimerEvent"
     },
     "idle": {
@@ -336,7 +345,7 @@
         { "name": "program", "wire": "string", "ts": "string" },
         { "name": "json", "wire": "string", "ts": "string" }
       ],
-      "result": "JsonText"
+      "result": "unknown"
     },
     "read_file": {
       "group": "io",
@@ -361,13 +370,13 @@
     },
     "socket": {
       "group": "io",
-      "kind": "opening",
+      "kind": "subscription",
       "args": [{ "name": "path", "wire": "string", "ts": "string" }],
-      "events": "StreamEvent"
+      "events": "SocketEvent"
     },
     "websocket": {
       "group": "io",
-      "kind": "opening",
+      "kind": "subscription",
       "args": [
         { "name": "url", "wire": "string", "ts": "string" },
         { "name": "headers", "wire": "string_map", "ts": "Record<string, string>" },
@@ -403,7 +412,7 @@
         { "name": "method", "wire": "string", "ts": "string" },
         { "name": "args", "wire": "string", "ts": "string" }
       ],
-      "result": "JsonText<unknown[]>"
+      "result": "unknown[]"
     },
     "dbus_set": {
       "group": "dbus",
@@ -417,8 +426,8 @@
     },
     "dbus_proxy": {
       "group": "dbus",
-      "kind": "opening",
-      "doc": "All the properties each time; a signal's name and arguments.",
+      "kind": "subscription",
+      "doc": "All the properties each time; a signal's name and arguments; `ready` once open (or `err`).",
       "args": [
         { "name": "bus", "wire": "string", "ts": "string" },
         { "name": "name", "wire": "string", "ts": "string" },
@@ -426,31 +435,33 @@
         { "name": "iface", "wire": "string", "ts": "string" }
       ],
       "events": [
-        ["properties", "JsonText<Record<string, unknown>>"],
-        ["signal", "JsonText<[string, unknown[]]>"]
+        ["ready", "null"],
+        ["err", "Failure"],
+        ["properties", "Record<string, unknown>"],
+        ["signal", "[string, unknown[]]"]
       ]
     },
     "dbus_watch_name": {
       "group": "dbus",
-      "kind": "opening",
-      "doc": "Whether the name has an owner, first when known.",
+      "kind": "subscription",
+      "doc": "Whether the name has an owner, first when known; `ready` once watching (or `err`).",
       "args": [
         { "name": "bus", "wire": "string", "ts": "string" },
         { "name": "name", "wire": "string", "ts": "string" }
       ],
-      "events": [["owner", "boolean"]]
+      "events": [["ready", "null"], ["err", "Failure"], ["owner", "boolean"]]
     },
     "dbus_objects": {
       "group": "dbus",
-      "kind": "opening",
-      "doc": "The tree, picked; or why the pick failed.",
+      "kind": "subscription",
+      "doc": "The tree, picked; or why the pick failed; `ready` once open (or `err`).",
       "args": [
         { "name": "bus", "wire": "string", "ts": "string" },
         { "name": "name", "wire": "string", "ts": "string" },
         { "name": "path", "wire": "string", "ts": "string" },
         { "name": "pick", "wire": "opt_string", "ts": "string | null" }
       ],
-      "events": [["tree", "JsonText"], ["failed", "Failure"]]
+      "events": [["ready", "null"], ["err", "Failure"], ["tree", "unknown"], ["failed", "Failure"]]
     },
     "service_state": {
       "group": "services",
@@ -501,16 +512,11 @@
     "service_configure": {
       "group": "services",
       "kind": "function",
+      "doc": "Configures one service by name, or all built-in services at once when `name` is null (resetting omitted ones to defaults).",
       "args": [
-        { "name": "name", "wire": "string", "ts": "string" },
+        { "name": "name", "wire": "opt_string", "ts": "string | null" },
         { "name": "options", "wire": "value", "ts": "unknown" }
       ],
-      "result": "void"
-    },
-    "service_configure_all": {
-      "group": "services",
-      "kind": "function",
-      "args": [{ "name": "services", "wire": "value", "ts": "Record<string, unknown>" }],
       "result": "void"
     },
     "caps": {
@@ -779,18 +785,6 @@
       "args": [],
       "result": "string[]"
     },
-    "fake_compositor": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "state", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "compositor_commands": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "string[]"
-    },
     "test_window": {
       "group": "testing",
       "kind": "function",
@@ -860,180 +854,30 @@
       "args": [{ "name": "server", "wire": "u32", "ts": "HandleId" }],
       "result": "void"
     },
-    "fake_audio": {
+    "fake_service": {
       "group": "testing",
       "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
+      "doc": "Installs or updates a fake backend for `name` with `snapshot`; `options.on_follow` sets the snapshot applied when the feed next starts (brightness).",
+      "args": [
+        { "name": "name", "wire": "string", "ts": "string" },
+        { "name": "snapshot", "wire": "value", "ts": "unknown" },
+        { "name": "options", "wire": "value", "ts": "{ on_follow?: boolean }", "optional": true }
+      ],
       "result": "void"
     },
-    "audio_requests": {
+    "service_requests": {
       "group": "testing",
       "kind": "function",
-      "args": [],
-      "result": "string[]"
+      "doc": "Takes the recorded requests or commands sent to the fake backend of `name`.",
+      "args": [{ "name": "name", "wire": "string", "ts": "string" }],
+      "result": "any[]"
     },
-    "audio_following": {
+    "service_following": {
       "group": "testing",
       "kind": "function",
-      "args": [],
-      "result": "{ devices: boolean; streams: boolean }"
-    },
-    "fake_battery": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "battery_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "boolean"
-    },
-    "fake_location": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "location_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "boolean"
-    },
-    "fake_brightness": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "fake_brightness_on_follow": {
-      "group": "testing",
-      "kind": "function",
-      "doc": "The snapshot the next follow sets, as the backlights are read as the feed starts.",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "brightness_requests": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "[string, number][]"
-    },
-    "brightness_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "{ levels: boolean; live: boolean }"
-    },
-    "fake_sensors": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "sensors_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "boolean"
-    },
-    "fake_system": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "system_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "{ totals: boolean; details: boolean; processes: boolean }"
-    },
-    "fake_media": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "media_requests": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "string[]"
-    },
-    "media_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "{ players: boolean; position: boolean }"
-    },
-    "fake_power": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "power_requests": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "string[]"
-    },
-    "fake_network": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "network_requests": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "string[]"
-    },
-    "network_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "{ state: boolean; networks: boolean; rates: boolean }"
-    },
-    "fake_bluetooth": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "bluetooth_requests": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "string[]"
-    },
-    "bluetooth_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "{ devices: boolean; discovery: boolean }"
-    },
-    "fake_tray": {
-      "group": "testing",
-      "kind": "function",
-      "args": [{ "name": "snapshot", "wire": "value", "ts": "unknown" }],
-      "result": "void"
-    },
-    "tray_requests": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "string[]"
-    },
-    "tray_following": {
-      "group": "testing",
-      "kind": "function",
-      "args": [],
-      "result": "boolean"
+      "doc": "Which feeds the fake backend of `name` is currently following.",
+      "args": [{ "name": "name", "wire": "string", "ts": "string" }],
+      "result": "any"
     },
     "http_server": {
       "group": "testing",

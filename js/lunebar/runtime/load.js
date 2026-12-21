@@ -70,7 +70,7 @@ function configure_services(services = {}) {
             if (!configure_custom_service(name, options)) built_in[name] = options;
         }
         // All at once: a built-in service the config omits goes back to its defaults.
-        host.service_configure_all(built_in);
+        host.service_configure(null, built_in);
     } catch (e) {
         throw new ConfigError(message_of(e));
     }

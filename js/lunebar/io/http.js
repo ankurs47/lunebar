@@ -2,7 +2,7 @@
 // and revalidates, and holds back a host that answered `429`/`503` with `Retry-After`. Ends with
 // its owner. A poll's run that gets `X-Poll-Interval` waits at least that long before the next.
 
-import { request as host_request, parse_json } from '../core/host.js';
+import { request as host_request } from '../core/host.js';
 import { current_owner } from '../reactive/owner.js';
 import { stretch_poll } from '../reactive/schedule.js';
 import { seconds } from '../reactive/time.js';
@@ -161,7 +161,7 @@ function send(url, opts) {
     return host_request(owner, 'http', fields).then(
         (r) => {
             const response = new HttpResponse(r);
-            if (r.picked !== null) response.picked = parse_json(r.picked);
+            if (r.picked !== null) response.picked = r.picked;
             const interval = Number(response.headers['x-poll-interval']);
             if (Number.isFinite(interval) && interval > 0) stretch_poll(owner, interval);
             if (check && !response.ok) throw new HttpError(method, fields.url, response);
