@@ -2,6 +2,8 @@
 // config (`js/`, served as `lunebar:/<path>`) and the CSS (`data/`), so a new file needs no
 // registration (architecture.md, "One executable"). The icons in `data/icons/` go into a GResource
 // instead, where GTK's icon theme looks them up (icons.md).
+#[path = "build/host.rs"]
+mod host;
 #[path = "build/services.rs"]
 mod services;
 
@@ -20,6 +22,7 @@ fn main() {
     embed_files(&manifest);
     compile_icons(&manifest);
     services::generate(&manifest);
+    host::generate(&manifest);
 }
 
 fn embed_files(manifest: &Path) {

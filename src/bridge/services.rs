@@ -1,71 +1,114 @@
 // Host functions for the built-in services (api.md, "Services in JS"): service.js opens a
 // service once per runtime and wraps it from its table; changes arrive on the callback.
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
-use super::{Bridge, Handle, add, add_async, add_subscription};
+use gtk::gio;
+
+use super::bindings::{HostFuture, services as host_services};
+use super::{Bridge, Events, Handle};
 use crate::engine::{Host, HostError, Value};
 use crate::services::Service;
 use crate::services::feeds::Feeds;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // service_state(name): `{ values, ready }`, the service's current values; until `ready`, its
-    // fields are pending. Its shape comes from the service schema (`js/lunebar/service_tables.js`).
-    add(host, weak, "service_state", |b, args| {
-        let service = service(b, &args.string(0)?)?;
-        let published = service.published();
+    host_services::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_services::Handlers for Handlers {
+    fn service_state(&self, b: &Rc<Bridge>, name: String) -> Result<Value, HostError> {
+        let published = service(b, &name)?.published().clone();
         Ok(Value::object([("values", published.values()), ("ready", published.is_ready().into())]))
-    });
-    // service_open(name): each snapshot's changes from now on, as one `update`, `{ lists, values }`.
-    add_subscription(host, weak, "service_open", |b, args, events| {
-        let service = service(b, &args.string(0)?)?;
+    }
+
+    fn service_open(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        events: Events,
+    ) -> Result<Handle, HostError> {
+        let service = service(b, &name)?;
         Ok(Handle::new(service.published().subscribe(events.to("update"))))
-    });
-    // service_call(name, method, args)
-    add(host, weak, "service_call", |b, args| {
-        let service = service(b, &args.string(0)?)?;
-        service.call(&args.string(1)?, args.list(2)?).map_err(crate::services::for_config)
-    });
-    // service_call_async(name, method, args): an async method, answered once the operation
-    // finishes.
-    add_async(host, weak, "service_call_async", |b, args, _| {
-        let call = service(b, &args.string(0)?)?.call_async(&args.string(1)?, args.list(2)?);
-        Ok(async move { call.await.map_err(crate::services::for_config) })
-    });
-    // service_acquire(name, feed): a handle holding the feed running until it's freed.
-    add(host, weak, "service_acquire", |b, args| {
-        let feed = args.string(1)?;
-        let lease = feeds(b, &args.string(0)?)?
+    }
+
+    fn service_call(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        method: String,
+        args: &[Value],
+    ) -> Result<Value, HostError> {
+        service(b, &name)?.call(&method, args).map_err(crate::services::for_config)
+    }
+
+    fn service_call_async(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        method: String,
+        args: &[Value],
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
+        let call = service(b, &name)?.call_async(&method, args);
+        Ok(Box::pin(async move { call.await.map_err(crate::services::for_config) }))
+    }
+
+    fn service_acquire(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        feed: String,
+    ) -> Result<Value, HostError> {
+        let lease = feeds(b, &name)?
             .acquire(&feed)
             .ok_or_else(|| HostError::invalid(format!("no feed '{feed}'")))?;
         Ok(b.handles.insert(Handle::new(lease)).into())
-    });
-    // service_touch(name, feed): runs the feed for one linger period, for a read outside any
-    // computation.
-    add(host, weak, "service_touch", |b, args| {
-        feeds(b, &args.string(0)?)?.touch(&args.string(1)?);
+    }
+
+    fn service_touch(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        feed: String,
+    ) -> Result<Value, HostError> {
+        feeds(b, &name)?.touch(&feed);
         Ok(Value::Null)
-    });
-    // service_write(name, list, id, field, value): `list` and `id` null for the service's own
-    // fields.
-    add(host, weak, "service_write", |b, args| {
-        let list = args.opt_string(1)?;
-        service(b, &args.string(0)?)?
-            .write(list.as_deref(), args.get(2), &args.string(3)?, args.get(4))
+    }
+
+    fn service_write(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        list: Option<String>,
+        id: &Value,
+        field: String,
+        value: &Value,
+    ) -> Result<Value, HostError> {
+        service(b, &name)?
+            .write(list.as_deref(), id, &field, value)
             .map_err(crate::services::for_config)?;
         Ok(Value::Null)
-    });
-    // service_configure(name, options): `services.<name>` from the config.
-    add(host, weak, "service_configure", |b, args| {
-        b.options.services.configure(&args.string(0)?, args.get(1)).map_err(HostError::usage)?;
+    }
+
+    fn service_configure(
+        &self,
+        b: &Rc<Bridge>,
+        name: String,
+        options: &Value,
+    ) -> Result<Value, HostError> {
+        b.options.services.configure(&name, options).map_err(HostError::usage)?;
         Ok(Value::Null)
-    });
-    // service_configure_all(services): the config's `services` for the built-in ones; those it
-    // omits go back to their defaults.
-    add(host, weak, "service_configure_all", |b, args| {
-        b.options.services.configure_all(args.get(0)).map_err(HostError::usage)?;
+    }
+
+    fn service_configure_all(&self, b: &Rc<Bridge>, services: &Value) -> Result<Value, HostError> {
+        b.options.services.configure_all(services).map_err(HostError::usage)?;
         Ok(Value::Null)
-    });
-    add(host, weak, "caps", |b, _| Ok(b.options.services.compositor().caps().to_value()));
+    }
+
+    fn caps(&self, b: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(b.options.services.compositor().caps().to_value())
+    }
 }
 
 fn service(b: &Bridge, name: &str) -> Result<std::rc::Rc<dyn Service>, HostError> {

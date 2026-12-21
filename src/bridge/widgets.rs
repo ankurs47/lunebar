@@ -2,71 +2,127 @@
 // primitive, a few generic host functions: make a primitive, set and get GObject properties by
 // name (properties.rs), CSS classes, children (containers.rs), events (events.rs), and the few
 // methods that aren't properties (methods.rs).
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
 
+use super::bindings::widgets as host_widgets;
 use super::containers::{place, unparent};
 use super::entries;
 use super::events::{connect, emit};
 use super::guards::Widget;
 use super::pictures::set_file;
 use super::properties::{get_property, set_property};
-use super::{Bridge, Handle, add, add_subscription};
+use super::{Bridge, Events, Handle};
 use crate::compositor::caps::Cap;
 use crate::engine::{Host, HostError, Value};
 use crate::widgets::graph::Graph;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    add(host, weak, "widget", |b, args| {
-        Ok(b.handles.insert(Handle::new(Widget(make(b, &args.string(0)?)?))).into())
-    });
-    add(host, weak, "set", |b, args| {
-        let id = args.u32(0)?;
-        let widget = b.widget(id)?;
-        let name = args.string(1)?;
-        match widget.downcast_ref::<gtk::Picture>() {
-            Some(picture) if name == "file" => set_file(b, id, picture, args.get(2))?,
-            _ => set_property(b, widget.upcast_ref(), &name, args.get(2))?,
+    host_widgets::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_widgets::Handlers for Handlers {
+    fn widget(&self, b: &Rc<Bridge>, kind: String) -> Result<Value, HostError> {
+        Ok(b.handles.insert(Handle::new(Widget(make(b, &kind)?))).into())
+    }
+
+    fn set(
+        &self,
+        b: &Rc<Bridge>,
+        widget: u32,
+        property: String,
+        value: &Value,
+    ) -> Result<Value, HostError> {
+        let w = b.widget(widget)?;
+        match w.downcast_ref::<gtk::Picture>() {
+            Some(picture) if property == "file" => set_file(b, widget, picture, value)?,
+            _ => set_property(b, w.upcast_ref(), &property, value)?,
         }
         Ok(Value::Null)
-    });
-    // A freed widget reads as null: an owner may free its widgets before a container forgets them.
-    add(host, weak, "get", |b, args| match b.widget(args.u32(0)?) {
-        Ok(widget) => get_property(widget.upcast_ref(), &args.string(1)?),
-        Err(_) => Ok(Value::Null),
-    });
-    add(host, weak, "classes", |b, args| {
-        let widget = b.widget(args.u32(0)?)?;
-        args.strings(1)?.iter().for_each(|c| widget.add_css_class(c));
-        args.strings(2)?.iter().for_each(|c| widget.remove_css_class(c));
+    }
+
+    fn get(&self, b: &Rc<Bridge>, widget: u32, property: String) -> Result<Value, HostError> {
+        // A freed widget reads as null: an owner may free its widgets before a container forgets them.
+        match b.widget(widget) {
+            Ok(w) => get_property(w.upcast_ref(), &property),
+            Err(_) => Ok(Value::Null),
+        }
+    }
+
+    fn classes(
+        &self,
+        b: &Rc<Bridge>,
+        widget: u32,
+        add: Vec<String>,
+        remove: Vec<String>,
+    ) -> Result<Value, HostError> {
+        let w = b.widget(widget)?;
+        add.iter().for_each(|c| w.add_css_class(c));
+        remove.iter().for_each(|c| w.remove_css_class(c));
         Ok(Value::Null)
-    });
-    add(host, weak, "place", |b, args| {
-        let (Ok(parent), Ok(child)) = (b.widget(args.u32(0)?), b.widget(args.u32(1)?)) else {
+    }
+
+    fn place(
+        &self,
+        b: &Rc<Bridge>,
+        parent: u32,
+        child: u32,
+        after: u32,
+    ) -> Result<Value, HostError> {
+        let (Ok(parent), Ok(child)) = (b.widget(parent), b.widget(child)) else {
             return Ok(Value::Null);
         };
-        let after = match args.u32(2)? {
+        let after = match after {
             0 => None,
             id => b.widget(id).ok(),
         };
         place(&parent, &child, after.as_ref())?;
         Ok(Value::Null)
-    });
-    add(host, weak, "remove", |b, args| {
-        if let Ok(child) = b.widget(args.u32(1)?) {
+    }
+
+    fn remove(&self, b: &Rc<Bridge>, _: u32, child: u32) -> Result<Value, HostError> {
+        if let Ok(child) = b.widget(child) {
             unparent(&child);
         }
         Ok(Value::Null)
-    });
-    // connect(widget, event): the event's payloads as `event` (events.rs).
-    add_subscription(host, weak, "connect", |b, args, events| {
-        connect(&b.widget(args.u32(0)?)?, &args.string(1)?, &events)
-    });
-    add(host, weak, "invoke", |b, args| super::methods::invoke(b, &args));
-    add(host, weak, "emit", |b, args| emit(b, &args));
-    // inspect(widget): its tree as plain values, for tests.
-    add(host, weak, "inspect", |b, args| Ok(inspect(b, &b.widget(args.u32(0)?)?)));
+    }
+
+    fn connect(
+        &self,
+        b: &Rc<Bridge>,
+        widget: u32,
+        event: String,
+        events: Events,
+    ) -> Result<Handle, HostError> {
+        connect(&b.widget(widget)?, &event, &events)
+    }
+
+    fn invoke(
+        &self,
+        b: &Rc<Bridge>,
+        widget: u32,
+        method: String,
+        args: &[Value],
+    ) -> Result<Value, HostError> {
+        super::methods::invoke(b, widget, &method, args)
+    }
+
+    fn emit(
+        &self,
+        b: &Rc<Bridge>,
+        widget: u32,
+        event: String,
+        value: &Value,
+    ) -> Result<Value, HostError> {
+        emit(b, widget, &event, value)
+    }
+
+    fn inspect(&self, b: &Rc<Bridge>, widget: u32) -> Result<Value, HostError> {
+        Ok(inspect(b, &b.widget(widget)?))
+    }
 }
 
 /// `{ id, type, classes, visible, sensitive, text, tooltip, xalign, cell, hexpand, checked,

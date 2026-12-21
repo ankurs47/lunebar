@@ -1,0 +1,1161 @@
+{
+  "types": {
+    "HandleId": {
+      "type": "number",
+      "doc": "A handle the host holds for JS: a widget, a stream, a timer, a token. 0 is none."
+    },
+    "Token": {
+      "type": "number",
+      "doc": "An owner's cancel token (`token()`); freeing it cancels the calls that took it."
+    },
+    "CallbackId": {
+      "type": "number",
+      "doc": "A callback host.js registered, for the host to report to."
+    },
+    "Info": {
+      "doc": "What the bar runs in.",
+      "fields": {
+        "version": { "type": "string" },
+        "config_dir": { "type": "string" },
+        "home_dir": { "type": "string" },
+        "hostname": { "type": "string" },
+        "env": { "type": "Record<string, string>" },
+        "test_file": { "type": "string | null" },
+        "display": { "type": "boolean" }
+      }
+    },
+    "Geometry": {
+      "doc": "Where a widget sits on its output; `x` from the window's left edge.",
+      "fields": {
+        "x": { "type": "number" },
+        "width": { "type": "number" },
+        "window_width": { "type": "number" },
+        "window_height": { "type": "number" },
+        "monitor_height": { "type": "number | null" }
+      }
+    },
+    "Inspected": {
+      "doc": "A widget and everything under it, for tests (`inspect`).",
+      "fields": {
+        "id": {
+          "type": "HandleId | null",
+          "doc": "Its handle, when JS made it: what `emit` takes."
+        },
+        "type": { "type": "string" },
+        "classes": { "type": "string[]" },
+        "visible": { "type": "boolean" },
+        "sensitive": { "type": "boolean" },
+        "text": { "type": "string | null", "doc": "A label's text." },
+        "ellipsized": {
+          "type": "boolean",
+          "doc": "A label cuts its text with \"…\" past its width."
+        },
+        "tooltip": { "type": "string | null", "doc": "Its tooltip text." },
+        "xalign": {
+          "type": "number | null",
+          "doc": "A label's horizontal alignment, 0 (start) to 1 (end)."
+        },
+        "cell": {
+          "type": "{ column: number; row: number; width: number } | null",
+          "doc": "A grid child's cell."
+        },
+        "hexpand": { "type": "boolean" },
+        "checked": { "type": "boolean" },
+        "children": { "type": "Inspected[]" }
+      }
+    },
+    "ServiceState": {
+      "doc": "A built-in service's current values (service.js); its shape comes from service_tables.js.",
+      "fields": {
+        "values": { "type": "Record<string, unknown>", "doc": "Neutral values until `ready`." },
+        "ready": {
+          "type": "boolean",
+          "doc": "Whether the service published a snapshot; until then its fields are pending."
+        }
+      }
+    },
+    "AppEntry": {
+      "doc": "An app's desktop entry.",
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string | null" },
+        "actions": { "type": "{ id: string; name: string }[]" }
+      }
+    },
+    "HttpRequest": {
+      "doc": "What `http` sends.",
+      "fields": {
+        "method": { "type": "string" },
+        "url": { "type": "string" },
+        "headers": { "type": "Record<string, string>" },
+        "body": { "type": "string | undefined" },
+        "timeout": { "type": "number", "doc": "Seconds." },
+        "pick": { "type": "string | undefined", "doc": "A jq program for a 2xx body." }
+      }
+    },
+    "HttpAnswer": {
+      "doc": "What `http` answers, for any status.",
+      "fields": {
+        "status": { "type": "number" },
+        "reason": { "type": "string" },
+        "headers": {
+          "type": "Record<string, string>",
+          "doc": "Lower-case names; repeats joined by `, `."
+        },
+        "text": { "type": "string" },
+        "picked": {
+          "type": "JsonText | null",
+          "doc": "The picked body, replacing `text`; null when not picked."
+        }
+      }
+    },
+    "DBusService": {
+      "doc": "Where `bar.dbus`'s test service is (`dbus_service`).",
+      "fields": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "manager": { "type": "string" }
+      }
+    },
+    "HttpHit": {
+      "doc": "A local HTTP server's request, as the test server saw it.",
+      "fields": {
+        "method": { "type": "string" },
+        "path": { "type": "string" },
+        "query": { "type": "string" },
+        "headers": { "type": "Record<string, string>" },
+        "body": { "type": "string" }
+      }
+    },
+    "Failure": {
+      "doc": "A failed call, as an `err` answer or a `failed` event carries it; host.js gives it its class.",
+      "fields": {
+        "name": { "type": "string" },
+        "message": { "type": "string" },
+        "reason": {
+          "type": "string",
+          "doc": "A short text to show: \"Secrets were required\", not the whole message."
+        }
+      }
+    },
+    "StreamEnd": {
+      "doc": "The end of a stream: why, if it failed, and a process's exit status (127 when its program wasn't found) and the last 4 KB of its stderr, in whole lines; `''` for a socket.",
+      "fields": {
+        "error": { "type": "string | null" },
+        "status": { "type": "number | null" },
+        "stderr": { "type": "string" }
+      }
+    },
+    "Output": {
+      "doc": "An output, as the app describes it; one that's gone has only its connector.",
+      "fields": {
+        "connector": { "type": "string" },
+        "make": { "type": "string" },
+        "model": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    }
+  },
+  "events": {
+    "StreamEvent": {
+      "doc": "A process's or a Unix socket's reports: its output in batches of lines, then its end.",
+      "variants": [["lines", "string"], ["ended", "StreamEnd"]]
+    },
+    "WebSocketEvent": {
+      "doc": "A WebSocket's reports: each message's text with the id found in it, then its end.",
+      "variants": [
+        ["message", "{ text: string; id: number | string | null }"],
+        ["ended", "{ error: string | null }"]
+      ]
+    },
+    "TimerEvent": {
+      "doc": "A timer's one report, as it fires.",
+      "variants": [["ended", "null"]]
+    },
+    "IpcEvent": {
+      "doc": "A request to an IPC handler or command, answered with `ipc_reply(request, ...)`.",
+      "variants": [["call", "{ request: number; args: unknown[] }"]]
+    },
+    "BarsEvent": {
+      "doc": "What the app asks of the bars (app/bars.rs).",
+      "variants": [
+        ["outputs", "Output[]"],
+        ["build", "{ key: string; bar: string; output: Output }"],
+        ["unbuild", "{ key: string }"],
+        ["hidden", "string[]"]
+      ]
+    }
+  },
+  "functions": {
+    "set_dispatch": {
+      "group": "engine",
+      "kind": "function",
+      "args": [
+        { "name": "dispatch", "ts": "(id: CallbackId, kind: string, payload: unknown) => void" }
+      ],
+      "result": "void"
+    },
+    "gc": {
+      "group": "engine",
+      "kind": "function",
+      "args": [],
+      "result": "void"
+    },
+    "info": {
+      "group": "core",
+      "kind": "function",
+      "args": [],
+      "result": "Info"
+    },
+    "exit": {
+      "group": "core",
+      "kind": "function",
+      "args": [{ "name": "code", "rust": "i64", "ts": "number" }],
+      "result": "void"
+    },
+    "free": {
+      "group": "core",
+      "kind": "function",
+      "args": [{ "name": "handle", "rust": "u32", "ts": "HandleId" }],
+      "result": "void"
+    },
+    "handle_counts": {
+      "group": "core",
+      "kind": "function",
+      "args": [],
+      "result": "Record<string, number>"
+    },
+    "track_module": {
+      "group": "core",
+      "kind": "function",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "result": "void"
+    },
+    "log": {
+      "group": "core",
+      "kind": "function",
+      "args": [
+        { "name": "level", "rust": "string", "ts": "string" },
+        { "name": "source", "rust": "string", "ts": "string" },
+        { "name": "widget", "rust": "opt_string", "ts": "string | null" },
+        { "name": "file", "rust": "opt_string", "ts": "string | null" },
+        { "name": "line", "rust": "i64", "ts": "number" },
+        { "name": "message", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "print": {
+      "group": "core",
+      "kind": "function",
+      "args": [
+        { "name": "text", "rust": "string", "ts": "string" },
+        { "name": "stderr", "rust": "opt_bool", "ts": "boolean", "optional": true }
+      ],
+      "result": "void"
+    },
+    "file_exists": {
+      "group": "core",
+      "kind": "function",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "result": "boolean"
+    },
+    "monotonic_us": {
+      "group": "core",
+      "kind": "function",
+      "args": [],
+      "result": "number"
+    },
+    "real_us": {
+      "group": "core",
+      "kind": "function",
+      "args": [],
+      "result": "number"
+    },
+    "format_time": {
+      "group": "time",
+      "kind": "function",
+      "args": [
+        { "name": "format", "rust": "string", "ts": "string" },
+        { "name": "unix_us", "rust": "i64", "ts": "number" },
+        { "name": "timezone", "rust": "opt_string", "ts": "string | null" }
+      ],
+      "result": "string"
+    },
+    "timeout": {
+      "group": "time",
+      "kind": "subscription",
+      "args": [{ "name": "ms", "rust": "i64", "ts": "number" }],
+      "events": "TimerEvent"
+    },
+    "timeout_seconds": {
+      "group": "time",
+      "kind": "subscription",
+      "args": [{ "name": "seconds", "rust": "i64", "ts": "number" }],
+      "events": "TimerEvent"
+    },
+    "idle": {
+      "group": "time",
+      "kind": "subscription",
+      "args": [{ "name": "priority", "rust": "string", "ts": "'before_draw' | 'low'" }],
+      "events": "TimerEvent"
+    },
+    "resumes": {
+      "group": "time",
+      "kind": "subscription",
+      "doc": "Each wake from suspend (logind's `PrepareForSleep(false)`); none without a system bus.",
+      "args": [],
+      "events": [["resumed", "null"]]
+    },
+    "token": {
+      "group": "io",
+      "kind": "function",
+      "args": [],
+      "result": "Token"
+    },
+    "spawn_detached": {
+      "group": "io",
+      "kind": "function",
+      "args": [{ "name": "argv", "rust": "strings", "ts": "string[]" }],
+      "result": "void"
+    },
+    "write": {
+      "group": "io",
+      "kind": "function",
+      "args": [
+        { "name": "stream", "rust": "u32", "ts": "HandleId" },
+        { "name": "text", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "pick": {
+      "group": "io",
+      "kind": "request",
+      "args": [
+        { "name": "program", "rust": "string", "ts": "string" },
+        { "name": "json", "rust": "string", "ts": "string" }
+      ],
+      "result": "JsonText"
+    },
+    "read_file": {
+      "group": "io",
+      "kind": "request",
+      "args": [
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "pick", "rust": "opt_string", "ts": "string | null" }
+      ],
+      "result": "string | null"
+    },
+    "secret": {
+      "group": "io",
+      "kind": "request",
+      "args": [{ "name": "name", "rust": "string", "ts": "string" }],
+      "result": "string | null"
+    },
+    "http": {
+      "group": "io",
+      "kind": "request",
+      "args": [{ "name": "request", "rust": "value", "ts": "HttpRequest" }],
+      "result": "HttpAnswer"
+    },
+    "socket": {
+      "group": "io",
+      "kind": "opening",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "events": "StreamEvent"
+    },
+    "websocket": {
+      "group": "io",
+      "kind": "opening",
+      "args": [
+        { "name": "url", "rust": "string", "ts": "string" },
+        { "name": "headers", "rust": "string_map", "ts": "Record<string, string>" },
+        { "name": "protocols", "rust": "strings", "ts": "string[]" },
+        { "name": "max_message_bytes", "rust": "u32", "ts": "number" },
+        { "name": "request_id", "rust": "string", "ts": "string" }
+      ],
+      "events": "WebSocketEvent"
+    },
+    "watch_file": {
+      "group": "io",
+      "kind": "subscription",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "events": [["changed", "null"]]
+    },
+    "spawn": {
+      "group": "io",
+      "kind": "subscription",
+      "doc": "Without `input`, the child's stdin is empty rather than a pipe for `write`.",
+      "args": [
+        { "name": "argv", "rust": "strings", "ts": "string[]" },
+        { "name": "env", "rust": "string_map", "ts": "Record<string, string>" },
+        { "name": "input", "rust": "bool", "ts": "boolean" }
+      ],
+      "events": "StreamEvent"
+    },
+    "dbus_call": {
+      "group": "dbus",
+      "kind": "request",
+      "doc": "`args` as JSON text of a list; the values it answered.",
+      "args": [
+        { "name": "proxy", "rust": "u32", "ts": "HandleId" },
+        { "name": "method", "rust": "string", "ts": "string" },
+        { "name": "args", "rust": "string", "ts": "string" }
+      ],
+      "result": "JsonText<unknown[]>"
+    },
+    "dbus_set": {
+      "group": "dbus",
+      "kind": "request",
+      "args": [
+        { "name": "proxy", "rust": "u32", "ts": "HandleId" },
+        { "name": "property", "rust": "string", "ts": "string" },
+        { "name": "value", "rust": "string", "ts": "string" }
+      ],
+      "result": "null"
+    },
+    "dbus_proxy": {
+      "group": "dbus",
+      "kind": "opening",
+      "doc": "All the properties each time; a signal's name and arguments.",
+      "args": [
+        { "name": "bus", "rust": "string", "ts": "string" },
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "iface", "rust": "string", "ts": "string" }
+      ],
+      "events": [
+        ["properties", "JsonText<Record<string, unknown>>"],
+        ["signal", "JsonText<[string, unknown[]]>"]
+      ]
+    },
+    "dbus_watch_name": {
+      "group": "dbus",
+      "kind": "opening",
+      "doc": "Whether the name has an owner, first when known.",
+      "args": [
+        { "name": "bus", "rust": "string", "ts": "string" },
+        { "name": "name", "rust": "string", "ts": "string" }
+      ],
+      "events": [["owner", "boolean"]]
+    },
+    "dbus_objects": {
+      "group": "dbus",
+      "kind": "opening",
+      "doc": "The tree, picked; or why the pick failed.",
+      "args": [
+        { "name": "bus", "rust": "string", "ts": "string" },
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "pick", "rust": "opt_string", "ts": "string | null" }
+      ],
+      "events": [["tree", "JsonText"], ["failed", "Failure"]]
+    },
+    "service_state": {
+      "group": "services",
+      "kind": "function",
+      "args": [{ "name": "name", "rust": "string", "ts": "string" }],
+      "result": "ServiceState"
+    },
+    "service_call": {
+      "group": "services",
+      "kind": "function",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "method", "rust": "string", "ts": "string" },
+        { "name": "args", "rust": "list", "ts": "unknown[]" }
+      ],
+      "result": "unknown"
+    },
+    "service_acquire": {
+      "group": "services",
+      "kind": "function",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "feed", "rust": "string", "ts": "string" }
+      ],
+      "result": "HandleId"
+    },
+    "service_touch": {
+      "group": "services",
+      "kind": "function",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "feed", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "service_write": {
+      "group": "services",
+      "kind": "function",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "list", "rust": "opt_string", "ts": "string | null" },
+        { "name": "id", "rust": "value", "ts": "unknown" },
+        { "name": "field", "rust": "string", "ts": "string" },
+        { "name": "value", "rust": "value", "ts": "unknown" }
+      ],
+      "result": "void"
+    },
+    "service_configure": {
+      "group": "services",
+      "kind": "function",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "options", "rust": "value", "ts": "unknown" }
+      ],
+      "result": "void"
+    },
+    "service_configure_all": {
+      "group": "services",
+      "kind": "function",
+      "args": [{ "name": "services", "rust": "value", "ts": "Record<string, unknown>" }],
+      "result": "void"
+    },
+    "caps": {
+      "group": "services",
+      "kind": "function",
+      "args": [],
+      "result": "Record<string, boolean>"
+    },
+    "service_call_async": {
+      "group": "services",
+      "kind": "request",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "method", "rust": "string", "ts": "string" },
+        { "name": "args", "rust": "list", "ts": "unknown[]" }
+      ],
+      "result": "unknown"
+    },
+    "service_open": {
+      "group": "services",
+      "kind": "subscription",
+      "doc": "Each snapshot's changes, lists first.",
+      "args": [{ "name": "name", "rust": "string", "ts": "string" }],
+      "events": [
+        [
+          "update",
+          "{ lists: import('./service.js').ListChange[]; values: Record<string, unknown> }"
+        ]
+      ]
+    },
+    "widget": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [{ "name": "type", "rust": "string", "ts": "string" }],
+      "result": "HandleId"
+    },
+    "set": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "property", "rust": "string", "ts": "string" },
+        { "name": "value", "rust": "value", "ts": "unknown" }
+      ],
+      "result": "void"
+    },
+    "get": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "property", "rust": "string", "ts": "string" }
+      ],
+      "result": "unknown"
+    },
+    "classes": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "add", "rust": "strings", "ts": "string[]" },
+        { "name": "remove", "rust": "strings", "ts": "string[]" }
+      ],
+      "result": "void"
+    },
+    "place": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "parent", "rust": "u32", "ts": "HandleId" },
+        { "name": "child", "rust": "u32", "ts": "HandleId" },
+        { "name": "after", "rust": "u32", "ts": "HandleId" }
+      ],
+      "result": "void"
+    },
+    "remove": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "parent", "rust": "u32", "ts": "HandleId" },
+        { "name": "child", "rust": "u32", "ts": "HandleId" }
+      ],
+      "result": "void"
+    },
+    "invoke": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "method", "rust": "string", "ts": "string" },
+        { "name": "args", "rust": "rest", "ts": "unknown[]", "rest": true }
+      ],
+      "result": "unknown"
+    },
+    "emit": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "event", "rust": "string", "ts": "string" },
+        { "name": "value", "rust": "value", "ts": "unknown" }
+      ],
+      "result": "void"
+    },
+    "inspect": {
+      "group": "widgets",
+      "kind": "function",
+      "args": [{ "name": "widget", "rust": "u32", "ts": "HandleId" }],
+      "result": "Inspected"
+    },
+    "connect": {
+      "group": "widgets",
+      "kind": "subscription",
+      "doc": "The event's payload, which depends on the event (events.rs).",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "event", "rust": "string", "ts": "string" }
+      ],
+      "events": [["event", "unknown"]]
+    },
+    "geometry": {
+      "group": "geometry",
+      "kind": "function",
+      "args": [{ "name": "widget", "rust": "u32", "ts": "HandleId" }],
+      "result": "Geometry | null"
+    },
+    "show_icon": {
+      "group": "icons",
+      "kind": "function",
+      "args": [
+        { "name": "image", "rust": "u32", "ts": "HandleId" },
+        { "name": "kind", "rust": "string", "ts": "string" },
+        { "name": "value", "rust": "value", "ts": "string | number | null" }
+      ],
+      "result": "void"
+    },
+    "glyph_covered": {
+      "group": "icons",
+      "kind": "function",
+      "args": [{ "name": "codepoint", "rust": "u32", "ts": "number" }],
+      "result": "boolean"
+    },
+    "app_launch": {
+      "group": "icons",
+      "kind": "function",
+      "args": [
+        { "name": "id", "rust": "string", "ts": "string" },
+        { "name": "action", "rust": "opt_string", "ts": "string | null" }
+      ],
+      "result": "void"
+    },
+    "app_lookup": {
+      "group": "icons",
+      "kind": "request",
+      "args": [{ "name": "app_id", "rust": "string", "ts": "string" }],
+      "result": "AppEntry | null"
+    },
+    "ipc_reply": {
+      "group": "ipc",
+      "kind": "function",
+      "args": [
+        { "name": "request", "rust": "u32", "ts": "number" },
+        { "name": "ok", "rust": "bool", "ts": "boolean" },
+        { "name": "value", "rust": "value", "ts": "unknown" }
+      ],
+      "result": "void"
+    },
+    "ipc_on": {
+      "group": "ipc",
+      "kind": "subscription",
+      "args": [{ "name": "name", "rust": "string", "ts": "string" }],
+      "events": "IpcEvent"
+    },
+    "ipc_command": {
+      "group": "ipc",
+      "kind": "subscription",
+      "args": [{ "name": "command", "rust": "string", "ts": "string" }],
+      "events": "IpcEvent"
+    },
+    "set_bars": {
+      "group": "app",
+      "kind": "function",
+      "active_only": true,
+      "args": [{ "name": "placements", "rust": "list", "ts": "unknown[]" }],
+      "result": "void"
+    },
+    "set_content": {
+      "group": "app",
+      "kind": "function",
+      "active_only": true,
+      "args": [
+        { "name": "key", "rust": "string", "ts": "string" },
+        { "name": "widget", "rust": "u32", "ts": "HandleId" }
+      ],
+      "result": "void"
+    },
+    "set_styles": {
+      "group": "app",
+      "kind": "function",
+      "args": [
+        { "name": "options", "rust": "value", "ts": "{ theme: string; base_style: boolean }" }
+      ],
+      "result": "void"
+    },
+    "config_loaded": {
+      "group": "app",
+      "kind": "function",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        {
+          "name": "options",
+          "rust": "value",
+          "ts": "{ notify_errors: boolean; error: string | null }"
+        }
+      ],
+      "result": "void"
+    },
+    "config_failed": {
+      "group": "app",
+      "kind": "function",
+      "args": [{ "name": "message", "rust": "string", "ts": "string" }],
+      "result": "void"
+    },
+    "is_reload": {
+      "group": "app",
+      "kind": "function",
+      "args": [],
+      "result": "boolean"
+    },
+    "place_bars": {
+      "group": "app",
+      "kind": "subscription",
+      "args": [],
+      "events": "BarsEvent"
+    },
+    "temp_dir": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string"
+    },
+    "write_file": {
+      "group": "testing",
+      "kind": "function",
+      "args": [
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "text", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "remove_file": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "result": "void"
+    },
+    "read_text": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "result": "string | null"
+    },
+    "ipc_names": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "fake_compositor": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "state", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "compositor_commands": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "test_window": {
+      "group": "testing",
+      "kind": "function",
+      "args": [
+        { "name": "widget", "rust": "u32", "ts": "HandleId" },
+        { "name": "width", "rust": "opt_u32", "ts": "number", "optional": true },
+        { "name": "height", "rust": "opt_u32", "ts": "number", "optional": true }
+      ],
+      "result": "HandleId"
+    },
+    "load_styles": {
+      "group": "testing",
+      "kind": "function",
+      "doc": "The shipped stylesheets and the folder's `style.css` on the display, as a bar has them; the parse errors.",
+      "args": [{ "name": "config_dir", "rust": "string", "ts": "string" }],
+      "result": "string[]"
+    },
+    "minimum_width": {
+      "group": "testing",
+      "kind": "function",
+      "doc": "The least width GTK gives a widget, which CSS `min-width` raises.",
+      "args": [{ "name": "widget", "rust": "u32", "ts": "HandleId" }],
+      "result": "number"
+    },
+    "keyboard_mode": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "widget", "rust": "u32", "ts": "HandleId" }],
+      "result": "'none' | 'on_demand' | 'exclusive' | null"
+    },
+    "fake_apps": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "apps", "rust": "value", "ts": "unknown[]" }],
+      "result": "void"
+    },
+    "icon_shown": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "image", "rust": "u32", "ts": "HandleId" }],
+      "result": "{ kind: string; value: string | null } | null"
+    },
+    "picture_shown": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "picture", "rust": "u32", "ts": "HandleId" }],
+      "result": "number | null"
+    },
+    "icon_theme_has": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "name", "rust": "string", "ts": "string" }],
+      "result": "boolean"
+    },
+    "server_send": {
+      "group": "testing",
+      "kind": "function",
+      "args": [
+        { "name": "server", "rust": "u32", "ts": "HandleId" },
+        { "name": "text", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "server_drop": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "server", "rust": "u32", "ts": "HandleId" }],
+      "result": "void"
+    },
+    "fake_audio": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "audio_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "audio_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "{ devices: boolean; streams: boolean }"
+    },
+    "fake_battery": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "battery_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "boolean"
+    },
+    "fake_location": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "location_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "boolean"
+    },
+    "fake_brightness": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "fake_brightness_on_follow": {
+      "group": "testing",
+      "kind": "function",
+      "doc": "The snapshot the next follow sets, as the backlights are read as the feed starts.",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "brightness_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "[string, number][]"
+    },
+    "brightness_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "{ levels: boolean; live: boolean }"
+    },
+    "fake_sensors": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "sensors_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "boolean"
+    },
+    "fake_system": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "system_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "{ totals: boolean; details: boolean; processes: boolean }"
+    },
+    "fake_media": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "media_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "media_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "{ players: boolean; position: boolean }"
+    },
+    "fake_power": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "power_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "fake_network": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "network_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "network_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "{ state: boolean; networks: boolean; rates: boolean }"
+    },
+    "fake_bluetooth": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "bluetooth_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "bluetooth_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "{ devices: boolean; discovery: boolean }"
+    },
+    "fake_tray": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "snapshot", "rust": "value", "ts": "unknown" }],
+      "result": "void"
+    },
+    "tray_requests": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string[]"
+    },
+    "tray_following": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "boolean"
+    },
+    "http_server": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "string"
+    },
+    "http_route": {
+      "group": "testing",
+      "kind": "function",
+      "args": [
+        { "name": "path", "rust": "string", "ts": "string" },
+        {
+          "name": "route",
+          "rust": "value",
+          "ts": "{ status?: number; headers?: object; body?: string }"
+        }
+      ],
+      "result": "void"
+    },
+    "http_hits": {
+      "group": "testing",
+      "kind": "function",
+      "args": [],
+      "result": "HttpHit[]"
+    },
+    "ws_push": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "text", "rust": "string", "ts": "string" }],
+      "result": "void"
+    },
+    "ws_close": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "code", "rust": "u32", "ts": "number" }],
+      "result": "void"
+    },
+    "dbus_own": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "owned", "rust": "bool", "ts": "boolean" }],
+      "result": "void"
+    },
+    "dbus_count": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "count", "rust": "u32", "ts": "number" }],
+      "result": "void"
+    },
+    "dbus_server": {
+      "group": "testing",
+      "kind": "function",
+      "args": [{ "name": "name", "rust": "string", "ts": "string" }],
+      "result": "void"
+    },
+    "dbus_object": {
+      "group": "testing",
+      "kind": "function",
+      "doc": "On `dbus_service`'s bus and name; values are GVariant text with types.",
+      "args": [
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "xml", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "dbus_reply": {
+      "group": "testing",
+      "kind": "function",
+      "args": [
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "method", "rust": "string", "ts": "string" },
+        { "name": "text", "rust": "string", "ts": "string" }
+      ],
+      "result": "void"
+    },
+    "dbus_property": {
+      "group": "testing",
+      "kind": "function",
+      "args": [
+        { "name": "path", "rust": "string", "ts": "string" },
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "text", "rust": "string", "ts": "string" },
+        { "name": "invalidate", "rust": "bool", "ts": "boolean" }
+      ],
+      "result": "void"
+    },
+    "dbus_calls": {
+      "group": "testing",
+      "kind": "function",
+      "doc": "`Method (args)` or `set Name value`, each call so far.",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "result": "string[]"
+    },
+    "ipc_call": {
+      "group": "testing",
+      "kind": "request",
+      "args": [
+        { "name": "name", "rust": "string", "ts": "string" },
+        { "name": "args", "rust": "list", "ts": "unknown[]" }
+      ],
+      "result": "unknown"
+    },
+    "ipc_run": {
+      "group": "testing",
+      "kind": "request",
+      "args": [
+        { "name": "command", "rust": "string", "ts": "string" },
+        { "name": "args", "rust": "list", "ts": "unknown[]" }
+      ],
+      "result": "unknown"
+    },
+    "dbus_service": {
+      "group": "testing",
+      "kind": "request",
+      "args": [],
+      "result": "DBusService"
+    },
+    "serve": {
+      "group": "testing",
+      "kind": "subscription",
+      "args": [{ "name": "path", "rust": "string", "ts": "string" }],
+      "events": [["line", "string"]]
+    }
+  }
+}

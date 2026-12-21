@@ -189,7 +189,7 @@ js/             Embedded; imported as lunebar:/<path>
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns
   default/      The default config
-schema/         Shared contract schemas (`services.json` generates Rust tables and JS tables/types)
+schema/         Shared contract schemas (`services.json` and `host.json` generate Rust and JS bindings/types)
 data/           base.css, themes, icons (written by tools/icons/vendor.sh)
 tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
 types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)
@@ -224,12 +224,12 @@ built:
   `js/lunebar/host.js` calls them. One that reports later is registered through `add_async`,
   `add_opening` or `add_subscription` in `bridge/calls.rs`, which takes the trailing
   `token, callback` off the arguments; its reports go through `Events`.
-- **Declaration:** `js/lunebar/host_functions.d.ts` declares every host function once, by kind
-  (`Functions`, `Requests`, `Openings`, `Subscriptions`): its arguments, its result, and the
-  events it reports as a union of `[kind, payload]` tuples. `host` is typed from it, and
-  `request`, `open` and `subscribe` take a name of their kind, its arguments and a handler for its
-  events, so `tsc` checks every call, its result, and narrows the payload on `kind` in the
-  handler. A Rust test (`app/host.rs`) checks the declared names against those registered.
+- **Declaration:** `schema/host.json` declares every host function once (group, kind, arguments,
+  result, events), test hooks included. `tools/schema/host.py` generates
+  `js/lunebar/host_functions.d.ts`, and `build.rs` (`build/host.rs`) generates the typed Rust
+  argument parsing and registration traits, so `tsc` and `rustc` check both sides against one
+  source. `host` is typed from `host_functions.d.ts`, and `request`, `open` and `subscribe` take a
+  name of their kind, its arguments and a handler for its events.
 - **Entry** (`enter`): an `EnterGuard` marks the host as running and starts the 5 s clock, and
   undoes both when dropped, so a panic can't leave the next entry queueing its deliveries forever.
 - **Engine access:** the bridge keeps its engine as `Option<Rc<Engine>>` and clones the `Rc` out

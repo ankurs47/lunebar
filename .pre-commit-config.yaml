@@ -54,6 +54,12 @@ repos:
         entry: python3 tools/schema/services.py
         files: ^(schema/services\.json$|tools/schema/services\.py$|js/lunebar/service_(tables\.js|types\.d\.ts)$)
         pass_filenames: false
+      - id: host-schema
+        name: host schema (generated)
+        language: system
+        entry: python3 tools/schema/host.py
+        files: ^(schema/host\.json$|tools/schema/host\.py$|js/lunebar/host_functions\.d\.ts$)
+        pass_filenames: false
       - id: schema-tools-tests
         name: schema tools (unit tests)
         language: system
@@ -75,7 +81,7 @@ repos:
         language: node
         additional_dependencies: ["typescript@7.0.2"]
         entry: tsc -p tsconfig.json
-        files: ^(js/|tests/js/|tools/docs/shots/|types/|schema/services\.json$|tsconfig\.json$)
+        files: ^(js/|tests/js/|tools/docs/shots/|types/|schema/(services|host)\.json$|tsconfig\.json$)
         pass_filenames: false
       # types/lunebar.d.ts, what configs are checked against (config.md, "Editor support"): the
       # hook rewrites it, so a stale one fails here and in CI. rollup-plugin-dts needs a compiler
@@ -89,7 +95,7 @@ repos:
           - rollup@4.70.2
           - rollup-plugin-dts@6.5.1
         entry: tools/types/generate.sh
-        files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|schema/services\.json$|tsconfig\.json$)
+        files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|schema/(services|host)\.json$|tsconfig\.json$)
         pass_filenames: false
       # docs/reference.html, the API reference: TypeDoc over the JSDoc on the public exports. The
       # hook rewrites it, so a stale one fails here and in CI.

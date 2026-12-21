@@ -39,8 +39,10 @@ bridge, the app and test mode register the rest:
 | The app (`app/host.rs`) | `place_bars`, `set_bars`, `set_content`, `set_styles`, `config_loaded`, `config_failed`, `is_reload` | The bar only, not `lunebar --test` or `lunebar check` |
 | Test mode (`bridge/testing.rs`) | Fakes, inspection, files, local servers | `lunebar --test` only |
 
-`host_functions.d.ts` declares each one once, by kind. A Rust test (`app/host.rs`) checks that
-the declared names match the registered ones.
+`schema/host.json` declares every host function once (group, kind, arguments, result, events),
+including the test hooks. `tools/schema/host.py` generates `js/lunebar/host_functions.d.ts` from
+it, and `build.rs` (`build/host.rs`) generates the Rust argument parsing and typed registration
+traits; a test (`app/host.rs`) checks that every schema function is registered.
 
 **Pending runtimes.** While a reload is being tried, `set_bars` and `set_content` from the new
 runtime do nothing and return null. That runtime may only report how loading went

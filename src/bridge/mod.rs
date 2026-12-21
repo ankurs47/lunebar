@@ -2,6 +2,7 @@
 // host functions over them. Rust reaches JS only through `deliver`, which queues while JS runs
 // (re-entry) and dispatches otherwise; host closures hold a `Weak<Bridge>`, so the runtime never
 // keeps its bridge alive.
+pub(crate) mod bindings;
 mod calls;
 mod containers;
 mod core;

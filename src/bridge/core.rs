@@ -1,64 +1,91 @@
 // Host functions about the runtime itself: what it runs in, logging, handles and files.
 use std::io::Write as _;
 use std::path::Path;
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
 use gtk::glib;
 
-use super::{Bridge, add};
+use super::Bridge;
+use super::bindings::core as host_core;
 use crate::engine::{Host, HostError, Value};
 use crate::io::streams::USER_GTK_THEME;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    add(host, weak, "info", |b, _| Ok(info(b)));
-    add(host, weak, "exit", |b, args| {
-        (b.options.on_exit)(i32::try_from(args.i64(0)?).unwrap_or(1));
+    host_core::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_core::Handlers for Handlers {
+    fn info(&self, b: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(info(b))
+    }
+
+    fn exit(&self, b: &Rc<Bridge>, code: i64) -> Result<Value, HostError> {
+        (b.options.on_exit)(i32::try_from(code).unwrap_or(1));
         Ok(Value::Null)
-    });
-    add(host, weak, "free", |b, args| {
-        b.handles.free(args.u32(0)?);
+    }
+
+    fn free(&self, b: &Rc<Bridge>, handle: u32) -> Result<Value, HostError> {
+        b.handles.free(handle);
         Ok(Value::Null)
-    });
-    add(host, weak, "handle_counts", |b, _| {
+    }
+
+    fn handle_counts(&self, b: &Rc<Bridge>) -> Result<Value, HostError> {
         Ok(Value::object(b.handles.counts().into_iter().map(|(k, n)| (k, Value::from(n as i64)))))
-    });
-    add(host, weak, "track_module", |b, args| {
-        let path = args.string(0)?;
+    }
+
+    fn track_module(&self, b: &Rc<Bridge>, path: String) -> Result<Value, HostError> {
         let mut tracked = b.tracked.borrow_mut();
         if !tracked.contains(&path) {
             tracked.push(path);
         }
         Ok(Value::Null)
-    });
-    host.add("log", |args| {
-        let name = args.string(0)?;
-        let level = crate::log::level_named(&name)
-            .ok_or_else(|| HostError::invalid(format!("no level '{name}'")))?;
-        let (source, widget, file) = (args.string(1)?, args.opt_string(2)?, args.opt_string(3)?);
-        let line = u32::try_from(args.i64(4)?).unwrap_or(0);
-        crate::log::console(
-            level,
-            &source,
-            widget.as_deref(),
-            file.as_deref(),
-            line,
-            &args.string(5)?,
-        );
+    }
+
+    fn log(
+        &self,
+        _: &Rc<Bridge>,
+        level: String,
+        source: String,
+        widget: Option<String>,
+        file: Option<String>,
+        line: i64,
+        message: String,
+    ) -> Result<Value, HostError> {
+        let level = crate::log::level_named(&level)
+            .ok_or_else(|| HostError::invalid(format!("no level '{level}'")))?;
+        let line = u32::try_from(line).unwrap_or(0);
+        crate::log::console(level, &source, widget.as_deref(), file.as_deref(), line, &message);
         Ok(Value::Null)
-    });
-    // For the test harness, whose output is TAP-like lines rather than log entries.
-    host.add("print", |args| {
-        let text = format!("{}\n", args.string(0)?);
-        let _ = if args.bool(1).unwrap_or(false) {
+    }
+
+    fn print(
+        &self,
+        _: &Rc<Bridge>,
+        text: String,
+        stderr: Option<bool>,
+    ) -> Result<Value, HostError> {
+        let text = format!("{text}\n");
+        let _ = if stderr.unwrap_or(false) {
             std::io::stderr().write_all(text.as_bytes())
         } else {
             std::io::stdout().write_all(text.as_bytes())
         };
         Ok(Value::Null)
-    });
-    host.add("file_exists", |args| Ok(Path::new(&args.string(0)?).exists().into()));
-    host.add("monotonic_us", |_| Ok(glib::monotonic_time().into()));
-    host.add("real_us", |_| Ok(glib::real_time().into()));
+    }
+
+    fn file_exists(&self, _: &Rc<Bridge>, path: String) -> Result<Value, HostError> {
+        Ok(Path::new(&path).exists().into())
+    }
+
+    fn monotonic_us(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(glib::monotonic_time().into())
+    }
+
+    fn real_us(&self, _: &Rc<Bridge>) -> Result<Value, HostError> {
+        Ok(glib::real_time().into())
+    }
 }
 
 fn info(b: &Bridge) -> Value {

@@ -9,8 +9,9 @@ use std::rc::{Rc, Weak};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
-use super::{Bridge, add, add_async};
-use crate::engine::{Args, Host, HostError, Value};
+use super::Bridge;
+use super::bindings::{HostFuture, icons as host_icons};
+use crate::engine::{Host, HostError, Value};
 use crate::icons::apps::{self, AppEntry};
 use crate::icons::{APP_GENERIC, Overrides, glyph};
 
@@ -28,49 +29,80 @@ impl Icons {
 }
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // show_icon(image, kind, value): kind is 'none', 'theme', 'file', 'glyph' or 'app'.
-    add(host, weak, "show_icon", show_icon);
-    // glyph_covered(codepoint): an installed font has it.
-    host.add("glyph_covered", |args| {
-        let codepoint = args.u32(0)?;
+    host_icons::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_icons::Handlers for Handlers {
+    fn show_icon(
+        &self,
+        b: &Rc<Bridge>,
+        image: u32,
+        kind: String,
+        value: &Value,
+    ) -> Result<Value, HostError> {
+        show_icon(b, image, &kind, value)
+    }
+
+    fn glyph_covered(&self, _: &Rc<Bridge>, codepoint: u32) -> Result<Value, HostError> {
         Ok((gtk::is_initialized() && glyph_covered(codepoint)).into())
-    });
-    // app_lookup(app_id): the app's entry, or null.
-    add_async(host, weak, "app_lookup", |b, args, _| {
-        let app_id = args.string(0)?;
+    }
+
+    fn app_lookup(
+        &self,
+        b: &Rc<Bridge>,
+        app_id: String,
+        _: &gio::Cancellable,
+    ) -> Result<HostFuture<Value>, HostError> {
         let apps = b.options.services.apps().clone();
-        Ok(async move { Ok(apps.lookup(&app_id).await.as_ref().map_or(Value::Null, entry_value)) })
-    });
-    // app_launch(id, action): starts the app, or its desktop action when `action` isn't null.
-    host.add("app_launch", |args| {
+        Ok(Box::pin(async move {
+            Ok(apps.lookup(&app_id).await.as_ref().map_or(Value::Null, entry_value))
+        }))
+    }
+
+    fn app_launch(
+        &self,
+        _: &Rc<Bridge>,
+        id: String,
+        action: Option<String>,
+    ) -> Result<Value, HostError> {
         let display = gtk::gdk::Display::default()
             .ok_or_else(|| HostError::failed("no display to launch apps on"))?;
         let context = display.app_launch_context();
-        let action = args.opt_string(1)?;
-        apps::launch(&args.string(0)?, action.as_deref(), context.upcast_ref())
-            .map_err(HostError::failed)?;
+        apps::launch(&id, action.as_deref(), context.upcast_ref()).map_err(HostError::failed)?;
         Ok(Value::Null)
-    });
+    }
 }
 
-fn show_icon(b: &Rc<Bridge>, args: Args) -> Result<Value, HostError> {
-    let id = args.u32(0)?;
+fn show_icon(b: &Rc<Bridge>, id: u32, kind: &str, value: &Value) -> Result<Value, HostError> {
     let image = b
         .widget(id)?
         .downcast::<gtk::Image>()
         .map_err(|w| HostError::invalid(format!("{} isn't an image", w.type_())))?;
     b.icons.waiting.borrow_mut().remove(&id);
     let overrides = &b.icons.overrides;
-    match args.string(1)?.as_str() {
+    let text = || {
+        value.as_str().ok_or_else(|| {
+            HostError::invalid(format!("argument 3: expected a string, got {}", value.kind()))
+        })
+    };
+    match kind {
         "none" => image.clear(),
-        "theme" => show_named(&image, &args.string(2)?, overrides),
-        "file" => image.set_from_gicon(&gio::FileIcon::new(&gio::File::for_path(args.string(2)?))),
+        "theme" => show_named(&image, text()?, overrides),
+        "file" => image.set_from_gicon(&gio::FileIcon::new(&gio::File::for_path(text()?))),
         "glyph" => {
-            let character = char::from_u32(args.u32(2)?)
-                .ok_or_else(|| HostError::invalid("not a codepoint"))?;
+            let code = value.as_i64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| {
+                HostError::invalid(format!(
+                    "argument 3: expected a whole number, got {}",
+                    value.kind()
+                ))
+            })?;
+            let character =
+                char::from_u32(code).ok_or_else(|| HostError::invalid("not a codepoint"))?;
             image.set_paintable(Some(&glyph::Glyph::new(character, &image.pango_context())));
         }
-        "app" => show_app(b, id, &image, args.string(2)?),
+        "app" => show_app(b, id, &image, text()?.to_owned()),
         other => return Err(HostError::invalid(format!("no kind '{other}'"))),
     }
     Ok(Value::Null)

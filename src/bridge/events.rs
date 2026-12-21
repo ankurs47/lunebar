@@ -9,7 +9,7 @@ use gtk::prelude::*;
 use super::guards::{Controller, Signal};
 use super::properties::property_spec;
 use super::{Bridge, Events, Handle};
-use crate::engine::{Args, HostError, Value};
+use crate::engine::{HostError, Value};
 
 // Each delivered to `callback`:
 // - `clicked`: a button's primary click, which keyboard activation also emits;
@@ -148,22 +148,33 @@ fn hold(send: Send) -> gtk::EventController {
 // emit(widget, event, value): what a user would do, for tests: `clicked` on a button, `toggle` on a
 // switch, `change` to `value` on a scale, `input` of the text `value` in an entry, `submit` (Enter)
 // in an entry.
-pub(super) fn emit(b: &Bridge, args: &Args) -> Result<Value, HostError> {
-    let widget = b.widget(args.u32(0)?)?;
-    let event = args.string(1)?;
-    match event.as_str() {
-        "clicked" => widget_as::<gtk::Button>(&widget, "button", &event)?.emit_clicked(),
+pub(super) fn emit(
+    b: &Bridge,
+    widget: u32,
+    event: &str,
+    value: &Value,
+) -> Result<Value, HostError> {
+    let widget = b.widget(widget)?;
+    match event {
+        "clicked" => widget_as::<gtk::Button>(&widget, "button", event)?.emit_clicked(),
         "toggle" => {
-            let switch = widget_as::<gtk::Switch>(&widget, "switch", &event)?;
+            let switch = widget_as::<gtk::Switch>(&widget, "switch", event)?;
             switch.set_active(!switch.is_active());
         }
         "change" => {
-            let scale = widget_as::<gtk::Range>(&widget, "scale", &event)?;
-            let value = args.f64(2)?;
+            let scale = widget_as::<gtk::Range>(&widget, "scale", event)?;
+            let value = value.as_f64().ok_or_else(|| {
+                HostError::invalid(format!("argument 3: expected a number, got {}", value.kind()))
+            })?;
             scale.emit_by_name::<bool>("change-value", &[&gtk::ScrollType::Jump, &value]);
         }
-        "input" => widget_as::<gtk::Entry>(&widget, "entry", &event)?.set_text(&args.string(2)?),
-        "submit" => widget_as::<gtk::Entry>(&widget, "entry", &event)?.emit_activate(),
+        "input" => {
+            let text = value.as_str().ok_or_else(|| {
+                HostError::invalid(format!("argument 3: expected a string, got {}", value.kind()))
+            })?;
+            widget_as::<gtk::Entry>(&widget, "entry", event)?.set_text(text);
+        }
+        "submit" => widget_as::<gtk::Entry>(&widget, "entry", event)?.emit_activate(),
         other => return Err(HostError::invalid(format!("can't emit '{other}'"))),
     }
     Ok(Value::Null)

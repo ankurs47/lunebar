@@ -1,12 +1,13 @@
 // Timers and idle callbacks on GLib's main loop, behind `setTimeout`, polls and the flush; and
 // resumes from suspend, which polls catch up on.
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::{gio, glib};
 
+use super::bindings::time as host_time;
 use super::guards::Timer;
-use super::{Bridge, Events, Handle, add_subscription};
+use super::{Bridge, Events, Handle};
 use crate::engine::{Host, HostError, Value};
 use crate::power::Resumes;
 
@@ -16,19 +17,28 @@ const BEFORE_DRAW: i32 = 200 + 19;
 const LOW: i32 = 300;
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // Timers are subscriptions that report only `ended`, as they fire; freeing one before stops it.
-    // timeout(ms): after `ms` milliseconds.
-    add_subscription(host, weak, "timeout", |_, args, events| {
-        Ok(Handle::new(Timer::new(glib::timeout_add_local_once(delay(args.i64(0)?), fire(events)))))
-    });
-    // timeout_seconds(s): on a whole second, woken together with the process's other second timers.
-    add_subscription(host, weak, "timeout_seconds", |_, args, events| {
-        let s = u32::try_from(args.i64(0)?.max(0)).unwrap_or(u32::MAX);
+    host_time::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_time::Handlers for Handlers {
+    fn timeout(&self, _: &Rc<Bridge>, ms: i64, events: Events) -> Result<Handle, HostError> {
+        Ok(Handle::new(Timer::new(glib::timeout_add_local_once(delay(ms), fire(events)))))
+    }
+
+    fn timeout_seconds(
+        &self,
+        _: &Rc<Bridge>,
+        seconds: i64,
+        events: Events,
+    ) -> Result<Handle, HostError> {
+        let s = u32::try_from(seconds.max(0)).unwrap_or(u32::MAX);
         Ok(Handle::new(Timer::new(glib::timeout_add_seconds_local_once(s, fire(events)))))
-    });
-    // idle(priority): when the main loop gets to `priority`.
-    add_subscription(host, weak, "idle", |_, args, events| {
-        let priority = match args.string(0)?.as_str() {
+    }
+
+    fn idle(&self, _: &Rc<Bridge>, priority: String, events: Events) -> Result<Handle, HostError> {
+        let priority = match priority.as_str() {
             "before_draw" => BEFORE_DRAW,
             "low" => LOW,
             other => return Err(HostError::invalid(format!("no priority '{other}'"))),
@@ -39,21 +49,24 @@ pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
             glib::ControlFlow::Break
         });
         Ok(Handle::new(Timer::new(source)))
-    });
-    // resumes(): `resumed` each time the machine wakes from suspend, from logind on the system bus.
-    add_subscription(host, weak, "resumes", |b, _, events| {
+    }
+
+    fn resumes(&self, b: &Rc<Bridge>, events: Events) -> Result<Handle, HostError> {
         let resumed = events.to("resumed");
         // A subscription has no token: freeing its handle drops the connecting.
         let connecting = b.buses.connection("system", &gio::Cancellable::new())?;
         Ok(Handle::new(Resumes::on(connecting, move || resumed(Value::Null))))
-    });
-    // format_time(format, unix_us, timezone): `GLib.DateTime.format` of that instant, in the IANA
-    // `timezone`, or local time when it's null.
-    host.add("format_time", |args| {
-        let format = args.string(0)?;
-        let zone = args.opt_string(2)?;
-        Ok(format_time(&format, args.i64(1)?, zone.as_deref())?.into())
-    });
+    }
+
+    fn format_time(
+        &self,
+        _: &Rc<Bridge>,
+        format: String,
+        unix_us: i64,
+        timezone: Option<String>,
+    ) -> Result<Value, HostError> {
+        Ok(format_time(&format, unix_us, timezone.as_deref())?.into())
+    }
 }
 
 fn format_time(format: &str, unix_us: i64, zone: Option<&str>) -> Result<String, HostError> {

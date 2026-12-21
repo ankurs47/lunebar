@@ -1,19 +1,23 @@
 // Where a widget sits on its output, for what the JS layer places against it: a dropdown's
 // alignment and height cap (dropdowns.md, "Sizing and placement").
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
 
-use super::{Bridge, add};
-use crate::engine::{Host, Value};
+use super::Bridge;
+use super::bindings::geometry as host_geometry;
+use crate::engine::{Host, HostError, Value};
 
 pub(super) fn register(host: &Host, weak: &Weak<Bridge>) {
-    // geometry(widget): `{ x, width, window_width, window_height, monitor_height }`, or null when
-    // the widget isn't shown. `x` is from the window's left edge; `monitor_height` is null until
-    // the window is known to be on a monitor.
-    add(host, weak, "geometry", |b, args| {
-        Ok(b.widget(args.u32(0)?).ok().and_then(|w| geometry(&w)).unwrap_or(Value::Null))
-    });
+    host_geometry::register(host, weak, Rc::new(Handlers));
+}
+
+struct Handlers;
+
+impl host_geometry::Handlers for Handlers {
+    fn geometry(&self, b: &Rc<Bridge>, widget: u32) -> Result<Value, HostError> {
+        Ok(b.widget(widget).ok().and_then(|w| geometry(&w)).unwrap_or(Value::Null))
+    }
 }
 
 fn geometry(widget: &gtk::Widget) -> Option<Value> {
