@@ -1,4 +1,4 @@
-// A service's field table (architecture.md, "Service base"): generated from `schema/services.json`
+// A service's field table (architecture.md, "Service base"): generated from `contract/services.json`
 // by `build.rs`. Holds what Rust needs: the service's fields (and their kinds and feeds), its
 // holds, and the declared field names of its lists' items and live records for schema tests.
 

@@ -6,7 +6,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [Cargo.toml]
+    paths: [hosts/rust/Cargo.toml]
 
 # Two merges in a row release in order, and a release is never cancelled half done.
 concurrency:
@@ -36,7 +36,7 @@ jobs:
         run: |
           version=$(tools/ci/release-version.sh)
           [ -n "$version" ]
-          git show HEAD^:Cargo.toml > "$RUNNER_TEMP/previous.toml"
+          git show HEAD^:hosts/rust/Cargo.toml > "$RUNNER_TEMP/previous.toml"
           previous=$(sed -n 's/^version = "\(.*\)"$/\1/;t found;d;:found;p;q' "$RUNNER_TEMP/previous.toml")
           [ "$version" != "$previous" ] && changed=true || changed=false
           echo "version=$version" >> "$GITHUB_OUTPUT"

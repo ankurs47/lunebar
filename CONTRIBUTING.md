@@ -26,7 +26,7 @@ Run `gh label list` for descriptions.
 
 ## Releases
 
-A merged version bump is a release: the PR raises `version` in `Cargo.toml`, `Cargo.lock` and
+A merged version bump is a release: the PR raises `version` in `hosts/rust/Cargo.toml`, `Cargo.lock` and
 `packaging/lunebar.spec`, and the [release workflow](.github/workflows/release.yml) then tags it,
 publishes the notes and starts the Copr build. Release notes are generated from PR titles, grouped
 by label; add `no-notes` to a PR that users need not read about. Details in

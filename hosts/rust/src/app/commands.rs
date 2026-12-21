@@ -154,7 +154,7 @@ impl App {
         let caps = self.compositor.caps();
         let caps: Vec<&str> = Cap::ALL.iter().filter(|&&c| caps.has(c)).map(|c| c.name()).collect();
         json!({
-            "version": env!("CARGO_PKG_VERSION"),
+            "version": env!("LUNEBAR_VERSION"),
             "pid": std::process::id(),
             "uptime_s": self.started.elapsed().as_secs(),
             "config_dir": self.config_dir.to_string_lossy(),

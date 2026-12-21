@@ -39,10 +39,11 @@ bridge, the app and test mode register the rest:
 | The app (`app/host.rs`) | `place_bars`, `set_bars`, `set_content`, `set_styles`, `config_loaded`, `config_failed`, `is_reload` | The bar only, not `lunebar --test` or `lunebar check` |
 | Test mode (`bridge/testing.rs`) | Fakes, inspection, files, local servers | `lunebar --test` only |
 
-`schema/host.json` declares every host function once (group, kind, arguments, result, events),
-including the test hooks. `tools/schema/host.py` generates `js/lunebar/host_functions.d.ts` from
-it, and `build.rs` (`build/host.rs`) generates the Rust argument parsing and typed registration
-traits; a test (`app/host.rs`) checks that every schema function is registered.
+`contract/host.json` declares every host function once (group, kind, arguments, result, events),
+including the test hooks, versioned by `contract/VERSION`. `tools/schema/host.py` generates
+`js/lunebar/host_functions.d.ts` from it, and `hosts/rust/build.rs` (`hosts/rust/build/host.rs`)
+generates the Rust argument parsing and typed registration traits; a test (`app/host.rs`) checks
+that every schema function is registered.
 
 **Pending runtimes.** While a reload is being tried, `set_bars` and `set_content` from the new
 runtime do nothing and return null. That runtime may only report how loading went
@@ -242,8 +243,8 @@ A built-in service crosses as data
 
 - Each service's shape (fields, kinds `constant | value | list | item | record`, feeds,
   writability, item/record shapes, methods, holds and method options) lives in
-  `schema/services.json`. Rust builds its tables from it (`build.rs`), and JS reads its generated
-  tables (`service_tables.js`) and types (`service_types.d.ts`).
+  `contract/services.json`. Rust builds its tables from it (`hosts/rust/build.rs`), and JS reads its
+  generated tables (`service_tables.js`) and types (`service_types.d.ts`).
 - `service_state(name)` gives `{ values, ready }`, values only; `values` are neutral until
   `ready`.
 - `service_open(name)` reports each snapshot's changes as one `update`, `{ lists, values }`.

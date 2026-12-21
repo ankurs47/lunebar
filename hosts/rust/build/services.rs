@@ -1,4 +1,4 @@
-// Generates Rust service `Table`s from `schema/services.json` into `$OUT_DIR/service_tables.rs`,
+// Generates Rust service `Table`s from `contract/services.json` into `$OUT_DIR/service_tables.rs`,
 // so each service's fields, feeds, holds and item/record shapes come from one schema file.
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -6,14 +6,14 @@ use std::{env, fs};
 
 use serde_json::{Map, Value};
 
-pub fn generate(manifest: &Path) {
-    println!("cargo:rerun-if-changed=schema/services.json");
-    let text = fs::read_to_string(manifest.join("schema/services.json"))
-        .expect("schema/services.json reads");
-    let root: Value = serde_json::from_str(&text).expect("schema/services.json parses");
+pub fn generate(contract_dir: &Path) {
+    let schema_path = contract_dir.join("services.json");
+    println!("cargo:rerun-if-changed={}", schema_path.display());
+    let text = fs::read_to_string(&schema_path).expect("contract/services.json reads");
+    let root: Value = serde_json::from_str(&text).expect("contract/services.json parses");
     let services = root["services"].as_object().expect("services object");
 
-    let mut code = String::from("// Generated from schema/services.json by build.rs.\n");
+    let mut code = String::from("// Generated from contract/services.json by build.rs.\n");
     code.push_str("use super::table::{Field, Kind, Shape, Table};\n\n");
     let mut all = Vec::new();
     for (name, spec) in services {

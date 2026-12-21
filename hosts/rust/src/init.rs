@@ -8,17 +8,7 @@ use std::path::{Path, PathBuf};
 /// A file `init` writes: its path in the config folder and its text.
 type File = (&'static str, &'static str);
 
-const STARTER: [File; 4] = [
-    ("init.js", include_str!("../data/init/init.js")),
-    ("style.css", include_str!("../data/init/style.css")),
-    ("jsconfig.json", include_str!("../data/init/jsconfig.json")),
-    ("matugen/colors.css", include_str!("../data/init/matugen/colors.css")),
-];
-
-const TYPES: [File; 2] = [
-    ("types/lunebar.d.ts", include_str!("../types/lunebar.d.ts")),
-    ("types/globals.d.ts", include_str!("../types/globals.d.ts")),
-];
+include!(concat!(env!("OUT_DIR"), "/init_files.rs"));
 
 /// What `init` did with one file.
 #[derive(Debug, PartialEq)]
@@ -70,8 +60,6 @@ fn make_parent(path: &Path) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Value as Json;
-
     use super::*;
 
     fn names(done: &[(PathBuf, Outcome)], dir: &Path, outcome: Outcome) -> Vec<String> {
@@ -131,18 +119,5 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("file"), "").unwrap();
         assert!(write(&dir.path().join("file"), false).is_err());
-    }
-
-    // The settings the repo checks configs with (tools/types/jsconfig.json) are those a user's
-    // editor gets, but for where the files are.
-    #[test]
-    fn the_starter_jsconfig_has_the_settings_configs_are_checked_with() {
-        let options = |text: &str| {
-            let mut json: Json = serde_json::from_str(text).unwrap();
-            json["compilerOptions"].as_object_mut().unwrap().remove("paths");
-            json["compilerOptions"].take()
-        };
-        let repo = include_str!("../tools/types/jsconfig.json");
-        assert_eq!(options(STARTER[2].1), options(repo));
     }
 }

@@ -1,4 +1,4 @@
-// Validates what each built-in service publishes against its schema (`schema/services.json`,
+// Validates what each built-in service publishes against its schema (`contract/services.json`,
 // compiled into `Table::shapes` by `build.rs`): no undeclared fields and no missing required
 // fields on top-level values, list items or live records.
 use std::collections::BTreeSet;

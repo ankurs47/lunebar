@@ -91,7 +91,7 @@ impl host_core::Handlers for Handlers {
 fn info(b: &Bridge) -> Value {
     let path = |p: &Path| Value::from(p.to_string_lossy().into_owned());
     Value::object([
-        ("version", env!("CARGO_PKG_VERSION").into()),
+        ("version", env!("LUNEBAR_VERSION").into()),
         ("config_dir", path(&b.options.config_dir)),
         ("home_dir", path(&glib::home_dir())),
         ("hostname", glib::host_name().to_string().into()),

@@ -1,4 +1,4 @@
-// Generated from schema/services.json by tools/schema/services.py. Do not edit by hand.
+// Generated from contract/services.json by tools/schema/services.py. Do not edit by hand.
 
 /** @type {Record<string, import('./service.js').Table>} */
 export const TABLES = {

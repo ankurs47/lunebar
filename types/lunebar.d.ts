@@ -1638,7 +1638,7 @@ type Entry = {
     live: boolean;
 };
 
-// Generated from schema/services.json by tools/schema/services.py. Do not edit by hand.
+// Generated from contract/services.json by tools/schema/services.py. Do not edit by hand.
 
 
 

@@ -26,19 +26,19 @@ SAMPLE = {
         "ping": {
             "group": "core",
             "kind": "function",
-            "args": [{"name": "n", "rust": "u32", "ts": "number"}],
+            "args": [{"name": "n", "wire": "u32", "ts": "number"}],
             "result": "Demo",
         },
         "fetch": {
             "group": "io",
             "kind": "request",
-            "args": [{"name": "url", "rust": "string", "ts": "string"}],
+            "args": [{"name": "url", "wire": "string", "ts": "string"}],
             "result": "string",
         },
         "connect_demo": {
             "group": "io",
             "kind": "opening",
-            "args": [{"name": "path", "rust": "string", "ts": "string"}],
+            "args": [{"name": "path", "wire": "string", "ts": "string"}],
             "events": "DemoEvent",
         },
         "watch_demo": {
@@ -62,7 +62,7 @@ class HostSchemaTests(unittest.TestCase):
         self.assertIn("connect_demo: { args: [path: string]; events: DemoEvent };", text)
         self.assertIn("watch_demo: { args: []; events: ['changed', null] };", text)
 
-    def test_validate_rejects_unknown_rust_arg_type(self) -> None:
+    def test_validate_rejects_unknown_wire_arg_type(self) -> None:
         bad = {
             "types": {},
             "events": {},
@@ -70,7 +70,7 @@ class HostSchemaTests(unittest.TestCase):
                 "oops": {
                     "group": "core",
                     "kind": "function",
-                    "args": [{"name": "x", "rust": "bogus", "ts": "number"}],
+                    "args": [{"name": "x", "wire": "bogus", "ts": "number"}],
                     "result": "void",
                 }
             },

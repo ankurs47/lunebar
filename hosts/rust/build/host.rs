@@ -1,4 +1,4 @@
-// Generates typed Rust host traits and registration wrappers from `schema/host.json` into
+// Generates typed Rust host traits and registration wrappers from `contract/host.json` into
 // `$OUT_DIR/host_bindings.rs`, replacing hand-written positional `Args` reads across `src/bridge/`
 // and `src/app/host.rs`.
 use std::collections::BTreeMap;
@@ -10,11 +10,12 @@ use serde_json::{Map, Value};
 
 type GroupFuncs<'a> = Vec<(&'a str, &'a Map<String, Value>)>;
 
-pub fn generate(manifest: &Path) {
-    println!("cargo:rerun-if-changed=schema/host.json");
-    let text =
-        fs::read_to_string(manifest.join("schema/host.json")).expect("schema/host.json reads");
-    let root: Value = serde_json::from_str(&text).expect("schema/host.json parses");
+pub fn generate(contract_dir: &Path) {
+    let schema_path = contract_dir.join("host.json");
+    println!("cargo:rerun-if-changed={}", schema_path.display());
+    let text = fs::read_to_string(&schema_path).expect("contract/host.json reads");
+    let root: Value = serde_json::from_str(&text).expect("contract/host.json parses");
+    let contract_version = root["contract_version"].as_str().expect("contract_version string");
     let functions = root["functions"].as_object().expect("functions object");
 
     let mut by_group: BTreeMap<&str, GroupFuncs<'_>> = BTreeMap::new();
@@ -31,15 +32,16 @@ pub fn generate(manifest: &Path) {
         }
     }
 
-    let mut code = String::from("// Generated from schema/host.json by build.rs.\n");
+    let mut code = String::from("// Generated from contract/host.json by build.rs.\n");
     code.push_str("use crate::engine::HostError;\n\n");
     code.push_str(
         "pub type HostFuture<T> = futures_util::future::LocalBoxFuture<'static, Result<T, HostError>>;\n\n",
     );
+    writeln!(code, "pub const CONTRACT_VERSION: &str = {contract_version:?};").expect("write");
     writeln!(code, "pub const ENGINE_FUNCTIONS: &[&str] = &{engine_names:?};").expect("write");
     writeln!(code, "pub const ALL_NAMES: &[&str] = &{all_names:?};\n").expect("write");
 
-    let mut app_code = String::from("// Generated from schema/host.json by build.rs.\n");
+    let mut app_code = String::from("// Generated from contract/host.json by build.rs.\n");
     for (group, funcs) in by_group {
         if group == "app" {
             emit_app_module(&mut app_code, &funcs);
@@ -95,7 +97,7 @@ fn emit_bridge_method_sig(out: &mut String, name: &str, spec: &Map<String, Value
     let mut params = vec!["&self".to_owned(), "b: &Rc<Bridge>".to_owned()];
     for arg in args {
         let aname = rust_ident(arg["name"].as_str().expect("arg name"));
-        let atype = rust_type(arg["rust"].as_str().expect("rust type"));
+        let atype = rust_type(arg["wire"].as_str().expect("wire type"));
         params.push(format!("{aname}: {atype}"));
     }
     let ret = match kind {
@@ -141,7 +143,7 @@ fn emit_bridge_registration(out: &mut String, name: &str, spec: &Map<String, Val
     let mut call_args = vec!["b".to_owned()];
     for (i, arg) in args.iter().enumerate() {
         let aname = rust_ident(arg["name"].as_str().expect("arg name"));
-        let expr = parse_expr(arg["rust"].as_str().expect("rust type"), i);
+        let expr = parse_expr(arg["wire"].as_str().expect("wire type"), i);
         writeln!(out, "                let {aname} = {expr};").expect("write");
         call_args.push(aname);
     }
@@ -175,7 +177,7 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
         params.push("runtime: &Rc<Runtime>".to_owned());
         for arg in args {
             let aname = rust_ident(arg["name"].as_str().expect("arg name"));
-            let atype = rust_type(arg["rust"].as_str().expect("rust type"));
+            let atype = rust_type(arg["wire"].as_str().expect("wire type"));
             params.push(format!("{aname}: {atype}"));
         }
         let ret = match kind {
@@ -234,7 +236,7 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
             call_args.push("&runtime".to_owned());
             for (i, arg) in args.iter().enumerate() {
                 let aname = rust_ident(arg["name"].as_str().expect("arg name"));
-                let expr = parse_expr(arg["rust"].as_str().expect("rust type"), i);
+                let expr = parse_expr(arg["wire"].as_str().expect("wire type"), i);
                 writeln!(out, "                let {aname} = {expr};").expect("write");
                 call_args.push(aname);
             }
@@ -272,7 +274,7 @@ fn emit_app_module(out: &mut String, funcs: &[(&str, &Map<String, Value>)]) {
         call_args.push("&runtime".to_owned());
         for (i, arg) in args.iter().enumerate() {
             let aname = rust_ident(arg["name"].as_str().expect("arg name"));
-            let expr = parse_expr(arg["rust"].as_str().expect("rust type"), i);
+            let expr = parse_expr(arg["wire"].as_str().expect("wire type"), i);
             writeln!(out, "                let {aname} = {expr};").expect("write");
             call_args.push(aname);
         }
@@ -305,7 +307,7 @@ fn rust_type(kind: &str) -> &'static str {
         "string_map" => "Vec<(String, String)>",
         "list" | "rest" => "&[Value]",
         "value" => "&Value",
-        other => panic!("unknown rust arg type {other:?}"),
+        other => panic!("unknown wire arg type {other:?}"),
     }
 }
 
@@ -324,6 +326,6 @@ fn parse_expr(kind: &str, index: usize) -> String {
         "list" => format!("args.list({index})?"),
         "value" => format!("args.get({index})"),
         "rest" => format!("args.rest({index})"),
-        other => panic!("unknown rust arg type {other:?}"),
+        other => panic!("unknown wire arg type {other:?}"),
     }
 }

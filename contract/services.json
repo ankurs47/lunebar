@@ -1,4 +1,5 @@
 {
+  "contract_version": "0.1.0",
   "types": {
     "AudioPort": {
       "doc": "`kind` is the port's type (`'headphones'`, `'speaker'`, `'hdmi'`, ...) or `null`",
