@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Generate js/lunebar/host_functions.d.ts from schema/host.json.
+"""Generate js/lunebar/host_functions.d.ts from contract/host.json.
 
 Run from anywhere; with --check, exits non-zero if the generated file is out of date.
+Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
 """
 
+import argparse
 import json
+import os
 import pathlib
 import sys
 import textwrap
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCHEMA_PATH = ROOT / "schema" / "host.json"
+DEFAULT_CONTRACT_DIR = ROOT / "contract"
 OUT_PATH = ROOT / "js" / "lunebar" / "host_functions.d.ts"
-HEADER = "// Generated from schema/host.json by tools/schema/host.py. Do not edit by hand."
+PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
+HEADER = "// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand."
 
 VALID_KINDS = {"function", "request", "opening", "subscription"}
 VALID_GROUPS = {
@@ -29,7 +33,7 @@ VALID_GROUPS = {
     "app",
     "testing",
 }
-VALID_RUST_ARGS = {
+VALID_WIRE_ARGS = {
     "u32",
     "opt_u32",
     "i64",
@@ -276,8 +280,8 @@ def validate(schema: dict) -> None:
         if kind not in VALID_KINDS:
             raise ValueError(f"{name}: unknown kind {kind!r}")
         for i, arg in enumerate(spec["args"]):
-            if group != "engine" and arg.get("rust") not in VALID_RUST_ARGS:
-                raise ValueError(f"{name} arg {i}: unknown rust type {arg.get('rust')!r}")
+            if group != "engine" and arg.get("wire") not in VALID_WIRE_ARGS:
+                raise ValueError(f"{name} arg {i}: unknown wire type {arg.get('wire')!r}")
             if arg.get("rest") and i != len(spec["args"]) - 1:
                 raise ValueError(f"{name}: rest arg must be last")
         if kind in ("function", "request") and "result" not in spec:
@@ -291,14 +295,37 @@ def validate(schema: dict) -> None:
                 raise ValueError(f"{name}: events must be a named event or non-empty list")
 
 
+def resolve_contract_dir(cli_dir: pathlib.Path | None) -> pathlib.Path:
+    if cli_dir is not None:
+        return cli_dir
+    env_dir = os.environ.get("LUNEBAR_CONTRACT_DIR")
+    return pathlib.Path(env_dir) if env_dir else DEFAULT_CONTRACT_DIR
+
+
+def check_pin(schema: dict) -> None:
+    if not PIN_PATH.exists():
+        return
+    pinned = PIN_PATH.read_text(encoding="utf-8").strip()
+    actual = schema.get("contract_version")
+    if actual != pinned:
+        raise ValueError(
+            f"js/CONTRACT_VERSION ({pinned!r}) disagrees with host.json contract_version ({actual!r})"
+        )
+
+
 def main(argv: list[str]) -> int:
-    check = "--check" in argv
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--contract-dir", type=pathlib.Path, default=None)
+    args = parser.parse_args(argv)
+    schema_path = resolve_contract_dir(args.contract_dir) / "host.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    check_pin(schema)
     validate(schema)
     content = render(schema)
     existing = OUT_PATH.read_text(encoding="utf-8") if OUT_PATH.exists() else None
     if existing != content:
-        if check:
+        if args.check:
             print(f"stale: {OUT_PATH.relative_to(ROOT)}", file=sys.stderr)
             return 1
         OUT_PATH.write_text(content, encoding="utf-8")

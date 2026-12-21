@@ -29,7 +29,10 @@ fn check(cargo_version: &str, spec_version: &str, lock_version: &str) -> Output 
 }
 
 fn run(args: &[&Path]) -> Output {
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/ci/release-version.sh");
+    let root = std::env::var_os("LUNEBAR_ROOT")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let script = root.join("tools/ci/release-version.sh");
     Command::new(script).args(args).output().expect("run release-version.sh")
 }
 

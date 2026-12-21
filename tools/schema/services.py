@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Generate JS service tables and TypeScript types from schema/services.json.
+"""Generate JS service tables and TypeScript types from contract/services.json.
 
 Writes:
   - js/lunebar/service_tables.js: runtime tables read by js/lunebar/service.js
   - js/lunebar/service_types.d.ts: TypeScript types for svc.js and types/lunebar.d.ts
 
 Run from anywhere; with --check, exits non-zero if either file is out of date.
+Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
 """
 
+import argparse
 import json
+import os
 import pathlib
 import sys
 import textwrap
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCHEMA_PATH = ROOT / "schema" / "services.json"
+DEFAULT_CONTRACT_DIR = ROOT / "contract"
 TABLES_PATH = ROOT / "js" / "lunebar" / "service_tables.js"
 TYPES_PATH = ROOT / "js" / "lunebar" / "service_types.d.ts"
-HEADER = "// Generated from schema/services.json by tools/schema/services.py. Do not edit by hand."
+PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
+HEADER = "// Generated from contract/services.json by tools/schema/services.py. Do not edit by hand."
 
 
 def js_str(value: str) -> str:
@@ -307,7 +311,7 @@ def render_types(schema: dict) -> str:
 
 
 def validate(schema: dict) -> None:
-    """Catch broken references inside schema/services.json early."""
+    """Catch broken references inside contract/services.json early."""
     for sname, sspec in schema["services"].items():
         fields = sspec["fields"]
         items = sspec.get("items", {})
@@ -326,9 +330,32 @@ def validate(schema: dict) -> None:
                     raise ValueError(f"{sname}.{fname}: unknown record {fspec.get('record')!r}")
 
 
+def resolve_contract_dir(cli_dir: pathlib.Path | None) -> pathlib.Path:
+    if cli_dir is not None:
+        return cli_dir
+    env_dir = os.environ.get("LUNEBAR_CONTRACT_DIR")
+    return pathlib.Path(env_dir) if env_dir else DEFAULT_CONTRACT_DIR
+
+
+def check_pin(schema: dict) -> None:
+    if not PIN_PATH.exists():
+        return
+    pinned = PIN_PATH.read_text(encoding="utf-8").strip()
+    actual = schema.get("contract_version")
+    if actual != pinned:
+        raise ValueError(
+            f"js/CONTRACT_VERSION ({pinned!r}) disagrees with services.json contract_version ({actual!r})"
+        )
+
+
 def main(argv: list[str]) -> int:
-    check = "--check" in argv
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--contract-dir", type=pathlib.Path, default=None)
+    args = parser.parse_args(argv)
+    schema_path = resolve_contract_dir(args.contract_dir) / "services.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    check_pin(schema)
     validate(schema)
     outputs = {
         TABLES_PATH: render_tables(schema),
@@ -338,7 +365,7 @@ def main(argv: list[str]) -> int:
     for path, content in outputs.items():
         existing = path.read_text(encoding="utf-8") if path.exists() else None
         if existing != content:
-            if check:
+            if args.check:
                 stale.append(path)
             else:
                 path.write_text(content, encoding="utf-8")

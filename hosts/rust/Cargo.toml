@@ -1,0 +1,75 @@
+[package]
+name = "lunebar"
+version = "0.2.1"
+edition = "2024"
+license = "MIT"
+description = "A Wayland status bar: GTK4 with embedded JavaScript (QuickJS-ng)"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "lunebar"
+path = "src/main.rs"
+
+[dependencies]
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# GDesktopAppInfo, for app icons and the taskbar's app menu (icons.md).
+gio-unix = "0.22"
+gdk-wayland ={ version = "0.11", package = "gdk4-wayland", features = ["wayland_crate", "v4_20"] }
+# gtk's own glib, named for its 2.68 API (time zones by IANA name).
+glib = { version = "0.22", features = ["v2_74"] }
+glib-unix = "0.22"
+gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+gtk4-layer-shell = { version = "0.9", features = ["v1_3"] }
+# Entities in tray tooltips.
+html-escape = "0.3"
+jaq-core = "3"
+jaq-json = "2"
+jaq-std = "3"
+# Signal numbers; already in the tree through glib.
+libc = "0.2"
+log = "0.4"
+rquickjs = { version = "0.15", features = ["loader"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# Loads libwayland-client at runtime rather than linking it: gtk4-layer-shell overrides some of its
+# functions, and that only works while gtk4-layer-shell comes first in the link order.
+wayland-client = { version = "0.31", features = ["dlopen"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# pa_v14: ports carry their type (headphones, speaker, ...), for svc.audio port kinds.
+libpulse-binding = { version = "2.30.1", features = ["pa_v14"] }
+libpulse-glib-binding = "2.29.0"
+clap = { version = "4.6.10", features = ["derive"] }
+# Tray icons are written to a temp file, then renamed into place.
+tempfile = "3.27.0"
+# libsoup: bar.http and bar.ws on the main context, with its HTTP cache. 3.6 for the WebSocket
+# pong timeout.
+soup = { package = "soup3", version = "0.9", features = ["v3_6"] }
+# D-Bus introspection XML for bar.dbus; gio parses it but doesn't expose argument types.
+quick-xml = "0.41"
+libsecret = "0.9"
+# The system time zone's IANA name, svc.location's fallback (services.md).
+iana-time-zone = "0.1.65"
+# svc.system: /proc parsed (CPU, memory, load, CPU model, processes); no chrono or gzip'd config.
+procfs = { version = "0.18", default-features = false }
+# svc.system: disk sizes (statvfs); already in the tree through tempfile.
+rustix = { version = "1", features = ["fs"] }
+http = "1"
+
+[[test]]
+name = "styles"
+harness = false
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[build-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }

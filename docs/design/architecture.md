@@ -160,38 +160,43 @@ passed over for the same reason, and because it brings a second D-Bus stack (zbu
 
 ## Source layout
 
-One crate: `src/lib.rs` is everything but the CLI; `src/main.rs` parses the command line and calls
-it. The JS API is the host functions plus `js/lunebar/`; adding a host function is an API decision.
+One Rust host crate under `hosts/rust/` (with a workspace `Cargo.toml` at the repository root):
+`hosts/rust/src/lib.rs` is everything but the CLI; `hosts/rust/src/main.rs` parses the command line
+and calls it. `contract/` holds the versioned host and service schemas (`VERSION`, `host.json`,
+`services.json`), and hosts consume `contract/`, `js/`, `data/`, and `types/` through explicit build
+inputs (`LUNEBAR_*_DIR`, defaulting to the workspace layout). The JS API is the host functions plus
+`js/lunebar/`; adding a host function is an API decision.
 
 ```
-build.rs        Embedded JS/CSS table; data/icons into a GResource
-src/
-  main.rs, cli.rs   CLI dispatch and parsing
-  app/          Runtimes and reload, bar windows per output, CSS providers and themes
-  log/          The `log` logger, filter and GLib writer
-  engine/       JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
-  bridge/       One runtime: handle table, deliveries, host functions behind bar.* and w.*
-  io/           Engine-free runtime I/O: the worker pool, line streams and child processes, `within`
-  host/         Work behind the host functions, testable without a runtime: pick, files, http, D-Bus
-  services/     Service core, Backed, Feeds, Setter; one module per service
-  source/       Source, what every service backend is; Notifier, State, ReadyGate, FakeSource
-  audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
-  dbus/         Bus, proxies (WatchedProxy, ProxySet), calls, name watches: never auto-start, 5 s
-  compositor/   The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
-  wayland/      Protocols GTK doesn't bind, on GDK's connection
-  widgets/      Lunebar's own GTK widgets (w.graph)
-  icons/        Embedded set, config overrides, glyphs, installed-apps index
-  ipc/          Socket, protocol, server, lock and --replace, `lunebar msg` client
-  watchdog.rs   Stall logging and the interrupt deadline
-  testing/      Fakes and shared test helpers (test builds only)
-  fakes/        Fakes `lunebar --test` also uses: a private D-Bus, a local HTTP server
-js/             Embedded; imported as lunebar:/<path>
+contract/       Versioned host/service contract (VERSION, host.json, services.json, validate.py)
+hosts/rust/     Rust host crate (CONTRACT_VERSION, Cargo.toml, build.rs, build/, src/, tests/)
+  build.rs      Embedded JS/CSS/init table; data/icons into a GResource; schema codegen
+  src/
+    main.rs, cli.rs   CLI dispatch and parsing
+    app/        Runtimes and reload, bar windows per output, CSS providers and themes
+    log/        The `log` logger, filter and GLib writer
+    engine/     JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
+    bridge/     One runtime: handle table, deliveries, host functions behind bar.* and w.*
+    io/         Engine-free runtime I/O: the worker pool, line streams and child processes, `within`
+    host/       Work behind the host functions, testable without a runtime: pick, files, http, D-Bus
+    services/   Service core, Backed, Feeds, Setter; one module per service
+    source/     Source, what every service backend is; Notifier, State, ReadyGate, FakeSource
+    audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
+    dbus/       Bus, proxies (WatchedProxy, ProxySet), calls, name watches: never auto-start, 5 s
+    compositor/ The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
+    wayland/    Protocols GTK doesn't bind, on GDK's connection
+    widgets/    Lunebar's own GTK widgets (w.graph)
+    icons/      Embedded set, config overrides, glyphs, installed-apps index
+    ipc/        Socket, protocol, server, lock and --replace, `lunebar msg` client
+    watchdog.rs Stall logging and the interrupt deadline
+    testing/    Fakes and shared test helpers (test builds only)
+    fakes/      Fakes `lunebar --test` also uses: a private D-Bus, a local HTTP server
+js/             Embedded; imported as lunebar:/<path> (pins contract via CONTRACT_VERSION)
   lunebar/      The JS layer (`import { w, svc } from 'lunebar'`); host.js is the JS half of the bridge
   widgets/      Built-in widgets and their dropdowns
   default/      The default config
-schema/         Shared contract schemas (`services.json` and `host.json` generate Rust and JS bindings/types)
 data/           base.css, themes, icons (written by tools/icons/vendor.sh)
-tests/          js.rs and js/ (JS tests), smoke/ and perf/ (headless Sway)
+tests/          Cross-host conformance suites: js/ (JS tests), smoke/ and perf/ (headless Sway)
 types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)
 ```
 
@@ -224,12 +229,12 @@ built:
   `js/lunebar/host.js` calls them. One that reports later is registered through `add_async`,
   `add_opening` or `add_subscription` in `bridge/calls.rs`, which takes the trailing
   `token, callback` off the arguments; its reports go through `Events`.
-- **Declaration:** `schema/host.json` declares every host function once (group, kind, arguments,
+- **Declaration:** `contract/host.json` declares every host function once (group, kind, arguments,
   result, events), test hooks included. `tools/schema/host.py` generates
-  `js/lunebar/host_functions.d.ts`, and `build.rs` (`build/host.rs`) generates the typed Rust
-  argument parsing and registration traits, so `tsc` and `rustc` check both sides against one
-  source. `host` is typed from `host_functions.d.ts`, and `request`, `open` and `subscribe` take a
-  name of their kind, its arguments and a handler for its events.
+  `js/lunebar/host_functions.d.ts`, and `hosts/rust/build.rs` (`hosts/rust/build/host.rs`) generates
+  the typed Rust argument parsing and registration traits, so `tsc` and `rustc` check both sides
+  against one source. `host` is typed from `host_functions.d.ts`, and `request`, `open` and
+  `subscribe` take a name of their kind, its arguments and a handler for its events.
 - **Entry** (`enter`): an `EnterGuard` marks the host as running and starts the 5 s clock, and
   undoes both when dropped, so a panic can't leave the next entry queueing its deliveries forever.
 - **Engine access:** the bridge keeps its engine as `Option<Rc<Engine>>` and clones the `Rc` out
@@ -303,12 +308,12 @@ A reload runtime may only report how loading went until it is accepted.
 Built-in services share one core implementing [the lifecycle](services.md#lifecycle):
 
 - One instance per process, made on first access, kept across reloads.
-- **A schema per service** in `schema/services.json`: fields (name, kind, type, feed, writable),
-  items' fields and methods, live records, service methods, holds and method options. `build.rs`
-  generates Rust's `Table`s from it; `tools/schema/services.py` generates
+- **A schema per service** in `contract/services.json`: fields (name, kind, type, feed, writable),
+  items' fields and methods, live records, service methods, holds and method options.
+  `hosts/rust/build.rs` generates Rust's `Table`s from it; `tools/schema/services.py` generates
   `js/lunebar/service_tables.js` (read by `service.js`, so `service_state` sends values, not
   shapes) and `js/lunebar/service_types.d.ts` (re-exported by `svc.js`). Tests check published
-  values against each service's schema (`src/testing/schema.rs`).
+  values against each service's schema (`hosts/rust/src/testing/schema.rs`).
 - **Feeds** with `acquire`/`release`, linger timers, "connected while any feed runs". A lease is a
   bridge handle, so a runtime that shuts down releases its feeds.
 - **Changes are pushed** per snapshot as `{ lists, values }`: list changes (`add`, `update`,

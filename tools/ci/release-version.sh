@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the release version and prints it:
-#   tools/ci/release-version.sh [Cargo.toml [packaging/lunebar.spec [Cargo.lock]]]
+#   tools/ci/release-version.sh [hosts/rust/Cargo.toml [packaging/lunebar.spec [Cargo.lock]]]
 # It must be SemVer 2.0 (semver.org) with two limits: no build metadata, and no "-" inside a
 # pre-release identifier, because RPM and tags can't carry them (and "alpha-1" would collide with
 # "alpha.1" once RPM maps both to a "~" version). Cargo.toml, the spec and Cargo.lock must agree
@@ -11,7 +11,7 @@ set -euo pipefail
 if [ $# -lt 3 ]; then
     root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 fi
-cargo=${1:-$root/Cargo.toml}
+cargo=${1:-$root/hosts/rust/Cargo.toml}
 spec=${2:-$root/packaging/lunebar.spec}
 lock=${3:-$root/Cargo.lock}
 

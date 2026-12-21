@@ -1,4 +1,4 @@
-// Generated from schema/host.json by tools/schema/host.py. Do not edit by hand.
+// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand.
 // The host functions Rust installs as `__host` (host.md), declared once so tsc checks
 // every call. Four kinds, as calls.rs registers them: Functions answer at once;
 // Requests take `(..., token, callback)` and answer once; Openings answer with a handle

@@ -34,7 +34,10 @@ fn allowed(module: &str) -> bool {
 
 #[test]
 fn builtins_import_only_the_public_api() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("js/lunebar/builtins");
+    let js_dir = std::env::var_os("LUNEBAR_JS_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../js"));
+    let dir = js_dir.join("lunebar/builtins");
     let mut wrong = Vec::new();
     for entry in fs::read_dir(&dir).expect("the built-ins' folder").flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();

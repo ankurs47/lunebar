@@ -53,7 +53,7 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, clap::E
 
 /// A Wayland status bar.
 #[derive(Parser)]
-#[command(name = "lunebar", version, args_conflicts_with_subcommands = true)]
+#[command(name = "lunebar", version = env!("LUNEBAR_VERSION"), args_conflicts_with_subcommands = true)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Sub>,

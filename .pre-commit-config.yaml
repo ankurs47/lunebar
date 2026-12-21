@@ -46,25 +46,32 @@ repos:
 
   - repo: local
     hooks:
+      # Validate contract/VERSION, contract/{host,services}.json and consumer pins.
+      - id: contract-validate
+        name: contract (validate and unit tests)
+        language: system
+        entry: sh -c 'python3 contract/validate.py && python3 -m unittest discover -s contract -q'
+        files: ^(contract/|js/CONTRACT_VERSION$|hosts/[^/]+/CONTRACT_VERSION$)
+        pass_filenames: false
       # Service tables (js/lunebar/service_tables.js) and TS types (js/lunebar/service_types.d.ts)
-      # generated from schema/services.json; runs before Biome, tsc and types/lunebar.d.ts.
+      # generated from contract/services.json; runs before Biome, tsc and types/lunebar.d.ts.
       - id: service-schemas
         name: service schemas (generated)
         language: system
         entry: python3 tools/schema/services.py
-        files: ^(schema/services\.json$|tools/schema/services\.py$|js/lunebar/service_(tables\.js|types\.d\.ts)$)
+        files: ^(contract/services\.json$|js/CONTRACT_VERSION$|tools/schema/services\.py$|js/lunebar/service_(tables\.js|types\.d\.ts)$)
         pass_filenames: false
       - id: host-schema
         name: host schema (generated)
         language: system
         entry: python3 tools/schema/host.py
-        files: ^(schema/host\.json$|tools/schema/host\.py$|js/lunebar/host_functions\.d\.ts$)
+        files: ^(contract/host\.json$|js/CONTRACT_VERSION$|tools/schema/host\.py$|js/lunebar/host_functions\.d\.ts$)
         pass_filenames: false
       - id: schema-tools-tests
-        name: schema tools (unit tests)
+        name: schema and types tools (unit tests)
         language: system
-        entry: python3 -m unittest discover -s tools/schema -q
-        files: ^tools/schema/.*\.py$
+        entry: sh -c 'python3 -m unittest discover -s tools/schema -q && python3 -m unittest discover -s tools/types -q'
+        files: ^(tools/(schema|types)/.*\.py$|data/init/jsconfig\.json$|tools/types/jsconfig\.json$)
         pass_filenames: false
       # Rust formatting, settings in rustfmt.toml. Fix with: cargo fmt
       - id: rustfmt
@@ -81,7 +88,7 @@ repos:
         language: node
         additional_dependencies: ["typescript@7.0.2"]
         entry: tsc -p tsconfig.json
-        files: ^(js/|tests/js/|tools/docs/shots/|types/|schema/(services|host)\.json$|tsconfig\.json$)
+        files: ^(js/|tests/js/|tools/docs/shots/|types/|contract/(services|host)\.json$|tsconfig\.json$)
         pass_filenames: false
       # types/lunebar.d.ts, what configs are checked against (config.md, "Editor support"): the
       # hook rewrites it, so a stale one fails here and in CI. rollup-plugin-dts needs a compiler
@@ -95,7 +102,7 @@ repos:
           - rollup@4.70.2
           - rollup-plugin-dts@6.5.1
         entry: tools/types/generate.sh
-        files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|schema/(services|host)\.json$|tsconfig\.json$)
+        files: ^(js/lunebar/|types/globals\.d\.ts$|tools/types/|contract/(services|host)\.json$|tsconfig\.json$)
         pass_filenames: false
       # docs/reference.html, the API reference: TypeDoc over the JSDoc on the public exports. The
       # hook rewrites it, so a stale one fails here and in CI.

@@ -1,6 +1,6 @@
 // The app's host functions: what boot.js and `BarProvider` tell it. A runtime being tried on a
 // reload (pending) may only report how loading went; it touches the bars once it's accepted.
-// Argument parsing and active-runtime gating are generated from `schema/host.json`.
+// Argument parsing and active-runtime gating are generated from `contract/host.json`.
 use std::rc::{Rc, Weak};
 
 use super::windows::Placement;

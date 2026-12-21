@@ -53,7 +53,7 @@ impl Http {
     /// A session caching in `cache_dir`, or not caching without one.
     pub fn new(cache_dir: Option<&Path>) -> Rc<Self> {
         let session = soup::Session::builder()
-            .user_agent(concat!("lunebar/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("lunebar/", env!("LUNEBAR_VERSION")))
             .build();
         let cache = cache_dir.map(|dir| {
             let cache = soup::Cache::new(Some(&dir.to_string_lossy()), soup::CacheType::SingleUser);
