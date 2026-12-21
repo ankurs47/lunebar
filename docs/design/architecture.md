@@ -161,11 +161,11 @@ passed over for the same reason, and because it brings a second D-Bus stack (zbu
 ## Source layout
 
 One Rust host crate under `hosts/rust/` (with a workspace `Cargo.toml` at the repository root):
-`hosts/rust/src/lib.rs` is everything but the CLI; `hosts/rust/src/main.rs` parses the command line
-and calls it. `contract/` holds the versioned host and service schemas (`VERSION`, `host.json`,
-`services.json`), and hosts consume `contract/`, `js/`, `data/`, and `types/` through explicit build
-inputs (`LUNEBAR_*_DIR`, defaulting to the workspace layout). The JS API is the host functions plus
-`js/lunebar/`; adding a host function is an API decision.
+`hosts/rust/src/lib.rs` holds the crate (including `cli/`); `hosts/rust/src/main.rs` strips
+`GTK_THEME` and calls `cli::run`. `contract/` holds the versioned host and service schemas
+(`VERSION`, `host.json`, `services.json`), and hosts consume `contract/`, `js/`, `data/`, and
+`types/` through explicit build inputs (`LUNEBAR_*_DIR`, defaulting to the workspace layout). The JS
+API is the host functions plus `js/lunebar/`; adding a host function is an API decision.
 
 ```
 contract/       Versioned host/service contract (VERSION, host.json, services.json, validate.py)
@@ -230,10 +230,11 @@ built:
   `token, callback` off the arguments; its reports go through `Events`.
 - **Declaration:** `contract/host.json` declares every host function once (group, kind, arguments,
   result, events), test hooks included. `tools/schema/host.py` generates
-  `js/lunebar/host_functions.d.ts`, and `hosts/rust/build.rs` (`hosts/rust/build/host.rs`) generates
-  the typed Rust argument parsing and registration traits, so `tsc` and `rustc` check both sides
-  against one source. `host` is typed from `host_functions.d.ts`, and `request`, `open` and
-  `subscribe` take a name of their kind, its arguments and a handler for its events.
+  `js/lunebar/generated/host_functions.d.ts`, and `hosts/rust/build.rs`
+  (`hosts/rust/build/host.rs`) generates the typed Rust argument parsing and registration traits, so
+  `tsc` and `rustc` check both sides against one source. `host` is typed from
+  `js/lunebar/generated/host_functions.d.ts`, and `request`, `open` and `subscribe` take a name of
+  their kind, its arguments and a handler for its events.
 - **Entry** (`enter`): an `EnterGuard` marks the host as running and starts the 5 s clock, and
   undoes both when dropped, so a panic can't leave the next entry queueing its deliveries forever.
 - **Engine access:** the bridge keeps its engine as `Option<Rc<Engine>>` and clones the `Rc` out
@@ -248,7 +249,7 @@ built:
   each resource stops when dropped (`bridge/guards.rs`: a timer removes its source, a widget leaves
   its parent, a token cancels), so freeing a handle, shutting down, and an opening whose owner is
   canceled as it opens are all just dropping it. Engine errors (`HostError`) know nothing of GLib
-  or services; their constructors live in `host/error.rs` and `services/error.rs`.
+  or services; their constructors live in `host/error.rs` and `services/core/error.rs`.
 - **Owners:** `free(id)` stops any kind of handle. The JS owner tree frees what it made when
   disposed ([api.md](api.md#ownership)).
 

@@ -170,35 +170,34 @@ release.</p>
 
 <h2 id="layout">Source layout</h2>
 <p>One Rust host crate under <code>hosts/rust/</code> (with a workspace <code>Cargo.toml</code> at
-the repository root): <code>hosts/rust/src/lib.rs</code> is everything but the CLI;
-<code>hosts/rust/src/main.rs</code> parses the command line and calls it. <code>contract/</code>
-holds the versioned host and service schemas.</p>
+the repository root): <code>hosts/rust/src/lib.rs</code> holds the crate (including
+<code>cli/</code>); <code>hosts/rust/src/main.rs</code> strips <code>GTK_THEME</code> and calls
+<code>cli::run</code>. <code>contract/</code> holds the versioned host and service schemas.</p>
 <pre><code>contract/       Versioned host/service contract (VERSION, host.json, services.json, validate.py)
 hosts/rust/     Rust host crate (CONTRACT_VERSION, Cargo.toml, build.rs, build/, src/, tests/)
   build.rs      Embedded JS/CSS/init table; data/icons into a GResource; schema codegen
   src/
-    main.rs, cli.rs   CLI dispatch and parsing
+    main.rs     Strips GTK_THEME, then cli::run
+    value.rs    Plain values and host errors: all that crosses between Rust and JS
+    cli/        Argument parsing, subcommand runners, init, the headless guard
     app/        Runtimes and reload, bar windows per output, CSS providers and themes
-    log/        The log logger, filter and GLib writer
-    engine/     JsEngine, plain values, module loader, QuickJS-ng; the only user of rquickjs
-    bridge/     One runtime: handle table, deliveries, host functions behind bar.* and w.*
-    io/         Engine-free runtime I/O: the worker pool, line streams and child processes
-    host/       Work behind them, testable without a runtime: pick, files, http, D-Bus
-    services/   Service core; one module per service
-    audio/ battery/ power/ network/   Each service's Backend trait, D-Bus or libpulse backend, fake
-    dbus/       Bus, proxies (WatchedProxy, ProxySet), calls, name watches: never auto-start, 5 s
-    compositor/ The compositor service, Backend trait, Caps; hyprland/ niri/ sway/ generic/
-    wayland/    Protocols GTK doesn't bind, on GDK's connection
-    widgets/    Lunebar's own GTK widgets (w.graph)
-    icons/      Embedded set, config overrides, glyphs, installed-apps index
+    engine/     JsEngine, module loader, QuickJS-ng; the only user of rquickjs
+    bridge/     One runtime: handle table, deliveries, host functions behind bar.* and w.*; ui/ for GTK
+    host/       Runtime-free host work: dbus/ (bar.dbus), net/ (http, websocket), secrets/, files, pick
+    platform/   OS/GLib foundation: guard/, io/, dbus/ (Bus, proxies, calls, logind), wayland/, log/
+    services/   core/ (Service, Backed, Feeds, Setter, Source, State, ReadyGate) + one folder per service
+    ui/         icons/ (embedded set, overrides, glyphs, installed apps) and widgets/ (w.graph)
     ipc/        Socket, protocol, server, lock and --replace, lunebar msg client
-    testing/    Fakes and shared test helpers (test builds only)
+    test_host/  Host functions for lunebar --test only: fakes, servers, test windows
+    fakes/      Fakes lunebar --test also uses: a private D-Bus, a local HTTP server
+    testing/    Shared helpers for unit tests (test builds only)
 js/             Embedded; imported as lunebar:/&lt;path&gt; (pins contract via CONTRACT_VERSION)
-  lunebar/      The JS layer (import { w, svc } from 'lunebar')
-  widgets/      Built-in widgets and their dropdowns
+  lunebar/      The JS layer (import { w, svc } from 'lunebar'): api.js is the API, index.js adds built-ins
+    core/ validate/ reactive/ io/ services/ runtime/ helpers/ icons/ widgets/ generated/ vendor/
+  builtins/     Built-in widgets and their dropdowns, importing only lunebar/api.js
   default/      The default config
 data/           base.css, themes, icons
-tests/          Cross-host suites: js/ (JS tests), smoke/ and perf/ (headless Sway)
+tests/          Cross-host suites: js/ (core, reactive, io, services, widgets, builtins, examples), smoke/, perf/
 types/          Declarations for tsc; lunebar.d.ts is generated (tools/types/)</code></pre>
 
 <h2 id="tests">Testing</h2>
@@ -233,7 +232,7 @@ to the smoke tests. No test needs a running desktop session.</p>
   <li><code>CI ok</code> must pass before merging.</li>
 </ol>
 <p>Rust units: <code>cargo test --lib -q [filter]</code>. JS tests: one with
-<code>target/debug/lunebar --test tests/js/&lt;name&gt;.js</code>, all with
+<code>target/debug/lunebar --test tests/js/&lt;group&gt;/&lt;name&gt;.js</code>, all with
 <code>cargo test --test js</code>. Anything needing a display (widget tests, smoke, perf) runs in
 headless Sway via <code>tools/bench/run.sh &lt;cmd&gt;</code>. Lint:
 <code>cargo clippy --all-targets -- -D warnings</code>. Contributions are MIT-licensed, like the

@@ -58,7 +58,7 @@ A typo in `init.js` or `style.css` keeps the previous bar (or styles) running, w
 nothing happened; one desktop notification says why.
 
 - **Rust, not `svc.notifications`.** It must work when `init.js` doesn't load and without any JS
-  service: `app/edit_errors.rs` keeps the state, `dbus/notifier.rs` talks to
+  service: `app/edit_errors.rs` keeps the state, `platform/dbus/notifier.rs` talks to
   `org.freedesktop.Notifications` on the session bus. `EditErrors` takes the `Notifier` trait
   (`App::new` gives it `DesktopNotifier::session()`); tests use
   `testing::notifications::FakeNotifier`.

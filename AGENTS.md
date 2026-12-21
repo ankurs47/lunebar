@@ -24,7 +24,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - JS API: `name(content, options)`, options last; plain values in and out, never handles; names
   `snake_case`; everything cleaned up through its owner. The API is the host functions plus
   `js/lunebar/`; adding a host function is an API decision, declared in `contract/host.json`
-  (generating `js/lunebar/host_functions.d.ts` and Rust bindings).
+  (generating `js/lunebar/generated/host_functions.d.ts` and Rust bindings).
 - Only `hosts/rust/src/engine/` imports `rquickjs`. The bridge holds no engine value but `dispatch`; widgets,
   handlers and timers are `u32` handles in the bridge's one table, freed by their owner with
   `free(id)`. GTK closures capture ids and a `Weak`, never JS values or an `Rc` of their owner.
@@ -58,7 +58,7 @@ dropdowns and data sources are JavaScript run in-process; styling is GTK CSS. Ba
 - Never push to `main`: branch, push, `gh pr create`.
 - Check: `cargo clippy --all-targets --message-format=short -- -D warnings`.
 - Rust units: `cargo test --lib -q [filter]`.
-- JS tests (`tests/js/`, using `harness.js`): one with `target/debug/lunebar --test tests/js/<name>.js`,
+- JS tests (`tests/js/`, using `harness.js`): one with `target/debug/lunebar --test tests/js/<group>/<name>.js`,
   all with `tests/js/run.py target/debug/lunebar` (or `cargo test --test js`). Widget tests skip (77) without a display.
 - Anything needing a display (widget tests, `cargo test --lib`, `cargo test --test styles`, `tests/smoke/`,
   `tests/perf/`) runs in headless Sway: `tools/bench/run.sh <cmd>`; bare, the test entry points
