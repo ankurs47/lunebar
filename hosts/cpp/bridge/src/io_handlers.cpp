@@ -1,6 +1,7 @@
 #include "io_handlers.hpp"
 
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/pick/pick.hpp"
 
 #include "process_stream.hpp"
 #include "resources.hpp"
@@ -17,6 +18,16 @@ namespace {
 
 [[noreturn]] void not_built(std::string_view what) {
     throw HostError::failed(std::format("{} is not built yet", what));
+}
+
+/// What a reduction made, or why it could not.
+using Reduced = std::expected<std::string, lunebar::pick::Failure>;
+
+std::string reduced_text(Reduced reduced) {
+    if (!reduced) {
+        throw HostError::pick(reduced.error().message);
+    }
+    return std::move(*reduced);
 }
 
 } // namespace
@@ -56,21 +67,32 @@ Value IoHandlers::write(std::uint32_t stream, std::string text) {
     return {};
 }
 
-core::Task<Value> IoHandlers::pick(std::string, std::string, std::stop_token) {
-    not_built("pick");
+core::Task<Value> IoHandlers::read_file(std::string path, std::optional<std::string> program,
+                                        std::stop_token stop) {
+    // The file's text (reduced by `program` when given), or null when it does not exist. A failed
+    // reduction is a value so it crosses the pool as a `PickError`, not a generic failure.
+    auto read = co_await bridge_.pool().run(
+        bridge_.scheduler(), std::move(stop),
+        [path = std::move(path), program = std::move(program)]() -> std::optional<Reduced> {
+            auto text = core::read_text_file(path);
+            if (!text) {
+                return std::nullopt;
+            }
+            return program ? lunebar::pick::apply(*program, *text) : Reduced(std::move(*text));
+        });
+    if (!read) {
+        co_return Value();
+    }
+    co_return Value(reduced_text(std::move(*read)));
 }
 
-core::Task<Value> IoHandlers::read_file(std::string path, std::optional<std::string> pick,
-                                        std::stop_token stop) {
-    if (pick) {
-        not_built("read_file with a pick");
-    }
-    // The file's text, or null when it does not exist.
-    auto text =
-        co_await bridge_.pool().run(bridge_.scheduler(), std::move(stop), [path = std::move(path)] {
-            return core::read_text_file(path);
-        });
-    co_return text ? Value(std::move(*text)) : Value();
+core::Task<Value> IoHandlers::pick(std::string program, std::string json, std::stop_token stop) {
+    auto reduced =
+        co_await bridge_.pool().run(bridge_.scheduler(), std::move(stop),
+                                    [program = std::move(program), json = std::move(json)] {
+                                        return lunebar::pick::apply(program, json);
+                                    });
+    co_return Value::json(reduced_text(std::move(reduced)));
 }
 
 core::Task<Value> IoHandlers::secret(std::string, std::stop_token) {

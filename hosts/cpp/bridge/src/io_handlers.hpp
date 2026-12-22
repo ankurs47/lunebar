@@ -16,7 +16,7 @@ public:
     contract::Value write(std::uint32_t stream, std::string text) override;
     core::Task<contract::Value> pick(std::string program, std::string json,
                                      std::stop_token stop) override;
-    core::Task<contract::Value> read_file(std::string path, std::optional<std::string> pick,
+    core::Task<contract::Value> read_file(std::string path, std::optional<std::string> program,
                                           std::stop_token stop) override;
     core::Task<contract::Value> secret(std::string name, std::stop_token stop) override;
     core::Task<contract::Value> http(contract::Value request, std::stop_token stop) override;
