@@ -71,9 +71,9 @@ runtime do nothing and return null. That runtime may only report how loading wen
   no fraction inside the `i64` range (`3.0` is `3`, `3.5` is an error). An `Int` beyond the `i32`
   range reaches JS as a float, exact up to 2^53.
 - A missing argument reads as `Null`, so trailing optional arguments can be left off.
-- **`JsonText<T>`.** D-Bus values, picked output and a proxy's properties cross as JSON text, as
-  parsing in QuickJS is cheaper than building large trees through the engine. tsc doesn't take
-  `JsonText` as a string; `host.js`'s `parse_json` reads it.
+- **Large JSON values.** D-Bus values, picked output and a proxy's properties are parsed directly
+  inside the JS engine (`Value::Json` → QuickJS `JSON.parse`), so JS receives normal values without
+  wrapper types or a JS-side `parse_json`.
 - **Handles** are `u32` ids from 1 up; 0 means none (no widget to place after, no owner).
 
 ## Errors
@@ -138,14 +138,13 @@ callbacks is planned ([diagnostics.md](diagnostics.md)).
 
 ## Calls that report later
 
-A host function that answers later is one of three kinds. Each takes trailing ids after its own
+A host function that answers later is one of two kinds. Each takes trailing ids after its own
 arguments, and each answers on a callback JS registered:
 
 | Kind | Called as | Returns | Callback gets |
 | --- | --- | --- | --- |
 | Request | `name(...args, token, callback)` | `null` | `ok` with the result, or `err`; once |
-| Opening | `name(...args, token, callback)` | `null` | its events (some may come first), then `ok` with the handle or `err`, then events |
-| Subscription | `name(...args, callback)` | the handle | its events |
+| Subscription | `name(...args, callback)` | the handle | its events (async-opening streams emit `ready` once open, or `err` if opening failed) |
 
 - **Arguments are checked first.** A wrong argument throws at the call; no callback is reached.
 - **The token** is the owner's cancel token, a handle. Token 0 means no owner. A token that was
@@ -154,20 +153,22 @@ arguments, and each answers on a callback JS registered:
   `err` `AbortError`. JS has already rejected with its own `AbortError` and forgotten the callback,
   so that answer goes nowhere.
 - **A request** holds a handle of kind `tasks` while it runs, freed when it answers.
-- **An opening** reserves its handle's id at the call. Its events may reach the callback before
-  `ok` (a D-Bus proxy's first `properties`). If its owner goes while it opens, it answers `err`
-  `AbortError` and what it opened stops. Otherwise `ok` carries the id, and the handle reports until
-  it is freed or ends.
+- **An async-opening subscription** (`dbus_proxy`, `dbus_watch_name`, `dbus_objects`, `socket`,
+  `websocket`) returns its handle id at once, holding a pending `tasks` handle until open. Its
+  events may reach the callback before `ready` (a D-Bus proxy's first `properties`). Freeing the
+  handle while it opens cancels the open; if opening fails, the host forgets the handle and sends
+  `err`; once open, the opened resource replaces the handle and `ready` is sent.
 - **`ended` comes last.** A handle that ends by itself (a stream closing, a timer firing) reports
   `ended` as its last event. The host has already forgotten the handle by then, so freeing it
-  afterwards does nothing. `host.js` forgets the callback on `ended`.
+  afterwards does nothing. `host.js` forgets the callback on `ended` (and on `err` for a failed
+  open).
 - **Events** are `[kind, payload]` pairs, declared per function as a union in
   `host_functions.d.ts`. A host function never reports a kind it doesn't declare.
 
 `host.js` is the only code that calls these: `request(owner, name, ...args)` returns a Promise,
-`open(owner, name, args, on_event)` a Promise of a `HostHandle`, and
-`subscribe(owner, name, args, on_event)` a `HostHandle`. It is also the only code that registers
-and forgets callbacks.
+`open(owner, name, args, on_event)` wraps `subscribe` and returns a Promise of a `HostHandle`
+resolved on `ready`, and `subscribe(owner, name, args, on_event)` returns a `HostHandle`. It is
+also the only code that registers and forgets callbacks.
 
 ## Handles
 
@@ -256,9 +257,9 @@ A built-in service crosses as data
   `service_touch` runs it for one linger period.
 - Calls and writes are by name. `service_call` answers at once; `service_call_async` is a
   request. A wrong name is `Invalid`; the config's wrong use of a method is `Usage`.
-- `service_configure` and `service_configure_all` apply `services.<name>` options (omitted
-  services return to defaults; unknown keys fail with `Usage`). `caps()` returns compositor
-  capabilities as a plain object of booleans.
+- `service_configure(name, options)` applies `services.<name>` options, or all built-in services at
+  once when `name` is `null` (omitted services return to defaults; unknown keys fail with `Usage`).
+  `caps()` returns compositor capabilities as a plain object of booleans.
 
 ## IPC wire protocol
 

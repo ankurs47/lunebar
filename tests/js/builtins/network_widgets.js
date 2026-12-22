@@ -32,7 +32,7 @@ const BASE = {
 };
 
 /** @param {Record<string, unknown>} [changes] */
-const send = (changes = {}) => host.fake_network({ ...BASE, ...changes });
+const send = (changes = {}) => host.fake_service('network', { ...BASE, ...changes });
 
 send();
 const { dropdowns, w } = await import('lunebar');
@@ -45,13 +45,13 @@ test('the bar runs the state feed; the open dropdown adds networks and rates', a
     await settle();
     on_bar(w.network({ name: 'feeds' }));
     await settle();
-    assert_eq(host.network_following(), { state: true, networks: false, rates: false });
+    assert_eq(host.service_following('network'), { state: true, networks: false, rates: false });
     const open = opened(() => dropdowns.network());
     await settle();
-    assert_eq(host.network_following(), { state: true, networks: true, rates: true });
+    assert_eq(host.service_following('network'), { state: true, networks: true, rates: true });
     open.dispose();
     await settle();
-    assert_eq(host.network_following(), { state: true, networks: false, rates: false });
+    assert_eq(host.service_following('network'), { state: true, networks: false, rates: false });
 });
 
 test('the connection on the bar, its kind and states as classes', async () => {
@@ -209,10 +209,10 @@ test('a click joins a network; a failure shows its reason under the row', async 
     click('Locked');
     await settle();
     assert_eq(texts(row('Locked')).includes('Needs a password: use the editor'), true);
-    host.network_requests();
+    host.service_requests('network');
     click('Cafe');
     await settle();
-    assert_eq(host.network_requests(), ['Join { ssid: "Cafe", password: None }']);
+    assert_eq(host.service_requests('network'), ['Join { ssid: "Cafe", password: None }']);
     open.dispose();
 });
 

@@ -220,14 +220,14 @@ tokens and pending calls live in Rust tables keyed by `u32`; JS keeps callbacks 
 GTK closures capture only ids and a `Weak<Bridge>`, so there are no cross-heap cycles; a leak can
 only be an unfreed handle, which `handle_counts` shows.
 
-The protocol the bridge keeps with JS (the three kinds of call, `ended` ordering, value types and
-`JsonText`, error kinds, re-entry and entries, handle freeing) is [host.md](host.md). How it is
-built:
+The protocol the bridge keeps with JS (the two async call kinds, `ended` ordering, value types,
+error kinds, re-entry and entries, handle freeing) is [host.md](host.md). How it is built:
 
 - **Host functions:** `fn(&Bridge, Args) -> Result<Value, HostError>`, registered by name. Only
-  `js/lunebar/core/host.js` calls them. One that reports later is registered through `add_async`,
-  `add_opening` or `add_subscription` in `bridge/calls.rs`, which takes the trailing
-  `token, callback` off the arguments; its reports go through `Events`.
+  `js/lunebar/core/host.js` calls them. One that reports later is registered through `add_async`
+  or `add_subscription` in `bridge/calls.rs`, which takes the trailing callback (and token, for
+  requests) off the arguments; its reports go through `Events` (subscriptions that open
+  asynchronously use `open_async` and emit `ready` or `err`).
 - **Declaration:** `contract/host.json` declares every host function once (group, kind, arguments,
   result, events), test hooks included. `tools/schema/host.py` generates
   `js/lunebar/generated/host_functions.d.ts`, and `hosts/rust/build.rs`
@@ -247,9 +247,10 @@ built:
   functions once it has installed them (`Host::take_functions`), so what they capture drops with
   the engine, not with the bridge. A handle owns its resource (`Handle { kind, resource }`), and
   each resource stops when dropped (`bridge/guards.rs`: a timer removes its source, a widget leaves
-  its parent, a token cancels), so freeing a handle, shutting down, and an opening whose owner is
-  canceled as it opens are all just dropping it. Engine errors (`HostError`) know nothing of GLib
-  or services; their constructors live in `host/error.rs` and `services/core/error.rs`.
+  its parent, a token cancels, an opening cancels its connect), so freeing a handle, shutting down,
+  and disposing an owner while a stream opens are all just dropping it. Engine errors (`HostError`)
+  know nothing of GLib or services; their constructors live in `host/error.rs` and
+  `services/core/error.rs`.
 - **Owners:** `free(id)` stops any kind of handle. The JS owner tree frees what it made when
   disposed ([api.md](api.md#ownership)).
 

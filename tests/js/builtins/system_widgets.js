@@ -10,7 +10,7 @@ const GIB = 2 ** 30;
 
 /** @param {Record<string, unknown>} [changes] */
 const system = (changes = {}) =>
-    host.fake_system({
+    host.fake_service('system', {
         cpu: 23,
         cpu_history: [20, 23],
         cpu_model: 'AMD Ryzen 7 3700X',
@@ -29,7 +29,7 @@ const system = (changes = {}) =>
 
 /** @param {number | null} critical @param {number} [value] */
 const sensors = (critical, value = 52) =>
-    host.fake_sensors({
+    host.fake_service('sensors', {
         readings: [
             {
                 id: 'k10temp/temp1',
@@ -62,7 +62,7 @@ test('CPU and memory by default; temperature when shown', async () => {
     assert_eq([widget().visible, texts(widget())], [true, ['23%', '25%']]);
     await settle();
     // First in the file: bars built by `on_bar` stay up, and a later one shows the temperature.
-    assert_eq(host.sensors_following(), false, 'no temperature shown, no hwmon reads');
+    assert_eq(host.service_following('sensors'), false, 'no temperature shown, no hwmon reads');
     const all = on_bar(named({ show: ['temperature', 'cpu'] }));
     await settle();
     assert_eq(texts(all()), ['52°C', '23%']);
@@ -203,17 +203,17 @@ test('the dropdown: host, CPU, memory, disks and processes, read only while open
         [all.includes('firefox'), all.includes('18.4%'), all.includes('2.0 GiB')],
         [true, true, true],
     );
-    assert_eq(host.system_following(), { totals: true, details: true, processes: true });
+    assert_eq(host.service_following('system'), { totals: true, details: true, processes: true });
     open.dispose();
     await settle();
     // `totals` stays: the bars built above are still up.
-    const { details, processes } = host.system_following();
+    const { details, processes } = host.service_following('system');
     assert_eq([details, processes], [false, false]);
     system();
 });
 
 test('sensors: a folded row per chip, its hottest; unfolded, bars against critical', async () => {
-    host.fake_sensors(CHIPS);
+    host.fake_service('sensors', CHIPS);
     await settle();
     const open = opened(() => dropdowns.sensors());
     await settle();
@@ -241,7 +241,7 @@ test('sensors: a folded row per chip, its hottest; unfolded, bars against critic
 });
 
 test('readings picks the rows; a history without seconds names no span', async () => {
-    host.fake_sensors(CHIPS);
+    host.fake_service('sensors', CHIPS);
     await settle();
     const picked = opened(() => dropdowns.sensors({ readings: ['k10temp/temp1', 'amdgpu/temp1'] }));
     const prometheus = state([10, 20]);
@@ -272,7 +272,7 @@ test('the warning is a banner; the widget opens the dropdown', async () => {
 
 test('the dropdown is freed with its owner', async () => {
     system(DETAILS);
-    host.fake_sensors(CHIPS);
+    host.fake_service('sensors', CHIPS);
     await settle();
     await assert_frees(() => dropdowns.system({ warning: 'w' }));
     system();

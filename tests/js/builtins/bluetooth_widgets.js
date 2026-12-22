@@ -19,7 +19,7 @@ const SPEAKER = { id: '00:11:22:33:44:77', name: 'Speaker', icon: 'audio-card' }
 const BASE = { powered: true, devices: [PODS, MOUSE, SPEAKER] };
 
 /** @param {Record<string, unknown>} [changes] */
-const send = (changes = {}) => host.fake_bluetooth({ ...BASE, ...changes });
+const send = (changes = {}) => host.fake_service('bluetooth', { ...BASE, ...changes });
 
 send();
 const { dropdowns, state, w } = await import('lunebar');
@@ -35,16 +35,16 @@ test('the bar runs the feed; only a search holds discovery', async () => {
     host.service_configure('bluetooth', { linger: 0 });
     on_bar(w.bluetooth({ name: 'feeds' }));
     await settle();
-    assert_eq(host.bluetooth_following(), { devices: true, discovery: false });
+    assert_eq(host.service_following('bluetooth'), { devices: true, discovery: false });
     const open = opened(() => dropdowns.bluetooth());
     await settle();
-    assert_eq(host.bluetooth_following().discovery, false, 'opening alone scans nothing');
+    assert_eq(host.service_following('bluetooth').discovery, false, 'opening alone scans nothing');
     click(with_class(open.tree(), 'search')[0]);
     await settle();
-    assert_eq(host.bluetooth_following().discovery, true, 'searching');
+    assert_eq(host.service_following('bluetooth').discovery, true, 'searching');
     open.dispose();
     await settle();
-    assert_eq(host.bluetooth_following(), { devices: true, discovery: false });
+    assert_eq(host.service_following('bluetooth'), { devices: true, discovery: false });
 });
 
 test('the icon, the count past one, and states as classes', async () => {
@@ -109,7 +109,7 @@ test('the dropdown: header, known devices, the search, settings', async () => {
 test('a click connects or disconnects a device, and pairs one nearby', async () => {
     send();
     await settle();
-    host.bluetooth_requests();
+    host.service_requests('bluetooth');
     const open = opened(() => dropdowns.bluetooth({ manager: null }));
     /** @param {string} name */
     const row = (name) => {
@@ -125,7 +125,7 @@ test('a click connects or disconnects a device, and pairs one nearby', async () 
     await settle();
     click(row('Speaker').children[0]);
     await settle();
-    assert_eq(host.bluetooth_requests(), [
+    assert_eq(host.service_requests('bluetooth'), [
         `Connect("${MOUSE.id}")`,
         `Disconnect("${PODS.id}")`,
         `Pair("${SPEAKER.id}")`,

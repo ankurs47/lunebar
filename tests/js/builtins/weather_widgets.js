@@ -6,7 +6,7 @@ import { assert_eq, needs_display, run, test, until } from '../harness.js';
 
 needs_display();
 
-host.fake_location({ latitude: 52.52, longitude: 13.41, source: 'time_zone' });
+host.fake_service('location', { latitude: 52.52, longitude: 13.41, source: 'time_zone' });
 const bar = await import('lunebar');
 const { read } = bar;
 // The weather's three modules, as one namespace.
@@ -115,7 +115,7 @@ test('w.weather on a bar: the temperature, a condition class, and hidden without
         [has(pinned(), 'weather'), has(pinned(), 'rain'), pinned().visible],
         [true, true, true],
     );
-    host.fake_location(null);
+    host.fake_service('location', null);
     const automatic = on_bar(bar.w.weather({ name: 'nowhere', units: 'metric', api }));
     await until(() => automatic().visible === false);
 });

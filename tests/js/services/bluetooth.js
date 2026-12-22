@@ -18,7 +18,7 @@ const MOUSE = { id: '00:11:22:33:44:66', name: 'MX Master', icon: 'input-mouse',
 const SPEAKER = { id: '00:11:22:33:44:77', name: 'Speaker', icon: 'audio-card' };
 const SNAPSHOT = { powered: true, devices: [PODS, MOUSE, SPEAKER] };
 
-host.fake_bluetooth(SNAPSHOT);
+host.fake_service('bluetooth', SNAPSHOT);
 const { svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/reactive/owner.js');
 const { device_icon, summary } = await import('lunebar:/builtins/bluetooth/shared.js');
@@ -36,18 +36,18 @@ const device = (id) => {
 
 // First: a peek touches the feed for a few seconds.
 test('the feed runs while read, discovery while held', async () => {
-    assert_eq(host.bluetooth_following(), { devices: false, discovery: false });
+    assert_eq(host.service_following('bluetooth'), { devices: false, discovery: false });
     const stop = reading(() => b.devices.get());
     await settle();
-    assert_eq(host.bluetooth_following(), { devices: true, discovery: false });
+    assert_eq(host.service_following('bluetooth'), { devices: true, discovery: false });
     const owner = new Owner(current_owner());
     owner.run(() => b.hold('discovery'));
     await settle();
-    assert_eq(host.bluetooth_following(), { devices: true, discovery: true });
+    assert_eq(host.service_following('bluetooth'), { devices: true, discovery: true });
     owner.dispose();
     stop();
     await settle();
-    assert_eq(host.bluetooth_following(), { devices: false, discovery: false });
+    assert_eq(host.service_following('bluetooth'), { devices: false, discovery: false });
     // @ts-expect-error: an intent it doesn't have, on purpose
     assert_eq(thrown(() => b.hold('live')).message, "svc.bluetooth.hold: one of 'discovery'");
 });
@@ -61,8 +61,8 @@ test('devices are live items by address', () => {
 });
 
 test('connecting, pairing and forgetting resolve when BlueZ confirms, or reject why', async () => {
-    host.fake_bluetooth(SNAPSHOT);
-    host.bluetooth_requests();
+    host.fake_service('bluetooth', SNAPSHOT);
+    host.service_requests('bluetooth');
     const mouse = device(MOUSE.id);
     await mouse.connect_device();
     assert_eq(mouse.connected.peek(), true);
@@ -72,11 +72,11 @@ test('connecting, pairing and forgetting resolve when BlueZ confirms, or reject 
     assert_eq([speaker.paired.peek(), speaker.trusted.peek()], [true, true]);
     await speaker.forget();
     assert_eq(/** @type {Device[]} */ (b.devices.peek()).length, 2);
-    host.fake_bluetooth({ ...SNAPSHOT, powered: false });
+    host.fake_service('bluetooth', { ...SNAPSHOT, powered: false });
     await settle();
     const failed = await rejection(device(MOUSE.id).connect_device());
     assert_eq(failed.message, 'bluetooth: connect: Not Ready');
-    assert_eq(host.bluetooth_requests(), [
+    assert_eq(host.service_requests('bluetooth'), [
         `Connect("${MOUSE.id}")`,
         `Disconnect("${MOUSE.id}")`,
         `Pair("${SPEAKER.id}")`,
@@ -86,7 +86,7 @@ test('connecting, pairing and forgetting resolve when BlueZ confirms, or reject 
 });
 
 test('an async call rejects with an AbortError when its owner goes first', async () => {
-    host.fake_bluetooth(SNAPSHOT);
+    host.fake_service('bluetooth', SNAPSHOT);
     await settle();
     const owner = new Owner(current_owner());
     const call = owner.run(() => device(MOUSE.id).connect_device());
@@ -95,34 +95,37 @@ test('an async call rejects with an AbortError when its owner goes first', async
 });
 
 test('power and trust are writable fields', async () => {
-    host.fake_bluetooth(SNAPSHOT);
+    host.fake_service('bluetooth', SNAPSHOT);
     await settle();
-    host.bluetooth_requests();
+    host.service_requests('bluetooth');
     b.powered.set(false);
     device(MOUSE.id).trusted.set(true);
     await settle();
-    assert_eq(host.bluetooth_requests(), ['SetPowered(false)', `SetTrusted("${MOUSE.id}", true)`]);
+    assert_eq(host.service_requests('bluetooth'), [
+        'SetPowered(false)',
+        `SetTrusted("${MOUSE.id}", true)`,
+    ]);
     assert_eq([b.powered.peek(), device(MOUSE.id).trusted.peek()], [false, true]);
 });
 
 test('without an adapter, unavailable and empty', async () => {
-    host.fake_bluetooth({ available: false, powered: false, devices: [] });
+    host.fake_service('bluetooth', { available: false, powered: false, devices: [] });
     await settle();
     assert_eq([b.available.peek(), b.devices.peek()], [false, []]);
-    host.fake_bluetooth(SNAPSHOT);
+    host.fake_service('bluetooth', SNAPSHOT);
 });
 
 test('the summary and icons', async () => {
-    host.fake_bluetooth(SNAPSHOT);
+    host.fake_service('bluetooth', SNAPSHOT);
     await settle();
     assert_eq(summary(b), 'Pods · 80%');
-    host.fake_bluetooth({ ...SNAPSHOT, devices: [PODS, { ...MOUSE, connected: true }] });
+    host.fake_service('bluetooth', { ...SNAPSHOT, devices: [PODS, { ...MOUSE, connected: true }] });
     await settle();
     assert_eq(summary(b), '2 devices connected: Pods, MX Master');
-    host.fake_bluetooth({ ...SNAPSHOT, devices: [MOUSE] });
+    host.fake_service('bluetooth', { ...SNAPSHOT, devices: [MOUSE] });
     await settle();
     assert_eq(summary(b), 'No devices connected');
-    host.fake_bluetooth({ ...SNAPSHOT, powered: false });
+    host.fake_service('bluetooth', { ...SNAPSHOT, powered: false });
     await settle();
     assert_eq(summary(b), 'Bluetooth off');
     const icon_of = (/** @type {string | null} */ name) =>

@@ -60,7 +60,7 @@ export class HostStream {
 
     /**
      * @param {import('../generated/host_functions.js').StreamEvent
-     *   | import('../generated/host_functions.js').WebSocketEvent} event
+     *   | Exclude<import('../generated/host_functions.js').WebSocketEvent, ['ready', null] | ['err', any]>} event
      */
     event([kind, payload]) {
         if (kind === 'lines') this.on_lines?.(payload);
@@ -110,8 +110,8 @@ export class HostStream {
     /**
      * @template {'socket' | 'websocket'} N
      * @param {Owner} owner
-     * @param {N} name the host's opening
-     * @param {import('../generated/host_functions.js').Openings[N]['args']} args
+     * @param {N} name the host's stream
+     * @param {import('../generated/host_functions.js').Subscriptions[N]['args']} args
      * @returns {Promise<HostStream>}
      */
     static #open(owner, name, args) {

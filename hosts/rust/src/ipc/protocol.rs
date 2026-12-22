@@ -71,6 +71,7 @@ pub fn to_json(value: &Value) -> Json {
         Value::Int(i) => Json::from(*i),
         Value::Float(f) => serde_json::Number::from_f64(*f).map_or(Json::Null, Json::Number),
         Value::String(s) => Json::String(s.clone()),
+        Value::Json(s) => serde_json::from_str(s).unwrap_or(Json::Null),
         Value::Array(items) => Json::Array(items.iter().map(to_json).collect()),
         Value::Object(fields) => {
             Json::Object(fields.iter().map(|(k, v)| (k.clone(), to_json(v))).collect())

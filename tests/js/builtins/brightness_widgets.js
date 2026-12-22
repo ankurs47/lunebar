@@ -17,7 +17,7 @@ const DISPLAYS = [
     { id: 'ddc:6', name: 'DELL U2723QE', kind: 'ddc', level: 70, output: 'DP-1' },
 ];
 
-host.fake_brightness({ displays: DISPLAYS });
+host.fake_service('brightness', { displays: DISPLAYS });
 const { w } = await import('lunebar');
 const { brightness_list } = await import('lunebar:/builtins/brightness.js');
 const { assert_frees, has, on_bar, opened, texts, with_class } = await import('../tree.js');
@@ -26,12 +26,16 @@ host.service_configure('brightness', { linger: 0 });
 // First, while the feed is stopped: real backlights are read as the feed starts, and the render
 // that starts it must not be where that snapshot is written.
 test('a feed that publishes as it starts reaches the widget that started it', async () => {
-    assert_eq(host.brightness_following().levels, false);
-    host.fake_brightness_on_follow({ displays: [{ ...DISPLAYS[0], level: 55 }] });
+    assert_eq(host.service_following('brightness').levels, false);
+    host.fake_service(
+        'brightness',
+        { displays: [{ ...DISPLAYS[0], level: 55 }] },
+        { on_follow: true },
+    );
     const widget = on_bar(w.brightness({ name: 'started' }));
     await settle();
     assert_eq(texts(widget()), ['55%']);
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
     await settle();
 });
 
@@ -50,20 +54,20 @@ test("the bar's own display, its kind as a class; primary takes the first", asyn
 });
 
 test('hidden without a display', async () => {
-    host.fake_brightness({ displays: [] });
+    host.fake_service('brightness', { displays: [] });
     await settle();
     const widget = on_bar(w.brightness({ name: 'd' }));
     assert_eq(widget().visible, false);
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
     await settle();
     assert_eq(widget().visible, true);
 });
 
 test('the dropdown: a level row per display, holding live while open', async () => {
-    host.fake_brightness({ displays: DISPLAYS });
+    host.fake_service('brightness', { displays: DISPLAYS });
     await settle();
     const open = opened(() => brightness_list());
-    assert_eq(host.brightness_following().live, true);
+    assert_eq(host.service_following('brightness').live, true);
     const displays = with_class(open.tree(), 'display');
     assert_eq(displays.map(texts), [
         ['Built-in display', '40%'],
@@ -72,7 +76,7 @@ test('the dropdown: a level row per display, holding live while open', async () 
     assert_eq([has(displays[0], 'backlight'), has(displays[1], 'ddc')], [true, true]);
     open.dispose();
     await settle();
-    assert_eq(host.brightness_following().live, false);
+    assert_eq(host.service_following('brightness').live, false);
 });
 
 test('the dropdown frees what it made', async () => {

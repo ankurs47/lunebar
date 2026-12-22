@@ -11,7 +11,7 @@ const ws = (id, fields = {}) => ({ id, index: Number(id), output: 'DP-1', ...fie
 
 /** @param {Record<string, unknown>[]} workspaces */
 function send(workspaces) {
-    host.fake_compositor({
+    host.fake_service('compositor', {
         caps: ['workspaces', 'windows'],
         workspaces,
         windows: [{ id: 'w1', title: 'term', app_id: 'foot', workspace: '1', focused: true }],
@@ -58,11 +58,11 @@ test('a snapshot updates items in place, adds and removes them', async () => {
 });
 
 test('methods run commands; one without its capability throws', () => {
-    host.compositor_commands();
+    host.service_requests('compositor');
     compositor.workspaces.get()[0].focus();
     compositor.focus_workspace('9');
     present(compositor.focused_window.get()).close();
-    assert_eq(host.compositor_commands(), [
+    assert_eq(host.service_requests('compositor'), [
         'FocusWorkspace("4")',
         'FocusWorkspace("9")',
         'CloseWindow("w1")',

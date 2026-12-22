@@ -7,8 +7,8 @@ import { assert_eq, needs_display, run, settle, test } from '../harness.js';
 
 needs_display();
 
-host.fake_compositor({ caps: ['entry_keys'] });
-host.fake_network({
+host.fake_service('compositor', { caps: ['entry_keys'] });
+host.fake_service('network', {
     primary: null,
     links: [],
     networks: [
@@ -53,14 +53,16 @@ test('a new WPA network unfolds a password entry; Enter joins with it; forget', 
     const [entry] = of_type(open.tree(), 'GtkEntry');
     const id = /** @type {number} a widget JS made */ (entry?.id);
     assert_eq([host.get(id, 'visibility'), host.get(id, 'placeholder_text')], [false, 'Password']);
-    host.network_requests();
+    host.service_requests('network');
     host.emit(id, 'submit', null);
     await settle();
-    assert_eq(host.network_requests(), [], 'nothing typed');
+    assert_eq(host.service_requests('network'), [], 'nothing typed');
     host.emit(id, 'input', 'hunter2');
     host.emit(id, 'submit', null);
     await settle();
-    assert_eq(host.network_requests(), ['Join { ssid: "Locked", password: Some("hunter2") }']);
+    assert_eq(host.service_requests('network'), [
+        'Join { ssid: "Locked", password: Some("hunter2") }',
+    ]);
     assert_eq(of_type(open.tree(), 'GtkEntry').length, 0, 'folded once joined');
     // Joined, so saved: a forget button beside it, and only it. It forgets on a second click.
     const forgets = with_class(open.tree(), 'forget');
@@ -68,11 +70,11 @@ test('a new WPA network unfolds a password entry; Enter joins with it; forget', 
     const forget = /** @type {number} a widget JS made */ (forgets[0].id);
     host.emit(forget, 'clicked', null);
     await settle();
-    assert_eq(host.network_requests(), [], 'one click only arms it');
+    assert_eq(host.service_requests('network'), [], 'one click only arms it');
     assert_eq(host.get(forget, 'tooltip_text'), 'Click again to forget');
     host.emit(forget, 'clicked', null);
     await settle();
-    assert_eq(host.network_requests(), ['Forget("Locked")']);
+    assert_eq(host.service_requests('network'), ['Forget("Locked")']);
     assert_eq(with_class(open.tree(), 'forget').length, 0, 'not saved any more');
     click('Old');
     await settle();
@@ -81,7 +83,7 @@ test('a new WPA network unfolds a password entry; Enter joins with it; forget', 
 });
 
 test('one password entry at a time, with a Connect button; no Connect tooltip while open', async () => {
-    host.fake_network({
+    host.fake_service('network', {
         primary: null,
         links: [],
         networks: [
@@ -121,10 +123,12 @@ test('one password entry at a time, with a Connect button; no Connect tooltip wh
     assert_eq(connect.sensitive, false, 'nothing typed');
     host.emit(/** @type {number} a widget JS made */ (entry.id), 'input', 'pass');
     await settle();
-    host.network_requests();
+    host.service_requests('network');
     host.emit(/** @type {number} a widget JS made */ (connect.id), 'clicked', null);
     await settle();
-    assert_eq(host.network_requests(), ['Join { ssid: "Second", password: Some("pass") }']);
+    assert_eq(host.service_requests('network'), [
+        'Join { ssid: "Second", password: Some("pass") }',
+    ]);
     click('First');
     await settle();
     assert_eq(with_class(open.tree(), 'password_form').length, 1);

@@ -31,7 +31,7 @@ const SNAPSHOT = {
     ],
 };
 
-host.fake_network(SNAPSHOT);
+host.fake_service('network', SNAPSHOT);
 const { format, icon, svc } = await import('lunebar');
 const { current_owner, Owner } = await import('lunebar:/lunebar/reactive/owner.js');
 const { switch_vpn } = await import('lunebar:/builtins/network/vpn.js');
@@ -45,17 +45,17 @@ const tasks = new Owner(current_owner());
 
 // First: a peek touches a feed for a few seconds.
 test('each feed runs while its fields are read', async () => {
-    assert_eq(host.network_following(), { state: false, networks: false, rates: false });
+    assert_eq(host.service_following('network'), { state: false, networks: false, rates: false });
     const state = reading(() => n.state.get());
     const networks = reading(() => n.networks.get());
     await settle();
-    assert_eq(host.network_following(), { state: true, networks: true, rates: false });
+    assert_eq(host.service_following('network'), { state: true, networks: true, rates: false });
     const rates = reading(() => n.rx_rate.get());
     await settle();
-    assert_eq(host.network_following().rates, true);
+    assert_eq(host.service_following('network').rates, true);
     for (const stop of [state, networks, rates]) stop();
     await settle();
-    assert_eq(host.network_following(), { state: false, networks: false, rates: false });
+    assert_eq(host.service_following('network'), { state: false, networks: false, rates: false });
 });
 
 test('the primary link and networks are live items', () => {
@@ -80,13 +80,13 @@ test("join's unknown options throw at the call", () => {
 });
 
 test('joining resolves when connected, or rejects with the reason', async () => {
-    host.network_requests();
+    host.service_requests('network');
     const [, cafe, neighbour] = n.networks.peek();
     await cafe.join();
     assert_eq(cafe.active.peek(), true);
     assert_eq((await rejection(neighbour.join())).message, 'network: join: needs a password');
     await neighbour.join({ password: 'hunter22' });
-    assert_eq(host.network_requests(), [
+    assert_eq(host.service_requests('network'), [
         'Join { ssid: "Cafe", password: None }',
         'Join { ssid: "Neighbour", password: None }',
         'Join { ssid: "Neighbour", password: Some("hunter22") }',
@@ -94,8 +94,8 @@ test('joining resolves when connected, or rejects with the reason', async () => 
 });
 
 test('scan, profiles and links', async () => {
-    host.fake_network(SNAPSHOT);
-    host.network_requests();
+    host.fake_service('network', SNAPSHOT);
+    host.service_requests('network');
     await n.scan();
     const work = n.connections.peek()[1];
     await work.activate();
@@ -103,7 +103,7 @@ test('scan, profiles and links', async () => {
     await work.deactivate();
     await present(n.primary.peek()).deactivate();
     assert_eq(n.primary.peek(), null);
-    assert_eq(host.network_requests(), [
+    assert_eq(host.service_requests('network'), [
         'Scan',
         'Activate("u-work")',
         'DeactivateProfile("u-work")',
@@ -112,7 +112,7 @@ test('scan, profiles and links', async () => {
 });
 
 test('an async call rejects with an AbortError when its owner goes first', async () => {
-    host.fake_network(SNAPSHOT);
+    host.fake_service('network', SNAPSHOT);
     const owner = new Owner(current_owner());
     const call = owner.run(() => n.scan());
     owner.dispose();
@@ -120,15 +120,15 @@ test('an async call rejects with an AbortError when its owner goes first', async
 });
 
 test('the Wi-Fi radio is a writable field', async () => {
-    host.network_requests();
+    host.service_requests('network');
     n.wifi_enabled.set(false);
     await settle();
-    assert_eq(host.network_requests(), ['SetWifi(false)']);
+    assert_eq(host.service_requests('network'), ['SetWifi(false)']);
     assert_eq(n.wifi_enabled.peek(), false);
 });
 
 test('the tooltip shows names as they are', async () => {
-    host.fake_network({
+    host.fake_service('network', {
         ...SNAPSHOT,
         links: [
             { ...LINK, name: 'AT&T <5G>' },
@@ -147,22 +147,25 @@ test('one VPN at a time: the others go off once the new one is up, not before', 
         kind: 'vpn',
         active,
     });
-    host.fake_network({ ...SNAPSHOT, connections: [vpn('u-a', true), vpn('u-b'), vpn('u-c')] });
+    host.fake_service('network', {
+        ...SNAPSHOT,
+        connections: [vpn('u-a', true), vpn('u-b'), vpn('u-c')],
+    });
     await settle();
-    host.network_requests();
+    host.service_requests('network');
     const [a, b] = n.connections.peek();
     /** @type {string[]} */
     const marks = [];
     const mark = (/** @type {unknown} */ id, /** @type {boolean | null} */ on) =>
         marks.push(`${id}:${on === null ? 'done' : on ? 'on' : 'off'}`);
     await run_task(switch_vpn(n, b, true, true, mark), tasks);
-    assert_eq(host.network_requests(), ['Activate("u-b")', 'DeactivateProfile("u-a")']);
+    assert_eq(host.service_requests('network'), ['Activate("u-b")', 'DeactivateProfile("u-a")']);
     // b shows as coming on, then a as going off once b is up; each settles after.
     assert_eq(marks, ['u-b:on', 'u-b:done', 'u-a:off', 'u-a:done']);
     assert_eq([a.active.peek(), b.active.peek()], [false, true]);
     // Not exclusive: both stay.
     await run_task(switch_vpn(n, a, true, false), tasks);
-    assert_eq(host.network_requests(), ['Activate("u-a")']);
+    assert_eq(host.service_requests('network'), ['Activate("u-a")']);
     assert_eq([a.active.peek(), b.active.peek()], [true, true]);
 });
 
@@ -174,9 +177,9 @@ test('a VPN that fails to come up leaves the active one', async () => {
         active,
     });
     // The fake has no "u-gone" profile, so activating it fails as NetworkManager would.
-    host.fake_network({ ...SNAPSHOT, connections: [vpn('u-a', true)] });
+    host.fake_service('network', { ...SNAPSHOT, connections: [vpn('u-a', true)] });
     await settle();
-    host.network_requests();
+    host.service_requests('network');
     const [a] = n.connections.peek();
     const gone = {
         ...a,
@@ -191,12 +194,12 @@ test('a VPN that fails to come up leaves the active one', async () => {
         (await rejection(run_task(switch_vpn(n, gone, true, true, mark), tasks))).message,
         "network: activate: couldn't connect",
     );
-    assert_eq([host.network_requests(), a.active.peek()], [[], true]);
+    assert_eq([host.service_requests('network'), a.active.peek()], [[], true]);
     assert_eq(marks, ['u-gone:on', 'u-gone:done'], 'settled after the failure; a untouched');
 });
 
 test('a VPN swaps in the icon with the lock drawn in', () => {
-    host.fake_network(SNAPSHOT);
+    host.fake_service('network', SNAPSHOT);
     const wifi = n.primary.peek();
     assert_eq(link_icon(wifi, false, false), icon.wifi_strength_3);
     assert_eq(link_icon(wifi, false, true), icon.wifi_strength_3_lock);

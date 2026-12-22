@@ -14,7 +14,7 @@ import sys
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
-VALID_KINDS = {"function", "request", "opening", "subscription"}
+VALID_KINDS = {"function", "request", "subscription"}
 VALID_GROUPS = {
     "engine",
     "core",
@@ -75,7 +75,7 @@ def validate_host(schema: dict, expected_version: str) -> None:
                 raise ValueError(f"{name}: rest arg must be last")
         if kind in ("function", "request") and "result" not in spec:
             raise ValueError(f"{name}: missing result")
-        if kind in ("opening", "subscription"):
+        if kind == "subscription":
             ev = spec.get("events")
             if isinstance(ev, str):
                 if ev not in events:

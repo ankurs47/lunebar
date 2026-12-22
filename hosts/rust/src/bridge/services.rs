@@ -94,15 +94,13 @@ impl host_services::Handlers for Handlers {
     fn service_configure(
         &self,
         b: &Rc<Bridge>,
-        name: String,
+        name: Option<String>,
         options: &Value,
     ) -> Result<Value, HostError> {
-        b.options.services.configure(&name, options).map_err(HostError::usage)?;
-        Ok(Value::Null)
-    }
-
-    fn service_configure_all(&self, b: &Rc<Bridge>, services: &Value) -> Result<Value, HostError> {
-        b.options.services.configure_all(services).map_err(HostError::usage)?;
+        match name {
+            Some(name) => b.options.services.configure(&name, options).map_err(HostError::usage)?,
+            None => b.options.services.configure_all(options).map_err(HostError::usage)?,
+        }
         Ok(Value::Null)
     }
 

@@ -15,14 +15,24 @@ const PROFILES = ['power-saver', 'balanced', 'performance'];
 
 /** @param {Record<string, unknown>} [display] @param {boolean} [on_battery] */
 const battery = (display = {}, on_battery = true) =>
-    host.fake_battery({ on_battery, display: { ...LAPTOP, ...display }, devices: [MOUSE] });
+    host.fake_service('battery', {
+        on_battery,
+        display: { ...LAPTOP, ...display },
+        devices: [MOUSE],
+    });
 
 /** @param {Record<string, unknown>[]} devices */
-const desktop = (devices) => host.fake_battery({ on_battery: false, display: null, devices });
+const desktop = (devices) =>
+    host.fake_service('battery', { on_battery: false, display: null, devices });
 
 /** @param {Record<string, unknown>} [changes] */
 const power = (changes = {}) =>
-    host.fake_power({ logind: true, profile: 'balanced', profiles: PROFILES, ...changes });
+    host.fake_service('power', {
+        logind: true,
+        profile: 'balanced',
+        profiles: PROFILES,
+        ...changes,
+    });
 
 battery();
 power();
@@ -128,7 +138,7 @@ test('peripherals: one icon, tinted while any device is low; hidden without any'
     battery();
     await settle();
     assert_eq(widget().visible, true, 'beside a laptop battery too');
-    host.fake_battery({ on_battery: true, display: LAPTOP, devices: [] });
+    host.fake_service('battery', { on_battery: true, display: LAPTOP, devices: [] });
     await settle();
     assert_eq(widget().visible, false);
 });
@@ -225,16 +235,16 @@ test('the power menu offers what logind allows, or what has a command', async ()
 test('the power menu locks at once; restart needs a second click', async () => {
     power();
     await settle();
-    host.power_requests();
+    host.service_requests('power');
     const menu = opened(() => dropdowns.power_menu());
     const row = (/** @type {string} */ key) => with_class(menu.tree(), key)[0];
     const armed = (/** @type {string} */ key) => with_class(row(key), 'armed').length > 0;
     click(row('lock'));
     await settle();
-    assert_eq(host.power_requests(), ['lock']);
+    assert_eq(host.service_requests('power'), ['lock']);
     click(row('reboot'));
     await settle();
-    assert_eq(host.power_requests(), [], 'armed, not run');
+    assert_eq(host.service_requests('power'), [], 'armed, not run');
     assert_eq(armed('reboot'), true);
     assert_eq(button_in(row('reboot'))?.tooltip, 'Click again to restart');
     click(row('power_off'));
@@ -242,7 +252,7 @@ test('the power menu locks at once; restart needs a second click', async () => {
     assert_eq(armed('power_off'), true);
     click(row('power_off'));
     await settle();
-    assert_eq(host.power_requests(), ['power_off']);
+    assert_eq(host.service_requests('power'), ['power_off']);
     assert_eq(armed('power_off'), false);
     menu.dispose();
 });

@@ -19,8 +19,8 @@ const DEVICES = [
 ];
 const PROFILES = ['power-saver', 'balanced', 'performance'];
 
-host.fake_battery({ on_battery: true, display: LAPTOP, devices: DEVICES });
-host.fake_power({ logind: true, profile: 'balanced', profiles: PROFILES });
+host.fake_service('battery', { on_battery: true, display: LAPTOP, devices: DEVICES });
+host.fake_service('power', { logind: true, profile: 'balanced', profiles: PROFILES });
 const { svc } = await import('lunebar');
 const { summary } = await import('lunebar:/builtins/battery.js');
 const { device_tooltip } = await import('lunebar:/builtins/peripherals.js');
@@ -30,15 +30,15 @@ host.service_configure('power', { linger: 0 });
 
 // First: a peek touches the feed for a few seconds.
 test('the battery feed runs while read', async () => {
-    assert_eq(host.battery_following(), false);
+    assert_eq(host.service_following('battery'), false);
     /** @type {unknown} */
     let state = null;
     const stop = reading(() => {
         state = svc.battery.state.get();
     });
     await settle();
-    assert_eq([host.battery_following(), state], [true, 'discharging']);
-    host.fake_battery({
+    assert_eq([host.service_following('battery'), state], [true, 'discharging']);
+    host.fake_service('battery', {
         on_battery: false,
         display: { ...LAPTOP, state: 'charging' },
         devices: [],
@@ -47,11 +47,11 @@ test('the battery feed runs while read', async () => {
     assert_eq(state, 'charging');
     stop();
     await settle();
-    assert_eq(host.battery_following(), false);
+    assert_eq(host.service_following('battery'), false);
 });
 
 test('the battery is the display device; devices leave out the AC adapter', () => {
-    host.fake_battery({ on_battery: true, display: LAPTOP, devices: DEVICES });
+    host.fake_service('battery', { on_battery: true, display: LAPTOP, devices: DEVICES });
     const b = svc.battery;
     assert_eq(
         [b.available.peek(), b.percent.peek(), b.state.peek(), b.on_battery.peek()],
@@ -64,7 +64,7 @@ test('the battery is the display device; devices leave out the AC adapter', () =
 });
 
 test('no laptop battery: unavailable and neutral', () => {
-    host.fake_battery({ on_battery: true, display: null, devices: DEVICES });
+    host.fake_service('battery', { on_battery: true, display: null, devices: DEVICES });
     const b = svc.battery;
     assert_eq([b.available.peek(), b.state.peek(), b.on_battery.peek()], [false, null, false]);
     assert_eq(b.devices.peek().length, 2, 'devices are listed while UPower runs');
@@ -74,9 +74,9 @@ test('the profile is written and moves when the daemon confirms', async () => {
     const p = svc.power;
     assert_eq([p.available.peek(), p.profile.peek(), p.degraded.peek()], [true, 'balanced', null]);
     assert_eq(p.profiles.peek(), PROFILES);
-    host.power_requests();
+    host.service_requests('power');
     p.profile.set('performance');
-    assert_eq(host.power_requests(), ['performance']);
+    assert_eq(host.service_requests('power'), ['performance']);
     await settle();
     assert_eq(p.profile.peek(), 'performance');
     const { message } = thrown(() => p.profile.set('turbo'));
@@ -85,25 +85,25 @@ test('the profile is written and moves when the daemon confirms', async () => {
 
 test('stay_awake is written outside the feed and held until written false', async () => {
     const p = svc.power;
-    host.power_requests();
+    host.service_requests('power');
     assert_eq(p.stay_awake.peek(), false);
     p.stay_awake.set(true);
     await settle();
-    assert_eq([p.stay_awake.peek(), host.power_requests()], [true, ['stay_awake on']]);
+    assert_eq([p.stay_awake.peek(), host.service_requests('power')], [true, ['stay_awake on']]);
     p.stay_awake.set(false);
     await settle();
-    assert_eq([p.stay_awake.peek(), host.power_requests()], [false, ['stay_awake off']]);
+    assert_eq([p.stay_awake.peek(), host.service_requests('power')], [false, ['stay_awake off']]);
     assert_eq(thrown(() => p.stay_awake.set(/** @type {any} */ ('yes'))).message.length > 0, true);
 });
 
 test("logind's permissions are a record and its actions resolve", async () => {
-    host.fake_power({ logind: true, profiles: PROFILES, can: { hibernate: false } });
+    host.fake_service('power', { logind: true, profiles: PROFILES, can: { hibernate: false } });
     const p = svc.power;
     assert_eq(p.can.peek(), { suspend: true, hibernate: false, reboot: true, power_off: true });
-    host.power_requests();
+    host.service_requests('power');
     await p.lock();
     await p.power_off();
-    assert_eq(host.power_requests(), ['lock', 'power_off']);
+    assert_eq(host.service_requests('power'), ['lock', 'power_off']);
 });
 
 test("the power menu's header: the uptime and the user's full name", async () => {
@@ -149,7 +149,7 @@ test("a peripheral's tooltip shows its model as it is", () => {
         percent: 40,
         state: 'charging',
     };
-    host.fake_battery({ on_battery: false, display: null, devices: [headset] });
+    host.fake_service('battery', { on_battery: false, display: null, devices: [headset] });
     assert_eq(device_tooltip(svc.battery.devices.peek()[0]), 'B&O <H9> 40% · charging');
 });
 

@@ -13,7 +13,7 @@ needs_display();
 const ws = (id, output, fields = {}) => ({ id, index: Number(id), output, ...fields });
 
 /** @param {Record<string, unknown>[]} workspaces */
-const send = (workspaces) => host.fake_compositor({ caps: ['workspaces'], workspaces });
+const send = (workspaces) => host.fake_service('compositor', { caps: ['workspaces'], workspaces });
 
 // Before importing the JS layer, which reads bar.caps once.
 send([
@@ -226,9 +226,9 @@ test('scrolling steps to the next or previous workspace, stopping at the ends', 
     send([ws('1', 'DP-1'), ws('2', 'DP-1', { active: true }), ws('3', 'DP-1')]);
     await settle();
     const list = svc.compositor.workspaces.get();
-    host.compositor_commands();
+    host.service_requests('compositor');
     for (const dir of ['down', 'up', 'right', 'left']) step(list, dir);
-    assert_eq(host.compositor_commands(), [
+    assert_eq(host.service_requests('compositor'), [
         'FocusWorkspace("3")',
         'FocusWorkspace("1")',
         'FocusWorkspace("3")',
@@ -237,7 +237,7 @@ test('scrolling steps to the next or previous workspace, stopping at the ends', 
     send([ws('1', 'DP-1', { active: true }), ws('2', 'DP-1')]);
     await settle();
     step(svc.compositor.workspaces.get(), 'up');
-    assert_eq(host.compositor_commands(), []);
+    assert_eq(host.service_requests('compositor'), []);
 });
 
 // A custom service's live item: not a plain object, so `w.each` passes it as it is.

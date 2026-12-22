@@ -35,32 +35,25 @@ SAMPLE = {
             "args": [{"name": "url", "wire": "string", "ts": "string"}],
             "result": "string",
         },
-        "connect_demo": {
-            "group": "io",
-            "kind": "opening",
-            "args": [{"name": "path", "wire": "string", "ts": "string"}],
-            "events": "DemoEvent",
-        },
         "watch_demo": {
             "group": "io",
             "kind": "subscription",
-            "args": [],
-            "events": [["changed", "null"]],
+            "args": [{"name": "path", "wire": "string", "ts": "string"}],
+            "events": "DemoEvent",
         },
     },
 }
 
 
 class HostSchemaTests(unittest.TestCase):
-    def test_render_emits_all_four_kinds_and_events(self) -> None:
+    def test_render_emits_all_three_kinds_and_events(self) -> None:
         host.validate(SAMPLE)
         text = host.render(SAMPLE)
         self.assertIn("export interface Demo {", text)
         self.assertIn("export type DemoEvent = ['tick', number] | ['ended', null];", text)
         self.assertIn("ping(n: number): Demo;", text)
         self.assertIn("fetch: { args: [url: string]; result: string };", text)
-        self.assertIn("connect_demo: { args: [path: string]; events: DemoEvent };", text)
-        self.assertIn("watch_demo: { args: []; events: ['changed', null] };", text)
+        self.assertIn("watch_demo: { args: [path: string]; events: DemoEvent };", text)
 
     def test_validate_rejects_unknown_wire_arg_type(self) -> None:
         bad = {

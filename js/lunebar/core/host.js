@@ -1,15 +1,15 @@
 // The JS half of the bridge (host.md): the host functions Rust installed as
 // `__host`, which config code never sees, and the callback table Rust reaches through one
 // `dispatch(id, kind, payload)`. A host function that reports later is called through `request`,
-// `open` or `subscribe`, the three conventions calls.rs speaks; only this file registers and
-// forgets callbacks, and frees what they report on. Everything here is plain ES2023 plus the host
-// object.
+// `open` or `subscribe`, speaking the two async conventions calls.rs registers (`request` and
+// `subscription`); only this file registers and forgets callbacks, and frees what they report on.
+// Everything here is plain ES2023 plus the host object.
 
 /**
  * @typedef {import('../generated/host_functions.js').Host} Host
  * @typedef {import('../generated/host_functions.js').Requests} Requests
- * @typedef {import('../generated/host_functions.js').Openings} Openings
  * @typedef {import('../generated/host_functions.js').Subscriptions} Subscriptions
+ * @typedef {{ [K in keyof Subscriptions]: ['ready', null] extends Subscriptions[K]['events'] ? K : never }[keyof Subscriptions]} OpeningName
  */
 
 /**
@@ -25,7 +25,7 @@ delete (/** @type {any} */ (globalThis).__host);
  * Calls the host function `name` with `args`. tsc can't match a generic name to its arguments in a
  * spread call, so the callers check them against host_functions.d.ts and this takes them as is.
  *
- * @param {keyof Requests | keyof Openings | keyof Subscriptions} name
+ * @param {keyof Requests | keyof Subscriptions} name
  * @param {unknown[]} args
  * @returns {unknown}
  */
@@ -68,18 +68,6 @@ function callback(fn) {
     // The host reports to a callback only what its host function declares.
     callbacks.set(id, /** @type {(kind: string, payload: unknown) => void} */ (fn));
     return id;
-}
-
-/**
- * The value JSON text from the host holds.
- *
- * @template T
- * @param {import('../generated/host_functions.js').JsonText<T>} text
- * @returns {T}
- */
-export function parse_json(text) {
-    // It's a string the host declared as JSON text of a `T`.
-    return JSON.parse(/** @type {string} */ (/** @type {unknown} */ (text)));
 }
 
 /** How many callbacks are registered, for leak tests. */
@@ -147,7 +135,7 @@ export class HostHandle {
         this.#callback = callback(
             /** @type {Callback<E>} */ (
                 (...event) => {
-                    if (event[0] === 'ended') this.#forget();
+                    if (event[0] === 'ended' || event[0] === 'err') this.#forget();
                     on_event(...event);
                 }
             ),
@@ -217,40 +205,39 @@ export function request(owner, name, ...args) {
 }
 
 /**
- * Calls an opening: `name(...args, token, callback)`. Resolves with its handle once it's open, or
- * rejects as a request does; its reports go to `on_event`, from before it's open until it's closed
- * (with `owner`, at the latest).
+ * Opens an async subscription: `name(...args, callback)` returns its handle at once, then reports
+ * `ready` once open or `err` if opening failed. Resolves with the handle on `ready`, or rejects as
+ * a request does; other reports go to `on_event` from before `ready` until closed (with `owner`,
+ * at the latest) or ended.
  *
- * @template {keyof Openings} N
+ * @template {OpeningName} N
  * @param {Owner} owner
  * @param {N} name
- * @param {Openings[N]['args']} args
- * @param {Callback<Openings[N]['events']>} on_event
+ * @param {Subscriptions[N]['args']} args
+ * @param {Callback<Exclude<Subscriptions[N]['events'], ['ready', null] | ['err', Failure]>>} on_event
  * @returns {Promise<HostHandle>}
  */
 export function open(owner, name, args, on_event) {
     if (owner.disposed) return Promise.reject(new AbortError());
     return new Promise((resolve, reject) => {
         const drop = owner.on_cleanup(() => reject(new AbortError()));
-        /** @type {Callback<Answer<HandleId> | Openings[N]['events']>} */
-        const on_report = (...report) => {
-            if (report[0] === 'ok') {
-                drop();
-                handle.id = report[1];
-                resolve(handle);
-            } else if (report[0] === 'err') {
-                drop();
-                handle.close();
-                reject(host_error(report[1]));
-            } else on_event(...report);
-        };
         /** @type {HostHandle} */
         let handle;
+        const on_report = /** @type {Callback<Subscriptions[N]['events']>} */ (
+            (...report) => {
+                if (report[0] === 'ready') {
+                    drop();
+                    resolve(handle);
+                } else if (report[0] === 'err') {
+                    drop();
+                    reject(host_error(/** @type {Failure} */ (report[1])));
+                } else {
+                    /** @type {(...e: unknown[]) => void} */ (on_event)(...report);
+                }
+            }
+        );
         try {
-            handle = new HostHandle(owner, on_report, (id) => {
-                call(name, [...args, owner.token, id]);
-                return 0;
-            });
+            handle = subscribe(owner, name, args, on_report);
         } catch (e) {
             drop();
             throw e;
@@ -289,7 +276,7 @@ const timers = new Map();
  * @returns {number}
  */
 function set_timeout(fn, ms = 0, ...args) {
-    const timer = subscribe(null, 'timeout', [Math.max(0, Number(ms) || 0)], () => {
+    const timer = subscribe(null, 'timeout', [Math.max(0, Number(ms) || 0), false], () => {
         timers.delete(timer.id);
         fn(...args);
     });

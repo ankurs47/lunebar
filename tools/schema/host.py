@@ -18,7 +18,7 @@ OUT_PATH = ROOT / "js" / "lunebar" / "generated" / "host_functions.d.ts"
 PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
 HEADER = "// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand."
 
-VALID_KINDS = {"function", "request", "opening", "subscription"}
+VALID_KINDS = {"function", "request", "subscription"}
 VALID_GROUPS = {
     "engine",
     "core",
@@ -167,9 +167,9 @@ def render(schema: dict) -> str:
         [
             HEADER,
             "// The host functions Rust installs as `__host` (host.md), declared once so tsc checks",
-            "// every call. Four kinds, as calls.rs registers them: Functions answer at once;",
-            "// Requests take `(..., token, callback)` and answer once; Openings answer with a handle",
-            "// then report events; Subscriptions take `(..., callback)` and return a handle at once.",
+            "// every call. Three kinds, as calls.rs registers them: Functions answer at once;",
+            "// Requests take `(..., token, callback)` and answer once; Subscriptions take",
+            "// `(..., callback)` and return a handle at once, reporting events until closed or ended.",
         ],
     ]
 
@@ -179,21 +179,6 @@ def render(schema: dict) -> str:
         block.append(f"export type {tname} = {tspec['type']};")
         blocks.append(block)
 
-    blocks.append(
-        [
-            "declare const json: unique symbol;",
-            "",
-            "/**",
-            " * JSON text of a `T`, as D-Bus values and picked output cross (parsing in QuickJS is cheaper than",
-            " * building large trees through the engine). Not a string to tsc: read it with host.js's",
-            " * `parse_json`.",
-            " */",
-            "export interface JsonText<T = unknown> {",
-            "    readonly [json]: T;",
-            "}",
-        ]
-    )
-
     for tname, tspec in schema["types"].items():
         if tname in ("HandleId", "Token", "CallbackId"):
             continue
@@ -201,7 +186,7 @@ def render(schema: dict) -> str:
 
     blocks.append(
         [
-            "/** How a request or an opening answers, on the callback before any event. */",
+            "/** How a request answers on its callback. */",
             "export type Answer<T> = ['ok', T] | ['err', Failure];",
         ]
     )
@@ -233,23 +218,10 @@ def render(schema: dict) -> str:
     req_lines.append("}")
     blocks.append(req_lines)
 
-    open_lines = [
-        "/**",
-        " * The host functions that open something: `name(...args, token, callback)`, through `open`. Each",
-        " * reports `events` once it has answered (a proxy's first `properties` come before).",
-        " */",
-        "export interface Openings {",
-    ]
-    for name, spec in funcs.items():
-        if spec["kind"] == "opening":
-            open_lines.extend(render_record_member(name, spec, "events", spec["events"]))
-    open_lines.append("}")
-    blocks.append(open_lines)
-
     sub_lines = [
         "/**",
-        " * The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`.",
-        " * Each reports `events`.",
+        " * The host functions that return a handle at once: `name(...args, callback)`, through `subscribe`",
+        " * (or `open` when the stream reports `ready`/`err`). Each reports `events`.",
         " */",
         "export interface Subscriptions {",
     ]
@@ -268,7 +240,6 @@ def render(schema: dict) -> str:
             "/** The host object, as host.js holds it. */",
             "export type Host = Functions &",
             "    Called<Requests, [token: Token, callback: CallbackId], void> &",
-            "    Called<Openings, [token: Token, callback: CallbackId], void> &",
             "    Called<Subscriptions, [callback: CallbackId], HandleId>;",
         ]
     )
@@ -292,7 +263,7 @@ def validate(schema: dict) -> None:
                 raise ValueError(f"{name}: rest arg must be last")
         if kind in ("function", "request") and "result" not in spec:
             raise ValueError(f"{name}: missing result")
-        if kind in ("opening", "subscription"):
+        if kind == "subscription":
             ev = spec.get("events")
             if isinstance(ev, str):
                 if ev not in events:

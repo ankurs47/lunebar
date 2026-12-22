@@ -51,7 +51,7 @@ function entry_in(widget) {
 }
 
 /** @param {boolean} on */
-const entry_keys = (on) => host.fake_compositor({ caps: on ? ['entry_keys'] : [] });
+const entry_keys = (on) => host.fake_service('compositor', { caps: on ? ['entry_keys'] : [] });
 
 test('typing sets a writable text, and the signal shows', async () => {
     const text = state('a');

@@ -66,7 +66,7 @@ fn emit_bridge_module(out: &mut String, group: &str, funcs: &[(&str, &Map<String
     writeln!(out, "    #[allow(unused_imports)]").expect("write");
     writeln!(
         out,
-        "    use crate::bridge::{{Bridge, Events, Handle, add, add_async, add_opening, add_subscription}};"
+        "    use crate::bridge::{{Bridge, Events, Handle, add, add_async, add_subscription}};"
     )
     .expect("write");
     writeln!(out, "    #[allow(unused_imports)]").expect("write");
@@ -108,11 +108,6 @@ fn emit_bridge_method_sig(out: &mut String, name: &str, spec: &Map<String, Value
             params.push("cancel: &gio::Cancellable".to_owned());
             "Result<HostFuture<Value>, HostError>"
         }
-        "opening" => {
-            params.push("events: Events".to_owned());
-            params.push("cancel: &gio::Cancellable".to_owned());
-            "Result<HostFuture<Handle>, HostError>"
-        }
         "subscription" => {
             params.push("events: Events".to_owned());
             "Result<Handle, HostError>"
@@ -131,11 +126,6 @@ fn emit_bridge_registration(out: &mut String, name: &str, spec: &Map<String, Val
     let (adder, closure_sig, tail_args) = match kind {
         "function" => ("add", format!("move |b, {args_pat}|"), vec![]),
         "request" => ("add_async", format!("move |b, {args_pat}, cancel|"), vec!["cancel"]),
-        "opening" => (
-            "add_opening",
-            format!("move |b, {args_pat}, events, cancel|"),
-            vec!["events", "cancel"],
-        ),
         "subscription" => {
             ("add_subscription", format!("move |b, {args_pat}, events|"), vec!["events"])
         }

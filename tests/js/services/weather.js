@@ -5,7 +5,7 @@
 import { host } from 'lunebar:/lunebar/core/host.js';
 import { assert_eq, reading, run, settle, test, thrown, until } from '../harness.js';
 
-host.fake_location({ latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
+host.fake_service('location', { latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
 const { dropdowns, format, read, w } = await import('lunebar');
 // The weather's three modules, as one namespace.
 const wx = {
@@ -223,25 +223,40 @@ test('without a location: the time zone, then a GeoClue fix named by Nominatim',
         return [f.place, f.origin];
     };
     assert_eq(place(), ['Berlin', 'time_zone']);
-    host.fake_location({ latitude: 52.52, longitude: 13.4, accuracy: 3000, source: 'geoclue' });
+    host.fake_service('location', {
+        latitude: 52.52,
+        longitude: 13.4,
+        accuracy: 3000,
+        source: 'geoclue',
+    });
     await until(() => place()[1] === 'geoclue');
     assert_eq(place(), ['Berlin', 'geoclue'], 'named by Nominatim');
     const fetched = hits('/forecast').length;
-    host.fake_location({ latitude: 52.53, longitude: 13.41, accuracy: 3000, source: 'geoclue' });
+    host.fake_service('location', {
+        latitude: 52.53,
+        longitude: 13.41,
+        accuracy: 3000,
+        source: 'geoclue',
+    });
     await settle();
     assert_eq(
         [hits('/forecast').length, hits('/reverse').length],
         [fetched, 1],
         'drift is no move',
     );
-    host.fake_location({ latitude: 48.14, longitude: 11.58, accuracy: 3000, source: 'geoclue' });
+    host.fake_service('location', {
+        latitude: 48.14,
+        longitude: 11.58,
+        accuracy: 3000,
+        source: 'geoclue',
+    });
     await until(() => hits('/reverse').length === 2);
     stop();
 });
 
 test('no location: the forecast waits, with no error, and fetches once there is one', async () => {
     host.http_route('/forecast', { body: fixture('forecast_berlin') });
-    host.fake_location(null);
+    host.fake_service('location', null);
     const w = wx.forecast({ units: 'metric', api });
     const stop = reading(() => w.forecast.get());
     const fetched = hits('/forecast').length;
@@ -251,7 +266,7 @@ test('no location: the forecast waits, with no error, and fetches once there is 
         [true, null, false],
     );
     assert_eq(hits('/forecast').length, fetched, 'nothing fetched');
-    host.fake_location({ latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
+    host.fake_service('location', { latitude: 52.52437, longitude: 13.41053, source: 'time_zone' });
     await until(() => !w.forecast.pending.peek());
     assert_eq(w.forecast.error.peek(), null);
     stop();

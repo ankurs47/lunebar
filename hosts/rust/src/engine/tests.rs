@@ -32,6 +32,11 @@ static FILES: &[(&str, &str)] = &[
         "__host.record(JSON.stringify(__host.echo({ a: [1, 2.5, 'x', null, true] })));\n",
     ),
     (
+        "t/json.js",
+        "const v = __host.json('{\"a\":[1,\"x\"],\"b\":true}');\n\
+         __host.record(`${typeof v}:${v.a[0]}:${v.a[1]}:${v.b}`);\n",
+    ),
+    (
         "t/cycle.js",
         "const a = {}; a.self = a;\n\
          try { __host.echo(a); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n",
@@ -58,6 +63,7 @@ fn fixture() -> Fixture {
         Ok(Value::Null)
     });
     host.add("echo", |args| Ok(args.get(0).clone()));
+    host.add("json", |args| Ok(Value::Json(args.string(0)?)));
     let weak = Rc::downgrade(&host);
     // Like a GTK signal during a host call: delivered while JS runs, so it's queued.
     host.add("emit", move |args| {
@@ -126,6 +132,13 @@ fn values_round_trip() {
     let f = fixture();
     f.engine.import("lunebar:/t/values.js").unwrap();
     assert_eq!(f.records.borrow()[0], r#"{"a":[1,2.5,"x",null,true]}"#);
+}
+
+#[test]
+fn json_values_are_parsed_by_the_engine() {
+    let f = fixture();
+    f.engine.import("lunebar:/t/json.js").unwrap();
+    assert_eq!(f.records.borrow()[0], "object:1:x:true");
 }
 
 #[test]

@@ -28,7 +28,7 @@ const GIB = 2 ** 30;
 
 export function install() {
     freeze_clock();
-    host.fake_compositor({
+    host.fake_service('compositor', {
         caps: ['workspaces', 'windows'],
         workspaces: [
             { id: '1', index: 1, name: 'web', output: 'DP-1', active: false },
@@ -60,7 +60,7 @@ export function install() {
         },
         { id: 'foot', name: 'Foot', icon: 'utilities-terminal', wm_class: 'foot', actions: [] },
     ]);
-    host.fake_battery({
+    host.fake_service('battery', {
         on_battery: true,
         display: { id: '/display', kind: 'battery', percent: 54, state: 'discharging', rate: 9.5 },
         devices: [
@@ -74,12 +74,12 @@ export function install() {
             },
         ],
     });
-    host.fake_power({
+    host.fake_service('power', {
         logind: true,
         profile: 'balanced',
         profiles: ['power-saver', 'balanced', 'performance'],
     });
-    host.fake_audio({
+    host.fake_service('audio', {
         available: true,
         default_sink: 'speakers',
         default_source: 'mic',
@@ -108,7 +108,7 @@ export function install() {
         ],
         recordings: [],
     });
-    host.fake_network({
+    host.fake_service('network', {
         state: 'connected',
         connectivity: 'full',
         primary: '/AC/1',
@@ -135,7 +135,7 @@ export function install() {
             { id: 'u-work', name: 'Work VPN', kind: 'vpn' },
         ],
     });
-    host.fake_bluetooth({
+    host.fake_service('bluetooth', {
         powered: true,
         devices: [
             {
@@ -151,7 +151,7 @@ export function install() {
             { id: '00:11:22:33:44:77', name: 'Kitchen Speaker', icon: 'audio-card' },
         ],
     });
-    host.fake_media({
+    host.fake_service('media', {
         players: [
             {
                 id: 'spotify',
@@ -163,7 +163,7 @@ export function install() {
             },
         ],
     });
-    host.fake_brightness({
+    host.fake_service('brightness', {
         displays: [
             {
                 id: 'backlight:intel',
@@ -175,7 +175,7 @@ export function install() {
             { id: 'ddc:6', name: 'DELL U2723QE', kind: 'ddc', level: 45, output: 'DP-1' },
         ],
     });
-    host.fake_system({
+    host.fake_service('system', {
         cpu: 23,
         cpu_history: [12, 18, 15, 30, 42, 38, 55, 48, 30, 23],
         cpu_model: 'AMD Ryzen 7 5800X',
@@ -191,7 +191,7 @@ export function install() {
         // The system dropdown's; the power menu reads /proc/uptime, which shots.sh fixes to the same.
         uptime: 93_600,
     });
-    host.fake_sensors({
+    host.fake_service('sensors', {
         readings: [
             {
                 id: 'k10temp/temp1',
@@ -214,7 +214,7 @@ export function install() {
             { id: 'nct6798/fan1', chip: 'nct6798', label: 'CPU fan', kind: 'fan', value: 1148 },
         ],
     });
-    host.fake_tray({
+    host.fake_service('tray', {
         items: [
             {
                 id: ':1.5/StatusNotifierItem',

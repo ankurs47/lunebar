@@ -16,7 +16,7 @@ const CHAT = { id: ':1.5/StatusNotifierItem', title: 'Chat', icon: 'chat', has_m
 const SYNC = { id: ':1.9/org/ayatana/NotificationItem/sync', title: 'Sync', status: 'passive' };
 
 /** @param {Record<string, unknown>[]} items */
-const apps = (items) => host.fake_tray({ items, menus: { [CHAT.id]: MENU } });
+const apps = (items) => host.fake_service('tray', { items, menus: { [CHAT.id]: MENU } });
 
 apps([]);
 const { svc, w } = await import('lunebar');
@@ -100,11 +100,11 @@ test('menu pages: a submenu in place, Back, a click runs the entry; a failed rea
     click('Back');
     await settle();
     assert_eq(texts(menu.tree()), ['Chat', 'Mute', 'Away', 'More']);
-    host.tray_requests();
+    host.service_requests('tray');
     click('Mute');
-    assert_eq(host.tray_requests(), [`ClickMenu { item: "${CHAT.id}", entry: 1 }`]);
+    assert_eq(host.service_requests('tray'), [`ClickMenu { item: "${CHAT.id}", entry: 1 }`]);
     menu.dispose();
-    host.fake_tray({ items: [CHAT], menus: {} });
+    host.fake_service('tray', { items: [CHAT], menus: {} });
     await settle();
     const failed = opened(() => tray_menu(svc.tray.items.get()[0]));
     await settle();
@@ -121,7 +121,7 @@ test('menu pages: a submenu in place, Back, a click runs the entry; a failed rea
 
 test('a long entry is cut, its full text in the tooltip', async () => {
     const long = 'Open the conversation with everyone in the project channel';
-    host.fake_tray({ items: [CHAT], menus: { [CHAT.id]: [{ id: 1, label: long }] } });
+    host.fake_service('tray', { items: [CHAT], menus: { [CHAT.id]: [{ id: 1, label: long }] } });
     await settle();
     const menu = opened(() => tray_menu(svc.tray.items.get()[0]));
     await settle();
