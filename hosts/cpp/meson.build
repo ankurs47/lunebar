@@ -103,7 +103,12 @@ if get_option('tests')
         dependencies: [platform_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
-    test('platform_tests', platform_test_exe)
+    # GLib is not TSan-instrumented: tools/tsan.supp drops the races only it can cause.
+    test(
+        'platform_tests',
+        platform_test_exe,
+        env: {'TSAN_OPTIONS': 'suppressions=' + meson.current_source_dir() / 'tools/tsan.supp'},
+    )
 
     python3 = find_program('python3')
 
