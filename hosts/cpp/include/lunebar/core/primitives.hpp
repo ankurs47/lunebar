@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lunebar/core/async_op.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
@@ -38,19 +39,16 @@ public:
 
 private:
     struct Waiter {
-        Scheduler* scheduler = nullptr;
-        std::coroutine_handle<> continuation;
-        std::optional<Error> error;
-        bool succeeded = false;
-        bool done = false;
-        bool destroyed = false;
+        std::uint64_t id;
+        Completion<void> done;
     };
 
     struct State {
         enum class Status : std::uint8_t { Pending, Ready, Failed };
         Status status = Status::Pending;
         std::optional<Error> failure;
-        std::vector<std::shared_ptr<Waiter>> waiters;
+        std::uint64_t next_waiter_id = 0;
+        std::vector<Waiter> waiters;
     };
 
     std::shared_ptr<State> state_;

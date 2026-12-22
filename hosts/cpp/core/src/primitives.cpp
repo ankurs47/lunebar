@@ -1,7 +1,6 @@
 #include "lunebar/core/primitives.hpp"
 
-#include <algorithm>
-#include <functional>
+#include <utility>
 
 namespace lunebar::core {
 
@@ -27,19 +26,8 @@ void ReadyGate::mark_ready() {
         return;
     }
     state_->status = State::Status::Ready;
-    auto waiters = std::move(state_->waiters);
-    state_->waiters.clear();
-    for (auto& w : waiters) {
-        if (w->done || w->destroyed) {
-            continue;
-        }
-        w->done = true;
-        w->succeeded = true;
-        w->scheduler->post([w]() {
-            if (!w->destroyed) {
-                w->continuation.resume();
-            }
-        });
+    for (const auto& waiter : std::exchange(state_->waiters, {})) {
+        waiter.done.set_done();
     }
 }
 
@@ -49,19 +37,8 @@ void ReadyGate::mark_failed(const Error& err) {
     }
     state_->status = State::Status::Failed;
     state_->failure = err;
-    auto waiters = std::move(state_->waiters);
-    state_->waiters.clear();
-    for (auto& w : waiters) {
-        if (w->done || w->destroyed) {
-            continue;
-        }
-        w->done = true;
-        w->error = err;
-        w->scheduler->post([w]() {
-            if (!w->destroyed) {
-                w->continuation.resume();
-            }
-        });
+    for (const auto& waiter : std::exchange(state_->waiters, {})) {
+        waiter.done.set_error(err);
     }
 }
 
@@ -77,64 +54,17 @@ Task<void> ReadyGate::wait(Scheduler& scheduler, std::stop_token stop) {
     if (state_->status == State::Status::Failed) {
         throw *state_->failure;
     }
-    if (stop.stop_requested()) {
-        throw Error::cancelled();
-    }
-
-    struct GateAwaiter {
-        std::shared_ptr<State> gate_state;
-        Scheduler& scheduler;
-        std::stop_token stop;
-        std::shared_ptr<Waiter> waiter = std::make_shared<Waiter>();
-        std::optional<std::stop_callback<std::function<void()>>> stop_cb = std::nullopt;
-
-        ~GateAwaiter() {
-            waiter->destroyed = true;
-            stop_cb.reset();
-            std::erase(gate_state->waiters, waiter);
-        }
-
-        [[nodiscard]] bool await_ready() const noexcept {
-            return gate_state->status != State::Status::Pending || stop.stop_requested();
-        }
-
-        void await_suspend(std::coroutine_handle<> h) {
-            waiter->scheduler = &scheduler;
-            waiter->continuation = h;
-            gate_state->waiters.push_back(waiter);
-
-            auto gs = gate_state;
-            auto w = waiter;
-            stop_cb.emplace(stop, [gs, w, sched = &scheduler]() {
-                sched->post([gs, w]() {
-                    if (w->done || w->destroyed) {
-                        return;
-                    }
-                    w->done = true;
-                    w->error = Error::cancelled();
-                    std::erase(gs->waiters, w);
-                    w->continuation.resume();
-                });
-            });
-        }
-
-        void await_resume() const {
-            if (waiter->succeeded) {
-                return;
-            }
-            if (waiter->error.has_value()) {
-                throw *waiter->error;
-            }
-            if (stop.stop_requested()) {
-                throw Error::cancelled();
-            }
-            if (gate_state->status == State::Status::Failed) {
-                throw *gate_state->failure;
-            }
-        }
-    };
-
-    co_await GateAwaiter{state_, scheduler, std::move(stop)};
+    co_await await_callback<void>(
+        scheduler, std::move(stop), [state = state_](const Completion<void>& done) {
+            const std::uint64_t id = state->next_waiter_id++;
+            state->waiters.push_back({id, done});
+            // Weak: the gate's waiters hold this operation, so a strong ref would be a cycle.
+            return [weak = std::weak_ptr<State>(state), id]() {
+                if (const auto live = weak.lock()) {
+                    std::erase_if(live->waiters, [id](const Waiter& w) { return w.id == id; });
+                }
+            };
+        });
 }
 
 Task<void> ReadyGate::wait(Scheduler& scheduler, std::chrono::milliseconds timeout,

@@ -1,3 +1,4 @@
+#include "lunebar/core/async_op.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/primitives.hpp"
@@ -586,4 +587,92 @@ TEST_CASE("AsyncOnce deduplicates concurrent init, retries after failure, and wa
     sched.run_until_idle();
     REQUIRE(second_failure == ErrorKind::Cancelled);
     REQUIRE_FALSE(conn.is_in_flight());
+}
+
+namespace {
+
+struct CallbackProbe {
+    std::optional<Completion<int>> completion;
+    int cancels = 0;
+    std::optional<int> value;
+    std::optional<ErrorKind> failure;
+};
+
+Task<void> await_probe(FakeScheduler& sched, std::stop_token stop, CallbackProbe& probe) {
+    try {
+        probe.value = co_await await_callback<int>(sched, std::move(stop),
+                                                   [&probe](const Completion<int>& done) {
+                                                       probe.completion = done;
+                                                       return [&probe]() { ++probe.cancels; };
+                                                   });
+    } catch (const Error& err) {
+        probe.failure = err.kind();
+    }
+}
+
+} // namespace
+
+TEST_CASE("await_callback resumes with the value, error, or Cancelled", "[core][async_op]") {
+    FakeScheduler sched;
+
+    SECTION("a value, from another thread") {
+        TaskScope scope;
+        CallbackProbe probe;
+        scope.spawn(await_probe(sched, scope.stop_token(), probe));
+        REQUIRE(probe.completion);
+        REQUIRE_FALSE(probe.value);
+
+        std::thread([done = *probe.completion] { done.set_value(7); }).join();
+        REQUIRE(sched.wait_and_drain(1s));
+        REQUIRE(probe.value == 7);
+        REQUIRE(probe.cancels == 0); // a finished operation is never cancelled
+        REQUIRE(scope.active_count() == 0);
+    }
+
+    SECTION("an error") {
+        TaskScope scope;
+        CallbackProbe probe;
+        scope.spawn(await_probe(sched, scope.stop_token(), probe));
+        probe.completion->set_error(Error::failed("refused"));
+        sched.run_until_idle();
+        REQUIRE(probe.failure == ErrorKind::Failed);
+        REQUIRE(probe.cancels == 0);
+    }
+
+    SECTION("stop cancels the operation and drops a late completion") {
+        TaskScope scope;
+        CallbackProbe probe;
+        scope.spawn(await_probe(sched, scope.stop_token(), probe));
+        scope.request_stop();
+        sched.run_until_idle();
+        REQUIRE(probe.failure == ErrorKind::Cancelled);
+        REQUIRE(probe.cancels == 1);
+
+        probe.completion->set_value(9); // arrives late
+        sched.run_until_idle();
+        REQUIRE_FALSE(probe.value);
+    }
+
+    SECTION("already stopped never starts the operation") {
+        TaskScope scope;
+        scope.request_stop();
+        CallbackProbe probe;
+        scope.spawn(await_probe(sched, scope.stop_token(), probe));
+        REQUIRE_FALSE(probe.completion);
+        REQUIRE(probe.failure == ErrorKind::Cancelled);
+    }
+
+    SECTION("destroying the coroutine cancels the operation and drops a late completion") {
+        CallbackProbe probe;
+        {
+            TaskScope scope;
+            scope.spawn(await_probe(sched, scope.stop_token(), probe));
+            REQUIRE(probe.completion);
+        }
+        REQUIRE(probe.cancels == 1);
+        probe.completion->set_value(5);
+        sched.run_until_idle();
+        REQUIRE_FALSE(probe.value);
+        REQUIRE_FALSE(probe.failure);
+    }
 }

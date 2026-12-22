@@ -1,0 +1,6 @@
+# GLib and GIO are not built with TSan, so it cannot see the lock-free synchronization inside
+# them (GLib's own worker thread, GTask's thread handoff) and reports a race on memory that GLib
+# hands between threads. Only reports with a frame inside these libraries are dropped; a race in
+# our own code does not have one. (Not `called_from_lib`: that also hides GLib's mutexes.)
+race:libglib-2.0.so.0
+race:libgio-2.0.so.0
