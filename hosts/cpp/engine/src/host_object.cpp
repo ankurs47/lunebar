@@ -35,7 +35,7 @@ std::vector<contract::Value> arguments_of(JSContext* ctx, const HostBinding& bin
 
 JSValue invoke(JSContext* ctx, HostBinding& binding, int argc, JSValueConst* argv) {
     const auto values = arguments_of(ctx, binding, argc, argv);
-    auto result = binding.fn(contract::Args(binding.name, values));
+    auto result = binding.fn(values);
     // GTK may have emitted signals during the call; they run before it returns. Not `settle`:
     // promise jobs wait for the entry's end, as in any JS turn.
     binding.state->run_queued();

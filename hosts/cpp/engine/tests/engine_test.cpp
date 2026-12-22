@@ -1,3 +1,4 @@
+#include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/engine/bytecode.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
@@ -78,26 +79,30 @@ struct Fixture {
             std::make_unique<EngineHost>(ModuleLoader(files), [this](Uncaught what, JsError error) {
                 uncaught.emplace_back(what, std::move(error));
             });
-        host->add("record", [this](const Args& args) {
+        host->add_with_args("record", [this](const Args& args) {
             records.push_back(args.string(0));
             return Value();
         });
-        host->add("echo", [](const Args& args) { return args.get(0); });
-        host->add("json", [](const Args& args) { return Value::json(args.string(0)); });
+        host->add_with_args("echo", [](const Args& args) { return args.get(0); });
+        host->add_with_args("json", [](const Args& args) { return Value::json(args.string(0)); });
         // Like a GTK signal during a host call: delivered while JS runs, so it's queued.
-        host->add("emit", [this](const Args& args) {
+        host->add_with_args("emit", [this](const Args& args) {
             REQUIRE(host->is_running());
             host->queue({args.u32(0), "event", Value()});
             return Value();
         });
-        host->add("fail_invalid",
-                  [](const Args&) -> Value { throw HostError::invalid("bad input"); });
-        host->add("fail_usage", [](const Args&) -> Value { throw HostError::usage("misused"); });
-        host->add("fail_failed", [](const Args&) -> Value { throw HostError::failed("broke"); });
-        host->add("fail_cancelled", [](const Args&) -> Value { throw HostError::cancelled(); });
-        host->add("fail_core",
-                  [](const Args&) -> Value { throw lunebar::core::Error::timed_out("too slow"); });
-        host->add("need_string", [](const Args& args) { return Value(args.string(0)); });
+        host->add_with_args("fail_invalid",
+                            [](const Args&) -> Value { throw HostError::invalid("bad input"); });
+        host->add_with_args("fail_usage",
+                            [](const Args&) -> Value { throw HostError::usage("misused"); });
+        host->add_with_args("fail_failed",
+                            [](const Args&) -> Value { throw HostError::failed("broke"); });
+        host->add_with_args("fail_cancelled",
+                            [](const Args&) -> Value { throw HostError::cancelled(); });
+        host->add_with_args("fail_core", [](const Args&) -> Value {
+            throw lunebar::core::Error::timed_out("too slow");
+        });
+        host->add_with_args("need_string", [](const Args& args) { return Value(args.string(0)); });
         engine = make_quickjs_engine(*host, options);
     }
 
@@ -280,7 +285,8 @@ TEST_CASE("host functions are freed with the engine", "[engine]") {
     auto witness = std::make_shared<int>(0);
     const std::weak_ptr<int> weak = witness;
     EngineHost host(ModuleLoader(kFiles), [](Uncaught, JsError) {});
-    host.add("held", [witness = std::move(witness)](const Args&) { return Value(*witness); });
+    host.add_with_args("held",
+                       [witness = std::move(witness)](const Args&) { return Value(*witness); });
     {
         const auto engine = make_quickjs_engine(host);
         REQUIRE_FALSE(weak.expired());
@@ -351,4 +357,54 @@ TEST_CASE("a module that does not compile stops the precompile, by name", "[engi
                         Catch::Matchers::ContainsSubstring("lunebar:/t/syntax.js"));
     constexpr EmbeddedFile dangling[] = {{"t/a.js", "import './nowhere.js';"}};
     REQUIRE_THROWS(compile_builtins(ModuleLoader(dangling)));
+}
+
+namespace {
+
+constexpr EmbeddedFile kGeneratedFiles[] = {
+    {"t/free.js",
+     "__host.free(5);\n"
+     "try { __host.free('x'); } catch (e) { __host.free(100 + (e instanceof TypeError)); }\n"
+     "__host.free(__host.monotonic_us() > 0 ? 7 : 8);\n"},
+};
+
+// The core group as the generated code registers it: only what the test reads does anything.
+struct CoreHandlers final : bindings::core::Handlers {
+    std::vector<std::uint32_t> freed;
+
+    Value info() override { return {}; }
+    Value exit(std::int64_t) override { return {}; }
+    Value free(std::uint32_t handle) override {
+        freed.push_back(handle);
+        return {};
+    }
+    Value handle_counts() override { return {}; }
+    Value track_module(std::string) override { return {}; }
+    Value log(std::string, std::string, std::optional<std::string>, std::optional<std::string>,
+              std::int64_t, std::string) override {
+        return {};
+    }
+    Value print(std::string, std::optional<bool>) override { return {}; }
+    Value file_exists(std::string) override { return {}; }
+    Value monotonic_us() override { return Value(std::int64_t{42}); }
+    Value real_us() override { return {}; }
+};
+
+struct HostRegistrar {
+    EngineHost& host;
+    void register_function(std::string_view name, HostFn fn) {
+        host.add(std::string(name), std::move(fn));
+    }
+};
+
+} // namespace
+
+TEST_CASE("the generated registrars plug straight into the engine", "[engine][generated]") {
+    EngineHost host(ModuleLoader(kGeneratedFiles), [](Uncaught, JsError) {});
+    CoreHandlers handlers;
+    HostRegistrar registrar{host};
+    bindings::core::register_handlers(registrar, handlers);
+    const auto engine = make_quickjs_engine(host);
+    REQUIRE(engine->import("lunebar:/t/free.js"));
+    REQUIRE(handlers.freed == std::vector<std::uint32_t>{5, 101, 7});
 }

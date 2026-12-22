@@ -102,13 +102,13 @@ TEST_CASE("EngineHost hands over its functions once and queues deliveries in ord
     EngineHost host(loader(), [&](Uncaught what, JsError error) {
         reported.push_back(std::string(describe(what)) + ": " + error.message);
     });
-    host.add("one", [](const Args&) { return Value(1); });
-    host.add("two", [](const Args&) { return Value(2); });
+    host.add_with_args("one", [](const Args&) { return Value(1); });
+    host.add_with_args("two", [](const Args&) { return Value(2); });
 
     auto functions = host.take_functions();
     REQUIRE(functions.size() == 2);
     REQUIRE(functions[1].name == "two");
-    REQUIRE(functions[1].fn(Args("two", {})) == Value(2));
+    REQUIRE(functions[1].fn({}) == Value(2));
     REQUIRE(host.take_functions().empty());
 
     REQUIRE_FALSE(host.is_running());

@@ -7,6 +7,7 @@
 #include <deque>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,7 +17,9 @@ namespace lunebar::contract {
 /// How long one entry into JS may run before it is interrupted (`docs/design/diagnostics.md`).
 inline constexpr std::chrono::milliseconds kEntryLimit{5000};
 
-using HostFn = std::move_only_function<Value(const Args&)>;
+/// A host function, given its positional arguments raw: the generated registrars parse them into
+/// typed ones (`Args`), so a malformed call throws before the handler runs.
+using HostFn = std::move_only_function<Value(std::span<const Value>)>;
 
 /// What went wrong in JS that no caller could catch.
 enum class Uncaught : std::uint8_t {
@@ -44,6 +47,12 @@ public:
 
     /// Adds a host function, installed as `__host.<name>` when the engine starts.
     void add(std::string name, HostFn fn);
+    /// Adds a host function that reads its arguments through `Args` (named for its errors).
+    template <typename F> void add_with_args(std::string name, F fn) {
+        add(name, [name, fn = std::move(fn)](std::span<const Value> raw) mutable -> Value {
+            return fn(Args(name, raw));
+        });
+    }
     /// Hands the host functions to the engine; empty after the first call.
     [[nodiscard]] std::vector<NamedHostFn> take_functions() noexcept {
         return std::move(functions_);
