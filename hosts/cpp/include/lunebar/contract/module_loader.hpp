@@ -9,10 +9,12 @@
 
 namespace lunebar::contract {
 
-/// An embedded built-in: `path` under `js/` (`lunebar/index.js`) or `data/...`.
+/// An embedded built-in: `path` under `js/` (`lunebar/index.js`) or `data/...`. A JS module is
+/// precompiled: it has `bytecode` (the engine's own format) and no `source`.
 struct EmbeddedFile {
     std::string_view path;
     std::string_view source;
+    std::string_view bytecode = {};
 };
 
 /// The prefix of built-in modules' names.
@@ -32,6 +34,8 @@ public:
                                                     std::string_view name) const;
     /// The source of the module `name`, as `resolve` returned it.
     [[nodiscard]] core::Result<std::string> load(std::string_view name);
+    /// Every embedded file.
+    [[nodiscard]] std::span<const EmbeddedFile> files() const noexcept { return embedded_; }
     /// An embedded file by its path under `js/` or `data/`.
     [[nodiscard]] const EmbeddedFile* embedded(std::string_view path) const noexcept;
     /// The config files read so far, in the order they loaded.

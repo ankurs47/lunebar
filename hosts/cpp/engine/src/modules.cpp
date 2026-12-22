@@ -2,6 +2,7 @@
 
 #include "errors.hpp"
 
+#include <format>
 #include <string>
 
 namespace lunebar::engine {
@@ -36,9 +37,37 @@ JSModuleDef* compile(JSContext* ctx, const char* name, const std::string& source
     return static_cast<JSModuleDef*>(JS_VALUE_GET_PTR(compiled.get()));
 }
 
+// The built-in `name`, when it was precompiled.
+const contract::EmbeddedFile* precompiled(contract::ModuleLoader& modules, std::string_view name) {
+    if (!name.starts_with(contract::kBuiltInPrefix)) {
+        return nullptr;
+    }
+    const auto* file = modules.embedded(name.substr(contract::kBuiltInPrefix.size()));
+    return file != nullptr && !file->bytecode.empty() ? file : nullptr;
+}
+
+// The module `name` read from bytecode. A library other than the one that wrote it fails here, by
+// name and loudly, not as a crash later.
+JSModuleDef* read_bytecode(JSContext* ctx, const char* name, std::string_view bytecode) {
+    // QuickJS reads bytes as `uint8_t`; the embedded table holds them as text.
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(bytecode.data());
+    const JsRef module(ctx, JS_ReadObject(ctx, bytes, bytecode.size(), JS_READ_OBJ_BYTECODE));
+    if (module.is_exception() || !JS_IsModule(module.get())) {
+        const auto reason = module.is_exception() ? take_exception(ctx).message : "not a module";
+        (void)throw_named(ctx, "Error",
+                          std::format("can't load the precompiled {}: {}", name, reason));
+        return nullptr;
+    }
+    return static_cast<JSModuleDef*>(JS_VALUE_GET_PTR(module.get()));
+}
+
 JSModuleDef* load(JSContext* ctx, const char* name, void* opaque) noexcept {
     try {
-        const auto source = state_of(opaque).host().modules().load(name);
+        auto& modules = state_of(opaque).host().modules();
+        if (const auto* file = precompiled(modules, name)) {
+            return read_bytecode(ctx, name, file->bytecode);
+        }
+        const auto source = modules.load(name);
         if (!source) {
             (void)throw_named(ctx, "Error", source.error().what());
             return nullptr;

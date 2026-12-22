@@ -1,10 +1,15 @@
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/engine/bytecode.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -68,11 +73,11 @@ struct Fixture {
     std::unique_ptr<EngineHost> host;
     std::unique_ptr<Engine> engine;
 
-    explicit Fixture(EngineOptions options = {}) {
-        host = std::make_unique<EngineHost>(ModuleLoader(kFiles),
-                                            [this](Uncaught what, JsError error) {
-                                                uncaught.emplace_back(what, std::move(error));
-                                            });
+    explicit Fixture(EngineOptions options = {}, std::span<const EmbeddedFile> files = kFiles) {
+        host =
+            std::make_unique<EngineHost>(ModuleLoader(files), [this](Uncaught what, JsError error) {
+                uncaught.emplace_back(what, std::move(error));
+            });
         host->add("record", [this](const Args& args) {
             records.push_back(args.string(0));
             return Value();
@@ -281,4 +286,69 @@ TEST_CASE("host functions are freed with the engine", "[engine]") {
         REQUIRE_FALSE(weak.expired());
     }
     REQUIRE(weak.expired());
+}
+
+namespace {
+
+// `kFiles` precompiled: bytecode and no source, as the built-ins are embedded.
+struct Precompiled {
+    std::vector<EmbeddedFile> sources = [] {
+        std::vector<EmbeddedFile> files;
+        std::ranges::copy_if(kFiles, std::back_inserter(files),
+                             [](const EmbeddedFile& file) { return file.path != "t/syntax.js"; });
+        return files;
+    }();
+    std::vector<CompiledModule> modules = compile_builtins(ModuleLoader(sources));
+    std::vector<EmbeddedFile> table;
+
+    Precompiled() {
+        for (const auto& module : modules) {
+            table.push_back({module.path, {}, module.bytecode});
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("precompiled modules behave like their source", "[engine][bytecode]") {
+    const Precompiled compiled;
+    Fixture f({}, compiled.table);
+    f.import_ok("lunebar:/t/main.js");
+    f.engine->dispatch({3, "ok", Value::object({{"n", Value(1)}})});
+    REQUIRE(f.records == std::vector<std::string>{"42", "job", R"(3:ok:{"n":1})"});
+}
+
+TEST_CASE("an error from precompiled code still names its file and line", "[engine][bytecode]") {
+    const Precompiled compiled;
+    Fixture f({}, compiled.table);
+    const auto result = f.engine->import("lunebar:/t/throws.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().message == "bad");
+    REQUIRE(result.error().file == "lunebar:/t/throws.js");
+    REQUIRE(result.error().line == 3);
+}
+
+TEST_CASE("bytecode from another library version fails loudly, by module", "[engine][bytecode]") {
+    Precompiled compiled;
+    for (auto& module : compiled.modules) {
+        if (module.path == "t/lib.js") {
+            module.bytecode[0] = static_cast<char>(module.bytecode[0] + 1);
+        }
+    }
+    compiled.table.clear();
+    for (const auto& module : compiled.modules) {
+        compiled.table.push_back({module.path, {}, module.bytecode});
+    }
+    Fixture f({}, compiled.table);
+    const auto result = f.engine->import("lunebar:/t/main.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().message.contains("can't load the precompiled lunebar:/t/lib.js"));
+}
+
+TEST_CASE("a module that does not compile stops the precompile, by name", "[engine][bytecode]") {
+    constexpr EmbeddedFile broken[] = {{"t/syntax.js", "export const = ;"}};
+    REQUIRE_THROWS_WITH(compile_builtins(ModuleLoader(broken)),
+                        Catch::Matchers::ContainsSubstring("lunebar:/t/syntax.js"));
+    constexpr EmbeddedFile dangling[] = {{"t/a.js", "import './nowhere.js';"}};
+    REQUIRE_THROWS(compile_builtins(ModuleLoader(dangling)));
 }

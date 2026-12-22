@@ -78,6 +78,7 @@ quickjs_ng_dep = dependency(
 subdir('core')
 subdir('contract')
 subdir('engine')
+subdir('builtins')
 subdir('testing')
 subdir('platform')
 
@@ -111,8 +112,9 @@ if get_option('tests')
     engine_test_exe = executable(
         'engine_test',
         'engine/tests/engine_test.cpp',
+        'engine/tests/builtins_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [engine_dep, catch2_dep],
+        dependencies: [engine_dep, builtins_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('engine_tests', engine_test_exe)
@@ -190,6 +192,20 @@ if get_option('tests')
             '--allow-system', 'quickjs',
             meson.current_source_dir() / 'include/lunebar/engine',
             meson.current_source_dir() / 'engine/src',
+        ],
+    )
+    # `builtins` is generated tables over `contract`; its build tool (`builtins/tools`) is the one
+    # place outside `engine` that runs the engine, at build time.
+    test(
+        'builtins_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/builtins/',
+            meson.current_source_dir() / 'include/lunebar/builtins',
         ],
     )
 endif

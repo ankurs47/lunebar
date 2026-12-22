@@ -79,6 +79,10 @@ core::Result<std::string> ModuleLoader::load(std::string_view name) {
         if (file == nullptr) {
             return std::unexpected(core::Error::failed(std::format("no built-in module {}", name)));
         }
+        if (file->source.empty() && !file->bytecode.empty()) {
+            return std::unexpected(
+                core::Error::failed(std::format("built-in module {} is precompiled", name)));
+        }
         return std::string(file->source);
     }
     std::ifstream in{std::string(name), std::ios::binary};

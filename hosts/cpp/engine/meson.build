@@ -1,4 +1,5 @@
 engine_sources = files(
+    'src/bytecode.cpp',
     'src/convert.cpp',
     'src/engine_state.cpp',
     'src/errors.cpp',
