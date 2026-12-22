@@ -42,6 +42,7 @@ private:
         TimerId timer_id = 0;
         std::coroutine_handle<> continuation;
         std::optional<Error> error;
+        bool succeeded = false;
         bool done = false;
         bool destroyed = false;
     };

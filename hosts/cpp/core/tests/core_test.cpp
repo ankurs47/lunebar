@@ -234,6 +234,23 @@ TEST_CASE("ReadyGate wakes on ready, fails on error, and times out", "[core][pri
     cancel_src.request_stop();
     sched.run_until_idle();
     REQUIRE(slow_gate.waiter_count() == 0);
+
+    // Resetting and failing a gate after mark_ready() must not fail already-woken waiters.
+    ReadyGate reset_gate;
+    bool reset_woke = false;
+    bool reset_failed = false;
+    scope.spawn(
+        [](ReadyGate& g, FakeScheduler& s, std::stop_token st, bool& done) -> Task<void> {
+            co_await g.wait(s, 100ms, st);
+            done = true;
+        }(reset_gate, sched, scope.stop_token(), reset_woke),
+        [&](const Error&) { reset_failed = true; });
+    reset_gate.mark_ready();
+    reset_gate.reset();
+    reset_gate.mark_failed(Error::failed("later epoch failure"));
+    sched.run_until_idle();
+    REQUIRE(reset_woke);
+    REQUIRE_FALSE(reset_failed);
 }
 
 TEST_CASE("Backoff and diff_keyed_list", "[core][primitives]") {

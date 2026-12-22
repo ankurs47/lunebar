@@ -34,6 +34,7 @@ void ReadyGate::mark_ready() {
             continue;
         }
         w->done = true;
+        w->succeeded = true;
         if (w->timer_id != 0 && w->scheduler != nullptr) {
             w->scheduler->cancel_timer(w->timer_id);
             w->timer_id = 0;
@@ -147,6 +148,9 @@ Task<void> ReadyGate::wait(Scheduler& scheduler, std::chrono::milliseconds timeo
         }
 
         void await_resume() const {
+            if (waiter->succeeded) {
+                return;
+            }
             if (waiter->error.has_value()) {
                 throw *waiter->error;
             }

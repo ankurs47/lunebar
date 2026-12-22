@@ -54,7 +54,7 @@ template <typename StartFn, typename FinishFn> struct GioAwaiter {
             state->scheduler->cancel_timer(state->timer_id);
             state->timer_id = 0;
         }
-        if (state->cancellable) {
+        if (!state->done && state->cancellable) {
             state->cancellable->cancel();
         }
     }
@@ -104,7 +104,8 @@ template <typename StartFn, typename FinishFn> struct GioAwaiter {
                 [](const core::Error&) noexcept {});
         };
 
-        start(std::move(slot), state->cancellable);
+        auto cancellable = state->cancellable;
+        start(std::move(slot), std::move(cancellable));
     }
 
     Result await_resume() {

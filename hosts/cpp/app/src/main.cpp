@@ -30,7 +30,8 @@ int run_bar(bool verbose, int smoke_exit_ms) {
     auto quit_handler = [](gpointer user_data) -> gboolean {
         auto* raw_app = static_cast<Gtk::Application*>(user_data);
         raw_app->quit();
-        return G_SOURCE_REMOVE;
+        // Keep the source registered until `g_source_remove` runs after `app->run()` returns.
+        return G_SOURCE_CONTINUE;
     };
     const guint sigint_id = g_unix_signal_add(SIGINT, quit_handler, app.get());
     const guint sigterm_id = g_unix_signal_add(SIGTERM, quit_handler, app.get());

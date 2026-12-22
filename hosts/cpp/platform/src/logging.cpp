@@ -78,11 +78,9 @@ void GlibLogSink::sink_it_(const spdlog::details::log_msg& msg) {
         text.pop_back();
     }
 
+    const std::string_view logger_name(msg.logger_name.data(), msg.logger_name.size());
     const std::string domain =
-        msg.logger_name.empty()
-            ? std::string("lunebar")
-            : std::format("lunebar.{}",
-                          std::string_view(msg.logger_name.data(), msg.logger_name.size()));
+        logger_name.empty() ? std::string("lunebar") : std::format("lunebar.{}", logger_name);
     g_log(domain.c_str(), to_glib_level(msg.level), "%s", text.c_str());
 }
 
