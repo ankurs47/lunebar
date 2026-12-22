@@ -25,6 +25,16 @@ using namespace lunebar::core;
 using lunebar::testing::FakeProcessExecutor;
 using lunebar::testing::FakeScheduler;
 
+namespace {
+
+/// A child task that never looks at its stop token.
+Task<int> ignores_stop(FakeScheduler& sched) {
+    co_await sleep_for(sched, 50ms, std::stop_token{});
+    co_return 7;
+}
+
+} // namespace
+
 TEST_CASE("Error kinds and c_boundary translation", "[core][error]") {
     const Error e1 = Error::invalid_argument("bad argument");
     REQUIRE(e1.kind() == ErrorKind::InvalidArgument);
@@ -128,6 +138,22 @@ TEST_CASE("Task, TaskScope, sleep_for, and within timeouts", "[core][task]") {
     REQUIRE(err_kind == ErrorKind::TimedOut);
     REQUIRE(scope.active_count() == 0);
     REQUIRE(sched.pending_timers() == 0);
+
+    // A child that ignores its stop token and finishes after the deadline still times out.
+    std::optional<ErrorKind> late_kind;
+    bool late_returned = false;
+    scope.spawn([](FakeScheduler& s, std::stop_token st, std::optional<ErrorKind>& kind,
+                   bool& returned) -> Task<void> {
+        try {
+            (void)co_await within(s, 25ms, st, [&s](std::stop_token) { return ignores_stop(s); });
+            returned = true;
+        } catch (const Error& err) {
+            kind = err.kind();
+        }
+    }(sched, scope.stop_token(), late_kind, late_returned));
+    sched.advance(60ms);
+    REQUIRE(late_kind == ErrorKind::TimedOut);
+    REQUIRE_FALSE(late_returned);
 }
 
 TEST_CASE("TaskScope destruction cancels suspended tasks safely (cancel-after-destroy)",

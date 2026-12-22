@@ -1,6 +1,7 @@
 #include "lunebar/contract/list_diff.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iterator>
 #include <string>
@@ -25,6 +26,11 @@ std::optional<Key> key_of(const Value& id) {
     if (const auto* number = std::get_if<std::int64_t>(&id.data)) {
         return Key{*number};
     }
+    // A whole float is the same id as the integer (`same_value`: 7 equals 7.0).
+    if (const auto* real = std::get_if<double>(&id.data);
+        real != nullptr && std::trunc(*real) == *real && *real >= -0x1p63 && *real < 0x1p63) {
+        return Key{static_cast<std::int64_t>(*real)};
+    }
     return std::nullopt;
 }
 
@@ -44,7 +50,8 @@ public:
 
     [[nodiscard]] const Value* find(const Value& id) const {
         if (!index_) {
-            const auto it = std::ranges::find(list_, id, id_of);
+            const auto it = std::ranges::find_if(
+                list_, [&id](const Value& item) { return same_value(id_of(item), id); });
             return it == list_.end() ? nullptr : &*it;
         }
         const auto key = key_of(id);
@@ -147,7 +154,7 @@ std::optional<Value> diff_list(std::span<const Value> old_items, std::span<const
     }
 
     const bool reordered = new_items.size() != old_items.size() ||
-                           !std::ranges::equal(new_items, old_items, {}, id_of, id_of);
+                           !std::ranges::equal(new_items, old_items, same_value, id_of, id_of);
     if (add.empty() && update.empty() && !reordered) {
         return std::nullopt;
     }

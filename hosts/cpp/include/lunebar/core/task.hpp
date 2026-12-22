@@ -298,16 +298,28 @@ auto within(Scheduler& scheduler, std::chrono::milliseconds timeout, std::stop_t
         state->child_stop.request_stop();
     }));
 
+    // The deadline passed and the parent didn't cancel: a child that ignored its stop token and
+    // finished anyway still exceeded its time, so its result is dropped.
+    const auto expired = [&state, &parent_stop]() {
+        return state->timed_out && !parent_stop.stop_requested();
+    };
+
     try {
         if constexpr (std::is_void_v<T>) {
             co_await make_task(state->child_stop.get_token());
+            if (expired()) {
+                throw Error::timed_out();
+            }
             co_return;
         } else {
-            co_return co_await make_task(state->child_stop.get_token());
+            T result = co_await make_task(state->child_stop.get_token());
+            if (expired()) {
+                throw Error::timed_out();
+            }
+            co_return std::forward<T>(result);
         }
     } catch (const Error& err) {
-        if (err.kind() == ErrorKind::Cancelled && state->timed_out &&
-            !parent_stop.stop_requested()) {
+        if (err.kind() == ErrorKind::Cancelled && expired()) {
             throw Error::timed_out();
         }
         throw;

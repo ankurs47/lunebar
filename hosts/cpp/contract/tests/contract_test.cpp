@@ -374,6 +374,17 @@ TEST_CASE("diff_list: numeric and repeated ids, the first wins", "[contract][lis
     REQUIRE(change->get("update") == Value::array({Value::object({{"id", 7}, {"v", -1}})}));
 }
 
+TEST_CASE("diff_list: 7 and 7.0 are the same id, short and indexed", "[contract][list_diff]") {
+    for (const std::int64_t count : {3, 20}) {
+        const auto old_items = numbered_items(count);
+        auto new_items = old_items;
+        new_items[2] = Value::object({{"id", 2.0}, {"v", std::int64_t{2}}});
+        REQUIRE_FALSE(diff_list(old_items, new_items));
+        // And the other way round.
+        REQUIRE_FALSE(diff_list(new_items, old_items));
+    }
+}
+
 TEST_CASE("same_value compares at any depth, whole floats equal integers",
           "[contract][list_diff]") {
     auto nested = [](double v) { return Value::object({{"a", Value::array({Value(v)})}}); };
