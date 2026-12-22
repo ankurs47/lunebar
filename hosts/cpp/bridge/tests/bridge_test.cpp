@@ -1,5 +1,6 @@
 #include "lunebar/bridge/bridge.hpp"
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/core/log.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 
@@ -9,7 +10,9 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <climits>
 
+#include <algorithm>
 #include <chrono>
+#include <format>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -75,6 +78,23 @@ constexpr contract::EmbeddedFile kFiles[] = {
                   "try { __host.log('loud', 'config', null, null, 0, 'x'); }\n"
                   "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
                   "__host.exit(3);\n"},
+    {"t/quit_early.js",
+     "__host.quit();\n"
+     "try { __host.token(); } catch (e) { __host.record(e.name); }\n"
+     "try { __host.timeout(1, false, 3); } catch (e) { __host.record(e.name); }\n"
+     "try { __host.slow(1, 0, 3); } catch (e) { __host.record(e.name); }\n"},
+    {"t/sync_ended.js", "__host.set_dispatch((id, kind) => __host.record(`${id}:${kind}`));\n"
+                        "__host.record(String(__host.instant(4)));\n"
+                        "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/nothing.js", "try { __host.nothing(4); } catch (e) { __host.record(e.name); }\n"
+                     "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/core_error.js",
+     "__host.set_dispatch((id, kind, p) => __host.record(`${kind}:${p.name}`));\n"
+     "__host.core_fails(0, 5);\n"},
+    {"t/bad_callback.js",
+     "try { __host.timeout(1, false, 'x'); } catch (e) { __host.record(e.message); }\n"},
+    {"t/destructor_emits.js", "__host.set_dispatch(() => __host.record('delivered'));\n"
+                              "__host.chatty(4);\n"},
     {"t/exit_huge.js", "__host.exit(2 ** 40);\n"},
 };
 
@@ -84,10 +104,32 @@ core::Task<Value> slow(core::Scheduler& scheduler, std::int64_t ms, std::stop_to
     co_return Value("done");
 }
 
+core::Task<Value> core_failing() {
+    throw core::Error::invalid_argument("bad core input");
+    co_return Value();
+}
+
+int live_instant = 0;
+
 core::Task<Value> failing() {
     throw contract::HostError::invalid("no good");
     co_return Value();
 }
+
+struct Counted final : contract::Resource {
+    explicit Counted(int& live) : live_(live) { ++live_; }
+    ~Counted() override { --live_; }
+    [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
+    int& live_;
+};
+
+/// Reports from its own destructor, as a widget's signal may while its handle is freed.
+struct Chatty final : contract::Resource {
+    explicit Chatty(contract::bindings::EventEmitter events) : events_(std::move(events)) {}
+    ~Chatty() override { events_.emit("late", Value()); }
+    [[nodiscard]] std::string_view kind() const noexcept override { return "chatty"; }
+    contract::bindings::EventEmitter events_;
+};
 
 struct Fixture {
     testing::FakeScheduler scheduler;
@@ -130,6 +172,25 @@ struct Fixture {
             });
         registrar.register_request(
             "fails", [](std::span<const Value>, std::stop_token) { return failing(); });
+        registrar.register_function("quit", [this](std::span<const Value>) {
+            bridge->shutdown();
+            return Value();
+        });
+        registrar.register_request(
+            "core_fails", [](std::span<const Value>, std::stop_token) { return core_failing(); });
+        registrar.register_subscription(
+            "instant", [](std::span<const Value>, contract::bindings::EventEmitter events) {
+                events.emit("ended", Value());
+                return std::make_unique<Counted>(live_instant);
+            });
+        registrar.register_subscription(
+            "nothing", [](std::span<const Value>, contract::bindings::EventEmitter) {
+                return std::unique_ptr<contract::Resource>();
+            });
+        registrar.register_subscription(
+            "chatty", [](std::span<const Value>, contract::bindings::EventEmitter events) {
+                return std::make_unique<Chatty>(std::move(events));
+            });
         registrar.register_subscription(
             "stream", [this](std::span<const Value>, contract::bindings::EventEmitter events) {
                 events.emit("data", Value(1));
@@ -139,12 +200,6 @@ struct Fixture {
             });
     }
 
-    struct Counted final : contract::Resource {
-        explicit Counted(int& live) : live_(live) { ++live_; }
-        ~Counted() override { --live_; }
-        [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
-        int& live_;
-    };
     int live_streams = 0;
 
     void import_ok(std::string_view specifier) {
@@ -236,8 +291,9 @@ TEST_CASE("a request that fails answers err with name, message and reason") {
     Fixture f;
     f.import_ok("lunebar:/t/request_fails.js");
     f.scheduler.run_until_idle();
-    CHECK(f.records == std::vector<std::string>{
-                           R"(5:err:{"name":"TypeError","message":"no good","reason":"No good"})"});
+    CHECK(f.records ==
+          std::vector<std::string>{
+              R"(5:err:{"name":"TypeError","message":"fails: no good","reason":"No good"})"});
 }
 
 TEST_CASE("a request with bad arguments throws and starts nothing") {
@@ -298,4 +354,76 @@ TEST_CASE("timer delays are limited to what a timer keeps and round up when coar
     CHECK(timer_delay(2000, true) == 2000ms);
     CHECK(timer_delay(INT64_MAX, false) == kLongestTimer);
     CHECK(timer_delay(INT64_MAX, true) == kLongestTimer);
+}
+
+TEST_CASE("shutdown from JS defers the engine and refuses what JS opens after it") {
+    Fixture f;
+    f.import_ok("lunebar:/t/quit_early.js");
+    CHECK(f.records == std::vector<std::string>{"Error", "Error", "Error"});
+    CHECK(f.bridge->is_shut_down());
+    f.bridge->shutdown();
+    f.scheduler.run_until_idle();
+    CHECK(f.bridge->handles().live_count() == 0);
+    CHECK_FALSE(f.bridge->import("lunebar:/t/counts.js"));
+    f.bridge->deliver({1, "late", Value()});
+}
+
+TEST_CASE("a bridge destroyed without shutdown frees its handles") {
+    Fixture f;
+    f.import_ok("lunebar:/t/subscription.js");
+    f.import_ok("lunebar:/t/counts.js");
+    REQUIRE(f.live_streams == 1);
+    f.bridge.reset();
+    CHECK(f.live_streams == 0);
+}
+
+TEST_CASE("a subscription that ends while it opens is not kept") {
+    Fixture f;
+    f.import_ok("lunebar:/t/sync_ended.js");
+    f.scheduler.run_until_idle();
+    CHECK(f.records == std::vector<std::string>{"4:ended", "1", "{}"});
+    CHECK(live_instant == 0);
+}
+
+TEST_CASE("a subscription that opens nothing is an error") {
+    Fixture f;
+    f.import_ok("lunebar:/t/nothing.js");
+    CHECK(f.records == std::vector<std::string>{"Error", "{}"});
+}
+
+TEST_CASE("a handle that reports while it is freed at shutdown reaches no JS") {
+    Fixture f;
+    f.import_ok("lunebar:/t/destructor_emits.js");
+    f.bridge->shutdown();
+    CHECK(f.records.empty());
+}
+
+TEST_CASE("a core error in a request answers err, and names the function when invalid") {
+    Fixture f;
+    f.import_ok("lunebar:/t/core_error.js");
+    f.scheduler.run_until_idle();
+    CHECK(f.records == std::vector<std::string>{"err:TypeError"});
+}
+
+TEST_CASE("a bad trailing id reports its real position") {
+    Fixture f;
+    f.import_ok("lunebar:/t/bad_callback.js");
+    REQUIRE(f.records.size() == 1);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring("argument 3"));
+}
+
+namespace {
+std::vector<std::string> logged;
+void capture(core::LogLevel level, std::string_view target, std::string_view message) noexcept {
+    logged.push_back(std::format("{}|{}|{}", core::log_level_name(level), target, message));
+}
+} // namespace
+
+TEST_CASE("console log reaches the log with its source, level and position") {
+    logged.clear();
+    const auto previous = core::set_log_sink(capture);
+    Fixture f;
+    f.import_ok("lunebar:/t/core.js");
+    core::set_log_sink(previous);
+    CHECK(std::ranges::contains(logged, "WARN|config|w: f.js:3: careful"));
 }

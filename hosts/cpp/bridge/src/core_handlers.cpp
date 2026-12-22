@@ -1,6 +1,7 @@
 #include "core_handlers.hpp"
 
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/core/assert.hpp"
 #include "lunebar/core/log.hpp"
 
 #include <climits>
@@ -76,6 +77,7 @@ Value CoreHandlers::info() {
 
 Value CoreHandlers::exit(std::int64_t code) {
     const auto clamped = std::clamp<std::int64_t>(code, INT_MIN, INT_MAX);
+    LUNEBAR_PRE(static_cast<bool>(bridge_.options_.on_exit), "exit needs Options::on_exit");
     bridge_.options_.on_exit(static_cast<int>(clamped));
     return {};
 }
@@ -109,7 +111,7 @@ Value CoreHandlers::log(std::string level, std::string source, std::optional<std
 
 Value CoreHandlers::print(std::string text, std::optional<bool> stderr) {
     auto& out = stderr.value_or(false) ? bridge_.options_.err : bridge_.options_.out;
-    out << text << '\n';
+    out << text << '\n' << std::flush;
     return {};
 }
 

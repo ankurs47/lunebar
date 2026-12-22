@@ -1,5 +1,6 @@
 #include "lunebar/bridge/bridge.hpp"
 
+#include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/assert.hpp"
 #include "lunebar/core/log.hpp"
 
@@ -7,6 +8,7 @@
 #include "functions.hpp"
 #include "resources.hpp"
 
+#include <format>
 #include <utility>
 
 namespace lunebar::bridge {
@@ -26,9 +28,12 @@ Bridge::Bridge(Options options) : options_(std::move(options)) {
 }
 
 std::shared_ptr<Bridge> Bridge::start(Options options) {
+    LUNEBAR_PRE(static_cast<bool>(options.make_engine), "Options::make_engine is required");
+    LUNEBAR_PRE(static_cast<bool>(options.on_exit), "Options::on_exit is required");
     std::shared_ptr<Bridge> bridge(new Bridge(std::move(options)));
     bridge->install_host_functions();
     bridge->engine_ = bridge->options_.make_engine(*bridge->host_);
+    LUNEBAR_PRE(bridge->engine_ != nullptr, "make_engine returned no engine");
     return bridge;
 }
 
@@ -48,10 +53,16 @@ void Bridge::install_host_functions() {
 Bridge::~Bridge() {
     LUNEBAR_PRE(host_ == nullptr || !host_->is_running(),
                 "a bridge is destroyed while JS is running; defer it with Scheduler::post");
-    if (engine_) {
-        engine_->shutdown();
-        handles_.clear();
-        engine_.reset();
+    const auto engine = std::exchange(engine_, nullptr);
+    if (engine) {
+        engine->shutdown();
+    }
+    handles_.clear();
+}
+
+void Bridge::require_running(std::string_view function) const {
+    if (is_shut_down()) {
+        throw contract::HostError::failed(std::format("{}: the runtime has shut down", function));
     }
 }
 
@@ -74,15 +85,16 @@ void Bridge::deliver(Delivery delivery) {
 }
 
 void Bridge::shutdown() {
-    if (!engine_) {
+    auto engine = std::exchange(engine_, nullptr);
+    if (!engine) {
         return;
     }
-    engine_->shutdown();
+    engine->shutdown();
     handles_.clear();
     if (host_->is_running()) {
-        options_.scheduler.post([self = shared_from_this(), engine = std::move(engine_)] {});
-    } else {
-        engine_.reset();
+        // JS is still on the stack: the engine goes after it, and what JS makes meanwhile with it.
+        options_.scheduler.post(
+            [self = shared_from_this(), engine = std::move(engine)] { self->handles_.clear(); });
     }
 }
 

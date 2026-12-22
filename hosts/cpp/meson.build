@@ -205,6 +205,21 @@ if get_option('tests')
             meson.current_source_dir() / 'engine/src',
         ],
     )
+    # `bridge` is the host's side of the protocol: `core` and `contract` and nothing else, so no
+    # engine, QuickJS or GLib (a header of its own folder is fine).
+    test(
+        'bridge_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/bridge/',
+            meson.current_source_dir() / 'include/lunebar/bridge',
+            meson.current_source_dir() / 'bridge/src',
+        ],
+    )
     # `builtins` is generated tables over `contract`; its build tool (`builtins/tools`) is the one
     # place outside `engine` that runs the engine, at build time.
     test(

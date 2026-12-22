@@ -102,6 +102,8 @@ public:
     /// and from JS: the engine goes once that entry returns.
     void shutdown();
 
+    /// Throws once the runtime has shut down: a call JS still makes in that entry opens nothing.
+    void require_running(std::string_view function) const;
     [[nodiscard]] bool is_shut_down() const noexcept { return engine_ == nullptr; }
     [[nodiscard]] contract::ResourceTable& handles() noexcept { return handles_; }
     [[nodiscard]] const contract::ResourceTable& handles() const noexcept { return handles_; }
@@ -131,7 +133,6 @@ private:
                                        std::span<const contract::Value> raw);
     void report(contract::HandleId id, contract::CallbackId callback, std::string_view kind,
                 contract::Value payload);
-    void finish_request(contract::HandleId id, contract::Delivery answer);
 
     Options options_;
     std::vector<std::string> tracked_;

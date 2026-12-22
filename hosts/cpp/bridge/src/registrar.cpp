@@ -23,26 +23,25 @@ using contract::Value;
 
 namespace {
 
-/// `{ name, message, reason }`, the `err` payload of a call that failed (`docs/design/host.md`).
-Value error_payload(const HostError& error) {
-    return Value::object({{"name", std::string(error.js_name())},
-                          {"message", std::string(error.what())},
-                          {"reason", error.reason()}});
-}
-
-/// The exception being handled as an `err` payload. Call only from inside a `catch` block.
-Value current_error_payload(std::string_view function) {
+/// The exception being handled as a `HostError`. Call only from inside a `catch` block.
+HostError current_host_error() {
     try {
         throw;
     } catch (const HostError& error) {
-        return error_payload(error);
+        return error;
     } catch (...) {
-        auto error = HostError::from_core(core::current_exception_as_error());
-        if (error.kind() == contract::HostErrorKind::Invalid) {
-            error = HostError::invalid(std::format("{}: {}", function, error.what()));
-        }
-        return error_payload(error);
+        return HostError::from_core(core::current_exception_as_error());
     }
+}
+
+/// The exception being handled as an `err` payload; a bad argument names its function.
+Value current_error_payload(std::string_view function) {
+    const auto error = current_host_error();
+    if (error.kind() != contract::HostErrorKind::Invalid) {
+        return contract::error_to_value(error);
+    }
+    return contract::error_to_value(
+        HostError::invalid(std::format("{}: {}", function, error.what()), error.reason()));
 }
 
 /// Runs `work` and hands the answer to the bridge. A frame cancelled with its handle never gets
@@ -92,10 +91,11 @@ void Registrar::register_subscription(std::string name, SubscriptionFn fn) {
 // `name(...args, token, callback)`: the work starts under the token's stop, and its answer reaches
 // the callback unless the handle is freed first.
 Value Bridge::start_request(std::string_view name, RequestFn& fn, std::span<const Value> raw) {
+    require_running(name);
     const auto args = without_trailing(name, raw, 2);
-    const Args ids(name, raw.last(2));
-    const auto token = ids.u32(0);
-    const auto callback = ids.u32(1);
+    const Args ids(name, raw);
+    const auto token = ids.u32(args.size());
+    const auto callback = ids.u32(args.size() + 1);
     auto resource = std::make_unique<TaskResource>(token_stop(token));
     auto work = fn(args, resource->scope().stop_token());
     auto& scope = resource->scope();
@@ -108,11 +108,14 @@ Value Bridge::start_request(std::string_view name, RequestFn& fn, std::span<cons
 // `name(...args, callback)` returns its handle at once.
 Value Bridge::start_subscription(std::string_view name, SubscriptionFn& fn,
                                  std::span<const Value> raw) {
+    require_running(name);
     const auto args = without_trailing(name, raw, 1);
-    const auto callback = Args(name, raw.last(1)).u32(0);
+    const auto callback = Args(name, raw).u32(args.size());
     const auto id = handles_.reserve();
+    const auto ended = std::make_shared<bool>(false);
     contract::bindings::EventEmitter events{
-        [weak = weak_from_this(), id, callback](std::string_view kind, Value payload) {
+        [weak = weak_from_this(), id, callback, ended](std::string_view kind, Value payload) {
+            *ended = *ended || kind == "ended";
             if (const auto bridge = weak.lock()) {
                 bridge->report(id, callback, kind, std::move(payload));
             }
@@ -121,7 +124,12 @@ Value Bridge::start_subscription(std::string_view name, SubscriptionFn& fn,
     if (!resource) {
         throw HostError::failed(std::format("{}: opened nothing", name));
     }
-    handles_.put(id, std::move(resource));
+    // One that ended before it was returned is already forgotten by JS: it is not kept.
+    if (*ended) {
+        scheduler().post([resource = std::move(resource)] {});
+    } else {
+        handles_.put(id, std::move(resource));
+    }
     return Value(id);
 }
 

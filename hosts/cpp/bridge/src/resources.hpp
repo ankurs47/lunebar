@@ -4,7 +4,6 @@
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
 
-#include <optional>
 #include <stop_token>
 
 namespace lunebar::bridge {
