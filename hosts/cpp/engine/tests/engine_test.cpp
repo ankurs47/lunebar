@@ -1,0 +1,284 @@
+#include "lunebar/contract/host_error.hpp"
+#include "lunebar/engine/quickjs_engine.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace lunebar::contract;
+using namespace lunebar::engine;
+using namespace std::chrono_literals;
+
+namespace {
+
+constexpr EmbeddedFile kFiles[] = {
+    {"t/main.js", "import { twice } from './lib.js';\n"
+                  "__host.set_dispatch((id, kind, payload) => "
+                  "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                  "__host.record(String(twice(21)));\n"
+                  "Promise.resolve().then(() => __host.record('job'));\n"},
+    {"t/lib.js", "export const twice = (x) => x * 2;\n"},
+    {"t/throws.js", "\n\nthrow new RangeError('bad');\n"},
+    {"t/syntax.js", "export const = ;\n"},
+    {"t/reenter.js", "__host.set_dispatch((id) => __host.record(`cb ${id}`));\n"
+                     "__host.emit(7);\n__host.record('after');\n"},
+    {"t/reject.js", "Promise.reject(new Error('lost'));\n"
+                    "const caught = Promise.reject(new Error('kept'));\ncaught.catch(() => {});\n"},
+    {"t/reject_getter.js", "Promise.reject({ get message() { Promise.reject(new Error('inner')); "
+                           "return 'outer'; } });\n"},
+    {"t/spin.js", "__host.set_dispatch(() => { for (;;) {} });\n"},
+    {"t/values.js",
+     "__host.record(JSON.stringify(__host.echo({ a: [1, 2.5, 'x', null, true] })));\n"},
+    {"t/json.js", "const v = __host.json('{\"a\":[1,\"x\"],\"b\":true}');\n"
+                  "__host.record(`${typeof v}:${v.a[0]}:${v.a[1]}:${v.b}`);\n"},
+    {"t/cycle.js",
+     "const a = {}; a.self = a;\n"
+     "try { __host.echo(a); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/callback_throws.js", "__host.set_dispatch(() => { throw new TypeError('nope'); });\n"},
+    {"t/job_throws.js", "queueMicrotask(() => { throw new Error('in a job'); });\n"},
+    {"t/unusual.js",
+     "const attempt = (v) => { try { __host.echo(v); return 'ok'; } "
+     "catch (e) { return `${e.name}: ${e.message}`; } };\n"
+     "__host.record(attempt(() => 1));\n__host.record(attempt(Symbol('s')));\n"
+     "__host.record(attempt(10n));\n"
+     "__host.record(JSON.stringify([__host.echo(undefined), __host.echo(2 ** 40), "
+     "__host.echo(3.0), __host.echo(-7), __host.echo('é€😀')]));\n"
+     "__host.record(JSON.stringify(__host.echo({ b: 1, 2: 'two', a: 2, 1: 'one' })));\n"
+     "__host.record(JSON.stringify(__host.echo(new Map([[1, 2]]))));\n"},
+    {"t/errors.js",
+     "for (const f of ['fail_invalid', 'fail_usage', 'fail_failed', 'fail_cancelled', "
+     "'fail_core']) {\n"
+     "  try { __host[f](); } catch (e) { __host.record(`${e.name}|${e.message}|${e instanceof "
+     "TypeError}`); }\n"
+     "}\n"
+     "try { __host.need_string(null); } catch (e) { __host.record(`${e.name}|${e.message}`); }\n"},
+    {"t/weak.js", "let box = { n: 1 };\nglobalThis.ref = new WeakRef(box);\nbox = null;\n"
+                  "__host.gc();\n__host.record(String(ref.deref() === undefined));\n"},
+    {"t/dispatch_type.js",
+     "try { __host.set_dispatch(1); } catch (e) { __host.record(e.name); }\n"},
+};
+
+struct Fixture {
+    std::vector<std::string> records;
+    std::vector<std::pair<Uncaught, JsError>> uncaught;
+    std::unique_ptr<EngineHost> host;
+    std::unique_ptr<Engine> engine;
+
+    explicit Fixture(EngineOptions options = {}) {
+        host = std::make_unique<EngineHost>(ModuleLoader(kFiles),
+                                            [this](Uncaught what, JsError error) {
+                                                uncaught.emplace_back(what, std::move(error));
+                                            });
+        host->add("record", [this](const Args& args) {
+            records.push_back(args.string(0));
+            return Value();
+        });
+        host->add("echo", [](const Args& args) { return args.get(0); });
+        host->add("json", [](const Args& args) { return Value::json(args.string(0)); });
+        // Like a GTK signal during a host call: delivered while JS runs, so it's queued.
+        host->add("emit", [this](const Args& args) {
+            REQUIRE(host->is_running());
+            host->queue({args.u32(0), "event", Value()});
+            return Value();
+        });
+        host->add("fail_invalid",
+                  [](const Args&) -> Value { throw HostError::invalid("bad input"); });
+        host->add("fail_usage", [](const Args&) -> Value { throw HostError::usage("misused"); });
+        host->add("fail_failed", [](const Args&) -> Value { throw HostError::failed("broke"); });
+        host->add("fail_cancelled", [](const Args&) -> Value { throw HostError::cancelled(); });
+        host->add("fail_core",
+                  [](const Args&) -> Value { throw lunebar::core::Error::timed_out("too slow"); });
+        host->add("need_string", [](const Args& args) { return Value(args.string(0)); });
+        engine = make_quickjs_engine(*host, options);
+    }
+
+    void import_ok(std::string_view specifier) {
+        const auto result = engine->import(specifier);
+        INFO((result ? std::string() : result.error().describe()));
+        REQUIRE(result);
+    }
+};
+
+} // namespace
+
+TEST_CASE("the engine links the library it was built against", "[engine]") {
+    REQUIRE(quickjs_version() == "0.18.0");
+}
+
+TEST_CASE("imports run modules and their jobs", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/main.js");
+    REQUIRE(f.records == std::vector<std::string>{"42", "job"});
+}
+
+TEST_CASE("dispatch calls the saved function with plain values", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/main.js");
+    f.engine->dispatch({3, "ok", Value::object({{"n", Value(1)}})});
+    REQUIRE(f.records.back() == R"(3:ok:{"n":1})");
+}
+
+TEST_CASE("a module that throws is an error at its line", "[engine]") {
+    Fixture f;
+    const auto result = f.engine->import("lunebar:/t/throws.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().name == "RangeError");
+    REQUIRE(result.error().message == "bad");
+    REQUIRE(result.error().file == "lunebar:/t/throws.js");
+    REQUIRE(result.error().line == 3);
+    // Reported once, as the error, not again as a rejection.
+    REQUIRE(f.uncaught.empty());
+}
+
+TEST_CASE("a module with a syntax error is an import error", "[engine]") {
+    Fixture f;
+    const auto result = f.engine->import("lunebar:/t/syntax.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().name == "SyntaxError");
+    REQUIRE_FALSE(f.host->is_running());
+}
+
+TEST_CASE("unknown modules fail to import", "[engine]") {
+    Fixture f;
+    const auto result = f.engine->import("lunebar:/t/missing.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().message.contains("no built-in module"));
+    REQUIRE_FALSE(f.engine->import("lodash"));
+}
+
+TEST_CASE("deliveries during a host call run before it returns", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/reenter.js");
+    REQUIRE(f.records == std::vector<std::string>{"cb 7", "after"});
+    REQUIRE_FALSE(f.host->is_running());
+}
+
+TEST_CASE("only rejections left unhandled are reported", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/reject.js");
+    REQUIRE(f.uncaught.size() == 1);
+    REQUIRE(f.uncaught[0].first == Uncaught::Rejection);
+    REQUIRE(f.uncaught[0].second.message == "lost");
+}
+
+TEST_CASE("a reason that rejects another promise drops neither rejection", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/reject_getter.js");
+    REQUIRE(f.uncaught.size() == 2);
+}
+
+TEST_CASE("what a callback or a job throws is reported and the entry goes on", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/callback_throws.js");
+    f.engine->dispatch({1, "event", Value()});
+    REQUIRE(f.uncaught.size() == 1);
+    REQUIRE(f.uncaught[0].first == Uncaught::Callback);
+    REQUIRE(f.uncaught[0].second.name == "TypeError");
+    REQUIRE(f.uncaught[0].second.message == "nope");
+    f.import_ok("lunebar:/t/job_throws.js");
+    REQUIRE(f.uncaught.size() == 2);
+    REQUIRE(f.uncaught[1].first == Uncaught::Job);
+    REQUIRE_FALSE(f.host->is_running());
+}
+
+TEST_CASE("values round trip", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/values.js");
+    REQUIRE(f.records[0] == R"({"a":[1,2.5,"x",null,true]})");
+}
+
+TEST_CASE("json values are parsed by the engine", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/json.js");
+    REQUIRE(f.records[0] == "object:1:x:true");
+}
+
+TEST_CASE("a cyclic value is a type error, not a stack overflow", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/cycle.js");
+    REQUIRE(f.records[0].starts_with("TypeError: echo: a value nested more than"));
+}
+
+TEST_CASE("what cannot cross is a type error naming the function", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/unusual.js");
+    REQUIRE(f.records[0] ==
+            "TypeError: echo: a function can't cross to the host; pass a callback id");
+    REQUIRE(f.records[1] == "TypeError: echo: can't pass a symbol");
+    REQUIRE(f.records[2] == "TypeError: echo: can't pass a bigint");
+    REQUIRE(f.records[3] == R"([null,1099511627776,3,-7,"é€😀"])");
+    REQUIRE(f.records[4] == R"({"1":"one","2":"two","b":1,"a":2})");
+    REQUIRE(f.records[5] == "{}");
+}
+
+TEST_CASE("host errors reach JS as errors of the right name", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/errors.js");
+    REQUIRE(f.records == std::vector<std::string>{
+                             "TypeError|bad input|true", "TypeError|misused|true",
+                             "Error|broke|false", "AbortError|cancelled|false",
+                             "Error|too slow|false",
+                             "TypeError|need_string: argument 1: expected a string, got null"});
+}
+
+TEST_CASE("set_dispatch only takes a function", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/dispatch_type.js");
+    REQUIRE(f.records == std::vector<std::string>{"TypeError"});
+}
+
+TEST_CASE("a runaway callback is interrupted", "[engine]") {
+    Fixture f({.entry_limit = 50ms});
+    f.import_ok("lunebar:/t/spin.js");
+    const auto start = std::chrono::steady_clock::now();
+    f.engine->dispatch({1, "event", Value()});
+    REQUIRE(std::chrono::steady_clock::now() - start < 2s);
+    REQUIRE(f.uncaught.size() == 1);
+    REQUIRE(f.uncaught[0].first == Uncaught::Callback);
+    REQUIRE_FALSE(f.host->is_running());
+    // The next entry gets a fresh clock.
+    f.import_ok("lunebar:/t/lib.js");
+}
+
+TEST_CASE("garbage collection frees unreferenced objects", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/weak.js");
+    REQUIRE(f.records == std::vector<std::string>{"true"});
+}
+
+TEST_CASE("memory stats grow with what JS holds", "[engine]") {
+    Fixture f;
+    const auto before = f.engine->memory();
+    f.import_ok("lunebar:/t/main.js");
+    const auto after = f.engine->memory();
+    REQUIRE(before.bytes > 0);
+    REQUIRE(after.bytes > before.bytes);
+    REQUIRE(after.functions > before.functions);
+}
+
+TEST_CASE("shutdown drops queued deliveries and later dispatches do nothing", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/main.js");
+    f.host->queue({1, "late", Value()});
+    f.engine->shutdown();
+    REQUIRE_FALSE(f.host->next_queued());
+    const auto recorded = f.records.size();
+    f.engine->dispatch({2, "after", Value()});
+    REQUIRE(f.records.size() == recorded);
+}
+
+TEST_CASE("host functions are freed with the engine", "[engine]") {
+    auto witness = std::make_shared<int>(0);
+    const std::weak_ptr<int> weak = witness;
+    EngineHost host(ModuleLoader(kFiles), [](Uncaught, JsError) {});
+    host.add("held", [witness = std::move(witness)](const Args&) { return Value(*witness); });
+    {
+        const auto engine = make_quickjs_engine(host);
+        REQUIRE_FALSE(weak.expired());
+    }
+    REQUIRE(weak.expired());
+}

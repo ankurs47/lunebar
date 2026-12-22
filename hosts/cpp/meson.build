@@ -77,6 +77,7 @@ quickjs_ng_dep = dependency(
 # platform (GLib/GIO glue) sits on core.
 subdir('core')
 subdir('contract')
+subdir('engine')
 subdir('testing')
 subdir('platform')
 
@@ -102,10 +103,19 @@ if get_option('tests')
         'contract/tests/contract_test.cpp',
         'contract/tests/engine_contract_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [contract_dep, testing_dep, quickjs_ng_dep, catch2_dep],
+        dependencies: [contract_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('contract_tests', contract_test_exe)
+
+    engine_test_exe = executable(
+        'engine_test',
+        'engine/tests/engine_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [engine_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('engine_tests', engine_test_exe)
 
     platform_test_exe = executable(
         'platform_test',
@@ -164,6 +174,22 @@ if get_option('tests')
             '--allow-system', 'sigc++',
             meson.current_source_dir() / 'include/lunebar/platform',
             meson.current_source_dir() / 'platform/src',
+        ],
+    )
+    # `engine` is the one layer that includes QuickJS; it sees `core` and `contract` and nothing
+    # else (a header of its own folder is fine).
+    test(
+        'engine_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/engine/',
+            '--allow-system', 'quickjs',
+            meson.current_source_dir() / 'include/lunebar/engine',
+            meson.current_source_dir() / 'engine/src',
         ],
     )
 endif

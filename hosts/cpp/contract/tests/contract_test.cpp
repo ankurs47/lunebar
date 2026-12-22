@@ -8,7 +8,6 @@
 #include "lunebar/contract/value.hpp"
 
 #include <catch2/catch_test_macros.hpp>
-#include <quickjs.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -308,24 +307,6 @@ TEST_CASE("Generated host_bindings register and validate wire arguments", "[cont
 
     const std::vector<Value> bad_args = {Value("not-a-number")};
     REQUIRE_THROWS_AS(reg.subs.at("timeout")(bad_args, bindings::EventEmitter{}), HostError);
-}
-
-TEST_CASE("Pinned quickjs-ng subproject initializes and shuts down cleanly", "[engine][quickjs]") {
-    JSRuntime* rt = JS_NewRuntime();
-    REQUIRE(rt != nullptr);
-    JSContext* ctx = JS_NewContext(rt);
-    REQUIRE(ctx != nullptr);
-
-    const char* code = "40 + 2";
-    JSValue val = JS_Eval(ctx, code, 6, "<test>", JS_EVAL_TYPE_GLOBAL);
-    REQUIRE_FALSE(JS_IsException(val));
-    std::int32_t out = 0;
-    REQUIRE(JS_ToInt32(ctx, &out, val) == 0);
-    REQUIRE(out == 42);
-
-    JS_FreeValue(ctx, val);
-    JS_FreeContext(ctx);
-    JS_FreeRuntime(rt);
 }
 
 namespace {

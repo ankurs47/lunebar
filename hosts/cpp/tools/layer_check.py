@@ -29,7 +29,7 @@ def violations(
         if match.group(1).startswith("<"):
             ok = "." not in header or header.startswith(system)
         else:
-            ok = header.startswith(allowed)
+            ok = header.startswith(allowed) or (path.parent / header).is_file()
         if not ok:
             found.append(f"{path}:{number}: {line.strip()}")
     return found
