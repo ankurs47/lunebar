@@ -62,12 +62,23 @@ lunebar_inc = include_directories('include')
 # Third-party subproject defaults: keep strict -Werror on Lunebar code only.
 wrap_opts = ['werror=false', 'warning_level=0']
 
-quickjs_ng_dep = dependency('quickjs-ng', include_type: 'system', default_options: wrap_opts)
+# System quickjs-ng linked shared, else the pinned wrap built shared. Fedora ships a CMake package named
+# `qjs`, other distros a `quickjs-ng.pc`; Ubuntu 26.04 has neither, so it takes the wrap.
+quickjs_ng_dep = dependency(
+    'quickjs-ng',
+    'qjs',
+    static: false,
+    include_type: 'system',
+    fallback: ['quickjs-ng', 'quickjs_ng_dep'],
+    default_options: wrap_opts,
+)
 
 # Strict layer DAG: core (generic std-only) -> contract (std-only Lunebar protocol) & testing;
 # platform (GLib/GIO glue) sits on core.
 subdir('core')
 subdir('contract')
+subdir('engine')
+subdir('builtins')
 subdir('testing')
 subdir('platform')
 
@@ -81,6 +92,7 @@ if get_option('tests')
     core_test_exe = executable(
         'core_test',
         'core/tests/core_test.cpp',
+        'core/tests/text_path_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [core_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
@@ -90,11 +102,22 @@ if get_option('tests')
     contract_test_exe = executable(
         'contract_test',
         'contract/tests/contract_test.cpp',
+        'contract/tests/engine_contract_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [contract_dep, testing_dep, quickjs_ng_dep, catch2_dep],
+        dependencies: [contract_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('contract_tests', contract_test_exe)
+
+    engine_test_exe = executable(
+        'engine_test',
+        'engine/tests/engine_test.cpp',
+        'engine/tests/builtins_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [engine_dep, builtins_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('engine_tests', engine_test_exe)
 
     platform_test_exe = executable(
         'platform_test',
@@ -115,6 +138,7 @@ if get_option('tests')
     # Layer checks are allowlists (tools/layer_check.py): `core` includes standard headers and its
     # own only; `contract` adds `core` and its own, so a new library cannot slip in unnoticed.
     layer_check = files('tools/layer_check.py')
+    test('layer_check_tests', python3, args: ['-I', files('tools/layer_check_test.py')])
     test(
         'core_purity_layer_check',
         python3,
@@ -153,6 +177,36 @@ if get_option('tests')
             '--allow-system', 'sigc++',
             meson.current_source_dir() / 'include/lunebar/platform',
             meson.current_source_dir() / 'platform/src',
+        ],
+    )
+    # `engine` is the one layer that includes QuickJS; it sees `core` and `contract` and nothing
+    # else (a header of its own folder is fine).
+    test(
+        'engine_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/engine/',
+            '--allow-system', 'quickjs',
+            meson.current_source_dir() / 'include/lunebar/engine',
+            meson.current_source_dir() / 'engine/src',
+        ],
+    )
+    # `builtins` is generated tables over `contract`; its build tool (`builtins/tools`) is the one
+    # place outside `engine` that runs the engine, at build time.
+    test(
+        'builtins_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/builtins/',
+            meson.current_source_dir() / 'include/lunebar/builtins',
         ],
     )
 endif
