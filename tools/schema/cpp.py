@@ -27,9 +27,9 @@ WIRE_CPP_TYPES = {
     "opt_string": "std::optional<std::string>",
     "strings": "std::vector<std::string>",
     "string_map": "std::vector<std::pair<std::string, std::string>>",
-    "list": "std::span<const ::lunebar::core::Value>",
-    "value": "const ::lunebar::core::Value&",
-    "rest": "std::span<const ::lunebar::core::Value>",
+    "list": "std::span<const ::lunebar::contract::Value>",
+    "value": "const ::lunebar::contract::Value&",
+    "rest": "std::span<const ::lunebar::contract::Value>",
 }
 
 WIRE_PARSE_METHODS = {
@@ -229,7 +229,9 @@ def _render_struct_conversions(
         f"std::type_identity<{qual_name}>, std::string_view ctx) {{"
     )
     lines.append("    if (v.as_object() == nullptr) {")
-    lines.append('        fail(ErrorKind::Invalid, "{}: expected an object, got {}", ctx, v.kind());')
+    lines.append(
+        '        fail_host(HostErrorKind::Invalid, "{}: expected an object, got {}", ctx, v.kind());'
+    )
     lines.append("    }")
     lines.append(f"    return {qual_name}{{")
     for fname, cpp_t, _ in fields:
@@ -245,7 +247,7 @@ def _render_struct_conversions(
 
 
 def render_host_models_hpp(schema: dict) -> str:
-    """Render hosts/cpp/include/lunebar/core/generated/host_models.hpp."""
+    """Render hosts/cpp/include/lunebar/contract/generated/host_models.hpp."""
     version = schema.get("contract_version", "0.0.0")
     funcs = schema["functions"]
     engine_fns = [name for name, spec in funcs.items() if spec["group"] == "engine"]
@@ -262,7 +264,7 @@ def render_host_models_hpp(schema: dict) -> str:
         "// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand.",
         "#pragma once",
         "",
-        '#include "lunebar/core/convert.hpp"',
+        '#include "lunebar/contract/convert.hpp"',
         "",
         "#include <array>",
         "#include <cstdint>",
@@ -273,10 +275,10 @@ def render_host_models_hpp(schema: dict) -> str:
         "#include <utility>",
         "#include <vector>",
         "",
-        "namespace lunebar::core::models {",
+        "namespace lunebar::contract::models {",
         "",
-        "using ::lunebar::core::from_value;",
-        "using ::lunebar::core::to_value;",
+        "using ::lunebar::contract::from_value;",
+        "using ::lunebar::contract::to_value;",
         "",
         f"inline constexpr std::string_view kContractVersion = {cpp_str(version)};",
         "",
@@ -318,13 +320,13 @@ def render_host_models_hpp(schema: dict) -> str:
     lines.extend(fwds)
     lines.append("")
     lines.extend(impls)
-    lines.append("} // namespace lunebar::core::models")
+    lines.append("} // namespace lunebar::contract::models")
     lines.append("")
     return "\n".join(lines)
 
 
 def render_host_bindings_hpp(schema: dict) -> str:
-    """Render hosts/cpp/include/lunebar/bridge/generated/host_bindings.hpp."""
+    """Render hosts/cpp/include/lunebar/contract/generated/host_bindings.hpp."""
     funcs = schema["functions"]
     by_group: dict[str, list[tuple[str, dict]]] = {}
     for name, spec in funcs.items():
@@ -337,10 +339,10 @@ def render_host_bindings_hpp(schema: dict) -> str:
         "// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand.",
         "#pragma once",
         "",
-        '#include "lunebar/bridge/resource.hpp"',
-        '#include "lunebar/core/engine.hpp"',
+        '#include "lunebar/contract/engine.hpp"',
+        '#include "lunebar/contract/resource.hpp"',
+        '#include "lunebar/contract/value.hpp"',
         '#include "lunebar/core/task.hpp"',
-        '#include "lunebar/core/value.hpp"',
         "",
         "#include <cstdint>",
         "#include <functional>",
@@ -353,13 +355,13 @@ def render_host_bindings_hpp(schema: dict) -> str:
         "#include <utility>",
         "#include <vector>",
         "",
-        "namespace lunebar::bridge::generated {",
+        "namespace lunebar::contract::bindings {",
         "",
         "/// Stream callback emitter passed to subscription handlers.",
         "struct EventEmitter {",
-        "    std::move_only_function<void(std::string_view, core::Value)> send;",
+        "    std::move_only_function<void(std::string_view, ::lunebar::contract::Value)> send;",
         "",
-        "    void emit(std::string_view kind, core::Value payload) {",
+        "    void emit(std::string_view kind, ::lunebar::contract::Value payload) {",
         "        if (send) {",
         "            send(kind, std::move(payload));",
         "        }",
@@ -383,13 +385,13 @@ def render_host_bindings_hpp(schema: dict) -> str:
                 wire = arg["wire"]
                 params.append(f"{WIRE_CPP_TYPES[wire]} {cpp_ident(arg['name'])}")
             if kind == "function":
-                ret = "::lunebar::core::Value"
+                ret = "::lunebar::contract::Value"
             elif kind == "request":
                 params.append("std::stop_token stop")
-                ret = "::lunebar::core::Task<::lunebar::core::Value>"
+                ret = "::lunebar::core::Task<::lunebar::contract::Value>"
             elif kind == "subscription":
                 params.append("EventEmitter events")
-                ret = "std::unique_ptr<Resource>"
+                ret = "std::unique_ptr<::lunebar::contract::Resource>"
             else:
                 raise ValueError(f"unknown kind {kind!r} on {name}")
             lines.append(f"    virtual {ret} {cpp_ident(name)}({', '.join(params)}) = 0;")
@@ -404,23 +406,25 @@ def render_host_bindings_hpp(schema: dict) -> str:
             if kind == "function":
                 lines.append(
                     f"    reg.register_function({cpp_str(name)}, "
-                    f"[&handlers](std::span<const ::lunebar::core::Value> {raw_param}) "
-                    "-> ::lunebar::core::Value {"
+                    f"[&handlers](std::span<const ::lunebar::contract::Value> {raw_param}) "
+                    "-> ::lunebar::contract::Value {"
                 )
             elif kind == "request":
                 lines.append(
                     f"    reg.register_request({cpp_str(name)}, "
-                    f"[&handlers](std::span<const ::lunebar::core::Value> {raw_param}, "
-                    "std::stop_token stop) -> ::lunebar::core::Task<::lunebar::core::Value> {"
+                    f"[&handlers](std::span<const ::lunebar::contract::Value> {raw_param}, "
+                    "std::stop_token stop) -> ::lunebar::core::Task<::lunebar::contract::Value> {"
                 )
             elif kind == "subscription":
                 lines.append(
                     f"    reg.register_subscription({cpp_str(name)}, "
-                    f"[&handlers](std::span<const ::lunebar::core::Value> {raw_param}, "
-                    "EventEmitter events) -> std::unique_ptr<Resource> {"
+                    f"[&handlers](std::span<const ::lunebar::contract::Value> {raw_param}, "
+                    "EventEmitter events) -> std::unique_ptr<::lunebar::contract::Resource> {"
                 )
             if args:
-                lines.append(f"        const ::lunebar::core::Args wire_args({cpp_str(name)}, raw_args);")
+                lines.append(
+                    f"        const ::lunebar::contract::Args wire_args({cpp_str(name)}, raw_args);"
+                )
             call_args: list[str] = []
             for i, arg in enumerate(args):
                 aname = cpp_ident(arg["name"])
@@ -446,7 +450,7 @@ def render_host_bindings_hpp(schema: dict) -> str:
         lines.append(f"}} // namespace {cpp_ident(group)}")
         lines.append("")
 
-    lines.append("} // namespace lunebar::bridge::generated")
+    lines.append("} // namespace lunebar::contract::bindings")
     lines.append("")
     return "\n".join(lines)
 
@@ -476,14 +480,16 @@ def _render_enum_type(name: str, literals: list[str]) -> list[str]:
     )
     lines.append("    auto s = v.as_str();")
     lines.append("    if (!s.has_value()) {")
-    lines.append('        fail(ErrorKind::Invalid, "{}: expected a string, got {}", ctx, v.kind());')
+    lines.append(
+        '        fail_host(HostErrorKind::Invalid, "{}: expected a string, got {}", ctx, v.kind());'
+    )
     lines.append("    }")
     for lit in literals:
         lines.append(f"    if (*s == {cpp_str(lit)}) {{")
         lines.append(f"        return {name}::{pascal_case(lit)};")
         lines.append("    }")
     lines.append(
-        f'    fail(ErrorKind::Invalid, "{{}}: invalid {name} value {{}}", ctx, *s);'
+        f'    fail_host(HostErrorKind::Invalid, "{{}}: invalid {name} value {{}}", ctx, *s);'
     )
     lines.append("}")
     lines.append("")
@@ -491,7 +497,7 @@ def _render_enum_type(name: str, literals: list[str]) -> list[str]:
 
 
 def render_service_tables_hpp(schema: dict) -> str:
-    """Render hosts/cpp/include/lunebar/core/generated/service_tables.hpp."""
+    """Render hosts/cpp/include/lunebar/contract/generated/service_tables.hpp."""
     version = schema.get("contract_version", "0.0.0")
     shared_types = schema.get("types", {})
 
@@ -504,7 +510,7 @@ def render_service_tables_hpp(schema: dict) -> str:
         "// Generated from contract/services.json by tools/schema/services.py. Do not edit by hand.",
         "#pragma once",
         "",
-        '#include "lunebar/core/convert.hpp"',
+        '#include "lunebar/contract/convert.hpp"',
         "",
         "#include <array>",
         "#include <cstdint>",
@@ -516,10 +522,10 @@ def render_service_tables_hpp(schema: dict) -> str:
         "#include <utility>",
         "#include <vector>",
         "",
-        "namespace lunebar::core::services {",
+        "namespace lunebar::contract::services {",
         "",
-        "using ::lunebar::core::from_value;",
-        "using ::lunebar::core::to_value;",
+        "using ::lunebar::contract::from_value;",
+        "using ::lunebar::contract::to_value;",
         "",
         f"inline constexpr std::string_view kContractVersion = {cpp_str(version)};",
         "",
@@ -707,6 +713,6 @@ def render_service_tables_hpp(schema: dict) -> str:
     lines.append("")
     lines.append("} // namespace tables")
     lines.append("")
-    lines.append("} // namespace lunebar::core::services")
+    lines.append("} // namespace lunebar::contract::services")
     lines.append("")
     return "\n".join(lines)

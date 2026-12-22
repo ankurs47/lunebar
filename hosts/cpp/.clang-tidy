@@ -9,6 +9,7 @@ Checks: >
   modernize-*,
   -modernize-use-trailing-return-type,
   -modernize-avoid-c-arrays,
+  -modernize-use-designated-initializers,
   performance-*,
   readability-*,
   -readability-identifier-length,
@@ -19,8 +20,9 @@ Checks: >
   -readability-redundant-access-specifiers,
   -readability-redundant-lambda-parameter-list,
   -readability-else-after-return,
-  -readability-uppercase-literal-suffix
-HeaderFilterRegex: 'hosts/cpp/(include|core|platform|bridge|ui|app|testing)/.*\.(hpp|cpp)$'
+  -readability-uppercase-literal-suffix,
+  -readability-trailing-comma
+HeaderFilterRegex: 'hosts/cpp/(include|core|contract|testing)/.*\.(hpp|cpp)$'
 FormatStyle: file
 CheckOptions:
   - key: readability-identifier-naming.ClassCase

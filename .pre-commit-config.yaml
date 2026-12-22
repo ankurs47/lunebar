@@ -60,13 +60,13 @@ repos:
         name: service schemas (generated)
         language: system
         entry: python3 tools/schema/services.py
-        files: ^(contract/services\.json$|(js|hosts/cpp)/CONTRACT_VERSION$|tools/schema/(services|cpp)\.py$|js/lunebar/generated/service_(tables\.js|types\.d\.ts)$|hosts/cpp/include/lunebar/core/generated/service_tables\.hpp$)
+        files: ^(contract/services\.json$|(js|hosts/cpp)/CONTRACT_VERSION$|tools/schema/(services|cpp)\.py$|js/lunebar/generated/service_(tables\.js|types\.d\.ts)$|hosts/cpp/include/lunebar/contract/generated/service_tables\.hpp$)
         pass_filenames: false
       - id: host-schema
         name: host schema (generated)
         language: system
         entry: python3 tools/schema/host.py
-        files: ^(contract/host\.json$|(js|hosts/cpp)/CONTRACT_VERSION$|tools/schema/(host|cpp)\.py$|js/lunebar/generated/host_functions\.d\.ts$|hosts/cpp/include/lunebar/(core|bridge)/generated/host_(models|bindings)\.hpp$)
+        files: ^(contract/host\.json$|(js|hosts/cpp)/CONTRACT_VERSION$|tools/schema/(host|cpp)\.py$|js/lunebar/generated/host_functions\.d\.ts$|hosts/cpp/include/lunebar/contract/generated/host_(models|bindings)\.hpp$)
         pass_filenames: false
       - id: schema-tools-tests
         name: schema and types tools (unit tests)
@@ -86,7 +86,7 @@ repos:
         name: clang-format (hosts/cpp)
         language: system
         entry: sh -c 'command -v clang-format >/dev/null || exit 0; clang-format --dry-run --Werror "$@"' --
-        files: ^hosts/cpp/(include|core|platform|bridge|ui|app|testing)/.*\.(hpp|cpp)$
+        files: ^hosts/cpp/(include|core|contract|testing)/.*\.(hpp|cpp)$
         exclude: /generated/
       # The JS layer's and the JS tests' JSDoc types, settings in tsconfig.json (#95): strict, no
       # emit (QuickJS-ng runs the .js files as they are), no DOM (the bar has no document or

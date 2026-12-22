@@ -28,7 +28,7 @@ public:
     ReadyGate& operator=(const ReadyGate&) = delete;
 
     void mark_ready();
-    void mark_failed(Error err);
+    void mark_failed(const Error& err);
     void reset();
 
     [[nodiscard]] bool is_ready() const noexcept;

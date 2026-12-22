@@ -5,6 +5,7 @@
 #include "lunebar/core/scheduler.hpp"
 
 #include <chrono>
+#include <concepts>
 #include <coroutine>
 #include <cstdint>
 #include <exception>
@@ -21,6 +22,26 @@ namespace lunebar::core {
 template <typename T = void> class Task;
 
 namespace detail {
+
+/// Rejects capturing coroutine lambdas whose implicit or by-reference `this` pointer would dangle
+/// across `co_await`, while allowing free functions, captureless lambdas, and C++23 by-value
+/// deducing-this closures (`[x](this auto self, ...) -> Task<void>`).
+template <typename F, typename... Args>
+[[nodiscard]] constexpr bool is_safe_coro_factory() noexcept {
+    using Fn = std::decay_t<F>;
+    if constexpr (std::is_empty_v<Fn> || std::is_function_v<std::remove_pointer_t<Fn>>) {
+        return true;
+    } else if constexpr (
+        requires {
+            static_cast<Task<void> (*)(Fn, std::stop_token, Args...)>(&Fn::template operator()<Fn>);
+        } || requires { static_cast<Task<void> (*)(Fn, Args...)>(&Fn::template operator()<Fn>); } ||
+        requires { static_cast<Task<void> (*)(Fn, std::stop_token, Args...)>(&Fn::operator()); } ||
+        requires { static_cast<Task<void> (*)(Fn, Args...)>(&Fn::operator()); }) {
+        return true;
+    } else {
+        return false;
+    }
+}
 
 struct FinalTransfer {
     std::coroutine_handle<> continuation;
@@ -161,6 +182,25 @@ public:
     void request_stop() noexcept;
 
     void spawn(Task<void> task, OnError on_error = {});
+
+    /// Spawns a coroutine factory with compile-time capture safety and optional `std::stop_token`
+    /// injection. Arguments are forwarded directly into the coroutine frame before suspension.
+    template <typename F, typename... Args>
+        requires(!std::same_as<std::remove_cvref_t<F>, Task<void>>) &&
+                (std::invocable<F, Args...> || std::invocable<F, std::stop_token, Args...>)
+    void spawn(F&& fn, Args&&... args) {
+        static_assert(
+            detail::is_safe_coro_factory<F, Args...>(),
+            "Capturing coroutine lambdas must use C++23 deducing-this (`[x](this auto self, ...) "
+            "-> Task<void>`) or pass state as arguments to `spawn(fn, args...)` so captures do not "
+            "dangle across co_await.");
+        if constexpr (std::invocable<F, std::stop_token, Args...>) {
+            spawn(std::invoke(std::forward<F>(fn), stop_token(), std::forward<Args>(args)...));
+        } else {
+            spawn(std::invoke(std::forward<F>(fn), std::forward<Args>(args)...));
+        }
+    }
+
     [[nodiscard]] std::size_t active_count() const noexcept;
 
 private:
@@ -249,7 +289,7 @@ auto within(Scheduler& scheduler, std::chrono::milliseconds timeout, std::stop_t
     } catch (const Error& err) {
         if (err.kind() == ErrorKind::Cancelled && state->timed_out &&
             !parent_stop.stop_requested()) {
-            throw Error::failed("timed out", "Timed out");
+            throw Error::timed_out();
         }
         throw;
     }

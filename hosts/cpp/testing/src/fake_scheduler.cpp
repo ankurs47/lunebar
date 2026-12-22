@@ -8,7 +8,11 @@
 namespace lunebar::testing {
 
 void FakeScheduler::post(std::move_only_function<void()> fn) {
-    posts_.push_back(std::move(fn));
+    {
+        std::scoped_lock lock(post_mutex_);
+        posts_.push_back(std::move(fn));
+    }
+    post_cv_.notify_all();
 }
 
 void FakeScheduler::idle(std::move_only_function<void()> fn) {
@@ -27,19 +31,44 @@ void FakeScheduler::cancel_timer(core::TimerId id) {
     std::erase_if(timers_, [id](const TimerEntry& entry) { return entry.id == id; });
 }
 
+std::size_t FakeScheduler::pending_posts() const {
+    std::scoped_lock lock(post_mutex_);
+    return posts_.size() + idles_.size();
+}
+
 void FakeScheduler::run_until_idle() {
-    while (!posts_.empty() || !idles_.empty()) {
-        while (!posts_.empty()) {
-            auto fn = std::move(posts_.front());
-            posts_.pop_front();
-            fn();
+    while (true) {
+        std::move_only_function<void()> next_post;
+        {
+            std::scoped_lock lock(post_mutex_);
+            if (!posts_.empty()) {
+                next_post = std::move(posts_.front());
+                posts_.pop_front();
+            }
+        }
+        if (next_post) {
+            next_post();
+            continue;
         }
         if (!idles_.empty()) {
             auto fn = std::move(idles_.front());
             idles_.pop_front();
             fn();
+            continue;
+        }
+        break;
+    }
+}
+
+bool FakeScheduler::wait_and_drain(std::chrono::milliseconds limit) {
+    {
+        std::unique_lock lock(post_mutex_);
+        if (!post_cv_.wait_for(lock, limit, [this]() { return !posts_.empty(); })) {
+            return false;
         }
     }
+    run_until_idle();
+    return true;
 }
 
 void FakeScheduler::advance(std::chrono::milliseconds delta) {

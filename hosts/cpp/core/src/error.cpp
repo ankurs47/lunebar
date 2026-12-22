@@ -17,9 +17,10 @@ std::string default_reason(const std::string& message) {
 
 } // namespace
 
-Error::Error(ErrorKind kind, std::string message, std::string reason)
+Error::Error(ErrorKind kind, const std::string& message, std::string reason)
     : std::runtime_error(message), kind_(kind),
-      reason_(reason.empty() ? default_reason(message) : std::move(reason)) {
+      reason_(std::make_shared<const std::string>(reason.empty() ? default_reason(message)
+                                                                 : std::move(reason))) {
 }
 
 } // namespace lunebar::core

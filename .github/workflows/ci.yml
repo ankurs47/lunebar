@@ -171,17 +171,21 @@ jobs:
           - name: clang-asan-ubsan
             cc: clang
             cxx: clang++
-            meson_args: "-Db_sanitize=address,undefined -Db_lundef=false -Dpch=false"
+            meson_args: "-Db_sanitize=address,undefined -Db_lundef=false"
+          - name: clang-tsan
+            cc: clang
+            cxx: clang++
+            meson_args: "-Db_sanitize=thread -Db_lundef=false"
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies
         uses: ./.github/actions/apt-install
         with:
-          lists: tools/ci/apt-build.txt tools/ci/apt-cpp.txt
+          lists: tools/ci/apt-cpp.txt
       - name: Check C++ formatting
         if: matrix.name == 'gcc'
         run: |
-          find hosts/cpp/include hosts/cpp/core hosts/cpp/platform hosts/cpp/ui hosts/cpp/bridge hosts/cpp/app hosts/cpp/testing \
+          find hosts/cpp/include hosts/cpp/core hosts/cpp/contract hosts/cpp/testing \
             \( -name '*.hpp' -o -name '*.cpp' \) ! -path '*/generated/*' -print0 \
             | xargs -0 clang-format --dry-run --Werror
       - name: Configure and build (${{ matrix.name }})

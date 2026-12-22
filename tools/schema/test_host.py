@@ -64,10 +64,13 @@ class HostSchemaTests(unittest.TestCase):
 
         bindings = host.render_cpp_bindings(SAMPLE)
         self.assertIn("namespace core {", bindings)
-        self.assertIn("virtual ::lunebar::core::Value ping(std::uint32_t n) = 0;", bindings)
-        self.assertIn("virtual ::lunebar::core::Task<::lunebar::core::Value> fetch(std::string url, std::stop_token stop) = 0;", bindings)
+        self.assertIn("virtual ::lunebar::contract::Value ping(std::uint32_t n) = 0;", bindings)
         self.assertIn(
-            "virtual std::unique_ptr<Resource> watch_demo(std::string path, EventEmitter events) = 0;",
+            "virtual ::lunebar::core::Task<::lunebar::contract::Value> fetch(std::string url, std::stop_token stop) = 0;",
+            bindings,
+        )
+        self.assertIn(
+            "virtual std::unique_ptr<::lunebar::contract::Resource> watch_demo(std::string path, EventEmitter events) = 0;",
             bindings,
         )
         self.assertIn('reg.register_function("ping"', bindings)

@@ -1,4 +1,5 @@
 testing_sources = files(
+    'src/fake_process_executor.cpp',
     'src/fake_scheduler.cpp',
 )
 

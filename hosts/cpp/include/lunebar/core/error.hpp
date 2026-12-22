@@ -3,65 +3,47 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <memory>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 
 namespace lunebar::core {
 
 enum class ErrorKind : std::uint8_t {
-    Invalid,
-    Usage,
-    Failed,
+    InvalidArgument,
     Cancelled,
-    Pick,
+    TimedOut,
+    Failed,
 };
-
-[[nodiscard]] constexpr std::string_view error_js_name(ErrorKind kind) noexcept {
-    switch (kind) {
-    case ErrorKind::Invalid:
-    case ErrorKind::Usage:
-        return "TypeError";
-    case ErrorKind::Failed:
-        return "Error";
-    case ErrorKind::Cancelled:
-        return "AbortError";
-    case ErrorKind::Pick:
-        return "PickError";
-    }
-    return "Error";
-}
 
 class Error : public std::runtime_error {
 public:
-    Error(ErrorKind kind, std::string message, std::string reason = {});
+    Error(ErrorKind kind, const std::string& message, std::string reason = {});
 
     [[nodiscard]] ErrorKind kind() const noexcept { return kind_; }
-    [[nodiscard]] std::string_view js_name() const noexcept { return error_js_name(kind_); }
-    [[nodiscard]] const std::string& reason() const noexcept { return reason_; }
+    [[nodiscard]] const std::string& reason() const noexcept { return *reason_; }
 
-    [[nodiscard]] static Error invalid(std::string message, std::string reason = {}) {
-        return {ErrorKind::Invalid, std::move(message), std::move(reason)};
+    [[nodiscard]] static Error invalid_argument(const std::string& message,
+                                                std::string reason = {}) {
+        return {ErrorKind::InvalidArgument, message, std::move(reason)};
     }
-    [[nodiscard]] static Error usage(std::string message, std::string reason = {}) {
-        return {ErrorKind::Usage, std::move(message), std::move(reason)};
-    }
-    [[nodiscard]] static Error failed(std::string message, std::string reason = {}) {
-        return {ErrorKind::Failed, std::move(message), std::move(reason)};
-    }
-    [[nodiscard]] static Error cancelled(std::string message = "cancelled",
+    [[nodiscard]] static Error cancelled(const std::string& message = "cancelled",
                                          std::string reason = "Cancelled") {
-        return {ErrorKind::Cancelled, std::move(message), std::move(reason)};
+        return {ErrorKind::Cancelled, message, std::move(reason)};
     }
-    [[nodiscard]] static Error pick(std::string message, std::string reason = {}) {
-        return {ErrorKind::Pick, std::move(message), std::move(reason)};
+    [[nodiscard]] static Error timed_out(const std::string& message = "timed out",
+                                         std::string reason = "Timed out") {
+        return {ErrorKind::TimedOut, message, std::move(reason)};
+    }
+    [[nodiscard]] static Error failed(const std::string& message, std::string reason = {}) {
+        return {ErrorKind::Failed, message, std::move(reason)};
     }
 
 private:
     ErrorKind kind_;
-    std::string reason_;
+    std::shared_ptr<const std::string> reason_;
 };
 
 template <typename... Args>

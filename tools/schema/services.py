@@ -4,7 +4,7 @@
 Writes:
   - js/lunebar/generated/service_tables.js: runtime tables read by js/lunebar/services/service.js
   - js/lunebar/generated/service_types.d.ts: TypeScript types for svc.js and types/lunebar.d.ts
-  - hosts/cpp/include/lunebar/core/generated/service_tables.hpp: C++ models and metadata tables
+  - hosts/cpp/include/lunebar/contract/generated/service_tables.hpp: C++ models and metadata tables
 
 Run from anywhere; with --check, exits non-zero if any file is out of date.
 Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_DIR = ROOT / "contract"
 TABLES_PATH = ROOT / "js" / "lunebar" / "generated" / "service_tables.js"
 TYPES_PATH = ROOT / "js" / "lunebar" / "generated" / "service_types.d.ts"
-CPP_TABLES_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "core" / "generated" / "service_tables.hpp"
+CPP_TABLES_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "contract" / "generated" / "service_tables.hpp"
 PIN_PATHS = [
     ROOT / "js" / "CONTRACT_VERSION",
     ROOT / "hosts" / "cpp" / "CONTRACT_VERSION",

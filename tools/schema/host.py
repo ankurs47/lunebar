@@ -3,8 +3,8 @@
 
 Writes:
   - js/lunebar/generated/host_functions.d.ts
-  - hosts/cpp/include/lunebar/core/generated/host_models.hpp
-  - hosts/cpp/include/lunebar/bridge/generated/host_bindings.hpp
+  - hosts/cpp/include/lunebar/contract/generated/host_models.hpp
+  - hosts/cpp/include/lunebar/contract/generated/host_bindings.hpp
 
 Run from anywhere; with --check, exits non-zero if any generated file is out of date.
 Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
@@ -23,8 +23,8 @@ import cpp  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_DIR = ROOT / "contract"
 OUT_PATH = ROOT / "js" / "lunebar" / "generated" / "host_functions.d.ts"
-CPP_MODELS_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "core" / "generated" / "host_models.hpp"
-CPP_BINDINGS_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "bridge" / "generated" / "host_bindings.hpp"
+CPP_MODELS_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "contract" / "generated" / "host_models.hpp"
+CPP_BINDINGS_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "contract" / "generated" / "host_bindings.hpp"
 PIN_PATHS = [
     ROOT / "js" / "CONTRACT_VERSION",
     ROOT / "hosts" / "cpp" / "CONTRACT_VERSION",

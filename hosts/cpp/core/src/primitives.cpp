@@ -47,7 +47,7 @@ void ReadyGate::mark_ready() {
     }
 }
 
-void ReadyGate::mark_failed(Error err) {
+void ReadyGate::mark_failed(const Error& err) {
     if (state_->status != State::Status::Pending) {
         return;
     }
@@ -125,7 +125,7 @@ Task<void> ReadyGate::wait(Scheduler& scheduler, std::chrono::milliseconds timeo
                 }
                 w->done = true;
                 w->timer_id = 0;
-                w->error = Error::failed("timed out waiting for ready", "Timed out");
+                w->error = Error::timed_out("timed out waiting for ready");
                 std::erase(gs->waiters, w);
                 w->continuation.resume();
             });

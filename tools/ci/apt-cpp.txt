@@ -11,7 +11,6 @@ ccache
 libgtkmm-4.0-dev
 libglibmm-2.68-dev
 libsigc++-3.0-dev
-libspdlog-dev
 catch2
 nlohmann-json3-dev
 libcli11-dev
