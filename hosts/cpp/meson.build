@@ -62,9 +62,16 @@ lunebar_inc = include_directories('include')
 # Third-party subproject defaults: keep strict -Werror on Lunebar code only.
 wrap_opts = ['werror=false', 'warning_level=0']
 
-# System quickjs-ng only, linked shared (no wrap fallback). Fedora ships a CMake package named
-# `qjs`, other distros a `quickjs-ng.pc`; CI builds the pinned release into a prefix.
-quickjs_ng_dep = dependency('quickjs-ng', 'qjs', static: false, include_type: 'system')
+# System quickjs-ng linked shared, else the pinned wrap built shared. Fedora ships a CMake package named
+# `qjs`, other distros a `quickjs-ng.pc`; Ubuntu 26.04 has neither, so it takes the wrap.
+quickjs_ng_dep = dependency(
+    'quickjs-ng',
+    'qjs',
+    static: false,
+    include_type: 'system',
+    fallback: ['quickjs-ng', 'quickjs_ng_dep'],
+    default_options: wrap_opts,
+)
 
 # Strict layer DAG: core (generic std-only) -> contract (std-only Lunebar protocol) & testing;
 # platform (GLib/GIO glue) sits on core.
