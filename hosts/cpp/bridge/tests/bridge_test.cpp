@@ -2,6 +2,7 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 
@@ -13,7 +14,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -51,6 +54,17 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "try { __host.write(9999, 'x'); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
      "__host.spawn_detached(['sleep', '1']);\n"
      "try { __host.spawn_detached([]); } catch (e) { __host.record(e.name); }\n"},
+    {"t/files.js", "__host.set_dispatch((id, kind, payload) => "
+                   "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                   "const token = __host.token();\n"
+                   "__host.read_file(__host.info().env.READ_ME, null, token, 1);\n"
+                   "__host.read_file('/no/such/file', null, token, 2);\n"
+                   "__host.read_file('/', null, token, 3);\n"
+                   "__host.read_file('/x', '.n', token, 4);\n"},
+    {"t/watch.js", "__host.set_dispatch((id, kind, payload) => "
+                   "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                   "globalThis.watch = __host.watch_file('/cfg/style.css', 1);\n"
+                   "__host.record(JSON.stringify(__host.handle_counts()));\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
     {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
@@ -159,12 +173,21 @@ struct Chatty final : contract::Resource {
     contract::bindings::EventEmitter events_;
 };
 
+/// A file with known contents, for `read_file`.
+std::string read_me_path() {
+    const auto path = std::filesystem::temp_directory_path() / "lunebar-bridge-read-me.txt";
+    std::ofstream(path) << "hello";
+    return path.string();
+}
+
 struct Fixture {
     // Before the scheduler: resources it still holds when the fixture goes count down on these.
     int live_streams = 0;
     int live_instant = 0;
     testing::FakeScheduler scheduler;
     testing::FakeProcessExecutor processes{scheduler};
+    core::ThreadPool pool{1};
+    testing::FakeFileWatcher watcher;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -175,11 +198,13 @@ struct Fixture {
         bridge = Bridge::start(Options{
             .scheduler = scheduler,
             .processes = processes,
+            .pool = pool,
+            .watcher = watcher,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
                      .hostname = "box",
-                     .env = {{"HOME", "/home/x"}},
+                     .env = {{"HOME", "/home/x"}, {"READ_ME", read_me_path()}},
                      .test_file = std::nullopt,
                      .display = false},
             .files = kFiles,
@@ -399,6 +424,36 @@ TEST_CASE("freeing a stream from its last line stops the report") {
     CHECK(f.records == std::vector<std::string>{"lines"});
     f.scheduler.run_until_idle();
     CHECK(f.counts().empty());
+}
+
+TEST_CASE("read_file answers with the text, null for a missing file, and an error otherwise") {
+    Fixture f;
+    f.import_ok("lunebar:/t/files.js");
+    while (f.records.size() < 4) {
+        REQUIRE(f.scheduler.wait_and_drain(2s));
+    }
+    std::ranges::sort(f.records);
+    CHECK_THAT(f.records[0],
+               Catch::Matchers::StartsWith(
+                   R"(err:{"name":"Error","message":"can't read /: Is a directory")"));
+    CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("not built yet"));
+    CHECK(f.records[2] == R"(ok:"hello")");
+    CHECK(f.records[3] == "ok:null");
+    f.scheduler.run_until_idle();
+    CHECK(f.counts() == "tokens=1 ");
+}
+
+TEST_CASE("a file watch reports changes until its handle is freed") {
+    Fixture f;
+    f.import_ok("lunebar:/t/watch.js");
+    CHECK(f.records == std::vector<std::string>{R"({"watches":1})"});
+    CHECK(f.watcher.watched() == std::vector<std::string>{"/cfg/style.css"});
+    f.watcher.changed("/cfg/style.css");
+    f.watcher.changed("/cfg/style.css");
+    CHECK(f.records.size() == 3);
+    CHECK(f.records.back() == "changed:null");
+    f.bridge->shutdown();
+    CHECK(f.watcher.watched().empty());
 }
 
 TEST_CASE("freeing a stream stops the child and it reports nothing") {

@@ -4,9 +4,11 @@
 #include "lunebar/contract/engine_host.hpp"
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/contract/resource.hpp"
+#include "lunebar/core/files.hpp"
 #include "lunebar/core/process.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
+#include "lunebar/core/thread_pool.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -69,6 +71,8 @@ using EngineFactory =
 struct Options {
     core::Scheduler& scheduler;
     core::ProcessExecutor& processes;
+    core::ThreadPool& pool;
+    core::FileWatcher& watcher;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -114,6 +118,8 @@ public:
     [[nodiscard]] const contract::ResourceTable& handles() const noexcept { return handles_; }
     [[nodiscard]] core::Scheduler& scheduler() noexcept { return options_.scheduler; }
     [[nodiscard]] core::ProcessExecutor& processes() noexcept { return options_.processes; }
+    [[nodiscard]] core::ThreadPool& pool() noexcept { return options_.pool; }
+    [[nodiscard]] core::FileWatcher& watcher() noexcept { return options_.watcher; }
     [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {
         return tracked_;
     }

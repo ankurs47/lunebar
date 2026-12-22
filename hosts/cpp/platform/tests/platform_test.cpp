@@ -1,6 +1,7 @@
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/platform/gio_call.hpp"
+#include "lunebar/platform/gio_file_watcher.hpp"
 #include "lunebar/platform/gio_process_executor.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
@@ -15,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -635,4 +637,35 @@ TEST_CASE("a handler that frees the stream during stderr ends it without an exit
     loop.pump_for(100ms);
     CHECK(stream == nullptr);
     CHECK(exits == 0);
+}
+
+TEST_CASE("a file watch reports a save once, after its events settle", "[platform][files]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioFileWatcher watcher(sched);
+    const auto dir = std::filesystem::temp_directory_path() / "lunebar-watch-test";
+    std::filesystem::create_directories(dir);
+    const auto file = (dir / "style.css").string();
+    std::filesystem::remove(file);
+
+    int changes = 0;
+    {
+        const auto watch = watcher.watch(file, [&changes] { ++changes; });
+        std::ofstream(file) << "a"; // the file does not exist yet
+        std::ofstream(file, std::ios::app) << "b";
+        REQUIRE(loop.pump([&changes] { return changes > 0; }));
+        loop.pump_for(3 * platform::GioFileWatcher::kSettle);
+        CHECK(changes == 1);
+    }
+
+    // Stopped: a later save reports nothing, even one whose events were already on their way.
+    changes = 0;
+    {
+        const auto watch = watcher.watch(file, [&changes] { ++changes; });
+        std::ofstream(file, std::ios::app) << "c";
+        loop.pump_for(10ms);
+    }
+    loop.pump_for(3 * platform::GioFileWatcher::kSettle);
+    CHECK(changes == 0);
+    std::filesystem::remove_all(dir);
 }

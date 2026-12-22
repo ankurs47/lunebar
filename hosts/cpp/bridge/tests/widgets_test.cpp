@@ -1,6 +1,7 @@
 #include "lunebar/bridge/bridge.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 
@@ -94,6 +95,8 @@ constexpr contract::EmbeddedFile kFiles[] = {
 struct Fixture {
     testing::FakeScheduler scheduler;
     testing::FakeProcessExecutor processes{scheduler};
+    core::ThreadPool pool{1};
+    testing::FakeFileWatcher watcher;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -103,6 +106,8 @@ struct Fixture {
         bridge = Bridge::start(Options{
             .scheduler = scheduler,
             .processes = processes,
+            .pool = pool,
+            .watcher = watcher,
             .info = {},
             .files = kFiles,
             .make_engine =
