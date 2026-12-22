@@ -35,6 +35,15 @@ SAMPLE = {
             "args": [{"name": "url", "wire": "string", "ts": "string"}],
             "result": "string",
         },
+        "batch": {
+            "group": "io",
+            "kind": "request",
+            "args": [
+                {"name": "body", "wire": "value", "ts": "unknown"},
+                {"name": "items", "wire": "list", "ts": "unknown[]"},
+            ],
+            "result": "string",
+        },
         "watch_demo": {
             "group": "io",
             "kind": "subscription",
@@ -76,6 +85,14 @@ class HostSchemaTests(unittest.TestCase):
         self.assertIn('reg.register_function("ping"', bindings)
         self.assertIn('reg.register_request("fetch"', bindings)
         self.assertIn('reg.register_subscription("watch_demo"', bindings)
+
+    def test_request_arguments_are_owned_by_the_task(self) -> None:
+        bindings = host.render_cpp_bindings(SAMPLE)
+        self.assertIn(
+            "batch(::lunebar::contract::Value body, ::lunebar::contract::ValueArray items, "
+            "std::stop_token stop)",
+            bindings,
+        )
 
     def test_validate_rejects_unknown_wire_arg_type(self) -> None:
         bad = {

@@ -284,7 +284,7 @@ public:
     virtual ::lunebar::core::Task<::lunebar::contract::Value> pick(std::string program, std::string json, std::stop_token stop) = 0;
     virtual ::lunebar::core::Task<::lunebar::contract::Value> read_file(std::string path, std::optional<std::string> pick, std::stop_token stop) = 0;
     virtual ::lunebar::core::Task<::lunebar::contract::Value> secret(std::string name, std::stop_token stop) = 0;
-    virtual ::lunebar::core::Task<::lunebar::contract::Value> http(const ::lunebar::contract::Value& request, std::stop_token stop) = 0;
+    virtual ::lunebar::core::Task<::lunebar::contract::Value> http(::lunebar::contract::Value request, std::stop_token stop) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> socket(std::string path, EventEmitter events) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> websocket(std::string url, std::vector<std::pair<std::string, std::string>> headers, std::vector<std::string> protocols, std::uint32_t max_message_bytes, std::string request_id, EventEmitter events) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> watch_file(std::string path, EventEmitter events) = 0;
@@ -326,8 +326,8 @@ void register_handlers(Registrar& reg, Handlers& handlers) {
     });
     reg.register_request("http", [&handlers](std::span<const ::lunebar::contract::Value> raw_args, std::stop_token stop) -> ::lunebar::core::Task<::lunebar::contract::Value> {
         const ::lunebar::contract::Args wire_args("http", raw_args);
-        const auto& request = wire_args.get(0);
-        return handlers.http(request, std::move(stop));
+        auto request = wire_args.get(0);
+        return handlers.http(std::move(request), std::move(stop));
     });
     reg.register_subscription("socket", [&handlers](std::span<const ::lunebar::contract::Value> raw_args, EventEmitter events) -> std::unique_ptr<::lunebar::contract::Resource> {
         const ::lunebar::contract::Args wire_args("socket", raw_args);
@@ -406,7 +406,7 @@ public:
     virtual ::lunebar::contract::Value service_write(std::string name, std::optional<std::string> list, const ::lunebar::contract::Value& id, std::string field, const ::lunebar::contract::Value& value) = 0;
     virtual ::lunebar::contract::Value service_configure(std::optional<std::string> name, const ::lunebar::contract::Value& options) = 0;
     virtual ::lunebar::contract::Value caps() = 0;
-    virtual ::lunebar::core::Task<::lunebar::contract::Value> service_call_async(std::string name, std::string method, std::span<const ::lunebar::contract::Value> args, std::stop_token stop) = 0;
+    virtual ::lunebar::core::Task<::lunebar::contract::Value> service_call_async(std::string name, std::string method, ::lunebar::contract::ValueArray args, std::stop_token stop) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> service_open(std::string name, EventEmitter events) = 0;
 };
 
@@ -458,8 +458,9 @@ void register_handlers(Registrar& reg, Handlers& handlers) {
         const ::lunebar::contract::Args wire_args("service_call_async", raw_args);
         auto name = wire_args.string(0);
         auto method = wire_args.string(1);
-        const auto args = wire_args.list(2);
-        return handlers.service_call_async(std::move(name), std::move(method), args, std::move(stop));
+        const auto args_view = wire_args.list(2);
+        ::lunebar::contract::ValueArray args(args_view.begin(), args_view.end());
+        return handlers.service_call_async(std::move(name), std::move(method), std::move(args), std::move(stop));
     });
     reg.register_subscription("service_open", [&handlers](std::span<const ::lunebar::contract::Value> raw_args, EventEmitter events) -> std::unique_ptr<::lunebar::contract::Resource> {
         const ::lunebar::contract::Args wire_args("service_open", raw_args);
@@ -506,8 +507,8 @@ public:
     virtual ::lunebar::contract::Value dbus_reply(std::string path, std::string method, std::string text) = 0;
     virtual ::lunebar::contract::Value dbus_property(std::string path, std::string name, std::string text, bool invalidate) = 0;
     virtual ::lunebar::contract::Value dbus_calls(std::string path) = 0;
-    virtual ::lunebar::core::Task<::lunebar::contract::Value> ipc_call(std::string name, std::span<const ::lunebar::contract::Value> args, std::stop_token stop) = 0;
-    virtual ::lunebar::core::Task<::lunebar::contract::Value> ipc_run(std::string command, std::span<const ::lunebar::contract::Value> args, std::stop_token stop) = 0;
+    virtual ::lunebar::core::Task<::lunebar::contract::Value> ipc_call(std::string name, ::lunebar::contract::ValueArray args, std::stop_token stop) = 0;
+    virtual ::lunebar::core::Task<::lunebar::contract::Value> ipc_run(std::string command, ::lunebar::contract::ValueArray args, std::stop_token stop) = 0;
     virtual ::lunebar::core::Task<::lunebar::contract::Value> dbus_service(std::stop_token stop) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> serve(std::string path, EventEmitter events) = 0;
 };
@@ -672,14 +673,16 @@ void register_handlers(Registrar& reg, Handlers& handlers) {
     reg.register_request("ipc_call", [&handlers](std::span<const ::lunebar::contract::Value> raw_args, std::stop_token stop) -> ::lunebar::core::Task<::lunebar::contract::Value> {
         const ::lunebar::contract::Args wire_args("ipc_call", raw_args);
         auto name = wire_args.string(0);
-        const auto args = wire_args.list(1);
-        return handlers.ipc_call(std::move(name), args, std::move(stop));
+        const auto args_view = wire_args.list(1);
+        ::lunebar::contract::ValueArray args(args_view.begin(), args_view.end());
+        return handlers.ipc_call(std::move(name), std::move(args), std::move(stop));
     });
     reg.register_request("ipc_run", [&handlers](std::span<const ::lunebar::contract::Value> raw_args, std::stop_token stop) -> ::lunebar::core::Task<::lunebar::contract::Value> {
         const ::lunebar::contract::Args wire_args("ipc_run", raw_args);
         auto command = wire_args.string(0);
-        const auto args = wire_args.list(1);
-        return handlers.ipc_run(std::move(command), args, std::move(stop));
+        const auto args_view = wire_args.list(1);
+        ::lunebar::contract::ValueArray args(args_view.begin(), args_view.end());
+        return handlers.ipc_run(std::move(command), std::move(args), std::move(stop));
     });
     reg.register_request("dbus_service", [&handlers](std::span<const ::lunebar::contract::Value> /*raw_args*/, std::stop_token stop) -> ::lunebar::core::Task<::lunebar::contract::Value> {
         return handlers.dbus_service(std::move(stop));

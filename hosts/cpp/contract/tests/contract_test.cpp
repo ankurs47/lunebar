@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <quickjs.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -171,6 +172,40 @@ TEST_CASE("ResourceTable manages handle lifetimes and returns to zero", "[contra
     REQUIRE(live == 0);
 }
 
+TEST_CASE("ResourceTable resources may free other handles when destroyed", "[contract][resource]") {
+    struct Parent final : Resource {
+        Parent(ResourceTable& table, HandleId child) : table_(table), child_(child) {}
+        ~Parent() override { (void)table_.free(child_); }
+
+        ResourceTable& table_;
+        HandleId child_;
+    };
+
+    {
+        // Destroying the table without clear() is just as safe.
+        int live = 0;
+        {
+            ResourceTable table;
+            const HandleId child = table.insert(std::make_unique<CountingResource>(live));
+            (void)table.insert(std::make_unique<Parent>(table, child));
+        }
+        REQUIRE(live == 0);
+    }
+
+    for (const bool clear_all : {false, true}) {
+        ResourceTable table;
+        int live = 0;
+        const HandleId child = table.insert(std::make_unique<CountingResource>(live));
+        const HandleId parent = table.insert(std::make_unique<Parent>(table, child));
+        if (clear_all) {
+            table.clear();
+        } else {
+            REQUIRE(table.free(parent));
+        }
+        REQUIRE(live == 0);
+    }
+}
+
 TEST_CASE("Schema-generated host and service C++ models round-trip cleanly", "[contract][schema]") {
     REQUIRE(models::kContractVersion == "0.1.0");
     REQUIRE(models::kAllHostFunctions.size() == 100);
@@ -212,6 +247,13 @@ TEST_CASE("Schema-generated host and service C++ models round-trip cleanly", "[c
     const Value dev_val = services::to_value(dev);
     REQUIRE(dev_val.get("default").as_bool() == true);
     REQUIRE(dev_val.get("short_name").is_null());
+    // Absent optionals stay as null keys so JS items keep a signal for every field.
+    const auto has_key = [&](std::string_view key) {
+        return std::ranges::any_of(*dev_val.as_object(),
+                                   [&](const auto& entry) { return entry.first == key; });
+    };
+    REQUIRE(has_key("short_name"));
+    REQUIRE(has_key("form_factor"));
     REQUIRE(from_value_as<services::AudioDevice>(dev_val, "AudioDevice") == dev);
 
     REQUIRE(services::to_string(services::BatteryState::NotCharging) == "not_charging");

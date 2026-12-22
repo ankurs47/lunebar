@@ -28,12 +28,23 @@ Resource* ResourceTable::get(HandleId id) const noexcept {
     return nullptr;
 }
 
+ResourceTable::~ResourceTable() {
+    clear();
+}
+
+// The resource is destroyed after it leaves the map, so a destructor may free other handles.
 bool ResourceTable::free(HandleId id) {
-    return entries_.erase(id) > 0;
+    const auto it = entries_.find(id);
+    if (it == entries_.end()) {
+        return false;
+    }
+    const auto doomed = std::move(it->second);
+    entries_.erase(it);
+    return true;
 }
 
 void ResourceTable::clear() noexcept {
-    entries_.clear();
+    const auto doomed = std::exchange(entries_, {});
 }
 
 } // namespace lunebar::contract

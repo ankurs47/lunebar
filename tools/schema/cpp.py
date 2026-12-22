@@ -49,6 +49,15 @@ WIRE_PARSE_METHODS = {
 }
 
 
+# A request returns a lazy Task that outlives the synchronous call, so it must own its arguments.
+REQUEST_CPP_TYPES = {
+    **WIRE_CPP_TYPES,
+    "list": "::lunebar::contract::ValueArray",
+    "value": "::lunebar::contract::Value",
+    "rest": "::lunebar::contract::ValueArray",
+}
+
+
 def cpp_ident(name: str) -> str:
     return f"{name}_" if name in CPP_KEYWORDS else name
 
@@ -383,7 +392,8 @@ def render_host_bindings_hpp(schema: dict) -> str:
             params: list[str] = []
             for arg in spec["args"]:
                 wire = arg["wire"]
-                params.append(f"{WIRE_CPP_TYPES[wire]} {cpp_ident(arg['name'])}")
+                types = REQUEST_CPP_TYPES if kind == "request" else WIRE_CPP_TYPES
+                params.append(f"{types[wire]} {cpp_ident(arg['name'])}")
             if kind == "function":
                 ret = "::lunebar::contract::Value"
             elif kind == "request":
@@ -430,9 +440,19 @@ def render_host_bindings_hpp(schema: dict) -> str:
                 aname = cpp_ident(arg["name"])
                 wire = arg["wire"]
                 method = WIRE_PARSE_METHODS[wire]
-                if wire == "value":
+                if wire == "value" and kind == "request":
+                    lines.append(f"        auto {aname} = wire_args.{method}({i});")
+                    call_args.append(f"std::move({aname})")
+                elif wire == "value":
                     lines.append(f"        const auto& {aname} = wire_args.{method}({i});")
                     call_args.append(aname)
+                elif wire in ("list", "rest") and kind == "request":
+                    lines.append(f"        const auto {aname}_view = wire_args.{method}({i});")
+                    lines.append(
+                        f"        ::lunebar::contract::ValueArray {aname}"
+                        f"({aname}_view.begin(), {aname}_view.end());"
+                    )
+                    call_args.append(f"std::move({aname})")
                 elif wire in ("list", "rest", "u32", "i64", "f64", "bool"):
                     lines.append(f"        const auto {aname} = wire_args.{method}({i});")
                     call_args.append(aname)
@@ -547,11 +567,11 @@ def render_service_tables_hpp(schema: dict) -> str:
             nested: list[tuple[str, list[tuple[str, str]]]] = []
             fields: list[tuple[str, str, bool, bool]] = []
             for fname, fspec in tspec["fields"].items():
-                opt_omit = bool(fspec.get("optional", False))
+                opt_omit = bool(fspec.get("optional", False))  # type only: services always emit every key
                 cpp_t, is_opt = map_ts_type(
                     fspec["type"], known_types, tname, fname, nested, optional=opt_omit
                 )
-                fields.append((fname, cpp_t, is_opt, opt_omit))
+                fields.append((fname, cpp_t, is_opt, False))
             d, f, im = _render_struct_body(tname, fields, nested, known_types)
             decls.extend(d)
             decls.append("")
@@ -564,11 +584,11 @@ def render_service_tables_hpp(schema: dict) -> str:
             nested = []
             fields = []
             for fname, fspec in rspec["fields"].items():
-                opt_omit = bool(fspec.get("optional", False))
+                opt_omit = bool(fspec.get("optional", False))  # type only: services always emit every key
                 cpp_t, is_opt = map_ts_type(
                     fspec["type"], known_types, rname, fname, nested, optional=opt_omit
                 )
-                fields.append((fname, cpp_t, is_opt, opt_omit))
+                fields.append((fname, cpp_t, is_opt, False))
             d, f, im = _render_struct_body(rname, fields, nested, known_types)
             decls.extend(d)
             decls.append("")
@@ -579,11 +599,11 @@ def render_service_tables_hpp(schema: dict) -> str:
             nested = []
             fields = []
             for fname, fspec in ispec["fields"].items():
-                opt_omit = bool(fspec.get("optional", False))
+                opt_omit = bool(fspec.get("optional", False))  # type only: services always emit every key
                 cpp_t, is_opt = map_ts_type(
                     fspec["type"], known_types, iname, fname, nested, optional=opt_omit
                 )
-                fields.append((fname, cpp_t, is_opt, opt_omit))
+                fields.append((fname, cpp_t, is_opt, False))
             d, f, im = _render_struct_body(iname, fields, nested, known_types)
             decls.extend(d)
             decls.append("")

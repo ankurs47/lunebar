@@ -56,7 +56,7 @@ public:
     virtual ~ProcessExecutor() = default;
 
     [[nodiscard]] virtual Task<ProcessOutput>
-    run(const ProcessSpec& spec, std::chrono::milliseconds timeout, std::stop_token stop) = 0;
+    run(ProcessSpec spec, std::chrono::milliseconds timeout, std::stop_token stop) = 0;
 
     [[nodiscard]] virtual std::unique_ptr<ProcessStream> spawn(const ProcessSpec& spec,
                                                                ProcessCallbacks callbacks) = 0;

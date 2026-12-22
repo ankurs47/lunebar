@@ -17,7 +17,7 @@ run_planned(core::Scheduler& scheduler, FakeProcessExecutor::RunPlan plan, std::
 
 } // namespace
 
-core::Task<core::ProcessOutput> FakeProcessExecutor::run(const core::ProcessSpec& spec,
+core::Task<core::ProcessOutput> FakeProcessExecutor::run(core::ProcessSpec spec,
                                                          std::chrono::milliseconds timeout,
                                                          std::stop_token stop) {
     recorded_.push_back(spec);
