@@ -159,6 +159,7 @@ public:
     };
 
     [[nodiscard]] Awaiter operator co_await() && noexcept {
+        LUNEBAR_PRE(handle_, "awaiting an empty or moved-from Task");
         return Awaiter{std::exchange(handle_, {})};
     }
     [[nodiscard]] bool valid() const noexcept { return static_cast<bool>(handle_); }
@@ -185,6 +186,9 @@ template <typename T> Task<T&> TaskPromise<T&>::get_return_object() noexcept {
 
 /// Structured concurrency scope owning a `std::stop_source` and all spawned child tasks.
 /// Destroying the scope requests stop and destroys any still-suspended child coroutines cleanly.
+/// A child must not destroy its own scope: after an async resume the scope cannot tell which root
+/// frame is on the stack, and would destroy it. Destroy the scope from outside (e.g. via a posted
+/// callback).
 class TaskScope {
 public:
     using OnError = std::move_only_function<void(const Error&)>;

@@ -604,23 +604,18 @@ struct TrayItem {
 }
 
 [[nodiscard]] inline Value to_value(const AudioDevice& v) {
-    ValueObject out;
-    out.reserve(10);
-    out.emplace_back("id", to_value(v.id));
-    out.emplace_back("name", to_value(v.name));
-    if (v.short_name.has_value()) {
-        out.emplace_back("short_name", to_value(*v.short_name));
-    }
-    out.emplace_back("icon", to_value(v.icon));
-    if (v.form_factor.has_value()) {
-        out.emplace_back("form_factor", to_value(*v.form_factor));
-    }
-    out.emplace_back("volume", to_value(v.volume));
-    out.emplace_back("muted", to_value(v.muted));
-    out.emplace_back("default", to_value(v.default_));
-    out.emplace_back("ports", to_value(v.ports));
-    out.emplace_back("port", to_value(v.port));
-    return Value::object(std::move(out));
+    return Value::object({
+        {"id", to_value(v.id)},
+        {"name", to_value(v.name)},
+        {"short_name", to_value(v.short_name)},
+        {"icon", to_value(v.icon)},
+        {"form_factor", to_value(v.form_factor)},
+        {"volume", to_value(v.volume)},
+        {"muted", to_value(v.muted)},
+        {"default", to_value(v.default_)},
+        {"ports", to_value(v.ports)},
+        {"port", to_value(v.port)},
+    });
 }
 
 [[nodiscard]] inline AudioDevice from_value(const Value& v, std::type_identity<AudioDevice>, std::string_view ctx) {

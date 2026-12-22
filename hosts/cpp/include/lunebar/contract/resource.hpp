@@ -18,7 +18,7 @@ public:
 class ResourceTable {
 public:
     ResourceTable() = default;
-    ~ResourceTable() = default;
+    ~ResourceTable();
 
     ResourceTable(const ResourceTable&) = delete;
     ResourceTable& operator=(const ResourceTable&) = delete;

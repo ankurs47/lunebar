@@ -31,9 +31,8 @@ public:
         return recorded_;
     }
 
-    [[nodiscard]] core::Task<core::ProcessOutput> run(const core::ProcessSpec& spec,
-                                                      std::chrono::milliseconds timeout,
-                                                      std::stop_token stop) override;
+    [[nodiscard]] core::Task<core::ProcessOutput>
+    run(core::ProcessSpec spec, std::chrono::milliseconds timeout, std::stop_token stop) override;
 
     [[nodiscard]] std::unique_ptr<core::ProcessStream>
     spawn(const core::ProcessSpec& spec, core::ProcessCallbacks callbacks) override;
