@@ -1,0 +1,4 @@
+option('tests', type: 'boolean', value: true, description: 'Build Catch2 unit and integration tests')
+option('pch', type: 'boolean', value: true, description: 'Use precompiled headers for heavy external dependencies')
+option('hardening', type: 'boolean', value: true, description: 'Enable C++ standard library assertion hardening')
+option('fuzz', type: 'boolean', value: false, description: 'Build Clang libFuzzer targets')

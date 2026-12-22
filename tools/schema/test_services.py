@@ -77,6 +77,15 @@ class ServicesSchemaTests(unittest.TestCase):
         self.assertIn("hold: (intent: 'live') => void;", text)
         self.assertIn("export interface BuiltinServices {\n    demo: DemoService;\n}", text)
 
+    def test_render_cpp_tables_emits_enums_structs_and_metadata(self) -> None:
+        text = services.render_cpp_tables(SAMPLE)
+        self.assertIn("enum class SampleKind : std::uint8_t {", text)
+        self.assertIn("struct SampleSub {", text)
+        self.assertIn("struct DemoItem {", text)
+        self.assertIn("std::optional<std::string> note;", text)
+        self.assertIn("inline constexpr ServiceTable kDemo =", text)
+        self.assertIn("kAll = {&kDemo};", text)
+
     def test_validate_rejects_unknown_list_target(self) -> None:
         broken = {
             "services": {
