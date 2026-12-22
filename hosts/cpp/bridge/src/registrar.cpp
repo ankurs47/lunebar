@@ -115,7 +115,7 @@ Value Bridge::start_subscription(std::string_view name, SubscriptionFn& fn,
     const auto ended = std::make_shared<bool>(false);
     contract::bindings::EventEmitter events{
         [weak = weak_from_this(), id, callback, ended](std::string_view kind, Value payload) {
-            *ended = *ended || kind == "ended";
+            *ended = *ended || ends_subscription(kind);
             if (const auto bridge = weak.lock()) {
                 bridge->report(id, callback, kind, std::move(payload));
             }

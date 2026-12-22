@@ -5,6 +5,7 @@
 #include "lunebar/testing/fake_file_watcher.hpp"
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
+#include "lunebar/testing/fake_socket_connector.hpp"
 
 #include "../src/time_handlers.hpp"
 
@@ -67,6 +68,11 @@ constexpr contract::EmbeddedFile kFiles[] = {
                    "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
                    "globalThis.watch = __host.watch_file('/cfg/style.css', 1);\n"
                    "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/socket.js", "__host.set_dispatch((id, kind, payload) => "
+                    "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                    "globalThis.sock = __host.socket('/run/x.sock', 1);\n"},
+    {"t/socket_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
+                          "__host.free(__host.socket('/run/x.sock', 1));\n"},
     {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
                          "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
     {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
@@ -190,6 +196,7 @@ struct Fixture {
     testing::FakeProcessExecutor processes{scheduler};
     core::ThreadPool pool{1};
     testing::FakeFileWatcher watcher;
+    testing::FakeSocketConnector sockets;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -202,6 +209,7 @@ struct Fixture {
             .processes = processes,
             .pool = pool,
             .watcher = watcher,
+            .sockets = sockets,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
@@ -470,6 +478,43 @@ TEST_CASE("a fake file watcher skips a watch that a callback freed") {
     watcher.changed("/p");
     CHECK(second_calls == 0);
     CHECK(watcher.watched() == std::vector<std::string>{"/p"});
+}
+
+TEST_CASE("a socket reports ready, its lines, and its end", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/socket.js");
+    CHECK(f.sockets.open() == std::vector<std::string>{"/run/x.sock"});
+    f.sockets.ready();
+    f.sockets.data("one\ntw");
+    f.sockets.data("o\nthree");
+    f.sockets.end();
+    CHECK(f.records == std::vector<std::string>{
+                           "ready:null",
+                           R"(lines:"one")",
+                           R"(lines:"two")",
+                           R"(lines:"three")",
+                           R"(ended:{"error":null,"status":null,"stderr":""})",
+                       });
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().find("streams") == std::string::npos);
+}
+
+TEST_CASE("a socket that cannot connect fails once and is forgotten", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/socket.js");
+    f.sockets.ready("No such file or directory");
+    REQUIRE(f.records.size() == 1);
+    CHECK_THAT(f.records[0], Catch::Matchers::StartsWith(
+                                 R"(err:{"name":"Error","message":"No such file or directory")"));
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().find("streams") == std::string::npos);
+}
+
+TEST_CASE("freeing a socket closes it and it reports nothing", "[io]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/socket_freed.js");
+    CHECK(f.sockets.open().empty());
+    CHECK(f.records.empty());
 }
 
 TEST_CASE("freeing a stream stops the child and it reports nothing") {

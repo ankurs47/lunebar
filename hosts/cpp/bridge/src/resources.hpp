@@ -3,6 +3,7 @@
 #include "lunebar/contract/resource.hpp"
 #include "lunebar/core/files.hpp"
 #include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/socket.hpp"
 #include "lunebar/core/task.hpp"
 
 #include <stop_token>
@@ -49,6 +50,18 @@ public:
 
 private:
     std::unique_ptr<core::FileWatch> watch_;
+};
+
+/// A `socket`: freeing it closes the connection.
+class SocketResource final : public contract::Resource {
+public:
+    explicit SocketResource(std::unique_ptr<core::SocketConnection> connection) noexcept
+        : connection_(std::move(connection)) {}
+
+    [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
+
+private:
+    std::unique_ptr<core::SocketConnection> connection_;
 };
 
 /// A pending `timeout`: freeing it removes the timer.
