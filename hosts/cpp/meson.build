@@ -245,8 +245,8 @@ if get_option('tests')
             meson.current_source_dir() / 'ui/src',
         ],
     )
-    # `bridge` is the host's side of the protocol: `core` and `contract` and nothing else, so no
-    # engine, QuickJS or GLib (a header of its own folder is fine).
+    # `bridge` is the host's side of the protocol: `core`, `contract` and `ui` (so GTK, which
+    # `ui` brings), and no engine or QuickJS (a header of its own folder is fine).
     test(
         'bridge_layer_check',
         python3,
@@ -256,6 +256,9 @@ if get_option('tests')
             '--allow', 'lunebar/core/',
             '--allow', 'lunebar/contract/',
             '--allow', 'lunebar/bridge/',
+            '--allow', 'lunebar/ui/',
+            '--allow-system', 'glib',
+            '--allow-system', 'gtk',
             meson.current_source_dir() / 'include/lunebar/bridge',
             meson.current_source_dir() / 'bridge/src',
         ],
