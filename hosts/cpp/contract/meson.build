@@ -1,6 +1,9 @@
 contract_sources = files(
+    'src/engine_host.cpp',
     'src/host_error.cpp',
+    'src/js_error.cpp',
     'src/list_diff.cpp',
+    'src/module_loader.cpp',
     'src/resource.cpp',
     'src/value.cpp',
 )

@@ -83,6 +83,7 @@ if get_option('tests')
     core_test_exe = executable(
         'core_test',
         'core/tests/core_test.cpp',
+        'core/tests/text_path_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [core_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
@@ -92,6 +93,7 @@ if get_option('tests')
     contract_test_exe = executable(
         'contract_test',
         'contract/tests/contract_test.cpp',
+        'contract/tests/engine_contract_test.cpp',
         include_directories: lunebar_inc,
         dependencies: [contract_dep, testing_dep, quickjs_ng_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
