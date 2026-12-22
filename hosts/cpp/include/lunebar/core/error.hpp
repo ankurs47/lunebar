@@ -1,9 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
 #include <expected>
 #include <format>
-#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -17,11 +17,15 @@ enum class ErrorKind : std::uint8_t {
     Failed,
 };
 
-class Error : public std::runtime_error {
+/// Owns its message (not a `std::runtime_error`, whose reference-counted string is shared between
+/// copies and invisible to TSan): an `Error` copied to another thread shares nothing with the
+/// original.
+class Error : public std::exception {
 public:
-    Error(ErrorKind kind, const std::string& message) : std::runtime_error(message), kind_(kind) {}
+    Error(ErrorKind kind, std::string message) : kind_(kind), message_(std::move(message)) {}
 
     [[nodiscard]] ErrorKind kind() const noexcept { return kind_; }
+    [[nodiscard]] const char* what() const noexcept override { return message_.c_str(); }
 
     [[nodiscard]] static Error invalid_argument(const std::string& message) {
         return {ErrorKind::InvalidArgument, message};
@@ -38,6 +42,7 @@ public:
 
 private:
     ErrorKind kind_;
+    std::string message_;
 };
 
 template <typename T> using Result = std::expected<T, Error>;
