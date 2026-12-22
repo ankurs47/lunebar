@@ -22,14 +22,6 @@ struct Unref {
 };
 template <typename T> using Owned = std::unique_ptr<T, Unref>;
 
-/// The object that holds a property and the property's spec. `keep` owns the holder when it was
-/// reached through a property, whose getter may have made it just now.
-struct Located {
-    GObject* holder;
-    GParamSpec* spec;
-    Owned<GObject> keep;
-};
-
 std::string with_dashes(std::string_view name) {
     std::string out(name);
     std::ranges::replace(out, '_', '-');
@@ -63,12 +55,12 @@ Owned<GObject> property_object(GObject* owner, GParamSpec* spec) {
     return Owned<GObject>(G_OBJECT(g_value_dup_object(held.get())));
 }
 
-Located locate(GObject* object, std::string_view name) {
+LocatedProperty locate_property(GObject* object, std::string_view name) {
     reject_nul(name, "a property name");
     const auto type_name = G_OBJECT_TYPE_NAME(object);
     if (const auto dot = name.find('.'); dot != std::string_view::npos) {
         const auto holder_name = name.substr(0, dot);
-        const auto [owner, spec, owner_keep] = locate(object, holder_name);
+        const auto [owner, spec, owner_keep] = locate_property(object, holder_name);
         // Reading a write-only property is a GLib critical.
         if ((spec->flags & G_PARAM_READABLE) == 0) {
             throw HostError::invalid(std::format("{}.{} isn't readable", type_name, holder_name));
@@ -78,7 +70,7 @@ Located locate(GObject* object, std::string_view name) {
         if (inner == nullptr) {
             throw HostError::invalid(std::format("{}.{} holds no object", type_name, holder_name));
         }
-        auto found = locate(inner.get(), name.substr(dot + 1));
+        auto found = locate_property(inner.get(), name.substr(dot + 1));
         if (found.keep == nullptr) {
             found.keep = std::move(inner);
         }
@@ -252,8 +244,12 @@ bool beyond_float_range(GParamSpec* spec, const Value& value) {
 
 } // namespace
 
+LocatedProperty PropertyBinder::locate(GObject* object, std::string_view name) {
+    return locate_property(object, name);
+}
+
 void PropertyBinder::set(GObject* object, std::string_view name, const Value& value) const {
-    const auto [holder, spec, keep] = locate(object, name);
+    const auto [holder, spec, keep] = locate_property(object, name);
     const auto type_name = G_OBJECT_TYPE_NAME(holder);
     check_popover_shown(holder, spec->name, value);
     if ((spec->flags & G_PARAM_WRITABLE) == 0 || (spec->flags & G_PARAM_CONSTRUCT_ONLY) != 0) {
@@ -341,7 +337,7 @@ Value read_value(GType type, const GValue* held, std::string_view name) {
 } // namespace
 
 Value PropertyBinder::get(GObject* object, std::string_view name) const {
-    const auto [holder, spec, keep] = locate(object, name);
+    const auto [holder, spec, keep] = locate_property(object, name);
     if ((spec->flags & G_PARAM_READABLE) == 0) {
         throw HostError::invalid(
             std::format("{}.{} can't be read", G_OBJECT_TYPE_NAME(holder), name));

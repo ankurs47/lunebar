@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lunebar/contract/resource.hpp"
+#include "lunebar/ui/events.hpp"
 #include "lunebar/ui/widgets.hpp"
 
 #include <gtk/gtk.h>
@@ -26,6 +27,18 @@ public:
 
 private:
     GtkWidget* widget_;
+};
+
+/// A widget event JS listens to: freeing the handle disconnects it.
+class ConnectionResource final : public contract::Resource {
+public:
+    explicit ConnectionResource(std::unique_ptr<ui::Connection> connection) noexcept
+        : connection_(std::move(connection)) {}
+
+    [[nodiscard]] std::string_view kind() const noexcept override { return "handlers"; }
+
+private:
+    std::unique_ptr<ui::Connection> connection_;
 };
 
 } // namespace lunebar::bridge

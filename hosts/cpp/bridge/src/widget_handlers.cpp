@@ -85,19 +85,26 @@ Value WidgetHandlers::inspect(std::uint32_t widget) {
     });
 }
 
-Value WidgetHandlers::invoke(std::uint32_t /*widget*/, std::string method,
-                             std::span<const Value> /*args*/) {
-    throw HostError::failed(std::format("widget method '{}' is not built yet", method));
+Value WidgetHandlers::invoke(std::uint32_t widget, std::string method,
+                             std::span<const Value> args) {
+    ui::invoke_method(require(widget), method, args,
+                      [this](std::uint32_t id) { return require(id); });
+    return {};
 }
 
-Value WidgetHandlers::emit(std::uint32_t /*widget*/, std::string event, const Value& /*value*/) {
-    throw HostError::failed(std::format("widget event '{}' is not built yet", event));
+Value WidgetHandlers::emit(std::uint32_t widget, std::string event, const Value& value) {
+    ui::emit_event(require(widget), event, value);
+    return {};
 }
 
 std::unique_ptr<contract::Resource>
-WidgetHandlers::connect(std::uint32_t /*widget*/, std::string event,
-                        contract::bindings::EventEmitter /*events*/) {
-    throw HostError::failed(std::format("widget event '{}' is not built yet", event));
+WidgetHandlers::connect(std::uint32_t widget, std::string event,
+                        contract::bindings::EventEmitter events) {
+    // The sink is copied into GTK callbacks, which the emitter (move-only) cannot be.
+    auto shared = std::make_shared<contract::bindings::EventEmitter>(std::move(events));
+    auto connection = ui::connect_event(
+        require(widget), event, [shared](Value value) { shared->emit("event", std::move(value)); });
+    return std::make_unique<ConnectionResource>(std::move(connection));
 }
 
 } // namespace lunebar::bridge

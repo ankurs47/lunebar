@@ -38,6 +38,32 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "__host.record(JSON.stringify(__host.handle_counts()));\n"
      "__host.free(box); __host.free(a); __host.free(c);\n"
      "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/events.js",
+     "__host.set_dispatch((id, kind, payload) => "
+     "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+     "const button = __host.widget('button'), toggle = __host.widget('switch');\n"
+     "const scale = __host.widget('scale'), label = __host.widget('label');\n"
+     "__host.connect(button, 'clicked', 1);\n"
+     "const second = __host.connect(button, 'clicked', 2);\n"
+     "__host.emit(button, 'clicked', null);\n"
+     "__host.free(second);\n"
+     "__host.emit(button, 'clicked', null);\n"
+     "__host.connect(toggle, 'toggle', 3);\n__host.emit(toggle, 'toggle', null);\n"
+     "__host.set(scale, 'adjustment.upper', 100);\n"
+     "__host.connect(scale, 'change', 4);\n__host.emit(scale, 'change', 150);\n"
+     "__host.connect(label, 'notify::label', 5);\n__host.set(label, 'label', 'x');\n"
+     "__host.record(JSON.stringify(__host.handle_counts()));\n"
+     "const grid = __host.widget('grid'), cell = __host.widget('label');\n"
+     "__host.invoke(grid, 'attach', cell, 1, 2, 0);\n"
+     "__host.record(JSON.stringify(__host.inspect(grid).children[0].cell));\n"
+     "__host.invoke(grid, 'attach', cell, 3, 0, 2);\n"
+     "__host.record(JSON.stringify(__host.inspect(grid).children[0].cell));\n"
+     "const grab = f => { try { f(); } catch (e) { __host.record(`${e.name}: ${e.message}`); } };\n"
+     "grab(() => __host.connect(label, 'clicked', 6));\n"
+     "grab(() => __host.connect(label, 'wiggle', 6));\n"
+     "grab(() => __host.emit(label, 'wiggle', null));\n"
+     "grab(() => __host.emit(scale, 'change', 'far'));\n"
+     "grab(() => __host.invoke(label, 'attach', cell, 0, 0, 1));\n"},
     {"t/errors.js",
      "const label = __host.widget('label');\n"
      "const grab = f => { try { f(); } catch (e) { __host.record(`${e.name}: ${e.message}`); } };\n"
@@ -113,6 +139,29 @@ TEST_CASE("widgets are built, classed and placed in order, and freeing one takes
     CHECK(f.records[7] == R"({"widgets":3})");
     CHECK(f.records[8] == "{}");
     CHECK(f.bridge->handles().live_count() == 0);
+}
+
+TEST_CASE("widget events are delivered, a freed connection is silent, and methods act",
+          "[ui][widgets]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/events.js");
+    const std::vector<std::string> expected{
+        "1:event:null",
+        "2:event:null",
+        "1:event:null",
+        "3:event:true",
+        "4:event:100",
+        "5:event:null",
+        R"({"handlers":4,"widgets":4})",
+        R"({"column":1,"row":2,"width":1})",
+        R"({"column":3,"row":0,"width":2})",
+        "TypeError: clicked: not a button",
+        "TypeError: no event 'wiggle'",
+        "TypeError: can't emit 'wiggle'",
+        "TypeError: argument 3: expected a number, got a string",
+        "TypeError: GtkLabel has no method 'attach'",
+    };
+    CHECK(f.records == expected);
 }
 
 TEST_CASE("a bad widget call is a TypeError, and a freed widget is ignored", "[ui][widgets]") {
