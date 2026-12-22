@@ -188,7 +188,7 @@ TEST_CASE("GlibScheduler::post is thread-safe and a failing job does not escape"
     GlibScheduler sched(loop.get());
 
     std::atomic<int> ran{0};
-    std::thread worker([&sched, &ran] {
+    std::jthread worker([&sched, &ran] { // joins on a failed REQUIRE too
         for (int i = 0; i < 50; ++i) {
             sched.post([&ran] { ++ran; });
         }

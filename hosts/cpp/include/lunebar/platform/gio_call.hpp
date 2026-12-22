@@ -27,7 +27,7 @@ using GioResult = std::invoke_result_t<Finish&, const Glib::RefPtr<Gio::AsyncRes
 
 namespace detail {
 
-/// Ends the GIO call (always, even for a coroutine that has gone) and hands the outcome over.
+/// Ends the GIO call and hands the outcome over: only called while the operation is still wanted.
 template <typename Finish>
 void finish_gio_call(const core::Completion<GioResult<Finish>>& done, Finish& finish,
                      const Glib::RefPtr<Gio::AsyncResult>& async_result) {

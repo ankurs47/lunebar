@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lunebar/core/async_op.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
@@ -47,119 +48,32 @@ public:
     [[nodiscard]] auto run(Scheduler& scheduler, std::stop_token stop, Fn work)
         -> Task<std::invoke_result_t<Fn>> {
         using Result = std::invoke_result_t<Fn>;
-        if (stop.stop_requested()) {
-            throw Error::cancelled();
-        }
-
-        struct Empty {};
-        struct RunState {
-            std::atomic<bool> cancelled{false};
-            std::atomic<bool> worker_finished{false};
-            // Touched strictly on `scheduler`'s thread:
-            bool destroyed = false;
-            bool resumed = false;
-            bool resumed_by_worker = false;
-            std::coroutine_handle<> continuation;
-            // Written only by the worker before `worker_finished.store(true, release)`:
-            std::exception_ptr exception;
-            std::conditional_t<std::is_void_v<Result>, Empty, std::optional<Result>> value;
-        };
-
-        struct RunAwaiter {
-            ThreadPool& pool;
-            Scheduler& scheduler;
-            std::stop_token stop;
-            Fn work;
-            std::shared_ptr<RunState> state = std::make_shared<RunState>();
-            std::unique_ptr<std::stop_callback<std::function<void()>>> stop_cb = nullptr;
-
-            ~RunAwaiter() {
-                state->destroyed = true;
-                state->cancelled.store(true, std::memory_order_release);
-                stop_cb.reset();
-            }
-
-            [[nodiscard]] bool await_ready() const noexcept { return stop.stop_requested(); }
-
-            void await_suspend(std::coroutine_handle<> h) {
-                state->continuation = h;
-                auto st = state;
-                auto* sched = &scheduler;
-
-                stop_cb = std::make_unique<std::stop_callback<std::function<void()>>>(
-                    stop, [st, sched]() {
-                        st->cancelled.store(true, std::memory_order_release);
-                        sched->post([st]() {
-                            if (st->destroyed || st->resumed) {
-                                return;
-                            }
-                            st->resumed = true;
-                            st->resumed_by_worker = false;
-                            st->continuation.resume();
-                        });
-                    });
-
-                const bool accepted = pool.enqueue([st, sched, fn = std::move(work)]() mutable {
-                    if (st->cancelled.load(std::memory_order_acquire)) {
+        co_return co_await await_callback<Result>(
+            scheduler, std::move(stop),
+            [this, work = std::move(work)](const Completion<Result>& done) mutable {
+                // Set on cancel: a job still queued is skipped (one already running finishes
+                // and its late completion is dropped).
+                auto cancelled = std::make_shared<std::atomic<bool>>(false);
+                const bool accepted = enqueue([done, cancelled, fn = std::move(work)]() mutable {
+                    if (cancelled->load(std::memory_order_acquire)) {
                         return;
                     }
                     try {
                         if constexpr (std::is_void_v<Result>) {
                             fn();
+                            done.set_done();
                         } else {
-                            st->value.emplace(fn());
+                            done.set_value(fn());
                         }
                     } catch (...) {
-                        st->exception = std::current_exception();
+                        done.set_error(current_exception_as_error());
                     }
-                    st->worker_finished.store(true, std::memory_order_release);
-                    sched->post([st]() {
-                        if (st->destroyed || st->resumed) {
-                            return;
-                        }
-                        st->resumed = true;
-                        st->resumed_by_worker = true;
-                        st->continuation.resume();
-                    });
                 });
-
                 if (!accepted) {
-                    st->exception =
-                        std::make_exception_ptr(Error::failed("thread pool is shutting down"));
-                    st->worker_finished.store(true, std::memory_order_release);
-                    sched->post([st]() {
-                        if (st->destroyed || st->resumed) {
-                            return;
-                        }
-                        st->resumed = true;
-                        st->resumed_by_worker = true;
-                        st->continuation.resume();
-                    });
+                    throw Error::failed("thread pool is shutting down");
                 }
-            }
-
-            Result await_resume() {
-                if (!state->resumed_by_worker) {
-                    throw Error::cancelled();
-                }
-                const bool done = state->worker_finished.load(std::memory_order_acquire);
-                LUNEBAR_ASSERT(done, "worker completion resumed without release flag");
-                if (state->exception) {
-                    std::rethrow_exception(state->exception);
-                }
-                if constexpr (!std::is_void_v<Result>) {
-                    LUNEBAR_ASSERT(state->value.has_value(),
-                                   "ThreadPool::run completed without value");
-                    return std::move(*state->value);
-                }
-            }
-        };
-
-        if constexpr (std::is_void_v<Result>) {
-            co_await RunAwaiter{*this, scheduler, std::move(stop), std::move(work)};
-        } else {
-            co_return co_await RunAwaiter{*this, scheduler, std::move(stop), std::move(work)};
-        }
+                return [cancelled]() { cancelled->store(true, std::memory_order_release); };
+            });
     }
 
 private:
