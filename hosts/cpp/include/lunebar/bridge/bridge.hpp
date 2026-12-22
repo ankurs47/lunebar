@@ -24,6 +24,7 @@ namespace lunebar::bridge {
 
 class Bridge;
 class CoreHandlers;
+class TimeHandlers;
 
 using FunctionFn = contract::HostFn;
 /// A request: parsed arguments in, the answer out; it ends when `stop` is requested.
@@ -139,6 +140,7 @@ private:
     contract::ResourceTable handles_;
     std::unique_ptr<contract::EngineHost> host_;
     std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<TimeHandlers> time_handlers_;
     std::unique_ptr<contract::Engine> engine_;
 };
 

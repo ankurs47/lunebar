@@ -20,7 +20,8 @@ public:
 
     [[nodiscard]] core::Clock::time_point now() const override { return now_; }
     void post(std::move_only_function<void()> fn) override;
-    void idle(std::move_only_function<void()> fn) override;
+    [[nodiscard]] core::TimerId idle(core::IdlePriority priority,
+                                     std::move_only_function<void()> fn) override;
     [[nodiscard]] core::TimerId after(std::chrono::milliseconds delay,
                                       std::move_only_function<void()> fn) override;
     void cancel_timer(core::TimerId id) override;
@@ -46,12 +47,18 @@ private:
         std::move_only_function<void()> fn;
     };
 
+    struct IdleEntry {
+        core::TimerId id = 0;
+        core::IdlePriority priority = core::IdlePriority::Default;
+        std::move_only_function<void()> fn;
+    };
+
     core::Clock::time_point now_{};
     core::TimerId next_id_ = 1;
     mutable std::mutex post_mutex_;
     std::condition_variable post_cv_;
     std::deque<std::move_only_function<void()>> posts_;
-    std::deque<std::move_only_function<void()>> idles_;
+    std::vector<IdleEntry> idles_;
     std::vector<TimerEntry> timers_;
 };
 

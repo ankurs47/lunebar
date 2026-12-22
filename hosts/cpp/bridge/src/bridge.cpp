@@ -7,6 +7,7 @@
 #include "core_handlers.hpp"
 #include "functions.hpp"
 #include "resources.hpp"
+#include "time_handlers.hpp"
 
 #include <format>
 #include <utility>
@@ -44,7 +45,8 @@ void Bridge::install_host_functions() {
     Registrar registrar(*this);
     contract::bindings::core::register_handlers(registrar, *core_handlers_);
     register_tokens(registrar, *this);
-    register_timers(registrar, *this);
+    time_handlers_ = std::make_unique<TimeHandlers>(*this);
+    contract::bindings::time::register_handlers(registrar, *time_handlers_);
     if (options_.register_functions) {
         options_.register_functions(registrar);
     }

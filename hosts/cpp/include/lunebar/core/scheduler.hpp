@@ -9,6 +9,11 @@ namespace lunebar::core {
 using TimerId = std::uint64_t;
 using Clock = std::chrono::steady_clock;
 
+/// When an idle job runs relative to other work, as in GLib: `BeforeDraw` runs ahead of the
+/// frame (what the reactive flush wants), `Default` once the loop has nothing else due, `Low`
+/// after that.
+enum class IdlePriority { BeforeDraw, Default, Low };
+
 /// Virtual timer and main-loop scheduler interface (`GlibScheduler` in prod, `FakeScheduler` in
 /// tests).
 class Scheduler {
@@ -17,7 +22,9 @@ public:
 
     [[nodiscard]] virtual Clock::time_point now() const = 0;
     virtual void post(std::move_only_function<void()> fn) = 0;
-    virtual void idle(std::move_only_function<void()> fn) = 0;
+    /// Runs `fn` when the loop is idle; `cancel_timer` removes it before it runs.
+    [[nodiscard]] virtual TimerId idle(IdlePriority priority,
+                                       std::move_only_function<void()> fn) = 0;
     [[nodiscard]] virtual TimerId after(std::chrono::milliseconds delay,
                                         std::move_only_function<void()> fn) = 0;
     virtual void cancel_timer(TimerId id) = 0;
