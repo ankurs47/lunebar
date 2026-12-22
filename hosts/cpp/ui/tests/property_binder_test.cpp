@@ -16,7 +16,7 @@ using contract::Value;
 namespace {
 
 struct WidgetRef {
-    explicit WidgetRef(GtkWidget* widget) : widget(widget) { g_object_ref_sink(widget); }
+    explicit WidgetRef(GtkWidget* created) : widget(created) { g_object_ref_sink(widget); }
     ~WidgetRef() { g_object_unref(widget); }
     WidgetRef(const WidgetRef&) = delete;
     WidgetRef& operator=(const WidgetRef&) = delete;
