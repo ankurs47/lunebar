@@ -142,6 +142,16 @@ if get_option('tests')
     # Needs a display: it skips (77) outside tools/bench/run.sh.
     test('ui_tests', ui_test_exe)
 
+    widgets_test_exe = executable(
+        'widgets_test',
+        'ui/tests/ui_main.cpp',
+        'bridge/tests/widgets_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [bridge_dep, engine_dep, testing_dep, dependency('catch2')],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('widgets_tests', widgets_test_exe)
+
     platform_test_exe = executable(
         'platform_test',
         'platform/tests/platform_test.cpp',

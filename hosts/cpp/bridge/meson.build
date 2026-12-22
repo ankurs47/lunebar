@@ -3,22 +3,23 @@ bridge_sources = files(
     'src/core_handlers.cpp',
     'src/registrar.cpp',
     'src/time_handlers.cpp',
+    'src/widget_handlers.cpp',
     'src/tokens.cpp',
 )
 
 # `bridge` is the host's side of the host-JS protocol: the `u32` handle table, requests and
 # subscriptions, and the host functions over typed C++ APIs. It reaches the engine only through
-# `contract::Engine`, so it does not depend on `engine`.
+# `contract::Engine`, so it does not depend on `engine`. Widgets come from `ui`.
 bridge_lib = static_library(
     'lunebar_bridge',
     bridge_sources,
     include_directories: [lunebar_inc, include_directories('src')],
-    dependencies: [core_dep, contract_dep],
+    dependencies: [core_dep, contract_dep, ui_dep],
     cpp_args: lunebar_cpp_args,
 )
 
 bridge_dep = declare_dependency(
     include_directories: lunebar_inc,
     link_with: bridge_lib,
-    dependencies: [core_dep, contract_dep],
+    dependencies: [core_dep, contract_dep, ui_dep],
 )
