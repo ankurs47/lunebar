@@ -22,6 +22,21 @@ TEST_CASE("format_time formats an instant in a zone", "[core][time]") {
     REQUIRE_NOTHROW(format_time("%H", kInstant, std::nullopt));
 }
 
+TEST_CASE("format_time has GLib's directives that libc lacks", "[core][time]") {
+    REQUIRE(format_time("%f", kInstant, "UTC") == "500000");
+    REQUIRE(format_time("%:z", kInstant, "Asia/Kolkata") == "+05:30");
+    REQUIRE(format_time("%:z", kInstant, "America/St_Johns") == "-03:30");
+    // Epoch seconds do not depend on the process's own zone.
+    REQUIRE(format_time("%s", kInstant, "Asia/Kolkata") == "1767350527");
+    REQUIRE(format_time("%%f %%s %%:z", kInstant, "UTC") == "%f %s %:z");
+    REQUIRE(format_time("%f", -1, "UTC") == "999999");
+}
+
+TEST_CASE("format_time keeps a long or empty result", "[core][time]") {
+    REQUIRE(format_time("%300Y", kInstant, "UTC").size() == 300);
+    REQUIRE_THROWS_AS(format_time("%9999999Y", kInstant, "UTC"), Error);
+}
+
 TEST_CASE("format_time floors a time before the epoch", "[core][time]") {
     REQUIRE(format_time("%F %T", -1, "UTC") == "1969-12-31 23:59:59");
     REQUIRE(format_time("%F %T", -1'000'000, "UTC") == "1969-12-31 23:59:59");
@@ -31,5 +46,7 @@ TEST_CASE("format_time refuses what it cannot format", "[core][time]") {
     REQUIRE_THROWS_AS(format_time("%H", kInstant, "Mars/Olympus"), Error);
     REQUIRE_THROWS_AS(format_time("%H", INT64_MAX, "UTC"), Error);
     REQUIRE_THROWS_AS(format_time("%H", INT64_MIN, "UTC"), Error);
+    // The last second of year 9999 is out of range once a zone adds its offset.
+    REQUIRE_THROWS_AS(format_time("%Y", 253'402'300'799'000'000, "Asia/Kolkata"), Error);
     REQUIRE_THROWS_AS(format_time(std::string_view("%H\0%M", 5), kInstant, "UTC"), Error);
 }
