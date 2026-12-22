@@ -86,7 +86,7 @@ repos:
         name: clang-format (hosts/cpp)
         language: system
         entry: sh -c 'command -v clang-format >/dev/null || exit 0; clang-format --dry-run --Werror "$@"' --
-        files: ^hosts/cpp/(include|core|contract|testing)/.*\.(hpp|cpp)$
+        files: ^hosts/cpp/(include|core|contract|platform|testing)/.*\.(hpp|cpp)$
         exclude: /generated/
       # The JS layer's and the JS tests' JSDoc types, settings in tsconfig.json (#95): strict, no
       # emit (QuickJS-ng runs the .js files as they are), no DOM (the bar has no document or

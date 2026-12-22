@@ -100,7 +100,7 @@ if get_option('tests')
         'platform_test',
         'platform/tests/platform_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [platform_dep, testing_dep, catch2_dep],
+        dependencies: [platform_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('platform_tests', platform_test_exe)

@@ -4,6 +4,7 @@
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
 
+#include <giomm/error.h>
 #include <giomm/init.h>
 #include <giomm/subprocess.h>
 #include <glib.h>
@@ -13,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
@@ -73,13 +75,25 @@ private:
 };
 
 /// Lines `core::log` sent to GLib, captured by the process-wide writer (set once, before any log).
-std::vector<std::pair<std::string, std::string>>& captured_logs() {
-    static std::vector<std::pair<std::string, std::string>> lines;
+struct CapturedLine {
+    GLogLevelFlags level;
+    std::string domain;
+    std::string message;
+};
+
+std::mutex& captured_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+/// Callers hold `captured_mutex()`: GLib may log from any thread while the writer is installed.
+std::vector<CapturedLine>& captured_logs() {
+    static std::vector<CapturedLine> lines;
     return lines;
 }
 
-GLogWriterOutput capture_writer([[maybe_unused]] GLogLevelFlags level, const GLogField* fields,
-                                gsize count, [[maybe_unused]] gpointer user_data) {
+GLogWriterOutput capture_writer(GLogLevelFlags level, const GLogField* fields, gsize count,
+                                [[maybe_unused]] gpointer user_data) {
     std::string domain;
     std::string message;
     for (gsize i = 0; i < count; ++i) {
@@ -95,7 +109,8 @@ GLogWriterOutput capture_writer([[maybe_unused]] GLogLevelFlags level, const GLo
             message = value;
         }
     }
-    captured_logs().emplace_back(domain, message);
+    const std::scoped_lock lock(captured_mutex());
+    captured_logs().push_back({level, domain, message});
     return G_LOG_WRITER_HANDLED;
 }
 
@@ -108,23 +123,31 @@ void install_capture_writer() {
     (void)installed;
 }
 
-/// A GIO call that waits for `proc` to exit.
+/// A GIO call that waits for `proc` to exit. `finish_calls`, when given, counts `finish` runs.
 auto wait_for(const Glib::RefPtr<Gio::Subprocess>& proc, GlibScheduler& sched,
-              std::chrono::milliseconds timeout, std::stop_token stop) {
+              std::chrono::milliseconds timeout, std::stop_token stop,
+              std::shared_ptr<int> finish_calls = nullptr) {
     return platform::gio_call(
         sched, timeout, std::move(stop),
         [proc](const Gio::SlotAsyncReady& slot, const Glib::RefPtr<Gio::Cancellable>& cancellable) {
             proc->wait_async(slot, cancellable);
         },
-        [proc](const Glib::RefPtr<Gio::AsyncResult>& result) { proc->wait_finish(result); });
+        [proc,
+         finish_calls = std::move(finish_calls)](const Glib::RefPtr<Gio::AsyncResult>& result) {
+            if (finish_calls) {
+                ++*finish_calls;
+            }
+            proc->wait_finish(result);
+        });
 }
 
 /// Runs `wait_for` and records the outcome: the exit status's success, or the error kind.
 Task<void> wait_and_record(Glib::RefPtr<Gio::Subprocess> proc, GlibScheduler& sched,
                            std::chrono::milliseconds timeout, std::stop_token stop,
-                           std::optional<bool>& finished, std::optional<ErrorKind>& failure) {
+                           std::optional<bool>& finished, std::optional<ErrorKind>& failure,
+                           std::shared_ptr<int> finish_calls = nullptr) {
     try {
-        co_await wait_for(proc, sched, timeout, std::move(stop));
+        co_await wait_for(proc, sched, timeout, std::move(stop), std::move(finish_calls));
         finished = true;
     } catch (const Error& err) {
         failure = err.kind();
@@ -170,6 +193,8 @@ TEST_CASE("GlibScheduler::post is thread-safe and a failing job does not escape"
             sched.post([&ran] { ++ran; });
         }
     });
+    // Dispatching while the worker still posts, so TSan sees the two sides race for real.
+    REQUIRE(loop.pump([&ran] { return ran >= 10; }));
     worker.join();
     sched.post([] { throw Error::failed("job failed"); });
     sched.post([&ran] { ++ran; });
@@ -223,10 +248,13 @@ TEST_CASE("gio_call returns the finished result", "[platform][gio_call]") {
     std::optional<bool> finished;
     std::optional<ErrorKind> failure;
     auto proc = Gio::Subprocess::create({"true"});
-    scope.spawn(wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure));
+    auto finish_calls = std::make_shared<int>(0);
+    scope.spawn(
+        wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure, finish_calls));
     REQUIRE(loop.pump([&] { return finished || failure; }));
     REQUIRE_FALSE(failure);
     REQUIRE(finished == true);
+    REQUIRE(*finish_calls == 1);
     loop.reap(proc);
 }
 
@@ -238,13 +266,16 @@ TEST_CASE("gio_call cancels the GIO call when stopped", "[platform][gio_call]") 
     std::optional<bool> finished;
     std::optional<ErrorKind> failure;
     auto proc = sleeper("5");
-    scope.spawn(wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure));
+    auto finish_calls = std::make_shared<int>(0);
+    scope.spawn(
+        wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure, finish_calls));
     REQUIRE_FALSE(finished);
 
     scope.request_stop();
     REQUIRE(loop.pump([&] { return failure.has_value(); }));
     REQUIRE(failure == ErrorKind::Cancelled);
-    loop.reap(proc);
+    loop.reap(proc); // GIO's own cancelled callback arrives here: finish must not run for it
+    REQUIRE(*finish_calls == 0);
 }
 
 TEST_CASE("gio_call times out and cancels the GIO call", "[platform][gio_call]") {
@@ -255,11 +286,14 @@ TEST_CASE("gio_call times out and cancels the GIO call", "[platform][gio_call]")
     std::optional<bool> finished;
     std::optional<ErrorKind> failure;
     auto proc = sleeper("5");
-    scope.spawn(wait_and_record(proc, sched, 30ms, scope.stop_token(), finished, failure));
+    auto finish_calls = std::make_shared<int>(0);
+    scope.spawn(
+        wait_and_record(proc, sched, 30ms, scope.stop_token(), finished, failure, finish_calls));
     REQUIRE(loop.pump([&] { return failure.has_value(); }));
     REQUIRE(failure == ErrorKind::TimedOut);
     REQUIRE_FALSE(finished);
     loop.reap(proc);
+    REQUIRE(*finish_calls == 0);
 }
 
 TEST_CASE("gio_call ignores a late callback after the coroutine is destroyed",
@@ -270,15 +304,18 @@ TEST_CASE("gio_call ignores a late callback after the coroutine is destroyed",
 
     std::optional<bool> finished;
     std::optional<ErrorKind> failure;
+    auto finish_calls = std::make_shared<int>(0);
     {
         TaskScope scope;
-        scope.spawn(wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure));
+        scope.spawn(
+            wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure, finish_calls));
         // Destroying the scope destroys the suspended coroutine while the GIO call is in flight.
     }
     proc->force_exit();
     loop.pump_for(100ms); // the cancelled/exit callbacks arrive now; they must be ignored
     REQUIRE_FALSE(finished);
     REQUIRE_FALSE(failure);
+    REQUIRE(*finish_calls == 0);
     loop.reap(proc);
 }
 
@@ -294,18 +331,76 @@ TEST_CASE("gio_call fails fast when already stopped", "[platform][gio_call]") {
     scope.spawn(wait_and_record(proc, sched, 2s, scope.stop_token(), finished, failure));
     loop.pump_for(10ms);
     REQUIRE_FALSE(finished);
+    REQUIRE(failure == ErrorKind::Cancelled);
+    REQUIRE(scope.active_count() == 0);
     loop.reap(proc);
 }
 
 TEST_CASE("GLib log sink forwards core logs with the target as domain", "[platform][log]") {
     install_capture_writer();
     platform::install_glib_log_sink();
-    captured_logs().clear();
+    {
+        const std::scoped_lock lock(captured_mutex());
+        captured_logs().clear();
+    }
 
     core::log_warn("network", "link {} is down", "wlan0");
-    REQUIRE(captured_logs().size() == 1);
-    REQUIRE(captured_logs()[0].first == "network");
-    REQUIRE(captured_logs()[0].second == "link wlan0 is down");
+    core::log_error("audio", "device lost");
+    core::log_info("app", "ready");
 
+    const std::scoped_lock lock(captured_mutex());
+    REQUIRE(captured_logs().size() == 3);
+    REQUIRE(captured_logs()[0].domain == "network");
+    REQUIRE(captured_logs()[0].message == "link wlan0 is down");
+    REQUIRE(captured_logs()[0].level == G_LOG_LEVEL_WARNING);
+    // Error maps to CRITICAL: G_LOG_LEVEL_ERROR would abort the process.
+    REQUIRE(captured_logs()[1].level == G_LOG_LEVEL_CRITICAL);
+    REQUIRE(captured_logs()[2].level == G_LOG_LEVEL_MESSAGE);
     core::set_log_sink(nullptr);
+}
+
+TEST_CASE("error_from_glib maps GIO error codes", "[platform][gio_call]") {
+    const Gio::Error cancelled(Gio::Error::CANCELLED, "x");
+    const Gio::Error timed_out(Gio::Error::TIMED_OUT, "x");
+    const Gio::Error other(Gio::Error::NOT_FOUND, "x");
+    REQUIRE(platform::error_from_glib(cancelled).kind() == ErrorKind::Cancelled);
+    REQUIRE(platform::error_from_glib(timed_out).kind() == ErrorKind::TimedOut);
+    REQUIRE(platform::error_from_glib(other).kind() == ErrorKind::Failed);
+}
+
+TEST_CASE("gio_call carries a value and translates a throwing start", "[platform][gio_call]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    TaskScope scope;
+
+    std::optional<int> value;
+    std::optional<ErrorKind> failure;
+    auto proc = Gio::Subprocess::create({"true"});
+    scope.spawn([](Glib::RefPtr<Gio::Subprocess> p, GlibScheduler& s, std::optional<int>& out,
+                   std::optional<ErrorKind>& err) -> Task<void> {
+        try {
+            out = co_await platform::gio_call(
+                s, 2s, std::stop_token{},
+                [p](const Gio::SlotAsyncReady& slot, const Glib::RefPtr<Gio::Cancellable>& c) {
+                    p->wait_async(slot, c);
+                },
+                [p](const Glib::RefPtr<Gio::AsyncResult>& r) {
+                    p->wait_finish(r);
+                    return 42;
+                });
+            // A `start` that throws at once surfaces as a core::Error.
+            co_await platform::gio_call(
+                s, 2s, std::stop_token{},
+                [](const Gio::SlotAsyncReady&, const Glib::RefPtr<Gio::Cancellable>&) {
+                    throw Gio::Error(Gio::Error::NOT_FOUND, "no such thing");
+                },
+                [](const Glib::RefPtr<Gio::AsyncResult>&) {});
+        } catch (const Error& e) {
+            err = e.kind();
+        }
+    }(proc, sched, value, failure));
+    REQUIRE(loop.pump([&] { return failure.has_value(); }));
+    REQUIRE(value == 42);
+    REQUIRE(failure == ErrorKind::Failed);
+    loop.reap(proc);
 }

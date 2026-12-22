@@ -4,6 +4,7 @@
 
 #include <glib.h>
 
+#include <cstdio>
 #include <string>
 #include <utility>
 
@@ -28,14 +29,18 @@ GLogLevelFlags glib_level(core::LogLevel level) noexcept {
 }
 
 void glib_sink(core::LogLevel level, std::string_view target, std::string_view message) noexcept {
-    // string_views are not NUL-terminated, so copy both for GLib's `-1` (NUL-terminated) fields.
-    const std::string domain(target);
-    const std::string text(message);
-    const GLogField fields[] = {
-        {"GLIB_DOMAIN", domain.c_str(), -1},
-        {"MESSAGE", text.c_str(), -1},
-    };
-    g_log_structured_array(glib_level(level), fields, std::size(fields));
+    try {
+        // string_views are not NUL-terminated: copy both for GLib's `-1` (NUL-terminated) fields.
+        const std::string domain(target);
+        const std::string text(message);
+        const GLogField fields[] = {
+            {"GLIB_DOMAIN", domain.c_str(), -1},
+            {"MESSAGE", text.c_str(), -1},
+        };
+        g_log_structured_array(glib_level(level), fields, std::size(fields));
+    } catch (...) {
+        std::fputs("[ERROR] log sink failed\n", stderr); // out of memory: as the stderr sink does
+    }
 }
 
 } // namespace

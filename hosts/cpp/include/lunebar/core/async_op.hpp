@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lunebar/core/error.hpp"
+#include "lunebar/core/log.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
 
@@ -34,25 +35,41 @@ template <typename T> struct AsyncOpState {
     std::optional<Outcome> outcome;
     bool destroyed = false;
 
+    /// Whether the operation can still finish the coroutine.
+    [[nodiscard]] bool active() const noexcept { return !destroyed && !outcome.has_value(); }
+
     /// Resumes the coroutine with `result`, unless it already finished or was destroyed.
     void deliver(Outcome result) {
-        if (destroyed || outcome.has_value()) {
+        if (!active()) {
             return;
         }
         outcome.emplace(std::move(result));
+        cancel = nullptr; // finished: nothing to cancel, and its captures go on this thread
         continuation.resume();
+    }
+
+    /// Runs the cancel function once. A throwing one is logged: it must not lose the resume.
+    void run_cancel() noexcept {
+        auto fn = std::move(cancel);
+        cancel = nullptr;
+        if (fn) {
+            c_boundary([&fn]() { fn(); },
+                       [](const Error& err) noexcept {
+                           log_error("async", "cancelling an operation failed: {}", err.what());
+                       });
+        }
     }
 
     /// Stops the operation and resumes the coroutine with `Cancelled`.
     void cancel_now() {
-        if (destroyed || outcome.has_value()) {
+        if (!active()) {
             return;
         }
         outcome.emplace(Error::cancelled());
-        if (cancel) {
-            cancel();
+        run_cancel();
+        if (!destroyed) { // the cancel function may have destroyed the coroutine
+            continuation.resume();
         }
-        continuation.resume();
     }
 };
 
@@ -75,6 +92,10 @@ public:
         finish(typename State::Outcome(std::in_place_index<0>));
     }
 
+    /// Whether the coroutine still waits for this operation (not finished, cancelled or destroyed).
+    /// Only meaningful on the scheduler's thread, such as inside a callback that runs there.
+    [[nodiscard]] bool active() const noexcept { return state_->active(); }
+
     void set_error(Error error) const {
         finish(typename State::Outcome(std::in_place_index<1>, std::move(error)));
     }
@@ -86,7 +107,7 @@ private:
     Completion(std::shared_ptr<State> state, Scheduler& scheduler)
         : state_(std::move(state)), scheduler_(&scheduler) {}
 
-    void finish(typename State::Outcome outcome) const {
+    void finish(State::Outcome outcome) const {
         scheduler_->post([state = state_, result = std::move(outcome)]() mutable {
             state->deliver(std::move(result));
         });
@@ -107,9 +128,13 @@ public:
     ~CallbackAwaiter() {
         state_->destroyed = true;
         stop_callback_.reset();
-        if (!state_->outcome.has_value() && state_->cancel) {
-            state_->cancel();
+        if (!state_->outcome.has_value()) {
+            state_->run_cancel();
         }
+        // A `Completion` may outlive the coroutine (on a worker thread, even), and the last one to
+        // go frees the state: release what may be thread-affine here, on the scheduler's thread.
+        state_->cancel = nullptr;
+        state_->outcome.reset();
     }
 
     CallbackAwaiter(const CallbackAwaiter&) = delete;
@@ -132,7 +157,8 @@ public:
         if (!state_->outcome.has_value()) {
             throw Error::cancelled(); // stopped before it began
         }
-        if (auto* error = std::get_if<Error>(&*state_->outcome)) {
+        // By index: `std::get_if<Error>` would be ambiguous when `T` is `Error`.
+        if (auto* error = std::get_if<1>(&*state_->outcome)) {
             throw std::move(*error);
         }
         if constexpr (!std::is_void_v<T>) {

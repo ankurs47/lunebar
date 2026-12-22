@@ -28,7 +28,9 @@ GlibScheduler::GlibScheduler(Glib::RefPtr<Glib::MainContext> context)
 }
 
 GlibScheduler::~GlibScheduler() {
-    // Timers capture `this`; none may fire once the scheduler is gone.
+    LUNEBAR_PRE(on_owner_thread(), "GlibScheduler is destroyed on the thread that made it");
+    // Timers capture `this`; none may fire once the scheduler is gone. Posted and idle jobs do not
+    // refer to the scheduler, so those still queued run (or not) with the context.
     for (auto& [id, source] : timers_) {
         source->destroy();
     }
@@ -77,8 +79,9 @@ core::TimerId GlibScheduler::after(std::chrono::milliseconds delay,
         run_job(*job);
         return false;
     });
+    // Tracked before it is attached, so a timer that captures `this` is never left untracked.
+    timers_.emplace(id, source);
     source->attach(context_);
-    timers_.emplace(id, std::move(source));
     return id;
 }
 

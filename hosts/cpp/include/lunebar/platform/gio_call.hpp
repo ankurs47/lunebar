@@ -52,9 +52,15 @@ void finish_gio_call(const core::Completion<GioResult<Finish>>& done, Finish& fi
 /// `start(slot, cancellable)` begins the call (for example `proc->wait_async(slot, cancellable)`),
 /// and `finish(async_result)` ends it (`proc->wait_finish(async_result)`). The wait always has a
 /// `timeout` and ends early on `stop`: both cancel the GIO call through its `Gio::Cancellable`.
-/// Errors surface as `core::Error` (`Cancelled`, `TimedOut`, `Failed`), never `Glib::Error`.
-/// A callback that arrives after the coroutine is gone is ignored. `Gio::init()` must have run
-/// (a `Gtk::Application` does it): without it giomm never frees its wrapper objects.
+/// Errors surface as `core::Error` (`Cancelled`, `TimedOut`, `Failed`), never `Glib::Error`,
+/// including one `start` throws at once.
+///
+/// `finish` runs only while the call is still wanted: a GIO callback that arrives after the call
+/// was stopped, timed out, or its coroutine destroyed is dropped without calling `finish` (GIO
+/// frees the unclaimed result), so `finish` may use what the caller owns. `start` and `finish` are
+/// copied, though, and outlive the call until GIO calls back: capture by value, not by reference.
+/// `Gio::init()` must have run (a `Gtk::Application` does it): without it giomm never frees its
+/// wrapper objects.
 template <typename Start, typename Finish>
 [[nodiscard]] core::Task<GioResult<Finish>>
 gio_call(core::Scheduler& scheduler, std::chrono::milliseconds timeout, std::stop_token stop,
@@ -67,12 +73,19 @@ gio_call(core::Scheduler& scheduler, std::chrono::milliseconds timeout, std::sto
             return core::await_callback<Result>(
                 scheduler, child, [start, finish](const core::Completion<Result>& done) {
                     auto cancellable = Gio::Cancellable::create();
-                    start(Gio::SlotAsyncReady(
-                              [done, finish](Glib::RefPtr<Gio::AsyncResult>& async_result) {
-                                  auto finisher = finish;
-                                  detail::finish_gio_call(done, finisher, async_result);
-                              }),
-                          cancellable);
+                    try {
+                        start(Gio::SlotAsyncReady(
+                                  [done, finish](Glib::RefPtr<Gio::AsyncResult>& async_result) {
+                                      if (!done.active()) {
+                                          return; // stopped, timed out or gone: nobody wants it
+                                      }
+                                      auto finisher = finish;
+                                      detail::finish_gio_call(done, finisher, async_result);
+                                  }),
+                              cancellable);
+                    } catch (const Glib::Error& err) {
+                        throw error_from_glib(err);
+                    }
                     return [cancellable]() { cancellable->cancel(); };
                 });
         });
