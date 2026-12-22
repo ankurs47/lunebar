@@ -1,0 +1,27 @@
+platform_sources = files(
+    'src/gio_error.cpp',
+    'src/glib_scheduler.cpp',
+    'src/log_sink.cpp',
+)
+
+# `platform` is the GLib/GIO glue: it implements `core` interfaces on glibmm/giomm and adds
+# the coroutine awaiters. System headers, so Lunebar's strict warnings stay on our code only.
+glibmm_dep = dependency('glibmm-2.68', include_type: 'system')
+giomm_dep = dependency('giomm-2.68', include_type: 'system')
+sigc_dep = dependency('sigc++-3.0', include_type: 'system')
+
+platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep]
+
+platform_lib = static_library(
+    'lunebar_platform',
+    platform_sources,
+    include_directories: lunebar_inc,
+    dependencies: platform_deps,
+    cpp_args: lunebar_cpp_args,
+)
+
+platform_dep = declare_dependency(
+    include_directories: lunebar_inc,
+    link_with: platform_lib,
+    dependencies: platform_deps,
+)

@@ -64,10 +64,12 @@ wrap_opts = ['werror=false', 'warning_level=0']
 
 quickjs_ng_dep = dependency('quickjs-ng', include_type: 'system', default_options: wrap_opts)
 
-# Strict layer DAG: core (generic std-only) -> contract (std-only Lunebar protocol) & testing
+# Strict layer DAG: core (generic std-only) -> contract (std-only Lunebar protocol) & testing;
+# platform (GLib/GIO glue) sits on core.
 subdir('core')
 subdir('contract')
 subdir('testing')
+subdir('platform')
 
 if get_option('tests')
     catch2_dep = dependency(
@@ -93,6 +95,15 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('contract_tests', contract_test_exe)
+
+    platform_test_exe = executable(
+        'platform_test',
+        'platform/tests/platform_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [platform_dep, testing_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('platform_tests', platform_test_exe)
 
     python3 = find_program('python3')
 
@@ -120,6 +131,23 @@ if get_option('tests')
             '--allow', 'lunebar/contract/',
             meson.current_source_dir() / 'include/lunebar/contract',
             meson.current_source_dir() / 'contract/src',
+        ],
+    )
+    # `platform` adds GLib/GIO/glibmm/giomm/sigc++ to the std-only allowlist; nothing else
+    # (no GTK, QuickJS or contract), so a higher layer's library cannot leak down into it.
+    test(
+        'platform_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/platform/',
+            '--allow-system', 'glib',
+            '--allow-system', 'gio',
+            '--allow-system', 'sigc++',
+            meson.current_source_dir() / 'include/lunebar/platform',
+            meson.current_source_dir() / 'platform/src',
         ],
     )
 endif

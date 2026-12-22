@@ -1,5 +1,7 @@
 #include "lunebar/core/task.hpp"
 
+#include "lunebar/core/async_op.hpp"
+
 #include <algorithm>
 
 namespace lunebar::core {
@@ -64,78 +66,12 @@ TaskScope::RootTask TaskScope::run_root(std::shared_ptr<State> state, std::uint6
     }
 }
 
-namespace {
-
-struct SleepState {
-    Scheduler* scheduler = nullptr;
-    TimerId timer_id = 0;
-    std::coroutine_handle<> continuation;
-    bool done = false;
-    bool cancelled = false;
-    bool destroyed = false;
-};
-
-struct SleepAwaiter {
-    Scheduler& scheduler;
-    std::chrono::milliseconds delay;
-    std::stop_token stop;
-    std::shared_ptr<SleepState> state = std::make_shared<SleepState>();
-    std::optional<std::stop_callback<std::function<void()>>> stop_cb = std::nullopt;
-
-    ~SleepAwaiter() {
-        state->destroyed = true;
-        stop_cb.reset();
-        if (state->timer_id != 0 && state->scheduler != nullptr) {
-            state->scheduler->cancel_timer(state->timer_id);
-            state->timer_id = 0;
-        }
-    }
-
-    [[nodiscard]] bool await_ready() const noexcept { return stop.stop_requested(); }
-
-    void await_suspend(std::coroutine_handle<> h) {
-        state->scheduler = &scheduler;
-        state->continuation = h;
-
-        auto st = state;
-        state->timer_id = scheduler.after(delay, [st]() {
-            if (st->done || st->destroyed) {
-                return;
-            }
-            st->done = true;
-            st->timer_id = 0;
-            st->continuation.resume();
-        });
-
-        stop_cb.emplace(stop, [st, sched = &scheduler]() {
-            // Always marshal cancellation onto the scheduler's thread to avoid cross-thread races
-            // on `st` and `cancel_timer`.
-            sched->post([st]() {
-                if (st->done || st->destroyed) {
-                    return;
-                }
-                st->done = true;
-                st->cancelled = true;
-                if (st->timer_id != 0 && st->scheduler != nullptr) {
-                    st->scheduler->cancel_timer(st->timer_id);
-                    st->timer_id = 0;
-                }
-                st->continuation.resume();
-            });
-        });
-    }
-
-    void await_resume() const {
-        if (state->cancelled || stop.stop_requested()) {
-            throw Error::cancelled();
-        }
-    }
-};
-
-} // namespace
-
 Task<void> sleep_for(Scheduler& scheduler, std::chrono::milliseconds delay, std::stop_token stop) {
-    co_await SleepAwaiter{scheduler, delay, std::move(stop)};
+    co_await await_callback<void>(
+        scheduler, std::move(stop), [&scheduler, delay](const Completion<void>& done) {
+            const TimerId timer = scheduler.after(delay, [done]() { done.set_done(); });
+            return [&scheduler, timer]() { scheduler.cancel_timer(timer); };
+        });
 }
 
 } // namespace lunebar::core
