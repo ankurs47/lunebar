@@ -1,10 +1,11 @@
 bridge_sources = files(
     'src/bridge.cpp',
     'src/core_handlers.cpp',
+    'src/io_handlers.cpp',
+    'src/process_stream.cpp',
     'src/registrar.cpp',
     'src/time_handlers.cpp',
     'src/widget_handlers.cpp',
-    'src/tokens.cpp',
 )
 
 # `bridge` is the host's side of the host-JS protocol: the `u32` handle table, requests and

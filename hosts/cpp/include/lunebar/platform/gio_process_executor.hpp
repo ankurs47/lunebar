@@ -19,6 +19,8 @@ public:
     [[nodiscard]] std::unique_ptr<core::ProcessStream>
     spawn(const core::ProcessSpec& spec, core::ProcessCallbacks callbacks) override;
 
+    void spawn_detached(const std::vector<std::string>& argv) override;
+
 private:
     core::Scheduler& scheduler_;
 };

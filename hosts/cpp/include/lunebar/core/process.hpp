@@ -68,6 +68,11 @@ public:
     [[nodiscard]] virtual Task<ProcessOutput>
     run(ProcessSpec spec, std::chrono::milliseconds timeout, std::stop_token stop) = 0;
 
+    /// Starts `argv` with its output discarded and lets it outlive the caller: nobody waits for
+    /// it, but it is reaped. Throws `core::Error` for an empty `argv` or a program that cannot
+    /// start.
+    virtual void spawn_detached(const std::vector<std::string>& argv) = 0;
+
     [[nodiscard]] virtual std::unique_ptr<ProcessStream> spawn(const ProcessSpec& spec,
                                                                ProcessCallbacks callbacks) = 0;
 };
