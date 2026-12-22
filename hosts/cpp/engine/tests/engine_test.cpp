@@ -140,10 +140,6 @@ struct Fixture {
 
 } // namespace
 
-TEST_CASE("the engine links the library it was built against", "[engine]") {
-    REQUIRE_FALSE(quickjs_version().empty());
-}
-
 TEST_CASE("imports run modules and their jobs", "[engine]") {
     Fixture f;
     f.import_ok("lunebar:/t/main.js");
@@ -487,5 +483,6 @@ TEST_CASE("a module that rejects after an await is the import's error", "[engine
 }
 
 TEST_CASE("the version is the running library's, not the headers'", "[engine]") {
+    REQUIRE_FALSE(quickjs_version().empty());
     REQUIRE(quickjs_version() == JS_GetVersion());
 }

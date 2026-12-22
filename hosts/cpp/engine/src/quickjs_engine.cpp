@@ -82,6 +82,7 @@ public:
             [&] {
                 if (!promise.empty()) {
                     result = import_result(promise);
+                    promise.reset(); // no live reference outlives the entry
                 }
             });
         return result;

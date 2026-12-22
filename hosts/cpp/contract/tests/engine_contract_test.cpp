@@ -165,3 +165,17 @@ TEST_CASE("top_frame keeps parentheses that belong to the path or the function",
     REQUIRE(top_frame("    at f (x) (/a.js:1:1)\n") == StackFrame{"/a.js", 1});
     REQUIRE_FALSE(top_frame("    at f (/a.js:12abc:1)\n"));
 }
+
+TEST_CASE("a file that cannot be opened is an error, not an empty module", "[modules]") {
+    const TempDir dir;
+    const auto file = dir.path() / "locked.js";
+    std::ofstream(file) << "export {}";
+    std::filesystem::permissions(file, std::filesystem::perms::none);
+    // Root opens anything; the case only means something for an ordinary user.
+    if (std::ifstream(file).is_open()) {
+        SKIP("this user can read a mode 000 file");
+    }
+    auto modules = loader();
+    REQUIRE_FALSE(modules.load(file.string()));
+    REQUIRE(modules.loaded().empty());
+}

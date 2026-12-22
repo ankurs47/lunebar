@@ -48,6 +48,9 @@ std::optional<std::string> read_regular_file(const std::string& path) {
         return std::nullopt;
     }
     std::ifstream in(path, std::ios::binary);
+    if (!in.is_open()) {
+        return std::nullopt; // no permission, or it went away since the check
+    }
     std::string text;
     std::array<char, 16384> chunk;
     while (in.read(chunk.data(), chunk.size()) || in.gcount() > 0) {
