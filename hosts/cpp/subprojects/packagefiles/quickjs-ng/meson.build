@@ -21,6 +21,8 @@ qjs_c_args = [
     '-funsigned-char',
 ]
 
+# Not installed: fine for the build tree and tests, but a packaged binary built through this wrap
+# needs the library installed beside it (or a static build) first.
 qjs_lib = shared_library(
     'quickjs-ng',
     'dtoa.c',

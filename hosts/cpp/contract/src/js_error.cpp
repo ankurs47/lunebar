@@ -66,10 +66,10 @@ std::optional<StackFrame> top_frame(std::string_view stack) {
             continue;
         }
         frame.remove_prefix(3);
-        if (const auto open = frame.find(" ("); open != std::string_view::npos) {
-            frame = frame.substr(open + 2);
-            if (frame.ends_with(')')) {
-                frame.remove_suffix(1);
+        // `f (file:1:2)` has a function name; `file:1:2` has none, and its path may hold " (".
+        if (frame.ends_with(')')) {
+            if (const auto open = frame.rfind(" ("); open != std::string_view::npos) {
+                frame = frame.substr(open + 2, frame.size() - open - 3);
             }
         }
         if (auto place = place_of(frame)) {

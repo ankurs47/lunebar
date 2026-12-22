@@ -69,7 +69,21 @@ public:
 
     std::expected<void, contract::JsError> import(std::string_view specifier) override {
         std::expected<void, contract::JsError> result;
-        enter([&] { result = import_module(std::string(specifier)); });
+        JsRef promise;
+        enter(
+            [&] {
+                auto started = start_import(std::string(specifier));
+                if (started) {
+                    promise = std::move(*started);
+                } else {
+                    result = std::unexpected(std::move(started.error()));
+                }
+            },
+            [&] {
+                if (!promise.empty()) {
+                    result = import_result(promise);
+                }
+            });
         return result;
     }
 
@@ -87,28 +101,37 @@ public:
     void shutdown() override { state_.shutdown(); }
 
 private:
-    // One entry into JS: `body`, then jobs and queued deliveries until both are empty, then the
-    // rejections still unhandled. Nested entries cannot happen: deliveries during JS are queued.
-    template <typename Body> void enter(Body&& body) {
+    // One entry into JS: `body`, then jobs and queued deliveries until both are empty, then
+    // `settled` (which sees the entry's outcome), then the rejections still unhandled. Nested
+    // entries cannot happen: deliveries during JS are queued.
+    template <typename Body, typename Settled = decltype([] {})>
+    void enter(Body&& body, Settled&& settled = {}) {
         {
             const EntryGuard entering(state_);
             body();
             state_.settle();
+            settled();
         }
         state_.report_unhandled();
     }
 
-    std::expected<void, contract::JsError> import_module(const std::string& specifier) {
+    // The evaluation promise of module `specifier`, or why it could not be started.
+    std::expected<JsRef, contract::JsError> start_import(const std::string& specifier) {
         auto* ctx = runtime_.context();
-        const JsRef promise(ctx, JS_LoadModule(ctx, "", specifier.c_str(), JS_UNDEFINED));
+        JsRef promise(ctx, JS_LoadModule(ctx, "", specifier.c_str(), JS_UNDEFINED));
         if (promise.is_exception()) {
             return std::unexpected(take_exception(ctx));
         }
-        state_.drain_jobs();
+        return promise;
+    }
+
+    // The import's outcome at the end of the entry: a rejected evaluation is the error. It is
+    // returned, so not reported again as an unhandled rejection.
+    std::expected<void, contract::JsError> import_result(const JsRef& promise) {
+        auto* ctx = runtime_.context();
         if (JS_PromiseState(ctx, promise.get()) != JS_PROMISE_REJECTED) {
             return {};
         }
-        // Returned as the error, so not reported again as an unhandled rejection.
         state_.forget_rejection(promise.get());
         const JsRef reason(ctx, JS_PromiseResult(ctx, promise.get()));
         return std::unexpected(error_of(ctx, reason.get()));
@@ -127,9 +150,8 @@ std::unique_ptr<contract::Engine> make_quickjs_engine(contract::EngineHost& host
 }
 
 std::string_view quickjs_version() noexcept {
-    static const std::string version =
-        std::format("{}.{}.{}", QJS_VERSION_MAJOR, QJS_VERSION_MINOR, QJS_VERSION_PATCH);
-    return version;
+    // The running library's, not the headers' it was built with: bytecode follows the library.
+    return JS_GetVersion();
 }
 
 } // namespace lunebar::engine

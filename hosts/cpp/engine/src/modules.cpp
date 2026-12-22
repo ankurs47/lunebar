@@ -13,9 +13,12 @@ EngineState& state_of(void* opaque) noexcept {
     return *static_cast<EngineState*>(opaque);
 }
 
+std::string_view view(const char* text) noexcept {
+    return text == nullptr ? std::string_view{} : std::string_view(text);
+}
 char* normalize(JSContext* ctx, const char* base, const char* name, void* opaque) noexcept {
     try {
-        const auto resolved = state_of(opaque).host().modules().resolve(base, name);
+        const auto resolved = state_of(opaque).host().modules().resolve(view(base), view(name));
         if (!resolved) {
             (void)throw_named(ctx, "Error", resolved.error().what());
             return nullptr;
@@ -23,6 +26,9 @@ char* normalize(JSContext* ctx, const char* base, const char* name, void* opaque
         return js_strndup(ctx, resolved->data(), resolved->size());
     } catch (const std::exception& error) {
         (void)throw_named(ctx, "Error", error.what());
+        return nullptr;
+    } catch (...) {
+        (void)throw_named(ctx, "Error", "unknown module error");
         return nullptr;
     }
 }
@@ -64,6 +70,10 @@ JSModuleDef* read_bytecode(JSContext* ctx, const char* name, std::string_view by
 JSModuleDef* load(JSContext* ctx, const char* name, void* opaque) noexcept {
     try {
         auto& modules = state_of(opaque).host().modules();
+        if (name == nullptr) {
+            (void)throw_named(ctx, "Error", "a module without a name");
+            return nullptr;
+        }
         if (const auto* file = precompiled(modules, name)) {
             return read_bytecode(ctx, name, file->bytecode);
         }
@@ -75,6 +85,9 @@ JSModuleDef* load(JSContext* ctx, const char* name, void* opaque) noexcept {
         return compile(ctx, name, *source);
     } catch (const std::exception& error) {
         (void)throw_named(ctx, "Error", error.what());
+        return nullptr;
+    } catch (...) {
+        (void)throw_named(ctx, "Error", "unknown module error");
         return nullptr;
     }
 }

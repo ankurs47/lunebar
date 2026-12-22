@@ -29,7 +29,9 @@ def violations(
         if match.group(1).startswith("<"):
             ok = "." not in header or header.startswith(system)
         else:
-            ok = header.startswith(allowed) or (path.parent / header).is_file()
+            # A header of its own folder is fine; a path ("../x.hpp") reaches into another layer.
+            own_folder = "/" not in header and (path.parent / header).is_file()
+            ok = header.startswith(allowed) or own_folder
         if not ok:
             found.append(f"{path}:{number}: {line.strip()}")
     return found

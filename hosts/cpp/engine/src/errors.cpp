@@ -28,11 +28,12 @@ std::optional<std::string> text_of(JSContext* ctx, JSValueConst object, const ch
 
 std::optional<std::uint32_t> as_line(const std::optional<std::string>& text) {
     std::uint32_t line = 0;
-    if (!text ||
-        std::from_chars(text->data(), text->data() + text->size(), line).ec != std::errc{}) {
+    if (!text) {
         return std::nullopt;
     }
-    return line;
+    const char* end = text->data() + text->size();
+    const auto parsed = std::from_chars(text->data(), end, line);
+    return parsed.ec == std::errc{} && parsed.ptr == end ? std::optional(line) : std::nullopt;
 }
 
 JsError error_object(JSContext* ctx, JSValueConst object) {
@@ -77,12 +78,21 @@ JSValue throw_named(JSContext* ctx, std::string_view name, std::string_view mess
     if (name == "TypeError") {
         return JS_ThrowTypeError(ctx, "%s", text.c_str());
     }
-    JSValue error = JS_NewError(ctx);
-    const JSValue made = JS_NewStringLen(ctx, text.data(), text.size());
-    JS_DefinePropertyValueStr(ctx, error, "message", made, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
-    const JSValue kind = JS_NewStringLen(ctx, name.data(), name.size());
-    JS_DefinePropertyValueStr(ctx, error, "name", kind, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
-    return JS_Throw(ctx, error);
+    constexpr int flags = JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE;
+    const JsRef error(ctx, JS_NewError(ctx));
+    if (error.is_exception()) {
+        return JS_EXCEPTION; // out of memory: the engine's own exception is pending
+    }
+    JSValue made = JS_NewStringLen(ctx, text.data(), text.size());
+    JSValue kind = JS_NewStringLen(ctx, name.data(), name.size());
+    if (JS_IsException(made) || JS_IsException(kind)) {
+        JS_FreeValue(ctx, made);
+        JS_FreeValue(ctx, kind);
+        return JS_EXCEPTION;
+    }
+    JS_DefinePropertyValueStr(ctx, error.get(), "message", made, flags);
+    JS_DefinePropertyValueStr(ctx, error.get(), "name", kind, flags);
+    return JS_Throw(ctx, JS_DupValue(ctx, error.get()));
 }
 
 JSValue throw_host_error(JSContext* ctx, const contract::HostError& error) {

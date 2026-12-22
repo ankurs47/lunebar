@@ -4,9 +4,12 @@
 #include "lunebar/core/text.hpp"
 
 #include <algorithm>
+#include <array>
+#include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
+#include <optional>
+#include <system_error>
 
 namespace lunebar::contract {
 
@@ -28,10 +31,29 @@ core::Result<std::string> file_uri_path(std::string_view uri) {
     if (!decoded) {
         return std::unexpected(cannot_import(uri, "malformed % escape"));
     }
+    if (decoded->contains('\0')) {
+        return std::unexpected(cannot_import(uri, "contains a NUL"));
+    }
     if (!core::is_valid_utf8(*decoded)) {
         return std::unexpected(cannot_import(uri, "not UTF-8"));
     }
     return core::normalize_path(*decoded);
+}
+
+// The whole file, or nothing when it is not a readable regular file (a folder opens fine on
+// Linux and only fails when read).
+std::optional<std::string> read_regular_file(const std::string& path) {
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error)) {
+        return std::nullopt;
+    }
+    std::ifstream in(path, std::ios::binary);
+    std::string text;
+    std::array<char, 16384> chunk;
+    while (in.read(chunk.data(), chunk.size()) || in.gcount() > 0) {
+        text.append(chunk.data(), static_cast<std::size_t>(in.gcount()));
+    }
+    return in.bad() ? std::nullopt : std::optional(std::move(text));
 }
 
 // `name` against the folder of `base`, keeping a built-in base's prefix.
@@ -85,15 +107,14 @@ core::Result<std::string> ModuleLoader::load(std::string_view name) {
         }
         return std::string(file->source);
     }
-    std::ifstream in{std::string(name), std::ios::binary};
-    std::string source{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    if (!in.is_open() || in.bad()) {
+    auto source = read_regular_file(std::string(name));
+    if (!source) {
         return std::unexpected(core::Error::failed(std::format("can't read {}", name)));
     }
     if (std::ranges::find(loaded_, name) == loaded_.end()) {
         loaded_.emplace_back(name);
     }
-    return source;
+    return *std::move(source);
 }
 
 const EmbeddedFile* ModuleLoader::embedded(std::string_view path) const noexcept {

@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <quickjs.h>
 
 #include <algorithm>
 #include <chrono>
@@ -72,6 +73,17 @@ constexpr EmbeddedFile kFiles[] = {
     {"t/spin_import.js", "try { for (;;) {} } catch (e) { __host.record('caught'); }\n"},
     {"t/quit.js", "__host.set_dispatch((id) => { __host.record(`start ${id}`); __host.quit(); "
                   "__host.record(`end ${id}`); });\n"},
+    {"t/replace_dispatch.js", "__host.set_dispatch(function first() {\n"
+                              "  __host.set_dispatch(() => {});\n"
+                              "  __host.gc();\n"
+                              "  __host.record('survived');\n"
+                              "});\n"},
+    {"t/proto.js",
+     "const back = __host.echo(JSON.parse('{\"__proto__\": 1, \"a\": 2}'));\n"
+     "__host.record(`${Object.keys(back)}|${Object.getPrototypeOf(back) === Object.prototype}`);\n"
+     "try { __host.bad_json(); } catch (e) { __host.record(e.name); }\n"
+     "try { __host.bad_json(); } catch (e) { __host.record(e.name); }\n"},
+    {"t/late_reject.js", "await 0;\nthrow new RangeError('late');\n"},
 };
 
 struct Fixture {
@@ -113,6 +125,8 @@ struct Fixture {
             engine->shutdown();
             return Value();
         });
+        host->add_with_args(
+            "bad_json", [](const Args&) { return Value::object({{"a", Value::json("{bad")}}); });
         host->add_with_args("need_string", [](const Args& args) { return Value(args.string(0)); });
         engine = make_quickjs_engine(*host, options);
     }
@@ -127,7 +141,7 @@ struct Fixture {
 } // namespace
 
 TEST_CASE("the engine links the library it was built against", "[engine]") {
-    REQUIRE(quickjs_version() == "0.18.0");
+    REQUIRE_FALSE(quickjs_version().empty());
 }
 
 TEST_CASE("imports run modules and their jobs", "[engine]") {
@@ -447,4 +461,31 @@ TEST_CASE("JS may shut its own engine down mid-entry", "[engine]") {
     f.engine->dispatch({2, "go", Value()});
     REQUIRE(f.records.size() == 2);
     REQUIRE_FALSE(f.host->is_running());
+}
+
+TEST_CASE("a callback that replaces the dispatch function is not freed under itself", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/replace_dispatch.js");
+    f.engine->dispatch({1, "go", Value()});
+    REQUIRE(f.records == std::vector<std::string>{"survived"});
+    REQUIRE(f.uncaught.empty());
+}
+
+TEST_CASE("an own __proto__ key stays a property, and a value that fails to build is an error",
+          "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/proto.js");
+    REQUIRE(f.records == std::vector<std::string>{"__proto__,a|true", "Error", "Error"});
+}
+
+TEST_CASE("a module that rejects after an await is the import's error", "[engine]") {
+    Fixture f;
+    const auto result = f.engine->import("lunebar:/t/late_reject.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().name == "RangeError");
+    REQUIRE(f.uncaught.empty());
+}
+
+TEST_CASE("the version is the running library's, not the headers'", "[engine]") {
+    REQUIRE(quickjs_version() == JS_GetVersion());
 }

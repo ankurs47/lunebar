@@ -172,10 +172,13 @@ JsRef array_to_js(JSContext* ctx, const ValueArray& items) {
 JsRef object_to_js(JSContext* ctx, const ValueObject& fields) {
     auto object = checked(ctx, JS_NewObject(ctx));
     for (const auto& [key, field] : fields) {
-        const JSAtom atom = JS_NewAtomLen(ctx, key.data(), key.size());
+        // The value first: building it may throw, and the atom must not leak then.
         auto item = to_js(ctx, field);
-        const int status = JS_SetProperty(ctx, object.get(), atom, item.release());
-        JS_FreeAtom(ctx, atom);
+        const JsAtom atom(ctx, key);
+        // An own property even for `__proto__`, which a plain set would turn into a prototype.
+        const int status = atom.null() ? -1
+                                       : JS_DefinePropertyValue(ctx, object.get(), atom.get(),
+                                                                item.release(), JS_PROP_C_W_E);
         if (status < 0) {
             discard_exception(ctx);
             throw core::Error::failed("the JS engine could not build an object");

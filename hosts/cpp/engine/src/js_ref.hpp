@@ -57,6 +57,24 @@ private:
     JSValue value_ = JS_UNDEFINED;
 };
 
+/// A property name made from UTF-8 text, freed with it. `null()` when the engine could not make it.
+class JsAtom {
+public:
+    JsAtom(JSContext* ctx, std::string_view name) noexcept
+        : ctx_(ctx), atom_(JS_NewAtomLen(ctx, name.data(), name.size())) {}
+    ~JsAtom() { JS_FreeAtom(ctx_, atom_); }
+
+    JsAtom(const JsAtom&) = delete;
+    JsAtom& operator=(const JsAtom&) = delete;
+
+    [[nodiscard]] JSAtom get() const noexcept { return atom_; }
+    [[nodiscard]] bool null() const noexcept { return atom_ == JS_ATOM_NULL; }
+
+private:
+    JSContext* ctx_;
+    JSAtom atom_;
+};
+
 /// A JS string's UTF-8 text. It is null when the conversion threw, leaving that exception pending.
 class JsText {
 public:

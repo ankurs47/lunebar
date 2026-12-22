@@ -1,5 +1,7 @@
 #include "engine_state.hpp"
 
+#include "lunebar/core/assert.hpp"
+
 #include "convert.hpp"
 #include "errors.hpp"
 
@@ -8,6 +10,7 @@ namespace lunebar::engine {
 using contract::Uncaught;
 
 void EngineState::begin_entry() {
+    LUNEBAR_PRE(!host_.is_running(), "an entry into JS cannot start inside another");
     host_.set_running(true);
     deadline_ = std::chrono::steady_clock::now() + options_.entry_limit;
 }
@@ -54,12 +57,18 @@ void EngineState::call_dispatch(contract::Delivery delivery) {
     if (dispatch_.empty()) {
         return;
     }
+    // Held for the call: the callback may replace the saved function or shut the engine down.
+    const JsRef function = JsRef::duplicate(ctx_, dispatch_.get());
     try {
         const JsRef callback(ctx_, JS_NewInt64(ctx_, delivery.callback));
         const JsRef kind(ctx_, JS_NewStringLen(ctx_, delivery.kind.data(), delivery.kind.size()));
+        if (callback.is_exception() || kind.is_exception()) {
+            host_.report(Uncaught::Callback, take_exception(ctx_));
+            return;
+        }
         const JsRef payload = to_js(ctx_, delivery.payload);
         JSValueConst arguments[] = {callback.get(), kind.get(), payload.get()};
-        const JsRef result(ctx_, JS_Call(ctx_, dispatch_.get(), JS_UNDEFINED, 3, arguments));
+        const JsRef result(ctx_, JS_Call(ctx_, function.get(), JS_UNDEFINED, 3, arguments));
         if (result.is_exception()) {
             host_.report(Uncaught::Callback, take_exception(ctx_));
         }
@@ -90,10 +99,14 @@ void EngineState::forget_rejection(JSValueConst promise) {
 }
 
 void EngineState::report_unhandled() {
-    auto rejected = std::exchange(unhandled_, {});
-    for (auto& entry : rejected) {
-        host_.report(Uncaught::Rejection, std::move(entry.error));
-        entry.promise.reset();
+    // The promises go first: the report callback must not run with live references into the
+    // context.
+    std::vector<contract::JsError> errors;
+    for (auto& entry : std::exchange(unhandled_, {})) {
+        errors.push_back(std::move(entry.error));
+    }
+    for (auto& error : errors) {
+        host_.report(Uncaught::Rejection, std::move(error));
     }
 }
 

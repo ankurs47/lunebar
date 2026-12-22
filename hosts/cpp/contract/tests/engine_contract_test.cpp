@@ -5,7 +5,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <random>
 #include <vector>
 
 using namespace lunebar::contract;
@@ -59,10 +61,34 @@ TEST_CASE("bare names other than lunebar are errors", "[modules]") {
     REQUIRE(failure("/a/init.js", "lodash").contains("can't resolve 'lodash'"));
 }
 
+namespace {
+
+// A folder of its own per run, gone when the test ends however it ends.
+class TempDir {
+public:
+    TempDir() {
+        std::filesystem::path base = std::filesystem::temp_directory_path();
+        for (unsigned attempt = 0;; ++attempt) {
+            path_ = base / std::format("lunebar-modules-{}-{}", std::random_device{}(), attempt);
+            if (std::filesystem::create_directory(path_)) {
+                return;
+            }
+        }
+    }
+    ~TempDir() { std::filesystem::remove_all(path_); }
+    TempDir(const TempDir&) = delete;
+    TempDir& operator=(const TempDir&) = delete;
+    [[nodiscard]] const std::filesystem::path& path() const { return path_; }
+
+private:
+    std::filesystem::path path_;
+};
+
+} // namespace
+
 TEST_CASE("loading records config files once", "[modules]") {
-    const auto dir = std::filesystem::temp_directory_path() / "lunebar-module-loader-test";
-    std::filesystem::create_directories(dir);
-    const auto file = (dir / "init.js").string();
+    const TempDir dir;
+    const auto file = (dir.path() / "init.js").string();
     std::ofstream(file) << "export default {}";
 
     auto modules = loader();
@@ -73,8 +99,18 @@ TEST_CASE("loading records config files once", "[modules]") {
     REQUIRE(modules.loaded().size() == 1);
     REQUIRE(modules.load("lunebar:/missing.js").error().what() ==
             std::string("no built-in module lunebar:/missing.js"));
-    REQUIRE_FALSE(modules.load((dir / "absent.js").string()));
-    std::filesystem::remove_all(dir);
+    REQUIRE_FALSE(modules.load((dir.path() / "absent.js").string()));
+}
+
+TEST_CASE("a folder is not a module", "[modules]") {
+    const TempDir dir;
+    auto modules = loader();
+    REQUIRE_FALSE(modules.load(dir.path().string()));
+    REQUIRE(modules.loaded().empty());
+}
+
+TEST_CASE("a NUL in a file URI is an error", "[modules]") {
+    REQUIRE(failure("", "file:///home/u/a%00b.js").contains("can't import"));
 }
 
 TEST_CASE("top_frame reads QuickJS frames with and without a function name", "[js_error]") {
@@ -121,4 +157,11 @@ TEST_CASE("EngineHost hands over its functions once and queues deliveries in ord
 
     host.report(Uncaught::Job, JsError::plain("late"));
     REQUIRE(reported == std::vector<std::string>{"a promise job threw: late"});
+}
+
+TEST_CASE("top_frame keeps parentheses that belong to the path or the function", "[js_error]") {
+    REQUIRE(top_frame("    at /home/u/my (copy)/a.js:7:1\n") ==
+            StackFrame{"/home/u/my (copy)/a.js", 7});
+    REQUIRE(top_frame("    at f (x) (/a.js:1:1)\n") == StackFrame{"/a.js", 1});
+    REQUIRE_FALSE(top_frame("    at f (/a.js:12abc:1)\n"));
 }

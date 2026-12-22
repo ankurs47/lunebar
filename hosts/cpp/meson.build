@@ -138,6 +138,7 @@ if get_option('tests')
     # Layer checks are allowlists (tools/layer_check.py): `core` includes standard headers and its
     # own only; `contract` adds `core` and its own, so a new library cannot slip in unnoticed.
     layer_check = files('tools/layer_check.py')
+    test('layer_check_tests', python3, args: ['-I', files('tools/layer_check_test.py')])
     test(
         'core_purity_layer_check',
         python3,

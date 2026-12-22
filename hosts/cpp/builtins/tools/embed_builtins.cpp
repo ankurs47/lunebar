@@ -14,6 +14,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -108,6 +109,52 @@ std::string table_source(const std::vector<Input>& inputs,
     return out + "} // namespace lunebar::builtins\n";
 }
 
+// Writes `text` to `file`, or throws: a full disk or a missing folder must not leave a truncated
+// table behind a zero exit.
+void write_file(const fs::path& file, std::string_view text) {
+    std::ofstream out(file, std::ios::binary);
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    out.close();
+    if (!out) {
+        throw std::runtime_error(std::format("can't write {}", file.string()));
+    }
+}
+
+// A path as a Make-style depfile spells it: spaces and `#` escaped.
+std::string depfile_path(const fs::path& path) {
+    std::string out;
+    for (const char c : path.string()) {
+        if (c == ' ' || c == '#') {
+            out += '\\';
+        }
+        out += c;
+    }
+    return out;
+}
+
+// What the output depends on: every input, and every folder holding them, so a file added later
+// (which changes its folder, not a listed file) rebuilds it.
+std::string depfile_text(const fs::path& out_file, const std::vector<Input>& inputs,
+                         std::initializer_list<fs::path> roots) {
+    std::set<fs::path> paths;
+    for (const auto& input : inputs) {
+        paths.insert(input.file);
+    }
+    for (const auto& root : roots) {
+        paths.insert(root);
+        for (const auto& entry : fs::recursive_directory_iterator(root)) {
+            if (entry.is_directory()) {
+                paths.insert(entry.path());
+            }
+        }
+    }
+    std::string text = depfile_path(out_file) + ":";
+    for (const auto& path : paths) {
+        text += " " + depfile_path(path);
+    }
+    return text + "\n";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -132,12 +179,8 @@ int main(int argc, char** argv) {
             files.push_back({input.name, input.source});
         }
         const auto compiled = engine::compile_builtins(contract::ModuleLoader(files));
-        std::ofstream(out_file, std::ios::binary) << table_source(inputs, compiled);
-        std::string deps = out_file.string() + ":";
-        for (const auto& input : inputs) {
-            deps += " " + input.file.string();
-        }
-        std::ofstream(depfile) << deps << "\n";
+        write_file(out_file, table_source(inputs, compiled));
+        write_file(depfile, depfile_text(out_file, inputs, {js_dir, data_dir}));
     } catch (const std::exception& error) {
         std::cerr << "embed_builtins: " << error.what() << "\n";
         return 1;
