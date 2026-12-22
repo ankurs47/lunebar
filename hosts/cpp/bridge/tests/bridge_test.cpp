@@ -89,7 +89,7 @@ constexpr contract::EmbeddedFile kFiles[] = {
     {"t/nothing.js", "try { __host.nothing(4); } catch (e) { __host.record(e.name); }\n"
                      "__host.record(JSON.stringify(__host.handle_counts()));\n"},
     {"t/core_error.js",
-     "__host.set_dispatch((id, kind, p) => __host.record(`${kind}:${p.name}`));\n"
+     "__host.set_dispatch((id, kind, p) => __host.record(`${kind}:${p.name}:${p.message}`));\n"
      "__host.core_fails(0, 5);\n"},
     {"t/bad_callback.js",
      "try { __host.timeout(1, false, 'x'); } catch (e) { __host.record(e.message); }\n"},
@@ -108,8 +108,6 @@ core::Task<Value> core_failing() {
     throw core::Error::invalid_argument("bad core input");
     co_return Value();
 }
-
-int live_instant = 0;
 
 core::Task<Value> failing() {
     throw contract::HostError::invalid("no good");
@@ -179,7 +177,7 @@ struct Fixture {
         registrar.register_request(
             "core_fails", [](std::span<const Value>, std::stop_token) { return core_failing(); });
         registrar.register_subscription(
-            "instant", [](std::span<const Value>, contract::bindings::EventEmitter events) {
+            "instant", [this](std::span<const Value>, contract::bindings::EventEmitter events) {
                 events.emit("ended", Value());
                 return std::make_unique<Counted>(live_instant);
             });
@@ -201,6 +199,7 @@ struct Fixture {
     }
 
     int live_streams = 0;
+    int live_instant = 0;
 
     void import_ok(std::string_view specifier) {
         const auto result = bridge->import(specifier);
@@ -382,7 +381,7 @@ TEST_CASE("a subscription that ends while it opens is not kept") {
     f.import_ok("lunebar:/t/sync_ended.js");
     f.scheduler.run_until_idle();
     CHECK(f.records == std::vector<std::string>{"4:ended", "1", "{}"});
-    CHECK(live_instant == 0);
+    CHECK(f.live_instant == 0);
 }
 
 TEST_CASE("a subscription that opens nothing is an error") {
@@ -402,7 +401,7 @@ TEST_CASE("a core error in a request answers err, and names the function when in
     Fixture f;
     f.import_ok("lunebar:/t/core_error.js");
     f.scheduler.run_until_idle();
-    CHECK(f.records == std::vector<std::string>{"err:TypeError"});
+    CHECK(f.records == std::vector<std::string>{"err:TypeError:core_fails: bad core input"});
 }
 
 TEST_CASE("a bad trailing id reports its real position") {
@@ -417,13 +416,21 @@ std::vector<std::string> logged;
 void capture(core::LogLevel level, std::string_view target, std::string_view message) noexcept {
     logged.push_back(std::format("{}|{}|{}", core::log_level_name(level), target, message));
 }
+
+/// Installs a log sink for one test and restores the previous one, however the test ends.
+struct SinkGuard {
+    explicit SinkGuard(core::LogSink sink) noexcept : previous_(core::set_log_sink(sink)) {}
+    ~SinkGuard() { core::set_log_sink(previous_); }
+    SinkGuard(const SinkGuard&) = delete;
+    SinkGuard& operator=(const SinkGuard&) = delete;
+    core::LogSink previous_;
+};
 } // namespace
 
 TEST_CASE("console log reaches the log with its source, level and position") {
     logged.clear();
-    const auto previous = core::set_log_sink(capture);
+    const SinkGuard sink(capture);
     Fixture f;
     f.import_ok("lunebar:/t/core.js");
-    core::set_log_sink(previous);
     CHECK(std::ranges::contains(logged, "WARN|config|w: f.js:3: careful"));
 }
