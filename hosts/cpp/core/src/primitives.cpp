@@ -1,7 +1,5 @@
 #include "lunebar/core/primitives.hpp"
 
-#include <algorithm>
-#include <functional>
 #include <utility>
 
 namespace lunebar::core {
