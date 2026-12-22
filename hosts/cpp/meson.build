@@ -62,7 +62,9 @@ lunebar_inc = include_directories('include')
 # Third-party subproject defaults: keep strict -Werror on Lunebar code only.
 wrap_opts = ['werror=false', 'warning_level=0']
 
-quickjs_ng_dep = dependency('quickjs-ng', include_type: 'system', default_options: wrap_opts)
+# System quickjs-ng only, linked shared (no wrap fallback). Fedora ships a CMake package named
+# `qjs`, other distros a `quickjs-ng.pc`; CI builds the pinned release into a prefix.
+quickjs_ng_dep = dependency('quickjs-ng', 'qjs', static: false, include_type: 'system')
 
 # Strict layer DAG: core (generic std-only) -> contract (std-only Lunebar protocol) & testing;
 # platform (GLib/GIO glue) sits on core.
