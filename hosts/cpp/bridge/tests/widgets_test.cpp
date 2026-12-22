@@ -137,6 +137,7 @@ struct Fixture {
             .watcher = watcher,
             .sockets = sockets,
             .http = http,
+            .keyring = nullptr,
             .info = {},
             .files = kFiles,
             .make_engine =

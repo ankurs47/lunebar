@@ -4,6 +4,7 @@ platform_sources = files(
     'src/gio_process_executor.cpp',
     'src/gio_socket_connector.cpp',
     'src/glib_scheduler.cpp',
+    'src/libsecret_keyring.cpp',
     'src/log_sink.cpp',
     'src/soup_http_client.cpp',
 )
@@ -16,7 +17,9 @@ sigc_dep = dependency('sigc++-3.0', include_type: 'system')
 
 soup_dep = dependency('libsoup-3.0', include_type: 'system')
 
-platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep, soup_dep]
+secret_dep = dependency('libsecret-1', include_type: 'system')
+
+platform_deps = [core_dep, glibmm_dep, giomm_dep, sigc_dep, soup_dep, secret_dep]
 
 platform_lib = static_library(
     'lunebar_platform',
