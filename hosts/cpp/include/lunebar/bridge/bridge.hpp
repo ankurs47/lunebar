@@ -12,6 +12,7 @@
 #include "lunebar/core/socket.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/core/thread_pool.hpp"
+#include "lunebar/core/websocket.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -84,6 +85,7 @@ struct Options {
     core::FileWatcher& watcher;
     core::SocketConnector& sockets;
     core::HttpClient& http;
+    core::WebSocketClient& websockets;
     /// Where `secret` looks first; none in a test that has no keyring.
     core::Keyring* keyring;
     /// Where `secret` falls back to: files under the config directory's `secrets/`.
@@ -135,6 +137,7 @@ public:
     [[nodiscard]] core::ProcessExecutor& processes() noexcept { return options_.processes; }
     [[nodiscard]] core::SocketConnector& sockets() noexcept { return options_.sockets; }
     [[nodiscard]] core::HttpClient& http() noexcept { return options_.http; }
+    [[nodiscard]] core::WebSocketClient& websockets() noexcept { return options_.websockets; }
     [[nodiscard]] core::Keyring* keyring() noexcept { return options_.keyring; }
     [[nodiscard]] core::SecretFiles& secret_files() noexcept { return options_.secret_files; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {

@@ -2,6 +2,7 @@ core_sources = files(
     'src/assert.cpp',
     'src/error.cpp',
     'src/files.cpp',
+    'src/frame_id.cpp',
     'src/http.cpp',
     'src/lines.cpp',
     'src/log.cpp',

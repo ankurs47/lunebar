@@ -97,6 +97,7 @@ if get_option('tests')
         'core/tests/core_test.cpp',
         'core/tests/text_path_test.cpp',
         'core/tests/files_test.cpp',
+        'core/tests/frame_id_test.cpp',
         'core/tests/http_test.cpp',
         'core/tests/lines_test.cpp',
         'core/tests/secrets_test.cpp',
