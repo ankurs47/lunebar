@@ -301,8 +301,8 @@ struct ChildPlan {
 } // namespace
 
 TEST_CASE("a spawned child's output, stderr and end reach JS in order, and the handle goes") {
+    ChildPlan child; // before the fixture: what it still has queued calls back into the plan
     Fixture f;
-    ChildPlan child;
     child.install(f);
     f.import_ok("lunebar:/t/spawn.js");
     CHECK(child.spec.argv == std::vector<std::string>{"prog", "x"});
@@ -326,8 +326,8 @@ TEST_CASE("a spawned child's output, stderr and end reach JS in order, and the h
 }
 
 TEST_CASE("a child's stderr tail keeps whole lines from its last 4 KiB") {
-    Fixture f;
     ChildPlan child;
+    Fixture f;
     child.install(f);
     f.import_ok("lunebar:/t/spawn.js");
     f.records.clear();
@@ -347,8 +347,8 @@ TEST_CASE("a child's stderr tail keeps whole lines from its last 4 KiB") {
 }
 
 TEST_CASE("freeing a stream stops the child and it reports nothing") {
-    Fixture f;
     ChildPlan child;
+    Fixture f;
     child.install(f);
     f.import_ok("lunebar:/t/spawn_freed.js");
     CHECK_FALSE(child.alive);
