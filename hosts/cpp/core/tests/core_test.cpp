@@ -128,7 +128,16 @@ TEST_CASE("Task, TaskScope, sleep_for, and within timeouts", "[core][task]") {
     };
 
     scope.spawn([](FakeScheduler& s, std::stop_token st, int& out, auto& fn) -> Task<void> {
-        out = co_await fn(s, st);
+        Task<int> child = fn(s, st);
+        REQUIRE(child.valid());
+        auto awaiter = std::move(child).operator co_await();
+        REQUIRE_FALSE(child.valid());
+        {
+            // Destroying the moved-from Task before awaiting must not destroy the frame.
+            const Task<int> sink = std::move(child);
+            (void)sink;
+        }
+        out = co_await awaiter;
     }(sched, scope.stop_token(), value, compute));
 
     REQUIRE(scope.active_count() == 1);

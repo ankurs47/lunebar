@@ -101,6 +101,18 @@ public:
     struct Awaiter {
         Handle handle;
 
+        explicit Awaiter(Handle h) noexcept : handle(h) {}
+        ~Awaiter() {
+            if (handle) {
+                handle.destroy();
+            }
+        }
+
+        Awaiter(const Awaiter&) = delete;
+        Awaiter& operator=(const Awaiter&) = delete;
+        Awaiter(Awaiter&& other) noexcept : handle(std::exchange(other.handle, {})) {}
+        Awaiter& operator=(Awaiter&&) = delete;
+
         [[nodiscard]] bool await_ready() const noexcept { return !handle || handle.done(); }
         [[nodiscard]] std::coroutine_handle<>
         await_suspend(std::coroutine_handle<> caller) noexcept {
@@ -110,7 +122,9 @@ public:
         [[nodiscard]] T await_resume() { return handle.promise().result(); }
     };
 
-    [[nodiscard]] Awaiter operator co_await() && noexcept { return {handle_}; }
+    [[nodiscard]] Awaiter operator co_await() && noexcept {
+        return Awaiter{std::exchange(handle_, {})};
+    }
     [[nodiscard]] bool valid() const noexcept { return static_cast<bool>(handle_); }
 
 private:
