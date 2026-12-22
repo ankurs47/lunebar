@@ -1,0 +1,144 @@
+#pragma once
+
+#include "lunebar/contract/engine.hpp"
+#include "lunebar/contract/engine_host.hpp"
+#include "lunebar/contract/generated/host_bindings.hpp"
+#include "lunebar/contract/resource.hpp"
+#include "lunebar/core/scheduler.hpp"
+#include "lunebar/core/task.hpp"
+
+#include <chrono>
+#include <filesystem>
+#include <functional>
+#include <iosfwd>
+#include <memory>
+#include <optional>
+#include <span>
+#include <stop_token>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace lunebar::bridge {
+
+class Bridge;
+class CoreHandlers;
+
+using FunctionFn = contract::HostFn;
+/// A request: parsed arguments in, the answer out; it ends when `stop` is requested.
+using RequestFn = std::move_only_function<core::Task<contract::Value>(
+    std::span<const contract::Value>, std::stop_token)>;
+/// A subscription: what the handle holds, given where its events go.
+using SubscriptionFn = std::move_only_function<std::unique_ptr<contract::Resource>(
+    std::span<const contract::Value>, contract::bindings::EventEmitter)>;
+
+/// What the generated `register_handlers` register host functions through. A request's trailing
+/// `token, callback` and a subscription's trailing `callback` are taken off before the handler
+/// sees the arguments (`docs/design/host.md`, "Calls that report later").
+class Registrar {
+public:
+    explicit Registrar(Bridge& bridge) noexcept : bridge_(bridge) {}
+
+    void register_function(std::string name, FunctionFn fn);
+    void register_request(std::string name, RequestFn fn);
+    void register_subscription(std::string name, SubscriptionFn fn);
+
+private:
+    Bridge& bridge_;
+};
+
+/// What `host.info()` reports. The app reads the process; the bridge passes it on.
+struct RuntimeInfo {
+    std::string version;
+    std::filesystem::path config_dir;
+    std::filesystem::path home_dir;
+    std::string hostname;
+    std::vector<std::pair<std::string, std::string>> env;
+    std::optional<std::filesystem::path> test_file;
+    bool display = false;
+};
+
+using EngineFactory =
+    std::move_only_function<std::unique_ptr<contract::Engine>(contract::EngineHost&)>;
+
+struct Options {
+    core::Scheduler& scheduler;
+    RuntimeInfo info;
+    std::span<const contract::EmbeddedFile> files;
+    EngineFactory make_engine;
+    /// Called by JS's `host.exit(code)`.
+    std::move_only_function<void(int)> on_exit;
+    /// Adds the embedder's own host functions (the app's: bars, styles, reload).
+    std::move_only_function<void(Registrar&)> register_functions;
+    std::ostream& out;
+    std::ostream& err;
+    std::function<std::chrono::system_clock::time_point()> wall_clock = [] {
+        return std::chrono::system_clock::now();
+    };
+};
+
+/// One runtime's engine, the handles JS holds, and the host functions over them
+/// (`docs/design/architecture.md`, "The bridge"). The host reaches JS only through `deliver`, which
+/// queues while JS runs and dispatches otherwise. Handles are `u32` ids in one table, freed by
+/// their owner with `free(id)`; shutdown frees them all.
+class Bridge : public std::enable_shared_from_this<Bridge> {
+public:
+    /// A runtime with Lunebar's host functions installed and nothing imported yet. Throws
+    /// `core::Error` when the engine cannot start.
+    [[nodiscard]] static std::shared_ptr<Bridge> start(Options options);
+    ~Bridge();
+
+    Bridge(const Bridge&) = delete;
+    Bridge& operator=(const Bridge&) = delete;
+
+    [[nodiscard]] std::expected<void, contract::JsError> import(std::string_view specifier);
+
+    /// Calls a JS callback: queued while JS runs, so a signal emitted during a host call runs
+    /// before that call returns; dropped after shutdown.
+    void deliver(contract::Delivery delivery);
+
+    /// Drops the dispatch function, frees every handle, then drops the engine. Safe to call again
+    /// and from JS: the engine goes once that entry returns.
+    void shutdown();
+
+    [[nodiscard]] bool is_shut_down() const noexcept { return engine_ == nullptr; }
+    [[nodiscard]] contract::ResourceTable& handles() noexcept { return handles_; }
+    [[nodiscard]] const contract::ResourceTable& handles() const noexcept { return handles_; }
+    [[nodiscard]] core::Scheduler& scheduler() noexcept { return options_.scheduler; }
+    [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {
+        return tracked_;
+    }
+
+    /// The stop token of cancel token `id`: never stopped for 0 (no owner), already stopped for a
+    /// token that was freed.
+    [[nodiscard]] std::stop_token token_stop(contract::Token id) const;
+
+    /// Takes a handle that ended by itself out of the table and destroys it on the next turn of the
+    /// main loop: it may be the call that is ending it.
+    void retire(contract::HandleId id);
+
+private:
+    friend class Registrar;
+    friend class CoreHandlers;
+
+    explicit Bridge(Options options);
+    void install_host_functions();
+
+    contract::Value start_request(std::string_view name, RequestFn& fn,
+                                  std::span<const contract::Value> raw);
+    contract::Value start_subscription(std::string_view name, SubscriptionFn& fn,
+                                       std::span<const contract::Value> raw);
+    void report(contract::HandleId id, contract::CallbackId callback, std::string_view kind,
+                contract::Value payload);
+    void finish_request(contract::HandleId id, contract::Delivery answer);
+
+    Options options_;
+    std::vector<std::string> tracked_;
+    contract::ResourceTable handles_;
+    std::unique_ptr<contract::EngineHost> host_;
+    std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<contract::Engine> engine_;
+};
+
+} // namespace lunebar::bridge

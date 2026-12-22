@@ -81,6 +81,7 @@ subdir('engine')
 subdir('builtins')
 subdir('testing')
 subdir('platform')
+subdir('bridge')
 
 if get_option('tests')
     catch2_dep = dependency(
@@ -118,6 +119,15 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('engine_tests', engine_test_exe)
+
+    bridge_test_exe = executable(
+        'bridge_test',
+        'bridge/tests/bridge_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [bridge_dep, engine_dep, testing_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('bridge_tests', bridge_test_exe)
 
     platform_test_exe = executable(
         'platform_test',

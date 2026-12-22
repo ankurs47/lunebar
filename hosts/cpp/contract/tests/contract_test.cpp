@@ -25,6 +25,7 @@ namespace {
 struct CountingResource final : Resource {
     explicit CountingResource(int& counter) : counter_(counter) { ++counter_; }
     ~CountingResource() override { --counter_; }
+    [[nodiscard]] std::string_view kind() const noexcept override { return "counting"; }
 
     int& counter_;
 };
@@ -175,6 +176,7 @@ TEST_CASE("ResourceTable resources may free other handles when destroyed", "[con
     struct Parent final : Resource {
         Parent(ResourceTable& table, HandleId child) : table_(table), child_(child) {}
         ~Parent() override { (void)table_.free(child_); }
+        [[nodiscard]] std::string_view kind() const noexcept override { return "parent"; }
 
         ResourceTable& table_;
         HandleId child_;
@@ -416,4 +418,33 @@ TEST_CASE("same_value compares at any depth, whole floats equal integers",
     REQUIRE_FALSE(same_value(Value::array(), Value::array({Value(nullptr)})));
     REQUIRE(same_value(Value(std::int64_t{50}), Value(50.0)));
     REQUIRE_FALSE(same_value(Value(std::int64_t{50}), Value(50.5)));
+}
+
+TEST_CASE("ResourceTable counts live handles by kind and take removes without destroying",
+          "[contract][resource]") {
+    struct Named final : Resource {
+        explicit Named(std::string_view name) : name_(name) {}
+        [[nodiscard]] std::string_view kind() const noexcept override { return name_; }
+        std::string_view name_;
+    };
+    ResourceTable table;
+    const HandleId a = table.insert(std::make_unique<Named>("timers"));
+    (void)table.insert(std::make_unique<Named>("timers"));
+    (void)table.insert(std::make_unique<Named>("tokens"));
+    const auto counts = table.counts();
+    REQUIRE(counts.size() == 2);
+    CHECK(counts.at("timers") == 2);
+    CHECK(counts.at("tokens") == 1);
+
+    auto taken = table.take(a);
+    REQUIRE(taken != nullptr);
+    CHECK(table.get(a) == nullptr);
+    CHECK(table.take(a) == nullptr);
+    CHECK(table.live_count() == 2);
+
+    const HandleId reserved = table.reserve();
+    CHECK(reserved != 0);
+    CHECK(table.get(reserved) == nullptr);
+    table.put(reserved, std::move(taken));
+    CHECK(table.get(reserved) != nullptr);
 }

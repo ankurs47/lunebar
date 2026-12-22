@@ -1,0 +1,301 @@
+#include "lunebar/bridge/bridge.hpp"
+#include "lunebar/contract/host_error.hpp"
+#include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_scheduler.hpp"
+
+#include "../src/functions.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <climits>
+
+#include <chrono>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace lunebar;
+using namespace lunebar::bridge;
+using namespace std::chrono_literals;
+using contract::Value;
+
+namespace {
+
+constexpr contract::EmbeddedFile kFiles[] = {
+    {"t/counts.js", "const token = __host.token();\n"
+                    "__host.record(JSON.stringify(__host.handle_counts()));\n"
+                    "__host.free(token);\n__host.free(token);\n__host.free(999);\n"
+                    "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/timeout.js",
+     "__host.set_dispatch((id, kind, payload) => "
+     "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+     "const handle = __host.timeout(10, false, 7);\n"
+     "__host.record(`handle ${typeof handle} ${JSON.stringify(__host.handle_counts())}`);\n"},
+    {"t/timeout_freed.js", "__host.set_dispatch((id, kind) => __host.record(`${id}:${kind}`));\n"
+                           "__host.free(__host.timeout(10, false, 7));\n"},
+    {"t/bad_timeout.js", "try { __host.timeout('soon', false, 7); } catch (e) {\n"
+                         "  __host.record(`${e.name}: ${e.message}`);\n}\n"
+                         "try { __host.timeout(5); } catch (e) { __host.record(e.name); }\n"},
+    {"t/request.js", "__host.set_dispatch((id, kind, payload) => "
+                     "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                     "globalThis.owner = __host.token();\n"
+                     "__host.slow(100, owner, 5);\n"
+                     "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/request_cancelled.js", "__host.set_dispatch((id, kind, payload) => "
+                               "__host.record(`${id}:${kind}:${payload.name}`));\n"
+                               "const owner = __host.token();\n"
+                               "__host.slow(100, owner, 5);\n__host.free(owner);\n"},
+    {"t/request_freed_owner.js", "__host.set_dispatch((id, kind, payload) => "
+                                 "__host.record(`${id}:${kind}:${payload.name}`));\n"
+                                 "const owner = __host.token();\n__host.free(owner);\n"
+                                 "__host.slow(100, owner, 5);\n"},
+    {"t/request_no_owner.js", "__host.set_dispatch((id, kind, payload) => "
+                              "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                              "__host.slow(20, 0, 5);\n"},
+    {"t/request_fails.js", "__host.set_dispatch((id, kind, payload) => "
+                           "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                           "__host.fails(0, 5);\n"},
+    {"t/request_args.js", "try { __host.slow('x', 0, 5); } catch (e) { __host.record(e.name); }\n"
+                          "try { __host.slow(1); } catch (e) { __host.record(e.name); }\n"
+                          "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/subscription.js", "__host.set_dispatch((id, kind, payload) => "
+                          "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
+                          "globalThis.id = __host.stream(9);\n"},
+    {"t/core.js", "const info = __host.info();\n"
+                  "__host.record(`${info.version}|${info.config_dir}|${info.hostname}|"
+                  "${info.env.HOME}|${info.test_file}|${info.display}`);\n"
+                  "__host.print('to out');\n__host.print('to err', true);\n"
+                  "__host.record(String(__host.file_exists('/')));\n"
+                  "__host.record(String(__host.file_exists('/no/such/file')));\n"
+                  "__host.record(String(__host.real_us()));\n"
+                  "__host.record(String(__host.monotonic_us()));\n"
+                  "__host.track_module('/a.js');\n__host.track_module('/a.js');\n"
+                  "__host.log('warn', 'config', 'w', 'f.js', 3, 'careful');\n"
+                  "try { __host.log('loud', 'config', null, null, 0, 'x'); }\n"
+                  "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+                  "__host.exit(3);\n"},
+    {"t/exit_huge.js", "__host.exit(2 ** 40);\n"},
+};
+
+/// A request that waits `ms` on the scheduler, then answers `done`.
+core::Task<Value> slow(core::Scheduler& scheduler, std::int64_t ms, std::stop_token stop) {
+    co_await core::sleep_for(scheduler, std::chrono::milliseconds(ms), stop);
+    co_return Value("done");
+}
+
+core::Task<Value> failing() {
+    throw contract::HostError::invalid("no good");
+    co_return Value();
+}
+
+struct Fixture {
+    testing::FakeScheduler scheduler;
+    std::ostringstream out;
+    std::ostringstream err;
+    std::vector<std::string> records;
+    std::vector<int> exits;
+    std::shared_ptr<Bridge> bridge;
+
+    Fixture() {
+        bridge = Bridge::start(Options{
+            .scheduler = scheduler,
+            .info = {.version = "1.2.3",
+                     .config_dir = "/cfg",
+                     .home_dir = "/home/x",
+                     .hostname = "box",
+                     .env = {{"HOME", "/home/x"}},
+                     .test_file = std::nullopt,
+                     .display = false},
+            .files = kFiles,
+            .make_engine =
+                [](contract::EngineHost& host) { return engine::make_quickjs_engine(host); },
+            .on_exit = [this](int code) { exits.push_back(code); },
+            .register_functions =
+                [this](Registrar& registrar) { register_test_functions(registrar); },
+            .out = out,
+            .err = err,
+            .wall_clock = [] { return std::chrono::system_clock::time_point{} + 5s; },
+        });
+    }
+
+    void register_test_functions(Registrar& registrar) {
+        registrar.register_function("record", [this](std::span<const Value> raw) {
+            records.push_back(contract::Args("record", raw).string(0));
+            return Value();
+        });
+        registrar.register_request(
+            "slow", [this](std::span<const Value> raw, std::stop_token stop) {
+                return slow(scheduler, contract::Args("slow", raw).i64(0), std::move(stop));
+            });
+        registrar.register_request(
+            "fails", [](std::span<const Value>, std::stop_token) { return failing(); });
+        registrar.register_subscription(
+            "stream", [this](std::span<const Value>, contract::bindings::EventEmitter events) {
+                events.emit("data", Value(1));
+                scheduler.post([events = std::make_shared<contract::bindings::EventEmitter>(
+                                    std::move(events))] { events->emit("ended", Value("bye")); });
+                return std::make_unique<Counted>(live_streams);
+            });
+    }
+
+    struct Counted final : contract::Resource {
+        explicit Counted(int& live) : live_(live) { ++live_; }
+        ~Counted() override { --live_; }
+        [[nodiscard]] std::string_view kind() const noexcept override { return "streams"; }
+        int& live_;
+    };
+    int live_streams = 0;
+
+    void import_ok(std::string_view specifier) {
+        const auto result = bridge->import(specifier);
+        INFO((result ? std::string() : result.error().describe()));
+        REQUIRE(result);
+    }
+
+    std::string counts() const {
+        std::string text;
+        for (const auto& [kind, count] : bridge->handles().counts()) {
+            text += kind + "=" + std::to_string(count) + " ";
+        }
+        return text;
+    }
+};
+
+} // namespace
+
+TEST_CASE("a token is a handle that free removes, however often it is freed") {
+    Fixture f;
+    f.import_ok("lunebar:/t/counts.js");
+    REQUIRE(f.records == std::vector<std::string>{R"({"tokens":1})", "{}"});
+}
+
+TEST_CASE("a timeout delivers ended once, last, and forgets its handle") {
+    Fixture f;
+    f.import_ok("lunebar:/t/timeout.js");
+    CHECK(f.records == std::vector<std::string>{R"(handle number {"timers":1})"});
+    f.scheduler.advance(9ms);
+    CHECK(f.records.size() == 1);
+    f.scheduler.advance(1ms);
+    CHECK(f.records.back() == "7:ended:null");
+    CHECK(f.counts().empty());
+}
+
+TEST_CASE("a freed timeout never fires") {
+    Fixture f;
+    f.import_ok("lunebar:/t/timeout_freed.js");
+    CHECK(f.scheduler.pending_timers() == 0);
+    f.scheduler.advance(1s);
+    CHECK(f.records.empty());
+}
+
+TEST_CASE("a call with wrong arguments throws at the call and registers nothing") {
+    Fixture f;
+    f.import_ok("lunebar:/t/bad_timeout.js");
+    REQUIRE(f.records.size() == 2);
+    CHECK_THAT(f.records[0], Catch::Matchers::StartsWith("TypeError"));
+    CHECK(f.records[1] == "TypeError");
+    CHECK(f.counts().empty());
+}
+
+TEST_CASE("a request answers ok once and its task handle is gone after") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request.js");
+    CHECK(f.records == std::vector<std::string>{R"({"tasks":1,"tokens":1})"});
+    f.scheduler.advance(99ms);
+    CHECK(f.records.size() == 1);
+    f.scheduler.advance(1ms);
+    CHECK(f.records.back() == R"(5:ok:"done")");
+    CHECK(f.counts() == "tokens=1 ");
+}
+
+TEST_CASE("freeing the owner's token cancels the request, answered as AbortError") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request_cancelled.js");
+    f.scheduler.run_until_idle();
+    CHECK(f.records == std::vector<std::string>{"5:err:AbortError"});
+    CHECK(f.scheduler.pending_timers() == 0);
+    CHECK(f.counts().empty());
+}
+
+TEST_CASE("a freed token counts as cancelled") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request_freed_owner.js");
+    f.scheduler.run_until_idle();
+    CHECK(f.records == std::vector<std::string>{"5:err:AbortError"});
+}
+
+TEST_CASE("token 0 means no owner") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request_no_owner.js");
+    f.scheduler.advance(20ms);
+    CHECK(f.records == std::vector<std::string>{R"(5:ok:"done")"});
+}
+
+TEST_CASE("a request that fails answers err with name, message and reason") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request_fails.js");
+    f.scheduler.run_until_idle();
+    CHECK(f.records == std::vector<std::string>{
+                           R"(5:err:{"name":"TypeError","message":"no good","reason":"No good"})"});
+}
+
+TEST_CASE("a request with bad arguments throws and starts nothing") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request_args.js");
+    CHECK(f.records == std::vector<std::string>{"TypeError", "TypeError", "{}"});
+}
+
+TEST_CASE("a subscription returns its handle at once and ends last") {
+    Fixture f;
+    f.import_ok("lunebar:/t/subscription.js");
+    CHECK(f.records == std::vector<std::string>{"9:data:1"});
+    CHECK(f.counts() == "streams=1 ");
+    f.scheduler.run_until_idle();
+    CHECK(f.records.back() == R"(9:ended:"bye")");
+    CHECK(f.live_streams == 0);
+}
+
+TEST_CASE("core functions report the runtime, print, and exit") {
+    Fixture f;
+    f.import_ok("lunebar:/t/core.js");
+    REQUIRE(f.records.size() == 6);
+    CHECK(f.records[0] == "1.2.3|/cfg|box|/home/x|null|false");
+    CHECK(f.records[1] == "true");
+    CHECK(f.records[2] == "false");
+    CHECK(f.records[3] == "5000000");
+    CHECK(f.records[4] == "0");
+    CHECK(f.records[5] == "TypeError: no level 'loud'");
+    CHECK(f.out.str() == "to out\n");
+    CHECK(f.err.str() == "to err\n");
+    CHECK(f.bridge->tracked_modules() == std::vector<std::string>{"/a.js"});
+    CHECK(f.exits == std::vector<int>{3});
+}
+
+TEST_CASE("an exit code too large for an int is clamped") {
+    Fixture f;
+    f.import_ok("lunebar:/t/exit_huge.js");
+    CHECK(f.exits == std::vector<int>{INT_MAX});
+}
+
+TEST_CASE("shutdown frees every handle, drops in-flight requests and the runtime goes") {
+    Fixture f;
+    f.import_ok("lunebar:/t/request.js");
+    f.import_ok("lunebar:/t/subscription.js");
+    std::weak_ptr<Bridge> weak = f.bridge;
+    f.bridge->shutdown();
+    CHECK(f.bridge->handles().live_count() == 0);
+    CHECK(f.live_streams == 0);
+    f.bridge.reset();
+    CHECK(weak.expired());
+    f.scheduler.advance(1s);
+}
+
+TEST_CASE("timer delays are limited to what a timer keeps and round up when coarse") {
+    CHECK(timer_delay(-5, false) == 0ms);
+    CHECK(timer_delay(250, false) == 250ms);
+    CHECK(timer_delay(250, true) == 1000ms);
+    CHECK(timer_delay(2000, true) == 2000ms);
+    CHECK(timer_delay(INT64_MAX, false) == kLongestTimer);
+    CHECK(timer_delay(INT64_MAX, true) == kLongestTimer);
+}
