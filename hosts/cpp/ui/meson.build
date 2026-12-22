@@ -1,0 +1,24 @@
+ui_sources = files(
+    'src/property_binder.cpp',
+)
+
+# `ui` is GTK: the widgets the JS layer builds and the bar's windows. System headers, so Lunebar's
+# strict warnings stay on our code only.
+gtk_dep = dependency('gtk4', include_type: 'system')
+gtkmm_dep = dependency('gtkmm-4.0', include_type: 'system')
+
+ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep]
+
+ui_lib = static_library(
+    'lunebar_ui',
+    ui_sources,
+    include_directories: lunebar_inc,
+    dependencies: ui_deps,
+    cpp_args: lunebar_cpp_args,
+)
+
+ui_dep = declare_dependency(
+    include_directories: lunebar_inc,
+    link_with: ui_lib,
+    dependencies: ui_deps,
+)

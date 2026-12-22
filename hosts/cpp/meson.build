@@ -81,6 +81,7 @@ subdir('engine')
 subdir('builtins')
 subdir('testing')
 subdir('platform')
+subdir('ui')
 subdir('bridge')
 
 if get_option('tests')
@@ -129,6 +130,17 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('bridge_tests', bridge_test_exe)
+
+    ui_test_exe = executable(
+        'ui_test',
+        'ui/tests/ui_main.cpp',
+        'ui/tests/property_binder_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [ui_dep, dependency('catch2')],
+        cpp_args: lunebar_cpp_args,
+    )
+    # Needs a display: it skips (77) outside tools/bench/run.sh.
+    test('ui_tests', ui_test_exe)
 
     platform_test_exe = executable(
         'platform_test',
@@ -204,6 +216,23 @@ if get_option('tests')
             '--allow-system', 'quickjs',
             meson.current_source_dir() / 'include/lunebar/engine',
             meson.current_source_dir() / 'engine/src',
+        ],
+    )
+    # `ui` is GTK on top of the protocol's values: `core`, `contract` and GLib/GTK, nothing else.
+    test(
+        'ui_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/ui/',
+            '--allow-system', 'glib',
+            '--allow-system', 'gio',
+            '--allow-system', 'gtk',
+            meson.current_source_dir() / 'include/lunebar/ui',
+            meson.current_source_dir() / 'ui/src',
         ],
     )
     # `bridge` is the host's side of the protocol: `core` and `contract` and nothing else, so no
