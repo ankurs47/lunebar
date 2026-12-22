@@ -5,6 +5,7 @@
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/contract/resource.hpp"
 #include "lunebar/core/files.hpp"
+#include "lunebar/core/http.hpp"
 #include "lunebar/core/process.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/socket.hpp"
@@ -81,6 +82,7 @@ struct Options {
     core::ThreadPool& pool;
     core::FileWatcher& watcher;
     core::SocketConnector& sockets;
+    core::HttpClient& http;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -127,6 +129,7 @@ public:
     [[nodiscard]] core::Scheduler& scheduler() noexcept { return options_.scheduler; }
     [[nodiscard]] core::ProcessExecutor& processes() noexcept { return options_.processes; }
     [[nodiscard]] core::SocketConnector& sockets() noexcept { return options_.sockets; }
+    [[nodiscard]] core::HttpClient& http() noexcept { return options_.http; }
     [[nodiscard]] core::ThreadPool& pool() noexcept { return options_.pool; }
     [[nodiscard]] core::FileWatcher& watcher() noexcept { return options_.watcher; }
     [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {

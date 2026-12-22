@@ -6,6 +6,7 @@
 #include "lunebar/platform/gio_socket_connector.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
+#include "lunebar/platform/soup_http_client.hpp"
 
 #include <giomm/error.h>
 #include <giomm/init.h>
@@ -20,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <libsoup/soup.h>
 #include <mutex>
 #include <optional>
 #include <stop_token>
@@ -832,4 +834,137 @@ TEST_CASE("a destroyed socket connection reports nothing more", "[platform][sock
     ::close(peer);
     loop.pump_for(50ms);
     CHECK(reports == 1);
+}
+
+namespace {
+
+/// A libsoup server on a free local port, answering `/echo`, `/limited`, `/stall` and `/etag`.
+class LocalServer {
+public:
+    LocalServer() : server_(soup_server_new(nullptr, nullptr)) {
+        soup_server_add_handler(server_, "/echo", &LocalServer::echo, nullptr, nullptr);
+        soup_server_add_handler(server_, "/limited", &LocalServer::limited, nullptr, nullptr);
+        soup_server_add_handler(server_, "/stall", &LocalServer::stall, nullptr, nullptr);
+        GError* error = nullptr;
+        REQUIRE(soup_server_listen_local(server_, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, &error));
+        GSList* uris = soup_server_get_uris(server_);
+        port_ = static_cast<guint>(g_uri_get_port(static_cast<GUri*>(uris->data)));
+        g_slist_free_full(uris, reinterpret_cast<GDestroyNotify>(g_uri_unref));
+    }
+    ~LocalServer() {
+        soup_server_disconnect(server_);
+        g_object_unref(server_);
+    }
+    LocalServer(const LocalServer&) = delete;
+    LocalServer& operator=(const LocalServer&) = delete;
+
+    [[nodiscard]] std::string url(const std::string& path) const {
+        return "http://127.0.0.1:" + std::to_string(port_) + path;
+    }
+
+private:
+    static void echo(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
+        auto* request_body = soup_server_message_get_request_body(message);
+        const std::string reply =
+            std::string(soup_server_message_get_method(message)) + " " +
+            std::string(request_body->data, static_cast<size_t>(request_body->length)) + " " +
+            soup_message_headers_get_one(soup_server_message_get_request_headers(message),
+                                         "X-Seen");
+        soup_server_message_set_response(message, "text/plain", SOUP_MEMORY_COPY, reply.data(),
+                                         reply.size());
+        soup_server_message_set_status(message, 200, nullptr);
+    }
+    static void limited(SoupServer*, SoupServerMessage* message, const char*, GHashTable*,
+                        gpointer) {
+        soup_message_headers_append(soup_server_message_get_response_headers(message),
+                                    "Retry-After", "7");
+        soup_server_message_set_status(message, 503, nullptr);
+    }
+    static void stall(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer) {
+        soup_server_message_pause(message); // never answered
+    }
+
+    SoupServer* server_;
+    guint port_ = 0;
+};
+
+struct Sent {
+    std::optional<core::HttpResponse> response;
+    std::optional<Error> error;
+};
+
+Sent send(const TestContext& loop, core::HttpClient& client, core::HttpRequest request) {
+    Sent sent;
+    bool done = false;
+    TaskScope scope;
+    scope.spawn(
+        [](core::HttpClient& http, core::HttpRequest asked, Sent& out) -> Task<void> {
+            out.response = co_await http.send(std::move(asked), {});
+        }(client, std::move(request), sent),
+        [&sent](const Error& error) { sent.error = error; });
+    // Over when the scope has nothing left.
+    (void)loop.pump([&scope, &done] {
+        done = scope.active_count() == 0;
+        return done;
+    });
+    return sent;
+}
+
+} // namespace
+
+TEST_CASE("an http client sends a request and answers any status", "[platform][http]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient client(sched, "lunebar-test", std::nullopt);
+    LocalServer server;
+
+    const auto echoed = send(loop, client,
+                             {.method = "POST",
+                              .url = server.url("/echo"),
+                              .headers = {{"X-Seen", "yes"}, {"Content-Type", "text/plain"}},
+                              .body = "payload",
+                              .timeout = 2s});
+    REQUIRE(echoed.response);
+    CHECK(echoed.response->status == 200);
+    CHECK(echoed.response->body == "POST payload yes");
+    CHECK(core::find_header(echoed.response->headers, "content-type"));
+
+    const auto missing = send(
+        loop, client,
+        {.method = "GET", .url = server.url("/nope"), .headers = {}, .body = {}, .timeout = 2s});
+    REQUIRE(missing.response);
+    CHECK(missing.response->status == 404);
+    CHECK_FALSE(missing.response->reason.empty());
+
+    const auto limited = send(
+        loop, client,
+        {.method = "GET", .url = server.url("/limited"), .headers = {}, .body = {}, .timeout = 2s});
+    REQUIRE(limited.response);
+    CHECK(core::find_header(limited.response->headers, "retry-after") == "7");
+}
+
+TEST_CASE("an http client says why a request could not be made", "[platform][http]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::SoupHttpClient client(sched, "lunebar-test", std::nullopt);
+    LocalServer server;
+    const auto ask = [&](const std::string& method, const std::string& url,
+                         std::chrono::milliseconds timeout,
+                         std::vector<std::pair<std::string, std::string>> headers = {}) {
+        return send(loop, client,
+                    {.method = method,
+                     .url = url,
+                     .headers = std::move(headers),
+                     .body = {},
+                     .timeout = timeout});
+    };
+
+    CHECK(ask("G ET", server.url("/echo"), 1s).error->kind() == ErrorKind::InvalidArgument);
+    CHECK(ask("GET", server.url("/echo"), 1s, {{"bad name", "x"}}).error->kind() ==
+          ErrorKind::InvalidArgument);
+    CHECK(ask("GET", server.url("/echo"), 1s, {{"X-A", "a\r\nb"}}).error->kind() ==
+          ErrorKind::InvalidArgument);
+    CHECK(std::string(ask("GET", "not a url", 1s).error->what()) == "not a URL: not a url");
+    CHECK(std::string(ask("GET", server.url("/stall"), 100ms).error->what()) ==
+          "timed out after 0.1 s");
 }

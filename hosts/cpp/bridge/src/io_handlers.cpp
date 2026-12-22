@@ -1,7 +1,9 @@
 #include "io_handlers.hpp"
 
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/core/http.hpp"
 #include "lunebar/core/lines.hpp"
+#include "lunebar/core/text.hpp"
 #include "lunebar/pick/pick.hpp"
 
 #include "process_stream.hpp"
@@ -102,8 +104,98 @@ core::Task<Value> IoHandlers::secret(std::string, std::stop_token) {
     not_built("secret");
 }
 
-core::Task<Value> IoHandlers::http(Value, std::stop_token) {
-    not_built("http");
+namespace {
+
+/// A request from JS, and the jq program for a successful body.
+struct HttpAsk {
+    core::HttpRequest request;
+    std::optional<std::string> pick;
+};
+
+/// The longest timeout JS may ask for, in seconds: a day, far past any sensible request, and
+/// well inside what a `std::chrono::milliseconds` holds.
+constexpr double kLongestTimeoutSeconds = 24.0 * 3600.0;
+
+std::optional<std::string> text_field(const Value& fields, std::string_view key) {
+    const auto text = fields.get(key).as_str();
+    return text ? std::optional<std::string>(*text) : std::nullopt;
+}
+
+std::vector<std::pair<std::string, std::string>> header_pairs(const Value& headers) {
+    const auto* object = headers.as_object();
+    if (object == nullptr) {
+        throw HostError::invalid("headers is an object");
+    }
+    std::vector<std::pair<std::string, std::string>> pairs;
+    for (const auto& [name, value] : *object) {
+        const auto text = value.as_str();
+        if (!text) {
+            throw HostError::invalid(std::format("header {} is not a string", name));
+        }
+        pairs.emplace_back(name, std::string(*text));
+    }
+    return pairs;
+}
+
+HttpAsk http_ask(const Value& fields) {
+    const auto seconds = fields.get("timeout").as_f64();
+    if (!seconds || !(*seconds > 0.0) || *seconds > kLongestTimeoutSeconds) {
+        throw HostError::invalid("no timeout");
+    }
+    HttpAsk ask;
+    ask.request.method = text_field(fields, "method").value_or("");
+    ask.request.url = text_field(fields, "url").value_or("");
+    if (ask.request.method.empty() || ask.request.url.empty()) {
+        throw HostError::invalid(ask.request.method.empty() ? "no method" : "no url");
+    }
+    ask.request.headers = header_pairs(fields.get("headers"));
+    ask.request.body = text_field(fields, "body");
+    ask.request.timeout = std::chrono::milliseconds(static_cast<std::int64_t>(*seconds * 1000.0));
+    ask.pick = text_field(fields, "pick");
+    return ask;
+}
+
+/// Header names are lower case; a repeated one is joined with `, `.
+Value header_object(const std::vector<std::pair<std::string, std::string>>& headers) {
+    contract::ValueObject joined;
+    for (const auto& [name, value] : headers) {
+        const auto same =
+            std::ranges::find(joined, name, &contract::ValueObject::value_type::first);
+        if (same == joined.end()) {
+            joined.emplace_back(name, Value(value));
+        } else {
+            same->second = Value(std::string(*same->second.as_str()) + ", " + value);
+        }
+    }
+    return Value::object(std::move(joined));
+}
+
+} // namespace
+
+core::Task<Value> IoHandlers::http(Value request, std::stop_token stop) {
+    auto ask = http_ask(request);
+    auto response = co_await bridge_.http().send(std::move(ask.request), stop);
+    // Only a success is reduced; other statuses are left whole for the caller's error.
+    const bool reduce = ask.pick && response.status >= 200 && response.status < 300;
+    Value picked;
+    std::string text;
+    if (reduce) {
+        auto reduced = co_await bridge_.pool().run(
+            bridge_.scheduler(), std::move(stop),
+            [program = std::move(*ask.pick), body = std::move(response.body)] {
+                return lunebar::pick::apply(program, body);
+            });
+        picked = Value::json(reduced_text(std::move(reduced)));
+    } else {
+        text = core::to_valid_utf8(response.body);
+    }
+    co_return Value::object({
+        {"status", Value(static_cast<std::int64_t>(response.status))},
+        {"reason", Value(std::move(response.reason))},
+        {"headers", header_object(response.headers)},
+        {"text", Value(std::move(text))},
+        {"picked", std::move(picked)},
+    });
 }
 
 namespace {
