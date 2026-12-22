@@ -145,7 +145,8 @@ TEST_CASE("Task, TaskScope, sleep_for, and within timeouts", "[core][task]") {
     scope.spawn([](FakeScheduler& s, std::stop_token st, std::optional<ErrorKind>& kind,
                    bool& returned) -> Task<void> {
         try {
-            (void)co_await within(s, 25ms, st, [&s](std::stop_token) { return ignores_stop(s); });
+            (void)co_await within(s, 25ms, st,
+                                  [&s](const std::stop_token&) { return ignores_stop(s); });
             returned = true;
         } catch (const Error& err) {
             kind = err.kind();
