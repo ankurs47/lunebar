@@ -1,0 +1,9 @@
+CompileFlags:
+  CompilationDatabase: build
+  Remove:
+    - -include-pch
+    - -Winvalid-pch
+    - -fmodules-ts
+    - -fdeps-format=*
+    - -fmodule-mapper=*
+    - -fdeps-file=*

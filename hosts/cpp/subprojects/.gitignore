@@ -1,0 +1,5 @@
+# Ignore downloaded Meson wrap sources and packagecache; keep wrap manifests and packagefiles.
+/*
+!/.gitignore
+!/*.wrap
+!/packagefiles/

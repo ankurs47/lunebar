@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Generate js/lunebar/generated/host_functions.d.ts from contract/host.json.
+"""Generate TypeScript and C++ host bindings from contract/host.json.
 
-Run from anywhere; with --check, exits non-zero if the generated file is out of date.
+Writes:
+  - js/lunebar/generated/host_functions.d.ts
+  - hosts/cpp/include/lunebar/contract/generated/host_models.hpp
+  - hosts/cpp/include/lunebar/contract/generated/host_bindings.hpp
+
+Run from anywhere; with --check, exits non-zero if any generated file is out of date.
 Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
 """
 
@@ -12,10 +17,18 @@ import pathlib
 import sys
 import textwrap
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import cpp  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_DIR = ROOT / "contract"
 OUT_PATH = ROOT / "js" / "lunebar" / "generated" / "host_functions.d.ts"
-PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
+CPP_MODELS_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "contract" / "generated" / "host_models.hpp"
+CPP_BINDINGS_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "contract" / "generated" / "host_bindings.hpp"
+PIN_PATHS = [
+    ROOT / "js" / "CONTRACT_VERSION",
+    ROOT / "hosts" / "cpp" / "CONTRACT_VERSION",
+]
 HEADER = "// Generated from contract/host.json by tools/schema/host.py. Do not edit by hand."
 
 VALID_KINDS = {"function", "request", "subscription"}
@@ -280,14 +293,24 @@ def resolve_contract_dir(cli_dir: pathlib.Path | None) -> pathlib.Path:
 
 
 def check_pin(schema: dict) -> None:
-    if not PIN_PATH.exists():
-        return
-    pinned = PIN_PATH.read_text(encoding="utf-8").strip()
     actual = schema.get("contract_version")
-    if actual != pinned:
-        raise ValueError(
-            f"js/CONTRACT_VERSION ({pinned!r}) disagrees with host.json contract_version ({actual!r})"
-        )
+    for pin_path in PIN_PATHS:
+        if not pin_path.exists():
+            continue
+        pinned = pin_path.read_text(encoding="utf-8").strip()
+        if actual != pinned:
+            rel = pin_path.relative_to(ROOT)
+            raise ValueError(
+                f"{rel} ({pinned!r}) disagrees with host.json contract_version ({actual!r})"
+            )
+
+
+def render_cpp_models(schema: dict) -> str:
+    return cpp.render_host_models_hpp(schema)
+
+
+def render_cpp_bindings(schema: dict) -> str:
+    return cpp.render_host_bindings_hpp(schema)
 
 
 def main(argv: list[str]) -> int:
@@ -299,13 +322,24 @@ def main(argv: list[str]) -> int:
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     check_pin(schema)
     validate(schema)
-    content = render(schema)
-    existing = OUT_PATH.read_text(encoding="utf-8") if OUT_PATH.exists() else None
-    if existing != content:
-        if args.check:
-            print(f"stale: {OUT_PATH.relative_to(ROOT)}", file=sys.stderr)
-            return 1
-        OUT_PATH.write_text(content, encoding="utf-8")
+    outputs = {
+        OUT_PATH: render(schema),
+        CPP_MODELS_PATH: render_cpp_models(schema),
+        CPP_BINDINGS_PATH: render_cpp_bindings(schema),
+    }
+    stale = []
+    for path, content in outputs.items():
+        existing = path.read_text(encoding="utf-8") if path.exists() else None
+        if existing != content:
+            if args.check:
+                stale.append(path)
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+    if stale:
+        for path in stale:
+            print(f"stale: {path.relative_to(ROOT)}", file=sys.stderr)
+        return 1
     return 0
 
 

@@ -5,6 +5,8 @@ tools/bench/sway.log
 node_modules/
 # Cargo build output.
 /target/
+# Meson build directories (hosts/cpp).
+/hosts/cpp/build*/
 # Agent worktrees.
 /.claude/worktrees/
 __pycache__/

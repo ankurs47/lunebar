@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Generate JS service tables and TypeScript types from contract/services.json.
+"""Generate JS service tables, TypeScript types, and C++ tables from contract/services.json.
 
 Writes:
   - js/lunebar/generated/service_tables.js: runtime tables read by js/lunebar/services/service.js
   - js/lunebar/generated/service_types.d.ts: TypeScript types for svc.js and types/lunebar.d.ts
+  - hosts/cpp/include/lunebar/contract/generated/service_tables.hpp: C++ models and metadata tables
 
-Run from anywhere; with --check, exits non-zero if either file is out of date.
+Run from anywhere; with --check, exits non-zero if any file is out of date.
 Set LUNEBAR_CONTRACT_DIR or pass --contract-dir <dir> to read from another contract checkout.
 """
 
@@ -16,11 +17,18 @@ import pathlib
 import sys
 import textwrap
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import cpp  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_DIR = ROOT / "contract"
 TABLES_PATH = ROOT / "js" / "lunebar" / "generated" / "service_tables.js"
 TYPES_PATH = ROOT / "js" / "lunebar" / "generated" / "service_types.d.ts"
-PIN_PATH = ROOT / "js" / "CONTRACT_VERSION"
+CPP_TABLES_PATH = ROOT / "hosts" / "cpp" / "include" / "lunebar" / "contract" / "generated" / "service_tables.hpp"
+PIN_PATHS = [
+    ROOT / "js" / "CONTRACT_VERSION",
+    ROOT / "hosts" / "cpp" / "CONTRACT_VERSION",
+]
 HEADER = "// Generated from contract/services.json by tools/schema/services.py. Do not edit by hand."
 
 
@@ -338,14 +346,20 @@ def resolve_contract_dir(cli_dir: pathlib.Path | None) -> pathlib.Path:
 
 
 def check_pin(schema: dict) -> None:
-    if not PIN_PATH.exists():
-        return
-    pinned = PIN_PATH.read_text(encoding="utf-8").strip()
     actual = schema.get("contract_version")
-    if actual != pinned:
-        raise ValueError(
-            f"js/CONTRACT_VERSION ({pinned!r}) disagrees with services.json contract_version ({actual!r})"
-        )
+    for pin_path in PIN_PATHS:
+        if not pin_path.exists():
+            continue
+        pinned = pin_path.read_text(encoding="utf-8").strip()
+        if actual != pinned:
+            rel = pin_path.relative_to(ROOT)
+            raise ValueError(
+                f"{rel} ({pinned!r}) disagrees with services.json contract_version ({actual!r})"
+            )
+
+
+def render_cpp_tables(schema: dict) -> str:
+    return cpp.render_service_tables_hpp(schema)
 
 
 def main(argv: list[str]) -> int:
@@ -360,6 +374,7 @@ def main(argv: list[str]) -> int:
     outputs = {
         TABLES_PATH: render_tables(schema),
         TYPES_PATH: render_types(schema),
+        CPP_TABLES_PATH: render_cpp_tables(schema),
     }
     stale = []
     for path, content in outputs.items():
@@ -368,6 +383,7 @@ def main(argv: list[str]) -> int:
             if args.check:
                 stale.append(path)
             else:
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
     if stale:
         for path in stale:

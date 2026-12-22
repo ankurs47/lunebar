@@ -156,11 +156,55 @@ jobs:
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: ignore
 
+  cpp:
+    name: C++23 host build, tests and sanitizers (meson)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc
+            cc: gcc
+            cxx: g++
+            meson_args: ""
+          - name: clang-asan-ubsan
+            cc: clang
+            cxx: clang++
+            meson_args: "-Db_sanitize=address,undefined -Db_lundef=false"
+          - name: clang-tsan
+            cc: clang
+            cxx: clang++
+            meson_args: "-Db_sanitize=thread -Db_lundef=false"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        uses: ./.github/actions/apt-install
+        with:
+          lists: tools/ci/apt-cpp.txt
+      - name: Check C++ formatting
+        if: matrix.name == 'gcc'
+        run: |
+          find hosts/cpp/include hosts/cpp/core hosts/cpp/contract hosts/cpp/testing \
+            \( -name '*.hpp' -o -name '*.cpp' \) ! -path '*/generated/*' -print0 \
+            | xargs -0 clang-format --dry-run --Werror
+      - name: Configure and build (${{ matrix.name }})
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          meson setup hosts/cpp/build-${{ matrix.name }} hosts/cpp ${{ matrix.meson_args }}
+          meson compile -C hosts/cpp/build-${{ matrix.name }}
+      - name: Run Catch2 and layer tests (${{ matrix.name }})
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+        run: meson test -C hosts/cpp/build-${{ matrix.name }} --print-errorlogs
+
   # The one check main's branch protection requires; jobs added above go in `needs`.
   ok:
     name: CI ok
     if: always()
-    needs: [build, sanitizers, lint, secrets, smoke]
+    needs: [build, cpp, sanitizers, lint, secrets, smoke]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

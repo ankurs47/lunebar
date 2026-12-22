@@ -55,6 +55,28 @@ class HostSchemaTests(unittest.TestCase):
         self.assertIn("fetch: { args: [url: string]; result: string };", text)
         self.assertIn("watch_demo: { args: [path: string]; events: DemoEvent };", text)
 
+    def test_render_cpp_models_and_bindings(self) -> None:
+        models = host.render_cpp_models(SAMPLE)
+        self.assertIn("struct Demo {", models)
+        self.assertIn("double x{};", models)
+        self.assertIn("to_value(const Demo& v)", models)
+        self.assertIn("from_value(const Value& v, std::type_identity<Demo>", models)
+
+        bindings = host.render_cpp_bindings(SAMPLE)
+        self.assertIn("namespace core {", bindings)
+        self.assertIn("virtual ::lunebar::contract::Value ping(std::uint32_t n) = 0;", bindings)
+        self.assertIn(
+            "virtual ::lunebar::core::Task<::lunebar::contract::Value> fetch(std::string url, std::stop_token stop) = 0;",
+            bindings,
+        )
+        self.assertIn(
+            "virtual std::unique_ptr<::lunebar::contract::Resource> watch_demo(std::string path, EventEmitter events) = 0;",
+            bindings,
+        )
+        self.assertIn('reg.register_function("ping"', bindings)
+        self.assertIn('reg.register_request("fetch"', bindings)
+        self.assertIn('reg.register_subscription("watch_demo"', bindings)
+
     def test_validate_rejects_unknown_wire_arg_type(self) -> None:
         bad = {
             "types": {},
