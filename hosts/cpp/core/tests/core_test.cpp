@@ -1,4 +1,3 @@
-#include "lunebar/core/assert.hpp"
 #include "lunebar/core/error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/primitives.hpp"
@@ -11,10 +10,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <atomic>
 #include <chrono>
 #include <latch>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -26,18 +25,17 @@ using namespace lunebar::core;
 using lunebar::testing::FakeProcessExecutor;
 using lunebar::testing::FakeScheduler;
 
-TEST_CASE("Error kinds, reasons, and c_boundary translation", "[core][error]") {
+TEST_CASE("Error kinds and c_boundary translation", "[core][error]") {
     const Error e1 = Error::invalid_argument("bad argument");
     REQUIRE(e1.kind() == ErrorKind::InvalidArgument);
-    REQUIRE(e1.reason() == "Bad argument");
+    REQUIRE(std::string_view(e1.what()) == "bad argument");
 
-    const Error e2 = Error::failed("connection refused", "Offline");
+    const Error e2 = Error::failed("connection refused");
     REQUIRE(e2.kind() == ErrorKind::Failed);
-    REQUIRE(e2.reason() == "Offline");
 
     const Error e3 = Error::timed_out();
     REQUIRE(e3.kind() == ErrorKind::TimedOut);
-    REQUIRE(e3.reason() == "Timed out");
+    REQUIRE(std::string_view(e3.what()) == "timed out");
 
     ErrorKind caught_kind = ErrorKind::InvalidArgument;
     std::string caught_msg;
@@ -118,21 +116,16 @@ TEST_CASE("Task, TaskScope, sleep_for, and within timeouts", "[core][task]") {
 
     // Timeout via within() cancels inner sleep and fails with ErrorKind::TimedOut.
     ErrorKind err_kind = ErrorKind::InvalidArgument;
-    std::string err_reason;
     scope.spawn(
         [](FakeScheduler& s, std::stop_token st) -> Task<void> {
             co_await within(s, 25ms, st, [&s](std::stop_token child_stop) {
                 return sleep_for(s, 500ms, std::move(child_stop));
             });
         }(sched, scope.stop_token()),
-        [&](const Error& err) {
-            err_kind = err.kind();
-            err_reason = err.reason();
-        });
+        [&](const Error& err) { err_kind = err.kind(); });
 
     sched.advance(25ms);
     REQUIRE(err_kind == ErrorKind::TimedOut);
-    REQUIRE(err_reason == "Timed out");
     REQUIRE(scope.active_count() == 0);
     REQUIRE(sched.pending_timers() == 0);
 }
@@ -231,39 +224,15 @@ TEST_CASE("ReadyGate wakes on ready, prunes waiters, and handles reset safely",
     REQUIRE_FALSE(reset_failed);
 }
 
-TEST_CASE("Backoff and diff_keyed_list", "[core][primitives]") {
-    Backoff backoff(100ms, 500ms);
-    REQUIRE(backoff.next() == 100ms);
-    REQUIRE(backoff.next() == 200ms);
-    REQUIRE(backoff.next() == 400ms);
-    REQUIRE(backoff.next() == 500ms);
-    REQUIRE(backoff.next() == 500ms);
-    backoff.reset();
-    REQUIRE(backoff.next() == 100ms);
-
-    struct Row {
-        std::string id;
-        int val = 0;
-        bool operator==(const Row&) const = default;
-    };
-
-    std::vector<Row> prev;
-    std::vector<Row> next;
-    prev.reserve(12);
-    next.reserve(12);
-    for (int i = 0; i < 12; ++i) {
-        prev.push_back(Row{"id-" + std::to_string(i), i});
-    }
-    for (int i = 2; i < 14; ++i) {
-        next.push_back(Row{"id-" + std::to_string(i), i == 5 ? 99 : i});
-    }
-    auto diff =
-        diff_keyed_list(prev, next, [](const Row& r) -> const std::string& { return r.id; });
-    REQUIRE(diff.added.size() == 2);
-    REQUIRE(diff.updated.size() == 1);
-    REQUIRE(diff.updated[0].id == "id-5");
-    REQUIRE(diff.removed == std::vector<std::string>{"id-0", "id-1"});
-    REQUIRE(diff.order.size() == 12);
+TEST_CASE("backoff_delay doubles up to its cap", "[core][primitives]") {
+    static_assert(backoff_delay(0, 100ms, 500ms) == 100ms);
+    static_assert(backoff_delay(1, 100ms, 500ms) == 200ms);
+    static_assert(backoff_delay(2, 100ms, 500ms) == 400ms);
+    static_assert(backoff_delay(3, 100ms, 500ms) == 500ms);
+    static_assert(backoff_delay(1000, 100ms, 500ms) == 500ms);
+    // A cap below the first delay never shortens it.
+    static_assert(backoff_delay(2, 300ms, 100ms) == 300ms);
+    REQUIRE(backoff_delay(4, 1s, 30s) == 16s);
 }
 
 TEST_CASE("ThreadPool runs work off-thread, propagates errors, and handles cancel-after-destroy",
@@ -492,4 +461,102 @@ TEST_CASE("TaskScope::spawn enforces coroutine capture safety and supports deduc
     REQUIRE(result_bound == 42);
     REQUIRE(result_self == 123);
     REQUIRE(scope.active_count() == 0);
+}
+
+namespace {
+
+Task<std::string> connect_session(FakeScheduler& sched, int& calls, bool should_fail,
+                                  std::stop_token stop) {
+    ++calls;
+    co_await sleep_for(sched, 30ms, std::move(stop));
+    if (should_fail) {
+        throw Error::failed("connect refused");
+    }
+    co_return "session-" + std::to_string(calls);
+}
+
+Task<void> once_get(AsyncOnce<std::string>& once, FakeScheduler& sched, std::stop_token stop,
+                    int& calls, bool should_fail, std::chrono::milliseconds timeout,
+                    std::string** out, std::optional<ErrorKind>* failure = nullptr) {
+    try {
+        std::string& value = co_await once.get(
+            sched, timeout, std::move(stop), [&sched, &calls, should_fail](std::stop_token child) {
+                return connect_session(sched, calls, should_fail, std::move(child));
+            });
+        if (out != nullptr) {
+            *out = &value;
+        }
+    } catch (const Error& err) {
+        if (failure == nullptr) {
+            throw;
+        }
+        *failure = err.kind();
+    }
+}
+
+} // namespace
+
+TEST_CASE("AsyncOnce deduplicates concurrent init, retries after failure, and wakes on cancel",
+          "[core][primitives]") {
+    FakeScheduler sched;
+    TaskScope scope;
+    AsyncOnce<std::string> conn;
+    int init_calls = 0;
+
+    // 1. Two concurrent callers share one single-flight init and receive the same T&.
+    std::string* ptr1 = nullptr;
+    std::string* ptr2 = nullptr;
+    scope.spawn(once_get(conn, sched, scope.stop_token(), init_calls, false, 100ms, &ptr1));
+    scope.spawn(once_get(conn, sched, scope.stop_token(), init_calls, false, 100ms, &ptr2));
+
+    REQUIRE(conn.is_in_flight());
+    REQUIRE(init_calls == 1);
+    sched.advance(30ms);
+    REQUIRE(conn.is_ready());
+    REQUIRE(ptr1 != nullptr);
+    REQUIRE(ptr1 == ptr2);
+    REQUIRE(*ptr1 == "session-1");
+    REQUIRE(conn.try_get() == ptr1);
+
+    // 2. Failure wakes waiters and allows the next caller to retry.
+    conn.reset();
+    REQUIRE_FALSE(conn.is_ready());
+
+    int failures = 0;
+    for (int i = 0; i < 2; ++i) {
+        scope.spawn(once_get(conn, sched, scope.stop_token(), init_calls, true, 100ms, nullptr),
+                    [&](const Error& err) {
+                        if (err.kind() == ErrorKind::Failed) {
+                            ++failures;
+                        }
+                    });
+    }
+    sched.advance(30ms);
+    REQUIRE(failures == 2);
+    REQUIRE_FALSE(conn.is_ready());
+    REQUIRE_FALSE(conn.is_in_flight());
+
+    // Subsequent call retries cleanly.
+    std::string* retried = nullptr;
+    scope.spawn(once_get(conn, sched, scope.stop_token(), init_calls, false, 100ms, &retried));
+    sched.advance(30ms);
+    REQUIRE(retried != nullptr);
+    REQUIRE(*retried == "session-3");
+
+    // 3. Destroying the first caller's TaskScope wakes a waiting second caller with Cancelled.
+    conn.reset();
+    std::optional<ErrorKind> second_failure;
+    {
+        TaskScope first_scope;
+        first_scope.spawn(
+            once_get(conn, sched, first_scope.stop_token(), init_calls, false, 100ms, nullptr));
+        scope.spawn(once_get(conn, sched, scope.stop_token(), init_calls, false, 500ms, nullptr,
+                             &second_failure));
+
+        REQUIRE(conn.is_in_flight());
+        // Destroy first_scope while init is in flight!
+    }
+    sched.run_until_idle();
+    REQUIRE(second_failure == ErrorKind::Cancelled);
+    REQUIRE_FALSE(conn.is_in_flight());
 }

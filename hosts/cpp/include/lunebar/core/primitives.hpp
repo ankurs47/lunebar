@@ -10,15 +10,13 @@
 #include <memory>
 #include <optional>
 #include <stop_token>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace lunebar::core {
 
-/// Coroutines wait (with mandatory timeout + stop_token) until a backend signals ready or failed.
+/// Async manual-reset event bridging callback-driven initialization (e.g. C state machines) into
+/// coroutines. Timeout handling composes directly on top of `within()`.
 class ReadyGate {
 public:
     ReadyGate();
@@ -33,13 +31,14 @@ public:
 
     [[nodiscard]] bool is_ready() const noexcept;
     [[nodiscard]] std::size_t waiter_count() const noexcept;
+
+    [[nodiscard]] Task<void> wait(Scheduler& scheduler, std::stop_token stop);
     [[nodiscard]] Task<void> wait(Scheduler& scheduler, std::chrono::milliseconds timeout,
                                   std::stop_token stop);
 
 private:
     struct Waiter {
         Scheduler* scheduler = nullptr;
-        TimerId timer_id = 0;
         std::coroutine_handle<> continuation;
         std::optional<Error> error;
         bool succeeded = false;
@@ -57,83 +56,105 @@ private:
     std::shared_ptr<State> state_;
 };
 
-/// Exponential reconnect / surface-recreate backoff policy.
-class Backoff {
+/// Single-flight async initializer pairing readiness with the initialized resource `T`.
+/// Concurrent callers await the same in-flight `init(stop)` coroutine and receive `T&` once ready.
+/// If initialization fails or is cancelled, waiters receive the error and a subsequent call may
+/// retry.
+template <typename T> class AsyncOnce {
 public:
-    Backoff(std::chrono::milliseconds initial, std::chrono::milliseconds max_delay) noexcept;
+    AsyncOnce() : state_(std::make_shared<State>()) {}
+    ~AsyncOnce() = default;
 
-    [[nodiscard]] std::chrono::milliseconds next() noexcept;
-    void reset() noexcept;
-    [[nodiscard]] std::chrono::milliseconds current() const noexcept { return current_; }
+    AsyncOnce(const AsyncOnce&) = delete;
+    AsyncOnce& operator=(const AsyncOnce&) = delete;
 
-private:
-    std::chrono::milliseconds initial_;
-    std::chrono::milliseconds max_;
-    std::chrono::milliseconds current_;
-};
+    [[nodiscard]] bool is_ready() const noexcept { return state_->value.has_value(); }
+    [[nodiscard]] bool is_in_flight() const noexcept { return state_->in_flight; }
 
-/// Move-aware diff of keyed lists by `id` (indexed with a hash map past 8 items).
-template <typename Item> struct ListDiffResult {
-    std::vector<Item> added;
-    std::vector<Item> updated;
-    std::vector<std::string> removed;
-    std::vector<std::string> order;
-};
+    /// Pointer to the initialized value (const-propagating via deducing `this`), or null.
+    [[nodiscard]] auto try_get(this auto& self) noexcept {
+        auto& value = self.state_->value;
+        return value.has_value() ? std::addressof(*value) : nullptr;
+    }
 
-template <typename Item, typename IdFn, typename EqFn = std::equal_to<Item>>
-[[nodiscard]] ListDiffResult<Item> diff_keyed_list(const std::vector<Item>& previous,
-                                                   std::vector<Item> next, IdFn&& id_of,
-                                                   EqFn&& equal = {}) {
-    ListDiffResult<Item> diff;
-    diff.order.reserve(next.size());
-
-    constexpr std::size_t kIndexThreshold = 8;
-    const bool use_index = previous.size() > kIndexThreshold;
-
-    std::unordered_map<std::string_view, std::size_t> prev_index;
-    if (use_index) {
-        prev_index.reserve(previous.size());
-        for (std::size_t i = 0; i < previous.size(); ++i) {
-            prev_index.emplace(std::string_view(id_of(previous[i])), i);
+    void reset() {
+        state_->value.reset();
+        if (!state_->in_flight) {
+            state_->gate.reset();
         }
     }
 
-    std::vector<bool> seen(previous.size(), false);
-    for (auto& item : next) {
-        std::string_view key(id_of(item));
-        diff.order.emplace_back(key);
+    template <typename InitFn>
+    [[nodiscard]] Task<T&> get(Scheduler& scheduler, std::chrono::milliseconds timeout,
+                               std::stop_token stop, InitFn init) {
+        auto st = state_;
+        if (st->value.has_value()) {
+            co_return *st->value;
+        }
+        if (stop.stop_requested()) {
+            throw Error::cancelled();
+        }
 
-        std::optional<std::size_t> match;
-        if (use_index) {
-            if (auto it = prev_index.find(key); it != prev_index.end()) {
-                match = it->second;
+        if (st->in_flight) {
+            co_await st->gate.wait(scheduler, timeout, std::move(stop));
+            if (!st->value.has_value()) {
+                throw Error::failed("async initializer reset before completion");
             }
-        } else {
-            for (std::size_t i = 0; i < previous.size(); ++i) {
-                if (!seen[i] && std::string_view(id_of(previous[i])) == key) {
-                    match = i;
-                    break;
+            co_return *st->value;
+        }
+
+        st->in_flight = true;
+        st->gate.reset();
+
+        struct InFlightGuard {
+            std::shared_ptr<State> state;
+            bool settled = false;
+
+            ~InFlightGuard() {
+                if (!settled && state) {
+                    state->in_flight = false;
+                    state->gate.mark_failed(Error::cancelled("initializer cancelled"));
                 }
             }
-        }
+        } guard{st, false};
 
-        if (!match.has_value()) {
-            diff.added.push_back(std::move(item));
-        } else {
-            seen[*match] = true;
-            if (!equal(previous[*match], item)) {
-                diff.updated.push_back(std::move(item));
-            }
+        try {
+            T created = co_await within(scheduler, timeout, std::move(stop), std::move(init));
+            st->value.emplace(std::move(created));
+            st->in_flight = false;
+            guard.settled = true;
+            st->gate.mark_ready();
+            co_return *st->value;
+        } catch (...) {
+            st->in_flight = false;
+            guard.settled = true;
+            st->gate.mark_failed(current_exception_as_error());
+            throw;
         }
     }
 
-    for (std::size_t i = 0; i < previous.size(); ++i) {
-        if (!seen[i]) {
-            diff.removed.emplace_back(id_of(previous[i]));
-        }
-    }
+private:
+    struct State {
+        std::optional<T> value;
+        ReadyGate gate;
+        bool in_flight = false;
+    };
 
-    return diff;
+    std::shared_ptr<State> state_;
+};
+
+/// Delay before the `attempt`th retry (0-based) of a reconnect or surface recreation: `initial`,
+/// doubling each attempt, capped at `max_delay`. Stateless: the caller owns the attempt count and
+/// resets it on success.
+[[nodiscard]] constexpr std::chrono::milliseconds
+backoff_delay(unsigned attempt, std::chrono::milliseconds initial,
+              std::chrono::milliseconds max_delay) noexcept {
+    const auto cap = std::max(initial, max_delay);
+    auto delay = initial;
+    for (unsigned i = 0; i < attempt && delay < cap; ++i) {
+        delay *= 2;
+    }
+    return std::min(delay, cap);
 }
 
 } // namespace lunebar::core

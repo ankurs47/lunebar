@@ -89,6 +89,21 @@ template <> struct TaskPromise<void> : TaskPromiseBase<void> {
     }
 };
 
+template <typename T> struct TaskPromise<T&> : TaskPromiseBase<T&> {
+    T* value = nullptr;
+
+    [[nodiscard]] Task<T&> get_return_object() noexcept;
+    void return_value(T& val) noexcept { value = std::addressof(val); }
+
+    [[nodiscard]] T& result() const {
+        if (this->exception) {
+            std::rethrow_exception(this->exception);
+        }
+        LUNEBAR_ASSERT(value != nullptr, "Task<T&> completed without returning a reference");
+        return *value;
+    }
+};
+
 } // namespace detail
 
 /// Lazy C++20 coroutine task with symmetric transfer and exception propagation.
@@ -160,6 +175,10 @@ template <typename T> Task<T> TaskPromise<T>::get_return_object() noexcept {
 
 inline Task<void> TaskPromise<void>::get_return_object() noexcept {
     return Task<void>(Task<void>::Handle::from_promise(*this));
+}
+
+template <typename T> Task<T&> TaskPromise<T&>::get_return_object() noexcept {
+    return Task<T&>(Task<T&>::Handle::from_promise(*this));
 }
 
 } // namespace detail
@@ -255,7 +274,7 @@ private:
 
 /// Runs the task created by `make_task(child_stop)` with a mandatory `timeout` and linked parent
 /// `stop_token`. If the timeout fires before completion, `child_stop` is requested and the call
-/// fails with `ErrorKind::Failed` ("timed out").
+/// fails with `ErrorKind::TimedOut`.
 template <typename Fn>
 auto within(Scheduler& scheduler, std::chrono::milliseconds timeout, std::stop_token parent_stop,
             Fn make_task) -> std::invoke_result_t<Fn, std::stop_token> {

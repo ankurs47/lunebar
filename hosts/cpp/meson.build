@@ -96,37 +96,28 @@ if get_option('tests')
 
     python3 = find_program('python3')
 
-    # Layer check: `core` must remain strictly generic and std-only (no external libs or contract).
+    # Layer checks are allowlists (tools/layer_check.py): `core` includes standard headers and its
+    # own only; `contract` adds `core` and its own, so a new library cannot slip in unnoticed.
+    layer_check = files('tools/layer_check.py')
     test(
         'core_purity_layer_check',
         python3,
         args: [
-            '-c',
-            'import pathlib, re, sys; '
-            + 'pat = re.compile(r"#\\s*include\\s*[<\\"](glib|gtk|gio|sigc|quickjs|spdlog|nlohmann|CLI|lunebar/contract/)"); '
-            + 'roots = [pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])]; '
-            + 'bad = [f"{p}:{i+1}: {l.strip()}" for r in roots for p in r.rglob("*") '
-            + 'if p.suffix in (".hpp", ".cpp") for i, l in enumerate(p.read_text().splitlines()) if pat.search(l)]; '
-            + 'print("\\n".join(bad), file=sys.stderr) if bad else None; '
-            + 'sys.exit(1 if bad else 0)',
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
             meson.current_source_dir() / 'include/lunebar/core',
             meson.current_source_dir() / 'core/src',
         ],
     )
-
-    # Layer check: `contract` must remain std-only (depends only on `core`).
     test(
         'contract_std_only_layer_check',
         python3,
         args: [
-            '-c',
-            'import pathlib, re, sys; '
-            + 'pat = re.compile(r"#\\s*include\\s*[<\\"](glib|gtk|gio|sigc|quickjs|spdlog|nlohmann|CLI)"); '
-            + 'roots = [pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])]; '
-            + 'bad = [f"{p}:{i+1}: {l.strip()}" for r in roots for p in r.rglob("*") '
-            + 'if p.suffix in (".hpp", ".cpp") for i, l in enumerate(p.read_text().splitlines()) if pat.search(l)]; '
-            + 'print("\\n".join(bad), file=sys.stderr) if bad else None; '
-            + 'sys.exit(1 if bad else 0)',
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
             meson.current_source_dir() / 'include/lunebar/contract',
             meson.current_source_dir() / 'contract/src',
         ],

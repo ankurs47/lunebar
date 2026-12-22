@@ -26,12 +26,12 @@ HostError::HostError(HostErrorKind kind, const std::string& message, std::string
 HostError HostError::from_core(const core::Error& err) {
     switch (err.kind()) {
     case core::ErrorKind::InvalidArgument:
-        return HostError::invalid(err.what(), err.reason());
+        return HostError::invalid(err.what());
     case core::ErrorKind::Cancelled:
-        return HostError::cancelled(err.what(), err.reason());
+        return HostError::cancelled(err.what());
     case core::ErrorKind::TimedOut:
     case core::ErrorKind::Failed:
-        return HostError::failed(err.what(), err.reason());
+        return HostError::failed(err.what());
     }
     std::unreachable();
 }

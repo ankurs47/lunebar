@@ -3,6 +3,7 @@
 #include "lunebar/contract/generated/host_models.hpp"
 #include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/contract/host_error.hpp"
+#include "lunebar/contract/list_diff.hpp"
 #include "lunebar/contract/resource.hpp"
 #include "lunebar/contract/value.hpp"
 
@@ -283,4 +284,102 @@ TEST_CASE("Pinned quickjs-ng subproject initializes and shuts down cleanly", "[e
     JS_FreeValue(ctx, val);
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
+}
+
+namespace {
+
+Value list_item(std::string_view id, std::string_view name) {
+    return Value::object({{"id", id}, {"name", name}, {"n", 0.5}});
+}
+
+Value ids(std::initializer_list<std::string_view> values) {
+    ValueArray out;
+    for (auto v : values) {
+        out.emplace_back(v);
+    }
+    return Value::array(std::move(out));
+}
+
+std::vector<Value> numbered_items(std::int64_t count) {
+    std::vector<Value> items;
+    items.reserve(static_cast<std::size_t>(count));
+    for (std::int64_t i = 0; i < count; ++i) {
+        items.push_back(Value::object({{"id", i}, {"v", i}}));
+    }
+    return items;
+}
+
+} // namespace
+
+TEST_CASE("diff_list: no change, changed fields only, and moves", "[contract][list_diff]") {
+    REQUIRE_FALSE(diff_list({}, {}));
+    const std::vector<Value> same{list_item("1", "a")};
+    REQUIRE_FALSE(diff_list(same, same));
+
+    const std::vector<Value> before{list_item("1", "a"), list_item("2", "b")};
+    const std::vector<Value> edited{list_item("1", "a"), list_item("2", "c")};
+    const auto change = diff_list(before, edited);
+    REQUIRE(change);
+    REQUIRE(change->get("update") == Value::array({Value::object({{"id", "2"}, {"name", "c"}})}));
+    REQUIRE(change->get("add") == Value::array());
+    REQUIRE(change->get("order").is_null());
+
+    const std::vector<Value> swapped{list_item("2", "b"), list_item("1", "a")};
+    REQUIRE(diff_list(before, swapped)->get("order") == ids({"2", "1"}));
+
+    const std::vector<Value> replaced{list_item("3", "c"), list_item("1", "a")};
+    const auto membership = diff_list(before, replaced);
+    REQUIRE(membership->get("add") == Value::array({list_item("3", "c")}));
+    REQUIRE(membership->get("remove") == ids({"2"}));
+    REQUIRE(membership->get("order") == ids({"3", "1"}));
+}
+
+TEST_CASE("diff_list: fields in another order compare by name", "[contract][list_diff]") {
+    const std::vector<Value> before{
+        Value::object({{"id", "1"}, {"a", 1}, {"b", 2}}),
+    };
+    const std::vector<Value> after{
+        Value::object({{"id", "1"}, {"b", 3}, {"a", 1}}),
+    };
+    REQUIRE(diff_list(before, after)->get("update") ==
+            Value::array({Value::object({{"id", "1"}, {"b", 3}})}));
+}
+
+TEST_CASE("diff_list: long lists match like short ones", "[contract][list_diff]") {
+    auto list = [](std::string_view name) {
+        std::vector<Value> items;
+        items.reserve(20);
+        for (int i = 0; i < 20; ++i) {
+            items.push_back(list_item(std::to_string(i), i == 13 ? name : "x"));
+        }
+        return items;
+    };
+    const auto change = diff_list(list("a"), list("b"));
+    REQUIRE(change->get("update") == Value::array({Value::object({{"id", "13"}, {"name", "b"}})}));
+    REQUIRE(change->get("order").is_null());
+
+    auto shorter = list("a");
+    shorter.erase(shorter.begin() + 3);
+    REQUIRE(diff_list(list("a"), shorter)->get("remove") == ids({"3"}));
+}
+
+TEST_CASE("diff_list: numeric and repeated ids, the first wins", "[contract][list_diff]") {
+    const auto old_items = numbered_items(20);
+    auto new_items = old_items;
+    new_items.push_back(Value::object({{"id", 7}, {"v", -1}}));
+    // The repeat of id 7 matches the first item 7 (unchanged value 7 vs -1 -> an update).
+    const auto change = diff_list(old_items, new_items);
+    REQUIRE(change);
+    REQUIRE(change->get("add") == Value::array());
+    REQUIRE(change->get("update") == Value::array({Value::object({{"id", 7}, {"v", -1}})}));
+}
+
+TEST_CASE("same_value compares at any depth, whole floats equal integers",
+          "[contract][list_diff]") {
+    auto nested = [](double v) { return Value::object({{"a", Value::array({Value(v)})}}); };
+    REQUIRE(same_value(nested(1.0), nested(1.0)));
+    REQUIRE_FALSE(same_value(nested(0.5), nested(1.0)));
+    REQUIRE_FALSE(same_value(Value::array(), Value::array({Value(nullptr)})));
+    REQUIRE(same_value(Value(std::int64_t{50}), Value(50.0)));
+    REQUIRE_FALSE(same_value(Value(std::int64_t{50}), Value(50.5)));
 }

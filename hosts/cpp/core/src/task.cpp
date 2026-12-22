@@ -1,7 +1,6 @@
 #include "lunebar/core/task.hpp"
 
 #include <algorithm>
-#include <vector>
 
 namespace lunebar::core {
 
@@ -57,19 +56,10 @@ TaskScope::RootTask TaskScope::run_root(std::shared_ptr<State> state, std::uint6
     (void)id;
     try {
         co_await std::move(task);
-    } catch (const Error& err) {
+    } catch (...) {
+        const Error err = current_exception_as_error();
         if (err.kind() != ErrorKind::Cancelled && on_error) {
             c_boundary([&]() { on_error(err); }, [](const Error&) noexcept {});
-        }
-    } catch (const std::exception& exc) {
-        if (on_error) {
-            Error wrapped = Error::failed(exc.what());
-            c_boundary([&]() { on_error(wrapped); }, [](const Error&) noexcept {});
-        }
-    } catch (...) {
-        if (on_error) {
-            Error wrapped = Error::failed("unknown task exception");
-            c_boundary([&]() { on_error(wrapped); }, [](const Error&) noexcept {});
         }
     }
 }
