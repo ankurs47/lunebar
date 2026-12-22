@@ -14,11 +14,14 @@
 
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -556,4 +559,58 @@ TEST_CASE("run buffers a child's output, and a stop or timeout kills it", "[plat
                                failure));
     REQUIRE(loop.pump([&] { return output || failure; }));
     CHECK(failure == ErrorKind::TimedOut);
+}
+
+TEST_CASE("run without input returns the child's output, with end-of-file on stdin",
+          "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+    TaskScope scope;
+
+    std::optional<core::ProcessOutput> output;
+    std::optional<ErrorKind> failure;
+    scope.spawn(run_and_record(executor, {.argv = {"sh", "-c", "cat; echo done"}}, 2s,
+                               scope.stop_token(), output, failure));
+    REQUIRE(loop.pump([&] { return output || failure; }));
+    REQUIRE(output);
+    CHECK(output->stdout_text == "done\n");
+}
+
+TEST_CASE("run that is stopped before it starts launches nothing", "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+    TaskScope scope;
+    const auto marker =
+        std::filesystem::temp_directory_path() / ("lunebar-stopped-" + std::to_string(::getpid()));
+    std::filesystem::remove(marker);
+
+    std::stop_source stopped;
+    stopped.request_stop();
+    std::optional<core::ProcessOutput> output;
+    std::optional<ErrorKind> failure;
+    scope.spawn(run_and_record(executor, {.argv = {"touch", marker.string()}}, 2s,
+                               stopped.get_token(), output, failure));
+    REQUIRE(loop.pump([&] { return output || failure; }));
+    CHECK(failure == ErrorKind::Cancelled);
+    loop.pump_for(100ms);
+    CHECK_FALSE(std::filesystem::exists(marker));
+}
+
+TEST_CASE("a handler that frees the stream during stderr ends it without an exit",
+          "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+
+    std::unique_ptr<core::ProcessStream> stream;
+    int exits = 0;
+    stream = executor.spawn({.argv = {"/no/such/program"}},
+                            {.on_stdout = nullptr,
+                             .on_stderr = [&](std::string_view) { stream.reset(); },
+                             .on_exit = [&](int, std::optional<std::string>) { ++exits; }});
+    loop.pump_for(100ms);
+    CHECK(stream == nullptr);
+    CHECK(exits == 0);
 }

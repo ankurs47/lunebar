@@ -53,6 +53,15 @@ int exit_status(const Glib::RefPtr<Gio::Subprocess>& process) {
     return process->get_if_signaled() ? 128 + process->get_term_sig() : process->get_exit_status();
 }
 
+/// Kills the child when it goes out of scope; a child that has exited is left alone by GIO.
+struct ChildGuard {
+    Glib::RefPtr<Gio::Subprocess> process;
+    explicit ChildGuard(Glib::RefPtr<Gio::Subprocess> child) : process(std::move(child)) {}
+    ChildGuard(const ChildGuard&) = delete;
+    ChildGuard& operator=(const ChildGuard&) = delete;
+    ~ChildGuard() { process->force_exit(); }
+};
+
 /// Everything a running child's callbacks share, so a late GIO callback after the stream is
 /// destroyed finds `closed` set and does nothing.
 struct Session : std::enable_shared_from_this<Session> {
@@ -210,10 +219,14 @@ std::unique_ptr<core::ProcessStream> GioProcessExecutor::spawn(const ProcessSpec
             if (session->closed) {
                 return;
             }
-            session->closed = true;
+            // Open while stderr is delivered: a handler that frees the stream ends it there.
             if (session->callbacks.on_stderr) {
                 session->callbacks.on_stderr(std::format("{}: not found", program));
             }
+            if (session->closed) {
+                return;
+            }
+            session->closed = true;
             if (session->callbacks.on_exit) {
                 session->callbacks.on_exit(127, std::nullopt);
             }
@@ -231,12 +244,19 @@ std::unique_ptr<core::ProcessStream> GioProcessExecutor::spawn(const ProcessSpec
 
 core::Task<core::ProcessOutput>
 GioProcessExecutor::run(ProcessSpec spec, std::chrono::milliseconds timeout, std::stop_token stop) {
+    if (stop.stop_requested()) {
+        throw core::Error::cancelled(); // before there is a child to kill
+    }
     Glib::RefPtr<Gio::Subprocess> process;
     try {
-        process = launch(spec, spec.stdin_data.has_value());
+        // Always a stdin pipe: GIO takes input only with one, and `communicate` closes it, so a
+        // child given no input reads end-of-file.
+        process = launch(spec, true);
     } catch (const Glib::Error& error) {
         throw error_from_glib(error);
     }
+    // Whatever ends this call (a stop, a timeout, the coroutine's destruction) leaves no child.
+    const ChildGuard guard{process};
     const std::string input = spec.stdin_data.value_or("");
     auto output = co_await gio_call(
         scheduler_, timeout, std::move(stop),
