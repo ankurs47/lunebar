@@ -66,6 +66,12 @@ constexpr EmbeddedFile kFiles[] = {
                   "__host.gc();\n__host.record(String(ref.deref() === undefined));\n"},
     {"t/dispatch_type.js",
      "try { __host.set_dispatch(1); } catch (e) { __host.record(e.name); }\n"},
+    {"t/recurse.js", "const down = (n) => down(n + 1) + 1;\n"
+                     "try { down(0); } catch (e) { __host.record(`${e.name}`); }\n"
+                     "__host.record('still running');\n"},
+    {"t/spin_import.js", "try { for (;;) {} } catch (e) { __host.record('caught'); }\n"},
+    {"t/quit.js", "__host.set_dispatch((id) => { __host.record(`start ${id}`); __host.quit(); "
+                  "__host.record(`end ${id}`); });\n"},
 };
 
 struct Fixture {
@@ -101,6 +107,11 @@ struct Fixture {
                             [](const Args&) -> Value { throw HostError::cancelled(); });
         host->add_with_args("fail_core", [](const Args&) -> Value {
             throw lunebar::core::Error::timed_out("too slow");
+        });
+        // JS ending its own runtime (a config that exits): the engine itself goes after the entry.
+        host->add_with_args("quit", [this](const Args&) {
+            engine->shutdown();
+            return Value();
         });
         host->add_with_args("need_string", [](const Args& args) { return Value(args.string(0)); });
         engine = make_quickjs_engine(*host, options);
@@ -407,4 +418,33 @@ TEST_CASE("the generated registrars plug straight into the engine", "[engine][ge
     const auto engine = make_quickjs_engine(host);
     REQUIRE(engine->import("lunebar:/t/free.js"));
     REQUIRE(handlers.freed == std::vector<std::uint32_t>{5, 101, 7});
+}
+
+TEST_CASE("runaway recursion is an exception JS can catch, not a crash", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/recurse.js");
+    REQUIRE(f.records.size() == 2);
+    REQUIRE(f.records[0].ends_with("Error"));
+    REQUIRE(f.records[1] == "still running");
+}
+
+TEST_CASE("an import that never ends is interrupted and JS cannot catch it", "[engine]") {
+    Fixture f({.entry_limit = 50ms});
+    const auto result = f.engine->import("lunebar:/t/spin_import.js");
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().message.contains("interrupted"));
+    REQUIRE(f.records.empty());
+    REQUIRE_FALSE(f.host->is_running());
+    f.import_ok("lunebar:/t/lib.js");
+}
+
+TEST_CASE("JS may shut its own engine down mid-entry", "[engine]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/quit.js");
+    f.engine->dispatch({1, "go", Value()});
+    // The entry finishes; what follows the shutdown still runs, and later deliveries do nothing.
+    REQUIRE(f.records == std::vector<std::string>{"start 1", "end 1"});
+    f.engine->dispatch({2, "go", Value()});
+    REQUIRE(f.records.size() == 2);
+    REQUIRE_FALSE(f.host->is_running());
 }

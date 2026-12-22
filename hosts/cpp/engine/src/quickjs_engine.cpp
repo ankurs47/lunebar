@@ -1,5 +1,7 @@
 #include "lunebar/engine/quickjs_engine.hpp"
 
+#include "lunebar/core/assert.hpp"
+
 #include "engine_state.hpp"
 #include "errors.hpp"
 #include "host_object.hpp"
@@ -55,7 +57,12 @@ public:
     }
 
     // The saved function and tracked promises go before the context they belong to.
-    ~QuickJsEngine() override { shutdown(); }
+    ~QuickJsEngine() override {
+        LUNEBAR_PRE(
+            !state_.host().is_running(),
+            "the engine must not be destroyed while JS runs: defer it with Scheduler::post");
+        shutdown();
+    }
 
     QuickJsEngine(const QuickJsEngine&) = delete;
     QuickJsEngine& operator=(const QuickJsEngine&) = delete;
