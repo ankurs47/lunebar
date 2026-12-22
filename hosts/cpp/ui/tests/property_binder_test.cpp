@@ -119,6 +119,15 @@ TEST_CASE("a file property takes a path or a URI and reads as a URI", "[ui][prop
     CHECK(props.get(picture.object(), "file") == Value("file:///tmp/b.png"));
 }
 
+TEST_CASE("a file property is cleared with null", "[ui][properties]") {
+    const WidgetRef picture(gtk_picture_new());
+    const auto props = binder();
+
+    props.set(picture.object(), "file", Value("/tmp/a.png"));
+    props.set(picture.object(), "file", Value());
+    CHECK(props.get(picture.object(), "file").is_null());
+}
+
 TEST_CASE("a file URI without slashes is a URI, not a relative path", "[ui][properties]") {
     const WidgetRef picture(gtk_picture_new());
     const auto props = binder();

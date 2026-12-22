@@ -173,6 +173,10 @@ std::string fill_string(GValue* out, const Value& value) {
 }
 
 std::string fill_file(GValue* out, const Value& value) {
+    if (value.is_null()) {
+        g_value_set_object(out, nullptr);
+        return {};
+    }
     const auto path = value.as_str();
     if (!path || path->contains('\0')) {
         return "a path or URI";
