@@ -130,6 +130,9 @@ struct Chatty final : contract::Resource {
 };
 
 struct Fixture {
+    // Before the scheduler: resources it still holds when the fixture goes count down on these.
+    int live_streams = 0;
+    int live_instant = 0;
     testing::FakeScheduler scheduler;
     std::ostringstream out;
     std::ostringstream err;
@@ -198,8 +201,6 @@ struct Fixture {
             });
     }
 
-    int live_streams = 0;
-    int live_instant = 0;
 
     void import_ok(std::string_view specifier) {
         const auto result = bridge->import(specifier);
