@@ -6,8 +6,10 @@ ui_sources = files(
 # strict warnings stay on our code only.
 gtk_dep = dependency('gtk4', include_type: 'system')
 gtkmm_dep = dependency('gtkmm-4.0', include_type: 'system')
+# `g_param_value_is_valid` is GLib 2.74.
+gobject_dep = dependency('gobject-2.0', version: '>=2.74', include_type: 'system')
 
-ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep]
+ui_deps = [core_dep, contract_dep, gtk_dep, gtkmm_dep, gobject_dep]
 
 ui_lib = static_library(
     'lunebar_ui',

@@ -22,10 +22,12 @@ struct Unref {
 };
 template <typename T> using Owned = std::unique_ptr<T, Unref>;
 
-/// The object that holds a property and the property's spec.
+/// The object that holds a property and the property's spec. `keep` owns the holder when it was
+/// reached through a property, whose getter may have made it just now.
 struct Located {
     GObject* holder;
     GParamSpec* spec;
+    Owned<GObject> keep;
 };
 
 std::string with_dashes(std::string_view name) {
@@ -34,36 +36,50 @@ std::string with_dashes(std::string_view name) {
     return out;
 }
 
+// GLib reads a name to its first NUL, so `label\0x` would be `label`.
+void reject_nul(std::string_view text, std::string_view what) {
+    if (text.contains('\0')) {
+        throw HostError::invalid(std::format("{} can't hold a NUL character", what));
+    }
+}
+
+Owned<GObject> property_object(GObject* owner, GParamSpec* spec) {
+    GValue held = G_VALUE_INIT;
+    g_value_init(&held, G_PARAM_SPEC_VALUE_TYPE(spec));
+    g_object_get_property(owner, spec->name, &held);
+    // A reference of our own: the getter may hand out an object nothing else holds.
+    Owned<GObject> inner(G_OBJECT(g_value_dup_object(&held)));
+    g_value_unset(&held);
+    return inner;
+}
+
 Located locate(GObject* object, std::string_view name) {
+    reject_nul(name, "a property name");
     const auto type_name = G_OBJECT_TYPE_NAME(object);
     if (const auto dot = name.find('.'); dot != std::string_view::npos) {
         const auto holder_name = name.substr(0, dot);
-        const auto [owner, spec] = locate(object, holder_name);
+        const auto [owner, spec, owner_keep] = locate(object, holder_name);
         // Reading a write-only property is a GLib critical.
         if ((spec->flags & G_PARAM_READABLE) == 0) {
             throw HostError::invalid(std::format("{}.{} isn't readable", type_name, holder_name));
         }
         const auto holds_object = g_type_is_a(G_PARAM_SPEC_VALUE_TYPE(spec), G_TYPE_OBJECT);
-        GObject* inner = nullptr;
-        if (holds_object) {
-            GValue held = G_VALUE_INIT;
-            g_value_init(&held, G_PARAM_SPEC_VALUE_TYPE(spec));
-            g_object_get_property(owner, spec->name, &held);
-            inner = G_OBJECT(g_value_get_object(&held));
-            g_value_unset(&held);
-        }
+        auto inner = holds_object ? property_object(owner, spec) : Owned<GObject>();
         if (inner == nullptr) {
             throw HostError::invalid(std::format("{}.{} holds no object", type_name, holder_name));
         }
-        // `inner` is kept alive by the property that holds it, which this call does not change.
-        return locate(inner, name.substr(dot + 1));
+        auto found = locate(inner.get(), name.substr(dot + 1));
+        if (found.keep == nullptr) {
+            found.keep = std::move(inner);
+        }
+        return found;
     }
     const auto spec =
         g_object_class_find_property(G_OBJECT_GET_CLASS(object), with_dashes(name).c_str());
     if (spec == nullptr) {
         throw HostError::invalid(std::format("{} has no property '{}'", type_name, name));
     }
-    return {object, spec};
+    return {object, spec, nullptr};
 }
 
 std::string enum_choices(GEnumClass* klass) {
@@ -83,8 +99,9 @@ std::string to_enum(GType type, const Value& value, GValue* out) {
     const std::unique_ptr<GEnumClass, decltype(&g_type_class_unref)> klass(
         static_cast<GEnumClass*>(g_type_class_ref(type)), g_type_class_unref);
     const auto nick = value.as_str();
-    const auto entry =
-        nick ? g_enum_get_value_by_nick(klass.get(), with_dashes(*nick).c_str()) : nullptr;
+    const auto entry = nick && !nick->contains('\0')
+                           ? g_enum_get_value_by_nick(klass.get(), with_dashes(*nick).c_str())
+                           : nullptr;
     if (entry == nullptr) {
         return enum_choices(klass.get());
     }
@@ -134,17 +151,20 @@ std::string fill(GValue* out, GType type, const Value& value,
             return "a string";
         }
         const auto text = value.as_str();
+        if (text && text->contains('\0')) {
+            return "a string without NUL characters";
+        }
         g_value_set_string(out, text ? std::string(*text).c_str() : nullptr);
     } else if (g_type_is_a(type, G_TYPE_ENUM)) {
         return to_enum(type, value, out);
     } else if (g_type_is_a(type, G_TYPE_FILE)) {
         const auto path = value.as_str();
-        if (!path) {
+        if (!path || path->contains('\0')) {
             return "a path or URI";
         }
         const std::string text(*path);
-        const Owned<GFile> file(text.contains("://") ? g_file_new_for_uri(text.c_str())
-                                                     : g_file_new_for_path(text.c_str()));
+        // A path or any URI (`file:/tmp/a.png` has no `//`).
+        const Owned<GFile> file(g_file_new_for_commandline_arg(text.c_str()));
         g_value_set_object(out, file.get());
     } else if (g_type_is_a(type, GTK_TYPE_WIDGET)) {
         if (value.is_null()) {
@@ -155,7 +175,12 @@ std::string fill(GValue* out, GType type, const Value& value,
         if (!id) {
             return "a widget";
         }
-        g_value_set_object(out, lookup(*id));
+        GtkWidget* const widget = lookup(*id);
+        // A handle of another kind of widget is not a value of this property's type.
+        if (widget != nullptr && !g_type_is_a(G_OBJECT_TYPE(widget), type)) {
+            return std::format("a {}", g_type_name(type));
+        }
+        g_value_set_object(out, widget);
     } else {
         return std::format("a value of a type the bridge doesn't convert ({})", g_type_name(type));
     }
@@ -173,14 +198,28 @@ void check_popover_shown(GObject* object, std::string_view name, const Value& va
     }
 }
 
+// A double that rounds into a float property's range is still out of it.
+bool beyond_float_range(GParamSpec* spec, const Value& value) {
+    if (!G_IS_PARAM_SPEC_FLOAT(spec)) {
+        return false;
+    }
+    const auto n = value.as_f64();
+    const auto* limits = G_PARAM_SPEC_FLOAT(spec);
+    return n &&
+           (*n < static_cast<double>(limits->minimum) || *n > static_cast<double>(limits->maximum));
+}
+
 } // namespace
 
 void PropertyBinder::set(GObject* object, std::string_view name, const Value& value) const {
-    const auto [holder, spec] = locate(object, name);
+    const auto [holder, spec, keep] = locate(object, name);
     const auto type_name = G_OBJECT_TYPE_NAME(holder);
     check_popover_shown(holder, spec->name, value);
     if ((spec->flags & G_PARAM_WRITABLE) == 0 || (spec->flags & G_PARAM_CONSTRUCT_ONLY) != 0) {
         throw HostError::invalid(std::format("{}.{} can't be set", type_name, name));
+    }
+    if (beyond_float_range(spec, value)) {
+        throw HostError::invalid(std::format("{}.{}: out of range", type_name, name));
     }
     GValue converted = G_VALUE_INIT;
     g_value_init(&converted, G_PARAM_SPEC_VALUE_TYPE(spec));
@@ -202,7 +241,7 @@ void PropertyBinder::set(GObject* object, std::string_view name, const Value& va
 }
 
 Value PropertyBinder::get(GObject* object, std::string_view name) const {
-    const auto [holder, spec] = locate(object, name);
+    const auto [holder, spec, keep] = locate(object, name);
     if ((spec->flags & G_PARAM_READABLE) == 0) {
         throw HostError::invalid(
             std::format("{}.{} can't be read", G_OBJECT_TYPE_NAME(holder), name));

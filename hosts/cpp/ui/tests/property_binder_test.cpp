@@ -119,6 +119,50 @@ TEST_CASE("a file property takes a path or a URI and reads as a URI", "[ui][prop
     CHECK(props.get(picture.object(), "file") == Value("file:///tmp/b.png"));
 }
 
+TEST_CASE("a file URI without slashes is a URI, not a relative path", "[ui][properties]") {
+    const WidgetRef picture(gtk_picture_new());
+    const auto props = binder();
+
+    props.set(picture.object(), "file", Value("file:/tmp/a.png"));
+    CHECK(props.get(picture.object(), "file") == Value("file:///tmp/a.png"));
+}
+
+TEST_CASE("a NUL in a name or a string is refused, not cut short", "[ui][properties]") {
+    const WidgetRef label(gtk_label_new("keep"));
+    const auto props = binder();
+    const std::string nul("a\0b", 3);
+
+    CHECK_THROWS_AS(props.set(label.object(), std::string_view("label\0x", 7), Value("x")),
+                    HostError);
+    CHECK_THROWS_AS(props.get(label.object(), std::string_view("label\0x", 7)), HostError);
+    CHECK_THROWS_AS(props.set(label.object(), "label", Value(nul)), HostError);
+    CHECK_THROWS_AS(props.set(label.object(), "ellipsize", Value(std::string("end\0x", 5))),
+                    HostError);
+    CHECK(props.get(label.object(), "label") == Value("keep"));
+    const WidgetRef picture(gtk_picture_new());
+    CHECK_THROWS_AS(props.set(picture.object(), "file", Value(nul)), HostError);
+}
+
+TEST_CASE("a float that rounds into range is still out of it", "[ui][properties]") {
+    const WidgetRef label(gtk_label_new(nullptr));
+    const auto props = binder();
+
+    CHECK_THROWS_WITH(props.set(label.object(), "xalign", Value(1.0000000298023224)),
+                      "GtkLabel.xalign: out of range");
+    CHECK_NOTHROW(props.set(label.object(), "xalign", Value(1.0)));
+}
+
+TEST_CASE("a widget handle of the wrong kind is refused", "[ui][properties]") {
+    const WidgetRef label(gtk_label_new(nullptr));
+    const WidgetRef other(gtk_label_new(nullptr));
+    const WidgetRef window_owner(gtk_window_new());
+    const auto props = binder(other.widget);
+
+    CHECK_THROWS_WITH(props.set(window_owner.object(), "transient_for", Value(7)),
+                      ContainsSubstring("expected a GtkWindow"));
+    CHECK(gtk_window_get_transient_for(GTK_WINDOW(window_owner.widget)) == nullptr);
+}
+
 TEST_CASE("a popover shows only on a shown widget", "[ui][properties]") {
     const WidgetRef popover(gtk_popover_new());
     const auto props = binder();
