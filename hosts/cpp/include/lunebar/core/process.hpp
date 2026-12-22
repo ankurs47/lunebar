@@ -21,6 +21,10 @@ struct ProcessSpec {
     std::vector<std::pair<std::string, std::string>> env = {};
     bool inherit_env = true;
     std::optional<std::string> stdin_data = std::nullopt;
+    /// A streaming child gets a pipe for `ProcessStream::write`; without it, its stdin is empty
+    /// (/dev/null), so a program that reads stdin when it is not a terminal does not wait on a
+    /// pipe nothing writes to.
+    bool stdin_pipe = false;
 
     [[nodiscard]] bool operator==(const ProcessSpec&) const = default;
 };
@@ -34,7 +38,10 @@ struct ProcessOutput {
     [[nodiscard]] bool operator==(const ProcessOutput&) const = default;
 };
 
-/// Callbacks for a streaming child process.
+/// Callbacks for a streaming child process. `on_stdout` and `on_stderr` get raw chunks as they
+/// arrive; `on_exit` comes once, after the last of them, with the exit status (128 + the signal
+/// for a child that was killed, 127 with a note on stderr for a program that was not found) and
+/// the message of a read error. None is called once the stream is destroyed.
 struct ProcessCallbacks {
     std::move_only_function<void(std::string_view)> on_stdout;
     std::move_only_function<void(std::string_view)> on_stderr;
@@ -48,6 +55,9 @@ public:
 
     virtual void terminate() = 0;
     virtual void kill() = 0;
+    /// Queues `text` for the child's stdin, after what was queued before; dropped when the
+    /// spec had no `stdin_pipe` or the child has gone.
+    virtual void write(std::string_view text) = 0;
 };
 
 /// Abstract process execution interface (implemented by OS/GIO backends and test fakes).

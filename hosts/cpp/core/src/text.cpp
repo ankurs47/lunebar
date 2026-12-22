@@ -43,29 +43,58 @@ std::optional<Lead> lead_of(unsigned char byte) noexcept {
     return std::nullopt;
 }
 
+/// The code point at `text[i]` when a whole valid sequence starts there, and its length; else the
+/// length of the broken sequence (a lead and the continuation bytes that follow it, or one byte).
+struct Decoded {
+    bool valid;
+    std::size_t length;
+};
+
+Decoded decode_at(std::string_view text, std::size_t i) noexcept {
+    const auto lead = lead_of(static_cast<unsigned char>(text[i]));
+    if (!lead) {
+        return {false, 1};
+    }
+    std::uint32_t code = lead->bits;
+    std::size_t length = 1;
+    for (; length <= lead->continuation; ++length) {
+        const auto byte =
+            i + length < text.size() ? static_cast<unsigned char>(text[i + length]) : 0u;
+        if ((byte & 0xC0u) != 0x80u) {
+            return {false, length};
+        }
+        code = (code << 6) | (byte & 0x3Fu);
+    }
+    const bool surrogate = code >= 0xD800 && code <= 0xDFFF;
+    return {code >= lead->first && code <= 0x10FFFF && !surrogate, length};
+}
+
 } // namespace
 
 bool is_valid_utf8(std::string_view text) noexcept {
     for (std::size_t i = 0; i < text.size();) {
-        const auto lead = lead_of(static_cast<unsigned char>(text[i]));
-        if (!lead || i + lead->continuation >= text.size()) {
+        const auto [valid, length] = decode_at(text, i);
+        if (!valid) {
             return false;
         }
-        std::uint32_t code = lead->bits;
-        for (std::size_t k = 1; k <= lead->continuation; ++k) {
-            const auto byte = static_cast<unsigned char>(text[i + k]);
-            if ((byte & 0xC0u) != 0x80u) {
-                return false;
-            }
-            code = (code << 6) | (byte & 0x3Fu);
-        }
-        const bool surrogate = code >= 0xD800 && code <= 0xDFFF;
-        if (code < lead->first || code > 0x10FFFF || surrogate) {
-            return false;
-        }
-        i += lead->continuation + 1;
+        i += length;
     }
     return true;
+}
+
+std::string to_valid_utf8(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        const auto [valid, length] = decode_at(text, i);
+        if (valid) {
+            out.append(text.substr(i, length));
+        } else {
+            out.append("\xEF\xBF\xBD"); // U+FFFD
+        }
+        i += length;
+    }
+    return out;
 }
 
 std::optional<std::string> percent_decode(std::string_view text) {

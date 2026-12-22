@@ -1,6 +1,7 @@
 #include "lunebar/core/log.hpp"
 #include "lunebar/core/task.hpp"
 #include "lunebar/platform/gio_call.hpp"
+#include "lunebar/platform/gio_process_executor.hpp"
 #include "lunebar/platform/glib_scheduler.hpp"
 #include "lunebar/platform/log_sink.hpp"
 
@@ -419,4 +420,140 @@ TEST_CASE("gio_call carries a value and translates a throwing start", "[platform
     REQUIRE(value == 42);
     REQUIRE(failure == ErrorKind::Failed);
     loop.reap(proc);
+}
+
+namespace {
+
+struct Captured {
+    std::string out;
+    std::string err;
+    std::optional<int> status;
+    std::optional<std::string> error;
+    int exits = 0;
+
+    core::ProcessCallbacks callbacks() {
+        return {.on_stdout = [this](std::string_view text) { out += text; },
+                .on_stderr = [this](std::string_view text) { err += text; },
+                .on_exit =
+                    [this](int code, std::optional<std::string> failure) {
+                        status = code;
+                        error = std::move(failure);
+                        ++exits;
+                    }};
+    }
+};
+
+Task<void> run_and_record(platform::GioProcessExecutor& executor, core::ProcessSpec spec,
+                          std::chrono::milliseconds timeout, std::stop_token stop,
+                          std::optional<core::ProcessOutput>& output,
+                          std::optional<ErrorKind>& failure) {
+    try {
+        output = co_await executor.run(std::move(spec), timeout, std::move(stop));
+    } catch (const Error& error) {
+        failure = error.kind();
+    }
+}
+
+} // namespace
+
+TEST_CASE("a spawned child's output, stderr and exit status arrive in order",
+          "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+
+    Captured seen;
+    const auto stream = executor.spawn(
+        {.argv = {"sh", "-c", "printf 'a\\nb'; echo oops >&2; exit 3"}}, seen.callbacks());
+    REQUIRE(loop.pump([&] { return seen.exits > 0; }));
+    CHECK(seen.out == "a\nb");
+    CHECK(seen.err == "oops\n");
+    CHECK(seen.status == 3);
+    CHECK_FALSE(seen.error);
+    loop.pump_for(20ms);
+    CHECK(seen.exits == 1);
+}
+
+TEST_CASE("a program that is not found ends at once with status 127", "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+
+    Captured seen;
+    const auto stream = executor.spawn({.argv = {"/no/such/program"}}, seen.callbacks());
+    CHECK(seen.exits == 0); // after the caller has its handle
+    REQUIRE(loop.pump([&] { return seen.exits > 0; }));
+    CHECK(seen.status == 127);
+    CHECK(seen.err == "/no/such/program: not found");
+    CHECK_THROWS_AS(executor.spawn({.argv = {}}, {}), Error);
+}
+
+TEST_CASE("a child with a stdin pipe gets what is written, in order", "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+
+    Captured seen;
+    const auto stream =
+        executor.spawn({.argv = {"head", "-n", "2"}, .stdin_pipe = true}, seen.callbacks());
+    stream->write("one\n");
+    stream->write("two\n");
+    REQUIRE(loop.pump([&] { return seen.exits > 0; }));
+    CHECK(seen.out == "one\ntwo\n");
+    CHECK(seen.status == 0);
+}
+
+TEST_CASE("a child without a stdin pipe reads nothing, and a signal is 128 + the number",
+          "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+
+    Captured empty;
+    const auto cat = executor.spawn({.argv = {"cat"}}, empty.callbacks());
+    REQUIRE(loop.pump([&] { return empty.exits > 0; }));
+    CHECK(empty.out.empty());
+    CHECK(empty.status == 0);
+
+    Captured killed;
+    const auto stream = executor.spawn({.argv = {"sleep", "5"}}, killed.callbacks());
+    stream->terminate();
+    REQUIRE(loop.pump([&] { return killed.exits > 0; }));
+    CHECK(killed.status == 128 + 15);
+}
+
+TEST_CASE("destroying a stream stops the child and reports nothing", "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+
+    Captured seen;
+    auto stream = executor.spawn({.argv = {"sleep", "5"}}, seen.callbacks());
+    stream.reset();
+    loop.pump_for(100ms);
+    CHECK(seen.exits == 0);
+}
+
+TEST_CASE("run buffers a child's output, and a stop or timeout kills it", "[platform][process]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+    platform::GioProcessExecutor executor(sched);
+    TaskScope scope;
+
+    std::optional<core::ProcessOutput> output;
+    std::optional<ErrorKind> failure;
+    scope.spawn(run_and_record(
+        executor, {.argv = {"sh", "-c", "cat; echo err >&2; exit 2"}, .stdin_data = "in\n"}, 2s,
+        scope.stop_token(), output, failure));
+    REQUIRE(loop.pump([&] { return output || failure; }));
+    REQUIRE(output);
+    CHECK(output->stdout_text == "in\n");
+    CHECK(output->stderr_text == "err\n");
+    CHECK(output->exit_code == 2);
+
+    output.reset();
+    scope.spawn(run_and_record(executor, {.argv = {"sleep", "5"}}, 50ms, scope.stop_token(), output,
+                               failure));
+    REQUIRE(loop.pump([&] { return output || failure; }));
+    CHECK(failure == ErrorKind::TimedOut);
 }

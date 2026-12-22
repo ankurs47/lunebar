@@ -1,6 +1,7 @@
 core_sources = files(
     'src/assert.cpp',
     'src/error.cpp',
+    'src/lines.cpp',
     'src/log.cpp',
     'src/path.cpp',
     'src/primitives.cpp',
