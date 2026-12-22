@@ -81,6 +81,7 @@ subdir('engine')
 subdir('builtins')
 subdir('testing')
 subdir('platform')
+subdir('bridge')
 
 if get_option('tests')
     catch2_dep = dependency(
@@ -118,6 +119,15 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('engine_tests', engine_test_exe)
+
+    bridge_test_exe = executable(
+        'bridge_test',
+        'bridge/tests/bridge_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [bridge_dep, engine_dep, testing_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('bridge_tests', bridge_test_exe)
 
     platform_test_exe = executable(
         'platform_test',
@@ -193,6 +203,21 @@ if get_option('tests')
             '--allow-system', 'quickjs',
             meson.current_source_dir() / 'include/lunebar/engine',
             meson.current_source_dir() / 'engine/src',
+        ],
+    )
+    # `bridge` is the host's side of the protocol: `core` and `contract` and nothing else, so no
+    # engine, QuickJS or GLib (a header of its own folder is fine).
+    test(
+        'bridge_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/bridge/',
+            meson.current_source_dir() / 'include/lunebar/bridge',
+            meson.current_source_dir() / 'bridge/src',
         ],
     )
     # `builtins` is generated tables over `contract`; its build tool (`builtins/tools`) is the one
