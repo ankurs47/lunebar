@@ -15,13 +15,13 @@ template <class... Ts> struct Overloaded : Ts... {
 struct StringHash {
     using is_transparent = void;
 
-    [[nodiscard]] std::size_t operator()(std::string_view sv) const noexcept {
+    [[nodiscard]] static std::size_t operator()(std::string_view sv) noexcept {
         return std::hash<std::string_view>{}(sv);
     }
-    [[nodiscard]] std::size_t operator()(const std::string& s) const noexcept {
+    [[nodiscard]] static std::size_t operator()(const std::string& s) noexcept {
         return std::hash<std::string_view>{}(s);
     }
-    [[nodiscard]] std::size_t operator()(const char* s) const noexcept {
+    [[nodiscard]] static std::size_t operator()(const char* s) noexcept {
         return std::hash<std::string_view>{}(s);
     }
 };

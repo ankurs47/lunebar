@@ -44,7 +44,7 @@ enum class BatteryState : std::uint8_t {
     case BatteryState::Unknown:
         return "unknown";
     }
-    return "";
+    std::unreachable();
 }
 
 [[nodiscard]] inline Value to_value(BatteryState v) {
@@ -98,7 +98,7 @@ enum class SensorKind : std::uint8_t {
     case SensorKind::Power:
         return "power";
     }
-    return "";
+    std::unreachable();
 }
 
 [[nodiscard]] inline Value to_value(SensorKind v) {
@@ -146,7 +146,7 @@ enum class LinkKind : std::uint8_t {
     case LinkKind::Other:
         return "other";
     }
-    return "";
+    std::unreachable();
 }
 
 [[nodiscard]] inline Value to_value(LinkKind v) {

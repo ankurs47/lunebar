@@ -3,6 +3,7 @@
 #include "lunebar/core/error.hpp"
 
 #include <cstdint>
+#include <expected>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -33,7 +34,7 @@ enum class HostErrorKind : std::uint8_t {
     case HostErrorKind::Pick:
         return "PickError";
     }
-    return "Error";
+    std::unreachable();
 }
 
 class HostError : public std::runtime_error {
@@ -67,6 +68,8 @@ private:
     HostErrorKind kind_;
     std::shared_ptr<const std::string> reason_;
 };
+
+template <typename T> using HostResult = std::expected<T, HostError>;
 
 template <typename... Args>
 [[noreturn]] void fail_host(HostErrorKind kind, std::format_string<Args...> fmt, Args&&... args) {

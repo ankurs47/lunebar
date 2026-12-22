@@ -28,7 +28,7 @@ enum class LogLevel : std::uint8_t {
     case LogLevel::Off:
         return "OFF";
     }
-    return "INFO";
+    std::unreachable();
 }
 
 using LogSink = void (*)(LogLevel level, std::string_view target,

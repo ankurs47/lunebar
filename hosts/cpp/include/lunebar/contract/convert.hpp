@@ -173,4 +173,15 @@ template <typename T> [[nodiscard]] T from_value_as(const Value& v, std::string_
     return from_value(v, std::type_identity<T>{}, ctx);
 }
 
+/// Non-throwing `std::expected` variant of `from_value_as<T>` for hot-path probes and monadic
+/// chaining (`.and_then`, `.transform`, `.or_else`).
+template <typename T>
+[[nodiscard]] HostResult<T> try_from_value(const Value& v, std::string_view ctx = "value") {
+    try {
+        return from_value_as<T>(v, ctx);
+    } catch (const HostError& err) {
+        return std::unexpected(err);
+    }
+}
+
 } // namespace lunebar::contract

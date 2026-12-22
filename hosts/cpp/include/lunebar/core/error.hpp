@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <exception>
+#include <expected>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -45,6 +46,8 @@ private:
     ErrorKind kind_;
     std::shared_ptr<const std::string> reason_;
 };
+
+template <typename T> using Result = std::expected<T, Error>;
 
 template <typename... Args>
 [[noreturn]] void fail(ErrorKind kind, std::format_string<Args...> fmt, Args&&... args) {

@@ -217,6 +217,17 @@ TEST_CASE("Schema-generated host and service C++ models round-trip cleanly", "[c
     REQUIRE(from_value_as<services::BatteryState>(Value("charging"), "BatteryState") ==
             services::BatteryState::Charging);
     REQUIRE(services::tables::kAll.size() == 12);
+
+    // Non-throwing std::expected probing with C++23 monadic chaining.
+    const auto ok_state =
+        try_from_value<services::BatteryState>(Value("full"), "BatteryState")
+            .transform([](services::BatteryState s) { return services::to_string(s); });
+    REQUIRE(ok_state.has_value());
+    REQUIRE(*ok_state == "full");
+
+    const auto bad_state = try_from_value<services::BatteryState>(Value("bogus"), "BatteryState");
+    REQUIRE_FALSE(bad_state.has_value());
+    REQUIRE(bad_state.error().kind() == HostErrorKind::Invalid);
 }
 
 TEST_CASE("Generated host_bindings register and validate wire arguments", "[contract][bindings]") {

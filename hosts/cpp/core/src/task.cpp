@@ -14,9 +14,8 @@ TaskScope::~TaskScope() {
 
     // Destroy any child coroutines that remain suspended after stop was requested.
     while (!state_->active.empty()) {
-        auto it =
-            std::find_if(state_->active.begin(), state_->active.end(),
-                         [&](const auto& entry) { return entry.first != state_->running_id; });
+        auto it = std::ranges::find_if(
+            state_->active, [&](const auto& entry) { return entry.first != state_->running_id; });
         if (it == state_->active.end()) {
             break;
         }

@@ -467,7 +467,7 @@ def _render_enum_type(name: str, literals: list[str]) -> list[str]:
         lines.append(f"    case {name}::{pascal_case(lit)}:")
         lines.append(f"        return {cpp_str(lit)};")
     lines.append("    }")
-    lines.append('    return "";')
+    lines.append("    std::unreachable();")
     lines.append("}")
     lines.append("")
     lines.append(f"[[nodiscard]] inline Value to_value({name} v) {{")

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdio>
 #include <format>
+#include <utility>
 
 namespace lunebar::core {
 
@@ -35,8 +36,7 @@ LogLevel log_level() noexcept {
 
 bool log_enabled(LogLevel level) noexcept {
     const auto min_lvl = g_min_level.load(std::memory_order_relaxed);
-    return level != LogLevel::Off &&
-           static_cast<std::uint8_t>(level) >= static_cast<std::uint8_t>(min_lvl);
+    return level != LogLevel::Off && std::to_underlying(level) >= std::to_underlying(min_lvl);
 }
 
 LogSink set_log_sink(LogSink sink) noexcept {

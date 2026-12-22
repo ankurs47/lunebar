@@ -33,7 +33,7 @@ HostError HostError::from_core(const core::Error& err) {
     case core::ErrorKind::Failed:
         return HostError::failed(err.what(), err.reason());
     }
-    return HostError::failed(err.what(), err.reason());
+    std::unreachable();
 }
 
 } // namespace lunebar::contract

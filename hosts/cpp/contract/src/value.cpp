@@ -34,12 +34,12 @@ std::optional<std::int64_t> Value::as_i64() const noexcept {
 }
 
 std::optional<std::uint32_t> Value::as_u32() const noexcept {
-    auto v = as_i64();
-    if (!v.has_value() || *v < 0 ||
-        std::cmp_greater(*v, std::numeric_limits<std::uint32_t>::max())) {
-        return std::nullopt;
-    }
-    return static_cast<std::uint32_t>(*v);
+    return as_i64().and_then([](std::int64_t v) -> std::optional<std::uint32_t> {
+        if (v < 0 || std::cmp_greater(v, std::numeric_limits<std::uint32_t>::max())) {
+            return std::nullopt;
+        }
+        return static_cast<std::uint32_t>(v);
+    });
 }
 
 std::optional<double> Value::as_f64() const noexcept {
