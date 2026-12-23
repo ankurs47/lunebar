@@ -46,7 +46,7 @@ Glib::VariantBase settings_variant(const AllSettings& all) {
 // The path a reply's first object path is.
 std::string path_in(const Glib::VariantContainerBase& reply, std::size_t at) {
     Glib::Variant<Path> path;
-    if (at >= reply.get_n_children()) {
+    if (at >= reply.get_n_children() || reply.get_child(at).get_type_string() != "o") {
         throw core::Error::failed("NetworkManager gave no connection");
     }
     reply.get_child(path, at);
