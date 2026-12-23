@@ -81,3 +81,27 @@ TEST_CASE("ddcutil is run for each call and its failures are explained", "[servi
     CHECK(executor.recorded_specs()[0].argv ==
           std::vector<std::string>{"ddcutil", "detect", "--terse"});
 }
+
+TEST_CASE("a timed-out call names its subcommand, not the bus option", "[services][brightness]") {
+    testing::FakeScheduler scheduler;
+    testing::FakeProcessExecutor executor(scheduler);
+    executor.on_run([](const core::ProcessSpec&) {
+        testing::FakeProcessExecutor::RunPlan plan;
+        plan.delay = std::chrono::hours(1);
+        return plan;
+    });
+    const Ddc ddc(executor);
+    core::TaskScope scope;
+    std::string refusal;
+    scope.spawn(
+        [](const Ddc& each, std::string& out) -> core::Task<void> {
+            try {
+                (void)co_await each.read(6, {});
+            } catch (const core::Error& error) {
+                out = error.what();
+            }
+        },
+        std::cref(ddc), std::ref(refusal));
+    scheduler.advance(std::chrono::minutes(2));
+    CHECK(refusal == "ddcutil getvcp timed out");
+}
