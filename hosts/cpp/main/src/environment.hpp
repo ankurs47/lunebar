@@ -15,6 +15,7 @@
 #include "lunebar/services/registry.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <iosfwd>
 #include <memory>
 #include <optional>
@@ -44,6 +45,9 @@ public:
         /// environment so GTK does not obey it, and it is put back for JS and for every program
         /// the bar starts.
         std::optional<std::string> user_gtk_theme;
+        /// Whether the icon theme has an icon of that name; none without a display. It runs on
+        /// the main thread.
+        std::function<bool(const std::string& name)> icon_in_theme;
     };
 
     explicit Environment(const Settings& settings);

@@ -67,7 +67,8 @@ int run_test(const std::filesystem::path& file, std::optional<std::string> user_
     // the user's keyring stays out of it.
     Environment environment({.http_cache = std::nullopt,
                              .keyring = false,
-                             .user_gtk_theme = std::move(user_gtk_theme)});
+                             .user_gtk_theme = std::move(user_gtk_theme),
+                             .icon_in_theme = {}});
     auto loop = Glib::MainLoop::create();
     std::optional<int> status;
     const ProcessFacts facts{

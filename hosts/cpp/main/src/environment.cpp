@@ -14,6 +14,7 @@
 #include "lunebar/services/power/service.hpp"
 #include "lunebar/services/sensors/service.hpp"
 #include "lunebar/services/system/service.hpp"
+#include "lunebar/services/tray/service.hpp"
 
 #include <glibmm/miscutils.h>
 
@@ -92,6 +93,10 @@ Environment::Environment(const Settings& settings)
     services_.add(services::power::spec(scheduler_));
     services_.add(services::sensors::spec(scheduler_, pool_));
     services_.add(services::system::spec(scheduler_, pool_));
+    services_.add(services::tray::spec(
+        scheduler_, pool_, [in_theme = settings.icon_in_theme](const std::string& name) {
+            return in_theme && in_theme(name);
+        }));
 }
 
 Environment::~Environment() = default;

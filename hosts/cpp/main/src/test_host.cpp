@@ -14,6 +14,7 @@
 #include "power_fake.hpp"
 #include "sensors_fake.hpp"
 #include "system_fake.hpp"
+#include "tray_fake.hpp"
 
 #include <gdkmm/display.h>
 #include <gtkmm/image.h>
@@ -86,6 +87,7 @@ TestHost::TestHost(bridge::Bridge& bridge, core::FileWatcher& watcher,
     fakes_.add("power", std::make_unique<PowerFake>(bridge.services()));
     fakes_.add("sensors", std::make_unique<SensorsFake>(bridge.services()));
     fakes_.add("system", std::make_unique<SystemFake>(bridge.services()));
+    fakes_.add("tray", std::make_unique<TrayFake>(bridge.services()));
 }
 
 TestHost::~TestHost() {

@@ -94,12 +94,14 @@ services_sources = files(
     'src/system/service.cpp',
     'src/tray/convert.cpp',
     'src/tray/dbusmenu.cpp',
+    'src/tray/fake.cpp',
     'src/tray/host.cpp',
     'src/tray/icons.cpp',
     'src/tray/item_proxy.cpp',
     'src/tray/item_read.cpp',
     'src/tray/layout.cpp',
     'src/tray/registry.cpp',
+    'src/tray/service.cpp',
     'src/tray/watcher.cpp',
 )
 

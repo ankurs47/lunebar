@@ -20,6 +20,7 @@ main_sources = files(
     'src/socket_server.cpp',
     'src/system_fake.cpp',
     'src/test_host.cpp',
+    'src/tray_fake.cpp',
 )
 
 lunebar_exe = executable(
