@@ -456,6 +456,17 @@ TEST_CASE("a file watch reports changes until its handle is freed") {
     CHECK(f.watcher.watched().empty());
 }
 
+TEST_CASE("a fake file watcher skips a watch that a callback freed") {
+    testing::FakeFileWatcher watcher;
+    std::unique_ptr<core::FileWatch> second;
+    int second_calls = 0;
+    const auto first = watcher.watch("/p", [&] { second.reset(); });
+    second = watcher.watch("/p", [&] { ++second_calls; });
+    watcher.changed("/p");
+    CHECK(second_calls == 0);
+    CHECK(watcher.watched() == std::vector<std::string>{"/p"});
+}
+
 TEST_CASE("freeing a stream stops the child and it reports nothing") {
     ChildPlan child;
     Fixture f;

@@ -5,13 +5,17 @@
 #include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 
+#include "widget_resource.hpp"
+
 #include <gtk/gtk.h>
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <memory>
+#include <filesystem>
+#include <map>
 #include <sstream>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 using namespace lunebar;
@@ -69,6 +73,20 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "grab(() => __host.emit(label, 'wiggle', null));\n"
      "grab(() => __host.emit(scale, 'change', 'far'));\n"
      "grab(() => __host.invoke(label, 'attach', cell, 0, 0, 1));\n"},
+    {"t/picture.js", "const pic = __host.widget('picture');\n__host.keep_picture(pic);\n"
+                     "__host.set(pic, 'file', __host.path('small'));\n"},
+    {"t/picture_replace.js", "const pic = __host.widget('picture');\n__host.keep_picture(pic);\n"
+                             "__host.set(pic, 'file', __host.path('big'));\n"
+                             "__host.set(pic, 'file', __host.path('small'));\n"},
+    {"t/picture_clear.js",
+     "const pic = __host.widget('picture');\n__host.keep_picture(pic);\n"
+     "__host.set(pic, 'file', __host.path('small'));\n__host.set(pic, 'file', null);\n"},
+    {"t/picture_bad.js",
+     "const pic = __host.widget('picture');\n__host.keep_picture(pic);\n"
+     "try { __host.set(pic, 'file', 5); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+     "__host.set(pic, 'file', '/no/such/cover.png');\n"},
+    {"t/picture_freed.js", "const pic = __host.widget('picture');\n"
+                           "__host.set(pic, 'file', __host.path('small'));\n__host.free(pic);\n"},
     {"t/errors.js",
      "const label = __host.widget('label');\n"
      "const grab = f => { try { f(); } catch (e) { __host.record(`${e.name}: ${e.message}`); } };\n"
@@ -93,6 +111,9 @@ constexpr contract::EmbeddedFile kFiles[] = {
 };
 
 struct Fixture {
+    /// Paths the JS under test can ask for, by name.
+    std::map<std::string, std::string> paths;
+    std::uint32_t picture = 0;
     testing::FakeScheduler scheduler;
     testing::FakeProcessExecutor processes{scheduler};
     core::ThreadPool pool{1};
@@ -119,10 +140,31 @@ struct Fixture {
                         records.push_back(contract::Args("record", raw).string(0));
                         return Value();
                     });
+                    registrar.register_function("path", [this](std::span<const Value> raw) {
+                        return Value(paths.at(contract::Args("path", raw).string(0)));
+                    });
+                    registrar.register_function("keep_picture", [this](std::span<const Value> raw) {
+                        picture = contract::Args("keep_picture", raw).u32(0);
+                        return Value();
+                    });
                 },
             .out = out,
             .err = err,
         });
+    }
+
+    /// The width of the image the kept picture shows now: 0 when it shows none.
+    [[nodiscard]] int picture_width() const {
+        const auto* widget = bridge->handles().get_as<bridge::WidgetResource>(picture);
+        REQUIRE(widget != nullptr);
+        auto* paintable = gtk_picture_get_paintable(GTK_PICTURE(widget->widget()));
+        return paintable == nullptr ? 0 : gdk_paintable_get_intrinsic_width(paintable);
+    }
+
+    /// Runs what the pool finished until nothing more arrives.
+    void settle() {
+        while (scheduler.wait_and_drain(std::chrono::milliseconds(300))) {
+        }
     }
 
     void import_ok(std::string_view specifier) {
@@ -177,6 +219,79 @@ TEST_CASE("widget events are delivered, a freed connection is silent, and method
     // each connection's reference on its widget included.
     CHECK(f.bridge->handles().live_count() > 0);
     f.bridge->shutdown();
+    CHECK(f.bridge->handles().live_count() == 0);
+}
+
+namespace {
+
+// A square PNG `side` pixels wide.
+std::string write_png(const std::filesystem::path& dir, int side) {
+    const std::vector<unsigned char> pixels(static_cast<std::size_t>(side * side * 4), 200);
+    GBytes* bytes = g_bytes_new(pixels.data(), pixels.size());
+    GdkTexture* texture = gdk_memory_texture_new(side, side, GDK_MEMORY_R8G8B8A8, bytes,
+                                                 static_cast<gsize>(side) * 4);
+    const auto path = (dir / (std::to_string(side) + ".png")).string();
+    REQUIRE(gdk_texture_save_to_png(texture, path.c_str()));
+    g_object_unref(texture);
+    g_bytes_unref(bytes);
+    return path;
+}
+
+struct PictureFiles {
+    std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / ("lunebar-pictures-" + std::to_string(::getpid()));
+    PictureFiles() { std::filesystem::create_directories(dir); }
+    ~PictureFiles() { std::filesystem::remove_all(dir); }
+    PictureFiles(const PictureFiles&) = delete;
+    PictureFiles& operator=(const PictureFiles&) = delete;
+
+    void give(Fixture& f) const {
+        f.paths = {{"small", write_png(dir, 8)}, {"big", write_png(dir, 16)}};
+    }
+};
+
+} // namespace
+
+TEST_CASE("a picture's file is decoded off the main thread and shown when ready", "[ui][widgets]") {
+    const PictureFiles files;
+    Fixture f;
+    files.give(f);
+    f.import_ok("lunebar:/t/picture.js");
+    CHECK(f.picture_width() == 0); // not at once
+    f.settle();
+    CHECK(f.picture_width() == 8);
+}
+
+TEST_CASE("of two loads for a picture the newer wins, and null empties it", "[ui][widgets]") {
+    const PictureFiles files;
+    Fixture f;
+    files.give(f);
+    f.import_ok("lunebar:/t/picture_replace.js");
+    f.settle();
+    CHECK(f.picture_width() == 8);
+
+    Fixture cleared;
+    files.give(cleared);
+    cleared.import_ok("lunebar:/t/picture_clear.js");
+    cleared.settle();
+    CHECK(cleared.picture_width() == 0);
+}
+
+TEST_CASE("a bad or missing picture file is a TypeError or an empty picture", "[ui][widgets]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/picture_bad.js");
+    f.settle();
+    CHECK(f.records ==
+          std::vector<std::string>{"TypeError: GtkPicture.file: expected a path or URI"});
+    CHECK(f.picture_width() == 0);
+}
+
+TEST_CASE("a picture freed while its file loads is left alone", "[ui][widgets]") {
+    const PictureFiles files;
+    Fixture f;
+    files.give(f);
+    f.import_ok("lunebar:/t/picture_freed.js");
+    f.settle();
     CHECK(f.bridge->handles().live_count() == 0);
 }
 

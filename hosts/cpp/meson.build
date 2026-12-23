@@ -149,7 +149,7 @@ if get_option('tests')
         'widgets_test',
         'ui/tests/ui_main.cpp',
         'bridge/tests/widgets_test.cpp',
-        include_directories: lunebar_inc,
+        include_directories: [lunebar_inc, include_directories('bridge/src')],
         dependencies: [bridge_dep, engine_dep, testing_dep, dependency('catch2')],
         cpp_args: lunebar_cpp_args,
     )

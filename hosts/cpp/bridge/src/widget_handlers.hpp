@@ -4,6 +4,8 @@
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/ui/property_binder.hpp"
 
+#include "picture_loader.hpp"
+
 typedef struct _GtkWidget GtkWidget;
 
 namespace lunebar::bridge {
@@ -38,6 +40,7 @@ private:
 
     Bridge& bridge_;
     ui::PropertyBinder properties_;
+    PictureLoader pictures_;
 };
 
 } // namespace lunebar::bridge
