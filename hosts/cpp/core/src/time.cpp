@@ -52,9 +52,49 @@ std::tm broken_down(std::int64_t seconds, const std::chrono::sys_info& info) {
     return parts;
 }
 
-std::string colon_offset(std::int64_t offset) {
-    const auto minutes = (offset < 0 ? -offset : offset) / 60;
-    return std::format("{}{:02}:{:02}", offset < 0 ? '-' : '+', minutes / 60, minutes % 60);
+// The offset as GLib writes `%:z` (`+HH:MM`), `%::z` (`+HH:MM:SS`) and `%:::z` (`+HH`, with
+// `:MM` only when the minutes are not zero).
+std::string colon_offset(std::int64_t offset, std::size_t colons) {
+    const auto total = offset < 0 ? -offset : offset;
+    const auto sign = offset < 0 ? '-' : '+';
+    const auto hours = total / 3600;
+    const auto minutes = total / 60 % 60;
+    if (colons == 1) {
+        return std::format("{}{:02}:{:02}", sign, hours, minutes);
+    }
+    if (colons == 2) {
+        return std::format("{}{:02}:{:02}:{:02}", sign, hours, minutes, total % 60);
+    }
+    return minutes == 0 ? std::format("{}{:02}", sign, hours)
+                        : std::format("{}{:02}:{:02}", sign, hours, minutes);
+}
+
+// The length of the directive at the start of `rest` (after its `%`): glibc's flags, a width,
+// GLib's colons, and the conversion character; the whole of `rest` if it has none.
+struct Directive {
+    std::size_t length;
+    std::size_t colons;
+    char conversion;
+};
+
+Directive directive_at(std::string_view rest) {
+    std::size_t at = rest.find_first_not_of("-_0^#");
+    at = at == std::string_view::npos ? rest.size() : at;
+    while (at < rest.size() && rest[at] >= '0' && rest[at] <= '9') {
+        ++at;
+    }
+    std::size_t colons = 0;
+    while (at < rest.size() && rest[at] == ':' && colons < 3) {
+        ++at;
+        ++colons;
+    }
+    // `E` and `O` modifiers come before the conversion.
+    if (at < rest.size() && (rest[at] == 'E' || rest[at] == 'O')) {
+        ++at;
+    }
+    return {.length = at < rest.size() ? at + 1 : rest.size(),
+            .colons = colons,
+            .conversion = at < rest.size() ? rest[at] : '\0'};
 }
 
 // The directives GLib's formatter has and libc's lacks or gets wrong, written out: `%f`
@@ -64,22 +104,22 @@ std::string expand_directives(std::string_view format, std::int64_t seconds, std
                               std::int64_t offset) {
     std::string out;
     for (std::size_t i = 0; i < format.size(); ++i) {
-        if (format[i] != '%' || i + 1 == format.size()) {
+        if (format[i] != '%') {
             out += format[i];
             continue;
         }
-        const char next = format[i + 1];
-        if (next == 'f') {
+        const auto spec = directive_at(format.substr(i + 1));
+        const auto text = format.substr(i, spec.length + 1);
+        if (spec.conversion == 'f' && text == "%f") {
             out += std::format("{:06}", micros);
-        } else if (next == 's') {
+        } else if (spec.conversion == 's' && spec.colons == 0) {
             out += std::to_string(seconds);
-        } else if (next == ':' && i + 2 < format.size() && format[i + 2] == 'z') {
-            out += colon_offset(offset);
-            ++i;
+        } else if (spec.conversion == 'z' && spec.colons > 0) {
+            out += colon_offset(offset, spec.colons);
         } else {
-            out += {'%', next};
+            out += text;
         }
-        ++i;
+        i += spec.length;
     }
     return out;
 }
@@ -101,16 +141,16 @@ std::string format_time(std::string_view format, std::int64_t unix_us,
     parts.tm_zone = info.abbrev.c_str();
 
     const auto micros = ((unix_us % kMicrosPerSecond) + kMicrosPerSecond) % kMicrosPerSecond;
-    // A trailing "x" keeps the result from being empty, which strftime reports as 0 like "too
-    // small".
-    const auto pattern = expand_directives(format, seconds, micros, info.offset.count()) + 'x';
+    // A leading "x" keeps the result from being empty, which strftime reports as 0 like "too
+    // small". Leading, so a trailing `%` or modifier cannot join it into a directive.
+    const auto pattern = 'x' + expand_directives(format, seconds, micros, info.offset.count());
     std::string out;
     for (std::size_t size = 256; size <= kLongestResult; size *= 2) {
         out.resize(size);
         const auto written = std::strftime(out.data(), out.size(), pattern.c_str(), &parts);
         if (written != 0) {
-            out.resize(written - 1);
-            return out;
+            out.resize(written);
+            return out.substr(1);
         }
     }
     fail(ErrorKind::InvalidArgument, "the formatted time is too long");

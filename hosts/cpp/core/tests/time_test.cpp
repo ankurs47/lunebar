@@ -29,7 +29,22 @@ TEST_CASE("format_time has GLib's directives that libc lacks", "[core][time]") {
     // Epoch seconds do not depend on the process's own zone.
     REQUIRE(format_time("%s", kInstant, "Asia/Kolkata") == "1767350527");
     REQUIRE(format_time("%%f %%s %%:z", kInstant, "UTC") == "%f %s %:z");
+    REQUIRE(format_time("%::z", kInstant, "Asia/Kolkata") == "+05:30:00");
+    REQUIRE(format_time("%:::z", kInstant, "Asia/Kolkata") == "+05:30");
+    REQUIRE(format_time("%:::z", kInstant, "UTC") == "+00");
+    REQUIRE(format_time("%-s|%0s|%_s", kInstant, "Asia/Kolkata") ==
+            "1767350527|1767350527|1767350527");
     REQUIRE(format_time("%f", -1, "UTC") == "999999");
+}
+
+TEST_CASE("format_time does not let its sentinel join a trailing directive", "[core][time]") {
+    // A trailing `%` or modifier must not turn into `%x` and eat the locale's date.
+    for (const char* format : {"100%", "%", "%E", "%-", "%5"}) {
+        const auto text = format_time(format, kInstant, "UTC");
+        CHECK(text.find("2026") == std::string::npos);
+        CHECK(text.find("01/02") == std::string::npos);
+    }
+    REQUIRE(format_time("100%", kInstant, "UTC") == "100%");
 }
 
 TEST_CASE("format_time keeps a long or empty result", "[core][time]") {
