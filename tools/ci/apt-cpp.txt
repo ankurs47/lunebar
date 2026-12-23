@@ -18,3 +18,4 @@ libjq-dev
 libsoup-3.0-dev
 libsecret-1-dev
 libwayland-dev
+libgtk4-layer-shell-dev
