@@ -24,7 +24,7 @@ Checks: >
   -readability-else-after-return,
   -readability-uppercase-literal-suffix,
   -readability-trailing-comma
-HeaderFilterRegex: 'hosts/cpp/(include|core|contract|testing|engine|platform|bridge|ui|app|pick|builtins)/.*\.(hpp|cpp)$'
+HeaderFilterRegex: 'hosts/cpp/(include|core|contract|testing|engine|platform|bridge|ui|app|main|pick|builtins)/.*\.(hpp|cpp)$'
 # Generated from the schemas; fix the generator, not its output.
 ExcludeHeaderFilterRegex: '/generated/'
 FormatStyle: file

@@ -127,6 +127,10 @@ Gtk::Widget& Bridge::widget(contract::HandleId id) const {
     throw contract::HostError::invalid(std::format("no widget {}", id));
 }
 
+contract::HandleId Bridge::add_widget(Glib::RefPtr<Gtk::Widget> widget) {
+    return handles_.insert(std::make_unique<WidgetResource>(std::move(widget)));
+}
+
 std::stop_token Bridge::token_stop(contract::Token id) const {
     if (id == 0) {
         return {};

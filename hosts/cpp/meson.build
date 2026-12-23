@@ -85,6 +85,7 @@ subdir('pick')
 subdir('ui')
 subdir('bridge')
 subdir('app')
+subdir('main')
 
 if get_option('tests')
     catch2_dep = dependency(
