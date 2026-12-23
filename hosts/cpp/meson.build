@@ -199,6 +199,7 @@ if get_option('tests')
         'main/src/compositor_fake.cpp',
         'main/src/location_fake.cpp',
         'main/src/media_fake.cpp',
+        'main/src/msg.cpp',
         'main/src/network_fake.cpp',
         'main/src/power_fake.cpp',
         'main/src/sensors_fake.cpp',
@@ -212,6 +213,7 @@ if get_option('tests')
         'main/tests/compositor_fake_test.cpp',
         'main/tests/location_fake_test.cpp',
         'main/tests/media_fake_test.cpp',
+        'main/tests/msg_test.cpp',
         'main/tests/network_fake_test.cpp',
         'main/tests/power_fake_test.cpp',
         'main/tests/sensors_fake_test.cpp',
@@ -219,7 +221,7 @@ if get_option('tests')
         'main/tests/system_fake_test.cpp',
         'main/tests/tray_fake_test.cpp',
         include_directories: lunebar_inc,
-        dependencies: [services_dep, testing_dep, catch2_dep],
+        dependencies: [app_dep, cli11_dep, services_dep, testing_dep, catch2_dep],
         cpp_args: lunebar_cpp_args,
     )
     test('main_tests', main_test_exe)

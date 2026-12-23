@@ -13,6 +13,7 @@ main_sources = files(
     'src/location_fake.cpp',
     'src/main.cpp',
     'src/media_fake.cpp',
+    'src/msg.cpp',
     'src/network_fake.cpp',
     'src/power_fake.cpp',
     'src/sensors_fake.cpp',
