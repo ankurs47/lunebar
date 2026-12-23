@@ -72,7 +72,7 @@ struct RuntimeInfo {
     std::filesystem::path config_dir;
     std::filesystem::path home_dir;
     std::string hostname;
-    std::vector<std::pair<std::string, std::string>> env;
+    core::StringMap env;
     std::optional<std::filesystem::path> test_file;
     bool display = false;
 };

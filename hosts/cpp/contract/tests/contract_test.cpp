@@ -142,8 +142,7 @@ TEST_CASE("Value conversions, key order, and Args validation", "[contract][value
     REQUIRE(args.string(1) == "hello");
     REQUIRE(!args.opt_string(2).has_value());
     REQUIRE(args.strings(3) == std::vector<std::string>{"a", "b"});
-    REQUIRE(args.string_map(4) ==
-            std::vector<std::pair<std::string, std::string>>{{"k1", "v1"}, {"k2", "v2"}});
+    REQUIRE(args.string_map(4) == lunebar::core::StringMap{{"k1", "v1"}, {"k2", "v2"}});
     REQUIRE_THROWS_AS(args.string_map(5), HostError);
     REQUIRE_THROWS_AS(args.string(0), HostError);
 }

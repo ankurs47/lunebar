@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lunebar/core/task.hpp"
+#include "lunebar/core/types.hpp"
 
 #include <chrono>
 #include <functional>
@@ -18,7 +19,7 @@ namespace lunebar::core {
 struct ProcessSpec {
     std::vector<std::string> argv = {};
     std::optional<std::string> cwd = std::nullopt;
-    std::vector<std::pair<std::string, std::string>> env = {};
+    StringMap env = {};
     bool inherit_env = true;
     std::optional<std::string> stdin_data = std::nullopt;
     /// A streaming child gets a pipe for `ProcessStream::write`; without it, its stdin is empty

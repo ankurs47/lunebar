@@ -93,10 +93,10 @@ struct Flow {
 
 } // namespace
 
-std::unique_ptr<ProcessStream>
-ProcessStream::start(core::ProcessExecutor& executor, std::vector<std::string> argv,
-                     std::vector<std::pair<std::string, std::string>> env, bool input,
-                     EventEmitter events) {
+std::unique_ptr<ProcessStream> ProcessStream::start(core::ProcessExecutor& executor,
+                                                    std::vector<std::string> argv,
+                                                    core::StringMap env, bool input,
+                                                    EventEmitter events) {
     auto flow = std::make_shared<Flow>();
     flow->program = argv.front();
     flow->events = std::move(events);

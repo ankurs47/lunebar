@@ -286,9 +286,9 @@ public:
     virtual ::lunebar::core::Task<::lunebar::contract::Value> secret(std::string name, std::stop_token stop) = 0;
     virtual ::lunebar::core::Task<::lunebar::contract::Value> http(::lunebar::contract::Value request, std::stop_token stop) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> socket(std::string path, EventEmitter events) = 0;
-    virtual std::unique_ptr<::lunebar::contract::Resource> websocket(std::string url, std::vector<std::pair<std::string, std::string>> headers, std::vector<std::string> protocols, std::uint32_t max_message_bytes, std::string request_id, EventEmitter events) = 0;
+    virtual std::unique_ptr<::lunebar::contract::Resource> websocket(std::string url, ::lunebar::core::StringMap headers, std::vector<std::string> protocols, std::uint32_t max_message_bytes, std::string request_id, EventEmitter events) = 0;
     virtual std::unique_ptr<::lunebar::contract::Resource> watch_file(std::string path, EventEmitter events) = 0;
-    virtual std::unique_ptr<::lunebar::contract::Resource> spawn(std::vector<std::string> argv, std::vector<std::pair<std::string, std::string>> env, bool input, EventEmitter events) = 0;
+    virtual std::unique_ptr<::lunebar::contract::Resource> spawn(std::vector<std::string> argv, ::lunebar::core::StringMap env, bool input, EventEmitter events) = 0;
 };
 
 template <typename Registrar>

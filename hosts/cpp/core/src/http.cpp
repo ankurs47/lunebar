@@ -76,9 +76,7 @@ std::chrono::seconds http_hold_for(unsigned status, std::optional<std::string_vi
     return std::min(wait.value_or(std::chrono::seconds(0)), kLongestHold);
 }
 
-std::optional<std::string_view>
-find_header(const std::vector<std::pair<std::string, std::string>>& headers,
-            std::string_view name) {
+std::optional<std::string_view> find_header(const StringMap& headers, std::string_view name) {
     const auto wanted = lower(name);
     for (const auto& [key, value] : headers) {
         if (lower(key) == wanted) {

@@ -1109,8 +1109,7 @@ TEST_CASE("an http client says why a request could not be made", "[platform][htt
     platform::SoupHttpClient client(sched, "lunebar-test", std::nullopt);
     LocalServer server;
     const auto ask = [&](const std::string& method, const std::string& url,
-                         std::chrono::milliseconds timeout,
-                         std::vector<std::pair<std::string, std::string>> headers = {}) {
+                         std::chrono::milliseconds timeout, core::StringMap headers = {}) {
         return send(loop, client,
                     {.method = method,
                      .url = url,

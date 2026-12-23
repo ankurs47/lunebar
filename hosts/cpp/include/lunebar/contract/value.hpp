@@ -90,8 +90,7 @@ public:
     [[nodiscard]] std::string string(std::size_t index) const;
     [[nodiscard]] std::optional<std::string> opt_string(std::size_t index) const;
     [[nodiscard]] std::vector<std::string> strings(std::size_t index) const;
-    [[nodiscard]] std::vector<std::pair<std::string, std::string>>
-    string_map(std::size_t index) const;
+    [[nodiscard]] core::StringMap string_map(std::size_t index) const;
     [[nodiscard]] std::span<const Value> list(std::size_t index) const;
 
 private:
