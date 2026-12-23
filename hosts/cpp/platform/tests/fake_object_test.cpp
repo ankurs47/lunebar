@@ -5,6 +5,7 @@
 #include "dbus_world.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 using namespace lunebar;
 using namespace lunebar::platform::dbus;
@@ -99,4 +100,52 @@ TEST_CASE("a scripted object refuses what GLib refuses", "[platform][dbus][fakes
     CHECK_THROWS(object.reply("List", "('unclosed"));
     CHECK_THROWS_AS(object.reply("List", "'not a tuple'"), std::invalid_argument);
     CHECK_THROWS(object.set_property("Level", "(", false));
+}
+
+TEST_CASE("a scripted object can fail, hold a call and emit a signal", "[platform][dbus][fakes]") {
+    World w;
+    if (!w.bus) {
+        SKIP("no dbus-daemon");
+    }
+    const auto server = w.bus->connect();
+    NameOwner owner(server, kDaemon, [](bool) {});
+    fakes::FakeObject object(server, kDaemonPath, kDaemonXml);
+    const auto client = w.bus->connect();
+    const auto list = [&] {
+        return call(w.scheduler, client, daemon(), "List", {}, CallMode::NoAutoStart,
+                    w.scope.stop_token());
+    };
+
+    object.reply_error("List", "org.freedesktop.DBus.Error.AccessDenied", "not for you");
+    const auto refused = w.wait(list());
+    REQUIRE(refused.error);
+    CHECK_THAT(refused.error->what(), Catch::Matchers::ContainsSubstring("not for you"));
+
+    object.reply("List", "('one',)");
+    object.hold("List");
+    lunebar::testing::Outcome<Glib::VariantContainerBase> held;
+    lunebar::testing::run(w.scope, held, list());
+    CHECK_FALSE(w.loop.pump([&] { return held.done; }, std::chrono::milliseconds(100)));
+    CHECK(object.calls().size() == 2);
+    object.release("List");
+    REQUIRE(w.loop.pump([&] { return held.done; }, std::chrono::seconds(5)));
+    REQUIRE(held.error); // the error set above still answers it
+
+    std::vector<std::string> seen;
+    const auto subscription = client->signal_subscribe(
+        [&](const Connection&, const Glib::ustring&, const Glib::ustring&, const Glib::ustring&,
+            const Glib::ustring& signal, const Glib::VariantContainerBase& parameters) {
+            seen.push_back(std::string(signal) + " " + parameters.print().raw());
+        },
+        kDaemon, kDaemon, "Changed", kDaemonPath);
+    // The match rule reaches the bus after `signal_subscribe` returns, and a signal sent before
+    // it is lost: send until one arrives.
+    for (int attempt = 0; attempt < 50 && seen.empty(); ++attempt) {
+        object.emit_signal("Changed", "(1,)");
+        static_cast<void>(
+            w.loop.pump([&] { return !seen.empty(); }, std::chrono::milliseconds(100)));
+    }
+    REQUIRE_FALSE(seen.empty());
+    CHECK(seen.front() == "Changed (1,)");
+    client->signal_unsubscribe(subscription);
 }

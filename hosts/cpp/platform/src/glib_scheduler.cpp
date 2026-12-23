@@ -8,9 +8,34 @@
 #include <limits>
 #include <memory>
 
+#if defined(__SANITIZE_THREAD__)
+#define LUNEBAR_TSAN 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define LUNEBAR_TSAN 1
+#endif
+#endif
+#ifdef LUNEBAR_TSAN
+#include <sanitizer/tsan_interface.h>
+#endif
+
 namespace lunebar::platform {
 
 namespace {
+
+// GLib's source list is locked where TSan can't see it, so the handoff of a posted job from the
+// thread that made it to the main loop is told to TSan here, on the job's address.
+void release_job([[maybe_unused]] void* job) noexcept {
+#ifdef LUNEBAR_TSAN
+    __tsan_release(job);
+#endif
+}
+
+void acquire_job([[maybe_unused]] void* job) noexcept {
+#ifdef LUNEBAR_TSAN
+    __tsan_acquire(job);
+#endif
+}
 
 /// A job, shared because a `sigc::slot` needs a copyable functor and the job is move-only. Running
 /// it is a C boundary from GLib: nothing may unwind into the main loop.
@@ -19,7 +44,11 @@ public:
     explicit SharedJob(std::move_only_function<void()> job)
         : job_(std::make_shared<std::move_only_function<void()>>(std::move(job))) {}
 
+    /// Before the job is handed to GLib.
+    void publish() const noexcept { release_job(job_.get()); }
+
     void run() const noexcept {
+        acquire_job(job_.get());
         core::c_boundary([this]() { (*job_)(); },
                          [](const core::Error& err) noexcept {
                              core::log_error("scheduler", "task failed: {}", err.what());
@@ -62,6 +91,7 @@ void GlibScheduler::post(std::move_only_function<void()> fn) {
         job.run();
         return false;
     });
+    job.publish();
     source->attach(context_);
 }
 

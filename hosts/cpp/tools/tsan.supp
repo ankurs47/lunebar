@@ -5,4 +5,5 @@
 race:libglib-2.0.so.0
 race:libgio-2.0.so.0
 # Not libgobject: a frame there is on every ref, unref and signal, so it would hide our own code
-# touching a GObject from a pool thread. No report needs it.
+# touching a GObject from a pool thread. No report needs it. (A job posted from a worker thread is
+# shown to TSan in GlibScheduler::post instead of being suppressed.)
