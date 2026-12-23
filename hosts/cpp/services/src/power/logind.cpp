@@ -23,7 +23,10 @@ core::Task<bool> allowed(core::Scheduler* scheduler, dbus::Connection connection
         reply.get_child(answer, 0);
         co_return permits(answer.get().raw());
     } catch (const core::Error& error) {
-        core::log_warn("power", "can't ask logind {}: {}", method, error.what());
+        // Unfollowing cancels the call; that is no news.
+        if (!stop.stop_requested()) {
+            core::log_warn("power", "can't ask logind {}: {}", method, error.what());
+        }
         co_return false;
     }
 }
