@@ -3,6 +3,7 @@
 # after it.
 js_dir = meson.project_source_root() / '../../js'
 data_dir = meson.project_source_root() / '../../data'
+types_dir = meson.project_source_root() / '../../types'
 
 cli11_dep = dependency('CLI11', include_type: 'system', default_options: wrap_opts)
 
@@ -22,6 +23,7 @@ embedded_files_cpp = custom_target(
         embed_builtins,
         '--js', js_dir,
         '--data', data_dir,
+        '--types', types_dir,
         '--out', '@OUTPUT@',
         '--depfile', '@DEPFILE@',
     ],

@@ -5,6 +5,8 @@
 #include "lunebar/platform/log_sink.hpp"
 
 #include "bar.hpp"
+#include "environment.hpp"
+#include "init.hpp"
 #include "module.hpp"
 #include "msg.hpp"
 #include "secret.hpp"
@@ -75,13 +77,16 @@ struct CommandLine {
     std::filesystem::path config_dir;
     bool replace = false;
     std::filesystem::path check_dir;
+    std::filesystem::path init_dir;
+    bool init_types_only = false;
     std::string secret_action;
     std::string secret_name;
     MsgCli msg;
     CLI::App* check;
+    CLI::App* init;
     CLI::App* secret;
 
-    CommandLine() : msg(cli), check(add_check()), secret(add_secret()) {
+    CommandLine() : msg(cli), check(add_check()), init(add_init()), secret(add_secret()) {
         cli.add_option("--test", test_file, "Run a JS test module and exit with its status")
             ->check(CLI::ExistingFile)
             ->group("");
@@ -109,6 +114,15 @@ private:
         return sub;
     }
 
+    CLI::App* add_init() {
+        auto* const sub =
+            cli.add_subcommand("init", "Write a starter config and the types an editor checks");
+        sub->add_option("DIR", init_dir, "The config folder (default: ~/.config/lunebar)");
+        sub->add_flag("--types", init_types_only,
+                      "Write only the types, which are always replaced");
+        return sub;
+    }
+
     CLI::App* add_secret() {
         auto* const sub = cli.add_subcommand("secret", "Store or remove a secret in the keyring");
         sub->add_option("ACTION", secret_action, "set (the secret is read from stdin) or clear")
@@ -127,6 +141,10 @@ int run_command(const CommandLine& line, const std::optional<std::string>& user_
     if (line.check->parsed()) {
         return run_check(line.check_dir.empty() ? default_config_dir() : line.check_dir,
                          user_gtk_theme);
+    }
+    if (line.init->parsed()) {
+        return run_init(line.init_dir.empty() ? default_config_dir() : line.init_dir,
+                        line.init_types_only, Environment::embedded(), std::cout, std::cerr);
     }
     if (line.secret->parsed()) {
         const auto action = line.secret_action == "set" ? SecretAction::Set : SecretAction::Clear;

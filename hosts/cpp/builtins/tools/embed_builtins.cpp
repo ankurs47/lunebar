@@ -50,8 +50,24 @@ void collect(const fs::path& root, std::string_view prefix,
     }
 }
 
+// A string literal may not be longer than 65536 characters, which the types are: those are
+// written as the list of their bytes.
+constexpr std::size_t kLongestLiteral = 60000;
+
+std::string byte_list(std::string_view bytes) {
+    std::string out = "{\n";
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        out += std::format("{},", static_cast<int>(static_cast<signed char>(bytes[i])));
+        out += (i % 32 == 31) ? "\n" : "";
+    }
+    return out + "0}";
+}
+
 // The bytes as adjacent string literals, one per source line, so a diff of the output reads.
 std::string literal(std::string_view bytes) {
+    if (bytes.size() > kLongestLiteral) {
+        return byte_list(bytes);
+    }
     std::string out;
     std::string line;
     const auto flush = [&] {
@@ -79,7 +95,7 @@ std::string literal(std::string_view bytes) {
 }
 
 bool is_module(std::string_view name) {
-    return name.ends_with(".js") || name.ends_with(".mjs");
+    return !name.starts_with("data/") && (name.ends_with(".js") || name.ends_with(".mjs"));
 }
 
 std::string table_source(const std::vector<Input>& inputs,
@@ -160,10 +176,12 @@ int main(int argc, char** argv) {
     CLI::App app{"Writes the C++ table of embedded built-ins, with the JS precompiled"};
     fs::path js_dir;
     fs::path data_dir;
+    fs::path types_dir;
     fs::path out_file;
     fs::path depfile;
     app.add_option("--js", js_dir)->required()->check(CLI::ExistingDirectory);
     app.add_option("--data", data_dir)->required()->check(CLI::ExistingDirectory);
+    app.add_option("--types", types_dir)->required()->check(CLI::ExistingDirectory);
     app.add_option("--out", out_file)->required();
     app.add_option("--depfile", depfile)->required();
     CLI11_PARSE(app, argc, argv);
@@ -172,6 +190,9 @@ int main(int argc, char** argv) {
         std::vector<Input> inputs;
         collect(js_dir, "", {"js", "mjs"}, inputs);
         collect(data_dir, "data/", {"css"}, inputs);
+        // What `lunebar init` writes: kept as text, the starter's init.js is not a built-in.
+        collect(data_dir / "init", "data/init/", {"js", "json"}, inputs);
+        collect(types_dir, "types/", {"ts"}, inputs);
         std::ranges::sort(inputs, {}, &Input::name);
         std::vector<contract::EmbeddedFile> files;
         for (const auto& input : inputs) {
@@ -179,7 +200,7 @@ int main(int argc, char** argv) {
         }
         const auto compiled = engine::compile_builtins(contract::ModuleLoader(files));
         write_file(out_file, table_source(inputs, compiled));
-        write_file(depfile, depfile_text(out_file, inputs, {js_dir, data_dir}));
+        write_file(depfile, depfile_text(out_file, inputs, {js_dir, data_dir, types_dir}));
     } catch (const std::exception& error) {
         std::println(stderr, "embed_builtins: {}", error.what());
         return 1;
