@@ -305,7 +305,7 @@ TEST_CASE("shutdown drops queued deliveries and later dispatches do nothing", "[
 TEST_CASE("host functions are freed with the engine", "[engine]") {
     auto witness = std::make_shared<int>(0);
     const std::weak_ptr<int> weak = witness;
-    EngineHost host(ModuleLoader(kFiles), [](Uncaught, JsError) {});
+    EngineHost host(ModuleLoader(kFiles), [](Uncaught, const JsError&) {});
     host.add_with_args("held",
                        [witness = std::move(witness)](const Args&) { return Value(*witness); });
     {
@@ -422,7 +422,7 @@ struct HostRegistrar {
 } // namespace
 
 TEST_CASE("the generated registrars plug straight into the engine", "[engine][generated]") {
-    EngineHost host(ModuleLoader(kGeneratedFiles), [](Uncaught, JsError) {});
+    EngineHost host(ModuleLoader(kGeneratedFiles), [](Uncaught, const JsError&) {});
     CoreHandlers handlers;
     HostRegistrar registrar{host};
     bindings::core::register_handlers(registrar, handlers);

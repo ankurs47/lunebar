@@ -135,7 +135,7 @@ TEST_CASE("JsError::describe appends the trimmed stack", "[js_error]") {
 TEST_CASE("EngineHost hands over its functions once and queues deliveries in order",
           "[engine_host]") {
     std::vector<std::string> reported;
-    EngineHost host(loader(), [&](Uncaught what, JsError error) {
+    EngineHost host(loader(), [&](Uncaught what, const JsError& error) {
         reported.push_back(std::string(describe(what)) + ": " + error.message);
     });
     host.add_with_args("one", [](const Args&) { return Value(1); });

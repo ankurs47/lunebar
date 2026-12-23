@@ -306,13 +306,14 @@ struct Fixture {
                 return slow(scheduler, contract::Args("slow", raw).i64(0), std::move(stop));
             });
         registrar.register_request(
-            "fails", [](std::span<const Value>, std::stop_token) { return failing(); });
+            "fails", [](std::span<const Value>, const std::stop_token&) { return failing(); });
         registrar.register_function("quit", [this](std::span<const Value>) {
             bridge->shutdown();
             return Value();
         });
         registrar.register_request(
-            "core_fails", [](std::span<const Value>, std::stop_token) { return core_failing(); });
+            "core_fails",
+            [](std::span<const Value>, const std::stop_token&) { return core_failing(); });
         registrar.register_subscription(
             "instant", [this](std::span<const Value>, contract::bindings::EventEmitter events) {
                 events.emit("ended", Value());

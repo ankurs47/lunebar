@@ -50,7 +50,7 @@ TEST_CASE("a handler can free its own connection while GTK delivers the event", 
     std::vector<std::string> seen;
     // What JS does when a click closes the popover that holds the click's own connection: the
     // connection, and the slot GTK is calling, go while the callback is still running.
-    connection = ui::connect_event(*button, "clicked", [&](Value) {
+    connection = ui::connect_event(*button, "clicked", [&](const Value&) {
         connection.reset();
         seen.emplace_back("freed");
     });
@@ -62,7 +62,7 @@ TEST_CASE("a handler can free its own connection while GTK delivers the event", 
 TEST_CASE("a controller connection outlives the widget that disposed its controller",
           "[ui][events]") {
     const auto button = made_button();
-    auto connection = ui::connect_event(*button, "hover", [](Value) {});
+    auto connection = ui::connect_event(*button, "hover", [](const Value&) {});
     // The widget drops its controllers as it is disposed (a window destroyed first).
     g_object_run_dispose(G_OBJECT(button->gobj()));
     CHECK_NOTHROW(connection.reset());
@@ -70,7 +70,7 @@ TEST_CASE("a controller connection outlives the widget that disposed its control
 
 TEST_CASE("a signal connection outlives the dispose of its object", "[ui][events]") {
     const auto button = made_button();
-    auto connection = ui::connect_event(*button, "clicked", [](Value) {});
+    auto connection = ui::connect_event(*button, "clicked", [](const Value&) {});
     g_object_run_dispose(G_OBJECT(button->gobj()));
     CHECK_NOTHROW(connection.reset());
 }
@@ -82,7 +82,7 @@ TEST_CASE("freeing a connection frees its handler and lets the widget go", "[ui]
         const WeakRef weak_widget(button->gobj());
         auto handler_state = std::make_shared<int>(0);
         const std::weak_ptr<int> weak_handler = handler_state;
-        auto connection = ui::connect_event(*button, event, [handler_state](Value) {});
+        auto connection = ui::connect_event(*button, event, [handler_state](const Value&) {});
         handler_state.reset(); // the handler's copy is the only one left
         button.reset();        // the connection's own reference is what keeps the button now
         CHECK_FALSE(weak_handler.expired());
@@ -95,7 +95,7 @@ TEST_CASE("freeing a connection frees its handler and lets the widget go", "[ui]
 
 TEST_CASE("a controller that outlives its connection has no handler left", "[ui][events]") {
     const auto button = made_button();
-    auto connection = ui::connect_event(*button, "hover", [](Value) {});
+    auto connection = ui::connect_event(*button, "hover", [](const Value&) {});
     const auto controller = motion_controller(*button);
     REQUIRE(controller != nullptr);
     const auto enter = g_signal_lookup("enter", GTK_TYPE_EVENT_CONTROLLER_MOTION);
@@ -128,18 +128,18 @@ TEST_CASE("a controller goes with its connection, or with its widget", "[ui][eve
         const auto button = made_button();
         const auto controllers = button->observe_controllers();
         const auto own = controllers->get_n_items(); // a button's own gestures
-        auto connection = ui::connect_event(*button, "hover", [](Value) {});
+        auto connection = ui::connect_event(*button, "hover", [](const Value&) {});
         CHECK(controllers->get_n_items() == own + 1);
         connection.reset();
         CHECK(controllers->get_n_items() == own);
     }
     SECTION("the widget disposed first") {
         auto button = made_button();
-        auto connection = ui::connect_event(*button, "hover", [](Value) {});
+        auto connection = ui::connect_event(*button, "hover", [](const Value&) {});
         auto controller = motion_controller(*button);
         REQUIRE(controller != nullptr);
         const WeakRef weak_controller(controller->gobj());
-        controller.reset(); // the connection's reference is the one left
+        controller = nullptr; // the connection's reference is the one left
         g_object_run_dispose(G_OBJECT(button->gobj()));
         button.reset();
         // The connection's reference alone holds the controller; dropping it frees it.

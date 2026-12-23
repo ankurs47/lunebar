@@ -645,7 +645,7 @@ TEST_CASE("a handler that frees the stream during stderr ends it without an exit
     stream = executor.spawn({.argv = {"/no/such/program"}},
                             {.on_stdout = nullptr,
                              .on_stderr = [&](std::string_view) { stream.reset(); },
-                             .on_exit = [&](int, std::optional<std::string>) { ++exits; }});
+                             .on_exit = [&](int, const std::optional<std::string>&) { ++exits; }});
     loop.pump_for(100ms);
     CHECK(stream == nullptr);
     CHECK(exits == 0);
@@ -778,7 +778,7 @@ TEST_CASE("a socket sends what is written, in order, even before it is connected
         listener.path,
         {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
          .on_data = [](std::string_view) {},
-         .on_end = [](std::optional<std::string>) {}});
+         .on_end = [](const std::optional<std::string>&) {}});
     connection->write("ping\n"); // waits for the connection
     REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
     connection->write("pong\n");
@@ -813,8 +813,8 @@ struct SecretDir {
     SecretDir(const SecretDir&) = delete;
     SecretDir& operator=(const SecretDir&) = delete;
 
-    std::filesystem::path write(const std::string& name, const std::string& text,
-                                std::filesystem::perms mode) const {
+    [[nodiscard]] std::filesystem::path write(const std::string& name, const std::string& text,
+                                              std::filesystem::perms mode) const {
         const auto path = dir / name;
         std::ofstream(path) << text;
         std::filesystem::permissions(path, mode, std::filesystem::perm_options::replace);
@@ -920,7 +920,7 @@ TEST_CASE("a socket that cannot connect says why, and nothing else", "[platform]
         "/no/such/dir/x.sock",
         {.on_ready = [&ready](std::optional<std::string> e) { ready = std::move(e); },
          .on_data = [&others](std::string_view) { ++others; },
-         .on_end = [&others](std::optional<std::string>) { ++others; }});
+         .on_end = [&others](const std::optional<std::string>&) { ++others; }});
     REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
     CHECK(ready->has_value());
     loop.pump_for(20ms);
@@ -936,9 +936,10 @@ TEST_CASE("a destroyed socket connection reports nothing more", "[platform][sock
     int reports = 0;
     {
         const auto connection = connector.connect(
-            listener.path, {.on_ready = [&reports](std::optional<std::string>) { ++reports; },
-                            .on_data = [&reports](std::string_view) { ++reports; },
-                            .on_end = [&reports](std::optional<std::string>) { ++reports; }});
+            listener.path,
+            {.on_ready = [&reports](const std::optional<std::string>&) { ++reports; },
+             .on_data = [&reports](std::string_view) { ++reports; },
+             .on_end = [&reports](const std::optional<std::string>&) { ++reports; }});
         REQUIRE(loop.pump([&reports] { return reports == 1; }));
     }
     const int peer = ::accept(listener.fd, nullptr, nullptr);
@@ -1220,12 +1221,12 @@ TEST_CASE("a websocket handler can free its own connection", "[platform][websock
         {.url = ws_url(server, "/ws"), .headers = {}, .protocols = {}, .max_message_bytes = 1024},
         {.on_ready = [&ready](std::optional<std::string> error) { ready = std::move(error); },
          .on_message =
-             [&connection, &messages, padding](std::string) {
+             [&connection, &messages, padding](const std::string&) {
                  connection.reset();
                  ++messages;
                  CHECK(padding.size() == 1000);
              },
-         .on_end = [](std::optional<std::string>) {}});
+         .on_end = [](const std::optional<std::string>&) {}});
     REQUIRE(loop.pump([&ready] { return ready.has_value(); }));
     connection->send("hello");
     REQUIRE(loop.pump([&messages] { return messages > 0; }));
