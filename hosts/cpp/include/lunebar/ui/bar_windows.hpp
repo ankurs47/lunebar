@@ -65,6 +65,9 @@ public:
     std::vector<std::string> show(const std::set<std::string>& hidden,
                                   const std::set<std::string>& covered);
 
+    /// The windows there are: their keys, outputs and options.
+    [[nodiscard]] std::vector<core::OpenWindow> open_windows() const;
+
     [[nodiscard]] bool empty() const noexcept { return windows_.empty(); }
     [[nodiscard]] const BarWindow* find(std::string_view key) const noexcept;
 
@@ -74,8 +77,6 @@ private:
         // After the window: the connection goes first.
         sigc::scoped_connection closed;
     };
-
-    [[nodiscard]] std::vector<core::OpenWindow> open_windows() const;
 
     Glib::RefPtr<Gtk::Application> app_;
     OnClosed on_closed_;
