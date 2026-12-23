@@ -20,15 +20,11 @@ WidgetHandlers::WidgetHandlers(Bridge& bridge)
 }
 
 Gtk::Widget* WidgetHandlers::find(std::uint32_t id) const {
-    const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
-    return resource != nullptr ? &resource->widget() : nullptr;
+    return bridge_.find_widget(id);
 }
 
 Gtk::Widget& WidgetHandlers::require(std::uint32_t id) const {
-    if (auto* const widget = find(id)) {
-        return *widget;
-    }
-    throw HostError::invalid(std::format("no widget {}", id));
+    return bridge_.widget(id);
 }
 
 Value WidgetHandlers::widget(std::string type) {

@@ -84,6 +84,7 @@ subdir('platform')
 subdir('pick')
 subdir('ui')
 subdir('bridge')
+subdir('app')
 
 if get_option('tests')
     catch2_dep = dependency(
@@ -105,6 +106,7 @@ if get_option('tests')
         'core/tests/icons_test.cpp',
         'core/tests/lines_test.cpp',
         'core/tests/lookup_test.cpp',
+        'core/tests/reload_state_test.cpp',
         'core/tests/secrets_test.cpp',
         'core/tests/time_test.cpp',
         include_directories: lunebar_inc,
@@ -154,6 +156,7 @@ if get_option('tests')
     ui_test_exe = executable(
         'ui_test',
         'ui/tests/ui_main.cpp',
+        'ui/tests/bar_windows_test.cpp',
         'ui/tests/bars_test.cpp',
         'ui/tests/events_test.cpp',
         'ui/tests/icons_test.cpp',
@@ -177,6 +180,17 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('widgets_tests', widgets_test_exe)
+
+    app_test_exe = executable(
+        'app_test',
+        'ui/tests/ui_main.cpp',
+        'app/tests/app_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [app_dep, engine_dep, testing_dep, dependency('catch2')],
+        cpp_args: lunebar_cpp_args,
+    )
+    # Needs a display, like the widget tests.
+    test('app_tests', app_test_exe)
 
     platform_test_exe = executable(
         'platform_test',
@@ -314,6 +328,26 @@ if get_option('tests')
             '--allow-system', 'gdk',
             meson.current_source_dir() / 'include/lunebar/bridge',
             meson.current_source_dir() / 'bridge/src',
+        ],
+    )
+    # `app` runs the bar over `bridge` and `ui`: their layers and what they bring, no engine.
+    test(
+        'app_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/bridge/',
+            '--allow', 'lunebar/ui/',
+            '--allow', 'lunebar/app/',
+            '--allow-system', 'glib',
+            '--allow-system', 'gio',
+            '--allow-system', 'gtk',
+            '--allow-system', 'gdk',
+            meson.current_source_dir() / 'include/lunebar/app',
+            meson.current_source_dir() / 'app/src',
         ],
     )
     # `builtins` is generated tables over `contract`; its build tool (`builtins/tools`) is the one

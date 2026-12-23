@@ -28,6 +28,10 @@
 #include <utility>
 #include <vector>
 
+namespace Gtk {
+class Widget;
+}
+
 namespace lunebar::bridge {
 
 class Bridge;
@@ -100,7 +104,8 @@ struct Options {
     EngineFactory make_engine;
     /// Called by JS's `host.exit(code)`.
     std::move_only_function<void(int)> on_exit;
-    /// Adds the embedder's own host functions (the app's: bars, styles, reload).
+    /// Adds the embedder's own host functions (the app's: bars, styles, reload). The bridge keeps
+    /// it, and what it captured, for its whole life: the functions it registers may refer to that.
     std::move_only_function<void(Registrar&)> register_functions;
     std::ostream& out;
     std::ostream& err;
@@ -155,6 +160,12 @@ public:
     [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {
         return tracked_;
     }
+
+    /// The widget JS holds under `id`; null when there is none (an owner may free its widgets
+    /// before a container forgets them).
+    [[nodiscard]] Gtk::Widget* find_widget(contract::HandleId id) const;
+    /// As `find_widget`, but a missing widget is a `HostError::invalid`.
+    [[nodiscard]] Gtk::Widget& widget(contract::HandleId id) const;
 
     /// The stop token of cancel token `id`: never stopped for 0 (no owner), already stopped for a
     /// token that was freed.

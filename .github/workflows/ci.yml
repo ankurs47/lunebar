@@ -228,7 +228,7 @@ jobs:
           # Keep run-clang-tidy's status for the end: the summary is written either way.
           status=0
           run-clang-tidy -quiet -warnings-as-errors='*' -p build-tidy -j"$(nproc)" \
-            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|testing|pick)/(src|tests)/.*\.cpp$' \
+            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|app|testing|pick)/(src|tests)/.*\.cpp$' \
             > "$RUNNER_TEMP/tidy.txt" 2>&1 || status=$?
           grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error): ' "$RUNNER_TEMP/tidy.txt" |
             sort -u > "$RUNNER_TEMP/findings.txt" || true
