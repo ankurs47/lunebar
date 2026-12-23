@@ -105,6 +105,7 @@ if get_option('tests')
         'core/tests/icons_test.cpp',
         'core/tests/lines_test.cpp',
         'core/tests/lookup_test.cpp',
+        'core/tests/reload_state_test.cpp',
         'core/tests/secrets_test.cpp',
         'core/tests/time_test.cpp',
         include_directories: lunebar_inc,
