@@ -16,9 +16,9 @@ namespace lunebar::platform {
 /// nothing is reported after that: whoever cancels is gone.
 class ReadLoop : public std::enable_shared_from_this<ReadLoop> {
 public:
-    using OnChunk = std::function<void(std::string_view)>;
+    using OnChunk = std::move_only_function<void(std::string_view)>;
     /// The end of the input (no error) or a read error's message; once.
-    using OnDone = std::function<void(std::optional<std::string>)>;
+    using OnDone = std::move_only_function<void(std::optional<std::string>)>;
 
     static void start(Glib::RefPtr<Gio::InputStream> input,
                       Glib::RefPtr<Gio::Cancellable> cancellable, OnChunk on_chunk,

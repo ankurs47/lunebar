@@ -22,7 +22,7 @@ public:
     void fail(core::Error error) { failure_ = std::move(error); }
 
     /// Runs as each request is answered, to move a fake clock while the request is in flight.
-    void while_in_flight(std::function<void()> hook) { in_flight_ = std::move(hook); }
+    void while_in_flight(std::move_only_function<void()> hook) { in_flight_ = std::move(hook); }
 
     [[nodiscard]] const std::vector<core::HttpRequest>& sent() const noexcept { return sent_; }
 
@@ -41,7 +41,7 @@ public:
 private:
     core::HttpResponse response_{.status = 200, .reason = "OK", .headers = {}, .body = {}};
     std::optional<core::Error> failure_;
-    std::function<void()> in_flight_;
+    std::move_only_function<void()> in_flight_;
     std::vector<core::HttpRequest> sent_;
 };
 

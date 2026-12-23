@@ -26,7 +26,7 @@ class Stylesheet;
 class Styles {
 public:
     /// Told the sheets' parse errors whenever they change; empty once all parse.
-    using OnErrors = std::function<void(const std::vector<std::string>&)>;
+    using OnErrors = std::move_only_function<void(const std::vector<std::string>&)>;
 
     /// The base, the palette and `style.css`, before any bar appears, so bars first show styled.
     Styles(Glib::RefPtr<Gdk::Display> display, std::filesystem::path config_dir,

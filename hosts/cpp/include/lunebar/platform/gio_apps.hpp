@@ -21,7 +21,7 @@ public:
     /// Makes the context an app starts in. On Wayland the display's own context asks the
     /// compositor for an activation token, so the app's window gets focus; `platform` has no
     /// display, so the layer that has one passes it. None: GIO's plain context.
-    using ContextFactory = std::function<Glib::RefPtr<Gio::AppLaunchContext>()>;
+    using ContextFactory = std::move_only_function<Glib::RefPtr<Gio::AppLaunchContext>()>;
 
     explicit GioAppLauncher(ContextFactory context = {}) : context_(std::move(context)) {}
 
@@ -34,7 +34,7 @@ private:
 /// Calls `on_change` when GIO sees desktop files change, until it is destroyed.
 class AppChangeWatcher {
 public:
-    explicit AppChangeWatcher(std::function<void()> on_change);
+    explicit AppChangeWatcher(std::move_only_function<void()> on_change);
     ~AppChangeWatcher();
 
     AppChangeWatcher(const AppChangeWatcher&) = delete;

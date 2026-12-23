@@ -34,7 +34,7 @@ public:
 
     /// Runs on the worker of each read once it has decided whether to fail, and before it
     /// answers: a test holds a read open here. Set before the first read.
-    std::function<void()> while_reading;
+    std::move_only_function<void()> while_reading;
 
     [[nodiscard]] std::vector<core::AppEntry> read() override {
         reads_.fetch_add(1);

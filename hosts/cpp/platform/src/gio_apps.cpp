@@ -5,6 +5,8 @@
 #include <giomm/desktopappinfo.h>
 
 #include <format>
+#include <functional>
+#include <memory>
 
 namespace lunebar::platform {
 
@@ -74,10 +76,13 @@ void GioAppLauncher::launch(std::string_view id, std::optional<std::string_view>
     info->launch_action(std::string(*action), context);
 }
 
-AppChangeWatcher::AppChangeWatcher(std::function<void()> on_change)
+AppChangeWatcher::AppChangeWatcher(std::move_only_function<void()> on_change)
     : monitor_(Gio::AppInfoMonitor::get()),
-      connection_(
-          monitor_->signal_changed().connect([on_change = std::move(on_change)] { on_change(); })) {
+      // A sigc slot is copied, which `on_change` cannot be.
+      connection_(monitor_->signal_changed().connect(
+          [shared = std::make_shared<std::move_only_function<void()>>(std::move(on_change))] {
+              (*shared)();
+          })) {
 }
 
 AppChangeWatcher::~AppChangeWatcher() {
