@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <ranges>
 #include <span>
@@ -19,9 +20,9 @@ constexpr float kLineWidth = 1.5F;
 constexpr float kFillAlpha = 0.25F;
 constexpr std::array<float, 2> kDash{4.0F, 3.0F};
 
-enum class Kind { Line, Area, Bars };
+enum class Kind : std::uint8_t { Line, Area, Bars };
 
-enum Property : guint {
+enum Property : std::uint8_t {
     PropValues = 1,
     PropKind,
     PropMin,
