@@ -127,10 +127,10 @@ template <typename T> std::optional<T> whole(const Value& value) {
     return static_cast<T>(*n);
 }
 
-/// Fills `out` (already initialised to the property's type) from `value`; returns what was
-/// expected when it does not fit, else an empty string.
-std::string fill(GValue* out, GType type, const Value& value,
-                 const PropertyBinder::WidgetLookup& lookup) {
+// The `fill_*` functions fill `out` (already initialised to the property's type) from `value`;
+// each returns what was expected when it does not fit, else an empty string.
+
+std::string fill_number(GValue* out, GType type, const Value& value) {
     if (type == G_TYPE_BOOLEAN) {
         const auto flag = value.as_bool();
         if (!flag) {
@@ -149,52 +149,79 @@ std::string fill(GValue* out, GType type, const Value& value,
             return "a whole number";
         }
         g_value_set_uint(out, *n);
-    } else if (type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE) {
+    } else {
         const auto n = value.as_f64();
         if (!n) {
             return "a number";
         }
         type == G_TYPE_FLOAT ? g_value_set_float(out, static_cast<gfloat>(*n))
                              : g_value_set_double(out, *n);
-    } else if (type == G_TYPE_STRING) {
-        if (!value.is_null() && !value.as_str()) {
-            return "a string";
-        }
-        const auto text = value.as_str();
-        if (text && text->contains('\0')) {
-            return "a string without NUL characters";
-        }
-        g_value_set_string(out, text ? std::string(*text).c_str() : nullptr);
-    } else if (g_type_is_a(type, G_TYPE_ENUM)) {
-        return to_enum(type, value, out);
-    } else if (g_type_is_a(type, G_TYPE_FILE)) {
-        const auto path = value.as_str();
-        if (!path || path->contains('\0')) {
-            return "a path or URI";
-        }
-        const std::string text(*path);
-        // A path or any URI (`file:/tmp/a.png` has no `//`).
-        const Owned<GFile> file(g_file_new_for_commandline_arg(text.c_str()));
-        g_value_set_object(out, file.get());
-    } else if (g_type_is_a(type, GTK_TYPE_WIDGET)) {
-        if (value.is_null()) {
-            g_value_set_object(out, nullptr);
-            return {};
-        }
-        const auto id = value.as_u32();
-        if (!id) {
-            return "a widget";
-        }
-        GtkWidget* const widget = lookup(*id);
-        // A handle of another kind of widget is not a value of this property's type.
-        if (widget != nullptr && !g_type_is_a(G_OBJECT_TYPE(widget), type)) {
-            return std::format("a {}", g_type_name(type));
-        }
-        g_value_set_object(out, widget);
-    } else {
-        return std::format("a value of a type the bridge doesn't convert ({})", g_type_name(type));
     }
     return {};
+}
+
+std::string fill_string(GValue* out, const Value& value) {
+    if (!value.is_null() && !value.as_str()) {
+        return "a string";
+    }
+    const auto text = value.as_str();
+    if (text && text->contains('\0')) {
+        return "a string without NUL characters";
+    }
+    g_value_set_string(out, text ? std::string(*text).c_str() : nullptr);
+    return {};
+}
+
+std::string fill_file(GValue* out, const Value& value) {
+    const auto path = value.as_str();
+    if (!path || path->contains('\0')) {
+        return "a path or URI";
+    }
+    const std::string text(*path);
+    // A path or any URI (`file:/tmp/a.png` has no `//`).
+    const Owned<GFile> file(g_file_new_for_commandline_arg(text.c_str()));
+    g_value_set_object(out, file.get());
+    return {};
+}
+
+std::string fill_widget(GValue* out, GType type, const Value& value,
+                        const PropertyBinder::WidgetLookup& lookup) {
+    if (value.is_null()) {
+        g_value_set_object(out, nullptr);
+        return {};
+    }
+    const auto id = value.as_u32();
+    if (!id) {
+        return "a widget";
+    }
+    GtkWidget* const widget = lookup(*id);
+    // A handle of another kind of widget is not a value of this property's type.
+    if (widget != nullptr && !g_type_is_a(G_OBJECT_TYPE(widget), type)) {
+        return std::format("a {}", g_type_name(type));
+    }
+    g_value_set_object(out, widget);
+    return {};
+}
+
+std::string fill(GValue* out, GType type, const Value& value,
+                 const PropertyBinder::WidgetLookup& lookup) {
+    if (type == G_TYPE_BOOLEAN || type == G_TYPE_INT || type == G_TYPE_UINT ||
+        type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE) {
+        return fill_number(out, type, value);
+    }
+    if (type == G_TYPE_STRING) {
+        return fill_string(out, value);
+    }
+    if (g_type_is_a(type, G_TYPE_ENUM)) {
+        return to_enum(type, value, out);
+    }
+    if (g_type_is_a(type, G_TYPE_FILE)) {
+        return fill_file(out, value);
+    }
+    if (g_type_is_a(type, GTK_TYPE_WIDGET)) {
+        return fill_widget(out, type, value, lookup);
+    }
+    return std::format("a value of a type the bridge doesn't convert ({})", g_type_name(type));
 }
 
 // GTK crashes showing a popover whose anchor is not in a shown window.
