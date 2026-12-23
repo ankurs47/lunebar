@@ -17,6 +17,7 @@ platform_sources = files(
     'src/dbus/variant.cpp',
     'src/dbus/watched_proxy.cpp',
     'src/glib_scheduler.cpp',
+    'src/line_server.cpp',
     'src/libsecret_keyring.cpp',
     'src/posix_secret_files.cpp',
     'src/log_sink.cpp',
