@@ -110,6 +110,7 @@ if get_option('tests')
         'core/tests/http_test.cpp',
         'core/tests/icons_test.cpp',
         'core/tests/lines_test.cpp',
+        'core/tests/log_filter_test.cpp',
         'core/tests/lookup_test.cpp',
         'core/tests/plot_test.cpp',
         'core/tests/reload_state_test.cpp',
