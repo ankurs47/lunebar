@@ -131,7 +131,11 @@ core::Task<void> Locator::run_start(std::stop_token stop, std::weak_ptr<Locator>
         failure = error.what();
     }
     const auto now = live(locator, session);
-    if (!now || !started) {
+    // GeoClue gives one client to every session of this connection: once a later session is
+    // going, this `Start` was answered for it too, and a `Stop` would end its updates.
+    const auto owner = locator.lock();
+    const bool superseded = !now && owner && owner->session_;
+    if ((!now || !started) && !superseded) {
         client->stop();
     }
     if (now) {

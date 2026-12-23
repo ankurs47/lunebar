@@ -191,6 +191,22 @@ TEST_CASE("a start that completes after the stop is stopped again",
     CHECK(s.notified == 0);
 }
 
+TEST_CASE("a start answered after a newer session began doesn't stop it",
+          "[services][location][locator]") {
+    Setup s(GeoClueIs::Present);
+    SKIP_WITHOUT_BUS(s);
+    s.geoclue->hold_start();
+    s.locator->follow(true);
+    REQUIRE(s.until([&] { return s.geoclue->starts() == 1; }));
+    s.locator->follow(false);
+    REQUIRE(s.until([&] { return s.geoclue->stops() == 1; }));
+    s.locator->follow(true);
+    REQUIRE(s.until([&] { return s.geoclue->starts() == 2; }));
+    s.geoclue->release_start();
+    s.loop.pump_for(300ms);
+    CHECK(s.geoclue->stops() == 1);
+}
+
 TEST_CASE("reading the same zone again tells nobody", "[services][location][locator]") {
     Setup s(GeoClueIs::Absent);
     SKIP_WITHOUT_BUS(s);
