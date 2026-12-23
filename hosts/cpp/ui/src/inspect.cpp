@@ -1,8 +1,8 @@
 #include "lunebar/ui/widgets.hpp"
 
-#include <gtk/gtk.h>
+#include <gtkmm/grid.h>
+#include <gtkmm/label.h>
 
-#include <memory>
 #include <string>
 
 namespace lunebar::ui {
@@ -12,68 +12,62 @@ using contract::ValueArray;
 
 namespace {
 
-Value text_or_null(const char* text) {
-    return text != nullptr ? Value(std::string(text)) : Value();
+// gtkmm gives an empty string for what GTK has none of, and so does a tooltip of "": both are
+// nothing to show.
+Value text_or_null(const Glib::ustring& text) {
+    return text.empty() ? Value() : Value(std::string(text));
 }
 
-// GTK 4 lends the tooltip text (transfer none): the widget keeps it.
-Value tooltip(GtkWidget* widget) {
-    return text_or_null(gtk_widget_get_tooltip_text(widget));
-}
-
-Value grid_cell(GtkWidget* widget) {
-    auto* const parent = gtk_widget_get_parent(widget);
-    if (parent == nullptr || !GTK_IS_GRID(parent)) {
+Value grid_cell(Gtk::Widget& widget) {
+    const auto* const grid = dynamic_cast<Gtk::Grid*>(widget.get_parent());
+    if (grid == nullptr) {
         return {};
     }
     int column = 0;
     int row = 0;
     int width = 0;
     int height = 0;
-    gtk_grid_query_child(GTK_GRID(parent), widget, &column, &row, &width, &height);
+    grid->query_child(widget, column, row, width, height);
     return Value::object({{"column", column}, {"row", row}, {"width", width}});
 }
 
-Value css_classes(GtkWidget* widget) {
-    const std::unique_ptr<char*, decltype(&g_strfreev)> classes(gtk_widget_get_css_classes(widget),
-                                                                g_strfreev);
+Value css_classes(const Gtk::Widget& widget) {
     ValueArray names;
-    for (auto* name = classes.get(); *name != nullptr; ++name) {
-        names.emplace_back(std::string(*name));
+    for (const auto& name : widget.get_css_classes()) {
+        names.emplace_back(std::string(name));
     }
     return Value::array(std::move(names));
 }
 
-Value children_of(GtkWidget* widget, const WidgetId& id_of) {
+Value children_of(Gtk::Widget& widget, const WidgetId& id_of) {
     ValueArray children;
-    for (auto* child = gtk_widget_get_first_child(widget); child != nullptr;
-         child = gtk_widget_get_next_sibling(child)) {
-        children.push_back(inspect(child, id_of));
+    for (auto* child = widget.get_first_child(); child != nullptr;
+         child = child->get_next_sibling()) {
+        children.push_back(inspect(child->gobj(), id_of));
     }
     return Value::array(std::move(children));
 }
 
 } // namespace
 
-Value inspect(GtkWidget* widget, const WidgetId& id_of) {
-    auto* const label = GTK_IS_LABEL(widget) ? GTK_LABEL(widget) : nullptr;
-    const auto id = id_of(widget);
+Value inspect(GtkWidget* c_widget, const WidgetId& id_of) {
+    auto& widget = *Glib::wrap(c_widget);
+    const auto* const label = dynamic_cast<Gtk::Label*>(&widget);
+    const auto id = id_of(c_widget);
     return Value::object({
         {"id", id ? Value(*id) : Value()},
-        {"type", std::string(G_OBJECT_TYPE_NAME(widget))},
-        {"sensitive", static_cast<bool>(gtk_widget_is_sensitive(widget))},
+        {"type", std::string(G_OBJECT_TYPE_NAME(c_widget))},
+        {"sensitive", widget.is_sensitive()},
         {"classes", css_classes(widget)},
-        {"visible", static_cast<bool>(gtk_widget_get_visible(widget))},
-        {"text", label != nullptr ? text_or_null(gtk_label_get_text(label)) : Value()},
-        {"ellipsized", label != nullptr && gtk_label_get_ellipsize(label) != PANGO_ELLIPSIZE_NONE},
-        {"tooltip", tooltip(widget)},
-        {"xalign",
-         label != nullptr ? Value(static_cast<double>(gtk_label_get_xalign(label))) : Value()},
+        {"visible", widget.get_visible()},
+        {"text", label != nullptr ? text_or_null(label->get_text()) : Value()},
+        {"ellipsized", label != nullptr && label->get_ellipsize() != Pango::EllipsizeMode::NONE},
+        {"tooltip", text_or_null(widget.get_tooltip_text())},
+        {"xalign", label != nullptr ? Value(static_cast<double>(label->get_xalign())) : Value()},
         {"cell", grid_cell(widget)},
-        {"hexpand",
-         static_cast<bool>(gtk_widget_compute_expand(widget, GTK_ORIENTATION_HORIZONTAL))},
+        {"hexpand", widget.compute_expand(Gtk::Orientation::HORIZONTAL)},
         // A switch's or toggle's :checked state, which CSS draws.
-        {"checked", (gtk_widget_get_state_flags(widget) & GTK_STATE_FLAG_CHECKED) != 0},
+        {"checked", (widget.get_state_flags() & Gtk::StateFlags::CHECKED) != Gtk::StateFlags{}},
         {"children", children_of(widget, id_of)},
     });
 }
