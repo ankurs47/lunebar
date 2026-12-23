@@ -6,7 +6,9 @@
 
 #include "picture_loader.hpp"
 
-typedef struct _GtkWidget GtkWidget;
+namespace Gtk {
+class Widget;
+}
 
 namespace lunebar::bridge {
 
@@ -34,9 +36,9 @@ public:
 private:
     /// The widget under `id`; null when there is none (an owner may free its widgets before a
     /// container forgets them).
-    [[nodiscard]] GtkWidget* find(std::uint32_t id) const;
+    [[nodiscard]] Gtk::Widget* find(std::uint32_t id) const;
     /// As `find`, but a missing widget is a TypeError.
-    [[nodiscard]] GtkWidget* require(std::uint32_t id) const;
+    [[nodiscard]] Gtk::Widget& require(std::uint32_t id) const;
 
     Bridge& bridge_;
     ui::PropertyBinder properties_;

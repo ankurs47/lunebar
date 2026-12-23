@@ -1,10 +1,14 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/bars.hpp"
+#include "lunebar/ui/widgets.hpp"
 
-#include <gtk/gtk.h>
+#include "weak_ref.hpp"
+
 #include <gtk4-layer-shell.h>
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <optional>
 
 using namespace lunebar;
 using contract::HostError;
@@ -41,8 +45,13 @@ core::Placement placement_on(const std::string& output) {
     return placement;
 }
 
+// A label as JS builds one, with the one reference the caller owns.
+Glib::RefPtr<Gtk::Widget> owned_label() {
+    return ui::make_widget("label");
+}
+
 // The first output there is: the headless compositor has one.
-GdkMonitor* some_monitor() {
+Glib::RefPtr<Gdk::Monitor> some_monitor() {
     const auto outputs = ui::describe_outputs();
     REQUIRE_FALSE(outputs.items().empty());
     return ui::find_monitor(*outputs.items()[0].get("connector").as_str());
@@ -102,12 +111,12 @@ TEST_CASE("an output is labelled by its name when known", "[ui][bars]") {
 }
 
 TEST_CASE("a bar window is a layer surface anchored across its edge", "[ui][bars]") {
-    GdkMonitor* monitor = some_monitor();
+    const auto monitor = some_monitor();
     auto placement = placement_on("any");
     placement.window.bottom = true;
     placement.window.namespace_name = "lunebar-test";
     const ui::BarWindow bar(nullptr, placement, monitor);
-    GtkWindow* window = bar.window();
+    GtkWindow* window = bar.window().gobj();
     CHECK(gtk_layer_is_layer_window(window));
     CHECK(std::string(gtk_layer_get_namespace(window)) == "lunebar-test");
     CHECK(gtk_layer_get_anchor(window, GTK_LAYER_SHELL_EDGE_BOTTOM));
@@ -118,10 +127,10 @@ TEST_CASE("a bar window is a layer surface anchored across its edge", "[ui][bars
     CHECK(gtk_layer_get_margin(window, GTK_LAYER_SHELL_EDGE_LEFT) == 8);
     CHECK(gtk_layer_get_layer(window) == GTK_LAYER_SHELL_LAYER_TOP);
     CHECK(gtk_layer_auto_exclusive_zone_is_enabled(window));
-    CHECK(gtk_widget_has_css_class(GTK_WIDGET(window), "main"));
+    CHECK(bar.window().has_css_class("main"));
     int width = 0;
     int height = 0;
-    gtk_window_get_default_size(window, &width, &height);
+    bar.window().get_default_size(width, height);
     CHECK(height == 30);
     CHECK_FALSE(bar.shown());
 }
@@ -133,10 +142,10 @@ TEST_CASE("a bar without a height or exclusivity asks for the least", "[ui][bars
     const ui::BarWindow bar(nullptr, placement, some_monitor());
     int width = 0;
     int height = 0;
-    gtk_window_get_default_size(bar.window(), &width, &height);
+    bar.window().get_default_size(width, height);
     CHECK(height == 1);
-    CHECK_FALSE(gtk_layer_auto_exclusive_zone_is_enabled(bar.window()));
-    CHECK(gtk_layer_get_exclusive_zone(bar.window()) == 0);
+    CHECK_FALSE(gtk_layer_auto_exclusive_zone_is_enabled(bar.window().gobj()));
+    CHECK(gtk_layer_get_exclusive_zone(bar.window().gobj()) == 0);
 }
 
 TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]") {
@@ -148,49 +157,36 @@ TEST_CASE("a bar window is shown and hidden, and holds its content", "[ui][bars]
     CHECK_FALSE(bar.shown());
     CHECK_FALSE(bar.has_content());
 
-    GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
-    bar.set_content(content);
+    const auto content = owned_label();
+    bar.set_content(content.get());
     CHECK(bar.has_content());
-    CHECK(gtk_window_get_child(bar.window()) == content);
-    bar.set_content(content); // the same widget again: nothing to do, and nothing lost
-    CHECK(gtk_window_get_child(bar.window()) == content);
+    CHECK(bar.window().get_child() == content.get());
+    bar.set_content(content.get()); // the same widget again: nothing to do, and nothing lost
+    CHECK(bar.window().get_child() == content.get());
     bar.set_content(nullptr);
     CHECK_FALSE(bar.has_content());
-    CHECK(gtk_window_get_child(bar.window()) == nullptr);
-    g_object_unref(content);
+    CHECK(bar.window().get_child() == nullptr);
 }
 
 TEST_CASE("a bar window outlives GTK destroying it, and is freed with the bar", "[ui][bars]") {
-    GWeakRef weak;
+    std::optional<WeakRef> weak;
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
-        g_weak_ref_init(&weak, bar.window());
+        weak.emplace(bar.window().gobj());
         // As when the compositor closes the surface: GTK drops its own reference.
-        gtk_window_destroy(bar.window());
-        CHECK(bar.window() != nullptr);
+        bar.window().destroy();
         CHECK_FALSE(bar.shown());
     }
-    gpointer left = g_weak_ref_get(&weak);
-    CHECK(left == nullptr);
-    if (left != nullptr) {
-        g_object_unref(left);
-    }
-    g_weak_ref_clear(&weak);
+    CHECK(weak->expired());
 }
 
 TEST_CASE("discarding a bar window frees its content", "[ui][bars]") {
-    GtkWidget* content = g_object_ref_sink(gtk_label_new("x"));
-    GWeakRef weak;
-    g_weak_ref_init(&weak, content);
+    auto content = owned_label();
+    const WeakRef weak(content->gobj());
     {
         ui::BarWindow bar(nullptr, placement_on("any"), some_monitor());
-        bar.set_content(content);
-        g_object_unref(content);
+        bar.set_content(content.get());
+        content.reset(); // the window's reference is the one left
     }
-    gpointer left = g_weak_ref_get(&weak);
-    CHECK(left == nullptr);
-    if (left != nullptr) {
-        g_object_unref(left);
-    }
-    g_weak_ref_clear(&weak);
+    CHECK(weak.expired());
 }

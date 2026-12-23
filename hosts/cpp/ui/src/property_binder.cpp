@@ -190,9 +190,9 @@ std::string fill_widget(GValue* out, GType type, const Value& value,
     if (!id) {
         return "a widget";
     }
-    GtkWidget* const widget = lookup(*id);
+    GtkWidget* const widget = lookup(*id).gobj();
     // A handle of another kind of widget is not a value of this property's type.
-    if (widget != nullptr && !g_type_is_a(G_OBJECT_TYPE(widget), type)) {
+    if (!g_type_is_a(G_OBJECT_TYPE(widget), type)) {
         return std::format("a {}", g_type_name(type));
     }
     g_value_set_object(out, widget);

@@ -1,7 +1,11 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/ui/property_binder.hpp"
+#include "lunebar/ui/widgets.hpp"
 
 #include <gtk/gtk.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/label.h>
+#include <gtkmm/window.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -15,22 +19,24 @@ using contract::Value;
 
 namespace {
 
+// A widget as JS gets one: made with the C constructor (a gtkmm one would change the type name the
+// error messages quote), with the one reference here on its gtkmm wrapper.
 struct WidgetRef {
-    explicit WidgetRef(GtkWidget* created) : widget(created) { g_object_ref_sink(widget); }
-    ~WidgetRef() { g_object_unref(widget); }
-    WidgetRef(const WidgetRef&) = delete;
-    WidgetRef& operator=(const WidgetRef&) = delete;
+    explicit WidgetRef(GtkWidget* created)
+        : owned(
+              Glib::make_refptr_for_instance(Glib::wrap(GTK_WIDGET(g_object_ref_sink(created))))) {}
 
-    GtkWidget* widget;
-    [[nodiscard]] GObject* object() const { return G_OBJECT(widget); }
+    Glib::RefPtr<Gtk::Widget> owned;
+    [[nodiscard]] GObject* object() const { return G_OBJECT(owned->gobj()); }
+    template <typename T> [[nodiscard]] T& as() const { return dynamic_cast<T&>(*owned); }
 };
 
-ui::PropertyBinder binder(GtkWidget* known = nullptr) {
-    return ui::PropertyBinder([known](std::uint32_t id) -> GtkWidget* {
+ui::PropertyBinder binder(Gtk::Widget* known = nullptr) {
+    return ui::PropertyBinder([known](std::uint32_t id) -> Gtk::Widget& {
         if (id != 7 || known == nullptr) {
             throw HostError::invalid("no widget " + std::to_string(id));
         }
-        return known;
+        return *known;
     });
 }
 
@@ -98,12 +104,12 @@ TEST_CASE("a dotted name reaches into an object property", "[ui][properties]") {
 TEST_CASE("a widget property takes a handle, and a missing one is an error", "[ui][properties]") {
     const WidgetRef label(gtk_label_new(nullptr));
     const WidgetRef target(gtk_entry_new());
-    const auto props = binder(target.widget);
+    const auto props = binder(target.owned.get());
 
     props.set(label.object(), "mnemonic_widget", Value(7));
-    CHECK(gtk_label_get_mnemonic_widget(GTK_LABEL(label.widget)) == target.widget);
+    CHECK(label.as<Gtk::Label>().get_mnemonic_widget() == &target.as<Gtk::Entry>());
     props.set(label.object(), "mnemonic_widget", Value());
-    CHECK(gtk_label_get_mnemonic_widget(GTK_LABEL(label.widget)) == nullptr);
+    CHECK(label.as<Gtk::Label>().get_mnemonic_widget() == nullptr);
     CHECK_THROWS_WITH(props.set(label.object(), "mnemonic_widget", Value(8)), "no widget 8");
     CHECK_THROWS_WITH(props.set(label.object(), "mnemonic_widget", Value("x")),
                       ContainsSubstring("expected a widget"));
@@ -165,11 +171,11 @@ TEST_CASE("a widget handle of the wrong kind is refused", "[ui][properties]") {
     const WidgetRef label(gtk_label_new(nullptr));
     const WidgetRef other(gtk_label_new(nullptr));
     const WidgetRef window_owner(gtk_window_new());
-    const auto props = binder(other.widget);
+    const auto props = binder(other.owned.get());
 
     CHECK_THROWS_WITH(props.set(window_owner.object(), "transient_for", Value(7)),
                       ContainsSubstring("expected a GtkWindow"));
-    CHECK(gtk_window_get_transient_for(GTK_WINDOW(window_owner.widget)) == nullptr);
+    CHECK(window_owner.as<Gtk::Window>().get_transient_for() == nullptr);
 }
 
 TEST_CASE("a popover shows only on a shown widget", "[ui][properties]") {

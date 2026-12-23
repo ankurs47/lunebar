@@ -3,6 +3,8 @@
 #include "lunebar/core/css_imports.hpp"
 #include "lunebar/core/log.hpp"
 
+#include <sigc++/scoped_connection.h>
+
 #include <algorithm>
 #include <format>
 
@@ -17,52 +19,63 @@ std::string shown_path(const std::filesystem::path& path, const std::filesystem:
     return (inside ? relative : path).string();
 }
 
-void apply_scheme(GtkCssProvider* provider, GdkDisplay* display) {
-    constexpr const char* setting_name = "gtk-interface-color-scheme";
-    constexpr const char* property_name = "prefers-color-scheme";
+constexpr const char* kSchemeSetting = "gtk-interface-color-scheme";
+constexpr const char* kSchemeProperty = "prefers-color-scheme";
+
+// Both are GTK 4.20's, and gtkmm wraps them only from then on: found by name, so older GTK still
+// runs without them.
+const GParamSpec* scheme_spec(const Glib::RefPtr<Gtk::Settings>& settings) {
+    return settings
+               ? g_object_class_find_property(G_OBJECT_GET_CLASS(settings->gobj()), kSchemeSetting)
+               : nullptr;
+}
+
+void apply_scheme(Gtk::CssProvider& provider, const Glib::RefPtr<Gdk::Display>& display) {
     // The display's own settings, as `Styles` watches: not the default display's.
-    GtkSettings* settings = gtk_settings_get_for_display(display);
-    GParamSpec* from =
-        settings != nullptr
-            ? g_object_class_find_property(G_OBJECT_GET_CLASS(settings), setting_name)
-            : nullptr;
-    if (from == nullptr ||
-        g_object_class_find_property(G_OBJECT_GET_CLASS(provider), property_name) == nullptr) {
-        return; // GTK before 4.20 has neither
+    const auto settings = Gtk::Settings::get_for_display(display);
+    const GParamSpec* const from = scheme_spec(settings);
+    if (from == nullptr || g_object_class_find_property(G_OBJECT_GET_CLASS(provider.gobj()),
+                                                        kSchemeProperty) == nullptr) {
+        return;
     }
-    GValue value = G_VALUE_INIT;
-    g_value_init(&value, from->value_type);
-    g_object_get_property(G_OBJECT(settings), setting_name, &value);
-    g_object_set_property(G_OBJECT(provider), property_name, &value);
-    g_value_unset(&value);
+    Glib::ValueBase value;
+    value.init(G_PARAM_SPEC_VALUE_TYPE(from));
+    settings->get_property_value(kSchemeSetting, value);
+    provider.set_property_value(kSchemeProperty, value);
 }
 
 } // namespace
 
+bool follows_color_scheme(const Glib::RefPtr<Gtk::Settings>& settings) {
+    return scheme_spec(settings) != nullptr;
+}
+
 struct Stylesheet::ParseErrors {
     std::vector<ParseError> list;
+    sigc::scoped_connection connection;
 
-    static void collect(GtkCssProvider* /*provider*/, GtkCssSection* section, GError* error,
-                        gpointer self) {
-        auto& errors = static_cast<ParseErrors*>(self)->list;
-        std::optional<std::filesystem::path> file;
-        if (GFile* where = gtk_css_section_get_file(section)) {
-            if (char* path = g_file_get_path(where)) {
-                file = path;
-                g_free(path);
-            }
-        }
-        // GTK counts lines from 0.
-        const auto line =
-            static_cast<std::size_t>(gtk_css_section_get_start_location(section)->lines) + 1;
-        errors.push_back({.file = std::move(file), .line = line, .message = error->message});
+    void listen(Gtk::CssProvider& provider) {
+        connection = provider.signal_parsing_error().connect(
+            [this](const Glib::RefPtr<const Gtk::CssSection>& section, const Glib::Error& error) {
+                std::optional<std::filesystem::path> file;
+                if (const auto where = section->get_file()) {
+                    if (const auto path = where->get_path(); !path.empty()) {
+                        file = path;
+                    }
+                }
+                // GTK counts lines from 0.
+                list.push_back({.file = std::move(file),
+                                .line = section->get_start_location().get_lines() + 1,
+                                .message = error.what()});
+            });
     }
 };
 
-Stylesheet::Stylesheet(StyleSource source, guint priority, bool optional, GdkDisplay* display,
-                       std::filesystem::path root, std::span<const contract::EmbeddedFile> embedded)
-    : source_(std::move(source)), priority_(priority), optional_(optional), display_(display),
-      root_(std::move(root)), embedded_(embedded) {
+Stylesheet::Stylesheet(StyleSource source, unsigned priority, bool optional,
+                       Glib::RefPtr<Gdk::Display> display, std::filesystem::path root,
+                       std::span<const contract::EmbeddedFile> embedded)
+    : source_(std::move(source)), priority_(priority), optional_(optional),
+      display_(std::move(display)), root_(std::move(root)), embedded_(embedded) {
 }
 
 Stylesheet::~Stylesheet() {
@@ -79,14 +92,13 @@ void Stylesheet::load() {
         return;
     }
     ParseErrors parsed;
-    GtkCssProvider* next = parse(parsed);
+    auto next = parse(parsed);
     log_errors(parsed.list);
-    if (parsed.list.empty() || provider_ == nullptr) {
+    if (parsed.list.empty() || !provider_) {
         unload();
-        gtk_style_context_add_provider_for_display(display_, GTK_STYLE_PROVIDER(next), priority_);
-        provider_ = next;
+        Gtk::StyleProvider::add_provider_for_display(display_, next, priority_);
+        provider_ = std::move(next);
     } else {
-        g_object_unref(next);
         core::log_warn("config", "{}: keeping the previous styles until it parses", name());
     }
     // After `unload`, which clears them: a first load applies even with errors.
@@ -95,16 +107,15 @@ void Stylesheet::load() {
 
 void Stylesheet::unload() {
     errors_.clear();
-    if (provider_ != nullptr) {
-        gtk_style_context_remove_provider_for_display(display_, GTK_STYLE_PROVIDER(provider_));
-        g_object_unref(provider_);
-        provider_ = nullptr;
+    if (provider_) {
+        Gtk::StyleProvider::remove_provider_for_display(display_, provider_);
+        provider_.reset();
     }
 }
 
 void Stylesheet::apply_color_scheme() {
-    if (provider_ != nullptr) {
-        apply_scheme(provider_, display_);
+    if (provider_) {
+        apply_scheme(*provider_, display_);
     }
 }
 
@@ -114,22 +125,18 @@ bool Stylesheet::missing() const {
 }
 
 // A new provider with the source parsed into it, and the errors on the way.
-GtkCssProvider* Stylesheet::parse(ParseErrors& errors) const {
-    GtkCssProvider* next = gtk_css_provider_new();
-    apply_scheme(next, display_);
-    const auto id =
-        g_signal_connect(next, "parsing-error", G_CALLBACK(&ParseErrors::collect), &errors);
+Glib::RefPtr<Gtk::CssProvider> Stylesheet::parse(ParseErrors& errors) const {
+    auto next = Gtk::CssProvider::create();
+    apply_scheme(*next, display_);
+    errors.listen(*next);
     if (source_.file.empty()) {
         const auto found =
             std::ranges::find(embedded_, source_.built_in, &contract::EmbeddedFile::path);
-        const std::string text(found != embedded_.end() ? found->source : std::string_view());
-        gtk_css_provider_load_from_string(next, text.c_str());
+        next->load_from_string(std::string(found != embedded_.end() ? found->source : ""));
     } else {
-        GFile* file = g_file_new_for_path(source_.file.c_str());
-        gtk_css_provider_load_from_file(next, file);
-        g_object_unref(file);
+        next->load_from_path(source_.file.string());
     }
-    g_signal_handler_disconnect(next, id);
+    errors.connection.disconnect();
     return next;
 }
 

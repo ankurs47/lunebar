@@ -46,21 +46,22 @@ IconHandlers::IconHandlers(Bridge& bridge)
     : bridge_(bridge), overrides_(bridge.config_dir() / "icons") {
 }
 
-GtkImage* IconHandlers::image(std::uint32_t id) const {
+Gtk::Image& IconHandlers::image(std::uint32_t id) const {
     const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
     if (resource == nullptr) {
         throw HostError::invalid(std::format("no widget {}", id));
     }
-    if (!GTK_IS_IMAGE(resource->widget())) {
+    auto* const image = dynamic_cast<Gtk::Image*>(&resource->widget());
+    if (image == nullptr) {
         throw HostError::invalid(
-            std::format("{} isn't an image", G_OBJECT_TYPE_NAME(resource->widget())));
+            std::format("{} isn't an image", G_OBJECT_TYPE_NAME(resource->widget().gobj())));
     }
-    return GTK_IMAGE(resource->widget());
+    return *image;
 }
 
 Value IconHandlers::show_icon(std::uint32_t id, std::string kind, const Value& value) {
     bridge_.require_running("show_icon");
-    GtkImage* target = image(id);
+    Gtk::Image& target = image(id);
     waiting_.erase(id);
     ui::register_icons();
     if (kind == "none") {
@@ -85,7 +86,7 @@ Value IconHandlers::show_icon(std::uint32_t id, std::string kind, const Value& v
 }
 
 // The app's icon at once if the apps have been read; else the generic one until they are.
-void IconHandlers::show_app(std::uint32_t id, GtkImage* target, std::string app_id) {
+void IconHandlers::show_app(std::uint32_t id, Gtk::Image& target, std::string app_id) {
     if (const auto known = bridge_.apps().lookup_now(app_id)) {
         ui::show_app(target, *known, app_id, overrides_);
         return;
@@ -118,8 +119,10 @@ core::Task<void> IconHandlers::show_app_when_read(std::uint32_t id, std::string 
     }
     waiting_.erase(waiting);
     const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
-    if (resource != nullptr && GTK_IS_IMAGE(resource->widget())) {
-        ui::show_app(GTK_IMAGE(resource->widget()), entry, app_id, overrides_);
+    if (resource != nullptr) {
+        if (auto* const image = dynamic_cast<Gtk::Image*>(&resource->widget())) {
+            ui::show_app(*image, entry, app_id, overrides_);
+        }
     }
 }
 

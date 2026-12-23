@@ -15,13 +15,13 @@ namespace lunebar::ui {
 
 namespace {
 
-constexpr guint kUser = GTK_STYLE_PROVIDER_PRIORITY_USER;
+constexpr unsigned kUser = GTK_STYLE_PROVIDER_PRIORITY_USER; // gtkmm has no name for it
 constexpr std::string_view kBase = "data/style/base.css";
-constexpr guint kBasePriority = kUser + 1;
+constexpr unsigned kBasePriority = kUser + 1;
 constexpr std::string_view kPalette = "data/themes/default/theme.css";
-constexpr guint kPalettePriority = kUser + 2;
-constexpr guint kThemePriority = kUser + 3;
-constexpr guint kUserPriority = kUser + 4;
+constexpr unsigned kPalettePriority = kUser + 2;
+constexpr unsigned kThemePriority = kUser + 3;
+constexpr unsigned kUserPriority = kUser + 4;
 
 bool has_embedded(std::span<const contract::EmbeddedFile> files, std::string_view path) {
     return std::ranges::any_of(files, [path](const auto& file) { return file.path == path; });
@@ -71,12 +71,12 @@ struct Styles::Sheets {
     }
 };
 
-Styles::Styles(GdkDisplay* display, std::filesystem::path config_dir,
+Styles::Styles(Glib::RefPtr<Gdk::Display> display, std::filesystem::path config_dir,
                std::span<const contract::EmbeddedFile> embedded, core::FileWatcher& watcher,
                OnErrors on_errors)
-    : display_(display), config_dir_(std::move(config_dir)), embedded_(embedded), watcher_(watcher),
-      on_errors_(std::move(on_errors)), sheets_(std::make_unique<Sheets>()) {
-    const auto make = [&](StyleSource source, guint priority, bool optional) {
+    : display_(std::move(display)), config_dir_(std::move(config_dir)), embedded_(embedded),
+      watcher_(watcher), on_errors_(std::move(on_errors)), sheets_(std::make_unique<Sheets>()) {
+    const auto make = [&](StyleSource source, unsigned priority, bool optional) {
         return std::make_unique<Stylesheet>(std::move(source), priority, optional, display_,
                                             config_dir_, embedded_);
     };
@@ -93,12 +93,7 @@ Styles::Styles(GdkDisplay* display, std::filesystem::path config_dir,
     follow_color_scheme();
 }
 
-Styles::~Styles() {
-    watches_.clear();
-    if (scheme_handler_ != 0) {
-        g_signal_handler_disconnect(gtk_settings_get_for_display(display_), scheme_handler_);
-    }
-}
+Styles::~Styles() = default; // here, where `Sheets` is complete
 
 void Styles::configure(std::string_view theme, bool base_style) {
     set_base(base_style);
@@ -137,19 +132,15 @@ void Styles::set_theme(std::string_view name) {
 }
 
 void Styles::follow_color_scheme() {
-    GtkSettings* settings = gtk_settings_get_for_display(display_);
-    if (settings == nullptr ||
-        g_object_class_find_property(G_OBJECT_GET_CLASS(settings), "gtk-interface-color-scheme") ==
-            nullptr) {
+    const auto settings = Gtk::Settings::get_for_display(display_);
+    if (!follows_color_scheme(settings)) {
         return;
     }
-    scheme_handler_ = g_signal_connect_swapped(settings, "notify::gtk-interface-color-scheme",
-                                               G_CALLBACK(+[](Styles* self) {
-                                                   for (auto* sheet : self->sheets_->all()) {
-                                                       sheet->apply_color_scheme();
-                                                   }
-                                               }),
-                                               this);
+    scheme_connection_ = settings->connect_property_changed("gtk-interface-color-scheme", [this] {
+        for (auto* sheet : sheets_->all()) {
+            sheet->apply_color_scheme();
+        }
+    });
 }
 
 // What the sheets read now, each file watched once; watches of files no sheet reads any more go.

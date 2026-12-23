@@ -4,7 +4,7 @@
 
 #include "widget_resource.hpp"
 
-#include <gtk/gtk.h>
+#include <gtkmm/picture.h>
 
 #include <format>
 
@@ -14,18 +14,19 @@ using contract::HostError;
 using contract::Value;
 
 WidgetHandlers::WidgetHandlers(Bridge& bridge)
-    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id); }),
+    : bridge_(bridge),
+      properties_([this](std::uint32_t id) -> Gtk::Widget& { return require(id); }),
       pictures_(bridge) {
 }
 
-GtkWidget* WidgetHandlers::find(std::uint32_t id) const {
+Gtk::Widget* WidgetHandlers::find(std::uint32_t id) const {
     const auto* resource = bridge_.handles().get_as<WidgetResource>(id);
-    return resource != nullptr ? resource->widget() : nullptr;
+    return resource != nullptr ? &resource->widget() : nullptr;
 }
 
-GtkWidget* WidgetHandlers::require(std::uint32_t id) const {
+Gtk::Widget& WidgetHandlers::require(std::uint32_t id) const {
     if (auto* const widget = find(id)) {
-        return widget;
+        return *widget;
     }
     throw HostError::invalid(std::format("no widget {}", id));
 }
@@ -36,29 +37,30 @@ Value WidgetHandlers::widget(std::string type) {
 }
 
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
-    auto* const target = require(widget);
+    auto& target = require(widget);
     // Decoding an image waits for the pool, never the main thread.
-    if ((GTK_IS_PICTURE(target) != 0) && property == "file") {
-        pictures_.set_file(widget, GTK_PICTURE(target), value);
+    if (auto* const picture = dynamic_cast<Gtk::Picture*>(&target);
+        picture != nullptr && property == "file") {
+        pictures_.set_file(widget, *picture, value);
         return {};
     }
-    properties_.set(G_OBJECT(target), property, value);
+    properties_.set(G_OBJECT(target.gobj()), property, value);
     return {};
 }
 
 Value WidgetHandlers::get(std::uint32_t widget, std::string property) {
     auto* const found = find(widget);
-    return found != nullptr ? properties_.get(G_OBJECT(found), property) : Value();
+    return found != nullptr ? properties_.get(G_OBJECT(found->gobj()), property) : Value();
 }
 
 Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add,
                               std::vector<std::string> remove) {
-    auto* const target = require(widget);
+    auto& target = require(widget);
     for (const auto& name : add) {
-        gtk_widget_add_css_class(target, name.c_str());
+        target.add_css_class(name);
     }
     for (const auto& name : remove) {
-        gtk_widget_remove_css_class(target, name.c_str());
+        target.remove_css_class(name);
     }
     return {};
 }
@@ -73,29 +75,30 @@ Value WidgetHandlers::place(std::uint32_t parent, std::uint32_t child, std::uint
     if (after != 0 && after_widget == nullptr) {
         throw contract::HostError::invalid("place: `after` was freed");
     }
-    ui::place(parent_widget, child_widget, after_widget);
+    ui::place(*parent_widget, *child_widget, after_widget);
     return {};
 }
 
 Value WidgetHandlers::remove(std::uint32_t /*parent*/, std::uint32_t child) {
     if (auto* const widget = find(child)) {
-        ui::unparent(widget);
+        ui::unparent(*widget);
     }
     return {};
 }
 
 Value WidgetHandlers::inspect(std::uint32_t widget) {
     const auto& handles = bridge_.handles();
-    return ui::inspect(require(widget), [&handles](GtkWidget* candidate) {
-        return handles.find<WidgetResource>(
-            [candidate](const WidgetResource& resource) { return resource.widget() == candidate; });
+    return ui::inspect(require(widget), [&handles](Gtk::Widget& candidate) {
+        return handles.find<WidgetResource>([&candidate](const WidgetResource& resource) {
+            return &resource.widget() == &candidate;
+        });
     });
 }
 
 Value WidgetHandlers::invoke(std::uint32_t widget, std::string method,
                              std::span<const Value> args) {
     ui::invoke_method(require(widget), method, args,
-                      [this](std::uint32_t id) { return require(id); });
+                      [this](std::uint32_t id) -> Gtk::Widget& { return require(id); });
     return {};
 }
 

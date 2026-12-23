@@ -2,7 +2,11 @@
 #include "lunebar/ui/events.hpp"
 #include "lunebar/ui/widgets.hpp"
 
-#include <gtk/gtk.h>
+#include <gtkmm/grid.h>
+#include <gtkmm/gridlayoutchild.h>
+#include <gtkmm/layoutmanager.h>
+#include <gtkmm/levelbar.h>
+#include <gtkmm/stack.h>
 
 #include <format>
 #include <limits>
@@ -33,47 +37,50 @@ int cell(const Args& args, std::size_t index) {
 }
 
 // `attach(child, column, row, width)`: a child already in the grid is moved rather than re-added.
-void attach(GtkWidget* grid, GtkWidget* child, const Args& args) {
+void attach(Gtk::Grid& grid, Gtk::Widget& child, const Args& args) {
     const auto column = cell(args, 1);
     const auto row = cell(args, 2);
     const auto width = std::max(cell(args, 3), 1);
-    if (gtk_widget_get_parent(child) != grid) {
+    if (child.get_parent() != &grid) {
         unparent(child);
-        gtk_grid_attach(GTK_GRID(grid), child, column, row, width, 1);
+        grid.attach(child, column, row, width, 1);
         return;
     }
-    auto* const layout = gtk_widget_get_layout_manager(grid);
-    auto* const slot =
-        layout != nullptr ? gtk_layout_manager_get_layout_child(layout, child) : nullptr;
-    if (slot == nullptr || (GTK_IS_GRID_LAYOUT_CHILD(slot) == 0)) {
+    const auto layout = grid.get_layout_manager();
+    const auto slot =
+        layout ? std::dynamic_pointer_cast<Gtk::GridLayoutChild>(layout->get_layout_child(child))
+               : nullptr;
+    if (!slot) {
         throw HostError::invalid("grid: a cell out of range");
     }
-    gtk_grid_layout_child_set_column(GTK_GRID_LAYOUT_CHILD(slot), column);
-    gtk_grid_layout_child_set_row(GTK_GRID_LAYOUT_CHILD(slot), row);
-    gtk_grid_layout_child_set_column_span(GTK_GRID_LAYOUT_CHILD(slot), width);
+    slot->set_column(column);
+    slot->set_row(row);
+    slot->set_column_span(width);
 }
 
 } // namespace
 
-void invoke_method(GtkWidget* widget, std::string_view method, std::span<const Value> values,
+void invoke_method(Gtk::Widget& widget, std::string_view method, std::span<const Value> values,
                    const WidgetOf& child_of) {
     const Args args(method, values);
-    if (GTK_IS_GRID(widget) && method == "attach") {
-        attach(widget, child_of(args.u32(0)), args);
-    } else if (GTK_IS_LEVEL_BAR(widget) && method == "add_offset_value") {
-        gtk_level_bar_add_offset_value(GTK_LEVEL_BAR(widget), name_arg(args, 0).c_str(),
-                                       args.f64(1));
-    } else if (GTK_IS_LEVEL_BAR(widget) && method == "remove_offset_value") {
-        gtk_level_bar_remove_offset_value(GTK_LEVEL_BAR(widget), name_arg(args, 0).c_str());
-    } else if (GTK_IS_STACK(widget) && method == "add_named") {
-        auto* const child = child_of(args.u32(0));
+    if (auto* const grid = dynamic_cast<Gtk::Grid*>(&widget);
+        grid != nullptr && method == "attach") {
+        attach(*grid, child_of(args.u32(0)), args);
+    } else if (auto* const level = dynamic_cast<Gtk::LevelBar*>(&widget);
+               level != nullptr && method == "add_offset_value") {
+        level->add_offset_value(name_arg(args, 0), args.f64(1));
+    } else if (level != nullptr && method == "remove_offset_value") {
+        level->remove_offset_value(name_arg(args, 0));
+    } else if (auto* const stack = dynamic_cast<Gtk::Stack*>(&widget);
+               stack != nullptr && method == "add_named") {
+        auto& child = child_of(args.u32(0));
         // Every argument first: a bad name must not leave the child detached.
         const auto name = name_arg(args, 1);
         unparent(child);
-        gtk_stack_add_named(GTK_STACK(widget), child, name.c_str());
+        stack->add(child, name);
     } else {
         throw HostError::invalid(
-            std::format("{} has no method '{}'", G_OBJECT_TYPE_NAME(widget), method));
+            std::format("{} has no method '{}'", G_OBJECT_TYPE_NAME(widget.gobj()), method));
     }
 }
 

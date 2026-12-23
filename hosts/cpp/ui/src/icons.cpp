@@ -4,9 +4,11 @@
 
 #include "glyph.hpp"
 
-#include <gtk/gtk.h>
+#include <giomm/fileicon.h>
+#include <gtkmm/icontheme.h>
+#include <pangomm/cairofontmap.h>
 
-#include <format>
+#include <algorithm>
 #include <mutex>
 #include <string>
 
@@ -20,65 +22,55 @@ namespace {
 
 constexpr const char* kPrefix = "/org/lunebar/icons";
 
-void show_path(GtkImage* image, const std::filesystem::path& path) {
-    GFile* file = g_file_new_for_path(path.c_str());
-    GIcon* icon = g_file_icon_new(file);
-    gtk_image_set_from_gicon(image, icon);
-    g_object_unref(icon);
-    g_object_unref(file);
+void show_path(Gtk::Image& image, const std::filesystem::path& path) {
+    // giomm has no `FileIcon::create(file)`, so the C constructor's result is wrapped.
+    const auto file = Gio::File::create_for_path(path.string());
+    image.set(Glib::wrap(G_FILE_ICON(g_file_icon_new(file->gobj()))));
 }
 
 } // namespace
 
 void register_icons() {
-    GdkDisplay* display = gdk_display_get_default();
-    if (display == nullptr) {
+    const auto display = Gdk::Display::get_default();
+    if (!display) {
         throw HostError::failed("no display to show icons on");
     }
     static std::once_flag once;
     std::call_once(once, lunebar_icons_register_resource);
-    GtkIconTheme* theme = gtk_icon_theme_get_for_display(display);
-    char** paths = gtk_icon_theme_get_resource_path(theme);
-    bool added = false;
-    for (char** path = paths; path != nullptr && *path != nullptr; ++path) {
-        added = added || std::string_view(*path) == kPrefix;
-    }
-    g_strfreev(paths);
-    if (!added) {
-        gtk_icon_theme_add_resource_path(theme, kPrefix);
+    const auto theme = Gtk::IconTheme::get_for_display(display);
+    const auto paths = theme->get_resource_path();
+    if (std::ranges::find(paths, kPrefix) == paths.end()) {
+        theme->add_resource_path(kPrefix);
     }
 }
 
-void show_nothing(GtkImage* image) {
-    gtk_image_clear(image);
+void show_nothing(Gtk::Image& image) {
+    image.clear();
 }
 
-void show_theme(GtkImage* image, std::string_view name, core::IconOverrides& overrides) {
+void show_theme(Gtk::Image& image, std::string_view name, core::IconOverrides& overrides) {
     if (const auto file = overrides.file(name)) {
         show_path(image, *file);
         return;
     }
-    gtk_image_set_from_icon_name(image, std::string(name).c_str());
+    image.set_from_icon_name(std::string(name));
 }
 
-void show_file(GtkImage* image, const std::filesystem::path& path) {
+void show_file(Gtk::Image& image, const std::filesystem::path& path) {
     show_path(image, path);
 }
 
-void show_glyph(GtkImage* image, std::int64_t codepoint) {
+void show_glyph(Gtk::Image& image, std::int64_t codepoint) {
     if (codepoint < 0 || codepoint > G_MAXUINT32 ||
         !g_unichar_validate(static_cast<gunichar>(codepoint))) {
         throw HostError::invalid("not a codepoint");
     }
-    GdkPaintable* glyph = glyph_new(static_cast<char32_t>(codepoint),
-                                    gtk_widget_get_pango_context(GTK_WIDGET(image)));
-    gtk_image_set_from_paintable(image, glyph);
-    g_object_unref(glyph);
+    image.set(Glyph::create(static_cast<char32_t>(codepoint), image.get_pango_context()));
 }
 
-void show_app(GtkImage* image, const std::optional<core::AppEntry>& entry, std::string_view app_id,
-              core::IconOverrides& overrides) {
-    GtkIconTheme* theme = gtk_icon_theme_get_for_display(gtk_widget_get_display(GTK_WIDGET(image)));
+void show_app(Gtk::Image& image, const std::optional<core::AppEntry>& entry,
+              std::string_view app_id, core::IconOverrides& overrides) {
+    const auto theme = Gtk::IconTheme::get_for_display(image.get_display());
     const std::optional<std::string>* icon = entry ? &entry->icon : nullptr;
     const bool is_path = icon != nullptr && icon->has_value() && (*icon)->starts_with('/');
     // The path comes from a desktop file: one that cannot be read counts as gone.
@@ -88,7 +80,7 @@ void show_app(GtkImage* image, const std::optional<core::AppEntry>& entry, std::
         return;
     }
     const auto known = [&](const std::string& name) {
-        return overrides.file(name) || gtk_icon_theme_has_icon(theme, name.c_str());
+        return overrides.file(name) || theme->has_icon(name);
     };
     std::string chosen(core::kAppGenericIcon);
     if (icon != nullptr && icon->has_value() && !is_path && known(**icon)) {
@@ -100,11 +92,14 @@ void show_app(GtkImage* image, const std::optional<core::AppEntry>& entry, std::
 }
 
 bool glyph_covers(std::uint32_t codepoint) {
-    if (gdk_display_get_default() == nullptr) {
+    if (!Gdk::Display::get_default()) {
         return false;
     }
-    static GtkWidget* label = g_object_ref_sink(gtk_label_new(nullptr));
-    return glyph_covered(gtk_widget_get_pango_context(label), codepoint);
+    // GTK's widgets draw with the same default Cairo font map, so this answers as a widget's
+    // context would; coverage depends on the font alone. A Pango context needs no GTK, so it may
+    // be released at exit.
+    static const auto context = Pango::CairoFontMap::get_default()->create_context();
+    return glyph_covered(context, codepoint);
 }
 
 } // namespace lunebar::ui

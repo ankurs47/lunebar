@@ -3,13 +3,12 @@
 #include "lunebar/contract/value.hpp"
 
 #include <glib-object.h>
+#include <gtkmm/widget.h>
 
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string_view>
-
-typedef struct _GtkWidget GtkWidget;
 
 namespace lunebar::ui {
 
@@ -28,7 +27,7 @@ struct LocatedProperty {
 class PropertyBinder {
 public:
     /// The widget JS holds under `id`; throws `HostError::invalid` when there is none.
-    using WidgetLookup = std::function<GtkWidget*(std::uint32_t id)>;
+    using WidgetLookup = std::function<Gtk::Widget&(std::uint32_t id)>;
 
     explicit PropertyBinder(WidgetLookup lookup) : lookup_(std::move(lookup)) {}
 

@@ -1,4 +1,5 @@
 #include <gtk/gtk.h>
+#include <gtkmm/init.h>
 
 #include <catch2/catch_session.hpp>
 
@@ -17,5 +18,7 @@ int main(int argc, char** argv) {
         std::puts("ui tests failed: LUNEBAR_HEADLESS is set but GTK cannot open a display");
         return 1;
     }
+    // gtk_init_check opened the display; gtkmm still has to learn its wrapper types.
+    Gtk::init_gtkmm_internals();
     return Catch::Session().run(argc, argv);
 }

@@ -2,13 +2,13 @@
 
 #include "lunebar/contract/value.hpp"
 
+#include <gtkmm/widget.h>
+
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <span>
 #include <string_view>
-
-typedef struct _GtkWidget GtkWidget;
 
 namespace lunebar::ui {
 
@@ -47,18 +47,18 @@ using EventSink = std::function<void(contract::Value)>;
 ///  - `submit`: Enter in an entry, with its text;
 ///  - `notify::<prop>`: the property changed (dotted names reach into object properties).
 /// Throws `HostError::invalid` for an unknown event or a widget of the wrong kind.
-[[nodiscard]] std::unique_ptr<Connection> connect_event(GtkWidget* widget, std::string_view event,
+[[nodiscard]] std::unique_ptr<Connection> connect_event(Gtk::Widget& widget, std::string_view event,
                                                         EventSink send);
 
 /// Does what a user would do, for tests: `clicked` on a button, `toggle` on a switch, `change` to
 /// `value` on a scale, `input` of the text `value` in an entry, `submit` (Enter) in an entry.
-void emit_event(GtkWidget* widget, std::string_view event, const contract::Value& value);
+void emit_event(Gtk::Widget& widget, std::string_view event, const contract::Value& value);
 
 /// The few widget methods that are not properties, by GTK's names: a grid's `attach(child, column,
 /// row, width)`, a level bar's `add_offset_value(name, value)` and `remove_offset_value(name)`, a
 /// stack's `add_named(child, name)`. `child_of` finds the widget a handle names.
-using WidgetOf = std::function<GtkWidget*(std::uint32_t)>;
-void invoke_method(GtkWidget* widget, std::string_view method,
+using WidgetOf = std::function<Gtk::Widget&(std::uint32_t)>;
+void invoke_method(Gtk::Widget& widget, std::string_view method,
                    std::span<const contract::Value> values, const WidgetOf& child_of);
 
 } // namespace lunebar::ui
