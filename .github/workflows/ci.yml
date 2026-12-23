@@ -219,7 +219,8 @@ jobs:
   tidy:
     name: C++23 host clang-tidy
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # Each service adds files to check; the run took 29 of the old 30 minutes at the sensors PR.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies
