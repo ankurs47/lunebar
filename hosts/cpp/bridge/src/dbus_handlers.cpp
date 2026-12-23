@@ -179,12 +179,15 @@ core::Task<void> pick_tree(std::stop_token stop, std::weak_ptr<ObjectsState> wea
 core::Task<void> open_objects(std::stop_token stop, std::weak_ptr<ObjectsState> weak,
                               core::TaskScope* scope, platform::dbus::Bus bus, std::string name,
                               std::string path) {
-    const auto state = weak.lock();
-    if (!state) {
+    Events events;
+    core::Scheduler* scheduler = nullptr;
+    // Not held past this: a report may free the handle, and `weak` must then show it.
+    if (const auto state = weak.lock()) {
+        events = state->events;
+        scheduler = state->scheduler;
+    } else {
         co_return;
     }
-    const auto events = state->events;
-    auto* const scheduler = state->scheduler;
     try {
         auto connection = co_await bus.connect(*scheduler, stop);
         // Told of a tree: without a program at once, with one once it has run on the pool.
