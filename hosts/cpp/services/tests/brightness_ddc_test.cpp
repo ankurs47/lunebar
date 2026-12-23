@@ -62,15 +62,15 @@ TEST_CASE("ddcutil is run for each call and its failures are explained", "[servi
     std::string refusal;
     bool done = false;
     scope.spawn(
-        [](const Ddc& ddc, std::size_t& found, std::string& refusal,
-           bool& done) -> core::Task<void> {
-            found = (co_await ddc.detect({})).size();
+        [](const Ddc& reader, std::size_t& count, std::string& reason,
+           bool& finished) -> core::Task<void> {
+            count = (co_await reader.detect({})).size();
             try {
-                (void)co_await ddc.read(6, {});
+                (void)co_await reader.read(6, {});
             } catch (const core::Error& error) {
-                refusal = error.what();
+                reason = error.what();
             }
-            done = true;
+            finished = true;
         },
         std::cref(ddc), std::ref(found), std::ref(refusal), std::ref(done));
     scheduler.run_until_idle();
