@@ -188,25 +188,17 @@ TEST_CASE("a name watch reports the owner, then none, and stops when dropped", "
 
 namespace {
 
-/// The session bus is nowhere for as long as this lives.
-class NoSessionBus {
-public:
-    NoSessionBus() {
-        g_setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/lunebar-test-bus", TRUE);
-    }
-    ~NoSessionBus() { g_unsetenv("DBUS_SESSION_BUS_ADDRESS"); }
-
-    NoSessionBus(const NoSessionBus&) = delete;
-    NoSessionBus& operator=(const NoSessionBus&) = delete;
-};
+/// A bus nobody listens at.
+Bus nowhere() {
+    return Bus::at("unix:path=/nonexistent/lunebar-test-bus");
+}
 
 } // namespace
 
 TEST_CASE("a watch on a bus that cannot be reached reports no owner once", "[platform][dbus]") {
     World w;
-    const NoSessionBus nowhere;
     int reports = 0;
-    const auto watch = NameWatch::on_bus(w.scheduler, Bus::session(), kName,
+    const auto watch = NameWatch::on_bus(w.scheduler, nowhere(), kName,
                                          [&reports](std::optional<std::string_view> owner) {
                                              CHECK_FALSE(owner);
                                              ++reports;
@@ -218,25 +210,22 @@ TEST_CASE("a watch on a bus that cannot be reached reports no owner once", "[pla
 
 TEST_CASE("a report may drop the watch that made it", "[platform][dbus]") {
     World w;
-    const NoSessionBus nowhere;
     std::optional<NameWatch> watch;
     bool reported = false;
-    watch =
-        NameWatch::on_bus(w.scheduler, Bus::session(), kName, [&](std::optional<std::string_view>) {
-            reported = true;
-            watch.reset();
-        });
+    watch = NameWatch::on_bus(w.scheduler, nowhere(), kName, [&](std::optional<std::string_view>) {
+        reported = true;
+        watch.reset();
+    });
     REQUIRE(w.loop.pump([&] { return reported; }));
     CHECK_FALSE(watch);
 }
 
 TEST_CASE("a watch dropped while connecting reports nothing", "[platform][dbus]") {
     World w;
-    const NoSessionBus nowhere;
     int reports = 0;
     {
         const auto watch =
-            NameWatch::on_bus(w.scheduler, Bus::session(), kName,
+            NameWatch::on_bus(w.scheduler, nowhere(), kName,
                               [&reports](std::optional<std::string_view>) { ++reports; });
     }
     w.loop.pump_for(100ms);
@@ -245,8 +234,7 @@ TEST_CASE("a watch dropped while connecting reports nothing", "[platform][dbus]"
 
 TEST_CASE("a bus is copied into its connecting", "[platform][dbus]") {
     World w;
-    const NoSessionBus nowhere;
-    auto task = Bus::session().connect(w.scheduler, w.scope.stop_token()); // the temporary is gone
+    auto task = nowhere().connect(w.scheduler, w.scope.stop_token()); // the temporary is gone
     const auto connected = w.wait(std::move(task));
     CHECK(connected.error);
 }
