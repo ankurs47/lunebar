@@ -4,7 +4,7 @@
 
 #include "widget_resource.hpp"
 
-#include <gtk/gtk.h>
+#include <gtkmm/picture.h>
 
 #include <format>
 
@@ -38,8 +38,9 @@ Value WidgetHandlers::widget(std::string type) {
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
     auto* const target = require(widget);
     // Decoding an image waits for the pool, never the main thread.
-    if ((GTK_IS_PICTURE(target) != 0) && property == "file") {
-        pictures_.set_file(widget, GTK_PICTURE(target), value);
+    if (auto* const picture = dynamic_cast<Gtk::Picture*>(&ui::wrapped(target));
+        picture != nullptr && property == "file") {
+        pictures_.set_file(widget, picture->gobj(), value);
         return {};
     }
     properties_.set(G_OBJECT(target), property, value);
@@ -53,12 +54,12 @@ Value WidgetHandlers::get(std::uint32_t widget, std::string property) {
 
 Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add,
                               std::vector<std::string> remove) {
-    auto* const target = require(widget);
+    auto& target = ui::wrapped(require(widget));
     for (const auto& name : add) {
-        gtk_widget_add_css_class(target, name.c_str());
+        target.add_css_class(name);
     }
     for (const auto& name : remove) {
-        gtk_widget_remove_css_class(target, name.c_str());
+        target.remove_css_class(name);
     }
     return {};
 }
