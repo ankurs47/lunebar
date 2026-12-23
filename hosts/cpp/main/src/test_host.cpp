@@ -5,6 +5,7 @@
 
 #include "audio_fake.hpp"
 #include "battery_fake.hpp"
+#include "bluetooth_fake.hpp"
 #include "brightness_fake.hpp"
 #include "network_fake.hpp"
 #include "power_fake.hpp"
@@ -73,6 +74,7 @@ TestHost::TestHost(bridge::Bridge& bridge, core::FileWatcher& watcher,
     : bridge_(bridge), watcher_(watcher), embedded_(embedded) {
     fakes_.add("audio", std::make_unique<AudioFake>(bridge.services()));
     fakes_.add("battery", std::make_unique<BatteryFake>(bridge.services()));
+    fakes_.add("bluetooth", std::make_unique<BluetoothFake>(bridge.services()));
     fakes_.add("brightness", std::make_unique<BrightnessFake>(bridge.services()));
     fakes_.add("network", std::make_unique<NetworkFake>(bridge.services()));
     fakes_.add("power", std::make_unique<PowerFake>(bridge.services()));
