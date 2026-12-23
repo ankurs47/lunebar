@@ -93,6 +93,11 @@ TEST_CASE("an app shows its entry's icon, else one named after it, else the gene
     ui::show_app(ref.image(), entry("/no/such/icon.svg"), "nothing-here", overrides);
     CHECK(ref.icon_name() == "lunebar-app_generic-symbolic");
 
+    // Nor does a path stat cannot answer for (here, too long) throw.
+    const auto too_long = "/" + std::string(5000, 'a');
+    CHECK_NOTHROW(ui::show_app(ref.image(), entry(too_long), "nothing-here", overrides));
+    CHECK(ref.icon_name() == "lunebar-app_generic-symbolic");
+
     ui::show_app(ref.image(), entry("lunebar-alert-symbolic"), "nothing-here", overrides);
     CHECK(ref.icon_name() == "lunebar-alert-symbolic");
 
@@ -119,7 +124,9 @@ TEST_CASE("a glyph is a paintable, laid out once per size", "[ui][icons]") {
     const auto size = [](PangoLayout* layout) {
         return pango_font_description_get_size(pango_layout_get_font_description(layout));
     };
-    CHECK(size(larger) > size(ui::glyph_layout(glyph, 16, 16)));
+    // Before the next layout: shaping again drops the kept one, which `larger` is.
+    const auto large = size(larger);
+    CHECK(large > size(ui::glyph_layout(glyph, 16, 16)));
 }
 
 TEST_CASE("a number that is not a codepoint is not a glyph", "[ui][icons]") {

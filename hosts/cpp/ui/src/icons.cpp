@@ -81,7 +81,9 @@ void show_app(GtkImage* image, const std::optional<core::AppEntry>& entry, std::
     GtkIconTheme* theme = gtk_icon_theme_get_for_display(gtk_widget_get_display(GTK_WIDGET(image)));
     const std::optional<std::string>* icon = entry ? &entry->icon : nullptr;
     const bool is_path = icon != nullptr && icon->has_value() && (*icon)->starts_with('/');
-    if (is_path && std::filesystem::is_regular_file(**icon)) {
+    // The path comes from a desktop file: one that cannot be read counts as gone.
+    std::error_code unreadable;
+    if (is_path && std::filesystem::is_regular_file(**icon, unreadable)) {
         show_path(image, **icon);
         return;
     }
