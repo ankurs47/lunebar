@@ -78,6 +78,8 @@ TEST_CASE("logind's presence follows its name on the bus", "[services][power][da
     REQUIRE(r.loop.pump([&] { return daemons->snapshot().logind; }));
     owner.reset();
     REQUIRE(r.loop.pump([&] { return !daemons->snapshot().logind; }));
+    // GIO frees the owner's closures in an idle after `unown_name`; leak checking runs before.
+    r.loop.pump([&] { return false; }, std::chrono::milliseconds(50));
 }
 
 TEST_CASE("the profile fields come from power-profiles-daemon and a write reaches it",
