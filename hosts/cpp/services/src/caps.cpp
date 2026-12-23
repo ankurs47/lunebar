@@ -63,11 +63,11 @@ std::vector<Cap> Caps::missing() const {
 namespace {
 
 std::string_view trimmed(std::string_view text) {
-    constexpr std::string_view kSpace = " \t";
-    const auto first = text.find_first_not_of(kSpace);
+    constexpr std::string_view space = " \t";
+    const auto first = text.find_first_not_of(space);
     return first == std::string_view::npos
                ? std::string_view()
-               : text.substr(first, text.find_last_not_of(kSpace) - first + 1);
+               : text.substr(first, text.find_last_not_of(space) - first + 1);
 }
 
 } // namespace
