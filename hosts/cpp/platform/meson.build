@@ -45,6 +45,47 @@ pulse_glib_dep = dependency('libpulse-mainloop-glib', include_type: 'system')
 # Protocols GTK doesn't bind, on GDK's own Wayland connection.
 wayland_dep = dependency('wayland-client', include_type: 'system')
 
+# The protocols the generic compositor backend speaks, which wayland-client doesn't have: their
+# XML is vendored (wayland-protocols' ext-workspace-v1, wlr-protocols' foreign-toplevel) and the
+# scanner makes the C bindings.
+wayland_scanner = find_program('wayland-scanner', native: true)
+protocol_xml = {
+    'ext-workspace-v1': files('protocols/ext-workspace-v1.xml'),
+    'wlr-foreign-toplevel-management-unstable-v1': files(
+        'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
+    ),
+}
+protocol_headers = []
+protocol_code = []
+foreach name, xml : protocol_xml
+    protocol_headers += custom_target(
+        name + '-header',
+        input: xml,
+        output: name + '-client-protocol.h',
+        command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+    )
+    protocol_code += custom_target(
+        name + '-code',
+        input: xml,
+        output: name + '-protocol.c',
+        command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+    )
+endforeach
+# Generated code isn't Lunebar's: no warnings from it.
+protocol_lib = static_library(
+    'lunebar_wayland_protocols',
+    protocol_code,
+    protocol_headers,
+    dependencies: wayland_dep,
+    c_args: ['-w'],
+)
+protocols_dep = declare_dependency(
+    sources: protocol_headers,
+    link_with: protocol_lib,
+    include_directories: include_directories('.'),
+    dependencies: wayland_dep,
+)
+
 # D-Bus values cross to JS as JSON, in both directions.
 json_dep = dependency('nlohmann_json', include_type: 'system', default_options: wrap_opts)
 
@@ -58,6 +99,7 @@ platform_deps = [
     pulse_dep,
     pulse_glib_dep,
     wayland_dep,
+    protocols_dep,
     json_dep,
 ]
 

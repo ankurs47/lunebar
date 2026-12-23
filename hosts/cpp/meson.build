@@ -243,6 +243,8 @@ if get_option('tests')
         'services/tests/compositor_test.cpp',
         'services/tests/feeds_test.cpp',
         'services/tests/hyprland_backend_test.cpp',
+        'services/tests/generic_live_test.cpp',
+        'services/tests/generic_model_test.cpp',
         'services/tests/hyprland_model_test.cpp',
         'services/tests/niri_backend_test.cpp',
         'services/tests/niri_model_test.cpp',
@@ -492,6 +494,10 @@ if get_option('tests')
             '--allow-system', 'unistd.h',
             # A compositor's IPC speaks JSON.
             '--allow-system', 'nlohmann/',
+            # The generic compositor backend speaks the protocols `platform` generates the C
+            # bindings of.
+            '--allow', 'ext-workspace-v1-client-protocol.h',
+            '--allow', 'wlr-foreign-toplevel-management-unstable-v1-client-protocol.h',
             meson.current_source_dir() / 'include/lunebar/services',
             meson.current_source_dir() / 'services/src',
         ],
