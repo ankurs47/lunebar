@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <ranges>
 
 namespace lunebar::services {
@@ -15,8 +16,9 @@ using std::chrono::milliseconds;
 HostError action_failed(std::string_view service, std::string_view action,
                         std::string_view reason) {
     std::string shown(reason);
-    if (!shown.empty()) {
-        shown[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(shown[0])));
+    // ASCII only: a locale's `toupper` could change the first byte of a multi-byte letter.
+    if (!shown.empty() && shown[0] >= 'a' && shown[0] <= 'z') {
+        shown[0] = static_cast<char>(shown[0] - 'a' + 'A');
     }
     return HostError::failed(std::format("{}: {}: {}", service, action, reason), std::move(shown));
 }

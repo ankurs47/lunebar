@@ -131,6 +131,17 @@ TEST_CASE("a subscriber may unsubscribe while it handles an update", "[services]
     CHECK(calls == 1);
 }
 
+TEST_CASE("a subscriber that another dropped during an update is not called",
+          "[services][published]") {
+    const auto published = services::Published::make_ready(kTable, values("a", 1, {}));
+    std::optional<services::Subscription> second;
+    int second_calls = 0;
+    const auto first = published->subscribe([&](const Value&) { second.reset(); });
+    second = published->subscribe([&](const Value&) { ++second_calls; });
+    published->publish(values("a", 2, {}));
+    CHECK(second_calls == 0);
+}
+
 TEST_CASE("values are by field name", "[services][published]") {
     const auto published = services::Published::make(kTable, values("a", 1, {}));
     CHECK(published->values().get("level") == Value(std::int64_t{1}));
