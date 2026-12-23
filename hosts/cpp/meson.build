@@ -81,6 +81,7 @@ subdir('engine')
 subdir('builtins')
 subdir('testing')
 subdir('platform')
+subdir('services')
 subdir('pick')
 subdir('ui')
 subdir('bridge')
@@ -184,6 +185,28 @@ if get_option('tests')
         cpp_args: lunebar_cpp_args,
     )
     test('widgets_tests', widgets_test_exe)
+
+    main_test_exe = executable(
+        'main_test',
+        'main/src/service_fakes.cpp',
+        'main/tests/service_fakes_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [contract_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('main_tests', main_test_exe)
+
+    services_test_exe = executable(
+        'services_test',
+        'services/tests/caps_test.cpp',
+        'services/tests/feeds_test.cpp',
+        'services/tests/published_test.cpp',
+        'services/tests/registry_test.cpp',
+        include_directories: lunebar_inc,
+        dependencies: [services_dep, testing_dep, catch2_dep],
+        cpp_args: lunebar_cpp_args,
+    )
+    test('services_tests', services_test_exe)
 
     app_test_exe = executable(
         'app_test',
@@ -325,6 +348,7 @@ if get_option('tests')
             '--allow', 'lunebar/contract/',
             '--allow', 'lunebar/bridge/',
             '--allow', 'lunebar/pick/',
+            '--allow', 'lunebar/services/',
             '--allow', 'lunebar/ui/',
             '--allow-system', 'glib',
             '--allow-system', 'gio',
@@ -332,6 +356,21 @@ if get_option('tests')
             '--allow-system', 'gdk',
             meson.current_source_dir() / 'include/lunebar/bridge',
             meson.current_source_dir() / 'bridge/src',
+        ],
+    )
+    # `services` is what the built-in services share, over `core` and `contract` only; a service
+    # that talks to the system adds `platform` when it arrives.
+    test(
+        'services_layer_check',
+        python3,
+        args: [
+            '-I',
+            layer_check,
+            '--allow', 'lunebar/core/',
+            '--allow', 'lunebar/contract/',
+            '--allow', 'lunebar/services/',
+            meson.current_source_dir() / 'include/lunebar/services',
+            meson.current_source_dir() / 'services/src',
         ],
     )
     # `app` runs the bar over `bridge` and `ui`: their layers and what they bring, no engine.

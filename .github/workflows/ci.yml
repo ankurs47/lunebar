@@ -185,7 +185,7 @@ jobs:
       - name: Check C++ formatting
         if: matrix.name == 'gcc'
         run: |
-          find hosts/cpp/include hosts/cpp/core hosts/cpp/contract hosts/cpp/engine hosts/cpp/builtins hosts/cpp/platform hosts/cpp/testing hosts/cpp/bridge hosts/cpp/ui hosts/cpp/app hosts/cpp/main \
+          find hosts/cpp/include hosts/cpp/core hosts/cpp/contract hosts/cpp/engine hosts/cpp/builtins hosts/cpp/platform hosts/cpp/testing hosts/cpp/bridge hosts/cpp/ui hosts/cpp/services hosts/cpp/app hosts/cpp/main \
             \( -name '*.hpp' -o -name '*.cpp' \) ! -path '*/generated/*' -print0 \
             | xargs -0 clang-format --dry-run --Werror
       - name: Configure and build (${{ matrix.name }})
@@ -240,7 +240,7 @@ jobs:
           # Keep run-clang-tidy's status for the end: the summary is written either way.
           status=0
           run-clang-tidy -quiet -warnings-as-errors='*' -p build-tidy -j"$(nproc)" \
-            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|app|main|testing|pick)/(src|tests)/.*\.cpp$' \
+            '/hosts/cpp/(core|contract|engine|platform|bridge|ui|services|app|main|testing|pick)/(src|tests)/.*\.cpp$' \
             > "$RUNNER_TEMP/tidy.txt" 2>&1 || status=$?
           grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error): ' "$RUNNER_TEMP/tidy.txt" |
             sort -u > "$RUNNER_TEMP/findings.txt" || true

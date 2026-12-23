@@ -159,6 +159,7 @@ struct Fixture {
     testing::FakeAppSource& app_source = *shared_app_source;
     core::AppIndex apps{shared_app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
+    services::Registry services;
     testing::FakeSocketConnector sockets;
     testing::FakeHttpClient http;
     testing::FakeWebSocketClient websockets;
@@ -180,6 +181,7 @@ struct Fixture {
             .secret_files = secret_files,
             .apps = apps,
             .launcher = launcher,
+            .services = services,
             .info = {},
             .files = kFiles,
             .make_engine =

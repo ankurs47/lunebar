@@ -4,6 +4,8 @@
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/ui/styles.hpp"
 
+#include "service_fakes.hpp"
+
 #include <filesystem>
 #include <memory>
 #include <vector>
@@ -67,6 +69,7 @@ private:
     std::span<const contract::EmbeddedFile> embedded_;
     /// Removed with the runtime, as the test's own.
     std::vector<std::filesystem::path> folders_;
+    ServiceFakes fakes_;
     std::unique_ptr<ui::Styles> styles_;
     std::vector<std::string> style_errors_;
 };

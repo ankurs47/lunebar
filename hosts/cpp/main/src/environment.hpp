@@ -10,6 +10,7 @@
 #include "lunebar/platform/posix_secret_files.hpp"
 #include "lunebar/platform/soup_http_client.hpp"
 #include "lunebar/platform/soup_websocket_client.hpp"
+#include "lunebar/services/registry.hpp"
 
 #include <filesystem>
 #include <iosfwd>
@@ -52,6 +53,7 @@ public:
     [[nodiscard]] core::Scheduler& scheduler() noexcept { return scheduler_; }
     [[nodiscard]] core::ThreadPool& pool() noexcept { return pool_; }
     [[nodiscard]] core::FileWatcher& watcher() noexcept { return watcher_; }
+    [[nodiscard]] services::Registry& services() noexcept { return services_; }
     /// The JS layer and the CSS built into the binary.
     [[nodiscard]] static std::span<const contract::EmbeddedFile> embedded() noexcept;
 
@@ -77,6 +79,7 @@ private:
     platform::PosixSecretFiles secret_files_;
     core::AppIndex apps_;
     platform::GioAppLauncher launcher_;
+    services::Registry services_;
 };
 
 } // namespace lunebar::app

@@ -200,6 +200,93 @@ constexpr contract::EmbeddedFile kFiles[] = {
     {"t/destructor_emits.js", "__host.set_dispatch(() => __host.record('delivered'));\n"
                               "__host.chatty(4);\n"},
     {"t/exit_huge.js", "__host.exit(2 ** 40);\n"},
+    {"t/service_state.js", "__host.record(JSON.stringify(__host.service_state('gadget')));\n"
+                           "try { __host.service_state('nope'); }\n"
+                           "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/service_open.js", "__host.set_dispatch((id, kind, payload) => "
+                          "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                          "globalThis.open = __host.service_open('gadget', 1);\n"
+                          "__host.record(JSON.stringify(__host.handle_counts()));\n"},
+    {"t/service_open_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
+                                "__host.free(__host.service_open('gadget', 1));\n"},
+    {"t/service_feeds.js", "const lease = __host.service_acquire('gadget', 'live');\n"
+                           "__host.record(JSON.stringify(__host.handle_counts()));\n"
+                           "globalThis.free_lease = () => __host.free(lease);\n"
+                           "try { __host.service_acquire('gadget', 'nope'); }\n"
+                           "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+                           "try { __host.service_acquire('always', 'live'); }\n"
+                           "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+                           "__host.service_touch('gadget', 'live');\n"},
+    {"t/service_call.js",
+     "__host.record(JSON.stringify(__host.service_call('gadget', 'echo', [1, 'x'])));\n"
+     "try { __host.service_call('gadget', 'nope', []); }\n"
+     "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+     "try { __host.service_write('gadget', null, null, 'level', 3); }\n"
+     "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/service_acquire_after_quit.js",
+     "__host.quit();\n"
+     "try { __host.service_acquire('gadget', 'live'); }\n"
+     "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/service_call_async.js", "__host.set_dispatch((id, kind, payload) => "
+                                "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+                                "const token = __host.token();\n"
+                                "__host.service_call_async('nope', 'echo', [], token, 1);\n"
+                                "__host.service_call_async('gadget', 'nope', [], token, 2);\n"},
+    {"t/service_configure.js", "__host.service_configure('gadget', { linger: 0 });\n"
+                               "try { __host.service_configure('gadget', { lingers: 0 }); }\n"
+                               "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+                               "try { __host.service_configure(null, { nope: {} }); }\n"
+                               "catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+                               "__host.service_configure(null, {});\n"
+                               "__host.record(JSON.stringify(__host.caps().quit));\n"},
+};
+
+constexpr std::array<contract::services::FieldSpec, 2> kGadgetFields = {{
+    {"name", contract::services::FieldKind::Constant, "", "", false},
+    {"level", contract::services::FieldKind::Value, "", "live", true},
+}};
+constexpr contract::services::ServiceTable kGadgetTable = {"gadget", kGadgetFields, {}, {}};
+constexpr contract::services::ServiceTable kAlwaysTable = {"always", {}, {}, {}};
+
+/// A service of the registry's, for the `service_*` host functions to reach.
+class Gadget final : public services::Service {
+public:
+    explicit Gadget(core::Scheduler& scheduler)
+        : published_(services::Published::make_ready(kGadgetTable, {Value("g"), Value(1)})),
+          feeds_(services::Feeds::make(scheduler, {"live"})) {
+        feeds_->listen([this](std::string_view feed, bool running) {
+            feed_log.push_back(std::format("{}={}", feed, running));
+        });
+    }
+
+    [[nodiscard]] std::shared_ptr<services::Published> published() const override {
+        return published_;
+    }
+    [[nodiscard]] std::shared_ptr<services::Feeds> feeds() const override { return feeds_; }
+    Value call(std::string_view method, std::span<const Value> args) override {
+        if (method != "echo") {
+            return Service::call(method, args);
+        }
+        return Value::array(contract::ValueArray(args.begin(), args.end()));
+    }
+
+    std::vector<std::string> feed_log;
+
+private:
+    std::shared_ptr<services::Published> published_;
+    std::shared_ptr<services::Feeds> feeds_;
+};
+
+/// Always on, with no feeds.
+class Always final : public services::Service {
+public:
+    [[nodiscard]] std::shared_ptr<services::Published> published() const override {
+        return published_;
+    }
+
+private:
+    std::shared_ptr<services::Published> published_ =
+        services::Published::make_ready(kAlwaysTable, {});
 };
 
 /// A request that waits `ms` on the scheduler, then answers `done`.
@@ -258,13 +345,21 @@ struct Fixture {
     testing::FakeAppSource& app_source = *shared_app_source;
     core::AppIndex apps{shared_app_source, pool, scheduler};
     testing::FakeAppLauncher launcher;
+    services::Registry services;
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
     std::vector<int> exits;
     std::shared_ptr<Bridge> bridge;
+    std::shared_ptr<Gadget> gadget = std::make_shared<Gadget>(scheduler);
 
     Fixture() {
+        services.add({.name = "gadget",
+                      .options = {},
+                      .check = {},
+                      .lingers = true,
+                      .make = [this]() -> std::shared_ptr<services::Service> { return gadget; }});
+        services.add_always_on(std::make_shared<Always>());
         bridge = Bridge::start(Options{
             .scheduler = scheduler,
             .processes = processes,
@@ -277,6 +372,7 @@ struct Fixture {
             .secret_files = secret_files,
             .apps = apps,
             .launcher = launcher,
+            .services = services,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
@@ -969,4 +1065,92 @@ TEST_CASE("console log reaches the log with its source, level and position") {
     Fixture f;
     f.import_ok("lunebar:/t/core.js");
     CHECK(std::ranges::contains(logged, "WARN|config|w: f.js:3: careful"));
+}
+
+TEST_CASE("a service's state is its values and whether it is ready") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_state.js");
+    CHECK(f.records == std::vector<std::string>{R"({"values":{"name":"g","level":1},"ready":true})",
+                                                "TypeError: no service 'nope'"});
+}
+
+TEST_CASE("a service subscription reports each update until its handle is freed") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_open.js");
+    CHECK(f.records == std::vector<std::string>{R"({"subscriptions":1})"});
+    f.gadget->published()->publish({Value("g"), Value(2)});
+    REQUIRE(f.records.size() == 2);
+    CHECK(f.records[1] == R"(update:{"lists":[],"values":{"level":2}})");
+    f.bridge->shutdown();
+    CHECK(f.gadget->published()->subscriber_count() == 0);
+    f.gadget->published()->publish({Value("g"), Value(3)});
+    CHECK(f.records.size() == 2);
+}
+
+TEST_CASE("freeing a service subscription at once unsubscribes it") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_open_freed.js");
+    CHECK(f.gadget->published()->subscriber_count() == 0);
+    f.gadget->published()->publish({Value("g"), Value(2)});
+    CHECK(f.records.empty());
+}
+
+TEST_CASE("a feed runs while its lease is held, and a touch runs it for a while") {
+    Fixture f;
+    CHECK(f.services.configure("gadget", Value::object({{"linger", Value(0)}})));
+    f.import_ok("lunebar:/t/service_feeds.js");
+    CHECK(f.records == std::vector<std::string>{R"({"leases":1})", "TypeError: no feed 'nope'",
+                                                "TypeError: 'always' is always on; it has no "
+                                                "feeds"});
+    CHECK(f.gadget->feed_log == std::vector<std::string>{"live=true"});
+    f.bridge->shutdown(); // the lease goes with the runtime; the touch keeps the feed a while
+    CHECK(f.gadget->feeds()->running("live"));
+    f.scheduler.advance(6s);
+    CHECK_FALSE(f.gadget->feeds()->running("live"));
+    CHECK(f.gadget->feed_log == std::vector<std::string>{"live=true", "live=false"});
+}
+
+TEST_CASE("a service call is answered, and a wrong one speaks to the config") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_call.js");
+    REQUIRE(f.records.size() == 3);
+    CHECK(f.records[0] == R"([1,"x"])");
+    CHECK(f.records[1] == "TypeError: gadget: no method 'nope'");
+    CHECK(f.records[2] == "TypeError: level isn't writable");
+}
+
+TEST_CASE("service options are checked for the whole config before any is applied") {
+    Fixture f;
+    f.gadget->published()->publish({Value("g"), Value(1)});
+    f.import_ok("lunebar:/t/service_configure.js");
+    REQUIRE(f.records.size() == 3);
+    CHECK(f.records[0] == "TypeError: services.gadget.lingers: unknown option; options: linger");
+    CHECK(f.records[1] == "TypeError: services.nope: no such service");
+    CHECK(f.records[2] == "false");
+}
+
+TEST_CASE("caps are what the registry was told the backend can do") {
+    Fixture f;
+    f.services.set_caps(services::Caps().with(services::Cap::Quit));
+    f.import_ok("lunebar:/t/service_configure.js");
+    CHECK(f.records.back() == "true");
+}
+
+TEST_CASE("an unknown service is a bad argument, not a config error, but a failed call is the "
+          "config's",
+          "[bridge][service]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_call_async.js");
+    REQUIRE(f.records.size() == 2);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring("service_call_async: no service"));
+    CHECK_THAT(f.records[1], Catch::Matchers::ContainsSubstring("gadget: no async method 'nope'"));
+    CHECK_THAT(f.records[1], !Catch::Matchers::ContainsSubstring("service_call_async:"));
+}
+
+TEST_CASE("a lease cannot be taken once the runtime is shutting down", "[bridge][service]") {
+    Fixture f;
+    f.import_ok("lunebar:/t/service_acquire_after_quit.js");
+    CHECK(f.records ==
+          std::vector<std::string>{"Error: service_acquire: the runtime has shut down"});
+    CHECK(f.gadget->feed_log.empty());
 }
