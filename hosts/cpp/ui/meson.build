@@ -4,6 +4,7 @@ ui_sources = files(
     'src/containers.cpp',
     'src/entries.cpp',
     'src/events.cpp',
+    'src/geometry.cpp',
     'src/glyph.cpp',
     'src/graph.cpp',
     'src/icons.cpp',

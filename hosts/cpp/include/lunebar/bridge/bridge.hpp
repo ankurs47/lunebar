@@ -42,6 +42,7 @@ class Bridge;
     return kind == "ended" || kind == "err";
 }
 class CoreHandlers;
+class GeometryHandlers;
 class IconHandlers;
 class IoHandlers;
 class TimeHandlers;
@@ -202,6 +203,7 @@ private:
     contract::ResourceTable handles_;
     std::unique_ptr<contract::EngineHost> host_;
     std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<GeometryHandlers> geometry_handlers_;
     std::unique_ptr<IconHandlers> icon_handlers_;
     std::unique_ptr<IoHandlers> io_handlers_;
     std::unique_ptr<TimeHandlers> time_handlers_;
