@@ -36,6 +36,10 @@ public:
     /// Writes `value` to `key`, whose confirmed value is `current`.
     void write(const std::string& key, contract::Value value, const contract::Value& current);
 
+    /// Sends a write nobody waits for (a method that returns at once); a refusal is logged as
+    /// `what` failing.
+    void send_logged(std::string what, Write write);
+
 private:
     struct Slot {
         contract::Value in_flight;
@@ -49,6 +53,8 @@ private:
 
     static core::Task<void> run(std::stop_token stop, std::weak_ptr<Setter> weak,
                                 std::string target, std::string key, Write sent);
+    static core::Task<void> log_failure(std::stop_token stop, std::string target, std::string what,
+                                        Write sent);
 
     std::string target_;
     Send send_;

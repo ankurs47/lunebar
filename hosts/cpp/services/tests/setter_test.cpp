@@ -159,3 +159,15 @@ TEST_CASE("an async method outlives the service that made it", "[services][sette
     CHECK(done);
     CHECK(message == "battery: join: no secrets");
 }
+
+TEST_CASE("a write nobody waits for runs, and a refusal does not stop later ones",
+          "[services][setter]") {
+    Sending s;
+    s.setter->send_logged("first", s.send(Value(std::int64_t{1})));
+    s.setter->send_logged("second", s.send(Value(std::int64_t{2})));
+    REQUIRE(s.sent.size() == 2); // neither waits for the other
+    std::get<1>(s.sent.front())->mark_failed(core::Error::failed("refused"));
+    s.scheduler.run_until_idle();
+    CHECK(s.answer_first() == 1);
+    CHECK(s.answer_first() == 2);
+}

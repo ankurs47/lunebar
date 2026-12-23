@@ -189,12 +189,14 @@ if get_option('tests')
 
     main_test_exe = executable(
         'main_test',
+        'main/src/audio_fake.cpp',
         'main/src/battery_fake.cpp',
         'main/src/brightness_fake.cpp',
         'main/src/power_fake.cpp',
         'main/src/sensors_fake.cpp',
         'main/src/service_fakes.cpp',
         'main/src/system_fake.cpp',
+        'main/tests/audio_fake_test.cpp',
         'main/tests/battery_fake_test.cpp',
         'main/tests/brightness_fake_test.cpp',
         'main/tests/power_fake_test.cpp',
@@ -209,6 +211,11 @@ if get_option('tests')
 
     services_test_exe = executable(
         'services_test',
+        'services/tests/audio_convert_test.cpp',
+        'services/tests/audio_pulse_test.cpp',
+        'services/tests/audio_service_test.cpp',
+        'services/tests/audio_tables_test.cpp',
+        'services/tests/audio_writes_test.cpp',
         'services/tests/battery_convert_test.cpp',
         'services/tests/battery_service_test.cpp',
         'services/tests/battery_upower_test.cpp',
