@@ -123,3 +123,39 @@ TEST_CASE("an async method holds its feed and fails as the service's action",
     s.scheduler.run_until_idle();
     CHECK_FALSE(fake->following()); // released with the call
 }
+
+TEST_CASE("an async method outlives the service that made it", "[services][setter]") {
+    Sending s;
+    const auto gate = std::make_shared<core::ReadyGate>();
+    auto fake = std::make_shared<battery::FakeBackend>();
+    auto backed = Backed<battery::Snapshot, bool>::make(
+        s.scheduler, contract::services::tables::kBattery, fake,
+        [](const Feeds& feeds) { return feeds.running("battery"); },
+        [](const battery::Snapshot&) { return std::vector<Value>(8); });
+    core::TaskScope scope;
+    std::string message;
+    bool done = false;
+    scope.spawn(
+        [](core::Task<Value> call, std::string& out, bool& finished) -> core::Task<void> {
+            try {
+                (void)co_await std::move(call);
+            } catch (const contract::HostError& error) {
+                out = error.what();
+            }
+            finished = true;
+        },
+        backed->run_async(
+            "join", "battery",
+            [](std::shared_ptr<core::ReadyGate> pending, core::Scheduler* scheduler) -> Write {
+                co_await pending->wait(*scheduler, {});
+                throw core::Error::failed("no secrets");
+            }(gate, &s.scheduler)),
+        message, done);
+    s.scheduler.run_until_idle();
+    CHECK(fake->following()); // held from the call
+    backed.reset();           // the service goes while the call is out
+    gate->mark_ready();
+    s.scheduler.run_until_idle();
+    CHECK(done);
+    CHECK(message == "battery: join: no secrets");
+}
