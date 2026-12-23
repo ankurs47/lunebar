@@ -136,7 +136,7 @@ Value CompositorService::call(std::string_view method, std::span<const Value> ar
     if (!result) {
         throw contract::HostError::invalid(result.error());
     }
-    return Value();
+    return {};
 }
 
 } // namespace lunebar::services::compositor

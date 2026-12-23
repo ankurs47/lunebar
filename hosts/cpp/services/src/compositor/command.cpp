@@ -87,7 +87,7 @@ std::string Command::describe() const {
     case Kind::CloseWindow:
         return std::format("CloseWindow(\"{}\")", id);
     case Kind::MoveWindow:
-        return std::format("MoveWindow {{ window: \"{}\", workspace: \"{}\" }}", id, workspace);
+        return std::format(R"(MoveWindow {{ window: "{}", workspace: "{}" }})", id, workspace);
     case Kind::SetKeyboardLayout:
         return std::format("SetKeyboardLayout({})", index);
     case Kind::NextKeyboardLayout:
