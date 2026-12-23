@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <stop_token>
@@ -46,7 +47,8 @@ private:
     struct State {
         enum class Status : std::uint8_t { Pending, Ready, Failed };
         Status status = Status::Pending;
-        std::optional<Error> failure;
+        // An exception_ptr, so a waiter rethrows without copying an `Error` mid-throw.
+        std::exception_ptr failure;
         std::uint64_t next_waiter_id = 0;
         std::vector<Waiter> waiters;
     };

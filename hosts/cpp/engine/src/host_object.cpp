@@ -8,6 +8,7 @@
 #include <format>
 #include <memory>
 #include <span>
+#include <tuple>
 
 namespace lunebar::engine {
 
@@ -78,7 +79,7 @@ void install_host_function(EngineState& state, JSValueConst host, contract::Name
         JS_NewCClosure(ctx, call_host_function, name.c_str(), free_binding, 0, 0, binding.get());
     // The closure owns the binding once it exists, even when installing it then fails.
     if (!JS_IsException(function)) {
-        (void)binding.release();
+        std::ignore = binding.release();
     }
     set_function(ctx, host, name, function);
 }

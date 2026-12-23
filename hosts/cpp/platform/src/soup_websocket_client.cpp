@@ -174,6 +174,7 @@ SoupWebSocketClient::connect(core::WebSocketRequest request, core::WebSocketCall
             }
         }));
     std::vector<char*> protocols; // libsoup takes them mutable, though it only reads them
+    protocols.reserve(request.protocols.size() + 1);
     for (auto& protocol : request.protocols) {
         protocols.push_back(protocol.data());
     }

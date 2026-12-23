@@ -123,7 +123,7 @@ template <typename T> std::optional<T> whole(const Value& value) {
 // The `fill_*` functions fill `out` (already initialised to the property's type) from `value`;
 // each returns what was expected when it does not fit, else an empty string.
 
-std::string fill_number(GValue* out, GType type, const Value& value) {
+std::string_view fill_number(GValue* out, GType type, const Value& value) {
     if (type == G_TYPE_BOOLEAN) {
         const auto flag = value.as_bool();
         if (!flag) {
@@ -153,7 +153,7 @@ std::string fill_number(GValue* out, GType type, const Value& value) {
     return {};
 }
 
-std::string fill_string(GValue* out, const Value& value) {
+std::string_view fill_string(GValue* out, const Value& value) {
     if (!value.is_null() && !value.as_str()) {
         return "a string";
     }
@@ -165,7 +165,7 @@ std::string fill_string(GValue* out, const Value& value) {
     return {};
 }
 
-std::string fill_file(GValue* out, const Value& value) {
+std::string_view fill_file(GValue* out, const Value& value) {
     if (value.is_null()) {
         g_value_set_object(out, nullptr);
         return {};
@@ -193,27 +193,27 @@ std::string fill_widget(GValue* out, GType type, const Value& value,
     }
     GtkWidget* const widget = lookup(*id).gobj();
     // A handle of another kind of widget is not a value of this property's type.
-    if (!g_type_is_a(G_OBJECT_TYPE(widget), type)) {
-        return std::format("a {}", g_type_name(type));
+    if (g_type_is_a(G_OBJECT_TYPE(widget), type) != FALSE) {
+        g_value_set_object(out, widget);
+        return {};
     }
-    g_value_set_object(out, widget);
-    return {};
+    return std::format("a {}", g_type_name(type));
 }
 
 std::string fill(GValue* out, GType type, const Value& value,
                  const PropertyBinder::WidgetLookup& lookup) {
     if (type == G_TYPE_BOOLEAN || type == G_TYPE_INT || type == G_TYPE_UINT ||
         type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE) {
-        return fill_number(out, type, value);
+        return std::string(fill_number(out, type, value));
     }
     if (type == G_TYPE_STRING) {
-        return fill_string(out, value);
+        return std::string(fill_string(out, value));
     }
     if (g_type_is_a(type, G_TYPE_ENUM)) {
         return to_enum(type, value, out);
     }
     if (g_type_is_a(type, G_TYPE_FILE)) {
-        return fill_file(out, value);
+        return std::string(fill_file(out, value));
     }
     if (g_type_is_a(type, GTK_TYPE_WIDGET)) {
         return fill_widget(out, type, value, lookup);
@@ -262,9 +262,9 @@ void PropertyBinder::set(GObject* object, std::string_view name, const Value& va
     ScopedValue converted(G_PARAM_SPEC_VALUE_TYPE(spec));
     const auto expected = fill(converted.get(), G_PARAM_SPEC_VALUE_TYPE(spec), value, lookup_);
     // GLib calls a null object "invalid", so only the numbers and enums are range-checked.
-    const auto checked = !g_type_is_a(G_PARAM_SPEC_VALUE_TYPE(spec), G_TYPE_OBJECT);
-    const auto valid =
-        expected.empty() && (!checked || (g_param_value_is_valid(spec, converted.get()) != 0));
+    const bool is_object = g_type_is_a(G_PARAM_SPEC_VALUE_TYPE(spec), G_TYPE_OBJECT) != FALSE;
+    const bool valid =
+        expected.empty() && (is_object || g_param_value_is_valid(spec, converted.get()) != FALSE);
     if (valid) {
         g_object_set_property(holder, spec->name, converted.get());
     }

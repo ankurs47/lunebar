@@ -17,7 +17,7 @@ namespace {
 
 // How deep JS may recurse: QuickJS's 1 MB default overflows on a chain of 1000 derives
 // (tools/bench/signals.js). JS runs on the main thread, whose stack is 8 MB.
-constexpr std::size_t kMaxStack = 4U * 1024U * 1024U;
+constexpr std::size_t kMaxStack = std::size_t{4} * 1024 * 1024;
 
 // Marks the host as running JS for the guard's life, so a throw out of a host function leaves
 // neither the mark nor the clock set (the next entry would queue its deliveries forever).
@@ -40,8 +40,9 @@ void track_rejection(JSContext* /*unused*/, JSValueConst promise, JSValueConst r
                      void* opaque) noexcept {
     try {
         static_cast<EngineState*>(opaque)->track_rejection(promise, reason, handled);
-    } catch (...) {
-        // Out of memory while noting a rejection: it goes unreported.
+    } catch (...) { // NOLINT(bugprone-empty-catch)
+        // This is a noexcept C callback with nowhere to report to: out of memory while noting a
+        // rejection leaves it unreported.
     }
 }
 

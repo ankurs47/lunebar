@@ -40,8 +40,9 @@ std::optional<std::chrono::seconds> retry_after_seconds(std::string_view value,
                                                         std::chrono::system_clock::time_point now) {
     value = trimmed(value);
     long long seconds = 0;
-    const auto* end = value.data() + value.size();
-    const auto parsed = std::from_chars(value.data(), end, seconds);
+    const auto* const begin = std::to_address(value.begin());
+    const auto* const end = std::to_address(value.end());
+    const auto parsed = std::from_chars(begin, end, seconds);
     if (parsed.ec == std::errc() && parsed.ptr == end && seconds >= 0) {
         return std::chrono::seconds(seconds);
     }
