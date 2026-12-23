@@ -187,6 +187,9 @@ void UPower::add_listed(const std::vector<Glib::DBusObjectPathString>& paths) {
         }
     }
     follow_devices();
+    // The display device's proxy may have finished before the root's, and a list with nothing new
+    // makes no proxy to tell us: this is the snapshot's first chance.
+    refresh();
 }
 
 // The display device is always followed; it has no properties while UPower has no owner.
