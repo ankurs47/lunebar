@@ -4,7 +4,7 @@
 #include "lunebar/core/files.hpp"
 
 #include <gdkmm/display.h>
-#include <sigc++/connection.h>
+#include <sigc++/scoped_connection.h>
 
 #include <filesystem>
 #include <functional>

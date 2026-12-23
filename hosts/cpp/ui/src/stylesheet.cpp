@@ -3,6 +3,8 @@
 #include "lunebar/core/css_imports.hpp"
 #include "lunebar/core/log.hpp"
 
+#include <sigc++/scoped_connection.h>
+
 #include <algorithm>
 #include <format>
 
@@ -22,26 +24,30 @@ constexpr const char* kSchemeProperty = "prefers-color-scheme";
 
 // Both are GTK 4.20's, and gtkmm wraps them only from then on: found by name, so older GTK still
 // runs without them.
+const GParamSpec* scheme_spec(const Glib::RefPtr<Gtk::Settings>& settings) {
+    return settings
+               ? g_object_class_find_property(G_OBJECT_GET_CLASS(settings->gobj()), kSchemeSetting)
+               : nullptr;
+}
+
 void apply_scheme(Gtk::CssProvider& provider, const Glib::RefPtr<Gdk::Display>& display) {
     // The display's own settings, as `Styles` watches: not the default display's.
     const auto settings = Gtk::Settings::get_for_display(display);
-    if (!follows_color_scheme(*settings) ||
-        g_object_class_find_property(G_OBJECT_GET_CLASS(provider.gobj()), kSchemeProperty) ==
-            nullptr) {
+    const GParamSpec* const from = scheme_spec(settings);
+    if (from == nullptr || g_object_class_find_property(G_OBJECT_GET_CLASS(provider.gobj()),
+                                                        kSchemeProperty) == nullptr) {
         return;
     }
     Glib::ValueBase value;
-    value.init(G_PARAM_SPEC_VALUE_TYPE(
-        g_object_class_find_property(G_OBJECT_GET_CLASS(settings->gobj()), kSchemeSetting)));
+    value.init(G_PARAM_SPEC_VALUE_TYPE(from));
     settings->get_property_value(kSchemeSetting, value);
     provider.set_property_value(kSchemeProperty, value);
 }
 
 } // namespace
 
-bool follows_color_scheme(Gtk::Settings& settings) {
-    return g_object_class_find_property(G_OBJECT_GET_CLASS(settings.gobj()), kSchemeSetting) !=
-           nullptr;
+bool follows_color_scheme(const Glib::RefPtr<Gtk::Settings>& settings) {
+    return scheme_spec(settings) != nullptr;
 }
 
 struct Stylesheet::ParseErrors {
@@ -128,7 +134,7 @@ Glib::RefPtr<Gtk::CssProvider> Stylesheet::parse(ParseErrors& errors) const {
             std::ranges::find(embedded_, source_.built_in, &contract::EmbeddedFile::path);
         next->load_from_string(std::string(found != embedded_.end() ? found->source : ""));
     } else {
-        next->load_from_file(Gio::File::create_for_path(source_.file.string()));
+        next->load_from_path(source_.file.string());
     }
     errors.connection.disconnect();
     return next;

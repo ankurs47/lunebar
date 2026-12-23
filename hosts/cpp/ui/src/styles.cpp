@@ -93,9 +93,7 @@ Styles::Styles(Glib::RefPtr<Gdk::Display> display, std::filesystem::path config_
     follow_color_scheme();
 }
 
-Styles::~Styles() {
-    watches_.clear();
-}
+Styles::~Styles() = default; // here, where `Sheets` is complete
 
 void Styles::configure(std::string_view theme, bool base_style) {
     set_base(base_style);
@@ -135,7 +133,7 @@ void Styles::set_theme(std::string_view name) {
 
 void Styles::follow_color_scheme() {
     const auto settings = Gtk::Settings::get_for_display(display_);
-    if (!follows_color_scheme(*settings)) {
+    if (!follows_color_scheme(settings)) {
         return;
     }
     scheme_connection_ = settings->connect_property_changed("gtk-interface-color-scheme", [this] {

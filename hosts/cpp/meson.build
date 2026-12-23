@@ -273,7 +273,8 @@ if get_option('tests')
             meson.current_source_dir() / 'pick/src',
         ],
     )
-    # `ui` is GTK on top of the protocol's values: `core`, `contract` and GLib/GTK, nothing else.
+    # `ui` is GTK on top of the protocol's values: `core`, `contract` and GLib/GTK through their
+    # C++ bindings (glibmm, giomm, gtkmm, gdkmm, pangomm, sigc++), nothing else.
     test(
         'ui_layer_check',
         python3,
@@ -286,6 +287,9 @@ if get_option('tests')
             '--allow-system', 'glib',
             '--allow-system', 'gio',
             '--allow-system', 'gtk',
+            '--allow-system', 'gdk',
+            '--allow-system', 'pango',
+            '--allow-system', 'sigc++',
             meson.current_source_dir() / 'include/lunebar/ui',
             meson.current_source_dir() / 'ui/src',
         ],
