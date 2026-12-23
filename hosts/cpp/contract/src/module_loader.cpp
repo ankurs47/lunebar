@@ -114,7 +114,7 @@ core::Result<std::string> ModuleLoader::load(std::string_view name) {
     if (!source) {
         return std::unexpected(core::Error::failed(std::format("can't read {}", name)));
     }
-    core::push_unique(loaded_, std::string(name));
+    core::push_unique(loaded_, name);
     return *std::move(source);
 }
 
