@@ -131,8 +131,8 @@ public:
 private:
     void accept(const Connection& connection) {
         connections_.spawn(
-            [](std::stop_token stop, Server* self, Connection connection) -> core::Task<void> {
-                co_await self->serve(connection, stop);
+            [](std::stop_token stop, Server* self, Connection accepted) -> core::Task<void> {
+                co_await self->serve(accepted, stop);
                 self->handler_.replied();
             },
             this, connection);

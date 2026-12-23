@@ -85,6 +85,9 @@ struct Fixture {
     int replied = 0;
     std::optional<std::string> heard;
 
+    // A server dropped in the test cancelled its reads: they end on the loop, which frees them.
+    ~Fixture() { loop.pump_for(50ms); }
+
     // Coroutines of their own: a lambda's captures would be gone with the closure.
     static core::Task<std::string> echo(Fixture* self, std::string line) {
         self->heard = line;
