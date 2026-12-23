@@ -5,6 +5,7 @@
 #include "lunebar/testing/fake_scheduler.hpp"
 
 #include "../src/functions.hpp"
+#include "../src/time_handlers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -40,6 +41,17 @@ constexpr contract::EmbeddedFile kFiles[] = {
     {"t/bad_timeout.js", "try { __host.timeout('soon', false, 7); } catch (e) {\n"
                          "  __host.record(`${e.name}: ${e.message}`);\n}\n"
                          "try { __host.timeout(5); } catch (e) { __host.record(e.name); }\n"},
+    {"t/idle.js",
+     "__host.set_dispatch((id, kind, payload) => __host.record(`${id}:${kind}`));\n"
+     "__host.idle('low', 1);\n__host.idle('before_draw', 2);\n"
+     "__host.free(__host.idle('low', 3));\n"
+     "try { __host.idle('soon', 4); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"},
+    {"t/format_time.js",
+     "__host.record(__host.format_time('%F %H:%M', 1_767_350_527_500_000, 'Asia/Kolkata'));\n"
+     "try { __host.format_time('%Y', 0, 'Mars/Olympus'); } catch (e) {\n"
+     "  __host.record(`${e.name}: ${e.message}`);\n}\n"
+     "const resumes = __host.resumes(5);\n"
+     "__host.record(JSON.stringify(__host.handle_counts()));\n__host.free(resumes);\n"},
     {"t/request.js", "__host.set_dispatch((id, kind, payload) => "
                      "__host.record(`${id}:${kind}:${JSON.stringify(payload)}`));\n"
                      "globalThis.owner = __host.token();\n"
@@ -201,7 +213,6 @@ struct Fixture {
             });
     }
 
-
     void import_ok(std::string_view specifier) {
         const auto result = bridge->import(specifier);
         INFO((result ? std::string() : result.error().describe()));
@@ -242,6 +253,28 @@ TEST_CASE("a freed timeout never fires") {
     CHECK(f.scheduler.pending_timers() == 0);
     f.scheduler.advance(1s);
     CHECK(f.records.empty());
+}
+
+TEST_CASE("idle callbacks run by priority and a freed one never runs") {
+    Fixture f;
+    f.import_ok("lunebar:/t/idle.js");
+    REQUIRE(f.records.size() == 1);
+    CHECK(f.records[0] == "TypeError: no priority 'soon'");
+    f.scheduler.run_until_idle();
+    CHECK(f.records.size() == 3);
+    CHECK(f.records[1] == "2:ended");
+    CHECK(f.records[2] == "1:ended");
+    CHECK(f.counts().empty());
+}
+
+TEST_CASE("format_time formats in a zone, refuses an unknown one, and resumes is a handle") {
+    Fixture f;
+    f.import_ok("lunebar:/t/format_time.js");
+    REQUIRE(f.records.size() == 3);
+    CHECK(f.records[0] == "2026-01-02 16:12");
+    CHECK(f.records[1] == "TypeError: unknown time zone 'Mars/Olympus'");
+    CHECK(f.records[2] == R"({"timers":1})");
+    CHECK(f.counts().empty());
 }
 
 TEST_CASE("a call with wrong arguments throws at the call and registers nothing") {

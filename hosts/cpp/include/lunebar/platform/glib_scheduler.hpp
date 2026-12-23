@@ -28,19 +28,19 @@ public:
 
     [[nodiscard]] core::Clock::time_point now() const override;
     void post(std::move_only_function<void()> fn) override;
-    void idle(std::move_only_function<void()> fn) override;
+    [[nodiscard]] core::TimerId idle(core::IdlePriority priority,
+                                     std::move_only_function<void()> fn) override;
     [[nodiscard]] core::TimerId after(std::chrono::milliseconds delay,
                                       std::move_only_function<void()> fn) override;
     void cancel_timer(core::TimerId id) override;
 
 private:
-    void attach_idle(int priority, std::move_only_function<void()> fn);
     [[nodiscard]] bool on_owner_thread() const noexcept;
 
     Glib::RefPtr<Glib::MainContext> context_;
     std::thread::id owner_;
     core::TimerId next_id_ = 1;
-    std::unordered_map<core::TimerId, Glib::RefPtr<Glib::TimeoutSource>> timers_;
+    std::unordered_map<core::TimerId, Glib::RefPtr<Glib::Source>> timers_;
 };
 
 } // namespace lunebar::platform

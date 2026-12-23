@@ -166,7 +166,7 @@ TEST_CASE("GlibScheduler runs posts before idles, fires timers, and cancels them
     GlibScheduler sched(loop.get());
 
     std::vector<std::string> order;
-    sched.idle([&order] { order.emplace_back("idle"); });
+    (void)sched.idle(core::IdlePriority::Default, [&order] { order.emplace_back("idle"); });
     sched.post([&order] { order.emplace_back("post"); });
     REQUIRE(loop.pump([&order] { return order.size() == 2; }));
     REQUIRE(order == std::vector<std::string>{"post", "idle"});
@@ -180,6 +180,22 @@ TEST_CASE("GlibScheduler runs posts before idles, fires timers, and cancels them
     REQUIRE(loop.pump([&fired] { return fired; }));
     loop.pump_for(30ms);
     REQUIRE_FALSE(cancelled_fired);
+}
+
+TEST_CASE("GlibScheduler idles run by priority and a cancelled one never runs",
+          "[platform][scheduler]") {
+    TestContext loop;
+    GlibScheduler sched(loop.get());
+
+    std::vector<std::string> order;
+    (void)sched.idle(core::IdlePriority::Low, [&order] { order.emplace_back("low"); });
+    const auto cancelled =
+        sched.idle(core::IdlePriority::Default, [&order] { order.emplace_back("cancelled"); });
+    (void)sched.idle(core::IdlePriority::BeforeDraw, [&order] { order.emplace_back("before"); });
+    sched.cancel_timer(cancelled);
+    REQUIRE(loop.pump([&order] { return order.size() == 2; }));
+    loop.pump_for(30ms);
+    REQUIRE(order == std::vector<std::string>{"before", "low"});
 }
 
 TEST_CASE("GlibScheduler::post is thread-safe and a failing job does not escape",

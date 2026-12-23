@@ -6,6 +6,7 @@ core_sources = files(
     'src/primitives.cpp',
     'src/task.cpp',
     'src/text.cpp',
+    'src/time.cpp',
     'src/thread_pool.cpp',
 )
 

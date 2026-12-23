@@ -15,8 +15,10 @@ void FakeScheduler::post(std::move_only_function<void()> fn) {
     post_cv_.notify_all();
 }
 
-void FakeScheduler::idle(std::move_only_function<void()> fn) {
-    idles_.push_back(std::move(fn));
+core::TimerId FakeScheduler::idle(core::IdlePriority priority, std::move_only_function<void()> fn) {
+    const core::TimerId id = next_id_++;
+    idles_.push_back(IdleEntry{.id = id, .priority = priority, .fn = std::move(fn)});
+    return id;
 }
 
 core::TimerId FakeScheduler::after(std::chrono::milliseconds delay,
@@ -28,6 +30,7 @@ core::TimerId FakeScheduler::after(std::chrono::milliseconds delay,
 }
 
 void FakeScheduler::cancel_timer(core::TimerId id) {
+    std::erase_if(idles_, [id](const IdleEntry& entry) { return entry.id == id; });
     std::erase_if(timers_, [id](const TimerEntry& entry) { return entry.id == id; });
 }
 
@@ -51,8 +54,11 @@ void FakeScheduler::run_until_idle() {
             continue;
         }
         if (!idles_.empty()) {
-            auto fn = std::move(idles_.front());
-            idles_.pop_front();
+            // The most urgent priority first, in the order queued within one.
+            const auto next = std::ranges::min_element(
+                idles_, {}, [](const IdleEntry& entry) { return entry.priority; });
+            auto fn = std::move(next->fn);
+            idles_.erase(next);
             fn();
             continue;
         }
