@@ -4,6 +4,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
+#include <future>
+
 using namespace std::chrono_literals;
 using namespace lunebar;
 using core::AppEntry;
@@ -141,6 +144,30 @@ TEST_CASE("faking the apps during a read is not undone by it", "[core][apps]") {
     f.scheduler.run_until_idle();
     CHECK(f.index.lookup_now("faked")->has_value());
     CHECK_FALSE(f.index.lookup_now("real")->has_value());
+}
+
+TEST_CASE("a stale read that fails leaves the newer read's change note alone", "[core][apps]") {
+    Fixture f;
+    std::promise<void> release;
+    std::atomic<bool> first = true;
+    f.source.while_reading = [&] {
+        if (first.exchange(false)) {
+            release.get_future().wait(); // read A is held open
+        }
+    };
+    f.source.fail(core::Error::failed("no apps"));
+    CHECK_FALSE(f.index.lookup_now("code")); // read A, to fail
+    f.index.fake({app("faked")});            // A is stale now
+    f.index.changed();
+    CHECK_FALSE(f.index.lookup_now("code")); // read B
+    f.index.changed();                       // B is stale: it must read again
+    f.source.succeed();
+    f.source.set({app("code")});
+    release.set_value();
+    f.settle();
+    CHECK(f.index.lookup_now("code")->has_value());
+    // A, B (thrown away for the change), and C.
+    CHECK(f.source.reads() == 3);
 }
 
 TEST_CASE("a lookup that is stopped does not stop the read", "[core][apps]") {

@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,13 +32,26 @@ public:
         failure_.reset();
     }
 
+    /// Runs on the worker of each read once it has decided whether to fail, and before it
+    /// answers: a test holds a read open here. Set before the first read.
+    std::function<void()> while_reading;
+
     [[nodiscard]] std::vector<core::AppEntry> read() override {
         reads_.fetch_add(1);
-        const std::scoped_lock lock(mutex_);
-        if (failure_) {
-            throw *failure_;
+        std::optional<core::Error> failure;
+        std::vector<core::AppEntry> entries;
+        {
+            const std::scoped_lock lock(mutex_);
+            failure = failure_;
+            entries = entries_;
         }
-        return entries_;
+        if (while_reading) {
+            while_reading();
+        }
+        if (failure) {
+            throw *failure;
+        }
+        return entries;
     }
 
 private:

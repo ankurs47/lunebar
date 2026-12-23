@@ -96,9 +96,11 @@ Task<void> AppIndex::read() {
             entries = co_await pool_.run(scheduler_, scope_.stop_token(),
                                          [this] { return source_.read(); });
         } catch (const Error& error) {
-            // A change noted during this read is moot: the next read starts from scratch.
-            dirty_ = false;
+            // Only the current read's state is touched: a read `fake` made stale may fail while a
+            // newer one runs, and its change notes are that read's.
             if (generation == generation_) {
+                // A change noted during this read is moot: the next read starts from scratch.
+                dirty_ = false;
                 state_ = State::Unread;
                 gate_.mark_failed(error);
             }
