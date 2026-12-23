@@ -35,6 +35,10 @@ namespace Gtk {
 class Widget;
 }
 
+namespace lunebar::platform::dbus {
+class Buses;
+}
+
 namespace lunebar::bridge {
 
 class Bridge;
@@ -45,6 +49,7 @@ class Bridge;
     return kind == "ended" || kind == "err";
 }
 class CoreHandlers;
+class DbusHandlers;
 class GeometryHandlers;
 class IconHandlers;
 class IoHandlers;
@@ -109,6 +114,8 @@ struct Options {
     core::AppLauncher& launcher;
     /// The built-in services (one of each for every runtime of the process).
     services::Registry& services;
+    /// The buses `dbus_*` may name.
+    platform::dbus::Buses& buses;
     /// Whether the compositor gives keys to a layer surface asked on demand (`caps.entry_keys`):
     /// an `entry` in a dropdown then asks for them.
     bool entry_keys = false;
@@ -166,6 +173,7 @@ public:
     [[nodiscard]] core::AppIndex& apps() noexcept { return options_.apps; }
     [[nodiscard]] core::AppLauncher& launcher() noexcept { return options_.launcher; }
     [[nodiscard]] services::Registry& services() noexcept { return options_.services; }
+    [[nodiscard]] platform::dbus::Buses& buses() noexcept { return options_.buses; }
     [[nodiscard]] bool entry_keys() const noexcept { return options_.entry_keys; }
     [[nodiscard]] const std::filesystem::path& config_dir() const noexcept {
         return options_.info.config_dir;
@@ -216,6 +224,7 @@ private:
     contract::ResourceTable handles_;
     std::unique_ptr<contract::EngineHost> host_;
     std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<DbusHandlers> dbus_handlers_;
     std::unique_ptr<GeometryHandlers> geometry_handlers_;
     std::unique_ptr<IconHandlers> icon_handlers_;
     std::unique_ptr<IoHandlers> io_handlers_;
