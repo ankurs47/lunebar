@@ -21,7 +21,8 @@ public:
         std::function<void(Facility, Operation, std::uint32_t index)> event;
     };
 
-    /// A list query's items, then its end (also for a failed one).
+    /// A list query's items, then its end (also for a failed one, and from inside the query call
+    /// itself when libpulse refuses to start it).
     template <typename T> struct Listing {
         std::function<void(T)> item;
         std::function<void()> end;
