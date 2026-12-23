@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lunebar/contract/resource.hpp"
+#include "lunebar/core/files.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
 
@@ -36,6 +37,18 @@ private:
 
     core::TaskScope scope_;
     std::stop_callback<Stopper> link_; // after `scope_`: it unlinks before the scope goes
+};
+
+/// A `watch_file`: freeing it stops the watch.
+class WatchResource final : public contract::Resource {
+public:
+    explicit WatchResource(std::unique_ptr<core::FileWatch> watch) noexcept
+        : watch_(std::move(watch)) {}
+
+    [[nodiscard]] std::string_view kind() const noexcept override { return "watches"; }
+
+private:
+    std::unique_ptr<core::FileWatch> watch_;
 };
 
 /// A pending `timeout`: freeing it removes the timer.

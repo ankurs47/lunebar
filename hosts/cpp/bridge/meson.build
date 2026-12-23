@@ -2,6 +2,7 @@ bridge_sources = files(
     'src/bridge.cpp',
     'src/core_handlers.cpp',
     'src/io_handlers.cpp',
+    'src/picture_loader.cpp',
     'src/process_stream.cpp',
     'src/registrar.cpp',
     'src/time_handlers.cpp',

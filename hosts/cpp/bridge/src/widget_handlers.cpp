@@ -14,7 +14,8 @@ using contract::HostError;
 using contract::Value;
 
 WidgetHandlers::WidgetHandlers(Bridge& bridge)
-    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id); }) {
+    : bridge_(bridge), properties_([this](std::uint32_t id) { return require(id); }),
+      pictures_(bridge) {
 }
 
 GtkWidget* WidgetHandlers::find(std::uint32_t id) const {
@@ -35,7 +36,13 @@ Value WidgetHandlers::widget(std::string type) {
 }
 
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
-    properties_.set(G_OBJECT(require(widget)), property, value);
+    const auto target = require(widget);
+    // Decoding an image waits for the pool, never the main thread.
+    if (GTK_IS_PICTURE(target) && property == "file") {
+        pictures_.set_file(widget, GTK_PICTURE(target), value);
+        return {};
+    }
+    properties_.set(G_OBJECT(target), property, value);
     return {};
 }
 
