@@ -6,7 +6,7 @@ using namespace lunebar::services::battery;
 
 namespace {
 
-template <typename T> Glib::VariantBase of(T value) {
+template <typename T> Glib::VariantBase of(const T& value) {
     return Glib::Variant<T>::create(value);
 }
 

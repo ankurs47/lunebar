@@ -46,13 +46,13 @@ std::string_view state_name(std::uint32_t state) {
 
 // UPower's `Type`.
 std::string_view kind_name(std::uint32_t type) {
-    constexpr std::array<std::string_view, 29> kKinds{
+    constexpr std::array<std::string_view, 29> kinds{
         "unknown",      "line_power", "battery",  "ups",          "monitor",          "mouse",
         "keyboard",     "pda",        "phone",    "media_player", "tablet",           "computer",
         "gaming_input", "pen",        "touchpad", "modem",        "network",          "headset",
         "speakers",     "headphones", "video",    "other_audio",  "remote_control",   "printer",
         "scanner",      "camera",     "wearable", "toy",          "bluetooth_generic"};
-    return type < kKinds.size() ? kKinds[type] : "unknown";
+    return type < kinds.size() ? kinds[type] : "unknown";
 }
 
 std::optional<double> seconds(const Properties& properties, const std::string& name) {

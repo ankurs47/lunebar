@@ -48,7 +48,7 @@ Device device_of(const Value& value) {
 Snapshot battery_snapshot_of(const Value& value) {
     Snapshot snapshot;
     snapshot.on_battery = value.get("on_battery").as_bool().value_or(false);
-    if (const auto display = value.get("display"); !display.is_null()) {
+    if (const auto& display = value.get("display"); !display.is_null()) {
         snapshot.display = device_of(display);
     }
     for (const auto& device : value.get("devices").items()) {
