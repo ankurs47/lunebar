@@ -3,6 +3,7 @@
 #include "lunebar/contract/generated/service_tables.hpp"
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/services/audio/pulse.hpp"
+#include "lunebar/services/arguments.hpp"
 #include "lunebar/services/audio/writes.hpp"
 #include "lunebar/services/options.hpp"
 
@@ -61,12 +62,7 @@ Request request_of(const WriteTarget& write, const Value& value) {
 }
 
 std::string id_arg(std::string_view method, std::span<const Value> args, std::size_t at) {
-    const auto id = at < args.size() ? args[at].as_str() : std::nullopt;
-    if (!id) {
-        throw HostError::invalid(
-            std::format("audio: {}: argument {} must be an id", method, at + 1));
-    }
-    return std::string(*id);
+    return id_argument("audio", method, args, at);
 }
 
 std::expected<double, std::string> max_volume_of(std::string_view name, const Value& value) {

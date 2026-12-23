@@ -2,6 +2,8 @@
 
 #include "lunebar/services/battery/service.hpp"
 
+#include "fake_fields.hpp"
+
 #include <algorithm>
 #include <array>
 
@@ -16,19 +18,6 @@ constexpr std::array<std::string_view, 8> kKinds{"battery", "line_power", "mouse
                                                  "headset", "headphones", "phone", "unknown"};
 constexpr std::array<std::string_view, 6> kStates{"charging",     "discharging", "full",
                                                   "not_charging", "empty",       "unknown"};
-
-// The listed name `value` says, so a device's text is always one of the known ones.
-std::string_view known(const Value& value, std::span<const std::string_view> names,
-                       std::string_view otherwise) {
-    const auto text = value.as_str();
-    const auto found = text ? std::ranges::find(names, *text) : names.end();
-    return found == names.end() ? otherwise : *found;
-}
-
-std::optional<std::string> text(const Value& value, std::string_view key) {
-    const auto found = value.get(key).as_str();
-    return found ? std::optional(std::string(*found)) : std::nullopt;
-}
 
 Device device_of(const Value& value) {
     return {.id = text(value, "id").value_or(""),
