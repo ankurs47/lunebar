@@ -153,6 +153,7 @@ void Displays::keep_known(std::vector<Monitor> found) {
 
 void Displays::read_monitors() {
     std::vector<std::uint32_t> buses;
+    buses.reserve(monitors_.size());
     for (const auto& monitor : monitors_) {
         buses.push_back(monitor.found.bus);
     }
