@@ -37,7 +37,16 @@ public:
     [[nodiscard]] std::unique_ptr<core::ProcessStream>
     spawn(const core::ProcessSpec& spec, core::ProcessCallbacks callbacks) override;
 
+    void spawn_detached(const std::vector<std::string>& argv) override {
+        detached_.push_back(argv);
+    }
+
+    [[nodiscard]] const std::vector<std::vector<std::string>>& detached() const noexcept {
+        return detached_;
+    }
+
 private:
+    std::vector<std::vector<std::string>> detached_;
     core::Scheduler& scheduler_;
     RunHandler run_handler_;
     SpawnHandler spawn_handler_;

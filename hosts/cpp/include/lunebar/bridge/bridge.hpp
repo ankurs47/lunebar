@@ -4,6 +4,7 @@
 #include "lunebar/contract/engine_host.hpp"
 #include "lunebar/contract/generated/host_bindings.hpp"
 #include "lunebar/contract/resource.hpp"
+#include "lunebar/core/process.hpp"
 #include "lunebar/core/scheduler.hpp"
 #include "lunebar/core/task.hpp"
 
@@ -24,6 +25,7 @@ namespace lunebar::bridge {
 
 class Bridge;
 class CoreHandlers;
+class IoHandlers;
 class TimeHandlers;
 class WidgetHandlers;
 
@@ -66,6 +68,7 @@ using EngineFactory =
 
 struct Options {
     core::Scheduler& scheduler;
+    core::ProcessExecutor& processes;
     RuntimeInfo info;
     std::span<const contract::EmbeddedFile> files;
     EngineFactory make_engine;
@@ -110,6 +113,7 @@ public:
     [[nodiscard]] contract::ResourceTable& handles() noexcept { return handles_; }
     [[nodiscard]] const contract::ResourceTable& handles() const noexcept { return handles_; }
     [[nodiscard]] core::Scheduler& scheduler() noexcept { return options_.scheduler; }
+    [[nodiscard]] core::ProcessExecutor& processes() noexcept { return options_.processes; }
     [[nodiscard]] const std::vector<std::string>& tracked_modules() const noexcept {
         return tracked_;
     }
@@ -141,6 +145,7 @@ private:
     contract::ResourceTable handles_;
     std::unique_ptr<contract::EngineHost> host_;
     std::unique_ptr<CoreHandlers> core_handlers_;
+    std::unique_ptr<IoHandlers> io_handlers_;
     std::unique_ptr<TimeHandlers> time_handlers_;
     std::unique_ptr<WidgetHandlers> widget_handlers_;
     std::unique_ptr<contract::Engine> engine_;

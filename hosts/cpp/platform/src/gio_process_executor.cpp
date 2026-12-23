@@ -264,6 +264,21 @@ std::unique_ptr<core::ProcessStream> GioProcessExecutor::spawn(const ProcessSpec
     return std::make_unique<GioProcessStream>(std::move(session));
 }
 
+void GioProcessExecutor::spawn_detached(const std::vector<std::string>& argv) {
+    if (argv.empty()) {
+        throw core::Error::invalid_argument("an empty command");
+    }
+    try {
+        const auto flags =
+            Gio::Subprocess::Flags::STDOUT_SILENCE | Gio::Subprocess::Flags::STDERR_SILENCE;
+        auto process = Gio::Subprocess::create(argv, flags);
+        // The wait keeps the child's object alive until it exits, so it is reaped.
+        process->wait_async([process](Glib::RefPtr<Gio::AsyncResult>&) {});
+    } catch (const Glib::Error& error) {
+        throw error_from_glib(error);
+    }
+}
+
 core::Task<core::ProcessOutput>
 GioProcessExecutor::run(ProcessSpec spec, std::chrono::milliseconds timeout, std::stop_token stop) {
     if (stop.stop_requested()) {

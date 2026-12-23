@@ -2,9 +2,9 @@
 #include "lunebar/contract/host_error.hpp"
 #include "lunebar/core/log.hpp"
 #include "lunebar/engine/quickjs_engine.hpp"
+#include "lunebar/testing/fake_process_executor.hpp"
 #include "lunebar/testing/fake_scheduler.hpp"
 
-#include "../src/functions.hpp"
 #include "../src/time_handlers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -41,6 +41,23 @@ constexpr contract::EmbeddedFile kFiles[] = {
     {"t/bad_timeout.js", "try { __host.timeout('soon', false, 7); } catch (e) {\n"
                          "  __host.record(`${e.name}: ${e.message}`);\n}\n"
                          "try { __host.timeout(5); } catch (e) { __host.record(e.name); }\n"},
+    {"t/spawn.js",
+     "__host.set_dispatch((id, kind, payload) => "
+     "__host.record(`${kind}:${JSON.stringify(payload)}`));\n"
+     "globalThis.child = __host.spawn(['prog', 'x'], {A: 'b'}, true, 4);\n"
+     "__host.record(JSON.stringify(__host.handle_counts()));\n"
+     "__host.write(child, 'hello\\n');\n"
+     "try { __host.spawn([], {}, false, 5); } catch (e) { __host.record(e.name); }\n"
+     "try { __host.write(9999, 'x'); } catch (e) { __host.record(`${e.name}: ${e.message}`); }\n"
+     "__host.spawn_detached(['sleep', '1']);\n"
+     "try { __host.spawn_detached([]); } catch (e) { __host.record(e.name); }\n"},
+    {"t/spawn_freed.js", "__host.set_dispatch((id, kind) => __host.record(kind));\n"
+                         "__host.free(__host.spawn(['prog'], {}, false, 4));\n"},
+    {"t/spawn_free_on_last_line.js", "globalThis.child = __host.spawn(['prog'], {}, false, 4);\n"
+                                     "__host.set_dispatch((id, kind) => {\n"
+                                     "  __host.record(kind);\n"
+                                     "  if (kind === 'lines') __host.free(child);\n"
+                                     "});\n"},
     {"t/idle.js",
      "__host.set_dispatch((id, kind, payload) => __host.record(`${id}:${kind}`));\n"
      "__host.idle('low', 1);\n__host.idle('before_draw', 2);\n"
@@ -94,7 +111,8 @@ constexpr contract::EmbeddedFile kFiles[] = {
      "__host.quit();\n"
      "try { __host.token(); } catch (e) { __host.record(e.name); }\n"
      "try { __host.timeout(1, false, 3); } catch (e) { __host.record(e.name); }\n"
-     "try { __host.slow(1, 0, 3); } catch (e) { __host.record(e.name); }\n"},
+     "try { __host.slow(1, 0, 3); } catch (e) { __host.record(e.name); }\n"
+     "try { __host.spawn_detached(['sleep', '1']); } catch (e) { __host.record(e.name); }\n"},
     {"t/sync_ended.js", "__host.set_dispatch((id, kind) => __host.record(`${id}:${kind}`));\n"
                         "__host.record(String(__host.instant(4)));\n"
                         "__host.record(JSON.stringify(__host.handle_counts()));\n"},
@@ -146,6 +164,7 @@ struct Fixture {
     int live_streams = 0;
     int live_instant = 0;
     testing::FakeScheduler scheduler;
+    testing::FakeProcessExecutor processes{scheduler};
     std::ostringstream out;
     std::ostringstream err;
     std::vector<std::string> records;
@@ -155,6 +174,7 @@ struct Fixture {
     Fixture() {
         bridge = Bridge::start(Options{
             .scheduler = scheduler,
+            .processes = processes,
             .info = {.version = "1.2.3",
                      .config_dir = "/cfg",
                      .home_dir = "/home/x",
@@ -253,6 +273,142 @@ TEST_CASE("a freed timeout never fires") {
     CHECK(f.scheduler.pending_timers() == 0);
     f.scheduler.advance(1s);
     CHECK(f.records.empty());
+}
+
+namespace {
+
+/// A child that records what it was written and whether it is still alive.
+struct FakeChild final : core::ProcessStream {
+    FakeChild(std::string& sink, bool& flag) : written(sink), alive(flag) { alive = true; }
+    ~FakeChild() override { alive = false; }
+    void terminate() override {}
+    void kill() override {}
+    void write(std::string_view text) override { written += text; }
+
+    std::string& written;
+    bool& alive;
+};
+
+struct ChildPlan {
+    core::ProcessSpec spec;
+    core::ProcessCallbacks callbacks;
+    std::string written;
+    bool alive = false;
+
+    void install(Fixture& f) {
+        f.processes.on_spawn([this](const core::ProcessSpec& seen, core::ProcessCallbacks cbs) {
+            spec = seen;
+            callbacks = std::move(cbs);
+            return std::make_unique<FakeChild>(written, alive);
+        });
+    }
+};
+
+} // namespace
+
+TEST_CASE("a spawned child's output, stderr and end reach JS in order, and the handle goes") {
+    ChildPlan child; // before the fixture: what it still has queued calls back into the plan
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn.js");
+    CHECK(child.spec.argv == std::vector<std::string>{"prog", "x"});
+    CHECK(child.spec.env == std::vector<std::pair<std::string, std::string>>{{"A", "b"}});
+    CHECK(child.spec.stdin_pipe);
+    CHECK(child.written == "hello\n");
+    CHECK(f.processes.detached() == std::vector<std::vector<std::string>>{{"sleep", "1"}});
+    CHECK(f.records == std::vector<std::string>{R"({"streams":1})", "TypeError",
+                                                "Error: the stream is closed", "TypeError"});
+
+    f.records.clear();
+    child.callbacks.on_stdout("a\nb");
+    child.callbacks.on_stderr("oops\n");
+    child.callbacks.on_exit(3, std::nullopt);
+    CHECK(f.records ==
+          std::vector<std::string>{R"(lines:"a")", R"(lines:"b")",
+                                   R"(ended:{"error":null,"status":3,"stderr":"oops"})"});
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().empty());
+    CHECK_FALSE(child.alive);
+}
+
+TEST_CASE("a child's stderr tail keeps whole lines from its last 4 KiB") {
+    ChildPlan child;
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn.js");
+    f.records.clear();
+    for (int i = 0; i < 1000; ++i) {
+        child.callbacks.on_stderr(std::format("line {:04}\n", i));
+    }
+    child.callbacks.on_exit(1, "read failed");
+    REQUIRE(f.records.size() == 1);
+    CHECK_THAT(f.records[0],
+               Catch::Matchers::StartsWith(R"(ended:{"error":"read failed","status":1,)"));
+    // Whole lines only, the last ones: 4 KiB of 10-byte lines, `\n` written as two characters.
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring(R"("stderr":"line )"));
+    CHECK_THAT(f.records[0], Catch::Matchers::EndsWith(R"(line 0999"})"));
+    CHECK_FALSE(f.records[0].contains("line 0000"));
+    CHECK(f.records[0].size() < 5200);
+    CHECK(f.records[0].size() > 4400);
+}
+
+TEST_CASE("a stderr tail does not depend on where GIO split its reads") {
+    for (const bool together : {true, false}) {
+        ChildPlan child;
+        Fixture f;
+        child.install(f);
+        f.import_ok("lunebar:/t/spawn.js");
+        f.records.clear();
+        if (together) {
+            child.callbacks.on_stderr("\noops\n");
+        } else {
+            child.callbacks.on_stderr("\n");
+            child.callbacks.on_stderr("oops\n");
+        }
+        child.callbacks.on_exit(1, std::nullopt);
+        CHECK(f.records ==
+              std::vector<std::string>{R"(ended:{"error":null,"status":1,"stderr":"\noops"})"});
+    }
+}
+
+TEST_CASE("a cut at the start of a line keeps that line") {
+    ChildPlan child;
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn.js");
+    f.records.clear();
+    constexpr std::size_t cap = 4096; // ProcessStream::kStderrKept
+    // The kept 4096 bytes start exactly at the second long line: "old\n" goes, both others stay.
+    const std::string first(cap / 2 - 1, 'a');  // plus the newline: cap / 2
+    const std::string second(cap / 2 - 1, 'b'); // plus the newline: cap / 2
+    child.callbacks.on_stderr("old\n" + first + "\n" + second + "\n");
+    child.callbacks.on_exit(0, std::nullopt);
+    REQUIRE(f.records.size() == 1);
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring(first));
+    CHECK_THAT(f.records[0], Catch::Matchers::ContainsSubstring(second));
+    CHECK_FALSE(f.records[0].contains("old"));
+}
+
+TEST_CASE("freeing a stream from its last line stops the report") {
+    ChildPlan child;
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn_free_on_last_line.js");
+    child.callbacks.on_stdout("tail");
+    child.callbacks.on_exit(0, std::nullopt);
+    CHECK(f.records == std::vector<std::string>{"lines"});
+    f.scheduler.run_until_idle();
+    CHECK(f.counts().empty());
+}
+
+TEST_CASE("freeing a stream stops the child and it reports nothing") {
+    ChildPlan child;
+    Fixture f;
+    child.install(f);
+    f.import_ok("lunebar:/t/spawn_freed.js");
+    CHECK_FALSE(child.alive);
+    CHECK(f.records.empty());
+    CHECK(f.counts().empty());
 }
 
 TEST_CASE("idle callbacks run by priority and a freed one never runs") {
@@ -392,7 +548,8 @@ TEST_CASE("timer delays are limited to what a timer keeps and round up when coar
 TEST_CASE("shutdown from JS defers the engine and refuses what JS opens after it") {
     Fixture f;
     f.import_ok("lunebar:/t/quit_early.js");
-    CHECK(f.records == std::vector<std::string>{"Error", "Error", "Error"});
+    CHECK(f.records == std::vector<std::string>{"Error", "Error", "Error", "Error"});
+    CHECK(f.processes.detached().empty());
     CHECK(f.bridge->is_shut_down());
     f.bridge->shutdown();
     f.scheduler.run_until_idle();
