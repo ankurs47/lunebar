@@ -8,6 +8,10 @@
 
 typedef struct _GtkWidget GtkWidget;
 
+namespace Gtk {
+class Widget;
+}
+
 namespace lunebar::bridge {
 
 /// The `widgets` host functions: widgets by handle, their properties, classes and children.
@@ -37,6 +41,8 @@ private:
     [[nodiscard]] GtkWidget* find(std::uint32_t id) const;
     /// As `find`, but a missing widget is a TypeError.
     [[nodiscard]] GtkWidget* require(std::uint32_t id) const;
+    /// The same widget's gtkmm wrapper, held by its handle.
+    [[nodiscard]] Gtk::Widget& require_wrapper(std::uint32_t id) const;
 
     Bridge& bridge_;
     ui::PropertyBinder properties_;

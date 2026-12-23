@@ -30,6 +30,14 @@ GtkWidget* WidgetHandlers::require(std::uint32_t id) const {
     throw HostError::invalid(std::format("no widget {}", id));
 }
 
+Gtk::Widget& WidgetHandlers::require_wrapper(std::uint32_t id) const {
+    const auto* const resource = bridge_.handles().get_as<WidgetResource>(id);
+    if (resource == nullptr) {
+        throw HostError::invalid(std::format("no widget {}", id));
+    }
+    return resource->wrapper();
+}
+
 Value WidgetHandlers::widget(std::string type) {
     bridge_.require_running("widget");
     return {bridge_.handles().insert(std::make_unique<WidgetResource>(ui::make_widget(type)))};
@@ -38,7 +46,7 @@ Value WidgetHandlers::widget(std::string type) {
 Value WidgetHandlers::set(std::uint32_t widget, std::string property, const Value& value) {
     auto* const target = require(widget);
     // Decoding an image waits for the pool, never the main thread.
-    if (auto* const picture = dynamic_cast<Gtk::Picture*>(&ui::wrapped(target));
+    if (auto* const picture = dynamic_cast<Gtk::Picture*>(&require_wrapper(widget));
         picture != nullptr && property == "file") {
         pictures_.set_file(widget, picture->gobj(), value);
         return {};
@@ -54,7 +62,7 @@ Value WidgetHandlers::get(std::uint32_t widget, std::string property) {
 
 Value WidgetHandlers::classes(std::uint32_t widget, std::vector<std::string> add,
                               std::vector<std::string> remove) {
-    auto& target = ui::wrapped(require(widget));
+    auto& target = require_wrapper(widget);
     for (const auto& name : add) {
         target.add_css_class(name);
     }

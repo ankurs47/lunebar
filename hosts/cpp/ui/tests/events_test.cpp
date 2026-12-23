@@ -40,8 +40,7 @@ void click(Gtk::Widget& button) {
 Glib::RefPtr<Gtk::EventControllerMotion> motion_controller(Gtk::Widget& widget) {
     const auto controllers = widget.observe_controllers();
     for (guint i = 0; i < controllers->get_n_items(); ++i) {
-        if (auto motion = std::dynamic_pointer_cast<Gtk::EventControllerMotion>(
-                controllers->get_typed_object<Gtk::EventController>(i))) {
+        if (auto motion = controllers->get_typed_object<Gtk::EventControllerMotion>(i)) {
             return motion;
         }
     }
@@ -139,7 +138,10 @@ TEST_CASE("a controller goes with its connection, or with its widget", "[ui][eve
     SECTION("the widget disposed first") {
         auto button = made_button();
         auto connection = ui::connect_event(button->gobj(), "hover", [](Value) {});
-        const WeakRef weak_controller(motion_controller(*button)->gobj());
+        auto controller = motion_controller(*button);
+        REQUIRE(controller != nullptr);
+        const WeakRef weak_controller(controller->gobj());
+        controller.reset(); // the connection's reference is the one left
         g_object_run_dispose(G_OBJECT(button->gobj()));
         button.reset();
         // The connection's reference alone holds the controller; dropping it frees it.
