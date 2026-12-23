@@ -71,4 +71,27 @@ core::Task<std::optional<std::string>> LibsecretKeyring::lookup(std::string name
     }
 }
 
+std::expected<void, std::string> LibsecretKeyring::store(const std::string& name,
+                                                         const std::string& secret) {
+    OwnedError error;
+    secret_password_store_sync(schema(), SECRET_COLLECTION_DEFAULT,
+                               std::format("Lunebar: {}", name).c_str(), secret.c_str(), nullptr,
+                               std::out_ptr(error), "application", "lunebar", "name", name.c_str(),
+                               nullptr);
+    if (error) {
+        return std::unexpected(std::string(error->message));
+    }
+    return {};
+}
+
+std::expected<void, std::string> LibsecretKeyring::clear(const std::string& name) {
+    OwnedError error;
+    secret_password_clear_sync(schema(), nullptr, std::out_ptr(error), "application", "lunebar",
+                               "name", name.c_str(), nullptr);
+    if (error) {
+        return std::unexpected(std::string(error->message));
+    }
+    return {};
+}
+
 } // namespace lunebar::platform
